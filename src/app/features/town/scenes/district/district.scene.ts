@@ -349,6 +349,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private peerCard: { opening: number; peerId: string; own?: { rosterId: string }; footprint?: GhostBox } | null = null;
     /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
     private releaseOwnCardOpener?: () => void;
+    /** Releases this map's peer cards from the chat line menu's View profile (`HubMenuService.setPeerCardOpener`). */
+    private releasePeerCardOpener?: () => void;
     /**
      * Bumped by every own-card ask and by shutdown: an ask that waited on a
      * leader read (`openOwnCard`) puts the card up only while it is still
@@ -1009,6 +1011,14 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             this.releaseOwnCardOpener?.();
             this.releaseOwnCardOpener = this.ownCardEnabled()
                 ? this.hubMenu.setOwnCardOpener(() => this.openOwnCardFromMenu())
+                : undefined;
+            // A chat line's View profile, for whoever is standing on this map.
+            this.releasePeerCardOpener?.();
+            this.releasePeerCardOpener = this.peerCardsEnabled()
+                ? this.hubMenu.setPeerCardOpener({
+                    has: peerId => this.peerCardOpenable(peerId),
+                    open: peerId => this.peerCardOpenable(peerId) && this.openPeerCard(peerId),
+                })
                 : undefined;
 
             if (this.debugMarkers) this.setupClickLogger();
@@ -3323,6 +3333,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     /**
+     * Can `peerId`'s card go up from outside the map (a chat line's View
+     * profile)? They stand here, no cutscene or other card holds the map, and
+     * the map is not on its way out.
+     */
+    private peerCardOpenable(peerId: string): boolean {
+        if (this.handingOff || this.cutsceneActive || this.playerCard.isOpen()) return false;
+        return this.peersHere().some(peer => peer.peerId === peerId);
+    }
+
+    /**
      * Put up `peerId`'s card: their presence row as it stands now, and the
      * figure (their Pokémon in what it wears) once it is drawn. Stops a
      * click walk under way. False when they are not standing here.
@@ -4231,6 +4251,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.releaseHubMenuGate = undefined;
         this.releaseOwnCardOpener?.();
         this.releaseOwnCardOpener = undefined;
+        this.releasePeerCardOpener?.();
+        this.releasePeerCardOpener = undefined;
         // A story scene cut short by leaving (a party's run start followed
         // mid-line) ends as nobody's visit, so its own cleanup skips the
         // presence bit. Left at 1, it rode into the dungeon: the floor host

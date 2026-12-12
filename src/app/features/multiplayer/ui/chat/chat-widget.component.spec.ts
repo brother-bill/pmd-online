@@ -28,6 +28,11 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import { PORTRAIT_QUERY } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
+import { baseQuickChatIds } from '../../config/quick-chat.config';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { PlayerProfileService, type WorldPeerProfileResult } from '../../services/player-profile.service';
+import { FriendsService, type FriendsActionResult } from '../../services/friends.service';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
 // it while the file is collected keeps the cold load out of any test's 5 s
@@ -186,6 +191,9 @@ class FakePad {
         this.registered.delete(action);
     }
 
+    /** `lib-game-menu` arms its confirm grace on mount; the fake has no held buttons to wait out. */
+    armConfirmGrace(): void {}
+
     buttonEvents() {
         return this.events.asObservable();
     }
@@ -217,6 +225,33 @@ async function setup(
     let firstOpened!: () => void;
     const dialogOpened = new Promise<void>(resolve => (firstOpened = resolve));
     const modalOpen = signal(false);
+    /** The account session, the world card and the friend request a line's Add friend goes through. */
+    const signedIn = signal(false);
+    const profiles = {
+        result: { ok: false, reason: 'unavailable' } as WorldPeerProfileResult,
+        loads: [] as string[],
+        forgotten: [] as string[],
+        load(worldPeerId: string) {
+            this.loads.push(worldPeerId);
+            return Promise.resolve(this.result);
+        },
+        forget(worldPeerId: string) {
+            this.forgotten.push(worldPeerId);
+        },
+    };
+    const friends = {
+        sent: [] as string[],
+        accepted: [] as number[],
+        answer: { code: 'success', key: 'story.friends.outcome.success' } as FriendsActionResult,
+        sendToWorldPeer(token: string) {
+            this.sent.push(token);
+            return Promise.resolve(this.answer);
+        },
+        accept(id: number) {
+            this.accepted.push(id);
+            return Promise.resolve(this.answer);
+        },
+    };
 
     TestBed.configureTestingModule({
         imports: [ChatWithDockHost],
@@ -226,6 +261,9 @@ async function setup(
             { provide: FeatureGateService, useValue: gates },
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: LibGamepadService, useValue: new FakePad() },
+            { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
+            { provide: PlayerProfileService, useValue: profiles },
+            { provide: FriendsService, useValue: friends },
             {
                 provide: SceneService,
                 useValue: {
@@ -269,6 +307,10 @@ async function setup(
         root,
         canvas,
         modalOpen,
+        signedIn,
+        profiles,
+        friends,
+        hubMenu: TestBed.inject(HubMenuService),
         store: TestBed.inject(DungeonTurnStore),
         chat,
         session,
@@ -720,7 +762,13 @@ describe('ChatWidgetComponent — an arrival you can hear', () => {
     });
 });
 
-describe('ChatWidgetComponent — reporting a line in Zosma (audit WORLD-03)', () => {
+/**
+ * A press on another player's line opens its actions menu (owner 2026-12-10,
+ * epic #84): View profile, Add friend, Mute and Report, each only where it
+ * can act. It replaced the row that WAS a mute toggle, with Report beside it,
+ * which a thumb on a phone hit by accident.
+ */
+describe('ChatWidgetComponent — a line’s actions menu', () => {
     async function strangerSaid(text: string) {
         worldTalk(true);
         const ui = await setup();
@@ -729,54 +777,171 @@ describe('ChatWidgetComponent — reporting a line in Zosma (audit WORLD-03)', (
         ui.detect();
         ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000, seq: 0 }, 'w-stranger', 'world');
         ui.detect();
-        const reportButtons = () => Array.from(ui.root.querySelectorAll<HTMLButtonElement>('.report-btn'));
-        return { ...ui, reportButtons };
+        const menu = () => ui.root.querySelector<HTMLElement>('app-chat-line-actions');
+        const items = () =>
+            Array.from(ui.root.querySelectorAll<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item'));
+        const labels = () => items().map(item => item.textContent?.trim());
+        const item = (label: string) => items().find(button => button.textContent?.trim() === label)!;
+        const status = () => ui.root.querySelector('[role="status"]')?.textContent?.trim();
+        /** Compose, then press the stranger's first row. */
+        const openMenu = () => {
+            ui.chat.panelOpen.set(true);
+            ui.detect();
+            ui.rows()[0].click();
+            ui.detect();
+        };
+        return { ...ui, menu, items, labels, item, status, openMenu };
     }
 
-    it('puts Report beside a stranger’s typed line while composing, and only then', async () => {
+    it('opens from the row only while composing, and the row says so', async () => {
         const ui = await strangerSaid('you are bad');
-        expect(ui.rows()).toHaveLength(1);
-        expect(ui.reportButtons()).toEqual([]);
+        expect(ui.rows()[0].disabled).toBe(true);
+        expect(ui.rows()[0].getAttribute('aria-label')).not.toContain('story.chat.actions.open');
 
         ui.chat.panelOpen.set(true);
         ui.detect();
-        const [report] = ui.reportButtons();
-        expect(report.textContent?.trim()).toBe('story.chat.report');
-        expect(report.getAttribute('aria-label')).toBe('story.chat.reportLabel');
-        expect(report.hasAttribute('aria-disabled')).toBe(false);
-        // Beside the row, never inside it: no button nests in another.
-        expect(report.closest('.line')).toBeNull();
-        expect(report.parentElement?.querySelector('.line')).toBe(ui.rows()[0]);
+        expect(ui.rows()[0].getAttribute('aria-label')).toContain('story.chat.actions.open');
+        ui.rows()[0].click();
+        ui.detect();
+        expect(ui.menu()).not.toBeNull();
+        // The menu stands where the transcript was, the line it is about above it.
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+        expect(ui.menu()!.textContent).toContain('Brave Lotad');
+        expect(ui.menu()!.textContent).toContain('you are bad');
+        // Nothing happened to anyone just by opening it.
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(false);
+        expect(ui.session.reports).toEqual([]);
     });
 
-    it('sends the report and says Reported locally, since the relay never answers', async () => {
+    it('offers Mute and Report on a stranger’s typed line, and no profile or friend it cannot reach', async () => {
         const ui = await strangerSaid('you are bad');
-        ui.chat.panelOpen.set(true);
+        ui.openMenu();
+        expect(ui.labels()).toEqual(['story.chat.actions.mute', 'story.chat.actions.report']);
+    });
+
+    it('mutes from the menu, says so, and the row turns into Unmute', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        ui.item('story.chat.actions.mute').click();
         ui.detect();
-        ui.reportButtons()[0].click();
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(true);
+        expect(ui.status()).toBe('story.chat.actions.muted');
+        expect(ui.labels()).toContain('story.chat.actions.unmute');
+        ui.item('story.chat.actions.unmute').click();
+        ui.detect();
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(false);
+    });
+
+    it('reports the line and says Reported locally, since the relay never answers', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        ui.item('story.chat.actions.report').click();
         ui.detect();
         expect(ui.session.reports).toEqual([{ peer: 'w-stranger', line: 'you are bad' }]);
-        const [report] = ui.reportButtons();
-        expect(report.textContent?.trim()).toBe('story.chat.reported');
-        expect(report.getAttribute('aria-label')).toBe('story.chat.reportedLabel');
-        // Still a focusable button, so focus has nowhere to fall to.
-        expect(report.getAttribute('aria-disabled')).toBe('true');
-        expect(report.disabled).toBe(false);
-        expect(ui.root.querySelector('[role="status"]')?.textContent?.trim()).toBe('story.chat.reportedAnnounce');
-
-        report.click();
+        expect(ui.status()).toBe('story.chat.reportedAnnounce');
+        const reported = ui.item('story.chat.reported');
+        // Refused, not disabled: still focusable, and a press says why.
+        expect(reported.getAttribute('aria-disabled')).toBe('true');
+        reported.click();
         ui.detect();
         expect(ui.session.reports).toHaveLength(1);
+        expect(ui.status()).toBe('story.chat.reportedLabel');
     });
 
-    it('offers no Report on our own line or on Quick Chat', async () => {
+    it('offers no Report on Quick Chat, and our own line opens nothing', async () => {
         const ui = await strangerSaid('you are bad');
-        ui.session.onChat?.({ k: 'q', p: 'greet.hello', t: '', ts: 1001, seq: 1 }, 'w-stranger', 'world');
+        ui.session.onChat?.({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1001, seq: 1 }, 'w-stranger', 'world');
         ui.chat.sendTeamTalk('hello');
         ui.chat.panelOpen.set(true);
         ui.detect();
-        expect(ui.rows().length).toBeGreaterThanOrEqual(2);
-        expect(ui.reportButtons()).toHaveLength(1);
+        expect(ui.rows()).toHaveLength(3);
+        const own = ui.rows().find(row => row.classList.contains('self'))!;
+        expect(own.disabled).toBe(true);
+        const quick = ui.rows().find(row => !row.classList.contains('self') && !row.textContent?.includes('you are bad'))!;
+        quick.click();
+        ui.detect();
+        expect(ui.labels()).toEqual(['story.chat.actions.mute']);
+    });
+
+    it('goes back to the line on Escape or Back, and Escape again closes chat', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        await ui.fixture.whenStable();
+        // The menu takes focus, so Escape reaches it through the panel.
+        expect(ui.menu()!.contains(document.activeElement)).toBe(true);
+        ui.press('Escape');
+        expect(ui.menu()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
+        await ui.fixture.whenStable();
+        expect(document.activeElement).toBe(ui.rows()[0]);
+
+        ui.rows()[0].click();
+        ui.detect();
+        ui.root.querySelector<HTMLButtonElement>('.actions-back')!.click();
+        ui.detect();
+        expect(ui.menu()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('leaves B to the menu while it is up: the pad’s close does not shut chat under it', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.B);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('View profile puts up the card on the map and hands it the player', async () => {
+        const ui = await strangerSaid('you are bad');
+        const opened: string[] = [];
+        ui.hubMenu.setPeerCardOpener({
+            has: peerId => peerId === 'w-stranger',
+            open: peerId => (opened.push(peerId), true),
+        });
+        ui.openMenu();
+        expect(ui.labels()[0]).toBe('story.chat.actions.viewProfile');
+        ui.item('story.chat.actions.viewProfile').click();
+        ui.detect();
+        expect(opened).toEqual(['w-stranger']);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.menu()).toBeNull();
+    });
+
+    it('Add friend, signed in: asks for the card, then sends the request with its token', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.signedIn.set(true);
+        ui.profiles.result = {
+            ok: true,
+            relation: 'none',
+            requestId: null,
+            token: 'tok-1',
+        } as unknown as WorldPeerProfileResult;
+        ui.openMenu();
+        expect(ui.labels()).toEqual([
+            'story.chat.actions.addFriend',
+            'story.chat.actions.mute',
+            'story.chat.actions.report',
+        ]);
+        ui.item('story.chat.actions.addFriend').click();
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.profiles.loads).toEqual(['w-stranger']);
+        expect(ui.friends.sent).toEqual(['tok-1']);
+        expect(ui.profiles.forgotten).toEqual(['w-stranger']);
+        expect(ui.status()).toBe('story.chat.actions.friendSent');
+    });
+
+    it('Add friend says where we already stand rather than sending again', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.signedIn.set(true);
+        ui.profiles.result = { ok: true, relation: 'friend', requestId: null, token: 't' } as unknown as WorldPeerProfileResult;
+        ui.openMenu();
+        ui.item('story.chat.actions.addFriend').click();
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.friends.sent).toEqual([]);
+        expect(ui.status()).toBe('story.friends.outcome.already-friends');
     });
 });
 
@@ -1831,7 +1996,7 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         );
     });
 
-    it('turns every row back into a mute toggle once it is composing', async () => {
+    it('turns every row back into a press that opens its actions once it is composing', async () => {
         const ui = await onAFloor();
         ui.press('t');
         ui.detect();
@@ -1840,8 +2005,12 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('0');
         const peerRow = ui.rows().find(row => row.textContent?.includes('on my way'))!;
         expect(peerRow.disabled).toBe(false);
-        expect(peerRow.getAttribute('aria-label')).toContain('story.chat.mute');
+        expect(peerRow.getAttribute('aria-label')).toContain('story.chat.actions.open');
         peerRow.click();
+        ui.detect();
+        // The press opens the menu; muting is a choice in it, never the press itself.
+        expect(ui.chat.isMuted('Team Ember')).toBe(false);
+        ui.root.querySelector<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item:last-child')!.click();
         ui.detect();
         expect(ui.chat.isMuted('Team Ember')).toBe(true);
     });
@@ -2531,6 +2700,9 @@ describe('ChatWidgetComponent — one history across scene switches', () => {
         ui.press('t');
         ui.detect();
         ui.rows().find(row => row.textContent?.includes('meet at the well'))!.click();
+        ui.detect();
+        ui.root.querySelector<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item:last-child')!.click();
+        ui.press('Escape');
         ui.press('Escape');
         expect(ui.chat.isMuted('Team Ember')).toBe(true);
 

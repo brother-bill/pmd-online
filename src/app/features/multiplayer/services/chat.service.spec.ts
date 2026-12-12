@@ -68,6 +68,7 @@ class FakeSession {
     readonly hasCompany = computed(() => this.isActive() || this.inWorld());
     readonly sent: Record<string, unknown>[] = [];
     onChat?: (payload: unknown, fromPeerId: string, via?: 'world' | 'party') => void;
+    onWorldRecentChat?: (lines: readonly { payload: unknown; fromPeerId: string; alias: string }[]) => void;
 
     sendChat(payload: Record<string, unknown>): void {
         this.sent.push(payload);
@@ -1250,6 +1251,106 @@ describe('ChatService — reporting a world line', () => {
  * party and must be able to talk to them (owner report 2026-09-29: "The chat
  * when pressing T doesn't open up for the non host player.").
  */
+/**
+ * The room's recent chat, which the relay replays as we come into a room
+ * (owner 2026-12-10): earlier lines in the log, with no bubble and no unread
+ * count, under every receive rule a live line meets, and never twice.
+ */
+describe('ChatService — the room’s recent chat on entering it', () => {
+    const quick = (seq: number) => ({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1000 + seq, seq });
+    const talk = (text: string, seq: number) => ({ k: 't', p: '', t: text, ts: 1000 + seq, seq });
+    const said = (payload: unknown, fromPeerId: string, alias = `Alias ${fromPeerId}`) => ({ payload, fromPeerId, alias });
+
+    async function inWorld() {
+        const restore = worldTalk(true);
+        const ui = await setup();
+        ui.session.enterWorld();
+        TestBed.tick();
+        return {
+            ...ui,
+            done: () => {
+                ui.release();
+                restore();
+            },
+        };
+    }
+
+    it('logs the earlier lines in order, by the pseudonym the relay knew, without bubbles or unread', async () => {
+        const ui = await inWorld();
+        try {
+            ui.session.worldPeers.set([{ peerId: 'w-here', name: 'Brave Lotad', badge: '🥈' }]);
+            ui.session.onWorldRecentChat?.([
+                said(talk('anyone for Tiny Woods?', 0), 'w-gone', 'Calm Wooper'),
+                said(quick(1), 'w-here', 'Brave Lotad'),
+            ]);
+            const entries = ui.chat.entries();
+            expect(entries.map(entry => [entry.name, entry.peerId])).toEqual([
+                ['Calm Wooper', 'w-gone'],
+                ['Brave Lotad', 'w-here'],
+            ]);
+            expect(entries.every(entry => ui.chat.isEarlier(entry))).toBe(true);
+            expect(entries.map(entry => ui.chat.channelOf(entry))).toEqual(['town', 'town']);
+            expect(ui.chat.worldSenderOf(entries[0]!)).toBe('w-gone');
+            expect(ui.chat.unread()).toBe(0);
+            expect(ui.bubbles).toEqual([]);
+            // A replayed stranger's typed line can still be reported.
+            expect(ui.chat.canReport(entries[0]!)).toBe(BALANCE.worldChatReport);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('does not show a line twice after a reconnect: the same sender and seq is the same line', async () => {
+        const ui = await inWorld();
+        try {
+            ui.session.worldPeers.set([{ peerId: 'w-a', name: 'Brave Lotad', badge: '⚪' }]);
+            ui.session.onChat?.(quick(0), 'w-a', 'world');
+            TestBed.tick();
+            ui.session.onWorldRecentChat?.([said(quick(0), 'w-a'), said(quick(1), 'w-a')]);
+            const entries = ui.chat.entries();
+            expect(entries.map(entry => entry.seq)).toEqual([0, 1]);
+            expect(ui.chat.isEarlier(entries[0]!)).toBe(false);
+            expect(ui.chat.isEarlier(entries[1]!)).toBe(true);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('keeps the receive rules: mutes, the Team Talk switch, the world’s kinds and party-only lines', async () => {
+        const ui = await inWorld();
+        try {
+            ui.chat.toggleMute('Rude Zubat');
+            await ui.chat.setTeamTalkOn(false);
+            ui.session.onWorldRecentChat?.([
+                said(quick(0), 'w-rude', 'Rude Zubat'),
+                said(talk('typed', 1), 'w-b'),
+                said({ ...quick(2), c: 'p' }, 'w-c'),
+                said({ k: 'e', p: 'emoji.happy', t: '', ts: 1003, seq: 3 }, 'w-d'),
+                said({ k: 'x' }, 'w-e'),
+            ]);
+            const entries = ui.chat.entries();
+            // The muted sender's Quick Chat keeps its glyph only, as live.
+            expect(entries.map(entry => [entry.peerId, entry.text])).toEqual([['w-rude', '']]);
+            expect(ui.bubbles).toEqual([]);
+        } finally {
+            ui.done();
+        }
+    });
+
+    it('logs nothing with chat shut by the Charter', async () => {
+        const restore = worldTalk(true);
+        const ui = await setup({ chatRemembered: false });
+        try {
+            ui.session.enterWorld();
+            ui.session.onWorldRecentChat?.([said(quick(0), 'w-a')]);
+            expect(ui.chat.entries()).toEqual([]);
+        } finally {
+            ui.release();
+            restore();
+        }
+    });
+});
+
 describe('ChatService — the Charter gate', () => {
     it('forgotten + solo: chat is off and every send is refused', async () => {
         const ui = await setup({ chatRemembered: false });
