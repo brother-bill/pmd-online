@@ -306,7 +306,9 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
             }
         }
         // A table naming one, built here, so the rule is exercised before any real row does.
-        const form = names.find(name => getPMDSpriteInfo(name).hasSprite && index.speciesByName.get(name)!.other.length === 1)!;
+        // One that lives in no dungeon yet: wave 1 (#6340) gave the Alolan forms tables of their own.
+        const form = names.find(name => getPMDSpriteInfo(name).hasSprite
+            && index.speciesByName.get(name)!.foundIn.length === 0 && index.speciesByName.get(name)!.other.length === 1)!;
         const tables = { ...DUNGEON_SPAWN_TABLES, 'tiny-woods': [...DUNGEON_SPAWN_TABLES['tiny-woods'], { species: form, weight: 10 }] };
         const built = buildSpawnIndex({ tables, names: { es: SPECIES_NAMES_ES, ja: SPECIES_NAMES_JA }, fishing: FISHING_POOLS });
         const row = built.speciesByName.get(form)!;
@@ -342,9 +344,10 @@ describe('regional forms (Discord #chat, 2026-12-06: "Galarian Linoone" found no
         expect(index.speciesByName.get('Vulpix-Alola')!.evolvesElsewhere).toEqual([]);
         expect(index.speciesByName.get('Cubone')!.family?.steps.filter(step => step.from === 'Cubone').map(step => step.to))
             .toEqual(['Marowak', 'Marowak-Alola']);
-        // Evolved into at any Spring, so Minecraft is not its only way in; its pre-evolution's is.
+        // Evolved into at any Spring, so Minecraft is not its only way in; nor is its pre-evolution's,
+        // which lives in Mt. Faraway since wave 1 (#6340).
         expect(index.speciesByName.get('Ninetales-Alola')!.other).toEqual([{ kind: 'travel', only: false }]);
-        expect(index.speciesByName.get('Vulpix-Alola')!.other).toEqual([{ kind: 'travel', only: true }]);
+        expect(index.speciesByName.get('Vulpix-Alola')!.other).toEqual([{ kind: 'travel', only: false }]);
     });
 
     it('is found the way players say it, and the way each language names it', () => {

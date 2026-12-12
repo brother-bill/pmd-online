@@ -6,6 +6,7 @@ import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, t
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -13,13 +14,22 @@ import {
     eggMoveBaseSpecies,
     eggMovesFor,
     normalizeMoveLinks,
+    ppAfterTm,
     rankForRp,
     relearnableMoves,
 } from '../../../../dungeon/lib/progression';
 import { MoveDetailsComponent } from '../../../../../shared/components/move-details/move-details.component';
+import type { CraftIngredient } from '../../../../../shared/config/craft-recipes.config';
+import { getItemDef } from '../../../../../shared/config/item-registry';
+import { craftCounts, ingredientSpendPlan } from '../../../../../shared/lib/craft-resolver/craft-resolver';
+import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
+import { TM_TUTOR_MATERIALS, canPayTutor, tmTutorCost, tmTutorMoves } from '../../../lib/tm-tutor';
 
-/** Which stock the counter is showing — the two prices are its two pages. */
-type Page = 'relearn' | 'egg';
+/**
+ * Which stock the counter is showing: each page is one price. `tm` is the
+ * one paid in crafted materials rather than Poké.
+ */
+type Page = 'relearn' | 'egg' | 'tm';
 
 /** Where the cursor is. One flat union; the hint line reads it. */
 type Step = 'member' | 'page' | 'move' | 'confirm' | 'forget';
@@ -51,10 +61,17 @@ let nextDetailsId = 0;
  * a move a line cannot reach at any level is a real power spike and the rank
  * ladder is where this game puts those.
  *
- * Either page can be turned off (`moveRelearnerEnabled`, `eggMovesEnabled`).
- * With both off the station does not stand at all — the scene checks the
- * same flags before drawing the keeper — so this component never has to
- * render an empty counter.
+ * *TM moves* (Discord, owner-approved 2026-12-10, epic #84) are any TM's
+ * move the species can learn, taught without the disc and paid for in
+ * CRAFTED materials from the bag and storage, never Poké
+ * (`features/town/lib/tm-tutor.ts`, `BALANCE.tmSupply.tutorCost`): the
+ * price follows the disc's tier, and the materials a page needs are listed
+ * under it with how many the player holds, so a greyed row says why.
+ *
+ * Any page can be turned off (`moveRelearnerEnabled`, `eggMovesEnabled`,
+ * `tmSupply.tutorEnabled`). With all three off the station does not stand
+ * at all — the scene checks the same flags before drawing the keeper — so
+ * this component never has to render an empty counter.
  *
  * ## Keyboard, pad and reader
  *
@@ -131,7 +148,11 @@ let nextDetailsId = 0;
 
             <!-- Leaving is the frame's X; Back walks the deeper pages up. -->
             <div pmdDialogFooter class="foot">
+                @if (onTmPage()) {
+                <span class="purse">{{ materialsHeld() }}</span>
+                } @else {
                 <span class="purse">{{ t('story.relearner.purse', { money: money() }) }}</span>
+                }
                 @if (step() !== 'member') {
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="goBack()">
                     {{ t('story.relearner.back') }}
@@ -212,12 +233,15 @@ export class MoveRelearnerDialogComponent {
     private readonly save = inject(SaveService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
+    private readonly sync = inject(SyncService);
 
     protected readonly step = signal<Step>('member');
     protected readonly notice = signal('');
     protected readonly money = signal(0);
     /** Rank tier now — the egg page's gate (doc 04). */
     private readonly rankTier = signal(1);
+    /** Usable copies of every item in the bag and storage: the TM page's purse. */
+    private readonly materials = signal<ReadonlyMap<string, number>>(new Map());
 
     private readonly party = signal<PmdRosterEntry[]>([]);
     private readonly memberId = signal('');
@@ -234,6 +258,9 @@ export class MoveRelearnerDialogComponent {
         () => this.party().find(entry => entry.id === this.memberId()) ?? null,
     );
 
+    /** The TM page's stock, confirm or keep-4 page is up: its purse is materials. */
+    protected readonly onTmPage = computed(() => this.page() === 'tm' && this.step() !== 'member' && this.step() !== 'page');
+
     constructor() {
         void this.reload();
     }
@@ -242,13 +269,16 @@ export class MoveRelearnerDialogComponent {
         return String(this.trans.instant(key, params));
     }
 
-    /** Profile + roster, re-read after every purchase so the purse is live. */
+    /** Profile, roster and materials, re-read after every purchase so each purse is live. */
     private async reload(): Promise<void> {
-        const [profile, roster] = await Promise.all([
+        const [profile, roster, bag, storage] = await Promise.all([
             this.save.getProfile(),
             this.save.getRoster(),
+            this.save.getBag(),
+            this.save.getStorage(),
         ]);
         this.money.set(profile.money);
+        this.materials.set(craftCounts(bag, storage));
         this.rankTier.set(rankForRp(profile.rankPoints).tier);
         // The active party, leader first — a counter teaches moves to the
         // Pokémon you brought, not to the whole storage box.
@@ -277,7 +307,10 @@ export class MoveRelearnerDialogComponent {
             case 'confirm':
                 return [
                     {
-                        label: this.t('story.relearner.confirm.teach', { cost: this.cost() }),
+                        label:
+                            this.page() === 'tm'
+                                ? this.t('story.relearner.confirm.tm-teach', { cost: this.materialsLabel(this.pending()) })
+                                : this.t('story.relearner.confirm.teach', { cost: this.cost() }),
                         value: TEACH,
                     },
                     { label: this.t('story.relearner.confirm.other'), value: OTHER },
@@ -334,6 +367,9 @@ export class MoveRelearnerDialogComponent {
                 disabled: locked,
             });
         }
+        if (BALANCE.tmSupply.tutorEnabled) {
+            rows.push({ label: this.t('story.relearner.page.tm-row'), value: 'tm' });
+        }
         return rows;
     }
 
@@ -343,6 +379,7 @@ export class MoveRelearnerDialogComponent {
      * player reads is the same list every time they open it.
      */
     private moveOptions(): LibGameMenuOption<string>[] {
+        if (this.page() === 'tm') return this.tmMoveOptions();
         const known = new Set(this.member()?.moves ?? []);
         const cost = this.cost();
         const rows = this.stock().map(move => {
@@ -361,6 +398,50 @@ export class MoveRelearnerDialogComponent {
             : [{ label: this.t('story.relearner.move.none'), value: '', disabled: true }];
     }
 
+    /**
+     * The TM page's stock: each move priced in its tier's materials, greyed
+     * (not dropped) when already known or when the bag and storage cannot
+     * pay, the money page's rule.
+     */
+    private tmMoveOptions(): LibGameMenuOption<string>[] {
+        const known = new Set(this.member()?.moves ?? []);
+        const rows = this.stock().map(move => {
+            const isKnown = known.has(move);
+            return {
+                label: isKnown
+                    ? this.t('story.relearner.move.known', { move })
+                    : this.t('story.relearner.move.tm-row', { move, cost: this.materialsLabel(move) }),
+                value: move,
+                disabled: isKnown || !canPayTutor(tmTutorCost(move), this.materials()),
+            };
+        });
+        return rows.length
+            ? rows
+            : [{ label: this.t('story.relearner.move.none'), value: '', disabled: true }];
+    }
+
+    /** `move`'s price as words: "5 × Plank, 5 × Nails". */
+    private materialsLabel(move: string): string {
+        return this.ingredientsLabel(tmTutorCost(move));
+    }
+
+    private ingredientsLabel(inputs: readonly CraftIngredient[]): string {
+        return inputs
+            .map(input =>
+                this.t('story.relearner.materials.part', {
+                    qty: input.qty,
+                    name: getItemDef(input.itemId)?.name ?? input.itemId,
+                }),
+            )
+            .join(this.t('story.relearner.materials.separator'));
+    }
+
+    /** The TM page's purse: how many of each tutor material the bag and storage hold. */
+    protected materialsHeld(): string {
+        const held = TM_TUTOR_MATERIALS.map(itemId => ({ itemId, qty: this.materials().get(itemId) ?? 0 }));
+        return this.t('story.relearner.materials.have', { list: this.ingredientsLabel(held) });
+    }
+
     protected hint(): string {
         switch (this.step()) {
             case 'member':
@@ -372,6 +453,7 @@ export class MoveRelearnerDialogComponent {
                 });
             }
             case 'move':
+                if (this.page() === 'tm') return this.t('story.relearner.hint.tm');
                 return this.page() === 'egg'
                     ? this.t('story.relearner.hint.egg', {
                           base: eggMoveBaseSpecies(this.member()?.species ?? ''),
@@ -379,6 +461,13 @@ export class MoveRelearnerDialogComponent {
                     : this.t('story.relearner.hint.relearn');
             case 'confirm': {
                 const member = this.member();
+                if (this.page() === 'tm') {
+                    return this.t('story.relearner.hint.confirm-tm', {
+                        name: member ? pokemonName(member) : '',
+                        move: this.pending(),
+                        cost: this.materialsLabel(this.pending()),
+                    });
+                }
                 return this.t('story.relearner.hint.confirm', {
                     name: member ? pokemonName(member) : '',
                     move: this.pending(),
@@ -390,7 +479,7 @@ export class MoveRelearnerDialogComponent {
         }
     }
 
-    /** What this page charges. */
+    /** What a Poké page charges (the TM page's price is per move: `tmTutorCost`). */
     private cost(): number {
         return this.page() === 'egg' ? BALANCE.eggMoveCost : BALANCE.relearnCost;
     }
@@ -429,10 +518,10 @@ export class MoveRelearnerDialogComponent {
                     this.showStep('forget');
                     return;
                 }
-                void this.buy(this.pending(), null);
+                this.purchase = this.pay(this.pending(), null);
                 return;
             case 'forget':
-                void this.buy(this.pending(), value);
+                this.purchase = this.pay(this.pending(), value);
                 return;
         }
     }
@@ -451,10 +540,13 @@ export class MoveRelearnerDialogComponent {
         if (!entry) return;
         this.stock.set([]);
         this.showStep('move');
+        const page = this.page();
         const moves =
-            this.page() === 'egg'
-                ? await eggMovesFor(entry.species)
-                : await relearnableMoves(entry.species, entry.level);
+            page === 'tm'
+                ? await tmTutorMoves(entry.species)
+                : page === 'egg'
+                  ? await eggMovesFor(entry.species)
+                  : await relearnableMoves(entry.species, entry.level);
         this.stock.set(moves);
     }
 
@@ -501,6 +593,74 @@ export class MoveRelearnerDialogComponent {
     }
 
     // ─── the purchase ───
+
+    /** The purchase in flight, for a spec to await (`stockLoad`'s reason). */
+    protected purchase: Promise<void> = Promise.resolve();
+
+    /** The page decides the currency: Poké, or the TM page's materials. */
+    private pay(learn: string, forget: string | null): Promise<void> {
+        return this.page() === 'tm' ? this.teachTm(learn, forget) : this.buy(learn, forget);
+    }
+
+    /**
+     * The TM page's purchase: the materials and the roster in ONE
+     * `SaveService.spendItems`, the roster write as its `record`, the town
+     * TM's own order (`TownItemUseService.teach`). The copies are checked
+     * against a fresh read, then the member is re-read and refused when its
+     * moves are not the ones this page showed, and only then do the
+     * materials leave. A refusal writes nothing and charges nothing.
+     *
+     * PP follows the TM rule (`ppAfterTm`): a replaced slot takes the new
+     * move's full PP.
+     */
+    private async teachTm(learn: string, forget: string | null): Promise<void> {
+        const entry = this.member();
+        if (!entry || !learn) return;
+        const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
+        const plan = ingredientSpendPlan(tmTutorCost(learn), bag, storage);
+        let stale = false;
+        const spent =
+            plan !== null &&
+            (await this.save.spendItems(plan, {
+                record: async () => {
+                    const fresh = (await this.save.getRoster()).find(row => row.id === entry.id);
+                    if (!fresh || !sameMoves(fresh.moves, entry.moves)) {
+                        stale = true;
+                        return false;
+                    }
+                    const moves = [...fresh.moves];
+                    const forgotIndex = forget ? moves.indexOf(forget) : -1;
+                    if (forget && forgotIndex === -1) {
+                        stale = true;
+                        return false;
+                    }
+                    if (forgotIndex >= 0) moves[forgotIndex] = learn;
+                    else moves.push(learn);
+                    const pp = ppAfterTm(fresh.pp, forgotIndex, getPMDMove(learn).pp);
+                    await this.save.updateRosterEntry(fresh.id, {
+                        moves,
+                        moveLinks: normalizeMoveLinks(moves, fresh.moveLinks),
+                        ...(pp ? { pp } : {}),
+                    });
+                    return true;
+                },
+            }));
+        await this.reload();
+        if (!spent) {
+            this.notice.set(this.t(stale ? 'story.relearner.refused.stale' : 'story.relearner.refused.materials'));
+            this.backToStock();
+            return;
+        }
+        this.sync.markDirty();
+        this.notice.set(
+            this.t(forget ? 'story.relearner.done.tm-swap' : 'story.relearner.done.tm-learn', {
+                name: pokemonName(entry),
+                move: learn,
+                forgot: forget ?? '',
+            }),
+        );
+        this.backToStock();
+    }
 
     /**
      * Take the money, then write the roster. In that order on purpose:
@@ -557,4 +717,8 @@ export class MoveRelearnerDialogComponent {
         );
         this.backToStock();
     }
+}
+
+function sameMoves(a: readonly string[], b: readonly string[]): boolean {
+    return a.length === b.length && a.every((move, i) => move === b[i]);
 }
