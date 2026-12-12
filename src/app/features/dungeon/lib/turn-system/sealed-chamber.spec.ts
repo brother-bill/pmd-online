@@ -26,6 +26,7 @@ import { buildSecretRoom } from '../secret-room/secret-room-builder';
 import { DEPOSIT_BOX_IDS } from '../../../../shared/config/deposit-box.config';
 import { chamberTreasure } from '../../../../shared/lib/items/deposit-box';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Sealed chambers and their keys (doc 30 §1.3.3) — the row the audit called
@@ -59,7 +60,7 @@ function floorTiles(): Tile[][] {
 
 function makeState(): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles());
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
     state.sealStairsAt(SEALED_STAIRS.x, SEALED_STAIRS.y);
     return state;
 }

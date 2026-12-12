@@ -9,6 +9,7 @@ import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { TurnEngine } from '../turn-system/turn-engine';
 import { applyWallBreak } from './apply-wall-break';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * `applyWallBreak`: the one call that breaks a wall everywhere it lives —
@@ -40,7 +41,7 @@ function setup() {
 
     // The turn engine reads walkability off the renderer's data manager.
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     const player = {
         id: 'player',
         speciesName: 'Pikachu',

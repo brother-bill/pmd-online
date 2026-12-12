@@ -21,6 +21,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
 import { ItemUseHandler } from './item-use-handler';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The Tunnel Wand: used from the bag, it breaks the straight line of
@@ -81,7 +82,7 @@ function fixture(opts: FixtureOptions) {
     store.setTerrainData(tiles.map(column => column.map(tile => tile.terrain_flags.terrain_type)));
     for (let i = 0; i < (opts.wands ?? 1); i++) store.addToInventory('tunnel_wand', 1);
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     const leader = {
         id: 'player',
