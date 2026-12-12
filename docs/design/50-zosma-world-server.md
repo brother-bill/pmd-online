@@ -1,7 +1,5 @@
 # 50 — Zosma: a public world server for the hub
 
-<!-- doc-followups-baseline: 3 -->
-
 _Provenance: written 2026-09-29 by the planning run of ticket #1103, from the
 owner's vision the same day. **Plan only. No code has changed.** The children
 are the tickets filed under #1103; §16 lists them. Two things could not
@@ -74,10 +72,12 @@ The contract, relay and client tickets come from #4189._
 - **Fallback is today's game.** If the world is down, closed, full or
   unreachable, the Zosma row says so and P2P parties work exactly as they do
   now.
-- **Strangers exchange Quick Chat and emotes only** (decided 2026-09-29,
-  §10.4). Free text (Team Talk) works inside your party, which is
-  invite- or code-gated, and never rides the world. A flag-gated free-text
-  phase is designed but not built.
+- **Strangers exchanged Quick Chat and emotes only at launch** (decided
+  2026-09-29, §10.4). Free text (Team Talk) worked inside your party, which
+  is invite- or code-gated. Since 2026-10-21 (the owner's call, phase 2b,
+  §10.4 B) typed lines also reach everyone in the same world room, filtered
+  on the relay and on receive. Either of its two flags off returns the world
+  to Quick Chat and emotes.
 - **The party cap is one number, `BALANCE.partyMaxPlayers` (8).** What
   actually caps a run is the dungeon's own wire ceilings and the WebRTC
   mesh. §7a.6 lists what raising it would take.
@@ -194,8 +194,8 @@ The 50 is a **social and bandwidth cap per world**, not a CPU limit. One Node
 process relays a few hundred sockets at these rates. The first build runs
 `WORLD_MAX_WORLDS=4` (200 players) in one pod. Past that, a StatefulSet whose
 ordinal picks a disjoint slice of `WORLD_NAMES` scales out with no protocol
-change. The directory (§4) then aggregates across pods. That is future work
-and has no ticket.
+change. The directory (§4) then aggregates across pods. That is future work,
+listed under Open items.
 
 ## §4 Worlds, capacity and names
 
@@ -672,8 +672,9 @@ or Team Talk needs.
 - **Entry point, Decided (#1114): the world roster row, not the ghost.** The
   roster is one list that keyboard, pad and touch all reach (WCAG 2.2 AA).
   The `[E]` prompt, by contrast, is station-only (`promptTargets`), and
-  making 49 strangers prompt targets would bury the stations in a crowd. A
-  walk-up player card is listed in phase 2.
+  making 49 strangers prompt targets would bury the stations in a crowd.
+  The walk-up player card on a ghost shipped later (#4541) with Add friend
+  and Report, but without Invite or Mute & hide (Open items).
 - **Invites cannot cross worlds**: the server only delivers to a `to` in the
   sender's world. Join-by-code can join someone in Chertan while you are in
   Zosma. Then party presence still shows each of you to the other (P2P),
@@ -793,7 +794,9 @@ or Team Talk needs.
     today's follow path.
   - This does not yank anyone without asking: a kitchen shift, a table or a
     home edit is not ended by someone else's click.
-  - Joining a run already in progress from the gate is phase 2.
+  - Joining a run already in progress from the gate is not built (Open
+    items): a member who chose Stay gets back in only through the rejoin
+    after a reload (§7a.6).
 - **Found by #1114 and not anticipated: the dungeon counts members who
   stayed in town.** Spawn ranks, boss arena slots, boss HP and raid-prize
   candidates read `peers()` (the whole party). Only floor sync's expected
@@ -1265,8 +1268,8 @@ The contract also exports:
 |---|---|---|
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
-| 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | Owner call after phase 1 soaks |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | Filed after phase 1 has soaked for a week |
+| 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541) without Invite or Mute & hide; the rest is not built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1295,8 +1298,8 @@ released as briefed.
 |---|---|---|---|---|
 | 1b-1 | The party cap is one BALANCE value, and every wire ceiling holds a full party (incl. the >32-mission `runStart` bug) | pmd-online | — | 1b-2, 1b-3 |
 | 1b-2 | Embark from anywhere in town (Follow / Stay outside the square), and the dungeon counts the run's entrants rather than the whole party | pmd-online | — | 1b-1, 1b-3 |
-| 1b-3 | Contract follow-up: `pInvite`/`pInviteRe` (targeted), `room.away`, the `roster` frame, `WORLD_PRESENCE_KEYS`, the tag and away regexes | singularity | 2 (so 1 as well) | 1b-1, 1b-2 |
-| 1b-4 | Server follow-up: targeted-only enforcement, invite buckets, the key projection, away seats (no idle kick), the roster | singularity | 1b-3 | 1b-5..1b-9 |
+| 1b-3 | Contract follow-up (landed as singularity#624): `pInvite`/`pInviteRe` (targeted), `room.away`, the `roster` frame, `WORLD_PRESENCE_KEYS`, the tag and away regexes | singularity | 2 (so 1 as well) | 1b-1, 1b-2 |
+| 1b-4 | Server follow-up (landed as singularity#625): targeted-only enforcement, invite buckets, the key projection, away seats (no idle kick), the roster | singularity | 1b-3 | 1b-5..1b-9 |
 | 1b-5 | Client: `PartySessionService` holds world and party (§7), the directory service, the remembered world, and boot rejoin (§7a.6). **Replaces 7** | pmd-online | 1b-3 (and 6, 1b-1) | 1b-4 |
 | 1b-6 | Town ghosts and presence read the world: `hasCompany`, `townPeersIn`, party tags on labels, mute & hide | pmd-online | 1b-5 (after 1b-2 by overlap) | 1b-4, 1b-7, 1b-8 |
 | 1b-7 | Chat across two rooms: routing, dedupe, the log rule, the Team Talk label | pmd-online | 1b-5 | 1b-4, 1b-6 (queues with 1b-8 on the i18n packs) |
@@ -1308,3 +1311,34 @@ released as briefed.
 the deployment steps (the image workflow, DNS, the two secrets, the deploy)
 and the launch PR (`worldUrl`). The operational steps are kept with the
 deployment, not in this design.
+
+## Open items
+
+Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
+1b and 2b are built; what follows is what this design still leaves undone.
+
+- #4541 done: the walk-up player card on a ghost (§7a.2, phase 2): the
+  figure, names, rank, the server's records and Add friend, opened by a
+  click, a tap, `[E]` or the pad (`features/town/ui/player-card/`), and
+  Report since #5820. Invite and Mute & hide on it are the next bullet.
+- none (no ticket yet; asked for one 2026-12-12) **Invite and Mute & hide
+  on the player card** (§7a.2, phase 2). Both are on the world roster row
+  today; the card carries neither.
+- none (no ticket yet; asked for one 2026-12-12) **Room population badges
+  on the town map** (§15, phase 2). The relay reports seats per world
+  (`GET /worlds`, `GET /population`) and the square's online badge reads the
+  total; nothing counts players per room, and no map shows a count.
+- none (no ticket yet; asked for one 2026-12-12) **Joining a party's run
+  already in progress from the gate** (§7a.5, phase 2). The gate map shows
+  where each party member is, but offers no Join. A member who chose Stay
+  gets into the run only through the rejoin after a reload (§7a.6, the
+  `inProgress` follow in `HubWorldScene.followPartyRun`).
+- none (no ticket yet; asked for one 2026-12-12) **Moving to your party's
+  world when it has room** (§7a.2, phase 2). Party presence carries a
+  member's world peer id (`wid`), not which world they are in, and nothing
+  offers the move; a player switches worlds by hand from the Zosma row.
+- none (an owner call that has not been made, §15 phase 4) Table games
+  visible in the world: spectating a Play Yard table from the room.
+- none (not needed while one pod holds every world, §3.4) Scaling the relay
+  past one pod, with a StatefulSet over disjoint slices of `WORLD_NAMES`
+  and a directory that aggregates across pods.

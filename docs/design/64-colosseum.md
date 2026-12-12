@@ -1,7 +1,5 @@
 # 64 — The Colosseum v2: build an army, climb the card
 
-<!-- doc-followups-baseline: 3 -->
-
 _Provenance: **v2 rewritten by a planning run on 2026-10-28** for #3120, from
 the owner's 2026-10-27 brief (quoted in #3120). That brief replaces the v1
 loop, in which you bet on one of two random sides, and the economy guard
@@ -1274,9 +1272,10 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
 - **Giant's Belt does nothing in the army run** (0.0pp at every bout in
   `items`): bouts are N v N, so no side is ever outnumbered two to one.
   The manual already says it rarely applies. Left as it is here, because
-  making it work is a content change (its text names the ratio); a
-  follow-up should either drop it from the army's offers or make it
-  "when not outnumbered".
+  making it work is a content change (its text names the ratio). Still so
+  on 2026-12-12 (`giantsBelt` in `KIT_TEMPLATES`, `titanShare` 0.5): the
+  fix, dropping it from the army's offers or making it "when not
+  outnumbered", is under Open items.
 
 ### §9.5 Re-tune for 2 hearts and an honest opener (2026-10-30)
 
@@ -2736,7 +2735,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 
 ---
 
-## §14 Risks and open questions
+## §14 Risks, and the small calls this run left
 
 **Risks**
 
@@ -2776,18 +2775,49 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    A review checklist line goes in each UI child: no borrowed terms, icons
    or layouts.
 
-**Open questions (small, this run's to settle in the children)**
+**Small calls, this run's to settle in the children** (status checked
+2026-12-12)
 
 1. The player-facing word for hearts. "Hearts" is the plain word; the arena
-   could use Marowak's bone emblem as the icon.
+   could use Marowak's bone emblem as the icon. *Settled:* the HUD and the
+   result lines say "Hearts" (`story.colosseum.hearts`).
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best.
+   It needs no server for a local best. *Not built* (Open items).
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120.
+   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
+   built* (Open items).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
-   later.
+   later (Open items).
+
+## Open items
+
+Checked against the code on 2026-12-12. The #3120 children are built
+(§10); this is what the design still leaves undone.
+
+- none (no ticket yet; asked for one 2026-12-12) **Giant's Belt does
+  nothing in the army run** (§9.4): bouts are N v N, so no side is ever
+  outnumbered two to one. Drop it from the army's offers, or make it "when
+  not outnumbered" (its text names the ratio, so either is a content
+  change).
+- none (no ticket yet; asked for one 2026-12-12) **Marowak's "How does
+  this work?" line at the arena** (§10, the manual's as-built note). The
+  HUD's How to play button opens the manual; Marowak never offers it.
+- none (no ticket yet; asked 2026-12-12 whether to file one) **The Daily
+  Card as a seeded daily army run** (§14 call 3, v1 phase 7).
+- none (no ticket yet; asked 2026-12-12 whether to file one) **Roster
+  mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
+- none (no ticket yet; asked 2026-12-12 whether to file one) **Renown**,
+  cosmetics only, never power (§14 call 5, v1 §1.5).
+- none (no ticket yet; asked 2026-12-12 whether to file one) **Watching a
+  party member's run** (§8 M2), the first multiplayer step: one party
+  action, `colRun`, with its `parse*` validator. Nothing of it is in the
+  code.
+- none (no ticket yet; asked 2026-12-12 whether to file one) **A co-op
+  army** (§8 M3), after spectating.
+- none (noted, not planned, §8 M4) Versus: army against army, or an async
+  ghost army that would need an api-time endpoint.
 
 ---
 
