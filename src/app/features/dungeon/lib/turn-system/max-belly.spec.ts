@@ -114,8 +114,9 @@ describe('the items', () => {
         for (const id of ['huge_apple', 'golden_apple', 'stamina_band']) {
             expect(getItemDef(id)!.shopWeight, id).toBe(0);
         }
-        expect(FLOOR_LOOT_POOL.filter(id => id === 'huge_apple')).toHaveLength(2);
-        expect(FLOOR_LOOT_POOL.filter(id => id === 'stamina_band')).toHaveLength(2);
+        // Weight 1 each: `poolResolution` entries in the neutral beginner pool.
+        expect(FLOOR_LOOT_POOL.filter(id => id === 'huge_apple')).toHaveLength(BALANCE.floorLoot.poolResolution);
+        expect(FLOOR_LOOT_POOL.filter(id => id === 'stamina_band')).toHaveLength(BALANCE.floorLoot.poolResolution);
         expect(FLOOR_LOOT_POOL).not.toContain('golden_apple');
         expect(BURIED_LOOT_TABLE.at(-1)).toEqual({ itemId: 'golden_apple', weight: 1 });
     });

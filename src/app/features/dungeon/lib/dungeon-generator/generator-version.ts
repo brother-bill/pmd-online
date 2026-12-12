@@ -32,7 +32,9 @@
  * - the reachability retry sequence in `generateReachableFloor`, and its
  *   way-out pass (`clearWayOut`, and which traps `trapBlocksWayOut` names),
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
- * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
+ * - what those draws are spent on: `moneyPileChance`, the treasure draw
+ *   (`BALANCE.floorLoot.treasureShare`, `TREASURE_SUBPOOL`), the theme ×
+ *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `EOS_SIGNATURE_LOOT`),
  *   the trap pool and `trapIdentityAt`,
  * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
  *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
@@ -215,5 +217,21 @@
  *     the roster and the gameplay stream are identical; comparing the pinned
  *     floors field by field, only the new `wildMovesets` field moved. A v14
  *     code's floor promised the same Pokémon with other moves.
+ * 16 — floor loot by dungeon theme and level band (owner 2026-12-09,
+ *     docs/audit/loot-pool-sources.md §7 and §8, steps 3 and 4).
+ *     `rollFloorItem` draws in three steps: a Poké pile at
+ *     `moneyPileChance` as before, then a treasure row (the Key or a floor
+ *     box) from `TREASURE_SUBPOOL` at `BALANCE.floorLoot.treasureShare`,
+ *     else one draw of `floorLootPool(key)`, the run's dungeon's theme ×
+ *     band pool with its EoS signature rows (`EOS_SIGNATURE_LOOT`, #6021).
+ *     An item tile spends one more gameplay draw than before, so every draw
+ *     after the first item tile moved, and the pools are new arrays
+ *     (`poolResolution` 4, Golden Seeds only from DL 41, Joy Seeds from
+ *     DL 15). #6022 (food supply) shares nothing here: the owner left the
+ *     floor pool's food rows as they were (2026-12-09), so it needed no
+ *     bump of its own. Comparing the pinned floors field by field, `items`
+ *     and the gameplay `stream` moved on all three, and nothing else: the
+ *     layout, traps, buried items, spawn tiles and wild movesets are v15's.
+ *     A v15 code's floor promised other items on the same tiles.
  */
-export const GENERATOR_VERSION = 15;
+export const GENERATOR_VERSION = 16;
