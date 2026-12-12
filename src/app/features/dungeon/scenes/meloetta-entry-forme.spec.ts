@@ -88,6 +88,10 @@ function leaderScene(leaderEntry: PmdRosterEntry) {
             dungeon: () => undefined,
             dojoBout: () => null,
             consumeResume: () => null,
+            // The saved-row guard's reads (`guardSavedRun`): nothing armed, solo
+            hasResume: () => false,
+            isFollowingParty: () => false,
+            resumeSaved: () => undefined,
             consumeJoinFloor: () => null,
             takeRestedBellyBonus: async () => 0,
             takeCafeMeal: async () => null,

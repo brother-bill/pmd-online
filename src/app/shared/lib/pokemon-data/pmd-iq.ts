@@ -63,8 +63,33 @@ export function unlockedIqSkills(iq: number, group: string): IqSkill[] {
     return IQ_SKILLS.filter(s => s.iqvReq <= iq && s.groups.includes(group));
 }
 
-/** Whether a specific named skill is unlocked (drives Phase C effect hooks). */
-export function hasIqSkill(iq: number, group: string, skillName: string): boolean {
+/**
+ * Whether a specific named skill is unlocked AND switched on (drives Phase C
+ * effect hooks). `off` is the Pokémon's switched-off list
+ * (`PmdRosterEntry.iqSkillsOff`, owner 2026-12-10): a skill named there is
+ * still learned, and does nothing until the player switches it back on.
+ */
+export function hasIqSkill(iq: number, group: string, skillName: string, off?: readonly string[]): boolean {
+    if (off?.includes(skillName)) return false;
     const skill = IQ_SKILLS.find(s => s.name === skillName);
     return !!skill && skill.iqvReq <= iq && skill.groups.includes(group);
+}
+
+/**
+ * The most names a switched-off list may hold: one per skill in the IQ
+ * table, with room for the table to grow. The save's field has the same
+ * bound (`pmdRoster` v15, `maxItems`).
+ */
+export const IQ_SKILLS_OFF_MAX = 64;
+
+/**
+ * A saved switched-off list as the game reads it (owner 2026-12-10, IQ skills
+ * can be switched off per Pokémon): only names in the IQ table, each once,
+ * in the table's order. Anything else (a name a later table dropped, a
+ * non-string, no list at all) reads as on, which is every skill's default.
+ */
+export function normalizeIqSkillsOff(raw: unknown): string[] {
+    if (!Array.isArray(raw) || raw.length === 0) return [];
+    const named = new Set(raw.filter((name): name is string => typeof name === 'string'));
+    return IQ_SKILLS.filter(skill => named.has(skill.name)).map(skill => skill.name);
 }

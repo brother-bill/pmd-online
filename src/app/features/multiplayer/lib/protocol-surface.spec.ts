@@ -126,6 +126,12 @@ const PROTOCOL_KINDS = [
     // Co-op mission objectives use the same intent-up / ordered-event-down
     // spine, so completion survives history replay and late-join snapshots.
     'completeMission', 'missionCompleted',
+    // Leave after a finished request (owner 2026-12-10): one intent, no new
+    // event. Each member answers the question alone, and the one who leaves
+    // tells the host, which takes them off the floor at once with the
+    // existing `peerLeftFloor` (`reason: 'leftRun'`) rather than holding the
+    // round until the presence sweep proves they went home.
+    'leaveRun',
     // A claimed find-item is durable independently of its tile. If its owner
     // reconnects under a new Trystero id, this intent/event pair reassigns
     // the stranded copy through the same ordered floor stream.

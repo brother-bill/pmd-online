@@ -75,6 +75,7 @@ export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
     createRosterStats,
+    setIqSkillsOff,
     reformStats,
     createKecleonStats,
     createOutlawStats,

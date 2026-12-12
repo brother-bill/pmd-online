@@ -9,6 +9,7 @@ import {
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
     iqGroupFor,
+    normalizeIqSkillsOff,
 } from '../../../../shared/lib/pokemon-data';
 import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -24,6 +25,8 @@ export interface RosterStatSource {
     level: number;
     xp: number;
     iq?: number;
+    /** IQ skills switched off for it (roster schema v15); absent = all on. */
+    iqSkillsOff?: readonly string[];
     gender?: 'M' | 'F';
     statBoosts?: Partial<Record<'atk' | 'def' | 'spAtk' | 'spDef' | 'speed' | 'maxHp', number>>;
     /**
@@ -197,10 +200,26 @@ export function createRosterStats(entry: RosterStatSource, statsSpecies = entry.
     if (entry.levelCap !== undefined) stats.levelCap = entry.levelCap;
     stats.iq = entry.iq ?? 0;
     stats.iqGroup = iqGroupFor(entry.dexNo, getPMDSpecies(entry.species)?.eggGroups ?? []);
+    // Before the stat skills below: a switched-off Brick Tough adds no HP.
+    setIqSkillsOff(stats, entry.iqSkillsOff);
     stats.gender = entry.gender;
     applyPermanentBoosts(stats, entry.statBoosts);
     applyIqStatSkills(stats);
     return stats;
+}
+
+/**
+ * The IQ skills switched off for a roster member (schema v15, owner
+ * 2026-12-10) onto its dungeon body, read through `normalizeIqSkillsOff`:
+ * the key is set only when something is off, so a body with every skill on
+ * carries nothing, as one built before the switch existed does. The
+ * build-time stat skills (Brick Tough, Aggressor, …) read it when the body
+ * is built; every other skill reads it whenever it is asked.
+ */
+export function setIqSkillsOff(stats: EntityStats, raw: unknown): void {
+    const off = normalizeIqSkillsOff(raw);
+    if (off.length > 0) stats.iqSkillsOff = off;
+    else delete stats.iqSkillsOff;
 }
 
 /**
