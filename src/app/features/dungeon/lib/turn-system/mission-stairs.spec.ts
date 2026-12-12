@@ -15,6 +15,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { EventBus } from '../../../../shared/events/event-bus';
 import { AppEvents } from '../../../../shared/events/event-types';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * "Your mission here isn't done. Leave anyway?" (owner 2026-10-05) — the
@@ -49,7 +50,7 @@ function floorTiles(): Tile[][] {
 
 function makeState(): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles(), HIDDEN_STAIRS);
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY, HIDDEN_STAIRS);
     return state;
 }
 

@@ -28,6 +28,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction } from './entity-types';
 import { canEnterTile, traversalFor, traversalOf } from './terrain-traversal';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * A Pokémon that phases through walls (a Ghost; later the Mobile Scarf)
@@ -118,7 +119,7 @@ function fixture(opts: FixtureOptions = {}) {
     const dataManager = renderer.getDataManager();
 
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     let turns = 0;
     let belly = 100;

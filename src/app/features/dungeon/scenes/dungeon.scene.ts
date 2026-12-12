@@ -62,6 +62,8 @@ import { applyPartyWallBreak, applyWallBreak } from '../lib/wall-break/apply-wal
 import { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon-object-manager';
 import { DungeonItemManager } from '../lib/dungeon-item-manager/dungeon-item-manager';
 import { DungeonStateManager } from '../lib/dungeon-state';
+import { runFloorLootKey } from '../lib/run-loot-key';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 import { enableDungeonYSort } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { StorySayService } from '../../story/services/story-say.service';
@@ -8004,8 +8006,11 @@ export class DungeonScene extends BaseScene {
             this.run.isPit() ? 1 : floorNumber,
         );
         const hiddenAt = lastStep.dungeon_generation_info;
+        // The loot pool's key, from the same run and floor as the piles.
+        const lootKey = runFloorLootKey(this.run, floorNumber);
         this.dungeonState.processGenerationResult(
             lastStep.dungeon_data.list_tiles,
+            lootKey,
             hiddenStairs && hiddenAt.hidden_stairs_spawn_x >= 0
                 ? { x: hiddenAt.hidden_stairs_spawn_x, y: hiddenAt.hidden_stairs_spawn_y }
                 : undefined,
@@ -8019,7 +8024,7 @@ export class DungeonScene extends BaseScene {
         // has already spent the gameplay stream on the seed's items, so the
         // wild Pokémon rolled on it next are the seed's (owner 2026-12-06).
         if (seeded && !tutorial && contentsSeed !== undefined && this.run.contentsSalt() !== null) {
-            this.dungeonState.rerollFloorItems(contentsSeed);
+            this.dungeonState.rerollFloorItems(contentsSeed, lootKey);
         }
         // Buried items (in walls), on their own stream off the contents seed,
         // so the gameplay stream above is spent exactly as before. Regular
@@ -8235,13 +8240,14 @@ export class DungeonScene extends BaseScene {
         this.dungeonRenderer.renderTiles(this.secretRoom.tiles);
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         // The chamber lies off the floor whose seal it opened, so its piles
-        // are worth that floor's.
+        // are worth that floor's, and its loot is that floor's pool.
         this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
-        this.dungeonState.processGenerationResult(this.secretRoom.tiles);
+        const lootKey = runFloorLootKey(this.run, floorNumber);
+        this.dungeonState.processGenerationResult(this.secretRoom.tiles, lootKey);
         // The last floor's item sprites go with its state, before the art wait.
         this.itemManager?.clear();
         if (this.run.isActive() && this.run.contentsSalt() !== null && !this.run.isTutorial?.()) {
-            this.dungeonState.rerollFloorItems(contentsSeed);
+            this.dungeonState.rerollFloorItems(contentsSeed, lootKey);
         }
 
         // The chamber's whole point: one deposit box, always, on the tile
@@ -8989,7 +8995,9 @@ export class DungeonScene extends BaseScene {
         );
         this.dungeonRenderer.renderTiles(this.dojoArena.tiles);
         this.dungeonState.setMoneyLevel(1);
-        this.dungeonState.processGenerationResult(this.dojoArena.tiles);
+        // The mat lays no items, and the dojo's DL is a ruleset's level cap,
+        // not a loot band, so it takes the neutral key.
+        this.dungeonState.processGenerationResult(this.dojoArena.tiles, NEUTRAL_LOOT_KEY);
         // Nothing to pick up and nowhere to go: the mat carries traps and
         // fighters, and that is the whole inventory of the room.
         this.itemManager?.clear();

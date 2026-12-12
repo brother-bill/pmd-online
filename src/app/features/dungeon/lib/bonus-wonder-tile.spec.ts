@@ -8,6 +8,7 @@ import { fingerprintFloor } from '../../../../testing/floor-fingerprint';
 import { DungeonGenerator, floorHasHiddenStairs } from './dungeon-generator/dungeon-generator';
 import { DungeonStateManager } from './dungeon-state';
 import { bonusWonderTileSite, floorHasBonusWonderTile, layBonusWonderTile } from './floor-dressing';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The bonus Wonder Tile (owner 2026-12-04: more Wonder Tiles than Explorers
@@ -37,7 +38,7 @@ function buildFloor(floorSeed: number, dl: number) {
     const info = step.dungeon_generation_info;
     seedGameplayRng(gameplaySeedForFloor(floorSeed));
     state.setMoneyLevel(dl);
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     const spawn: GridPosition = { x: info.player_spawn_x, y: info.player_spawn_y };
     return { state, tiles, spawn };
 }
