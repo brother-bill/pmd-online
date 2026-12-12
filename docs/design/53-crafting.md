@@ -1,5 +1,7 @@
 # 53 — Crafting: materials, tools, recipes and the stations that make them
 
+<!-- doc-followups-baseline: 4 -->
+
 _Provenance: written 2026-10-04 by the planning run of ticket #1438,
 from the owner's request of 2026-10-04 for an Animal Crossing / Hello Kitty
 Island Adventure-style crafting table. **Plan only. No code has changed.**

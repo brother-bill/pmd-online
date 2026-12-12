@@ -16,7 +16,7 @@ import {
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    XRAY_ITEMS, ZOOM_ITEMS, oneIn,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
@@ -56,7 +56,10 @@ import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter'
 import { DEFAULT_PMD_STAT_STAGES, type PMDDamageContext } from '../../shared/lib/pokemon-data/pmd-types';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
-import { BALANCE } from '../../shared/config/balance.config';
+import { BALANCE, getEnemyBpCap, isMoveBpAllowedForEnemy } from '../../shared/config/balance.config';
+import { rollEosMoveset } from '../../shared/lib/pokemon-data/pmd-learnset';
+import { percent } from './lib/wiki-words';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import {
     GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, canZoomDungeon, describeItem, getItemDef, minimapRevealsFor,
 } from '../../shared/config/item-registry';
@@ -730,6 +733,80 @@ describe('player wiki lines the #5448 audits corrected', () => {
         const text = prose('rank');
         expect(text).not.toMatch(/only go up/);
         expect(text).toContain(`${BALANCE.kecleonTheftRpPenaltyPer100} points for every 100 Poké of loot, rounded up, at most ${BALANCE.kecleonTheftRpPenaltyCap}, and never below zero`);
+    });
+});
+
+/**
+ * Wild Pokémon moves (#6025 phase 2, docs/audit/wild-move-variance.md §7):
+ * a moveset rolled as Explorers of Sky's `GetMonsterMoves`, and a turn that
+ * is one draw over the moves and the regular attack (`EnemyAI.eosMoveDraw`).
+ */
+describe('wild Pokémon moves (#6025)', () => {
+    const topic = (): WikiTopic => section('floors').topics.find(t => t.title === 'Enemies and allies')!;
+    const text = (): string => topicProse(topic()).join(' ');
+    /** The regular attack's share of the draw with `n` usable moves, from BALANCE. */
+    const regularShare = (n: number): number => {
+        const row = BALANCE.enemyRegularAttackWeights;
+        const regular = row[Math.min(n, row.length - 1)]!;
+        return regular / (regular + n * BALANCE.enemyMoveAiWeight);
+    };
+
+    it('carries the moveset, the draw, the reach rule and the bosses, beside the trap and early-move rules', () => {
+        expect(topic().bullets).toEqual(expect.arrayContaining([...WILD_MOVE_TEXT]));
+        expect(topic().difference).toBe(WILD_MOVE_DIFFERENCE);
+        const words = text();
+        expect(words).toMatch(/always knows the last move it learned by leveling up/);
+        expect(words).toMatch(/two of one species on the same floor can know different moves/);
+        expect(words).toMatch(/draws between the moves it can use and its regular attack/);
+        expect(words).toMatch(/The fewer moves it can use, the likelier the regular attack/);
+        expect(words).toMatch(/cannot reach you, it uses its regular attack when it stands beside you, and takes a step/);
+        expect(words).toContain('Early enemies never use very strong moves.');
+        expect(words).toMatch(/Bosses keep their own moves/);
+        expect(topic().bullets!.some(line => line.includes('traps'))).toBe(true);
+        for (const source of ['enemy-ai.ts', 'wild-moveset.ts', 'enemy-spawner.ts']) {
+            expect(section('floors').sources.some(path => path.endsWith(`/${source}`))).toBe(true);
+        }
+    });
+
+    it('names no move-choice rule the AI lacks', () => {
+        // A wild Pokémon neither scores its moves nor prefers the strongest or
+        // the best-typed one: every usable move weighs the same in one draw.
+        const words = text();
+        expect(words).not.toMatch(/scor|strongest|best move|super.?effective|type match|first move|in (slot )?order|prefer/i);
+        expect(typeof BALANCE.enemyMoveAiWeight).toBe('number');
+        expect(WILD_MOVE_DIFFERENCE).toMatch(/Every move has the same weight in the draw/);
+        expect(WILD_MOVE_DIFFERENCE).toMatch(/this game’s own rule/);
+    });
+
+    it('quotes the draw’s shares from BALANCE, and nothing else', () => {
+        const eachMove = (1 - regularShare(4)) / 4;
+        const quoted = [percent(eachMove), percent(regularShare(4)), percent(regularShare(1))];
+        expect(text()).toContain(`with four moves, each move comes up ${quoted[0]} of the time and the regular attack ${quoted[1]}; with one move, the regular attack comes up ${quoted[2]} of the time`);
+        expect(text().match(/\d+(?:\.\d+)?%/g)).toEqual(quoted);
+        // "The fewer moves it can use, the likelier the regular attack."
+        const shares = [0, 1, 2, 3, 4].map(regularShare);
+        expect(shares[0]).toBe(1);
+        for (let n = 1; n < shares.length; n++) expect(shares[n]!).toBeLessThan(shares[n - 1]!);
+    });
+
+    it('keeps the last level-up move and draws the rest, as rollEosMoveset does', () => {
+        const learnset = ['Tackle', 'Growl', 'Ember', 'Smokescreen', 'Scratch', 'Leer', 'Bite', 'Flamethrower']
+            .map((move, i) => [i * 5 + 1, move] as const);
+        const sets = new Set<string>();
+        for (let seed = 1; seed <= 40; seed++) {
+            const moves = rollEosMoveset(learnset, 50, mulberry32(seed));
+            expect(moves).toHaveLength(4);
+            expect(moves).toContain('Flamethrower');
+            sets.add([...moves].sort().join('/'));
+        }
+        expect(sets.size).toBeGreaterThan(1);
+    });
+
+    it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {
+        const early = getEnemyBpCap(1);
+        expect(Number.isFinite(early)).toBe(true);
+        expect(isMoveBpAllowedForEnemy(early + 1, 1, false)).toBe(false);
+        expect(isMoveBpAllowedForEnemy(early + 1, 100, false)).toBe(true);
     });
 });
 

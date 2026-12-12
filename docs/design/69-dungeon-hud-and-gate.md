@@ -1,5 +1,7 @@
 # 69 — The dungeon HUD and the Dungeon Gate, after the owner's two references
 
+<!-- doc-followups-baseline: 3 -->
+
 _Provenance: written 2026-11-03 in an operator session, from the owner's
 brief the same day (quoted in §0) and doc 68 §0's "UI" line, which names
 this doc. **Design + implementation spec, nothing built.** The owner's words

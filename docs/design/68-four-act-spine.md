@@ -1,5 +1,7 @@
 # 68: The four-act spine, and Act 2 "The Toll"
 
+<!-- doc-followups-baseline: 13 -->
+
 _Provenance: written 2026-11-03 in an operator session, from the owner's
 answers to the doc 61 story audit the same day; revised the same day with
 the owner's review (§0.1). **Act 2 is APPROVED with the owner's edits

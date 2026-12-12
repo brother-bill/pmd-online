@@ -1,5 +1,7 @@
 # 86. Input and focus standards: one stop per group, the same keys everywhere
 
+<!-- doc-followups-baseline: 2 -->
+
 _Provenance: **a standard the owner and the operator agreed** (2026-12-04,
 from the owner's request to improve the dungeon HUD's quick item bar "and
 write down the game's input and focus standards so every list and HUD group

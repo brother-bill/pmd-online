@@ -40,6 +40,8 @@ import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-e
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { IQ_SKILLS } from '../../shared/lib/pokemon-data/pmd-iq';
+import { MAX_IQ } from '../../shared/lib/pokemon-data/pmd-gummi';
+import { MAX_LEVEL } from '../../shared/types/pokemon';
 import { pmdGenerations } from '../../shared/lib/pokemon-data/pmd-generations';
 import { MOVE_RANGE_TILES } from '../../shared/lib/pokemon-data/move-range-tiles';
 import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter';
@@ -290,6 +292,40 @@ const ENEMY_TRAP_RULE = NO_WILD_TRAPS
     : PLAYER_ONLY_TRAPS.length === 0
       ? 'Enemies spring traps too.'
       : `Enemies spring traps too, except the ${listAnd(PLAYER_ONLY_TRAPS.map(type => trapDisplayName(type)))}: only your team sets ${PLAYER_ONLY_TRAPS.length === 1 ? 'that one' : 'those'} off.`;
+
+/**
+ * The regular attack's share of a wild Pokémon's move draw when it can use
+ * `usable` moves (`EnemyAI.eosMoveDraw`): each move weighs
+ * `BALANCE.enemyMoveAiWeight`, the regular attack
+ * `BALANCE.enemyRegularAttackWeights[usable]`, in one draw.
+ */
+function regularAttackShare(usable: number): number {
+    const row = BALANCE.enemyRegularAttackWeights;
+    const regular = row[Math.min(usable, row.length - 1)]!;
+    return regular / (regular + usable * BALANCE.enemyMoveAiWeight);
+}
+
+/** A full moveset, the case the draw's shares are quoted for, and how the page says it. */
+const FULL_MOVESET = 4;
+const FULL_MOVESET_WORDS = 'four moves';
+
+/**
+ * How a wild Pokémon gets its moves and picks one each turn
+ * (docs/audit/wild-move-variance.md §7): its moveset is `rollEosMoveset`
+ * over its level-up moves (`wild-moveset.ts`, `enemy-spawner.ts`), its turn
+ * `EnemyAI.eosMoveDraw`. A boss keeps its own kit and the tuned picker.
+ */
+export const WILD_MOVE_TEXT: readonly string[] = [
+    'A wild Pokémon always knows the last move it learned by leveling up. Its other moves are drawn at random from the ones it learned before, so two of one species on the same floor can know different moves.',
+    `Each turn it draws between the moves it can use and its regular attack. The fewer moves it can use, the likelier the regular attack: with ${FULL_MOVESET_WORDS}, each move comes up ${percent((1 - regularAttackShare(FULL_MOVESET)) / FULL_MOVESET)} of the time and the regular attack ${percent(regularAttackShare(FULL_MOVESET))}; with one move, the regular attack comes up ${percent(regularAttackShare(1))} of the time.`,
+    'If the drawn move cannot reach you, it uses its regular attack when it stands beside you, and takes a step when it does not.',
+    'Early enemies never use very strong moves.',
+    'Bosses keep their own moves and their own way of choosing them.',
+];
+
+/** What the wild move draw does differently from Explorers of Sky. */
+export const WILD_MOVE_DIFFERENCE =
+    'Every move has the same weight in the draw. Explorers of Sky gives each move a weight of its own, and those weights are not known yet. Keeping very strong moves out of early dungeons is this game’s own rule.';
 
 /** The traps that are spent after a number of uses (`trapUseLimit`). */
 const LIMITED_TRAPS: readonly TrapType[] = TRAP_DEFS.filter(
@@ -2102,6 +2138,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/config/balance.config.ts',
             'src/app/features/dungeon/lib/turn-system/terrain-traversal.ts',
             'src/app/features/dungeon/lib/turn-system/enemy-ai.ts',
+            'src/app/features/dungeon/lib/wild-moveset.ts',
+            'src/app/features/dungeon/lib/turn-system/enemy-spawner.ts',
         ],
         topics: [
             { title: 'Sight and the clock', bullets: [
@@ -2131,12 +2169,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: WEATHER_TABLE,
             difference: 'Fog and Cloudy are Mystery Dungeon weathers. Snow does not raise Ice types’ Defense here.' },
             { title: 'Enemies and allies', bullets: [
-                `Enemies path around obstacles, remember where they saw you, and pick moves by scoring them. ${ENEMY_TRAP_RULE}`,
-                'Early enemies never use very strong moves.',
+                `Enemies path around obstacles and remember where they saw you. ${ENEMY_TRAP_RULE}`,
+                ...WILD_MOVE_TEXT,
                 'You can give each ally standing orders and hand the lead to an ally mid-floor.',
                 'A move that hits an area also hits your partner. The game asks first, once per dungeon run. Tick “Don’t ask again for 24 hours” to skip the question for a day, or turn it off in Settings → Controls.',
                 'Allies suffer conditions just as you do, and can faint from them.',
-            ] },
+            ], difference: WILD_MOVE_DIFFERENCE },
         ],
     },
     {
@@ -2511,6 +2549,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A Wonder Gummi gives +${flatIq('wonder_gummi')} and Nectar +${flatIq('nectar')}. In a dungeon each of them also restores ${GUMMI_DUNGEON_BELLY} Belly.`,
                 `A Rainbow Gummi counts as every type, so it gives any Pokémon the +5 of its own type. In a dungeon it restores ${rainbowGummiBelly()} Belly.`,
                 'A Pokémon’s IQ group decides which skills it can ever learn.',
+                'Outside a dungeon, the juice bar at Spinda’s Café blends Gummis into juice for any Pokémon on your team, as many at once as you like (see Spinda’s Café).',
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
@@ -3007,6 +3046,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/features/restaurant/lib/kitchen/kitchen-machine.ts',
             'src/app/features/restaurant/lib/kitchen/kitchen-run.ts',
             'src/app/features/restaurant/scenes/restaurant.scene.ts',
+            'src/app/features/restaurant/ui/dialog/juice-bar/juice-bar.model.ts',
+            'src/app/features/dungeon/lib/gummi-feed.ts',
         ],
         topics: [
             { title: 'Starting a shift', paragraphs: [
@@ -3041,6 +3082,10 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Lobby settings', paragraphs: [
                 'The settings help a kitchen that wants more time. They change the star goals, never the pay.',
             ], table: CAFE_ASSIST_TABLE },
+            { title: 'The juice bar', paragraphs: [
+                'The café’s card has a Juice Bar row. Spinda blends a Gummi, a vitamin, a Life Seed, a Joy Seed or a Golden Seed from your bag or storage into juice for any Pokémon on your team. It does just what eating it in a dungeon does, and stays with that Pokémon.',
+                `Gummis, vitamins and the Life Seed go by the handful: pick how many, or All. A Gummi raises IQ by what it would give that Pokémon in a dungeon (see Recruitment & IQ), and a handful stops at IQ ${MAX_IQ}, using only the Gummis eaten. A Joy or Golden Seed is one at a time, and a Pokémon at Lv. ${MAX_LEVEL} cannot have one.`,
+            ] },
         ],
     },
     {
