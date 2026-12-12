@@ -2,6 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { portraitOf, speciesPortrait } from '../../lib/portraits/species-portrait';
 import type { SpeciesArtStatus } from '../../lib/portraits/species-portrait';
 import { SpeciesArtNoteComponent } from './species-art-note.component';
 import { SpeciesArtCache } from './species-art-cache';
@@ -71,16 +72,16 @@ describe('SpeciesArtCache', () => {
         const portraits = source();
         const cache = new SpeciesArtCache(portraits);
         await cache.load([
-            { species: 'Squawkabilly' },
-            { species: 'Squawkabilly' },
-            { species: 'Squawkabilly', shiny: true },
+            speciesPortrait('Squawkabilly'),
+            portraitOf({ species: 'Squawkabilly' }),
+            portraitOf({ species: 'Squawkabilly', shiny: true }),
         ]);
-        await cache.load([{ species: 'Squawkabilly' }]);
+        await cache.load([speciesPortrait('Squawkabilly')]);
 
         expect(portraits.getManifest).toHaveBeenCalledTimes(2);
-        expect(cache.url('Squawkabilly')).toBe('0931/0000/Normal');
-        expect(cache.url('Squawkabilly', true)).toBe('0931/0000_0001/Normal');
-        expect(cache.status('Squawkabilly')).toBe('portrait-only');
-        expect(cache.status('Pikachu')).toBeNull();
+        expect(cache.url(speciesPortrait('Squawkabilly'))).toBe('0931/0000/Normal');
+        expect(cache.url(portraitOf({ species: 'Squawkabilly', shiny: true }))).toBe('0931/0000_0001/Normal');
+        expect(cache.status(speciesPortrait('Squawkabilly'))).toBe('portrait-only');
+        expect(cache.status(speciesPortrait('Pikachu'))).toBeNull();
     });
 });

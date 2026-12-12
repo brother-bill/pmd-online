@@ -44,6 +44,8 @@ import type { PmdRosterEntry } from '../../../../../core/services/database/datab
 import type { PendingPrize } from '../../../../../shared/lib/registry/registry-types';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { portraitOf } from '../../../../../shared/lib/portraits/species-portrait';
+import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { arrivedAsLine } from '../../../../../shared/components/species-art-note/arrived-as-line';
 import { RegisterOriginBadgeComponent } from '../../../../../shared/components/register-origin-badge/register-origin-badge.component';
 import { registerOriginBadge } from '../../../../../shared/lib/roster/register-origin-badge';
@@ -439,7 +441,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 </p>
                 }
                 <p class="detail-line">
-                    <app-species-art-note [status]="art.status(face(pm), pm.shiny === true, pm.arrivedAs)" />
+                    <app-species-art-note [status]="art.status(memberPortrait(pm))" />
                 </p>
                 }
                 @if (panelDetails(); as d) {
@@ -732,7 +734,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                                     (pointerenter)="hoverAt($event, box, grid, slot.index)"
                                     (click)="pressCell(member, $event)">
                                     <app-pokemon-icon
-                                        [portraitUrl]="art.url(face(member), member.shiny === true, member.arrivedAs) ?? undefined"
+                                        [portraitUrl]="art.url(memberPortrait(member)) ?? undefined"
                                         [level]="member.level"
                                         [shiny]="member.shiny === true"
                                         [held]="heldState(member)"
@@ -798,7 +800,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                     @if (cursorMember(); as m) {
                     <div class="detail-head">
                         <span class="detail-portrait" aria-hidden="true">
-                            @if (art.url(face(m), m.shiny === true, m.arrivedAs); as url) {
+                            @if (art.url(memberPortrait(m)); as url) {
                             <img [src]="url" alt="" />
                             } @else { ? }
                         </span>
@@ -845,7 +847,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                          Type and Ability, its value drawn as the note's chip. -->
                     <p class="detail-row" appAutoScrollLine>
                         <span class="detail-key">{{ t('story.register.detail.art') }}</span>
-                        <app-species-art-note [status]="art.status(face(m), m.shiny === true, m.arrivedAs)" />
+                        <app-species-art-note [status]="art.status(memberPortrait(m))" />
                     </p>
                     <!-- The Status panel's own stats (the shared sheet over
                          describeStatus), for anyone the cursor is on, party
@@ -1860,7 +1862,7 @@ export class TeamManagementDialogComponent {
                 types: this.typesOf(member),
                 seal: this.sealWord(member),
             }),
-            iconUrl: this.art.url(this.face(member), member.shiny === true, member.arrivedAs) ?? undefined,
+            iconUrl: this.art.url(this.memberPortrait(member)) ?? undefined,
         };
     });
 
@@ -2493,7 +2495,16 @@ export class TeamManagementDialogComponent {
      * is kept in (`face`), so a switch shows at once.
      */
     private async loadPortraits(roster: readonly PmdRosterEntry[]): Promise<void> {
-        await this.art.load(roster.map(member => ({ ...member, species: this.face(member) })));
+        await this.art.load(roster.map(member => this.memberPortrait(member)));
+    }
+
+    /**
+     * A member's own face: its coat and arrived form (`portraitOf`), drawn
+     * as the forme it is kept in (`face`). Both at once: a shiny Meloetta
+     * kept in Pirouette is the shiny Pirouette portrait.
+     */
+    protected memberPortrait(member: PmdRosterEntry): PortraitSubject {
+        return portraitOf({ ...member, species: this.face(member) });
     }
 
     /**
