@@ -7,13 +7,14 @@ import type { StorySnapshot } from '../../../../story/lib/campaign';
 import { ACT1_CAMPAIGN } from '../../../../story/lib/campaigns/act1.campaign';
 import { ACT2_CAMPAIGN } from '../../../../story/lib/campaigns/act2.campaign';
 import { ACT3_CAMPAIGN } from '../../../../story/lib/campaigns/act3.campaign';
-import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';
+import { CAMPAIGN_ROUTE, storyActStates, storyLineRoutes } from '../../../../story/lib/campaigns/campaign-route';
+import { MAIN_STORY_LINE } from '../../../../story/lib/story-lines';
 import { jirachiDayBeat } from '../../../../story/lib/jirachi-week';
 import { storyJournalRows, type StoryJournalRow } from '../../../../story/lib/story-journal';
 import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../../story/config/story-runs.config';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { freeItems, storyItems, type SetOutListContext } from './set-out-rows';
-import { storyNextItemId, storyNextReason, storyNextTarget, type StoryNextTarget } from './story-next';
+import { storyNextItemId, storyNextLineId, storyNextReason, storyNextTarget, type StoryNextTarget } from './story-next';
 
 /**
  * The gate's gold "next for the story" marker (owner 2026-12-09: players
@@ -160,6 +161,7 @@ describe('storyNextReason: the words beside the gold', () => {
 });
 
 describe('storyNextItemId: one row of the list carries it', () => {
+    const LINES = storyLineRoutes({ preview: false });
     function context(expanded: (id: string, open: boolean) => boolean = (_, open) => open): SetOutListContext {
         const rows: GateRowContext = {
             t,
@@ -175,8 +177,8 @@ describe('storyNextItemId: one row of the list carries it', () => {
         return {
             t,
             rows,
-            route: CAMPAIGN_ROUTE,
-            actStates: routeActStates(CAMPAIGN_ROUTE, () => false),
+            lines: LINES,
+            actStates: storyActStates(CAMPAIGN_ROUTE, () => false),
             storyDungeons: new Set(),
             requestCounts: new Map(),
             noticesOnly: false,
@@ -193,39 +195,49 @@ describe('storyNextItemId: one row of the list carries it', () => {
 
     it("Story: the place's own row, under its act", () => {
         const items = storyItems(context());
-        const id = storyNextItemId(items, tiny, CAMPAIGN_ROUTE);
+        const id = storyNextItemId(items, tiny, LINES);
         const marked = items.find(entry => entry.id === id)!;
         expect(marked.row.kind).toBe('dungeon');
-        expect(marked.id).toBe('tiny-woods');
+        expect(marked.id).toBe('act:main:1/tiny-woods');
         expect(marked.act).toBe(1);
+        expect(marked.campaignId).toBe('act1');
     });
 
     it('Free Exploration: the same place, in its region', () => {
-        expect(storyNextItemId(freeItems(context()), tiny, CAMPAIGN_ROUTE)).toBe('tiny-woods');
+        expect(storyNextItemId(freeItems(context()), tiny, LINES)).toBe('tiny-woods');
     });
 
     it('folded away: the closed header that opens onto it, so the player still sees where to press', () => {
         const folded = context(() => false);
-        expect(storyNextItemId(storyItems(folded), tiny, CAMPAIGN_ROUTE)).toBe('act:1');
+        expect(storyNextItemId(storyItems(folded), tiny, LINES)).toBe('act:main:1');
         // A region is no fold any more: its places are listed whatever the folds say.
-        expect(storyNextItemId(freeItems(folded), tiny, CAMPAIGN_ROUTE)).toBe('tiny-woods');
+        expect(storyNextItemId(freeItems(folded), tiny, LINES)).toBe('tiny-woods');
     });
 
     it('another region picked: no row of the list carries it (the strip button does)', () => {
         const elsewhere = { ...context(), scopeRegion: 'the-sealed-coast', rows: { ...context().rows, isRegionArrived: () => true } };
-        expect(storyNextItemId(freeItems(elsewhere), tiny, CAMPAIGN_ROUTE)).toBeNull();
+        expect(storyNextItemId(freeItems(elsewhere), tiny, LINES)).toBeNull();
         expect(placementFor('tiny-woods')!.regionId).not.toBe('the-sealed-coast');
     });
 
     it('an open header never takes it (a filter left the place out), and no target is no marker', () => {
         const items = freeItems(context()).filter(entry => entry.id !== 'tiny-woods');
-        expect(storyNextItemId(items, tiny, CAMPAIGN_ROUTE)).toBeNull();
-        expect(storyNextItemId(freeItems(context()), null, CAMPAIGN_ROUTE)).toBeNull();
+        expect(storyNextItemId(items, tiny, LINES)).toBeNull();
+        expect(storyNextItemId(freeItems(context()), null, LINES)).toBeNull();
     });
 
     it('a place listed twice is marked once, on the first', () => {
         const items = freeItems(context());
         const twice = [...items, { ...items.find(entry => entry.id === 'tiny-woods')!, id: 'event:tiny' }];
-        expect(storyNextItemId(twice, tiny, CAMPAIGN_ROUTE)).toBe('tiny-woods');
+        expect(storyNextItemId(twice, tiny, LINES)).toBe('tiny-woods');
+    });
+    it("the target's story line: the one whose acts hold its campaign; none for no target or an unknown campaign", () => {
+        expect(storyNextLineId(tiny, LINES)).toBe('main');
+        const elsewhere = [...LINES, { line: { ...MAIN_STORY_LINE, id: 'other' }, acts: [{ ...CAMPAIGN_ROUTE[0], lineId: 'other', campaignId: 'other-act1' }] }];
+        expect(storyNextLineId({ ...tiny, campaignId: 'other-act1' }, elsewhere)).toBe('other');
+        // Not on the main line's list: the other line holds that act.
+        expect(storyNextItemId(storyItems(context()), { ...tiny, campaignId: 'other-act1' }, elsewhere)).toBeNull();
+        expect(storyNextLineId(null, LINES)).toBeNull();
+        expect(storyNextLineId({ ...tiny, campaignId: 'no-such-act' }, LINES)).toBeNull();
     });
 });

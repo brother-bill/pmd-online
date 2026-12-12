@@ -37,6 +37,10 @@ import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
+import { defineCampaign } from '../../../../story/lib/campaign';
+import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
+import { installBuiltInStoryCampaigns } from '../../../../story/lib/campaigns';
+import { clearStoryLines, registerStoryLine } from '../../../../story/lib/story-lines';
 
 /**
  * Set Out Exploring, the Dungeon Gate (doc 69 §4; G1 shell, G2 detail, G8
@@ -297,6 +301,16 @@ describe('SetOutDialogComponent', () => {
     const pickedRegion = () => pane().querySelector('[data-set-out-region][aria-pressed="true"]')?.getAttribute('data-set-out-region') ?? null;
     const visitButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-visit]');
     const detailTitle = () => pane().querySelector('.banner-title')?.textContent?.trim() ?? '';
+    /** One of the detail's sections that open (#6365 item 2): Requests, Local wildlife, Rules. */
+    const detailSection = (name: string) => pane().querySelector<HTMLElement>(`app-set-out-detail [data-set-out-section="${name}"]`);
+    /** Opens a detail section by its header, as a press would, and lets it render. */
+    async function openSection(name: string): Promise<HTMLElement> {
+        const section = detailSection(name)!;
+        const header = section.querySelector<HTMLButtonElement>('button.lib-expansion-panel__header')!;
+        if (header.getAttribute('aria-expanded') !== 'true') header.click();
+        await settle();
+        return detailSection(name)!;
+    }
     const enterButton = () => pane().querySelector<HTMLButtonElement>('[data-set-out-enter]')!;
     /** A phone's detail page's back bar (none side by side, none on the list). */
     const pageBack = () => pane().querySelector<HTMLButtonElement>('[data-set-out-page-back]');
@@ -1010,9 +1024,8 @@ describe('SetOutDialogComponent', () => {
             expect(pane().querySelector('.banner app-region-icon')).not.toBeNull();
             expect(pageBack()).toBeNull();
             expect(closed).not.toHaveBeenCalled();
-            const tiles = pane().querySelector('.tiles')!;
-            expect(tiles.getAttribute('aria-label')).toBe(enText('set_out.detail.tiles_label'));
-            expect(tiles.textContent).toContain(
+            const glance = pane().querySelector('[data-set-out-glance]')!;
+            expect(glance.textContent).toContain(
                 enInstant('dungeon_select.info.value.recommended', { level: dungeonLevel(TINY_WOODS.index) }),
             );
             const detail = pane().querySelector('.detail-shell .detail')!;
@@ -1098,7 +1111,7 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
-            expect(pane().querySelector('.tiles')!.textContent).toContain(
+            expect(pane().querySelector('[data-set-out-glance]')!.textContent).toContain(
                 enText('dungeon_select.info.value.floors_hidden'),
             );
         });
@@ -1286,6 +1299,227 @@ describe('SetOutDialogComponent', () => {
             tab('set_out.tab.story.name').click();
             await settle();
             expect(markers()).toHaveLength(0);
+        });
+    });
+
+    describe("the Story tab's story picker (#6365 item 4)", () => {
+        /**
+         * A second story line, registered for these tests only. The story
+         * registries are module singletons shared across spec files (app
+         * CLAUDE.md), so each test puts back exactly the built-in ones. Its
+         * names are borrowed from real keys: the en pack's stand-in throws on
+         * a missing one.
+         */
+        const SIDE = { id: 'fixture-side', nameKey: 'story.campaign.square.name', order: 5 };
+        const SIDE_ACTS = [
+            { id: 'fixture-side-act1', nameKey: 'story.campaign.act4.name' },
+            { id: 'fixture-side-act2', nameKey: 'story.campaign.act4-epilogue.name' },
+        ];
+        function registerSideLine(): void {
+            registerStoryLine(SIDE);
+            SIDE_ACTS.forEach((entry, i) => {
+                registerStoryCampaign(
+                    defineCampaign({
+                        id: entry.id,
+                        order: 200 + i,
+                        nameKey: entry.nameKey,
+                        line: { id: SIDE.id, act: i + 1 },
+                        movements: [
+                            {
+                                id: `${entry.id}.m1`,
+                                title: 'Fixture',
+                                opens: { kind: 'beat', beat: 'act1.complete' },
+                                done: { kind: 'beat', beat: `${entry.id}.done` },
+                                requiredDungeons: [TINY_WOODS.id],
+                                optionalDungeons: [],
+                                beats: [`${entry.id}.beat`],
+                            },
+                        ],
+                        beats: [{ id: `${entry.id}.beat`, home: { kind: 'hub' } }],
+                        ...(i === 1 ? { gate: { kind: 'beat' as const, beat: `${SIDE_ACTS[0].id}.complete` } } : {}),
+                    }),
+                );
+            });
+            // The main story is done; the side story's Act 1 is under way.
+            for (const entry of SIDE_ACTS) unplayed.add(`${entry.id}.complete`);
+        }
+        /** The Team Log: the side story's next scene is in Tiny Woods. */
+        function nextInSideStory(): void {
+            journalRows = [
+                {
+                    id: SIDE_ACTS[0].id,
+                    nameKey: SIDE_ACTS[0].nameKey,
+                    status: 'in-progress',
+                    done: 0,
+                    total: 1,
+                    next: { key: 'story.square.log.story.next.boss', dungeonId: TINY_WOODS.id },
+                },
+            ];
+        }
+        let restoreLayout: (() => void) | null = null;
+        afterEach(() => {
+            restoreLayout?.();
+            restoreLayout = null;
+            clearStoryLines();
+            clearStoryCampaigns();
+            installBuiltInStoryCampaigns();
+        });
+
+        const picker = () => pane().querySelector<HTMLElement>('[data-set-out-story-lines]');
+        const lineButtons = () => [...pane().querySelectorAll<HTMLButtonElement>('[data-set-out-story-line]')];
+        const lineButton = (id: string) => pane().querySelector<HTMLButtonElement>(`[data-set-out-story-line="${id}"]`)!;
+        const pickedLine = () => pane().querySelector('[data-set-out-story-line][aria-pressed="true"]')?.getAttribute('data-set-out-story-line') ?? null;
+        const heading = () => pane().querySelector<HTMLElement>('[data-set-out-story-line-head]');
+        const actHeaders = () => groupButtons().filter(b => b.getAttribute('data-kind') === 'act').map(b => b.querySelector('.group-name')!.textContent!.trim());
+        const markers = () => [...pane().querySelectorAll<HTMLElement>('[data-set-out-story-next]')];
+        const actName = (n: number, nameKey: string) => enInstant('set_out.story.act', { n, name: enText(nameKey) });
+
+        async function openStory(): Promise<Opened> {
+            const opened = await open();
+            tab('set_out.tab.story.name').click();
+            await settle();
+            return opened;
+        }
+
+        it('one story: a heading with its name and act, not a control; no picker', async () => {
+            unplayed = new Set([CAMPAIGN_ROUTE[1].completionBeat]);
+            await openStory();
+            const head = heading()!;
+            expect(head.tagName).toBe('H3');
+            expect(head.textContent).toContain(enText('story.line.main.name'));
+            // Read as two phrases, never run together ("Main StoryAct 2 of 3").
+            expect(head.textContent!.replace(/\s+/g, ' ').trim()).toBe(
+                `${enText('story.line.main.name')} ${enInstant('set_out.story.line_act', { n: 2, total: CAMPAIGN_ROUTE.length })}`,
+            );
+            expect(head.querySelector('button, [tabindex], [role]')).toBeNull();
+            expect(picker()).toBeNull();
+            expect(lineButtons()).toHaveLength(0);
+            // The acts fold beneath, as before: Act 2 under way and open.
+            expect(actHeaders().slice(0, 2)).toEqual(CAMPAIGN_ROUTE.slice(0, 2).map(act => actName(act.act, act.nameKey)));
+            expect(groupButtons().find(b => b.getAttribute('aria-expanded') === 'true')!.textContent).toContain(actName(2, CAMPAIGN_ROUTE[1].nameKey));
+        });
+
+        it('two stories: a toolbar picker, the first pressed; a press lists that story alone and the rail names its act', async () => {
+            registerSideLine();
+            await openStory();
+            expect(heading()).toBeNull();
+            const strip = picker()!;
+            expect(strip.getAttribute('role')).toBe('toolbar');
+            expect(strip.getAttribute('aria-label')).toBe(enText('set_out.story.lines_label'));
+            expect(lineButtons().map(b => b.getAttribute('data-set-out-story-line'))).toEqual(['main', SIDE.id]);
+            expect(lineButtons().every(b => b.hasAttribute('libgamebtn'))).toBe(true);
+            expect(lineButtons().filter(b => b.tabIndex === 0)).toHaveLength(1);
+            // Nothing waits in either: the first story, done.
+            expect(pickedLine()).toBe('main');
+            expect(pane().querySelector('[data-set-out-story-line-progress]')!.textContent).toContain(
+                enInstant('set_out.story.line_done', { total: CAMPAIGN_ROUTE.length }),
+            );
+            expect(lineButton('main').getAttribute('aria-label')).toBe(
+                `${enText('story.line.main.name')}, ${enInstant('set_out.story.line_done', { total: CAMPAIGN_ROUTE.length })}`,
+            );
+            expect(actHeaders()).toEqual(CAMPAIGN_ROUTE.map(act => actName(act.act, act.nameKey)));
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.story.detail_done'));
+
+            const side = lineButton(SIDE.id);
+            side.focus();
+            side.click();
+            await settle();
+            expect(pickedLine()).toBe(SIDE.id);
+            expect(document.activeElement).toBe(lineButton(SIDE.id));
+            expect(actHeaders()).toEqual(SIDE_ACTS.map((act, i) => actName(i + 1, act.nameKey)));
+            expect(pane().querySelector('[data-set-out-story-line-progress]')!.textContent).toContain(
+                enInstant('set_out.story.line_act', { n: 1, total: 2 }),
+            );
+            expect(selectedTab().textContent).toContain(actName(1, SIDE_ACTS[0].nameKey));
+            // Its Act 1 is open, Tiny Woods under it; its Act 2 is shut and says why.
+            expect(row(/tiny woods/i)).toBeTruthy();
+            expect(groupButtons().find(b => b.classList.contains('locked'))!.textContent).toContain(actName(2, SIDE_ACTS[1].nameKey));
+        });
+
+        it('opens on the story with a scene waiting, and the gate opens on Story for it', async () => {
+            registerSideLine();
+            // A story run of the side story's act, left for later (R74): a scene waiting in that story only.
+            waitingRuns = [{ runId: RASCAL_CHASE_ID, campaignId: SIDE_ACTS[0].id }];
+            await open();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.story.name'));
+            expect(pickedLine()).toBe(SIDE.id);
+        });
+
+        it('keyboard: Left/Right walk the picker, a press picks, Down reaches the list', async () => {
+            registerSideLine();
+            restoreLayout = makeElementsVisible();
+            await openStory();
+            const main = lineButton('main');
+            main.focus();
+            key('ArrowRight', main);
+            await settle();
+            expect(document.activeElement).toBe(lineButton(SIDE.id));
+            expect(pickedLine()).toBe('main');
+            (document.activeElement as HTMLButtonElement).click();
+            await settle();
+            expect(pickedLine()).toBe(SIDE.id);
+            key('ArrowLeft', document.activeElement!);
+            await settle();
+            expect(document.activeElement).toBe(main);
+            key('ArrowDown', main);
+            await settle();
+            expect(document.activeElement).toBe(chip('requests'));
+            key('ArrowDown', document.activeElement!);
+            await settle();
+            expect(groupButtons()).toContain(document.activeElement);
+        });
+
+        it('pad: the d-pad walks the picker, A picks, the list follows', async () => {
+            registerSideLine();
+            TestBed.inject(InputDeviceService).use('gamepad');
+            restoreLayout = makeElementsVisible();
+            await openStory();
+            lineButton('main').focus();
+            await settle();
+            pad('pmdDialogRight', 'down');
+            pad('pmdDialogRight', 'up');
+            await settle();
+            expect(document.activeElement).toBe(lineButton(SIDE.id));
+            now += GRACE + 10;
+            pad(CONFIRM, 'down');
+            pad(CONFIRM, 'up');
+            await settle();
+            expect(pickedLine()).toBe(SIDE.id);
+            expect(document.activeElement).toBe(lineButton(SIDE.id));
+            expect(actHeaders()[0]).toBe(actName(1, SIDE_ACTS[0].nameKey));
+            for (const _ of [0, 1]) {
+                pad('pmdDialogDown', 'down');
+                pad('pmdDialogDown', 'up');
+                await settle();
+            }
+            expect(groupButtons()).toContain(document.activeElement);
+        });
+
+        it("the marker follows the story: on the other story's button while it is not picked, then on its row", async () => {
+            registerSideLine();
+            nextInSideStory();
+            await openStory();
+            expect(pickedLine()).toBe('main');
+            expect(markers()).toHaveLength(1);
+            const side = lineButton(SIDE.id);
+            expect(side.contains(markers()[0])).toBe(true);
+            const reason = enInstant('set_out.row.story_next', {
+                reason: enInstant('story.square.log.story.next.boss', { dungeon: TINY_WOODS.displayName }),
+            });
+            expect(side.getAttribute('aria-label')).toContain(reason);
+
+            side.click();
+            await settle();
+            expect(markers()).toHaveLength(1);
+            expect(row(/tiny woods/i).contains(markers()[0])).toBe(true);
+            expect(lineButton(SIDE.id).querySelector('[data-set-out-story-next]')).toBeNull();
+            expect(lineButton(SIDE.id).getAttribute('aria-label')).not.toContain(reason);
+
+            // Back on the main story: Tiny Woods there is not the side story's next step.
+            lineButton('main').click();
+            await settle();
+            expect(markers()).toHaveLength(1);
+            expect(lineButton(SIDE.id).contains(markers()[0])).toBe(true);
         });
     });
 
@@ -1736,9 +1970,11 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
 
-            const list = pane().querySelector('.place-requests')!;
-            const heading = document.getElementById(list.getAttribute('aria-labelledby')!)!;
-            expect(heading.textContent).toContain(enText('set_out.requests.heading'));
+            const section = await openSection('requests');
+            expect(section.querySelector('button.lib-expansion-panel__header')!.textContent).toContain(
+                enText('set_out.detail.section.requests'),
+            );
+            const list = section.querySelector('.place-requests')!;
             const request = list.querySelector<HTMLButtonElement>('button.request')!;
             expect(request.getAttribute('data-state')).toBe('taken');
 
@@ -1787,12 +2023,14 @@ describe('SetOutDialogComponent', () => {
             row(/tiny woods/i).focus();
             await settle();
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
-            const sections = [...pane().querySelectorAll('app-set-out-detail h4.section')].map(h => h.textContent ?? '');
-            const storyAt = sections.findIndex(text => text.includes(enText('dungeon_select.info.story_quests_heading')));
-            const requestsAt = sections.findIndex(text => text.includes(enText('set_out.requests.heading')));
-            expect(storyAt).toBeGreaterThanOrEqual(0);
-            expect(storyAt).toBeLessThan(requestsAt);
-            expect(pane().textContent).not.toContain(enText('set_out.requests.none'));
+            // Story quests stay open, above the Requests section.
+            const storyHeading = [...pane().querySelectorAll('app-set-out-detail h4.section')].find(h =>
+                h.textContent!.includes(enText('dungeon_select.info.story_quests_heading')),
+            )!;
+            expect(storyHeading).toBeDefined();
+            const requests = await openSection('requests');
+            expect(storyHeading.compareDocumentPosition(requests) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            expect(requests.textContent).not.toContain(enText('set_out.requests.none'));
 
             pane().querySelector<HTMLButtonElement>('[data-set-out-view="map"]')!.click();
             await settle();
@@ -1805,8 +2043,13 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
-            const wildlife = pane().querySelector('app-set-out-wildlife')!;
-            expect(wildlife.textContent).toContain(enText('set_out.wildlife.heading'));
+            // A section that opens, named by its header; closed, it loads nothing.
+            expect(pane().querySelector('app-set-out-wildlife')).toBeNull();
+            const section = await openSection('wildlife');
+            expect(section.querySelector('button.lib-expansion-panel__header')!.textContent).toContain(
+                enText('set_out.wildlife.heading'),
+            );
+            const wildlife = section.querySelector('app-set-out-wildlife')!;
             expect(wildlife.querySelectorAll('.tier').length).toBeGreaterThan(0);
         });
 
@@ -1816,8 +2059,9 @@ describe('SetOutDialogComponent', () => {
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
             row(/tiny woods/i).focus();
             await settle();
+            await openSection('wildlife');
             const wildlife = () => pane().querySelector('app-set-out-wildlife')!;
-            expect(wildlife().textContent).toContain(enText('set_out.wildlife.heading'));
+            expect(detailSection('wildlife')!.textContent).toContain(enText('set_out.wildlife.heading'));
             expect(wildlife().textContent).toContain(enText('set_out.wildlife.loading'));
             expect(wildlife().querySelectorAll('.tier')).toHaveLength(0);
             spawnTables.set(DUNGEON_SPAWN_TABLES);
@@ -1826,7 +2070,7 @@ describe('SetOutDialogComponent', () => {
             expect(wildlife().querySelectorAll('.tier').length).toBeGreaterThan(0);
         });
 
-        it('a failed load is reported and the section left out, never stuck on loading', async () => {
+        it('a failed load is reported and the list left out, never stuck on loading', async () => {
             spawnTables.set(null);
             const failure = new Error('chunk failed');
             loadSpawnTables = () => Promise.reject(failure);
@@ -1836,8 +2080,11 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(reported).toHaveBeenCalledWith('set-out/spawn-tables', failure);
             expect(detailTitle()).toBe(TINY_WOODS.displayName);
+            // The section keeps its facts (enemies, the boss) and drops the list.
+            const section = await openSection('wildlife');
+            expect(section.querySelector('app-set-out-wildlife')).toBeNull();
+            expect(section.querySelector('[data-fact="boss"]')).not.toBeNull();
             expect(pane().textContent).not.toContain(enText('set_out.wildlife.loading'));
-            expect(pane().textContent).not.toContain(enText('set_out.wildlife.heading'));
         });
     });
 

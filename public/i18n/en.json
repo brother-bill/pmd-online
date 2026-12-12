@@ -419,7 +419,6 @@
                 "locked": "Locked"
             },
             "subtitle": "{{region}} · {{band}}",
-            "tiles_label": "At a glance",
             "tile": {
                 "cap": "Team level cap",
                 "cap_maybe": "Possible level cap",
@@ -427,7 +426,6 @@
                 "cap_none_label": "Team level",
                 "cap_none": "No level cap"
             },
-            "flags_label": "What to expect",
             "flag": {
                 "recruit": "Recruiting possible",
                 "recruit_boss": "Recruiting: the boss only",
@@ -445,7 +443,17 @@
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
             "more_pad": "More below: scroll with the right stick",
-            "back_to": "Back to {{tab}}"
+            "back_to": "Back to {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Requests",
+                "requests_count_none": "none for this place",
+                "requests_count_one": "1 request",
+                "requests_count_many": "{{count}} requests"
+            }
         },
         "footer": {
             "setting_out": "Setting out",
@@ -489,7 +497,10 @@
             "soon_hint": "Still being written.",
             "progress": "Required places cleared: {{met}} of {{needed}}",
             "regions_line": "Through: {{regions}}",
-            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places"
+            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places",
+            "lines_label": "Stories",
+            "line_act": "Act {{n}} of {{total}}",
+            "line_done": "All {{total}} acts done"
         },
         "kicker": {
             "event": "Event",
@@ -11878,7 +11889,8 @@
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
-                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
+                    "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
                 }
             },
             "handout": {
@@ -17326,7 +17338,10 @@
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
-                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-items-only": "Claimed {{items}}!",
+                "rescue-confirmed": "Rescue confirmed!",
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",

@@ -7,6 +7,7 @@ import {
     requiredMet,
     type CampaignRouteAct,
     type RouteActState,
+    type StoryLineRoute,
 } from '../../../../story/lib/campaigns/campaign-route';
 import {
     dungeonRow,
@@ -39,7 +40,10 @@ import type { EventFilter, EventKind } from './gate-tabs';
 /** An act of the story, as a row that folds its dungeons (the Story tab). */
 export interface ActRow {
     readonly kind: 'act';
+    /** `act:<lineId>:<n>`: unique across story lines, and the fold's key. */
     readonly id: string;
+    readonly lineId: string;
+    readonly campaignId: string;
     readonly act: number;
     readonly label: string;
     readonly blurb: string;
@@ -61,6 +65,8 @@ export interface StoryRunRow {
     readonly kind: 'story-run';
     readonly id: string;
     readonly runId: string;
+    /** The act's campaign: the act this run is listed under, whatever its line. */
+    readonly campaignId: string;
     readonly act: number;
     readonly label: string;
     /** The run's waiting line, or why a party cannot set out on it. */
@@ -85,8 +91,10 @@ export interface SetOutItem {
     readonly kicker: RowKicker | null;
     /** Story tab only: is this place one the act needs? Null elsewhere. */
     readonly required: boolean | null;
-    /** Story tab only: the act this place is listed under. Null elsewhere. */
+    /** Story tab only: the act this place is listed under (its number in its line). Null elsewhere. */
     readonly act: number | null;
+    /** Story tab only: that act's campaign id, unique across story lines. Null elsewhere. */
+    readonly campaignId: string | null;
     /** A story scene waits here (doc 68 §3.6's lamp). */
     readonly beacon: boolean;
     /** Story quests open here and not yet taken (a request with its own marker). */
@@ -111,8 +119,12 @@ export interface SetOutItem {
 export interface SetOutListContext {
     readonly t: GateTranslate;
     readonly rows: GateRowContext;
-    readonly route: readonly CampaignRouteAct[];
-    readonly actStates: ReadonlyMap<number, RouteActState>;
+    /** Every playable story line with its acts (`storyLineRoutes`), in the picker's order. */
+    readonly lines: readonly StoryLineRoute[];
+    /** The story line picked on the Story tab; the default (`defaultStoryLine`) when unset or unknown. */
+    readonly storyLine?: string | null;
+    /** Every act's state, keyed by campaign id (`storyActStates`): act numbers repeat across lines. */
+    readonly actStates: ReadonlyMap<string, RouteActState>;
     /** Dungeons still holding an unplayed campaign beat. */
     readonly storyDungeons: ReadonlySet<string>;
     /** Story runs whose beat is due (R74), listed under their act; none by default. */
@@ -139,6 +151,7 @@ function item(ctx: SetOutListContext, row: SetOutRow, extra: Partial<SetOutItem>
         kicker: null,
         required: null,
         act: null,
+        campaignId: null,
         beacon: dungeonId !== null && ctx.storyDungeons.has(dungeonId),
         story: counts?.story ?? 0,
         board: counts?.board ?? 0,
@@ -259,13 +272,22 @@ export function actLabel(t: GateTranslate, act: CampaignRouteAct): string {
     return t('set_out.story.act', { n: act.act, name: t(act.nameKey) });
 }
 
+/** The fold id of an act: unique across story lines, so each line's folds are its own. */
+export function actItemId(act: Pick<CampaignRouteAct, 'lineId' | 'act'>): string {
+    return `act:${act.lineId}:${act.act}`;
+}
+
+function actState(ctx: Pick<SetOutListContext, 'actStates'>, act: CampaignRouteAct): RouteActState {
+    return ctx.actStates.get(act.campaignId) ?? 'locked';
+}
+
 export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
     const { t } = ctx;
-    const state = ctx.actStates.get(act.act) ?? 'locked';
+    const state = actState(ctx, act);
     const met = requiredMet(act, id => ctx.rows.isCleared(id));
     const needed = act.requiredGroups.length;
     const foldable = state === 'current' || state === 'done';
-    const id = `act:${act.act}`;
+    const id = actItemId(act);
     const blurb =
         state === 'locked'
             ? t('set_out.story.locked_hint', { n: act.act - 1 })
@@ -275,6 +297,8 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
     return {
         kind: 'act',
         id,
+        lineId: act.lineId,
+        campaignId: act.campaignId,
         act: act.act,
         label: actLabel(t, act),
         blurb,
@@ -288,7 +312,11 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
 }
 
 /** A waiting story run as its row, or null for an id that is no story run's. */
-export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: WaitingStoryRun, act: number): StoryRunRow | null {
+export function storyRunRow(
+    ctx: Pick<SetOutListContext, 't' | 'inParty'>,
+    run: WaitingStoryRun,
+    act: Pick<CampaignRouteAct, 'act' | 'campaignId'>,
+): StoryRunRow | null {
     const def = storyRun(run.runId);
     if (!def) return null;
     const blocked = ctx.inParty === true;
@@ -296,7 +324,8 @@ export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: 
         kind: 'story-run',
         id: `story-run:${run.runId}`,
         runId: run.runId,
-        act,
+        campaignId: act.campaignId,
+        act: act.act,
         label: storyRunDisplayName(run.runId, ctx.t) ?? def.def.displayName,
         blurb: ctx.t(blocked ? 'set_out.story_run.party' : def.waitingKey),
         floors: def.def.floors,
@@ -304,22 +333,94 @@ export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: 
     };
 }
 
+/**
+ * An item under an act: its id is the act's fold id and the row's, so a
+ * place two acts (or two story lines) share is two items, never one id twice.
+ */
+function actChild(ctx: SetOutListContext, act: CampaignRouteAct, row: SetOutRow, extra: Partial<SetOutItem>): SetOutItem {
+    return item(ctx, row, { id: `${actItemId(act)}/${row.id}`, act: act.act, campaignId: act.campaignId, depth: 1, ...extra });
+}
+
 /** The waiting story runs an act lists first (R74). */
 function storyRunItems(ctx: SetOutListContext, act: CampaignRouteAct): SetOutItem[] {
     const out: SetOutItem[] = [];
     for (const run of ctx.storyRuns ?? []) {
         if (run.campaignId !== act.campaignId) continue;
-        const row = storyRunRow(ctx, run, act.act);
-        if (row) out.push(item(ctx, row, { act: act.act, beacon: true, depth: 1 }));
+        const row = storyRunRow(ctx, run, act);
+        if (row) out.push(actChild(ctx, act, row, { beacon: true }));
     }
     return out;
 }
 
+/** The act of a line in progress: the first `current` one, or null. */
+function currentActOf(ctx: Pick<SetOutListContext, 'actStates'>, acts: readonly CampaignRouteAct[]): CampaignRouteAct | null {
+    return acts.find(act => actState(ctx, act) === 'current') ?? null;
+}
+
 /**
- * The approved acts as groups; each act lists its dungeons in route order,
- * required ones marked in words, with the beacon on any holding an unplayed
- * scene. A locked act says why and shows nothing under it. The filter keeps
- * only places with notices (and drops an act left empty by it).
+ * Is a story scene waiting in a place the player can enter, in this line?
+ * Any open place of its current act holding an unplayed campaign beat
+ * counts, and so does a story run of that act left for later (R74).
+ */
+function lineStoryWaiting(
+    ctx: Pick<SetOutListContext, 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>,
+    acts: readonly CampaignRouteAct[],
+): boolean {
+    const act = currentActOf(ctx, acts);
+    if (!act) return false;
+    if ((ctx.storyRuns ?? []).some(run => run.campaignId === act.campaignId && storyRun(run.runId))) return true;
+    return act.dungeonIds.some(id => ctx.storyDungeons.has(id) && ctx.rows.isUnlocked(id));
+}
+
+type StoryLineContext = Pick<SetOutListContext, 'lines' | 'storyLine' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>;
+
+/** The line the Story tab opens on: the first whose current act has a scene waiting, else the first. */
+export function defaultStoryLine(ctx: StoryLineContext): StoryLineRoute | null {
+    return ctx.lines.find(line => lineStoryWaiting(ctx, line.acts)) ?? ctx.lines[0] ?? null;
+}
+
+/** The line the Story tab lists: the player's pick while it is playable, else the default. */
+export function pickedStoryLine(ctx: StoryLineContext): StoryLineRoute | null {
+    return ctx.lines.find(line => line.line.id === ctx.storyLine) ?? defaultStoryLine(ctx);
+}
+
+/** The current act of the picked line (the rail's second line), or null when that line has none. */
+export function pickedCurrentAct(ctx: StoryLineContext): CampaignRouteAct | null {
+    const line = pickedStoryLine(ctx);
+    return line ? currentActOf(ctx, line.acts) : null;
+}
+
+/** One story line, as the Story tab's heading (one line) or a button of its picker (two or more). */
+export interface StoryLineEntry {
+    readonly id: string;
+    readonly name: string;
+    readonly picked: boolean;
+    /** "Act 2 of 3": the first act not done; "All 3 acts done" once every one is. */
+    readonly progress: string;
+}
+
+/** Every playable line, in order, as the Story tab's picker reads them. */
+export function storyLineStrip(ctx: StoryLineContext & Pick<SetOutListContext, 't'>): StoryLineEntry[] {
+    const picked = pickedStoryLine(ctx)?.line.id;
+    return ctx.lines.map(({ line, acts }) => {
+        const next = acts.find(act => actState(ctx, act) !== 'done');
+        const total = acts.length;
+        return {
+            id: line.id,
+            name: ctx.t(line.nameKey),
+            picked: line.id === picked,
+            progress: next
+                ? ctx.t('set_out.story.line_act', { n: next.act, total })
+                : ctx.t('set_out.story.line_done', { total }),
+        };
+    });
+}
+
+/**
+ * The picked story line's acts as groups; each act lists its dungeons in
+ * route order, required ones marked in words, with the beacon on any holding
+ * an unplayed scene. A locked act says why and shows nothing under it. The
+ * filter keeps only places with notices (and drops an act left empty by it).
  *
  * A story run waiting to be started (R74) comes first under its act, with
  * the beacon, and the filter keeps it: a scene the player put off is the
@@ -327,7 +428,7 @@ function storyRunItems(ctx: SetOutListContext, act: CampaignRouteAct): SetOutIte
  */
 export function storyItems(ctx: SetOutListContext): SetOutItem[] {
     const out: SetOutItem[] = [];
-    for (const act of ctx.route) {
+    for (const act of pickedStoryLine(ctx)?.acts ?? []) {
         const header = actRow(ctx, act);
         const children: SetOutItem[] = [];
         if (header.expanded || ctx.noticesOnly) {
@@ -337,7 +438,7 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
                 if (!def) continue;
                 const row = dungeonRow(ctx.rows, def, 1);
                 if (ctx.noticesOnly && !noticed(ctx, row)) continue;
-                children.push(item(ctx, row, { required: isRouteRequired(act, id), act: act.act, depth: 1 }));
+                children.push(actChild(ctx, act, row, { required: isRouteRequired(act, id) }));
             }
         }
         if (ctx.noticesOnly && (children.length === 0 || !(header.state === 'current' || header.state === 'done'))) {
@@ -350,18 +451,11 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
 }
 
 /**
- * Is a story scene waiting in a place the player can enter? (The gate then
- * opens on Story.) Any open place of the current act holding an unplayed
- * campaign beat counts, and so does a story run of that act left for later
- * (R74).
+ * Is a story scene waiting in a place the player can enter, in ANY story
+ * line? (The gate then opens on Story.)
  */
-export function storyWaiting(
-    ctx: Pick<SetOutListContext, 'route' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>,
-): boolean {
-    const act = ctx.route.find(entry => ctx.actStates.get(entry.act) === 'current');
-    if (!act) return false;
-    if ((ctx.storyRuns ?? []).some(run => run.campaignId === act.campaignId && storyRun(run.runId))) return true;
-    return act.dungeonIds.some(id => ctx.storyDungeons.has(id) && ctx.rows.isUnlocked(id));
+export function storyWaiting(ctx: Pick<SetOutListContext, 'lines' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>): boolean {
+    return ctx.lines.some(line => lineStoryWaiting(ctx, line.acts));
 }
 
 // ─── Events ───

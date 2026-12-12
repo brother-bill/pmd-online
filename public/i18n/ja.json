@@ -10109,7 +10109,8 @@
                     "1": "こんなところまで来てくれたなんて…… ありがとう、{{player}}！",
                     "2": "このことはずっとわすれないよ。お礼に、これを受け取って。",
                     "offer": "助けてくれた人のために取っておいたんだ。{{item}}、受け取って！ 本当にありがとう！",
-                    "points-only": "ほかの救助隊が先に来てくれて、お礼はそちらに渡したんだ。でも、きみも助けに来てくれた。救助ポイントはきみのものだよ！"
+                    "points-only": "ほかの救助隊が先に来てくれて、お礼はそちらに渡したんだ。でも、きみも助けに来てくれた。救助ポイントはきみのものだよ！",
+                    "no-points": "ほかの救助隊が先に来てくれたけど、きみも助けに来てくれた。ありがとう！"
                 }
             },
             "handout": {
@@ -11166,7 +11167,10 @@
                 "rescue-claimed": "救助を受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。",
                 "rescue-revived": "チームは無事です。「探検」タブから、{{dungeon}}の探検を再開できます。",
                 "rescue-taken": "救助を引き受けました！ {{dungeon}}に入ろう。フロアは相手とまったく同じになります。",
-                "claimed-points-only": "{{rp}} RPを受け取りました！ ほかの救助隊が先にたどり着いたので、お礼はそちらに渡りました。"
+                "claimed-points-only": "{{rp}} RPを受け取りました！ ほかの救助隊が先にたどり着いたので、お礼はそちらに渡りました。",
+                "claimed-items-only": "{{items}}を受け取りました！",
+                "rescue-confirmed": "救助を確認しました！",
+                "rp-withheld": "同じ2人のあいだの救助でRPがもらえるのは1日2回、1週間で6回までなので、今回はRPなしです。"
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -19295,7 +19299,6 @@
                 "side_trip": "より道：行かなくても 第{{n}}章は終えられる",
                 "story": "クリアすると 物語が進む"
             },
-            "flags_label": "ここで 待っているもの",
             "group_hint": "{{key}}で、このグループの場所を表示／非表示にします。",
             "group_hint_touch": "グループをタップすると、場所を表示／非表示にします。",
             "label": "この場所について",
@@ -19315,8 +19318,17 @@
                 "cap_none_label": "チームのレベル",
                 "cap_value": "Lv {{level}}"
             },
-            "tiles_label": "ひと目で",
-            "back_to": "{{tab}}にもどる"
+            "back_to": "{{tab}}にもどる",
+            "glance": {
+                "part": "{{label}}：{{value}}",
+                "join": "{{a}}・{{b}}"
+            },
+            "section": {
+                "requests": "依頼",
+                "requests_count_none": "この場所の依頼はありません",
+                "requests_count_one": "依頼1件",
+                "requests_count_many": "依頼{{count}}件"
+            }
         },
         "regions": {
             "visit": "{{region}}へ行く",
@@ -19480,7 +19492,10 @@
                 "done": "完了",
                 "locked": "未開放",
                 "soon": "近日公開"
-            }
+            },
+            "lines_label": "ストーリー",
+            "line_act": "全{{total}}章中 第{{n}}章",
+            "line_done": "全{{total}}章 完了"
         },
         "title": "たんけんに でかける",
         "under_level": {
