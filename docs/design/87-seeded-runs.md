@@ -12,8 +12,8 @@ day' could come first"). On 2026-12-10 the owner unfroze it for epic #84 with
 one condition: **plan first**. The owner's own plan for the seed is "same
 seed = same layout and Pokémon, with shinies and items rerolled". Every fact
 below was read in the code on 2026-12-10, in this app and in api-time. The
-phases in §5 were this job's proposal and are approved. §7's other questions
-(Q2 to Q7) are still the owner's to answer._
+phases in §5 and the picks in §7 were this job's proposal. The owner approved
+both on 2026-12-12._
 
 ## Owner decision (2026-12-12)
 
@@ -37,9 +37,11 @@ What that settles:
   well, because it is the ticket that reads the team check (§5.3).
 - **Every ticket in §8 is filed** (fleet job 9126, 2026-12-12). Each one
   names its §8 id (SR-1 to SR-8) in its title.
-- **Still open:** §7 Q2 to Q7. Phase 1's tickets carry the recommended
-  picks as their defaults, and each says to confirm the pick with the owner
-  before it is built.
+- **§7 Q2 to Q7: the recommended picks are accepted** (owner, 2026-12-12,
+  a second answer the same day: "yes, accept doc 87 §7's recommended picks
+  for Q2–Q7 as the seeded-runs defaults"). The phase 1 tickets carried those
+  picks as defaults, with a note to confirm them before building. That
+  confirmation is this answer, and nothing in §7 is open now.
 
 ## §0 In one screen
 
@@ -337,30 +339,34 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
 - **Applying save verification to the rest of the game.** That is #5940's
   scope, not this document's.
 
-## §7 Questions for the owner
+## §7 Questions for the owner (all answered 2026-12-12)
 
 1. ~~**Approve the phases and their order?**~~ **Answered 2026-12-12:**
    all three phases, phase 1 now because it needs nothing from #5940, then
    phases 2 and 3 in order once #5940 lands (the "Owner decision" section).
-2. **The daily's dungeon.** Recommended: **a 99-floor seeded descent in the
+Q2 to Q7 were answered on 2026-12-12: **every recommended pick is
+accepted.** The alternatives are kept below for the record.
+
+2. **The daily's dungeon.** **Decided:** **a 99-floor seeded descent in the
    Pit's shape**, open once Tiny Woods is cleared, like the Pit. Alternatives: an Act 8
    99-floor dungeon (most players are locked out), or a registry dungeon of
    the day chosen from those you have unlocked (results from different
    players would not compare).
-3. **Rewards in phase 1.** Recommended: **none**. Alternatives: a small,
+3. **Rewards in phase 1.** **Decided:** **none**. Alternatives: a small,
    capped Poké sum by depth, or recruits on (rerolled shinies you can take
    home). That would reopen the acquisition run's checks for a run nobody
    verifies.
-4. **The daily's one attempt in phase 1.** Recommended: enforce it in the
+4. **The daily's one attempt in phase 1.** **Decided:** enforce it in the
    save, as asked, knowing that a wiped save gets another attempt. The
    alternative is unlimited attempts until phase 2 can enforce the rule.
-5. **The weekly's preset teams.** Recommended: a schedule table in
+5. **The weekly's preset teams.** **Decided:** a schedule table in
    pmd-contracts, authored like dojo bouts, with one row per week rotating
-   like `RAID_SCHEDULE`. Who picks the teams?
-6. **The weekly's contents.** Recommended: **pin them** (no contents salt on
+   like `RAID_SCHEDULE`. The first rows are written in SR-1 and reviewed in
+   its pull request. Later rows are added to the table in the same way.
+6. **The weekly's contents.** **Decided:** **pin them** (no contents salt on
    the weekly), so a preset team meets the same items too. The daily keeps
    the owner's reroll. The alternative is the reroll on both.
-7. **Phase 2's board.** Recommended: **friends only**. The alternative is
+7. **Phase 2's board.** **Decided:** **friends only**. The alternative is
    no board at all until phase 3.
 
 ## §8 Tickets
@@ -371,7 +377,7 @@ on the ones in its "After" column.
 | # | Phase | Ticket | Where | After |
 |---|---|---|---|---|
 | SR-1 | 1 | `seeded-gen.ts`: the day's and the week's seed, segment order, generator version and weekly preset table, with shared golden vectors | pmd-contracts | — |
-| SR-2 | 1 | The seeded run mode: a `capRunKind` of `'seeded'`, the Pit's no-persist gates, solo only, the level sync and starting kit, the fresh contents salt for each attempt (pinned on the weekly if Q6 says so), and the generator pin's refusal | `features/dungeon` | SR-1 |
+| SR-2 | 1 | The seeded run mode: a `capRunKind` of `'seeded'`, the Pit's no-persist gates, solo only, the level sync and starting kit, the fresh contents salt for each attempt (the weekly pins its contents instead, Q6), and the generator pin's refusal | `features/dungeon` | SR-1 |
 | SR-3 | 1 | Entry and records: the gate map's node, the board notice, the one-attempt record in `townRecords`, the result screen and Copy result, and keys in en, es and ja | `features/town`, `shared/lib/records` | SR-2 |
 | SR-4 | 2 | Attempt tickets, checkpoints with a pace rule, end, and the server-held seed | api-time + pmd-contracts routes | SR-3, #5940 |
 | SR-5 | 2 | The client side of SR-4 and the friends board | `features/dungeon`, `features/town` | SR-4 |
