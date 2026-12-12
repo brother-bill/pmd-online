@@ -517,6 +517,16 @@ export class SyncService {
      */
     readonly cloudSavePaused = this._authPaused.asReadonly();
 
+    private readonly _pendingLocal = signal(false);
+    /**
+     * Does this device hold changes the server has not stored yet? True from
+     * `markDirty` (a checkpoint owed, however long a run in play, an offer
+     * or a paused session holds it) until a push stores a save built after
+     * the last of them. For the bug report's diagnostics (#6342); when the
+     * last upload was is `readLastSynced()`'s `savedAt`.
+     */
+    readonly pendingLocalChanges = this._pendingLocal.asReadonly();
+
     /**
      * The session a save answer last said was not ours (`sessionNotOurs`):
      * it has already asked whose the cookies are, so a second such answer
@@ -780,6 +790,7 @@ export class SyncService {
     markDirty(options: { readonly soon?: boolean } = {}): void {
         const now = Date.now();
         this.lastDirtyAt = now;
+        this._pendingLocal.set(true);
         // Paused on a refused session: the session that lifts it reconciles
         // the whole save, so there is nothing to hold a timer for.
         if (this._authPaused()) return;
@@ -1133,6 +1144,8 @@ export class SyncService {
                 this.lastPushAt = Date.now();
                 this.landedBuild = Math.max(this.landedBuild, build);
                 this.coverCheckpoint(builtAt);
+                // Changes marked after this save was built are still owed.
+                if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
                 this.tooLargeAnnounced = false;
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
