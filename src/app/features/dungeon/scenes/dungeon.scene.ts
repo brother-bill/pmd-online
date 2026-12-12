@@ -1,5 +1,6 @@
 import { wheelReachesCamera } from '../lib/wheel-target';
 import { bossRewardPaidFlag } from '../lib/boss-story-reward';
+import { carriedItemCounts, dropFloorGains, type ItemHolder } from '../lib/floor-gains';
 import { TutorialSkipControlsService, TutorialSkipTerminal } from '../../story/services/tutorial-skip-controls.service';
 import type { TutorialSkipSettlement } from '../../../core/services/database/database.service';
 import { buildMemoryRoom, type MemoryRoom } from '../lib/tutorial/memory-room';
@@ -4064,6 +4065,15 @@ export class DungeonScene extends BaseScene {
         // The profile, the guest, the missions and the keepers are loads
         if (superseded()) return;
 
+        // What the team carries as it arrives: the baseline a Save & leave
+        // measures this floor's gains against (`floor-gains.ts`). A rebuild
+        // of the floor the team stands on keeps the arrival it had.
+        if (!continuesFloor) {
+            this.dungeonTurnStore.markFloorArrival(
+                carriedItemCounts(this.dungeonTurnStore.inventory(), DungeonScene.teamItemHolders(this)),
+            );
+        }
+
         // Floor-granular quicksave (doc 05 §4): refresh-resume + rescue
         // lifecycle. The Pit saves too, its level-5 copies as they stand
         // (`pitParty`), so a reload or an update mid-run comes back to the
@@ -5995,8 +6005,9 @@ export class DungeonScene extends BaseScene {
         this.onBus(AppEvents.SEALED_STAIRS_TAKEN, () => this.leaveByDetour('chamber'));
 
         // Rest (doc 05 §4 extension): park the run on the expedition board
-        // and head home. Loot stays IN the parked run (like an SOS freeze);
-        // the next floor build on resume restores everything.
+        // and head home. Loot from the floors already left stays IN the
+        // parked run; what was gained on this one stays behind (below,
+        // `floor-gains.ts`), unlike an SOS freeze, which keeps it all.
         this.onBus(AppEvents.SUSPEND_RUN, async () => {
             if (!this.run.isActive()) return;
             if (this.run.isTutorial?.()) {
@@ -6037,6 +6048,37 @@ export class DungeonScene extends BaseScene {
             // stuck item (owner, 2026-12-04; doc 30 §1.4): the parked bag
             // and the team's held items alike.
             this.dungeonTurnStore.cleanseStickyItems();
+            // Save & leave keeps nothing the team gained on THIS floor
+            // (owner ruling 2026-12-09/10, `floor-gains.ts`): the resume
+            // rerolls the floor's items and Kecleon's wares, so a found,
+            // bought or stolen item parked here could be farmed. The bag
+            // goes back to the floor's arrival, less what was used, and a
+            // found item handed to a teammate to hold leaves its slot.
+            const gains = dropFloorGains(
+                this.dungeonTurnStore.floorArrivalItems(),
+                this.dungeonTurnStore.inventory(),
+                DungeonScene.teamItemHolders(this),
+            );
+            if (gains.leftBehind.length > 0) this.dungeonTurnStore.restoreInventory(gains.inventory);
+            for (const rosterId of gains.emptyHeldOf) {
+                const body = rosterId === this.leaderEntry?.id
+                    ? this.playerAdapter
+                    : this.entityGrid?.getAllAllies().find(ally => ally.id === rosterId);
+                if (body) {
+                    body.heldItem = null;
+                    body.heldItemSticky = false;
+                }
+                if (rosterId === this.leaderEntry?.id) {
+                    // RxDB docs are frozen — clone, never mutate in place
+                    this.leaderEntry = { ...this.leaderEntry, heldItem: null, heldItemSticky: false };
+                }
+                // A Pit copy's slot is parked with the copy (`snapshotPitParty`);
+                // the roster's real member never held it.
+                if (!this.run.isPit()) {
+                    await this.saveService.updateRosterEntry(rosterId, { heldItem: null, heldItemSticky: false })
+                        .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
+                }
+            }
             await this.quicksaveRun();
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
@@ -11658,6 +11700,23 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * The team's held slots, for the floor-gains count (`floor-gains.ts`):
+     * the leader under its roster id, and this player's own partners (not a
+     * teammate's). Static, so the scene doubles the specs drive the Rest
+     * handler with need none of it.
+     */
+    private static teamItemHolders(scene: DungeonScene): ItemHolder[] {
+        const holders: ItemHolder[] = [];
+        if (scene.leaderEntry && scene.playerAdapter) {
+            holders.push({ rosterId: scene.leaderEntry.id, heldItem: scene.playerAdapter.heldItem ?? null });
+        }
+        for (const ally of scene.entityGrid?.getAllAllies() ?? []) {
+            if (scene.allyRoster.has(ally.id)) holders.push({ rosterId: ally.id, heldItem: ally.heldItem ?? null });
+        }
+        return holders;
+    }
+
+    /**
      * Snapshot the run at a floor boundary (doc 05 §4 quicksave).
      *
      * A story run parks too (R73), under its own id (`def.id`, never a
@@ -11677,9 +11736,15 @@ export class DungeonScene extends BaseScene {
             runSeed: this.run.runSeed(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
-            inventory: this.dungeonTurnStore
-                .inventory()
-                .map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
+            // Without this floor's gains (`floor-gains.ts`): a reload resumes
+            // the floor rerolled, just as a Save & leave does, so a save
+            // written mid-floor (a move learned, a TM) must not park them
+            // either. The live bag keeps them until the stairs.
+            inventory: dropFloorGains(
+                this.dungeonTurnStore.floorArrivalItems(),
+                this.dungeonTurnStore.inventory(),
+                DungeonScene.teamItemHolders(this),
+            ).inventory.map(i => ({ itemKey: i.itemKey, count: i.count, sticky: i.sticky === true })),
             // The entry save (`carryBagIn`) runs before the floor's leader
             // and engine exist, so it brings the resume's own values
             party: entry ? entry.party : this.snapshotPartyVitals(),
