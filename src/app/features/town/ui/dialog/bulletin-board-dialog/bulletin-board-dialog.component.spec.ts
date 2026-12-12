@@ -1133,6 +1133,26 @@ describe('BulletinBoardDialogComponent', () => {
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
     });
 
+    it('pays a completion past the pair caps (#6390) its items and no RP, and says why', async () => {
+        const capped = rescueJob({ status: 'rescued', rewardWon: true, rpWon: false, rewardItemId: 'joy_seed' });
+        const r = await turnInConfirmed(capped, 'full');
+        expect(r.grants).toEqual(['mission:player-rescue-42:reward', 'mission:player-rescue-42:bonus']);
+        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.notice).toContain(enInstant('story.board.notice.rp-withheld'));
+        expect(r.notice).toContain(getItemDef('joy_seed')!.name);
+    });
+
+    it('pays a shared SOS past the pair caps nothing, and says the rescue counted', async () => {
+        const capped = rescueJob({ status: 'rescued', rewardWon: false, rpWon: false, rewardClaimed: true, rewardItemId: null });
+        const r = await turnInConfirmed(capped, 'points-only');
+        expect(r.grants).toEqual([]);
+        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(r.notice).toBe(
+            `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
+        );
+    });
+
     it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {
         const old = rescueJob({ status: 'rescued', rewardItemId: 'joy_seed' });
         const r = await turnInConfirmed(old, 'full');

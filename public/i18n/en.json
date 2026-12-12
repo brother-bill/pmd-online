@@ -11794,7 +11794,8 @@
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
-                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
+                    "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
                 }
             },
             "handout": {
@@ -17235,7 +17236,10 @@
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
-                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-items-only": "Claimed {{items}}!",
+                "rescue-confirmed": "Rescue confirmed!",
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",

@@ -114,6 +114,42 @@ describe('RescueTurnInService', () => {
         expect(scenes[0].rewards.map(reward => reward.kind)).toEqual(['rp']);
     });
 
+    it('pays a completion past the pair caps (#6390) no rank points, and its scene hands over none', async () => {
+        const turnIn = setup();
+        const board = rescueJobToMission(job(1));
+        missions = [doc(board)];
+        const scenes: { thankers: { lines: { key: string }[] }[]; rewards: { kind: string }[] }[] = [];
+        play.mockImplementation(async spec => { scenes.push(spec); return { granted: true, accepted: [] }; });
+        confirm.mockResolvedValue({
+            kind: 'success', job: job(1, { status: 'rescued', rewardWon: true, rpWon: false, rewardItemId: 'oran_berry' }), reward: 'full',
+        });
+
+        await turnIn.turnInCompleted(() => true);
+
+        const paidMission = { ...board, reward: { ...board.reward, rp: 0 } };
+        expect(pay).toHaveBeenCalledExactlyOnceWith(doc(board), paidMission, { bonusItem: 'oran_berry', treasure: null, pointsOnly: false });
+        expect(scenes[0].rewards.map(reward => reward.kind)).not.toContain('rp');
+    });
+
+    it('pays a shared SOS past the pair caps nothing, and its scene does not promise points', async () => {
+        const turnIn = setup();
+        const board = rescueJobToMission(job(1));
+        missions = [doc(board)];
+        const scenes: { thankers: { lines: { key: string }[] }[]; rewards: { kind: string }[] }[] = [];
+        play.mockImplementation(async spec => { scenes.push(spec); return { granted: true, accepted: [] }; });
+        confirm.mockResolvedValue({
+            kind: 'success',
+            job: job(1, { status: 'rescued', rewardWon: false, rpWon: false, rewardClaimed: true, rewardItemId: null }),
+            reward: 'points-only',
+        });
+
+        await turnIn.turnInCompleted(() => true);
+
+        expect(pay.mock.calls[0][1].reward.rp).toBe(0);
+        expect(scenes[0].thankers[0].lines.map(line => line.key)).toContain('story.reward.thanks.rescue.no-points');
+        expect(scenes[0].rewards).toEqual([]);
+    });
+
     it('pays an older server\'s completion (no rewardWon) in full', async () => {
         const turnIn = setup();
         const board = rescueJobToMission(job(1));

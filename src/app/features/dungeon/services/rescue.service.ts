@@ -72,6 +72,22 @@ export function rescueRewardWon(job: Pick<RescueJob, 'rewardWon'>): RescueReward
     return job.rewardWon === false ? 'points-only' : 'full';
 }
 
+/**
+ * Whether api-time withheld this completion's rescue points (#6390): the
+ * poster and the rescuer, either way round, already completed each other's
+ * SOSes up to the pair's cap for the day or the week. The rescue still
+ * counts (the team is home, the reward items are paid); the rank points are
+ * not. `rpWon` absent is an older server, which caps nothing.
+ */
+export function rescuePointsWithheld(job: Pick<RescueJob, 'rpWon'>): boolean {
+    return job.rpWon === false;
+}
+
+/** The mission as a completion pays it: no rank points when they were withheld. */
+export function rescueMissionAsPaid(mission: Mission, rpWithheld: boolean): Mission {
+    return rpWithheld ? { ...mission, reward: { ...mission.reward, rp: 0 } } : mission;
+}
+
 export type RescueCompletionResult =
     | { kind: 'success'; job: RescueJob; reward: RescueReward }
     | { kind: 'refused'; code: RescueCompletionRefusal }

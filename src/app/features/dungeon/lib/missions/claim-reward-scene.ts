@@ -17,7 +17,9 @@ import type {
  * - **Player rescue** — the fallen team's leader (the species the marker
  *   wore in the dungeon) thanks the rescuer. On a shared SOS another
  *   rescuer reached first (`pointsOnly`), it says the reward went to them
- *   and hands over the rescue points alone.
+ *   and hands over the rescue points alone. A completion past the pair caps
+ *   (`rpWithheld`, #6390) is paid no rank points: the caller passes the
+ *   mission with its `rp` at 0, so none is handed over.
  * - **Daily job** — no scene. Those are the grind, and claiming three of
  *   them in a row keeps the board open with its notice line.
  *
@@ -29,7 +31,7 @@ export function claimRewardScene(
     mission: Mission,
     outro?: readonly string[],
     itemName?: (itemId: string) => string,
-    options: { pointsOnly?: boolean } = {},
+    options: { pointsOnly?: boolean; rpWithheld?: boolean } = {},
 ): RewardSceneSpec | null {
     if (mission.kind === 'daily') return null;
     // A shared SOS another rescuer reached first (`pointsOnly`, a player
@@ -59,7 +61,11 @@ export function claimRewardScene(
                           // another rescuer reached the team first. The SOS
                           // offer is named otherwise: the fallen team set it
                           // aside for whoever saved them (owner 2026-12-02).
-                          pointsOnly
+                          // Past the pair caps too (#6390): nothing was
+                          // paid, so the line thanks without promising points.
+                          pointsOnly && options.rpWithheld === true
+                              ? { key: 'story.reward.thanks.rescue.no-points' }
+                              : pointsOnly
                               ? { key: 'story.reward.thanks.rescue.points-only' }
                               : mission.reward.bonusItem
                               ? { key: 'story.reward.thanks.rescue.offer', params: { item: itemName?.(mission.reward.bonusItem) ?? mission.reward.bonusItem } }
