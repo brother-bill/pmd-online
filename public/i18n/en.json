@@ -8423,6 +8423,15 @@
             },
             "kangaskhan": {
                 "title": "Kangaskhan Storage"
+            },
+            "search": {
+                "label": "Search",
+                "placeholder": "Item name",
+                "clear": "Clear search",
+                "empty": "Nothing here matches “{{query}}”.",
+                "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
+                "count": "Matches: {{count}}",
+                "done": "Done"
             }
         },
         "bag": {
