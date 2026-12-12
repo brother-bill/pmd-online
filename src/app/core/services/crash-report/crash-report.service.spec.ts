@@ -588,6 +588,32 @@ describe('CrashReportService (pmd-online)', () => {
             expect(sentry.captureException).toHaveBeenCalledOnce();
         });
 
+        it("a degradation's extra (the orphaned frame's freeing stack) rides on its event, and on no later one", () => {
+            quiet();
+            configure();
+            const reports = withLoader(deferredLoader().load);
+            // The shared service's: what the game's override hands on, extra merged.
+            const message = vi.spyOn(SharedCrashReportService.prototype, 'captureMessage');
+            reports.captureDegradation(
+                'rendering/orphaned-frame', 'A texture was removed under a live Sprite in HubWorldScene',
+                { scene: 'HubWorldScene', via: 'removeKey' }, 'warning', { stack: 'at unloadAllExcept (sprites.js:1:2)' },
+            );
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][1]).toEqual(expect.objectContaining({
+                tags: expect.objectContaining({ where: 'rendering/orphaned-frame', via: 'removeKey' }),
+                extra: { stack: 'at unloadAllExcept (sprites.js:1:2)' },
+            }));
+
+            // Deduplicated: nothing sent, and the extra is not left for the next message.
+            reports.captureDegradation(
+                'rendering/orphaned-frame', 'A texture was removed under a live Sprite in HubWorldScene',
+                {}, 'warning', { stack: 'second' },
+            );
+            reports.captureMessage('explicit', { tags: { where: 'x' }, level: 'error' });
+            expect(message).toHaveBeenCalledTimes(2);
+            expect(message.mock.calls[1][1]).toEqual({ tags: { where: 'x' }, level: 'error' });
+        });
+
         it('the save reopening is info and still sent, as today (PMD-ONLINE-G)', () => {
             quiet();
             const reports = withLoader(deferredLoader().load);

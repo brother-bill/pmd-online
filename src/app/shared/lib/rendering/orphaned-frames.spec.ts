@@ -220,15 +220,24 @@ describe('installOrphanedFrameGuard', () => {
     /**
      * Phaser's own classes from the vendor source: `GameObject.destroy`
      * (through `RenderTexture`), `RenderTexture.preDestroy`,
-     * `Texture.destroy` and `Frame.destroy`.
+     * `Texture.destroy` and `Frame.destroy`. A game object's module pulls in
+     * `CanvasFeatures`, which probes a 2D context as it loads, and jsdom has
+     * none: a stand-in answers that probe for the require alone.
      */
     function vendor<T>(path: string): T {
         const require = createRequire(join(process.cwd(), 'package.json'));
-        return require(join(process.cwd(), 'node_modules/phaser/src', path)) as T;
+        const context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            fillRect: () => undefined, getImageData: () => null, putImageData: () => undefined, drawImage: () => undefined,
+        } as never);
+        try {
+            return require(join(process.cwd(), 'node_modules/phaser/src', path)) as T;
+        } finally {
+            context.mockRestore();
+        }
     }
 
     it('reports nothing when a RenderTexture destroys itself (its `preDestroy` frees its own texture), and still a live Image showing that texture, naming who freed it', () => {
-        type Proto = { prototype: object };
+        interface Proto { prototype: object }
         const RenderTexture = vendor<Proto>('gameobjects/rendertexture/RenderTexture.js');
         const Texture = vendor<Proto>('textures/Texture.js');
         const Frame = vendor<Proto>('textures/Frame.js');
@@ -264,7 +273,7 @@ describe('installOrphanedFrameGuard', () => {
         const layer = Object.assign(Object.create(RenderTexture.prototype) as Record<string, unknown>, {
             _events: {}, _eventsCount: 0, type: 'RenderTexture', name: 'light-map-layer',
             scene: sceneObject, ignoreDestroy: false, _saved: false, texture, frame,
-        }) as { destroy: () => void; scene?: unknown; isDestroyed?: boolean };
+        }) as unknown as { destroy: () => void; scene?: unknown; isDestroyed?: boolean };
         // Something else still showing the layer's texture: a real lead.
         const stamp = Object.assign(sprite(frame, 'Image').object, { name: 'light-stamp', scene: sceneObject });
         display.push(layer, stamp);
