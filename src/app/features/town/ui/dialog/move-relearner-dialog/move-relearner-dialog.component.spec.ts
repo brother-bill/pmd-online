@@ -6,9 +6,12 @@ import { vi } from 'vitest';
 
 import { MoveRelearnerDialogComponent } from './move-relearner-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
+import type { ItemSpendStep } from '../../../../../core/services/save/save.service';
+import { SyncService } from '../../../../../core/services/sync/sync.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { linkBoxRequiredAt } from '../../../../dungeon/lib/progression';
+import { getPMDMove } from '../../../../../shared/lib/pokemon-data';
 import { EN_PACK, enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -54,17 +57,51 @@ function member(patch: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
     };
 }
 
-function makeSave(opts: { money?: number; rankPoints?: number; roster?: PmdRosterEntry[] } = {}) {
+function makeSave(
+    opts: {
+        money?: number;
+        rankPoints?: number;
+        roster?: PmdRosterEntry[];
+        bag?: { itemId: string; qty: number; stickyQty?: number }[];
+        storage?: { itemId: string; qty: number; lockedQty?: number }[];
+    } = {},
+) {
     const state = {
         money: opts.money ?? 10_000,
         rankPoints: opts.rankPoints ?? 0,
         roster: opts.roster ?? [member()],
+        bag: (opts.bag ?? []).map(row => ({ stickyQty: 0, ...row })),
+        storage: (opts.storage ?? []).map(row => ({ lockedQty: 0, ...row })),
     };
     return {
         state,
         patches: [] as { id: string; patch: Partial<PmdRosterEntry> }[],
         getProfile: () => Promise.resolve({ money: state.money, rankPoints: state.rankPoints }),
         getRoster: () => Promise.resolve(state.roster.map(entry => ({ ...entry }))),
+        getBag: () => Promise.resolve(state.bag.map(row => ({ ...row }))),
+        getStorage: () => Promise.resolve(state.storage.map(row => ({ ...row }))),
+        /**
+         * The real rule in miniature: every step must fit, then the record
+         * runs, and only a true from it takes the copies.
+         */
+        async spendItems(steps: readonly ItemSpendStep[], spendOpts: { record?: () => Promise<boolean> } = {}) {
+            const fits = steps.every(step => {
+                if (step.from === 'bag') {
+                    const row = state.bag.find(r => r.itemId === step.itemId);
+                    return !!row && row.qty - row.stickyQty >= step.qty;
+                }
+                const row = state.storage.find(r => r.itemId === step.itemId);
+                return !!row && (step.from === 'storage' ? row.qty : row.lockedQty) >= step.qty;
+            });
+            if (!fits) return false;
+            if (spendOpts.record && !(await spendOpts.record())) return false;
+            for (const step of steps) {
+                if (step.from === 'bag') state.bag.find(r => r.itemId === step.itemId)!.qty -= step.qty;
+                else if (step.from === 'storage') state.storage.find(r => r.itemId === step.itemId)!.qty -= step.qty;
+                else state.storage.find(r => r.itemId === step.itemId)!.lockedQty -= step.qty;
+            }
+            return true;
+        },
         spendMoney(amount: number) {
             if (state.money < amount) return Promise.resolve(false);
             state.money -= amount;
@@ -87,6 +124,7 @@ function makeSave(opts: { money?: number; rankPoints?: number; roster?: PmdRoste
 interface Internals {
     step(): string;
     stockLoad: Promise<void>;
+    purchase: Promise<void>;
     notice(): string;
     money(): number;
     options(): { label: string; value?: string; disabled?: boolean }[];
@@ -112,6 +150,7 @@ async function open(save: ReturnType<typeof makeSave>) {
             { provide: SaveService, useValue: save },
             { provide: TranslationService, useValue: transStub },
             { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: SyncService, useValue: { markDirty: vi.fn() } },
         ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -151,6 +190,7 @@ async function open(save: ReturnType<typeof makeSave>) {
             // dex (the first learnset load in the process); wait for it
             // rather than for a timer.
             await component.stockLoad;
+            await component.purchase;
             await fixture.whenStable();
             fixture.detectChanges();
         },
@@ -461,5 +501,99 @@ describe('the list owns the arrows', () => {
         const owner = root.querySelector('[data-pmd-arrow-owner]');
         expect(owner).not.toBeNull();
         expect(owner!.querySelector('lib-game-menu')).not.toBeNull();
+    });
+});
+
+describe('the TM page (crafted materials, 2026-12-10)', () => {
+    /** Enough of every tutor material for any one move, in the bag. */
+    const rich = () => [
+        { itemId: 'plank', qty: 10 },
+        { itemId: 'nails', qty: 10 },
+        { itemId: 'iron_ingot', qty: 10 },
+        { itemId: 'cloth', qty: 10 },
+        { itemId: 'glass', qty: 10 },
+    ];
+
+    it('is a third page, and lists only TM moves the species can learn', async () => {
+        const ui = await open(makeSave({ bag: rich() }));
+        await ui.pick('roster-1');
+        expect(ui.component.options().map(option => option.value)).toContain('tm');
+        await ui.pick('tm');
+
+        const moves = ui.component.options().map(option => option.value);
+        // Charmander: Heat Wave and Rest are TMs it learns; Surf is not.
+        expect(moves).toContain('Heat Wave');
+        expect(moves).toContain('Rest');
+        expect(moves).not.toContain('Surf');
+    });
+
+    it('prices a move in its tier\'s materials and says what the player holds', async () => {
+        const ui = await open(makeSave({ bag: [{ itemId: 'plank', qty: 7 }] }));
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+
+        // Rest is a 1,200 Poké status disc: tier 1.
+        const rest = ui.component.options().find(option => option.value === 'Rest')!;
+        expect(rest.label).toBe('Rest: 5 × Plank, 5 × Nails');
+        // Seven planks and no nails cannot pay.
+        expect(rest.disabled).toBe(true);
+        const purse = (ui.fixture.nativeElement as HTMLElement).querySelector('.foot .purse')!.textContent!;
+        expect(purse).toContain('7 × Plank');
+        expect(purse).toContain('0 × Nails');
+    });
+
+    it('spends the materials, never Poké, and writes the move with its PP', async () => {
+        const save = makeSave({
+            money: 123,
+            roster: [member({ moves: ['Scratch'], pp: [35] })],
+            bag: [{ itemId: 'iron_ingot', qty: 2 }],
+            storage: [{ itemId: 'iron_ingot', qty: 1 }, { itemId: 'cloth', qty: 2 }],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        // Heat Wave is a 1,500 Poké attack: tier 2, three ingots and two cloth.
+        await ui.buy('Heat Wave');
+
+        expect(save.state.money).toBe(123);
+        expect(save.state.bag.find(row => row.itemId === 'iron_ingot')!.qty).toBe(0);
+        expect(save.state.storage.find(row => row.itemId === 'iron_ingot')!.qty).toBe(0);
+        expect(save.state.storage.find(row => row.itemId === 'cloth')!.qty).toBe(0);
+        expect(save.patches).toHaveLength(1);
+        expect(save.patches[0].patch.moves).toEqual(['Scratch', 'Heat Wave']);
+        expect(ui.component.notice()).toBe('Charmander learned Heat Wave!');
+    });
+
+    it('a full moveset forgets in place and gives the new move full PP; backing out is free', async () => {
+        const save = makeSave({
+            roster: [member({ moves: ['Scratch', 'Growl', 'Smokescreen', 'Ember'], pp: [1, 2, 3, 4] })],
+            bag: rich(),
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        await ui.buy('Rest');
+        expect(ui.component.step()).toBe('forget');
+        expect(save.state.bag.find(row => row.itemId === 'plank')!.qty).toBe(10);
+
+        await ui.pick('Growl');
+        expect(save.patches[0].patch.moves).toEqual(['Scratch', 'Rest', 'Smokescreen', 'Ember']);
+        expect(save.patches[0].patch.pp).toEqual([1, getPMDMove('Rest').pp, 3, 4]);
+        expect(save.state.bag.find(row => row.itemId === 'plank')!.qty).toBe(5);
+        expect(save.state.bag.find(row => row.itemId === 'nails')!.qty).toBe(5);
+    });
+
+    it('a stuck bag copy is no payment, and a refusal takes nothing', async () => {
+        const save = makeSave({
+            bag: [
+                { itemId: 'plank', qty: 5, stickyQty: 1 },
+                { itemId: 'nails', qty: 5 },
+            ],
+        });
+        const ui = await open(save);
+        await ui.pick('roster-1');
+        await ui.pick('tm');
+        expect(ui.component.options().find(option => option.value === 'Rest')!.disabled).toBe(true);
+        expect(save.patches).toHaveLength(0);
     });
 });
