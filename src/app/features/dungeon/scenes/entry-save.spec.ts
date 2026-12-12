@@ -15,11 +15,12 @@ import { getRxStorageMemory } from 'rxdb/plugins/storage-memory';
 import { DungeonScene } from './dungeon.scene';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import type { RunResume } from '../services/dungeon-run.service';
+import { parkedRunResume } from '../services/parked-resume';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
 import { PIT_ID } from '../../../shared/config/pit-config';
 import { validatedSaveStorage } from '../../../core/services/database/save-validation';
 import { SaveService } from '../../../core/services/save/save.service';
-import { DatabaseService } from '../../../core/services/database/database.service';
+import { DatabaseService, type PmdRunState } from '../../../core/services/database/database.service';
 import {
     pmdBagSchema,
     pmdProfileSchema,
@@ -112,6 +113,12 @@ async function harness(opts: { pit?: boolean; resume?: RunResume | null } = {}) 
             const taken = resume;
             resume = null;
             return taken;
+        },
+        hasResume: () => resume !== null,
+        isFollowingParty: () => false,
+        // The saved-row guard's re-arm (`guardSavedRun`), as the run service does it
+        resumeSaved: (state: PmdRunState) => {
+            resume = parkedRunResume(state, state.floorNumber);
         },
         consumeJoinFloor: () => null,
         takeRestedBellyBonus: async () => 0,

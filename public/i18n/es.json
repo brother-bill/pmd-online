@@ -1045,6 +1045,19 @@
             "parked": {
                 "resume": {
                     "1": "Ya tienes una expedición esperando en {{dungeon}}. Vuelves a ella."
+                },
+                "unfinished": {
+                    "title": "Expedición sin terminar",
+                    "body": "Tu equipo sigue en el S{{floor}} de {{dungeon}}, con la bolsa que llevó (objetos: {{count}}). ¿Volver allí primero?",
+                    "note": "Si sales hacia {{target}}, esa expedición se queda en el tablón de expediciones con su bolsa.",
+                    "resume": "Reanudar {{dungeon}}",
+                    "proceed": "Salir hacia {{target}}"
+                },
+                "retired": {
+                    "unknown": "Tu expedición en {{dungeon}} no puede continuar en esta versión del juego.",
+                    "spent": "Tu expedición en {{dungeon}} ha terminado: su historia ya se ha contado.",
+                    "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
+                    "money": "Los {{money}} Poké que encontró están en tu cartera."
                 }
             }
         },
@@ -18080,7 +18093,8 @@
                 "evolution-shop-here": "¡Hay una tienda de evolución Kecleon en este piso!",
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
-                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella."
+                "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
+                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa."
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
