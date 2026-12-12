@@ -18136,7 +18136,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
+                "unavailable": "No se pudo contactar con el gremio para confirmarlo. Se confirmará y se entregará por ti cuando el gremio responda.",
                 "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
                 "claim-expired": "Esta reclamación de rescate caducó. No hay recompensa disponible.",
                 "too-soon": "El gremio confirma un rescate un minuto después de reclamarlo. Se confirmará y se entregará por ti.",

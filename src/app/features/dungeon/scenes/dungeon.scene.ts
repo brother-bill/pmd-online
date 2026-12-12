@@ -6729,10 +6729,11 @@ export class DungeonScene extends BaseScene {
             }
             // Only THIS activity's parked run — others stay on the board
             // Must match the id quicksaveRun parked under, or the run
-            // state outlives the run and blocks the next entry.
-            void this.db.clearRunState(
-                this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id,
-            );
+            // state outlives the run and blocks the next entry. With no id
+            // nothing is cleared: `clearRunState()` without one drops EVERY
+            // parked run, bags and all.
+            const parkedId = this.run.isPit() ? PIT_ID : this.run.isRaid() ? RAID_ID : def?.id;
+            if (parkedId) void this.db.clearRunState(parkedId);
         }
         // Nothing comes home stuck (owner, 2026-12-04): the team's held
         // items, and any stuck count the save still holds from before this
@@ -12577,15 +12578,21 @@ export class DungeonScene extends BaseScene {
         // minute after the claim whatever this rescuer does next.
         const result = await this.rescueConfirm.confirm(jobId);
         if (!live() || !entry) return;
-        if (result.kind === 'unavailable') {
-            this.dungeonTurnStore.addMessage('dungeon.log.rescue.unavailable');
-            return;
-        }
         // The line said after "Rescue complete!" when the server has not
         // confirmed it yet: the confirmer keeps asking, and the job is
         // turned in for the rescuer back in town.
         let pendingNote: string | null = null;
-        if (result.kind === 'refused') {
+        if (result.kind === 'unavailable') {
+            // No answer (offline, signed out, a timeout, a server fault): the
+            // team WAS reached, and the marker is already gone from the floor,
+            // so the rescue is recorded here as a too-soon one is. It used to
+            // stay accepted with "Try again" in the log, and nothing on the
+            // floor could be tried again (Discord 2026-12-10, user 2354). The
+            // confirmer keeps asking in the background, the square turns it
+            // in when it is confirmed, and the board's Turn in asks again and
+            // settles a refusal in words.
+            pendingNote = 'dungeon.log.rescue.unavailable';
+        } else if (result.kind === 'refused') {
             // Under a minute after the claim (`rescue-too-soon`): the server
             // keeps the claim, so the team is reached, and the confirmer's
             // background retry confirms it a minute or so from now.
