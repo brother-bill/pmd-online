@@ -6,8 +6,9 @@ Explorers of Sky (EoS), "or have more variance". The table was unverified:
 two rows were blank (digging through walls, Tight Belt / Wish), and "Passing
 off moves/attacks" was unclear. This document sources each row from the
 game's own code, says what this game does, and recommends a change for each
-difference. The build is a separate ticket, named in this document's pull
-request.
+difference. The owner approved every recommendation on 2026-12-12
+([Decision](#decision-owner-2026-12-12)). The build is a separate ticket,
+named in this document's pull request.
 
 Every claim about EoS cites its source. [P] is pmdsky-debug's symbol notes
 and headers. [D] is the pret/pmd-sky decompilation (C where it is
@@ -373,6 +374,27 @@ option says what we gain.
    per-dungeon drain step (a scorching or freezing dungeon one row up) would
    be a single field on the dungeon definition fed into the same index. It
    is not in EoS. Ship the EoS model first and see whether it is enough.
+
+## Decision (owner, 2026-12-12)
+
+Approved: belly costs become EoS-faithful on every row above, with no
+variance exceptions. The build ticket filed with this audit builds exactly
+this list:
+
+1. The step table replaces "smallest wins" (#5813). Stamina Band alone
+   0.075, with Energy Saver 0.05. Gluttony with Energy Saver 0.1. The
+   hearty café meal is one more slow-down step, as recommendation 1 says
+   first.
+2. A linked chain of 2, 3 or 4 executed moves costs +1, +2 or +4 belly,
+   leader only, after any scale.
+3. Ending a turn in a wall costs 5 (`inWallBellyPerTurn` 2 → 5).
+4. Absolute Mover digs for free (`wallBreakBellyCost` 1 → 0).
+5. Huge and Golden Apples raise max belly whether or not the belly was
+   full.
+
+Tight Belt, Diet Ribbon, Heal Ribbon, Munch Belt and Pass Scarf wait until
+those items exist. Their belly rules are rows 5, 6 and 9 above. The per-dungeon
+variance in recommendation 8 is not built.
 
 ## Sources
 
