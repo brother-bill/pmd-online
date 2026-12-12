@@ -15,6 +15,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { TurnEngine } from './turn-engine';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Partners route around a trap they can SEE (#5608).
@@ -248,7 +249,7 @@ describe('TurnEngine.hasRevealedTrapAt reads the floor trap records', () => {
 
     function makeEngine() {
         const state = new DungeonStateManager();
-        state.processGenerationResult(floorTiles());
+        state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
         state.setTrapAt(2, 1, TrapType.Slumber);
         state.setTrapAt(4, 1, TrapType.Poison, true);
         state.setTrapAt(5, 1, TrapType.WonderTile, true);

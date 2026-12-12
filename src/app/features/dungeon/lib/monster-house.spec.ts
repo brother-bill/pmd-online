@@ -26,6 +26,7 @@ import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-type
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { Tile } from '../../../shared/lib/floor-generator';
 import { pushLog } from '../../../../testing/log-text';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /** Open floor; tiles inside `house` carry the generator's monster-house flag. */
 function makeTiles(width: number, height: number, house: { x: number; y: number }[]): Tile[][] {
@@ -55,7 +56,7 @@ const HOUSE = [
 
 function makeState(): DungeonState {
     const state = new DungeonStateManager();
-    state.processGenerationResult(makeTiles(6, 4, HOUSE));
+    state.processGenerationResult(makeTiles(6, 4, HOUSE), NEUTRAL_LOOT_KEY);
     return state;
 }
 
@@ -78,7 +79,7 @@ describe('monster house — dungeon state', () => {
 
     it('a floor without a house is never armed', () => {
         const state = new DungeonStateManager();
-        state.processGenerationResult(makeTiles(6, 4, []));
+        state.processGenerationResult(makeTiles(6, 4, []), NEUTRAL_LOOT_KEY);
         expect(state.hasMonsterHouse()).toBe(false);
         expect(state.monsterHouseArmed()).toBe(false);
     });
@@ -86,7 +87,7 @@ describe('monster house — dungeon state', () => {
     it('re-arms fresh on the next floor build', () => {
         const state = makeState();
         state.springMonsterHouse();
-        state.processGenerationResult(makeTiles(6, 4, HOUSE));
+        state.processGenerationResult(makeTiles(6, 4, HOUSE), NEUTRAL_LOOT_KEY);
         expect(state.monsterHouseArmed()).toBe(true);
     });
 });

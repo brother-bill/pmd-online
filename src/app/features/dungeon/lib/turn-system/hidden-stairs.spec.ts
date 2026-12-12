@@ -15,6 +15,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { EventBus } from '../../../../shared/events/event-bus';
 import { AppEvents } from '../../../../shared/events/event-types';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The hidden staircase (doc 30 §1.3), runtime half: it is invisible until
@@ -49,7 +50,7 @@ function floorTiles(): Tile[][] {
 
 function makeState(): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles(), HIDDEN_STAIRS);
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY, HIDDEN_STAIRS);
     return state;
 }
 
@@ -85,7 +86,7 @@ describe('DungeonStateManager — telling the two staircases apart', () => {
         // The old `!terrain_flags.f_stairs` sniff could never be true, so a
         // regression to it would silently un-hide the secret staircase.
         const state = new DungeonStateManager();
-        state.processGenerationResult(floorTiles());
+        state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
         expect(state.getStairLocations().every(s => !s.hidden)).toBe(true);
     });
 

@@ -21,6 +21,7 @@ import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { DungeonTurnStore } from './dungeon-turn.store';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Columns of light, per SITE (design doc 30 §3.3, ticket A5).
@@ -78,7 +79,7 @@ function corridorTiles(): Tile[][] {
 describe('A5 — the staircase plays a white departure column', () => {
     it('fires on the tile the party is leaving, before the floor advances', async () => {
         const state = new DungeonStateManager();
-        state.processGenerationResult(corridorTiles());
+        state.processGenerationResult(corridorTiles(), NEUTRAL_LOOT_KEY);
         const store = {
             floorNumber: () => 4,
             addMessage: vi.fn(),
