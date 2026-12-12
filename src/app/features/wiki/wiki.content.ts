@@ -667,7 +667,7 @@ export const REGIONAL_HOMES_LINE = [
     : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
     'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
     REGIONAL_TRAVEL_ONLY.length > 0
-        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; the others can also be evolved into at the Luminous Spring in their own region.`
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
         : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
 ].join(' ');
 
