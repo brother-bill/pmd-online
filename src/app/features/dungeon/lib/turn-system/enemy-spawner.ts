@@ -54,9 +54,9 @@ export interface SpawnOptions {
      * `floor-contents.ts`). Present → each spawn's coat comes from it, while
      * the gameplay stream's shiny draw is still taken, so the species and
      * levels after it are the seed's. Absent → the gameplay draw decides,
-     * exactly as before.
+     * exactly as before. `legendary` asks for a legendary's odds.
      */
-    shinyRoll?: () => boolean;
+    shinyRoll?: (legendary: boolean) => boolean;
     /**
      * The floor's layout seed (`DungeonRunService.floorSeed`), on a run's
      * floor. Present → each wild Pokémon rolls Explorers of Sky's random
@@ -91,16 +91,16 @@ export function spawnMovesetFor(
  * floor whose coats reroll (`SpawnOptions.shinyRoll`) still deals the
  * seed's roster.
  *
- * A legendary or mythical is never shiny in the wild (owner, 2026-12-10):
- * a shiny legendary is the prize of a Pit trial and the weekly raid, and a
- * wild one recruited off a regular floor would make those pointless. Both
- * draws are still taken for it, the salted coat stream's too, so every
- * other spawn's coat, species and level stays the seed's.
+ * A legendary or mythical rolls `BALANCE.legendaryShinyChance` (1 in 512)
+ * instead of the wild 1 in 256 (owner, 2026-12-12): a shiny legendary is
+ * the sure prize of a Pit trial and the weekly raid, and a rare find
+ * anywhere else. It is still ONE draw either way, so the stream after it,
+ * and every other spawn's coat, species and level, stays the seed's.
  */
 function rollShiny(species: string, options?: SpawnOptions): boolean {
-    const seeded = chance(BALANCE.shinySpawnChance);
-    const shiny = options?.shinyRoll ? options.shinyRoll() : seeded;
-    return shiny && !isLegendarySpecies(species);
+    const legendary = isLegendarySpecies(species);
+    const seeded = chance(legendary ? BALANCE.legendaryShinyChance : BALANCE.shinySpawnChance);
+    return options?.shinyRoll ? options.shinyRoll(legendary) : seeded;
 }
 
 /** A candidate spawn tile and whether it is secondary terrain. */

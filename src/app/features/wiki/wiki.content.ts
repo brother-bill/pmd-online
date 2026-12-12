@@ -1813,10 +1813,12 @@ export const SHINY_TABLE: WikiTable = {
     caption: 'Where a shiny Pokémon can appear',
     headings: ['Where', 'Odds', 'Can you keep it?'],
     rows: [
-        ['A wild Pokémon on a dungeon floor, never a legendary', oneIn(BALANCE.shinySpawnChance),
+        ['A wild Pokémon on a dungeon floor', oneIn(BALANCE.shinySpawnChance),
             'Yes. Knock it out with your leader and it always asks to join, and it stays shiny. Wild Pokémon in the Pit cannot be recruited.'],
-        ['A dungeon’s boss, never a legendary', oneIn(BALANCE.shinyBossChance),
+        ['A dungeon’s boss', oneIn(BALANCE.shinyBossChance),
             'Yes, on a later visit. Beat a shiny boss again and it always asks to join, and it stays shiny. One of each boss species, and none on the first clear.'],
+        ['A legendary or mythical Pokémon in a dungeon, wild or as its boss', oneIn(BALANCE.legendaryShinyChance),
+            'Yes, the same way as any other wild Pokémon or boss. For a shiny legendary you can count on, win the weekly raid or a trial of the Pit.'],
         ['The weekly raid’s legendary', 'Always',
             'Yes. One member of the winning team takes it home, once per week each.'],
         [`A trial of the ${PIT_NAME} (every ${PIT_BOSS_INTERVAL} floors)`, 'Always',
@@ -2046,7 +2048,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
-                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but never a legendary. A recruited shiny stays shiny.`,
+                `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
             ], figure: { kind: 'capture', media: 'dungeon-shop',
                 caption: 'A Kecleon shop on a floor: the wares lie on the carpet, and Kecleon waits by the way out.' },
             more: { table: SECRET_BAZAAR_TABLE },
@@ -2486,7 +2488,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         ],
         topics: [
             { title: 'Shiny odds', paragraphs: [
-                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon is the one exception: it is never shiny in the wild or as a dungeon’s boss. A shiny legendary comes only from a trial of the ${PIT_NAME} or the weekly raid.`,
+                `A wild Pokémon in a dungeon can be shiny: each one that appears on a floor rolls its own ${oneIn(BALANCE.shinySpawnChance)} chance. A dungeon’s boss rolls ${oneIn(BALANCE.shinyBossChance)}. A legendary or mythical Pokémon rolls ${oneIn(BALANCE.legendaryShinyChance)}, wild or as a dungeon’s boss. Only a trial of the ${PIT_NAME} and the weekly raid always hold a shiny legendary.`,
                 'A shiny only looks different. Its stats and moves are the same as any other of its species. Knock one out with your leader and it always asks to join. In a party, everyone sees the same coat.',
                 'You will know one when you see it. A floor with a shiny on it says so when you arrive. The first time your leader can see it, it sparkles, a chime plays and the log says "A shiny … appeared!", once per Pokémon per floor, and it sparkles and chimes again when it joins. On the floor map it is a gold star instead of a red dot.',
             ], table: SHINY_TABLE },

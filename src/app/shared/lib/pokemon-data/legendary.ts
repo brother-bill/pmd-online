@@ -14,10 +14,10 @@ export const LEGENDARY_TAGS: readonly string[] = ['Legendary', 'Restricted Legen
  * carries its species' tags (Deoxys-Attack is Mythical). An unknown name is
  * not legendary.
  *
- * Owner, 2026-12-10: a legendary never rolls shiny in a regular dungeon. A
- * shiny legendary comes from a Pit trial or the weekly raid, which is what
- * those modes are for (`rollShiny` in `enemy-spawner.ts`,
- * `bossMayRollShiny` in `boss-variant.ts`).
+ * Owner, 2026-12-12: a legendary rolls shiny at `BALANCE.legendaryShinyChance`
+ * in a regular dungeon, wild or as a story boss (`rollShiny` in
+ * `enemy-spawner.ts`, `storyBossShinyChance` in `boss-variant.ts`); the Pit
+ * trials and the weekly raid always field a shiny one.
  */
 export function isLegendarySpecies(speciesName: string): boolean {
     const tags = pmdGenerations.get(9).species.get(speciesName)?.tags ?? [];

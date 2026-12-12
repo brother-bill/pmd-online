@@ -917,6 +917,7 @@ describe('Shiny Pokémon (owner 2026-12-02)', () => {
         expect(odds).toEqual([
             oneIn(BALANCE.shinySpawnChance),
             oneIn(BALANCE.shinyBossChance),
+            oneIn(BALANCE.legendaryShinyChance),
             'Always',
             'Always',
             oneIn(BALANCE.fishShinyChance),

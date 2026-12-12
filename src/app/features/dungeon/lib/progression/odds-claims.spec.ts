@@ -27,7 +27,7 @@ import { MAX_LEVEL } from '../../../../shared/types/pokemon';
 import { recruitInfo } from '../../../wiki/lib/spawn-index';
 import { RECRUIT_LEVEL_TABLE, SHINY_TABLE, WIKI_SECTIONS, oneIn } from '../../../wiki/wiki.content';
 import { DUNGEON_SPAWN_TABLES } from '../../config/dungeon-spawn-tables.generated';
-import { bossAlwaysShiny, bossMayRollShiny } from '../boss/boss-variant';
+import { bossAlwaysShiny, storyBossShinyChance } from '../boss/boss-variant';
 import { EnemySpawner } from '../turn-system/enemy-spawner';
 import type { SpawnOptions } from '../turn-system/enemy-spawner';
 import { EntityGrid } from '../turn-system/entity-grid';
@@ -402,11 +402,14 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
     it('a story boss rolls 1 in 64 exactly, from the run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(bossMayRollShiny(speciesAt(i)) && this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < BALANCE.shinyBossChance);',
+            '(this.host.run.isActive() && (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) / 0x1000000 < storyBossShinyChance(speciesAt(i)));',
         );
+        expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
         // (h >>> 8) / 2^24 < p over a 32-bit hash h: 2^8 Â· ceil(p Â· 2^24) values in 2^32
-        const threshold = Math.ceil(BALANCE.shinyBossChance * 0x1000000);
-        expect((threshold * 2 ** 8) / 2 ** 32).toBe(BALANCE.shinyBossChance);
+        for (const p of [BALANCE.shinyBossChance, BALANCE.legendaryShinyChance]) {
+            const threshold = Math.ceil(p * 0x1000000);
+            expect((threshold * 2 ** 8) / 2 ** 32).toBe(p);
+        }
     });
 
     it('the Pit trial and the weekly raid are always shiny, a story boss never by default', () => {
@@ -415,8 +418,15 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
         expect(bossAlwaysShiny({ isPit: false, isRaid: false })).toBe(false);
     });
 
-    // Owner 2026-12-10 (epic #84): a legendary never rolls shiny in a regular
-    // dungeon; shiny legendaries are the Pit trials' and the raid's.
+    // Owner 2026-12-12 (epic #84, replacing 2026-12-10's "never"): a legendary
+    // rolls 1 in 512 in a regular dungeon, wild or as a story boss; the wild
+    // rate stays 1 in 256 (#6363); the Pit trials and the raid keep "always".
+    it('a legendary rolls 1 in 512, every other wild PokÃ©mon still 1 in 256', () => {
+        expect(BALANCE.legendaryShinyChance).toBe(1 / 512);
+        expect(BALANCE.shinySpawnChance).toBe(1 / 256);
+        expect(Math.ceil(BALANCE.legendaryShinyChance / ULP) * ULP).toBe(BALANCE.legendaryShinyChance);
+    });
+
     it('the legendary pool below is real: the Explorers of Sky tables put both in the wild', () => {
         const wild = new Set(Object.values(DUNGEON_SPAWN_TABLES).flatMap(pool => pool.map(entry => entry.species)));
         for (const { name } of LEGENDARY_POOL) {
@@ -426,26 +436,31 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
     });
 
     for (const [path, spawn] of Object.entries(spawnPaths(LEGENDARY_POOL))) {
-        it(`${path} never makes a legendary shiny, on a draw that makes anything else shiny`, async () => {
-            const legendary = await withConstantStream(0, spawn);
-            expect(legendary.length).toBeGreaterThan(0);
-            expect(legendary.every(e => e.isShiny !== true)).toBe(true);
-            const plain = await withConstantStream(0, SPAWN_PATHS[path]!);
+        it(`${path} rolls exactly BALANCE.legendaryShinyChance per legendary`, async () => {
+            const below = await withConstantStream(BALANCE.legendaryShinyChance - ULP, spawn);
+            const at = await withConstantStream(BALANCE.legendaryShinyChance, spawn);
+            expect(below.length).toBeGreaterThan(0);
+            expect(below.every(e => e.isShiny === true)).toBe(true);
+            expect(at.length).toBe(below.length);
+            expect(at.every(e => e.isShiny !== true)).toBe(true);
+            // The draw that makes a legendary plain still makes anyone else shiny
+            const plain = await withConstantStream(BALANCE.legendaryShinyChance, SPAWN_PATHS[path]!);
+            expect(plain.length).toBeGreaterThan(0);
             expect(plain.every(e => e.isShiny === true)).toBe(true);
         });
     }
 
-    for (const [path, spawn] of Object.entries(
-        spawnPaths(LEGENDARY_POOL, { ...OPTIONS, shinyRoll: () => true }),
-    )) {
-        it(`${path} on a rescue or a resume: the salted coat roll cannot make a legendary shiny either`, async () => {
-            const enemies = await withConstantStream(0.5, spawn);
-            expect(enemies.length).toBeGreaterThan(0);
-            expect(enemies.every(e => e.isShiny !== true)).toBe(true);
+    for (const [path, spawn] of Object.entries(spawnPaths(LEGENDARY_POOL, { ...OPTIONS, shinyRoll: legendary => legendary }))) {
+        it(`${path} on a rescue or a resume asks the salted coat roll for a legendary's odds`, async () => {
+            const legendary = await withConstantStream(0.5, spawn);
+            expect(legendary.length).toBeGreaterThan(0);
+            expect(legendary.every(e => e.isShiny === true)).toBe(true);
+            const plain = await withConstantStream(0.5, spawnPaths(POOL, { ...OPTIONS, shinyRoll: legendary => legendary })[path]!);
+            expect(plain.every(e => e.isShiny !== true)).toBe(true);
         });
     }
 
-    it('a legendary still spends its shiny draws, so the stream after it is the seed\'s', async () => {
+    it('a legendary takes one gameplay draw and one salted draw for its coat, the same as anyone', async () => {
         const counted = async (pool: PokemonConfig[]) => {
             let draws = 0;
             let salted = 0;
@@ -465,11 +480,10 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
         expect(legendary).toEqual(await counted(POOL));
     });
 
-    it('a legendary story boss never rolls; the Pit trial and the raid still always field a shiny one', () => {
+    it('a legendary story boss rolls 1 in 512 too; the Pit trial and the raid still always field a shiny one', () => {
         for (const species of ['Zapdos', 'Groudon', 'Deoxys-Attack', 'Darkrai']) {
-            expect(bossMayRollShiny(species), species).toBe(false);
+            expect(storyBossShinyChance(species), species).toBe(BALANCE.legendaryShinyChance);
         }
-        expect(bossMayRollShiny('Skarmory')).toBe(true);
         expect(bossAlwaysShiny({ isPit: true, isRaid: false })).toBe(true);
         expect(bossAlwaysShiny({ isPit: false, isRaid: true })).toBe(true);
     });
@@ -477,6 +491,7 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
     it("the wiki's SHINY_TABLE prints the odds BALANCE holds", () => {
         expect(SHINY_TABLE.rows[0][1]).toBe('1 in 256');
         expect(SHINY_TABLE.rows[1][1]).toBe('1 in 64');
+        expect(SHINY_TABLE.rows[2][1]).toBe('1 in 512');
         expect(oneIn(BALANCE.shinySpawnChance)).toBe('1 in 256');
     });
 

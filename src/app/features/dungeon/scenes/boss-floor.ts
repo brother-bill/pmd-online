@@ -31,7 +31,7 @@ import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossAlwaysShiny, bossMayRollShiny } from '../lib/boss/boss-variant';
+import { bossAlwaysShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -856,17 +856,16 @@ export class BossFloor {
             // bosses roll BALANCE.shinyBossChance from the run seed — a pure
             // hash, not the shared rng stream, so every party member sees
             // the same coat no matter when their boss floor builds. A
-            // legendary story boss never rolls (`bossMayRollShiny`, owner
-            // 2026-12-10): shiny legendaries are the Pit's and the raid's.
+            // legendary story boss rolls the legendary odds instead
+            // (`storyBossShinyChance`, owner 2026-12-12).
             // `bossAlwaysShiny` is also what the Set Out gate states.
             const bossShiny =
                 // The weekly raid legendary IS the shiny — never a roll.
                 bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
-                (bossMayRollShiny(speciesAt(i)) &&
-                    this.host.run.isActive() &&
+                (this.host.run.isActive() &&
                     (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
                         0x1000000 <
-                        BALANCE.shinyBossChance);
+                        storyBossShinyChance(speciesAt(i)));
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
