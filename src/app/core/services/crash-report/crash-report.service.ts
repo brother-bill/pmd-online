@@ -288,6 +288,12 @@ export class CrashReportService extends SharedCrashReportService {
      * records nothing a second time.
      */
     private deduplicating = false;
+    /**
+     * The `extra` of the degradation being sent, for the `captureMessage`
+     * ngx-utils' `captureDegradation` makes inside the same call (its
+     * signature has tags only). Cleared by that call, or after it.
+     */
+    private degradationExtra: Record<string, unknown> | null = null;
 
     constructor() {
         super();
@@ -393,16 +399,31 @@ export class CrashReportService extends SharedCrashReportService {
     /**
      * A degradation through the budget (`expected-network.ts`) first: sent
      * as before when `admitDegradation` lets it through, with the budget's
-     * tags added, and only a breadcrumb otherwise.
+     * tags added, and only a breadcrumb otherwise. `extra` (not searched on:
+     * a stack, a long detail) rides on the event when one is sent.
      */
     override captureDegradation(
         where: string,
         message: string,
         tags: Record<string, string> = {},
         level: 'warning' | 'info' = 'warning',
+        extra?: Record<string, unknown>,
     ): void {
         const admitted = this.admitDegradation(where, message, level);
-        if (admitted) super.captureDegradation(where, message, { ...tags, ...admitted }, level);
+        if (!admitted) return;
+        this.degradationExtra = extra && Object.keys(extra).length ? extra : null;
+        try {
+            super.captureDegradation(where, message, { ...tags, ...admitted }, level);
+        } finally {
+            this.degradationExtra = null;
+        }
+    }
+
+    /** Adds a degradation's `extra` (see `captureDegradation`) to the message it sends. */
+    override captureMessage(message: string, context: CrashReportContext): void {
+        const extra = this.degradationExtra;
+        this.degradationExtra = null;
+        super.captureMessage(message, extra ? { ...context, extra: { ...context.extra, ...extra } } : context);
     }
 
     /**

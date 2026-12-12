@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import {
     BLANK_TEXTURE,
     IMAGE_TEXTURER_NODE,
+    callerStack,
     frameIsGone,
     guardTexturerNode,
     installOrphanedFrameGuard,
+    isDestroyedObject,
     installWebglDrawGuard,
     orphanedFrameReport,
     repairOrphanedObject,
@@ -120,6 +122,28 @@ describe('repairOrphanedObjects', () => {
         expect(setTexture).not.toHaveBeenCalled();
     });
 
+    // Sentry "A texture was removed under a live RenderTexture" (Restaurant,
+    // Colosseum, Zone): `GameObject.destroy` sets `isDestroyed`, then runs
+    // `preDestroy`, which frees the object's own texture, and only clears
+    // `scene` at its end.
+    it('skips an object part way through its own destroy (`isDestroyed` set, `scene` not yet cleared)', () => {
+        const dying = Object.assign(sprite(deadFrame(), 'RenderTexture').object, { scene: { sys: {} }, isDestroyed: true });
+        const setTexture = vi.spyOn(dying, 'setTexture');
+        expect(isDestroyedObject(dying)).toBe(true);
+        expect(isDestroyedObject({ scene: { sys: {} }, isDestroyed: false })).toBe(false);
+        expect(repairOrphanedObjects([sceneWith('RestaurantScene', 5, [dying], [dying])], 'light-map')).toEqual([]);
+        expect(setTexture).not.toHaveBeenCalled();
+    });
+
+    it("carries the object's name when it has one", () => {
+        const named = Object.assign(sprite(deadFrame()).object, { name: 'stall-sign' });
+        const unnamed = Object.assign(sprite(deadFrame()).object, { name: '' });
+        expect(repairOrphanedObjects([sceneWith('HubWorldScene', 5, [named, unnamed])], 'atlas')).toEqual([
+            { scene: 'HubWorldScene', live: true, type: 'Sprite', name: 'stall-sign', texture: 'atlas' },
+            { scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'atlas' },
+        ]);
+    });
+
     it('repairs an object once even when it is on both lists', () => {
         const both = sprite(deadFrame());
         expect(repairOrphanedObjects([sceneWith('S', 5, [both.object], [both.object])])).toHaveLength(1);
@@ -169,7 +193,7 @@ describe('installOrphanedFrameGuard', () => {
         const reported: unknown[] = [];
         installOrphanedFrameGuard(g, orphan => reported.push(orphan));
         remove('Idle_Anim_0025_0000', idle);
-        expect(reported).toEqual([{ scene: key, live: true, type: 'Sprite', texture: 'Idle_Anim_0025_0000' }]);
+        expect(reported).toEqual([{ scene: key, live: true, type: 'Sprite', texture: 'Idle_Anim_0025_0000', via: 'event', stack: expect.any(String) }]);
     });
 
     it('repairs in the removing call, before anything can draw, and reports only a running scene\'s objects', () => {
@@ -183,7 +207,7 @@ describe('installOrphanedFrameGuard', () => {
         const release = installOrphanedFrameGuard(g, orphan => reported.push(orphan));
         remove('pokemon-0004-walk', walker.object.frame as Record<string, unknown>);
         expect(frameIsGone(walker.object.frame)).toBe(false);
-        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'pokemon-0004-walk' }]);
+        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'pokemon-0004-walk', via: 'event', stack: expect.any(String) }]);
 
         remove('pokemon-0019-idle', leavingKeeper.object.frame as Record<string, unknown>);
         expect(frameIsGone(leavingKeeper.object.frame)).toBe(false);
@@ -191,6 +215,73 @@ describe('installOrphanedFrameGuard', () => {
 
         release();
         expect(listeners.size).toBe(0);
+    });
+
+    /**
+     * Phaser's own classes from the vendor source: `GameObject.destroy`
+     * (through `RenderTexture`), `RenderTexture.preDestroy`,
+     * `Texture.destroy` and `Frame.destroy`.
+     */
+    function vendor<T>(path: string): T {
+        const require = createRequire(join(process.cwd(), 'package.json'));
+        return require(join(process.cwd(), 'node_modules/phaser/src', path)) as T;
+    }
+
+    it('reports nothing when a RenderTexture destroys itself (its `preDestroy` frees its own texture), and still a live Image showing that texture, naming who freed it', () => {
+        type Proto = { prototype: object };
+        const RenderTexture = vendor<Proto>('gameobjects/rendertexture/RenderTexture.js');
+        const Texture = vendor<Proto>('textures/Texture.js');
+        const Frame = vendor<Proto>('textures/Frame.js');
+
+        const removedKeys: string[] = [];
+        const textures = {
+            on: vi.fn(),
+            off: vi.fn(),
+            removeKey(key: string) { removedKeys.push(key); return textures; },
+        };
+        const frame = Object.assign(Object.create(Frame.prototype) as Record<string, unknown>, liveFrame());
+        const texture = Object.assign(Object.create(Texture.prototype) as Record<string, unknown>, {
+            key: 'light-map', manager: textures, source: [], dataSource: [], frames: { __BASE: frame },
+        });
+        frame['texture'] = texture;
+
+        const display: unknown[] = [];
+        const settings = { key: 'RestaurantScene', status: 5 };
+        const sceneObject = {
+            sys: {
+                settings,
+                displayList: {
+                    list: display,
+                    exists: (o: unknown) => display.includes(o),
+                    remove: (o: unknown) => { display.splice(display.indexOf(o), 1); },
+                    queueDepthSort: () => undefined,
+                    events: { emit: () => undefined },
+                },
+                updateList: { getActive: () => [], remove: () => undefined },
+            },
+        };
+        // The light map's layer: a RenderTexture as `new RenderTexture` leaves one.
+        const layer = Object.assign(Object.create(RenderTexture.prototype) as Record<string, unknown>, {
+            _events: {}, _eventsCount: 0, type: 'RenderTexture', name: 'light-map-layer',
+            scene: sceneObject, ignoreDestroy: false, _saved: false, texture, frame,
+        }) as { destroy: () => void; scene?: unknown; isDestroyed?: boolean };
+        // Something else still showing the layer's texture: a real lead.
+        const stamp = Object.assign(sprite(frame, 'Image').object, { name: 'light-stamp', scene: sceneObject });
+        display.push(layer, stamp);
+
+        const reported: { type: string; via?: string; stack?: string }[] = [];
+        installOrphanedFrameGuard({ textures, scene: { scenes: [sceneObject] } }, orphan => reported.push(orphan));
+        layer.destroy();
+
+        expect(removedKeys).toEqual(['light-map']);
+        expect(layer.isDestroyed).toBe(true);
+        expect(layer.scene).toBeUndefined();
+        expect(display).toEqual([stamp]);
+        expect(reported).toEqual([{
+            scene: 'RestaurantScene', live: true, type: 'Image', name: 'light-stamp', texture: 'light-map',
+            via: 'removeKey', stack: expect.stringContaining('RenderTexture.js'),
+        }]);
+        expect(frameIsGone(stamp.frame)).toBe(false);
     });
 
     it('a game with no texture manager yet is left alone', () => {
@@ -216,7 +307,7 @@ describe('installOrphanedFrameGuard', () => {
         textures.removeKey('rt-snapshot');
         expect(removedKeys).toEqual(['rt-snapshot']);
         expect(frameIsGone(walker.object.frame)).toBe(false);
-        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'rt-snapshot' }]);
+        expect(reported).toEqual([{ scene: 'HubWorldScene', live: true, type: 'Sprite', texture: 'rt-snapshot', via: 'removeKey', stack: expect.any(String) }]);
 
         // `remove`: destroy (→ removeKey) then the event, swept once.
         Object.assign(walker.object.frame as object, deadFrame());
@@ -479,6 +570,7 @@ describe('orphanedFrameReport', () => {
             where: 'rendering/orphaned-frame',
             message: 'A Sprite in DungeonScene was about to be drawn from a removed texture',
             tags: { scene: 'DungeonScene', object: 'Sprite', texture: 'pokemon-0004-walk', caught: 'draw' },
+            extra: {},
         });
     });
 
@@ -487,6 +579,30 @@ describe('orphanedFrameReport', () => {
             where: 'rendering/orphaned-frame',
             message: 'A texture was removed under a live Sprite in HubWorldScene',
             tags: { scene: 'HubWorldScene', object: 'Sprite', texture: 'square-v5' },
+            extra: {},
         });
+    });
+
+    it("tags the object's name and the removal path, and carries the freeing call's stack as an extra, the message unchanged", () => {
+        expect(orphanedFrameReport({
+            scene: 'HubWorldScene', live: true, type: 'Sprite', name: 'leader', texture: 'Idle_Anim_0025_0000',
+            via: 'removeKey', stack: 'at unloadAllExcept (sprites.js:1:2)',
+        })).toEqual({
+            where: 'rendering/orphaned-frame',
+            message: 'A texture was removed under a live Sprite in HubWorldScene',
+            tags: { scene: 'HubWorldScene', object: 'Sprite', texture: 'Idle_Anim_0025_0000', name: 'leader', via: 'removeKey' },
+            extra: { stack: 'at unloadAllExcept (sprites.js:1:2)' },
+        });
+    });
+});
+
+describe('callerStack', () => {
+    it('is the current call\'s stack without its "Error" line, and leaves the frame limit as it was', () => {
+        const limit = (Error as { stackTraceLimit?: number }).stackTraceLimit;
+        function freeTheAtlas(): string | undefined { return callerStack(); }
+        const stack = freeTheAtlas();
+        expect(stack).toContain('freeTheAtlas');
+        expect(stack?.startsWith('Error')).toBe(false);
+        expect((Error as { stackTraceLimit?: number }).stackTraceLimit).toBe(limit);
     });
 });

@@ -28,8 +28,9 @@
  * than taking the game with it.
  *
  * A live scene losing art it shows is still a bug in whatever freed it, so
- * each one is reported (`onOrphan`) with the texture, the scene and the
- * object's type: that is the lead to the sweep at fault.
+ * each one is reported (`onOrphan`) with the texture, the scene, the
+ * object's type and name, which path found it (`via`) and the stack of the
+ * call that freed the texture: that is the lead to the sweep at fault.
  *
  * An object Phaser has already destroyed is not one of them, and the sweep
  * skips it. `GameObject.destroy` takes a body off the display list at once,
@@ -43,6 +44,16 @@
  * (its `active` is false, its `scene` gone), and `setTexture` on one throws,
  * so there is nothing to repair either. Phaser sets `scene` to undefined as
  * the last step of `destroy`, which is how the sweep tells one.
+ *
+ * …and so is an object part way through its own `destroy`. `GameObject.destroy`
+ * sets `isDestroyed` first, then calls `preDestroy`, and only clears `scene`
+ * at its end. A `RenderTexture`'s `preDestroy` destroys its own texture
+ * (`Texture.destroy` → `removeKey`), and a `Text` its keyed canvas texture, so
+ * the sweep that removal set off found the dying object still in its scene and
+ * reported it as a live orphan (Sentry: "A texture was removed under a live
+ * RenderTexture" in RestaurantScene, ColosseumScene and ZoneScene: the light
+ * map's layer, the Colosseum crowd). An object that frees its own art is no
+ * lead, so `isDestroyed` counts as destroyed too.
  *
  * The removal event alone did not hold the floor. PMD-ONLINE-M went on in
  * Chrome's words ("Cannot read properties of null (reading 'resolution') at
@@ -89,6 +100,8 @@ interface FrameLike {
 /** The slice of a game object this reads and repairs. */
 interface ObjectLike {
     type?: string;
+    /** `GameObject.name`: '' unless the code that made it named it. */
+    name?: unknown;
     frame?: FrameLike | null;
     texture?: { key?: unknown } | null;
     list?: unknown;
@@ -118,6 +131,8 @@ export interface OrphanedObject {
     live: boolean;
     /** The game object's type ('Sprite', 'Image', …). */
     type: string;
+    /** The game object's `name`, when it has one. */
+    name?: string;
     /** The texture removed when this was found, if a texture removal found it. */
     texture?: string;
     /**
@@ -126,6 +141,60 @@ export interface OrphanedObject {
      * removal found it.
      */
     caught?: 'draw';
+    /**
+     * Which removal found it: the manager's `removetexture` event, or its
+     * `removeKey` (what `Texture.destroy` calls, `remove` included).
+     */
+    via?: OrphanVia;
+    /** The stack of the call that removed the texture: who freed it. */
+    stack?: string;
+}
+
+/** The removal path a sweep ran from (`OrphanedObject.via`). */
+export type OrphanVia = 'event' | 'removeKey';
+
+/** Sentry caps a tag value at 200 characters. */
+const MAX_TAG_LENGTH = 200;
+
+/** How many frames of the freeing call's stack are kept (V8's default is 10). */
+const STACK_FRAMES = 30;
+
+/** An object's `name`, when it is a non-empty string. */
+function nameOf(object: ObjectLike): string | undefined {
+    try {
+        const name = object.name;
+        return typeof name === 'string' && name ? name.slice(0, MAX_TAG_LENGTH) : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The fields an object adds to its report: its type, and its name when it has one. */
+function describe(object: ObjectLike): Pick<OrphanedObject, 'type' | 'name'> {
+    const name = nameOf(object);
+    return { type: object.type ?? 'unknown', ...(name ? { name } : {}) };
+}
+
+/**
+ * The stack of the current call, without its "Error" line: taken inside a
+ * texture removal, it names who freed the texture. Never throws.
+ */
+export function callerStack(): string | undefined {
+    const limited = Error as { stackTraceLimit?: number };
+    const limit = limited.stackTraceLimit;
+    try {
+        if (typeof limit === 'number') limited.stackTraceLimit = STACK_FRAMES;
+        const stack = new Error().stack;
+        if (typeof stack !== 'string') return undefined;
+        const lines = stack.split('\n');
+        // V8 heads the stack with the error's own "Error" line; Firefox and Safari do not.
+        if (/^Error\b/.test(lines[0] ?? '')) lines.shift();
+        return lines.join('\n').trim() || undefined;
+    } catch {
+        return undefined;
+    } finally {
+        if (typeof limit === 'number') limited.stackTraceLimit = limit;
+    }
 }
 
 /**
@@ -138,12 +207,15 @@ export function frameIsGone(frame: FrameLike | null | undefined): boolean {
 }
 
 /**
- * Has Phaser destroyed this object? `GameObject.destroy` ends by setting
- * `scene` to undefined; a live one always has its scene. An object with no
- * `scene` field at all (a double) is taken as live.
+ * Has Phaser destroyed this object, or is it being destroyed?
+ * `GameObject.destroy` sets `isDestroyed` before its `preDestroy` (where a
+ * RenderTexture or a Text frees its own texture) and ends by setting `scene`
+ * to undefined; a live one always has its scene. An object with no `scene`
+ * field at all (a double) is taken as live.
  */
-function isDestroyedObject(object: object): boolean {
-    return 'scene' in object && (object as { scene?: unknown }).scene == null;
+export function isDestroyedObject(object: object): boolean {
+    const fields = object as { scene?: unknown; isDestroyed?: unknown };
+    return fields.isDestroyed === true || ('scene' in object && fields.scene == null);
 }
 
 /** Does this object show a texture frame (an Image, a Sprite, a Text…)? */
@@ -194,7 +266,7 @@ export function repairOrphanedObjects(scenes: readonly SceneLike[], texture?: st
             if (isDestroyedObject(node)) return;
             const object = node as ObjectLike;
             if (repairOrphanedObject(object)) {
-                found.push({ scene: key, live, type: object.type ?? 'unknown', ...(texture ? { texture } : {}) });
+                found.push({ scene: key, live, ...describe(object), ...(texture ? { texture } : {}) });
             }
             if (Array.isArray(object.list)) for (const child of object.list) visit(child, depth + 1);
         };
@@ -225,7 +297,7 @@ function orphanOf(object: ObjectLike & ObjectSceneLike, texture: string | undefi
         scene = settings?.key ?? '';
         live = settings?.status === SCENE_RUNNING;
     } catch { /* a scene torn down under it: nameless */ }
-    return { scene, live, type: object.type ?? 'unknown', ...(texture ? { texture } : {}) };
+    return { scene, live, ...describe(object), ...(texture ? { texture } : {}) };
 }
 
 /** The slice of a WebGL render node this wraps (`RenderNode#run`). */
@@ -272,15 +344,29 @@ export function guardTexturerNode(
 /** Where an orphaned frame is reported (`CrashReportService.captureDegradation`). */
 export const ORPHANED_FRAME_WHERE = 'rendering/orphaned-frame';
 
-/**
- * The report for one: grouped by scene and object type (the message), with
- * the texture that went as a tag, since one sweep removes many.
- */
-export function orphanedFrameReport(orphan: OrphanedObject): {
+/** What `orphanedFrameReport` builds: `CrashReportService.captureDegradation`'s arguments. */
+export interface OrphanedFrameReport {
     where: string;
     message: string;
     tags: Record<string, string>;
-} {
+    /** Not searched on: the freeing call's stack, when a removal found it. */
+    extra: Record<string, unknown>;
+}
+
+/**
+ * The report for one: grouped by scene and object type (the message), with
+ * the texture that went, the object's name and the removal path as tags,
+ * since one sweep removes many, and the freeing call's stack as an extra.
+ */
+export function orphanedFrameReport(orphan: OrphanedObject): OrphanedFrameReport {
+    const tags: Record<string, string> = {
+        scene: orphan.scene,
+        object: orphan.type,
+        texture: orphan.texture ?? 'unknown',
+        ...(orphan.name ? { name: orphan.name } : {}),
+        ...(orphan.via ? { via: orphan.via } : {}),
+    };
+    const extra: Record<string, unknown> = orphan.stack ? { stack: orphan.stack } : {};
     if (orphan.caught === 'draw') {
         // Its own message, so it groups apart: a draw-time catch is a dead
         // frame set after the removal (or on an unlisted object), a
@@ -288,13 +374,15 @@ export function orphanedFrameReport(orphan: OrphanedObject): {
         return {
             where: ORPHANED_FRAME_WHERE,
             message: `A ${orphan.type} in ${orphan.scene} was about to be drawn from a removed texture`,
-            tags: { scene: orphan.scene, object: orphan.type, texture: orphan.texture ?? 'unknown', caught: 'draw' },
+            tags: { ...tags, caught: 'draw' },
+            extra,
         };
     }
     return {
         where: ORPHANED_FRAME_WHERE,
         message: `A texture was removed under a live ${orphan.type} in ${orphan.scene}`,
-        tags: { scene: orphan.scene, object: orphan.type, texture: orphan.texture ?? 'unknown' },
+        tags,
+        extra,
     };
 }
 
@@ -355,7 +443,7 @@ function drawnOrphan(object: ObjectLike & { scene?: SceneLike | null }): Orphane
     return {
         scene: settings?.key ?? 'unknown',
         live: settings?.status === SCENE_RUNNING,
-        type: object.type ?? 'unknown',
+        ...describe(object),
         ...(typeof key === 'string' && key !== BLANK_TEXTURE ? { texture: key } : {}),
         caught: 'draw',
     };
@@ -424,7 +512,9 @@ export function installWebglDrawGuard(
  * (`guardTexturerNode`). `onOrphan` hears each object a sweep found in a
  * RUNNING scene, each object the quad guard caught (once, with
  * `caught: 'draw'`, whatever its scene's state: it was being drawn), and
- * each one the texturer repaired. Returns the release.
+ * each one the texturer repaired. A sweep's report says which path ran it
+ * (`via`) and carries the stack of the removing call (`stack`), taken only
+ * when there is something to report. Returns the release.
  */
 export function installOrphanedFrameGuard(
     game: OrphanGuardGame,
@@ -434,14 +524,18 @@ export function installOrphanedFrameGuard(
     const report = (orphan: OrphanedObject): void => {
         try { onOrphan?.(orphan); } catch { /* a report never stops the game */ }
     };
-    const repair = (texture?: string): void => {
+    const repair = (texture: string | undefined, via: OrphanVia): void => {
         let found: OrphanedObject[];
         try {
             found = repairOrphanedObjects(game.scene?.scenes ?? [], texture);
         } catch {
             return; // the guard never throws from inside Phaser's own removal
         }
-        for (const orphan of found) if (orphan.live) report(orphan);
+        const live = found.filter(orphan => orphan.live);
+        if (!live.length) return;
+        // Still inside the removing call: its stack names who freed the texture.
+        const stack = callerStack();
+        for (const orphan of live) report({ ...orphan, via, ...(stack ? { stack } : {}) });
     };
 
     // `remove` destroys the texture (whose `destroy` calls `removeKey`) and
@@ -449,7 +543,7 @@ export function installOrphanedFrameGuard(
     const sweptByKey = new Set<string>();
     const onTexture = (key: unknown): void => {
         if (typeof key === 'string' && sweptByKey.delete(key)) return;
-        repair(typeof key === 'string' ? key : undefined);
+        repair(typeof key === 'string' ? key : undefined, 'event');
     };
     textures?.on?.(TEXTURE_REMOVED, onTexture);
 
@@ -459,7 +553,7 @@ export function installOrphanedFrameGuard(
         const wrappedRemoveKey = function (this: unknown, key: string): unknown {
             const result = originalRemoveKey.call(this, key);
             if (typeof key === 'string') {
-                repair(key);
+                repair(key, 'removeKey');
                 sweptByKey.add(key);
                 // An emit that never comes (a bare `Texture.destroy`) leaves no mark behind.
                 queueMicrotask(() => sweptByKey.delete(key));
