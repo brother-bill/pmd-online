@@ -10,7 +10,15 @@ import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-v
 import { isCutsceneCancelled } from '../../../shared/lib/cutscene-stage/cutscene-run';
 import { isMediaPlayInterrupted, isMediaStartRefusal } from '../../boot/boot-sequence';
 import { AppUpdateService, isStaleChunkError, type WorkerFailureReport } from '../app-update/app-update.service';
-import { SAVE_CLOSED_REPORT, SAVE_REOPENED_REPORT, SaveDatabaseClosedService, isDatabaseClosedError, type SaveClosedDetail, type SaveClosedVia } from '../database/save-database-closed';
+import {
+    SAVE_CLOSED_BY_VERSIONCHANGE_REPORT,
+    SAVE_CLOSED_REPORT,
+    SAVE_REOPENED_REPORT,
+    SaveDatabaseClosedService,
+    isDatabaseClosedError,
+    type SaveClosedDetail,
+    type SaveClosedVia,
+} from '../database/save-database-closed';
 import { SaveDatabaseDeletedService, isIndexedDbError, isSaveStorageDeletedError } from '../database/save-database-deleted';
 import { SaveDatabaseOpenError } from '../database/open-save-database';
 import { SAVE_QUOTA_REPORT, isQuotaExceededError } from '../database/save-storage-unavailable';
@@ -180,7 +188,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *  - The save database closing under the tab (#3123): every write from then
  *    on fails the same way, and the player is already being asked to reload,
  *    so none is sent as an error; the first marks it closed and is reported
- *    once, as a degradation (`reportSaveClosed`). A close the tab reopened
+ *    once, as a degradation (`reportSaveClosed`). Closed by a `versionchange`
+ *    (a newer build retired the database) it is `info`: counted, not sent. A close the tab reopened
  *    from is reported once a page, as information (`reportSaveReopened`).
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
  *    the attempt number and a few enum facts is recorded
@@ -227,8 +236,8 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    2026-12-03): an `info` one is a breadcrumb, never an event, and an
  *    expected-network kind (`expected-network.ts`) is one event per kind per
  *    session on a sampled share of devices' days, and counted in the daily
- *    summary either way. The save's own reports and real errors are not
- *    budgeted.
+ *    summary either way. The save's own reports (but the close by a
+ *    `versionchange`) and real errors are not budgeted.
  *
  *  - The last few errors are kept for the bug report's diagnostics
  *    (`recentErrors`, #6342), in memory only: every one a call site
@@ -384,7 +393,17 @@ export class CrashReportService extends SharedCrashReportService {
             detail = { ...detail, reopen: 'deleted' };
         }
         if (!this.closedSave.markClosed()) return;
-        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, this.saveClosedTags(via, detail));
+        const tags = this.saveClosedTags(via, detail);
+        if (via === 'versionchange') {
+            // Another connection upgraded or deleted the database: a newer
+            // build retiring this one, so a tab that outlived a deploy. The
+            // prompt is up all the same; the report is a count and a
+            // breadcrumb (`SAVE_CLOSED_BY_VERSIONCHANGE_REPORT`).
+            const report = SAVE_CLOSED_BY_VERSIONCHANGE_REPORT;
+            this.captureDegradation(report.where, report.message, tags, 'info');
+            return;
+        }
+        this.captureDegradation(SAVE_CLOSED_REPORT.where, SAVE_CLOSED_REPORT.message, tags);
     }
 
     /**
@@ -418,7 +437,8 @@ export class CrashReportService extends SharedCrashReportService {
      * and the tags to add when it may: null means withheld, and it is left
      * as a breadcrumb on the next real report instead.
      *
-     *  - The save's own reports (`ALWAYS_SENT_WHERES`) always pass.
+     *  - The save's own reports (`ALWAYS_SENT_WHERES`) always pass, unless
+     *    the report is a kind (the close by a `versionchange`, at `info`).
      *  - `info` never does: an outcome, not a fault.
      *  - An expected-network kind is counted in today's tally, always, and
      *    passes only on a sampled day and only the first time this session,
@@ -429,8 +449,8 @@ export class CrashReportService extends SharedCrashReportService {
      * a summary first) asks here before it builds anything.
      */
     admitDegradation(where: string, message: string, level: 'warning' | 'info' = 'warning'): Record<string, string> | null {
-        if (ALWAYS_SENT_WHERES.includes(where)) return {};
         const kind = expectedNetworkKind(where, message);
+        if (!kind && ALWAYS_SENT_WHERES.includes(where)) return {};
         let sampled = false;
         if (kind) {
             const recorded = this.foreignTally.recordExpected(kind, Date.now());

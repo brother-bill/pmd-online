@@ -2,6 +2,8 @@ import type { Tile } from '../../../shared/lib/floor-generator';
 import { POKE_MONEY_ITEM_ID, FLOOR_LOOT_POOL, getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng, mixSeed } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
+import type { FloorLootKey } from '../../../shared/lib/items/floor-loot-pool';
 import { pickBuriedLoot } from '../../../shared/config/buried-loot.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { ALWAYS_VISIBLE_TRAP_TYPES, TRAP_DEFS } from '../../../shared/config/trap-table';
@@ -187,7 +189,28 @@ export class DungeonStateManager {
     private shopDoorTiles: string[] = [];
 
     /**
+     * What chooses this floor's loot pool (docs/audit/loot-pool-sources.md
+     * §8), set by `processGenerationResult` and `rerollFloorItems`. Every
+     * caller names one, so the boss arena, the secret room and the dojo each
+     * choose rather than inherit the last floor's.
+     *
+     * NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
+     * `FLOOR_LOOT_POOL`, so no floor moves. Reading it there is the
+     * floor-loot switch (§8 step 3), which bumps `GENERATOR_VERSION`.
+     */
+    private floorLootKey: FloorLootKey = NEUTRAL_LOOT_KEY;
+
+    /** The loot key the current floor was built (or last rerolled) with. */
+    lootKey(): FloorLootKey {
+        return this.floorLootKey;
+    }
+
+    /**
      * Process dungeon data once and extract all relevant information.
+     *
+     * `lootKey` chooses the floor's loot pool (`floorLootKey(...)`, or
+     * `NEUTRAL_LOOT_KEY` for a floor that belongs to no run); see
+     * `floorLootKey` above.
      *
      * `hiddenStairsAt` is the generator's `hidden_stairs_spawn_x/y` (doc 30
      * §1.3). It has to be passed in rather than read off the tile: PIGO's
@@ -195,7 +218,12 @@ export class DungeonStateManager {
      * staircases, so the tile itself cannot tell them apart — only the
      * generation info can.
      */
-    processGenerationResult(listTiles: Tile[][], hiddenStairsAt?: { x: number; y: number }) {
+    processGenerationResult(
+        listTiles: Tile[][],
+        lootKey: FloorLootKey,
+        hiddenStairsAt?: { x: number; y: number },
+    ) {
+        this.floorLootKey = lootKey;
         this.tileStates.clear();
         this.changes.clear();
         this.monsterHouseTiles.clear();
@@ -293,9 +321,11 @@ export class DungeonStateManager {
      * `processGenerationResult`, which has already spent the gameplay
      * stream on the seed's items exactly as an unsalted floor does, so
      * everything rolled after it (the wild Pokémon) is the seed's.
-     * Returns how many it rolled.
+     * `lootKey` is the same key the floor was built with. Returns how many
+     * it rolled.
      */
-    rerollFloorItems(contentsSeed: number): number {
+    rerollFloorItems(contentsSeed: number, lootKey: FloorLootKey): number {
+        this.floorLootKey = lootKey;
         const rng = mulberry32(mixSeed(contentsSeed, FLOOR_ITEM_REROLL_SALT));
         const keys = [...this.tileStates.keys()]
             .filter(key => this.tileStates.get(key)?.hasItem)

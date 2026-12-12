@@ -20,6 +20,7 @@ import { EntityGrid } from '../turn-system/entity-grid';
 import { createEntityStats } from '../turn-system/entity-stats-factory';
 import { TurnEngine } from '../turn-system/turn-engine';
 import { applyPartyWallBreak, applyWallBreak } from './apply-wall-break';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * A broken wall replayed across a party (`wallBroken`, Absolute Mover).
@@ -85,7 +86,7 @@ function peer(id: string): Peer {
     const store = TestBed.runInInjectionContext(() => new DungeonTurnStore());
     store.setTerrainData(tiles.map(column => column.map(tile => tile.terrain_flags.terrain_type)));
     const items = new DungeonStateManager();
-    items.processGenerationResult(tiles);
+    items.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     // The floor's seeded burial, identical on every client.
     items.restoreBuriedItem(BERRY.x, BERRY.y, { itemKey: 'oran_berry', count: 1 });
     items.restoreBuriedItem(PILE.x, PILE.y, { itemKey: POKE_MONEY_ITEM_ID, count: 120 });
