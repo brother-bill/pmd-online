@@ -354,9 +354,6 @@
             "list": "List",
             "map": "Map"
         },
-        "scope": {
-            "clear_aria": "Showing {{region}} only. Press to show every region."
-        },
         "events": {
             "all": "All",
             "kind": {
@@ -385,17 +382,12 @@
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
-            },
-            "regions": {
-                "name": "Regions",
-                "detail": "{{count}} to visit"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "regions": "No region has a map to visit yet.",
             "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
         },
         "row": {
@@ -583,15 +575,9 @@
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
-            "blurb_open": "Walk its roads, or set out for one of its places.",
-            "band_map": "Map open",
-            "band_no_map": "No map yet",
-            "visit_line": "Walk around {{region}} with everyone in it.",
-            "no_map_line": "This region has no map to walk yet. Its places are open from the list.",
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "browse": "Enter a dungeon",
-            "browse_aria": "Enter a dungeon in {{region}}: show its places"
+            "label": "Regions"
         },
         "story_run": {
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",

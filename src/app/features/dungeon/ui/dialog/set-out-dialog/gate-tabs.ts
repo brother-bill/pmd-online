@@ -8,20 +8,21 @@ import type { GateTranslate } from '../dungeon-select-dialog/gate-rows';
  *
  * - **Story**: the approved acts from `CAMPAIGN_ROUTE`, each folding its
  *   places, required ones marked in words.
- * - **Free Exploration**: every region as a group with its places nested.
+ * - **Free Exploration**: one region at a time, picked on a strip of region
+ *   buttons over the list (owner 2026-12-12, #6365 item 3), with the picked
+ *   region's Visit at the strip's end. The Regions tab that listed the
+ *   Visits on their own is gone into it.
  * - **Events**: everything time-boxed or special in one list: the weekly
  *   raid, the Pit of 104 Trials ("Trials"), Jirachi's Week and dated
  *   `GATE_EVENTS`, with type chips (`EVENT_KINDS`) to narrow it.
- * - **Regions** (R2): dormant; it exists only once a region has a map
- *   (`mapSceneKey`), which none has yet.
  *
  * Featured is gone (it duplicated Story), and so are separate Raids. A tab
  * with nothing in it is hidden rather than shown empty.
  */
-export type GateTab = 'story' | 'free' | 'events' | 'regions';
+export type GateTab = 'story' | 'free' | 'events';
 
 /** Rail order. */
-export const GATE_TABS: readonly GateTab[] = ['story', 'free', 'events', 'regions'];
+export const GATE_TABS: readonly GateTab[] = ['story', 'free', 'events'];
 
 /** The tabs the "Has requests" filter applies to. */
 export const FILTERED_GATE_TABS: ReadonlySet<GateTab> = new Set<GateTab>(['story', 'free']);
@@ -37,21 +38,18 @@ const GLYPH: Readonly<Record<GateTab, string>> = {
     story: '▤',
     free: '◎',
     events: '✦',
-    regions: '◈',
 };
 
 const NAME_KEY: Readonly<Record<GateTab, string>> = {
     story: 'set_out.tab.story.name',
     free: 'set_out.tab.free.name',
     events: 'set_out.tab.events.name',
-    regions: 'set_out.tab.regions.name',
 };
 
 const EMPTY_KEY: Readonly<Record<GateTab, string>> = {
     story: 'set_out.empty.story',
     free: 'set_out.empty.free',
     events: 'set_out.empty.events',
-    regions: 'set_out.empty.regions',
 };
 
 /** What the rail needs to say each tab's second line, and which tabs exist. */
@@ -60,10 +58,6 @@ export interface GateTabState {
     readonly currentAct: string | null;
     /** Entries on the Events tab (raid, Trials, events on now); 0 hides the tab. */
     readonly events: number;
-    /** Regions with a map to visit. */
-    readonly regionsToVisit: number;
-    /** Whether any region has a map at all (the Regions tab's existence). */
-    readonly regionsTab: boolean;
 }
 
 /** The rail's tabs: icon, name and one-line state. Empty tabs are left out. */
@@ -72,7 +66,6 @@ export function gateTabs(t: GateTranslate, state: GateTabState): PmdTab<GateTab>
         story: state.currentAct ?? t('set_out.tab.story.detail_done'),
         free: t('set_out.tab.free.detail'),
         events: t('set_out.tab.events.detail_on', { count: state.events }),
-        regions: t('set_out.tab.regions.detail', { count: state.regionsToVisit }),
     };
     return GATE_TABS.filter(key => gateTabShown(key, state)).map(key => ({
         key,
@@ -82,15 +75,9 @@ export function gateTabs(t: GateTranslate, state: GateTabState): PmdTab<GateTab>
     }));
 }
 
-/** Story and Free Exploration always have something (a locked act still says why); the rest hide while empty. */
-export function gateTabShown(
-    tab: GateTab,
-    state: Pick<GateTabState, 'events' | 'regionsTab' | 'regionsToVisit'>,
-): boolean {
-    if (tab === 'events') return state.events > 0;
-    // A map nobody can walk to yet is nothing to show: hidden until one is open.
-    if (tab === 'regions') return state.regionsTab && state.regionsToVisit > 0;
-    return true;
+/** Story and Free Exploration always have something (a locked act still says why); Events hides while empty. */
+export function gateTabShown(tab: GateTab, state: Pick<GateTabState, 'events'>): boolean {
+    return tab === 'events' ? state.events > 0 : true;
 }
 
 /**

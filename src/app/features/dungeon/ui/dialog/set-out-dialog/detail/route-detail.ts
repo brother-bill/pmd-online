@@ -1,13 +1,13 @@
 import { getRegion } from '../../../../../../shared/config/regions/regions.config';
 import type { CampaignRouteAct } from '../../../../../story/lib/campaigns/campaign-route';
-import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
-import type { ActRow, RegionVisitRow, StoryRunRow } from '../set-out-rows';
+import type { GateTranslate, GroupRow } from '../../dungeon-select-dialog/gate-rows';
+import type { ActRow, StoryRunRow } from '../set-out-rows';
 import type { GateDetail, GateKicker } from './gate-detail';
 
 /**
- * The detail pane for the row kinds `gate-rows.ts` does not have: an act of
- * the story (G5), a region to visit (R2) and a story run left for later
- * (R74). Pure, like `gateDetail`.
+ * The detail pane for an act of the story (G5), the region picked on Free
+ * Exploration's strip and a story run left for later (R74). Pure, like
+ * `gateDetail`.
  */
 
 const EMPTY = { tiles: [], flags: [], rules: [], storyQuests: [], partyCapNote: null } as const;
@@ -35,13 +35,18 @@ export function actDetail(t: GateTranslate, row: ActRow, act: CampaignRouteAct):
     };
 }
 
-/** A region on the Regions tab: its actions, or why it is shut. */
-export function visitDetail(t: GateTranslate, row: RegionVisitRow): GateDetail {
+/**
+ * The region picked on Free Exploration's strip (or a region node on the
+ * map): its rumor and why it is shut, or how much of it is open and its
+ * tiers. It folds nothing (the strip picks it), so there is no fold hint;
+ * its Visit is on the strip.
+ */
+export function regionDetail(t: GateTranslate, row: GroupRow): GateDetail {
     const base = {
         ...EMPTY,
         title: row.label,
         subtitle: row.band,
-        regionId: row.regionId,
+        regionId: row.groupId,
         kickers: [{ key: 'region' as const, text: t('set_out.detail.kicker.region') }],
     };
     if (!row.open) {
@@ -49,27 +54,10 @@ export function visitDetail(t: GateTranslate, row: RegionVisitRow): GateDetail {
             ...base,
             kind: 'locked',
             kickers: [...base.kickers, { key: 'locked', text: t('set_out.detail.kicker.locked') }],
-            lines: [row.blurb, t('set_out.detail.locked_line', { reason: row.lockLabel })],
+            lines: [row.blurb, t('set_out.detail.locked_line', { reason: row.level })],
         };
     }
-    return {
-        ...base,
-        kind: 'group',
-        lines: [row.mapSceneKey ? t('set_out.regions.visit_line', { region: row.label }) : t('set_out.regions.no_map_line')],
-        actions: {
-            regionId: row.regionId,
-            visit: row.mapSceneKey
-                ? {
-                      label: t('set_out.regions.visit', { region: row.label }),
-                      aria: t('set_out.regions.visit_aria', { region: row.label }),
-                  }
-                : null,
-            browse: {
-                label: t('set_out.regions.browse'),
-                aria: t('set_out.regions.browse_aria', { region: row.label }),
-            },
-        },
-    };
+    return { ...base, kind: 'group', lines: [row.blurb, row.level] };
 }
 
 /**

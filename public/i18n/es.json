@@ -19204,10 +19204,6 @@
     },
     "set_out": {
         "tab": {
-            "regions": {
-                "name": "Regiones",
-                "detail": "{{count}} por visitar"
-            },
             "events": {
                 "detail": "Nada en marcha",
                 "detail_on": "{{count}} en marcha",
@@ -19223,7 +19219,6 @@
             }
         },
         "empty": {
-            "regions": "Todavía ninguna región tiene un mapa que visitar.",
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
@@ -19273,15 +19268,9 @@
             "back_to": "Volver a {{tab}}"
         },
         "regions": {
-            "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
-            "band_map": "Mapa abierto",
-            "band_no_map": "Aún sin mapa",
-            "visit_line": "Pasea por {{region}} con todos los que están allí.",
-            "no_map_line": "Esta región aún no tiene un mapa que recorrer. Sus lugares están abiertos desde la lista.",
             "visit": "Visitar {{region}}",
             "visit_aria": "Visitar {{region}}: ir a su mapa",
-            "browse": "Entrar en una mazmorra",
-            "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+            "label": "Regiones"
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
@@ -19427,9 +19416,6 @@
             "story_floors": "Historia: {{story}} de {{total}} pisos",
             "story_floors_hidden": "Historia: {{story}} pisos",
             "taken": "{{count}} aceptado(s)"
-        },
-        "scope": {
-            "clear_aria": "Solo se muestra {{region}}. Pulsa para mostrar todas las regiones."
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",

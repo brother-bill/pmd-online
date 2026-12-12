@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { GATE_EVENTS } from '../../../config/gate-events';
-import { REGIONS, type RegionDef } from '../../../../../shared/config/regions/regions.config';
+import { REGIONS, placementFor } from '../../../../../shared/config/regions/regions.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../../story/lib/campaigns/campaign-route';
 import type { GateRowContext } from '../dungeon-select-dialog/gate-rows';
 import { requestCounts } from './detail/place-requests';
-import { actDetail, storyRunDetail, visitDetail } from './detail/route-detail';
+import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
+import { regionRow } from '../dungeon-select-dialog/gate-rows';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, STORY_RUNS } from '../../../../story/config/story-runs.config';
 import type { RouteActState } from '../../../../story/lib/campaigns/campaign-route';
 import {
@@ -14,12 +15,11 @@ import {
     eventItems,
     eventKindsPresent,
     freeItems,
-    regionItems,
-    regionsHaveMaps,
+    regionStrip,
+    regionVisit,
     storyItems,
     storyWaiting,
     type ActRow,
-    type RegionVisitRow,
     type SetOutListContext,
     type StoryRunRow,
 } from './set-out-rows';
@@ -27,7 +27,8 @@ import {
 /**
  * The Set Out Exploring tab contents (doc 69 §4 [N]; G4 filter, G5 Story,
  * G6 Events, R2 Regions; reshaped 2026-11-03: Featured and Raids folded into
- * Events, regions nest their places). Every mark is a word.
+ * Events; 2026-12-12: Free Exploration lists one region, picked on a strip,
+ * and the Regions tab's Visit moved onto that strip). Every mark is a word.
  */
 
 const t = (key: string, params?: Record<string, string | number>) => enInstant(key, params);
@@ -87,52 +88,86 @@ describe('set out rows', () => {
         }
     });
 
-    it('Free Exploration: every region a group, its places nested one level in, sub-routes two', () => {
-        const items = freeItems(context());
-        expect(items[0].row.kind).toBe('region');
-        expect(items[0].depth).toBe(0);
-        const home = items.findIndex(entry => entry.row.kind === 'region' && entry.row.groupId === 'the-hometown-wilds');
-        const next = items.findIndex((entry, i) => i > home && entry.row.kind === 'region');
-        const inside = items.slice(home + 1, next);
-        expect(inside.length).toBeGreaterThan(0);
-        for (const entry of inside) {
-            expect(entry.depth).toBe(entry.row.kind === 'route' ? 1 : entry.row.kind === 'dungeon' && entry.row.indent === 1 ? 2 : 1);
+    it('Free Exploration: the picked region alone, no header; its places at 0, a route a fold at 0 with its places at 1', () => {
+        const items = freeItems(context({ scopeRegion: 'the-hometown-wilds' }));
+        expect(items.length).toBeGreaterThan(0);
+        expect(items.some(entry => entry.row.kind === 'region')).toBe(false);
+        for (const entry of items) {
+            expect(entry.depth).toBe(entry.row.kind === 'dungeon' && entry.row.indent === 1 ? 1 : 0);
+            if (entry.row.kind === 'dungeon') expect(placementFor(entry.row.def.id)?.regionId).toBe('the-hometown-wilds');
         }
-        // A shut region is a header alone: nothing nested under it.
-        const shut = items.filter(entry => entry.row.kind === 'region' && !entry.row.open);
-        for (const header of shut) {
-            const at = items.indexOf(header);
-            expect(items[at + 1]?.depth ?? 0).toBe(0);
+        // No pick (or an unknown one): the first region.
+        expect(freeItems(context()).map(entry => entry.id)).toEqual(items.map(entry => entry.id));
+        expect(freeItems(context({ scopeRegion: 'the-renamed-region' })).map(entry => entry.id)).toEqual(items.map(entry => entry.id));
+    });
+
+    it('its routes still fold: a folded route lists itself, not its places', () => {
+        const ctx = context({}, { isRegionArrived: () => true, isUnlocked: () => true });
+        const withRoutes = REGIONS.find(region => freeItems({ ...ctx, scopeRegion: region.id }).some(entry => entry.row.kind === 'route'))!;
+        const open = freeItems({ ...ctx, scopeRegion: withRoutes.id });
+        const folded = freeItems({ ...ctx, scopeRegion: withRoutes.id, rows: { ...ctx.rows, isExpanded: () => false } });
+        expect(open.some(entry => entry.depth === 1)).toBe(true);
+        expect(folded.some(entry => entry.depth === 1)).toBe(false);
+        expect(folded.filter(entry => entry.row.kind === 'route').map(entry => entry.id)).toEqual(
+            open.filter(entry => entry.row.kind === 'route').map(entry => entry.id),
+        );
+    });
+
+    it('a shut region lists nothing: the gate says why instead', () => {
+        expect(freeItems(context({ scopeRegion: 'the-sealed-coast' }))).toEqual([]);
+    });
+
+    // Every region's places, routes included, are reachable through the strip:
+    // pick the region, open its routes, and every place placed in it is a row.
+    describe('every region is reachable through the strip', () => {
+        const ctx = context({}, { isRegionArrived: () => true, isUnlocked: () => true, isExpanded: () => true });
+        for (const region of REGIONS) {
+            it(region.id, () => {
+                const strip = regionStrip({ ...ctx, scopeRegion: region.id });
+                expect(strip.filter(entry => entry.picked).map(entry => entry.id)).toEqual([region.id]);
+                const listed = freeItems({ ...ctx, scopeRegion: region.id })
+                    .flatMap(entry => (entry.row.kind === 'dungeon' ? [entry.row.def.id] : []))
+                    .sort();
+                const placed = DUNGEON_REGISTRY.filter(def => placementFor(def.id)?.regionId === region.id)
+                    .map(def => def.id)
+                    .sort();
+                expect(placed.length).toBeGreaterThan(0);
+                expect(listed).toEqual(placed);
+            });
         }
     });
 
-    it('a map scope lists one region, open, and nothing else', () => {
-        const items = freeItems(context({ scopeRegion: 'the-hometown-wilds' }, { isExpanded: () => false }));
-        expect(items.filter(entry => entry.depth === 0)).toHaveLength(1);
-        expect(items[0].row.kind === 'region' && items[0].row.expanded).toBe(true);
-        expect(items.length).toBeGreaterThan(1);
+    it('the strip: every region in route order, shut ones pickable, requests only in an open one', () => {
+        const counts = new Map([[TINY.id, { story: 1, board: 2, taken: 0 }]]);
+        const strip = regionStrip(context({ requestCounts: counts, scopeRegion: 'the-sealed-coast' }));
+        expect(strip.map(entry => entry.id)).toEqual(REGIONS.map(region => region.id));
+        expect(strip[0]).toMatchObject({
+            id: 'the-hometown-wilds',
+            name: t('dungeon_select.region.the-hometown-wilds.name'),
+            open: true,
+            picked: false,
+            requests: { story: 1, board: 2, taken: 0 },
+        });
+        expect(strip[1]).toMatchObject({ id: 'the-sealed-coast', open: false, picked: true, requests: null });
+        expect(regionStrip(context()).find(entry => entry.picked)?.id).toBe('the-hometown-wilds');
     });
 
-    it('"Has requests" keeps only places with requests, under their region header', () => {
+    it('"Has requests" keeps only the picked region\'s places with requests, flat', () => {
         const counts = new Map([[TINY.id, { story: 0, board: 2, taken: 0 }]]);
         const items = freeItems(context({ noticesOnly: true, requestCounts: counts }));
-        expect(items.map(entry => [entry.row.kind, entry.depth])).toEqual([
-            ['region', 0],
-            ['dungeon', 1],
-        ]);
-        expect(items[1].board).toBe(2);
+        expect(items.map(entry => [entry.row.kind, entry.depth])).toEqual([['dungeon', 0]]);
+        expect(items[0].board).toBe(2);
         expect(freeItems(context({ noticesOnly: true }))).toEqual([]);
+        // The filter is within the region: another region's place with requests is not listed.
+        expect(freeItems(context({ noticesOnly: true, requestCounts: counts, scopeRegion: 'the-sealed-coast' }, { isRegionArrived: () => true }))).toEqual([]);
         expect(storyItems(context({ noticesOnly: true, requestCounts: counts })).filter(e => e.row.kind === 'dungeon')).toHaveLength(1);
     });
 
     it('"Has requests" keeps a place whose only request is a story quest, with its own count (both tabs)', () => {
         const counts = requestCounts([], [], [{ mission: { dungeonId: TINY.id } }]);
         const free = freeItems(context({ noticesOnly: true, requestCounts: counts }));
-        expect(free.map(entry => [entry.row.kind, entry.depth])).toEqual([
-            ['region', 0],
-            ['dungeon', 1],
-        ]);
-        expect(free[1]).toMatchObject({ story: 1, board: 0 });
+        expect(free.map(entry => [entry.row.kind, entry.depth])).toEqual([['dungeon', 0]]);
+        expect(free[0]).toMatchObject({ story: 1, board: 0 });
         const story = storyItems(context({ noticesOnly: true, requestCounts: counts })).filter(e => e.row.kind === 'dungeon');
         expect(story.map(entry => entry.row.kind === 'dungeon' && entry.row.def.id)).toEqual([TINY.id]);
         expect(story[0].story).toBe(1);
@@ -170,26 +205,28 @@ describe('set out rows', () => {
         expect(storyWaiting(context({ storyDungeons: new Set([open]) }, { isUnlocked: () => false }))).toBe(false);
     });
 
-    it('Regions: Visit exists only for an open region with a map', () => {
-        expect(regionsHaveMaps(REGIONS.map(region => ({ ...region, mapSceneKey: undefined })))).toBe(false);
-        const withMap: RegionDef[] = REGIONS.map(region =>
-            region.id === 'the-hometown-wilds' ? { ...region, mapSceneKey: 'HometownMap' } : region,
-        );
-        expect(regionsHaveMaps(withMap)).toBe(true);
-        const items = regionItems(context({ regions: withMap }));
-        const home = items.find(entry => entry.id === 'visit:the-hometown-wilds')!.row as RegionVisitRow;
-        expect(home.mapSceneKey).toBe('HometownMap');
-        const detail = visitDetail(t, home);
-        const name = t('dungeon_select.region.the-hometown-wilds.name');
-        expect(detail.actions?.visit?.label).toBe(t('set_out.regions.visit', { region: name }));
-        expect(detail.actions?.browse.aria).toBe(t('set_out.regions.browse_aria', { region: name }));
-        // A region without a map has Enter a dungeon only: Visit is absent, not disabled.
-        const plain = visitDetail(t, regionItems(context())[0].row as RegionVisitRow);
-        expect(plain.actions?.visit).toBeNull();
-        // A shut region has no actions at all.
-        const shut = items.find(entry => !(entry.row as RegionVisitRow).open)!.row as RegionVisitRow;
-        expect(visitDetail(t, shut).actions).toBeUndefined();
-        expect(shut.mapSceneKey).toBeNull();
+    it('Visit: only for a region that is reached and has a map', () => {
+        const mapped = REGIONS.find(region => region.mapSceneKey)!;
+        expect(regionVisit(mapped, true)).toEqual({ regionId: mapped.id, sceneKey: mapped.mapSceneKey });
+        expect(regionVisit(mapped, false)).toBeNull();
+        expect(regionVisit(REGIONS.find(region => !region.mapSceneKey), true)).toBeNull();
+        expect(regionVisit(undefined, true)).toBeNull();
+    });
+
+    it("a region's detail: a shut one's rumor and why it is shut; an open one's count and tiers, and no fold hint", () => {
+        const rows = context().rows;
+        const shut = regionDetail(t, regionRow(rows, REGIONS[1], false, false));
+        expect(shut.kind).toBe('locked');
+        expect(shut.kickers.map(k => k.key)).toEqual(['region', 'locked']);
+        expect(shut.lines).toEqual([
+            t(`${REGIONS[1].keyBase}.rumour`),
+            t('set_out.detail.locked_line', { reason: regionRow(rows, REGIONS[1], false, false).level }),
+        ]);
+        const open = regionDetail(t, regionRow(rows, REGIONS[0], true, false));
+        expect(open.kind).toBe('group');
+        expect(open.regionId).toBe(REGIONS[0].id);
+        expect(open.lines).toHaveLength(2);
+        expect(open.foldHint).toBeFalsy();
     });
 
     it("an act's detail names its regions and how much is done", () => {

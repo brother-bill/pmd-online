@@ -200,14 +200,21 @@ describe('storyNextItemId: one row of the list carries it', () => {
         expect(marked.act).toBe(1);
     });
 
-    it('Free Exploration: the same place, nested under its region', () => {
+    it('Free Exploration: the same place, in its region', () => {
         expect(storyNextItemId(freeItems(context()), tiny, CAMPAIGN_ROUTE)).toBe('tiny-woods');
     });
 
     it('folded away: the closed header that opens onto it, so the player still sees where to press', () => {
         const folded = context(() => false);
         expect(storyNextItemId(storyItems(folded), tiny, CAMPAIGN_ROUTE)).toBe('act:1');
-        expect(storyNextItemId(freeItems(folded), tiny, CAMPAIGN_ROUTE)).toBe(`region:${placementFor('tiny-woods')!.regionId}`);
+        // A region is no fold any more: its places are listed whatever the folds say.
+        expect(storyNextItemId(freeItems(folded), tiny, CAMPAIGN_ROUTE)).toBe('tiny-woods');
+    });
+
+    it('another region picked: no row of the list carries it (the strip button does)', () => {
+        const elsewhere = { ...context(), scopeRegion: 'the-sealed-coast', rows: { ...context().rows, isRegionArrived: () => true } };
+        expect(storyNextItemId(freeItems(elsewhere), tiny, CAMPAIGN_ROUTE)).toBeNull();
+        expect(placementFor('tiny-woods')!.regionId).not.toBe('the-sealed-coast');
     });
 
     it('an open header never takes it (a filter left the place out), and no target is no marker', () => {
