@@ -6,8 +6,10 @@ import type { GateTranslate } from '../dungeon-select-dialog/gate-rows';
  * 2026-11-03 after the owner's playtest: "Featured/Events/Raids should all
  * combine into one … Events tab and we can filter by event types").
  *
- * - **Story**: the approved acts from `CAMPAIGN_ROUTE`, each folding its
- *   places, required ones marked in words.
+ * - **Story**: one story line at a time (`storyLineRoutes`, #6365 item 4),
+ *   its acts each folding their places, required ones marked in words. With
+ *   one playable line its name is a heading; with two or more, a picker
+ *   strip over the list chooses it.
  * - **Free Exploration**: one region at a time, picked on a strip of region
  *   buttons over the list (owner 2026-12-12, #6365 item 3), with the picked
  *   region's Visit at the strip's end. The Regions tab that listed the

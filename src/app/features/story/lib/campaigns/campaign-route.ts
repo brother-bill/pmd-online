@@ -238,14 +238,27 @@ export function routeActStates(
     route: readonly CampaignRouteAct[],
     played: (beat: string) => boolean,
 ): ReadonlyMap<number, RouteActState> {
-    const out = new Map<number, RouteActState>();
-    for (const act of route) {
-        if (!act.released) out.set(act.act, 'soon');
-        else if (played(act.completionBeat)) out.set(act.act, 'done');
-        else if (act.opensAfter && !played(act.opensAfter)) out.set(act.act, 'locked');
-        else out.set(act.act, 'current');
-    }
-    return out;
+    return new Map(route.map(act => [act.act, routeActState(act, played)]));
+}
+
+/** One act's state from the beats played: the rule `routeActStates` applies to each. */
+export function routeActState(act: CampaignRouteAct, played: (beat: string) => boolean): RouteActState {
+    if (!act.released) return 'soon';
+    if (played(act.completionBeat)) return 'done';
+    if (act.opensAfter && !played(act.opensAfter)) return 'locked';
+    return 'current';
+}
+
+/**
+ * Each act's state keyed by its CAMPAIGN id, for acts of more than one story
+ * line at once (the Set Out Story picker, #6365): an act number repeats
+ * across lines ("Act 1" of every story), a campaign id never does.
+ */
+export function storyActStates(
+    acts: readonly CampaignRouteAct[],
+    played: (beat: string) => boolean,
+): ReadonlyMap<string, RouteActState> {
+    return new Map(acts.map(act => [act.campaignId, routeActState(act, played)]));
 }
 
 /** The first act still in progress, or null when the approved story is done. */
