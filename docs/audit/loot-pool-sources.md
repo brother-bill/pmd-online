@@ -1,7 +1,5 @@
 # Loot pool sources: where per-dungeon item tables could come from (phase 1 audit)
 
-<!-- doc-followups-baseline: 9 -->
-
 Status: **report only, no loot code changed.** Written 2026-12-09 for the
 player request "dungeon-specific loot pools (themes, level groups)" (sorbon
 and bloodpoison1999, Discord pull 2026-12-08). The owner approved the request
@@ -52,7 +50,7 @@ The four questions the owner asked, answered in order:
 | 2 | **pmdsky-debug** (UsernameFodder) | Reverse-engineering notes: struct and function definitions. `dungeon_mode.h` has `spawn_flags.f_item`, `entity_table_hdr.item_ptrs[64]` and the tile flags, **but no data tables** | Credited in `THIRD_PARTY_NOTICES.md:36` and cited in code comments. **Not pinned**: `public/asset-attribution/versions.lock.json` pins only PMDODump and SpriteCollab | High, for semantics | Not a data source | Only for what a mappa field means |
 | 3 | **PMDODump** (audinowho) | Graphics, sound and ground maps ripped or converted for PMD: Origins (DumpAsset, RawAsset), the PMDC engine, and `DataGenerator`, which builds **PMDO's own** zones in code | Pinned in `public/asset-attribution/versions.lock.json`: PMDODump `6fdf9e260298479a67841440d9a502e2cfe7a8b8` (2025-08-23, marked dirty), DumpAsset `7e04e2aefb582c0936bd1fdaa3d4995b829edf40`, PMDC `86fff8a27c6b8e6a297774c9eacd4de23e78eff2`, RawAsset `7ab5fafdaf3e8355a10f3c010b6378eb7ac45925`. The checkout is in the operator's pmd-asset-tools setup (`docs/asset-pipeline.md`), not on the fleet box | High, for PMDO | No EoS item tables. PMDO's dungeons are its own design, with its own spawns | No. The tables would be PMDO's, not EoS's |
 | 4 | **dungeon-eos** (SkyTemple) | The floor generator our `shared/lib/floor-generator/` was ported from. It takes an `item_density` count, never an item list | `THIRD_PARTY_NOTICES.md:37` | High | Layout only | No (it says how many, never which) |
-| 5 | **OgreGunner's EoS Dungeon FAQ** v1.085 (GameFAQs 58190) | Per-dungeon item lists by floor range, which the guide says were extracted from the game. Rates are not confirmed (see the right-hand column) | `docs/faq/dungeon.txt`, already listed in `docs/faq/README.md` as cited-only. It is gitignored and **not on this box** (only the README is), so its coverage was not checked first-hand | Medium-high: transcribed from game data, by the author whose `dungeon-pokemon.txt` already feeds `generate:spawn-tables` | Expected to cover every EoS dungeon. Unverified whether it gives weights or only names | **Yes, as the phase 2 reference**, under the README's rule (facts kept, wording never). It needs a local copy |
+| 5 | **OgreGunner's EoS Dungeon FAQ** v1.085 (GameFAQs 58190) | Per-dungeon item lists by floor range, which the guide says were extracted from the game. Rates are not confirmed (see the right-hand column) | `docs/faq/dungeon.txt`, already listed in `docs/faq/README.md` as cited-only. It is gitignored and **not on this box** (only the README is), so its coverage was not checked first-hand | Medium-high: transcribed from game data, by the author whose `dungeon-pokemon.txt` already feeds `generate:spawn-tables` | Expected to cover every EoS dungeon. Unverified whether it gives weights or only names | **Yes, as the reference for per-dungeon tables**, under the README's rule (facts kept, wording never). It needs a local copy. §7 replaced it with the operator's ROM summary |
 | 6 | **Bulbapedia, Mystery Dungeon Wiki** | Bulbapedia has per-floor ground-item tables for some EoS dungeons (Zero Isle East: names and floor ranges, no weights). The Mystery Dungeon Wiki's [EoS items project](https://mysterydungeonwiki.com/wiki/Mystery_Dungeon_Franchise_Wiki:Projects_(Explorers_of_Sky_Items)) says ground, Kecleon, Monster House, secret-room and buried spawns "have been added" to the item pages. The project is unfinished, and its Tiny Woods page has no EoS data | Web | Medium (community-edited, sometimes datamined) | Partial, and mostly names only | Cross-check only |
 | 7 | **Super / Gates to Infinity data** | 3DS games with different dungeon lists | No checkout and no pinned dump | Unknown | None of our 104 names come from these games | **No** |
 | 8 | **Red/Blue Rescue Team (GBA)** | The game most of our 64 other names come from (Tiny Woods, Mt. Steel, Silent Chasm and so on). Data Crystal maps an "Items Found" table at ROM `0x04C5128`–`0x04CB56B` with a pointer table, and the [pret/pmd-red](https://github.com/pret/pmd-red) decompilation covers it | Not pinned | High if dumped | Unknown | Only if the owner wants R/B fidelity for those rows (not recommended, §6) |
@@ -62,7 +60,8 @@ reach of the repository by design. Source 5 is the practical reference and
 fits the way the repository already uses EoS data. Before phase 2 trusts
 it, the operator can spot-check it against a SkyTemple dump of a few floors
 (`floor_items` for Apple Woods B1F and Mt. Travail B10F, say) on their own
-machine.
+machine. (§7 went further: the operator read the floor lists from the ROM
+itself, and phase 2 took its facts from that summary on #6021.)
 
 ## §2 How floor items are chosen today
 
@@ -108,7 +107,7 @@ Shares are of the 491 entries. Multiply by 0.78 for the odds per item tile.
 | First-clear item | `firstClearItem` (`rank-engine.ts:57`) | dungeon index ≤ 13 → Reviver Seed; DL < 35 Max Elixir, < 55 Protein, < 75 one Joy Seed, then two |
 | Halfway feast | `DungeonDef.halfway.feast` | Apple Woods only (it fills the belly; it is not loot) |
 
-### What a per-dungeon pool would have to change (for phase 2's scope)
+### What a per-dungeon pool would have to change
 
 - **The floor promise.** `FLOOR_LOOT_POOL` and its draw are on the
   `GENERATOR_VERSION` list (`dungeon-generator/generator-version.ts`, now
@@ -139,8 +138,9 @@ names written differently. The rest are Rescue Team (GBA) names or our own.
 EoS positions below follow the EoS story order: **S1** is early story
 (Beach Cave to Steam Cave), **S2** late story (Amp Plains to Temporal
 Tower), **P** post-game, and **C** a Sky-only addition (Spinda's Café and
-the special episodes). They are written from that order, not from source 5,
-so phase 2 confirms them against `dungeon.txt`. ⚠ marks a row whose EoS
+the special episodes). They are written from that order, not from source 5.
+Phase 2 (#6021) took no position from here: its signature items read the
+operator's ROM summary (§8). ⚠ marks a row whose EoS
 loot would land at the wrong depth here: an S1 row at D40 or later, or a
 P/C row at D25 or earlier.
 
@@ -335,8 +335,8 @@ How the open choices in §6 resolve:
    ("from DL 41 up", "from DL 15 up"), not just rarer. Boss drops and
    first-clear items are unchanged.
 3. "Special dungeons": no separate named list. The Deep band and the EoS
-   signature items cover it. The phase 2 pull request says so, so the owner
-   can add a list in review.
+   signature items cover it. The phase 2 pull request (#6021) says so, so
+   the owner can add a list in review.
 
 **Where the EoS facts come from.** The operator extracts the real EoS
 floor item lists from the owner's own ROM with SkyTemple, on their own
@@ -345,8 +345,8 @@ names, weights and floor ranges, per dungeon. Never the ROM, and never a
 dump. That summary replaces source 5 (§1) as the reference for the
 namesake rows.
 
-**Phase 2 starts only once that summary is attached to the ticket.** Its
-plan, from §2 and §5:
+**Phase 2 starts only once that summary is attached to the ticket** (#6021;
+it was, the same day). Its plan, from §2 and §5:
 
 - **Tables.** A `(theme, band)` pool built from the base row's weight times
   a theme multiplier and a band multiplier, in `balance.config.ts`. On a
@@ -370,7 +370,7 @@ plan, from §2 and §5:
   floor's belly from loot below #6022's target. `opening-run-sim.ts`
   measures it.
 
-## §8 Phase 2 plan
+## §8 Phase 2 plan (#6021)
 
 Written 2026-12-09, after the operator attached the EoS facts to ticket
 #6021 (in its body): (1) a per-dungeon summary of every EoS floor-item
@@ -514,20 +514,20 @@ above.
 | `features/wiki/wiki-treasure.content.ts`, Luminous Spring | no wording change (treasure odds stay one number) |
 | `src/testing/opening-sim/opening-run-sim.ts`, `src/testing/treasure-sim/treasure-floor-sim.ts` | the three-step draw |
 | `features/dungeon/config/secret-bazaar.config.ts:140` | unchanged: it filters on the `floorLoot` flag, which no row loses |
-| `features/dungeon/lib/dungeon-generator/generator-version.ts` | **v15**, with a history entry naming this change, and #6022's if it shares the bump |
-| `features/dungeon/lib/dungeon-generator/floor-purity.spec.ts` | `PINNED_GENERATOR_VERSION = 15`, and the three literals re-pinned in the same commit. All three cases should move: Tiny Woods (Orchard, beginner), Surrounded Sea (Shore, beginner, a namesake) and Sky Tower (Highland, middle) |
+| `features/dungeon/lib/dungeon-generator/generator-version.ts` | **v16** (v15 went to the wild-moveset change on 2026-12-09), with a history entry naming this change, and #6022's if it shares the bump |
+| `features/dungeon/lib/dungeon-generator/floor-purity.spec.ts` | `PINNED_GENERATOR_VERSION = 16`, and the three literals re-pinned in the same commit. All three cases should move: Tiny Woods (Orchard, beginner), Surrounded Sea (Shore, beginner, a namesake) and Sky Tower (Highland, middle) |
 
 No `pmd-contracts` catalog is regenerated: the gift catalog reads item rows,
 and no row's `floorLoot` flag changes. api-time checks no floor item.
 
 ### Rescue codes
 
-A v14 code is refused by name through the codec's existing mismatch path:
+A v15 code is refused by name through the codec's existing mismatch path:
 `rescue-code.spec.ts` already proves the refusal for any other version.
-Phase 2 adds one literal case, a code minted with `generator: 14` refused
-on v15 with the message naming 14. A rescuer on v15 walking a v15 code gets
+Phase 2 adds one literal case, a code minted with `generator: 15` refused
+on v16 with the message naming 15. A rescuer on v16 walking a v16 code gets
 the same pool as the fallen team, because the key is built from the
-dungeon, level and floor the code already carries.
+dungeon, level and floor the code already carries (#6021).
 
 ### Specs (`test:dir` on each folder, plus the full suite: `src/testing` changes)
 
@@ -560,14 +560,14 @@ dungeon, level and floor the code already carries.
    with its spec.
 3. The three-step draw, its callers, the sims, treasure-rates and the wiki
    reader.
-4. v15: re-pin the purity literals, add the rescue-code case, run the full
+4. v16: re-pin the purity literals, add the rescue-code case, run the full
    suite, then run the opening sim and record each band's belly per floor
    and Golden/Joy Seeds per run in the pull request, against §4.
 
 Decided in this plan (not owner calls): the separate treasure draw, the
 `neutral` theme for untagged runs, the required pool-key argument, the
 signature rule's top five and ratio of 2, the 4.5 provisional food floor,
-and leaving Monster House, buried and GUARANTEED EoS data for a follow-up.
+and leaving Monster House, buried and GUARANTEED EoS data out.
 
 ## Sources
 
