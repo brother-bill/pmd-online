@@ -7721,14 +7721,19 @@ export const BALANCE = {
      * stall, by depth, and Electivire's counter, for crafted materials
      * (`tm-stall.config.ts`, `features/town/lib/tm-tutor.ts`).
      *
-     * A TM's TIER is its counter price, so one ladder says how strong a move
-     * is everywhere: tier 1 is the 1,200 Poké status disc (and the launch
-     * ten's two cheaper attacks), tier 2 the 1,500 workhorse attack, tier 3
-     * the 2,500 finisher (`tmTier`).
+     * A TM's TIER is stated per disc in `TM_LIST` (`ItemDef.tmTier`, read
+     * through `tmTier`): 1 a status disc (and two of the launch ten's
+     * attacks, Dig and Rock Slide), 2 a workhorse attack, 3 a finisher. It
+     * was read off the counter price until the counter took Explorers of
+     * Sky's per-move prices (owner, 2026-12-12), which do not follow power.
      */
     tmSupply: {
-        /** Counter price at or above which a TM is tier 2, then tier 3. */
-        tierPrice: { 2: 1500, 3: 2500 },
+        /**
+         * What a counter pays for a disc, as a share of its price (owner,
+         * 2026-12-12): a 6,500 disc sells for 650. Was about 30%, the
+         * share the other items sell at.
+         */
+        sellShare: 0.1,
         /**
          * The shallowest dungeon level whose TM stall can stock a tier. A
          * disc on a starter floor is a move thirty levels early, so the first
@@ -7748,11 +7753,17 @@ export const BALANCE = {
         stallStockSize: { min: 2, max: 4 },
         /**
          * What a TM stall prices a disc from before the depth markup
-         * (`dungeonBuyPrice`), by tier. Below the counter's price, like the
-         * evolution stall's 1,000, because run money is only what the run
-         * found: at DL 40 a finisher still costs 2,640.
+         * (`dungeonBuyPrice`), by tier. Far below the counter's 6,000 to
+         * 9,000, like the evolution stall's 1,000, because run money is
+         * only what the run found: at DL 40 a finisher costs 2,640.
+         *
+         * Never below what the counter pays back for a disc of that tier at
+         * the tier's first dungeon level, or a stall's disc is a profit in
+         * town. Tier 1 was 600, 780 at DL 10, under the 800 a Calm Mind or
+         * Bulk Up sells for once those took Sky's 8,000; 650 is 845 there
+         * (`tm-stall.config.spec.ts` holds every tier to it).
          */
-        stallBasePrice: { 1: 600, 2: 800, 3: 1200 },
+        stallBasePrice: { 1: 650, 2: 800, 3: 1200 },
         /** Electivire teaches TM moves (a third page at his counter). OFF hides the page. */
         tutorEnabled: true,
         /**

@@ -349,7 +349,8 @@ Discord (jabece5578's thread: Heat Wave, Return, Work Up and Rest asked for;
 
 **The list.** `TM_LIST` went from 38 rows to 100: every Explorers of Sky TM
 and HM the catalog pass (§3.9) lacked, on the same price ladder (1,200 a
-status disc, 1,500 an attack, 2,500 a 100+ power finisher), plus Heat Wave
+status disc, 1,500 an attack, 2,500 a 100+ power finisher; replaced by Sky's
+own prices on 2026-12-12, "Sky's prices" below), plus Heat Wave
 and Work Up, which were asked for by name though Sky never sold them (Heat
 Wave's TM was retired on 2026-12-12: "Heat Wave is retired", below). Left
 out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
@@ -361,9 +362,10 @@ the disc is the type's). "Ogerpon can't learn Agility" in the same thread is
 the mainline learnset, not a missing TM: the TM exists, and Ogerpon's
 learnset does not list the move.
 
-**Where a disc comes from.** A TM's TIER is its counter price
-(`tmTier`, `BALANCE.tmSupply.tierPrice`): 1 for the status discs, 2 for the
-attacks, 3 for the finishers.
+**Where a disc comes from.** A TM's TIER is 1 for the status discs, 2 for
+the attacks, 3 for the finishers. It was read off the counter price
+(`BALANCE.tmSupply.tierPrice`) until 2026-12-12, and is stated per disc in
+`TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
   With 129 discs on sale (Heat Wave's is retired) on a 4–6 row shelf, any one
@@ -389,9 +391,9 @@ The owner pasted the Explorers of Sky wiki's TM/HM table and the Super
 Mystery Dungeon and Rescue Team DX TM tables after the 100-row list shipped
 (#6397), and asked for the shop to match them: faithfulness is the bar, and
 newer-game TMs are wanted too. `TM_LIST` was compared with all three and went
-from 100 rows to 130. Prices stay on the ladder above for now; the prices
-themselves are a separate owner decision (the pricing ticket), so no existing
-row's price moved. Every new row is under 100 base power, so each is tier 1
+from 100 rows to 130. Prices stayed on the ladder above in that pass; the
+prices were a separate owner decision, settled the same day ("Sky's prices"
+below). Every new row is under 100 base power, so each is tier 1
 (the four status discs: Aurora Veil, Confide, Hone Claws, Quash) or tier 2
 (the rest).
 
@@ -467,7 +469,8 @@ disc: it is RETIRED. A retired item (`ItemDef.retired`, the first one; no
 retirement existed before) keeps its row in `ITEM_REGISTRY`
 (`RETIRED_TM_LIST` for a TM), so a saved bag that holds it still loads, the
 player can still teach the move with it, and the purple Kecleon still buys
-it back at its sell price (450 Poké). It is out of:
+it back at its sell price (650 Poké since "Sky's prices" below; 450 before).
+It is out of:
 
 - *the purple Kecleon's daily roll* (`shopWeight: 0`);
 - *the dungeon TM stalls and Electivire's counter* (`allTms` skips a
@@ -487,6 +490,67 @@ gift list in `pmd-shared` list every registry id, so an admin can still
 gift the disc and a player can still pass one on as a rescue thank-you;
 neither hands out a new one by itself.
 
+### Sky's prices (owner, 2026-12-12)
+
+The shop's TM prices were the ladder of our own the catalog pass invented
+(1,200 / 1,500 / 2,500, selling for 350 to 750), while every other counter
+item already followed Explorers of Sky (a Reviver Seed is 500). The owner
+chose Sky's own Kecleon prices, per move, over keeping the ladder or scaling
+Sky's order down to our income:
+
+- **Buy.** TM01 to TM50 at Sky's table: 6,000 (Focus Punch, Roar, Toxic,
+  Bullet Seed, Taunt, Protect, Frustration, Psychic, Torment, Facade), 6,500,
+  7,000 (Giga Drain, Solar Beam, Steel Wing), 7,500 (Water Pulse, Shock
+  Wave, Sludge Bomb, Aerial Ace), 8,000 (Dragon Claw, Calm Mind, Bulk Up,
+  Ice Beam, Iron Tail, Thunderbolt, Flamethrower) and 9,000 (Blizzard,
+  Hyper Beam, Thunder, Fire Blast). Every TM from TM51 up is 6,500, and the
+  HMs are 7,500. Sky's shop table prices no disc for its weather TMs (Hail,
+  Sunny Day, Rain Dance, Sandstorm), Double Team or Rock Tomb, and the later
+  games' discs and Agility, Air Slash and Bug Buzz are not in it at all;
+  each of those 41 rows (Heat Wave's retired one included) takes the 6,500
+  Sky gives every TM past TM50.
+- **Sell.** A tenth of buy (`BALANCE.tmSupply.sellShare`, owner): 600 to
+  900. Other items sell back at about 30%.
+- **Tier.** Stated per disc, never read off the price (owner): Sky's prices
+  do not follow power (Earthquake 6,500 against Dragon Claw 8,000). Every
+  disc kept the tier the ladder gave it, so the TM stalls' pools and
+  Electivire's prices did not move: 39 status discs at tier 1 (with Dig and
+  Rock Slide, two launch attacks priced under the ladder), 76 attacks at
+  tier 2 and 14 finishers at tier 3.
+- **Stalls.** Still priced by tier from `stallBasePrice` with the depth
+  markup, far below the counter: run money is only what the run found. Tier
+  1's base went from 600 to 650. At 600 it cost 780 at DL 10, under the
+  800 a Calm Mind or Bulk Up now sells for in town, so a stall's disc
+  would have been a profit there. `tm-stall.config.spec.ts` holds every
+  tier's stall price above its discs' sell price at the tier's first dungeon
+  level.
+
+What a disc costs in play, from the money curve (Poké piles at
+`moneyPileChance` over the floor's item density, plus `clearMoneyPerDL` per
+clear) at the ~2.5 minutes a floor the `dungeonMoneyWarnThreshold` comment
+assumes. Mission pay and sales are left out:
+
+| Where | DL | Poké an hour | A disc, Sky (6,000 to 9,000) | A disc, old ladder |
+|---|---|---|---|---|
+| Dungeons 8 to 10 (tier 1 stalls open) | 10 to 12 | ~1,500 to 1,700 | 3.5 to 6 hours | 45 min to 1.5 h |
+| Magma Cavern (tier 2) | 20 | ~3,000 | 2 to 3 h | ~30 min |
+| Dungeon 40 (tier 3) | 40 | ~7,300 | 50 to 75 min | 10 to 20 min |
+| Dungeon 61 | 60 | ~10,700 | 35 to 50 min | |
+| The last dungeons | 100 | ~18,500 | 20 to 30 min | |
+
+First clears alone pay about 10,000 by dungeon 10, 40,000 by dungeon 20 and
+174,000 by dungeon 40, so the counter is something an early player saves
+for, as Sky's was; the stalls and Electivire stay the early routes. The Post
+Vault's bounds follow the reference price (doc 24 §5): Kecleon Imports asks
+1.5 times buy (9,000 to 13,500) and pays half the sell price.
+
+**Board rewards.** A notice's item band comes from its reference price
+(`market-items.generated.ts`: rare under 2,000, unique from 2,000), and the
+generator's rule was left as it is (owner). Every TM is now unique, so only
+a 5★ notice, which takes a unique item on a quarter of its draws, can pay
+one; before, 115 of the 129 discs were rare and turned up from 3★. Both
+daily-board goldens were re-recorded. The Open item below follows it.
+
 ### Open items
 
 - #6499 **Agility, Air Slash and Bug Buzz are in no Mystery Dungeon TM
@@ -494,6 +558,14 @@ neither hands out a new one by itself.
   stay on sale until the owner rules on them. Retiring one is
   `RETIRED_TM_LIST` plus a regenerated market table and daily-board golden,
   as Heat Wave's was.
+- #6508 **TMs left the board's rare band** (filed 2026-12-12 with the Sky prices
+  change; the ticket's number goes here once the board has it). At 6,000 to
+  9,000 every disc is unique, so a TM is a 5★ notice's reward only (doc 05
+  §2, `BOARD_REWARD_TUNING.itemBands`), where 3★ and 4★ notices used to pay
+  one too. The owner kept the band rule; whether TMs should keep a place on
+  the 3★ and 4★ rows (a category rule in `board-rewards.ts`, or a band
+  override in `generate-market-items.ts`) is the ticket's question. Either
+  fix remaps the board, so it moves both daily-board goldens.
 
 ## §4 Effect execution
 

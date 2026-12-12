@@ -8,7 +8,7 @@
  * The rules a TM follows hold here too, because a taught move is a TM
  * without a disc: the species must be able to learn it (`canLearnMove`, the
  * predicate the bag's picker greys a row with), and the price follows the
- * disc's tier (`tmTier`), so a move the counter sells for 2,500 Poké costs
+ * disc's tier (`tmTier`, stated per disc in `TM_LIST`), so a finisher costs
  * the dearest bundle here.
  *
  * Pure apart from the dex's lazy learnset read: no Angular, no save.

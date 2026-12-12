@@ -364,7 +364,16 @@ export interface ItemDef {
      * `retired-items.spec.ts` holds every one of those.
      */
     retired?: true;
+    /**
+     * A TM's tier (`TM_LIST`): which dungeon level a TM stall first stocks
+     * it at and what Electivire asks to teach it (`BALANCE.tmSupply`). Set
+     * on every `tm` row and on nothing else.
+     */
+    tmTier?: TmTier;
 }
+
+/** A TM's tier: 1 status disc, 2 workhorse attack, 3 finisher. */
+export type TmTier = 1 | 2 | 3;
 
 /**
  * Key / rescue-reward items (doc 24 §5): the non-stone, non-evolution items
@@ -513,180 +522,202 @@ const TM_DISC_BY_TYPE: Partial<Record<TmType, string>> = {
     Dark: 'TM_Disc_Dark.None',
     Fairy: 'TM_Disc_Fairy.None',
 };
-/** `[move, damage class, type, buy, sell]`. Ids are `tm_` + the slugged move name. */
-const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
-    // The launch ten — ids and prices unchanged, so every saved bag and every
-    // mirrored reference price still resolves.
-    ['Dig', 'phys', 'Ground', 1000, 300],
-    ['Thunderbolt', 'spec', 'Electric', 1500, 450],
-    ['Ice Beam', 'spec', 'Ice', 1500, 450],
-    ['Flamethrower', 'spec', 'Fire', 1500, 450],
-    ['Surf', 'spec', 'Water', 1500, 450],
-    ['Shadow Ball', 'spec', 'Ghost', 1500, 450],
-    ['Earthquake', 'phys', 'Ground', 2500, 750],
-    ['Psychic', 'spec', 'Psychic', 1500, 450],
-    ['Rock Slide', 'phys', 'Rock', 1200, 350],
-    ['Swords Dance', 'stat', 'Normal', 1200, 350],
-    // The catalogue pass. Priced by what they do: a status disc 1,200, a
-    // workhorse attack 1,500, and the 100+ base-power finishers 2,500.
-    ['Aerial Ace', 'phys', 'Flying', 1500, 450],
-    ['Brick Break', 'phys', 'Fighting', 1500, 450],
-    ['Poison Jab', 'phys', 'Poison', 1500, 450],
-    ['Shadow Claw', 'phys', 'Ghost', 1500, 450],
-    ['X-Scissor', 'phys', 'Bug', 1500, 450],
-    ['Dragon Claw', 'phys', 'Dragon', 1500, 450],
-    ['Drain Punch', 'phys', 'Fighting', 1500, 450],
-    ['Iron Tail', 'phys', 'Steel', 2500, 750],
-    ['Stone Edge', 'phys', 'Rock', 2500, 750],
-    ['Energy Ball', 'spec', 'Grass', 1500, 450],
-    ['Sludge Bomb', 'spec', 'Poison', 1500, 450],
-    ['Dark Pulse', 'spec', 'Dark', 1500, 450],
-    ['Dazzling Gleam', 'spec', 'Fairy', 1500, 450],
-    ['Flash Cannon', 'spec', 'Steel', 1500, 450],
-    ['Air Slash', 'spec', 'Flying', 1500, 450],
-    ['Bug Buzz', 'spec', 'Bug', 1500, 450],
-    ['Blizzard', 'spec', 'Ice', 2500, 750],
-    ['Fire Blast', 'spec', 'Fire', 2500, 750],
-    ['Solar Beam', 'spec', 'Grass', 2500, 750],
-    ['Calm Mind', 'stat', 'Psychic', 1200, 350],
-    ['Bulk Up', 'stat', 'Fighting', 1200, 350],
-    ['Agility', 'stat', 'Psychic', 1200, 350],
-    ['Toxic', 'stat', 'Poison', 1200, 350],
-    ['Thunder Wave', 'stat', 'Electric', 1200, 350],
-    ['Will-O-Wisp', 'stat', 'Fire', 1200, 350],
-    ['Protect', 'stat', 'Normal', 1200, 350],
-    ['Light Screen', 'stat', 'Psychic', 1200, 350],
-    ['Reflect', 'stat', 'Psychic', 1200, 350],
+/**
+ * `[move, damage class, type, tier, buy]`. Ids are `tm_` + the slugged move
+ * name.
+ *
+ * **Buy is Explorers of Sky's Kecleon price, per move** (owner, 2026-12-12):
+ * TM01 to TM50 as Sky's table lists them (6,000 to 9,000), 6,500 for every
+ * TM from TM51 up, and 7,500 for the HMs. A disc Sky's shop does not price
+ * (its weather TMs, Double Team, Rock Tomb, and every disc from the later
+ * games) takes the 6,500 Sky gives every TM past TM50. Sell is
+ * `BALANCE.tmSupply.sellShare` (10%) of buy. Before that every disc sat on a
+ * ladder of our own: 1,200 a status disc, 1,500 an attack, 2,500 a finisher.
+ *
+ * **Tier is the disc's, not its price's** (owner, 2026-12-12): 1 a status
+ * disc, 2 a workhorse attack, 3 a 100+ base-power finisher. Sky's prices do
+ * not follow power (Earthquake 6,500, Dragon Claw 8,000), so the tier a TM
+ * stall and Electivire read is stated here; every disc kept the tier the
+ * old ladder gave it (Dig, a launch disc priced under the ladder, is 1).
+ */
+const TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
+    // The launch ten — ids unchanged, so every saved bag still resolves.
+    ['Dig', 'phys', 'Ground', 1, 6500],
+    ['Thunderbolt', 'spec', 'Electric', 2, 8000],
+    ['Ice Beam', 'spec', 'Ice', 2, 8000],
+    ['Flamethrower', 'spec', 'Fire', 2, 8000],
+    ['Surf', 'spec', 'Water', 2, 7500],
+    ['Shadow Ball', 'spec', 'Ghost', 2, 6500],
+    ['Earthquake', 'phys', 'Ground', 3, 6500],
+    ['Psychic', 'spec', 'Psychic', 2, 6000],
+    ['Rock Slide', 'phys', 'Rock', 1, 6500],
+    ['Swords Dance', 'stat', 'Normal', 1, 6500],
+    // The catalogue pass.
+    ['Aerial Ace', 'phys', 'Flying', 2, 7500],
+    ['Brick Break', 'phys', 'Fighting', 2, 6500],
+    ['Poison Jab', 'phys', 'Poison', 2, 6500],
+    ['Shadow Claw', 'phys', 'Ghost', 2, 6500],
+    ['X-Scissor', 'phys', 'Bug', 2, 6500],
+    ['Dragon Claw', 'phys', 'Dragon', 2, 8000],
+    ['Drain Punch', 'phys', 'Fighting', 2, 6500],
+    ['Iron Tail', 'phys', 'Steel', 3, 8000],
+    ['Stone Edge', 'phys', 'Rock', 3, 6500],
+    ['Energy Ball', 'spec', 'Grass', 2, 6500],
+    ['Sludge Bomb', 'spec', 'Poison', 2, 7500],
+    ['Dark Pulse', 'spec', 'Dark', 2, 6500],
+    ['Dazzling Gleam', 'spec', 'Fairy', 2, 6500],
+    ['Flash Cannon', 'spec', 'Steel', 2, 6500],
+    ['Air Slash', 'spec', 'Flying', 2, 6500],
+    ['Bug Buzz', 'spec', 'Bug', 2, 6500],
+    ['Blizzard', 'spec', 'Ice', 3, 9000],
+    ['Fire Blast', 'spec', 'Fire', 3, 9000],
+    ['Solar Beam', 'spec', 'Grass', 3, 7000],
+    ['Calm Mind', 'stat', 'Psychic', 1, 8000],
+    ['Bulk Up', 'stat', 'Fighting', 1, 8000],
+    ['Agility', 'stat', 'Psychic', 1, 6500],
+    ['Toxic', 'stat', 'Poison', 1, 6000],
+    ['Thunder Wave', 'stat', 'Electric', 1, 6500],
+    ['Will-O-Wisp', 'stat', 'Fire', 1, 6500],
+    ['Protect', 'stat', 'Normal', 1, 6000],
+    ['Light Screen', 'stat', 'Psychic', 1, 6500],
+    ['Reflect', 'stat', 'Psychic', 1, 6500],
     // The Explorers of Sky pass (Discord, owner-approved 2026-12-10, epic
-    // #84): every Sky TM and HM the list above lacked, on the same price
-    // ladder. Left out, each for the reason `WITHHELD_MOVE_REASONS` gives:
+    // #84): every Sky TM and HM the list above lacked. Left out, each for the reason `WITHHELD_MOVE_REASONS` gives:
     // Skill Swap, Snatch, Recycle, Stealth Rock and Sleep Talk (the engine
     // cannot perform them), and Cut, Vacuum-Cut and Wide Slash, which the
     // dex does not carry (doc 06 section 3.10). Dive came in the later-games
     // pass below.
-    ['Focus Punch', 'phys', 'Fighting', 2500, 750],
-    ['Water Pulse', 'spec', 'Water', 1500, 450],
-    ['Roar', 'stat', 'Normal', 1200, 350],
-    ['Hail', 'stat', 'Ice', 1200, 350],
-    ['Bullet Seed', 'phys', 'Grass', 1500, 450],
-    ['Hidden Power', 'spec', 'Normal', 1500, 450],
-    ['Sunny Day', 'stat', 'Fire', 1200, 350],
-    ['Taunt', 'stat', 'Dark', 1200, 350],
-    ['Hyper Beam', 'spec', 'Normal', 2500, 750],
-    ['Rain Dance', 'stat', 'Water', 1200, 350],
-    ['Giga Drain', 'spec', 'Grass', 1500, 450],
-    ['Safeguard', 'stat', 'Normal', 1200, 350],
-    ['Frustration', 'phys', 'Normal', 1500, 450],
-    ['Thunder', 'spec', 'Electric', 2500, 750],
-    ['Return', 'phys', 'Normal', 1500, 450],
-    ['Double Team', 'stat', 'Normal', 1200, 350],
-    ['Shock Wave', 'spec', 'Electric', 1500, 450],
-    ['Sandstorm', 'stat', 'Rock', 1200, 350],
-    ['Rock Tomb', 'phys', 'Rock', 1500, 450],
-    ['Torment', 'stat', 'Dark', 1200, 350],
-    ['Facade', 'phys', 'Normal', 1500, 450],
-    ['Secret Power', 'phys', 'Normal', 1500, 450],
-    ['Rest', 'stat', 'Psychic', 1200, 350],
-    ['Attract', 'stat', 'Normal', 1200, 350],
-    ['Thief', 'phys', 'Dark', 1500, 450],
-    ['Steel Wing', 'phys', 'Steel', 1500, 450],
-    ['Overheat', 'spec', 'Fire', 2500, 750],
-    ['Roost', 'stat', 'Flying', 1200, 350],
-    ['Focus Blast', 'spec', 'Fighting', 2500, 750],
-    ['False Swipe', 'phys', 'Normal', 1500, 450],
-    ['Brine', 'spec', 'Water', 1500, 450],
-    ['Fling', 'phys', 'Dark', 1500, 450],
-    ['Charge Beam', 'spec', 'Electric', 1500, 450],
-    ['Endure', 'stat', 'Normal', 1200, 350],
-    ['Dragon Pulse', 'spec', 'Dragon', 1500, 450],
-    ['Silver Wind', 'spec', 'Bug', 1500, 450],
-    ['Embargo', 'stat', 'Dark', 1200, 350],
-    ['Explosion', 'phys', 'Normal', 2500, 750],
-    ['Payback', 'phys', 'Dark', 1500, 450],
-    ['Giga Impact', 'phys', 'Normal', 2500, 750],
-    ['Rock Polish', 'stat', 'Rock', 1200, 350],
-    ['Flash', 'stat', 'Normal', 1200, 350],
-    ['Avalanche', 'phys', 'Ice', 1500, 450],
-    ['Gyro Ball', 'phys', 'Steel', 1500, 450],
-    ['Psych Up', 'stat', 'Normal', 1200, 350],
-    ['Captivate', 'stat', 'Normal', 1200, 350],
-    ['Natural Gift', 'phys', 'Normal', 1500, 450],
-    ['Dream Eater', 'spec', 'Psychic', 2500, 750],
-    ['Grass Knot', 'spec', 'Grass', 1500, 450],
-    ['Swagger', 'stat', 'Normal', 1200, 350],
-    ['Pluck', 'phys', 'Flying', 1500, 450],
-    ['U-turn', 'phys', 'Bug', 1500, 450],
-    ['Substitute', 'stat', 'Normal', 1200, 350],
-    ['Trick Room', 'stat', 'Psychic', 1200, 350],
+    ['Focus Punch', 'phys', 'Fighting', 3, 6000],
+    ['Water Pulse', 'spec', 'Water', 2, 7500],
+    ['Roar', 'stat', 'Normal', 1, 6000],
+    ['Hail', 'stat', 'Ice', 1, 6500],
+    ['Bullet Seed', 'phys', 'Grass', 2, 6000],
+    ['Hidden Power', 'spec', 'Normal', 2, 6500],
+    ['Sunny Day', 'stat', 'Fire', 1, 6500],
+    ['Taunt', 'stat', 'Dark', 1, 6000],
+    ['Hyper Beam', 'spec', 'Normal', 3, 9000],
+    ['Rain Dance', 'stat', 'Water', 1, 6500],
+    ['Giga Drain', 'spec', 'Grass', 2, 7000],
+    ['Safeguard', 'stat', 'Normal', 1, 6500],
+    ['Frustration', 'phys', 'Normal', 2, 6000],
+    ['Thunder', 'spec', 'Electric', 3, 9000],
+    ['Return', 'phys', 'Normal', 2, 6500],
+    ['Double Team', 'stat', 'Normal', 1, 6500],
+    ['Shock Wave', 'spec', 'Electric', 2, 7500],
+    ['Sandstorm', 'stat', 'Rock', 1, 6500],
+    ['Rock Tomb', 'phys', 'Rock', 2, 6500],
+    ['Torment', 'stat', 'Dark', 1, 6000],
+    ['Facade', 'phys', 'Normal', 2, 6000],
+    ['Secret Power', 'phys', 'Normal', 2, 6500],
+    ['Rest', 'stat', 'Psychic', 1, 6500],
+    ['Attract', 'stat', 'Normal', 1, 6500],
+    ['Thief', 'phys', 'Dark', 2, 6500],
+    ['Steel Wing', 'phys', 'Steel', 2, 7000],
+    ['Overheat', 'spec', 'Fire', 3, 6500],
+    ['Roost', 'stat', 'Flying', 1, 6500],
+    ['Focus Blast', 'spec', 'Fighting', 3, 6500],
+    ['False Swipe', 'phys', 'Normal', 2, 6500],
+    ['Brine', 'spec', 'Water', 2, 6500],
+    ['Fling', 'phys', 'Dark', 2, 6500],
+    ['Charge Beam', 'spec', 'Electric', 2, 6500],
+    ['Endure', 'stat', 'Normal', 1, 6500],
+    ['Dragon Pulse', 'spec', 'Dragon', 2, 6500],
+    ['Silver Wind', 'spec', 'Bug', 2, 6500],
+    ['Embargo', 'stat', 'Dark', 1, 6500],
+    ['Explosion', 'phys', 'Normal', 3, 6500],
+    ['Payback', 'phys', 'Dark', 2, 6500],
+    ['Giga Impact', 'phys', 'Normal', 3, 6500],
+    ['Rock Polish', 'stat', 'Rock', 1, 6500],
+    ['Flash', 'stat', 'Normal', 1, 6500],
+    ['Avalanche', 'phys', 'Ice', 2, 6500],
+    ['Gyro Ball', 'phys', 'Steel', 2, 6500],
+    ['Psych Up', 'stat', 'Normal', 1, 6500],
+    ['Captivate', 'stat', 'Normal', 1, 6500],
+    ['Natural Gift', 'phys', 'Normal', 2, 6500],
+    ['Dream Eater', 'spec', 'Psychic', 3, 6500],
+    ['Grass Knot', 'spec', 'Grass', 2, 6500],
+    ['Swagger', 'stat', 'Normal', 1, 6500],
+    ['Pluck', 'phys', 'Flying', 2, 6500],
+    ['U-turn', 'phys', 'Bug', 2, 6500],
+    ['Substitute', 'stat', 'Normal', 1, 6500],
+    ['Trick Room', 'stat', 'Psychic', 1, 6500],
     // Sky's HMs are TMs in a dungeon game (no field moves to keep).
-    ['Fly', 'phys', 'Flying', 1500, 450],
-    ['Strength', 'phys', 'Normal', 1500, 450],
-    ['Defog', 'stat', 'Flying', 1200, 350],
-    ['Rock Smash', 'phys', 'Fighting', 1500, 450],
-    ['Waterfall', 'phys', 'Water', 1500, 450],
-    ['Rock Climb', 'phys', 'Normal', 1500, 450],
+    ['Fly', 'phys', 'Flying', 2, 7500],
+    ['Strength', 'phys', 'Normal', 2, 7500],
+    ['Defog', 'stat', 'Flying', 1, 7500],
+    ['Rock Smash', 'phys', 'Fighting', 2, 7500],
+    ['Waterfall', 'phys', 'Water', 2, 7500],
+    ['Rock Climb', 'phys', 'Normal', 2, 7500],
     // Asked for by name in the same thread. Work Up is a Rescue Team DX TM;
     // Heat Wave, the other, is in no Mystery Dungeon table and is retired
     // (`RETIRED_TM_LIST` below).
-    ['Work Up', 'stat', 'Normal', 1200, 350],
+    ['Work Up', 'stat', 'Normal', 1, 6500],
     // The later games (owner, 2026-12-12, doc 06 section 3.10): Sky's Dive,
     // missed by the pass above, and every TM Super Mystery Dungeon or Rescue
-    // Team DX sells that this list lacked, on the same ladder. Nature Power
+    // Team DX sells that this list lacked. Nature Power
     // is left out for the reason `WITHHELD_MOVE_REASONS` gives.
-    ['Dive', 'phys', 'Water', 1500, 450],
+    ['Dive', 'phys', 'Water', 2, 6500],
     // In both Super Mystery Dungeon and Rescue Team DX.
-    ['Acrobatics', 'phys', 'Flying', 1500, 450],
-    ['Bulldoze', 'phys', 'Ground', 1500, 450],
-    ['Confide', 'stat', 'Normal', 1200, 350],
-    ['Dragon Tail', 'phys', 'Dragon', 1500, 450],
-    ['Echoed Voice', 'spec', 'Normal', 1500, 450],
-    ['Flame Charge', 'phys', 'Fire', 1500, 450],
-    ['Frost Breath', 'spec', 'Ice', 1500, 450],
-    ['Infestation', 'spec', 'Bug', 1500, 450],
-    ['Low Sweep', 'phys', 'Fighting', 1500, 450],
-    ['Psyshock', 'spec', 'Psychic', 1500, 450],
-    ['Quash', 'stat', 'Dark', 1200, 350],
-    ['Round', 'spec', 'Normal', 1500, 450],
-    ['Scald', 'spec', 'Water', 1500, 450],
-    ['Sky Drop', 'phys', 'Flying', 1500, 450],
-    ['Sludge Wave', 'spec', 'Poison', 1500, 450],
-    ['Smack Down', 'phys', 'Rock', 1500, 450],
-    ['Snarl', 'spec', 'Dark', 1500, 450],
-    ['Venoshock', 'spec', 'Poison', 1500, 450],
-    ['Volt Switch', 'spec', 'Electric', 1500, 450],
-    ['Wild Charge', 'phys', 'Electric', 1500, 450],
+    ['Acrobatics', 'phys', 'Flying', 2, 6500],
+    ['Bulldoze', 'phys', 'Ground', 2, 6500],
+    ['Confide', 'stat', 'Normal', 1, 6500],
+    ['Dragon Tail', 'phys', 'Dragon', 2, 6500],
+    ['Echoed Voice', 'spec', 'Normal', 2, 6500],
+    ['Flame Charge', 'phys', 'Fire', 2, 6500],
+    ['Frost Breath', 'spec', 'Ice', 2, 6500],
+    ['Infestation', 'spec', 'Bug', 2, 6500],
+    ['Low Sweep', 'phys', 'Fighting', 2, 6500],
+    ['Psyshock', 'spec', 'Psychic', 2, 6500],
+    ['Quash', 'stat', 'Dark', 1, 6500],
+    ['Round', 'spec', 'Normal', 2, 6500],
+    ['Scald', 'spec', 'Water', 2, 6500],
+    ['Sky Drop', 'phys', 'Flying', 2, 6500],
+    ['Sludge Wave', 'spec', 'Poison', 2, 6500],
+    ['Smack Down', 'phys', 'Rock', 2, 6500],
+    ['Snarl', 'spec', 'Dark', 2, 6500],
+    ['Venoshock', 'spec', 'Poison', 2, 6500],
+    ['Volt Switch', 'spec', 'Electric', 2, 6500],
+    ['Wild Charge', 'phys', 'Electric', 2, 6500],
     // Super Mystery Dungeon only.
-    ['Hone Claws', 'stat', 'Dark', 1200, 350],
-    ['Incinerate', 'spec', 'Fire', 1500, 450],
-    ['Power-Up Punch', 'phys', 'Fighting', 1500, 450],
-    ['Retaliate', 'phys', 'Normal', 1500, 450],
-    ['Struggle Bug', 'spec', 'Bug', 1500, 450],
+    ['Hone Claws', 'stat', 'Dark', 1, 6500],
+    ['Incinerate', 'spec', 'Fire', 2, 6500],
+    ['Power-Up Punch', 'phys', 'Fighting', 2, 6500],
+    ['Retaliate', 'phys', 'Normal', 2, 6500],
+    ['Struggle Bug', 'spec', 'Bug', 2, 6500],
     // Rescue Team DX only.
-    ['Aurora Veil', 'stat', 'Ice', 1200, 350],
-    ['Brutal Swing', 'phys', 'Dark', 1500, 450],
-    ['Leech Life', 'phys', 'Bug', 1500, 450],
-    ['Smart Strike', 'phys', 'Steel', 1500, 450],
+    ['Aurora Veil', 'stat', 'Ice', 1, 6500],
+    ['Brutal Swing', 'phys', 'Dark', 2, 6500],
+    ['Leech Life', 'phys', 'Bug', 2, 6500],
+    ['Smart Strike', 'phys', 'Steel', 2, 6500],
 ];
 /**
  * TMs no longer sold or found (`ItemDef.retired`), in `TM_LIST`'s shape.
  * Heat Wave (owner, 2026-12-12): asked for by name and sold from 2026-12-10,
  * but no Mystery Dungeon game has a Heat Wave TM (doc 06 section 3.10).
  */
-const RETIRED_TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
-    ['Heat Wave', 'spec', 'Fire', 1500, 450],
+const RETIRED_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
+    ['Heat Wave', 'spec', 'Fire', 2, 6500],
 ];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
     return `tm_${move.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
 }
-const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice]) =>
+/** What a counter pays for a disc: `BALANCE.tmSupply.sellShare` of its price. */
+function tmSellPrice(buyPrice: number): number {
+    return Math.round(buyPrice * BALANCE.tmSupply.sellShare);
+}
+const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, tmTier, buyPrice]) =>
     def({
         id: tmItemId(move),
         name: `TM ${move}`,
+        // "a TM Acrobatics": the article belongs to "TM", never to a move
+        // name that ends like a plural (`indefinite-item.spec.ts`).
+        article: 'a',
         category: 'tm',
         texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
         buyPrice,
-        sellPrice,
+        sellPrice: tmSellPrice(buyPrice),
+        tmTier,
         effect: { kind: 'teach-move', move },
         // Never floor loot: a disc on the floor of a starter dungeon is a
         // move thirty levels early. A dungeon sells them instead, by depth
@@ -695,14 +726,16 @@ const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice])
         shopWeight: 1,
     }),
 );
-const RETIRED_TM_DEFS: ItemDef[] = RETIRED_TM_LIST.map(([move, kind, type, buyPrice, sellPrice]) =>
+const RETIRED_TM_DEFS: ItemDef[] = RETIRED_TM_LIST.map(([move, kind, type, tmTier, buyPrice]) =>
     def({
         id: tmItemId(move),
         name: `TM ${move}`,
+        article: 'a',
         category: 'tm',
         texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
         buyPrice,
-        sellPrice,
+        sellPrice: tmSellPrice(buyPrice),
+        tmTier,
         effect: { kind: 'teach-move', move },
         shopWeight: 0,
         stallWeight: 0,

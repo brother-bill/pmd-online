@@ -19,7 +19,7 @@ describe('retired items', () => {
         expect(disc?.retired).toBe(true);
         expect(disc?.category).toBe('tm');
         expect(disc?.effect).toEqual({ kind: 'teach-move', move: 'Heat Wave' });
-        expect(SHOP_PRICING['tm_heat_wave']?.sellPrice).toBe(450);
+        expect(SHOP_PRICING['tm_heat_wave']?.sellPrice).toBe(650);
         expect(retired.map(item => item.id)).toEqual(['tm_heat_wave']);
     });
 
