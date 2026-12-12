@@ -69,7 +69,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
-import { regionalEvolutions, regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
+import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -651,12 +651,29 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
  * `foundIn`) for every regional form, so a spawn row that names one fails
  * there until it is added here. A form not listed lives in no dungeon.
  */
-export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {
+    // Wave 1, the Alolan forms (#6340, owner 2026-12-10).
+    'Vulpix-Alola': ['mt-faraway'],
+    'Sandshrew-Alola': ['aegis-cave-ice'],
+    'Diglett-Alola': ['aegis-cave-steel'],
+    'Rattata-Alola': ['foggy-forest'],
+    'Raticate-Alola': ['foggy-forest'],
+    'Meowth-Alola': ['the-nightmare'],
+    'Persian-Alola': ['the-nightmare'],
+    'Marowak-Alola': ['dark-crater'],
+    'Dugtrio-Alola': ['mt-steel-depths'],
+    'Geodude-Alola': ['amp-plains'],
+    'Graveler-Alola': ['amp-plains'],
+    'Golem-Alola': ['far-amp-plains'],
+    'Sandslash-Alola': ['vast-ice-mountain'],
+    'Ninetales-Alola': ['vast-ice-mountain'],
+    'Raichu-Alola': ['electric-maze'],
+    'Exeggutor-Alola': ['joyous-tower'],
+    'Grimer-Alola': ['poison-maze'],
+    'Muk-Alola': ['murky-cave'],
+};
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
-
-/** The forms a regional Spring evolves a Pokémon into (`regionalEvolutions`). */
-const SPRING_FORMS = new Set(regionalEvolutions().map(evo => evo.to));
 
 /** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
@@ -667,8 +684,12 @@ const REGIONAL_FORMS = regionalFormNames().map(name => {
         form: regionalForm(name)!,
         types: gen.species.get(name)?.types ?? [],
         dungeons: dungeons.map(dungeonName),
-        /** Nothing but the Minecraft server brings one: no dungeon, and no Spring evolves into it. */
-        travelOnly: dungeons.length === 0 && !SPRING_FORMS.has(name),
+        /**
+         * Nothing but the Minecraft server brings one: no dungeon, and no Spring
+         * evolves into it (its region's Spring from a usual form, or any Spring
+         * from a form of its region, as Vulpix-Alola into Ninetales-Alola).
+         */
+        travelOnly: dungeons.length === 0 && !(family?.steps.some(step => step.to === name) ?? false),
         evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
         evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
     };
@@ -704,8 +725,8 @@ export const REGIONAL_HOMES_LINE = [
     : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
     'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
     REGIONAL_TRAVEL_ONLY.length > 0
-        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
-        : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at a Luminous Spring.`
+        : 'Every one of them can also be met in a dungeon or evolved into at a Luminous Spring.',
 ].join(' ');
 
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
@@ -2067,6 +2088,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Tiny Woods, first floor: the leader walks to the stairs and steps on them, and the second floor begins.' } },
             { title: 'Ending a run', bullets: [
                 'Beat the boss to finish the run. An Escape Orb also takes you home with everything you carry.',
+                'Rest (save & leave) in the dungeon menu parks the run on the expedition board, to resume later on the same floor. Its items are new when you come back, so the floor you leave from keeps nothing you gained on it: what you picked up, bought or stole there stays behind, and Poké spent there is not refunded. Take the stairs first to keep it. The prompt lists what would stay behind.',
                 `If your leader faints on a solo run, the team collapses: you lose the Poké you carried and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian and storage are safe. A friend can rescue you instead.`,
             ] },
             { title: 'The story and the map', paragraphs: [
@@ -2149,7 +2171,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 'Monster Houses: a room full of enemies that wakes all at once.',
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
@@ -2511,7 +2533,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
-                'A regional form, like Alolan Raichu, is evolved into only at the Luminous Spring in its own region: Saltlight, Skyreach Steps or Harrowfield.',
+                'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
                 'Evolving keeps your moves, experience and party slot.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
@@ -2596,7 +2618,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet.`] : []),
             ], table: REGIONAL_FORM_TABLE,
             ...(REGIONAL_REGISTER_PENDING ? {
-                note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
+                note: 'A Pokémon registered with the Guild Register cannot evolve from a usual form into a regional one, because the register does not record those evolutions. It can still take the usual form, and a regional form it already is still evolves along its own line.',
             } : {}) },
         ],
     },
@@ -3191,7 +3213,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
-                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
+                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve from a usual form into a regional one. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',

@@ -11066,7 +11066,11 @@
                 "claim-reward": "{{title}}の報酬を受け取る",
                 "open-codes": "救助コードを開く",
                 "review-expedition": "{{name}}の探検を確認",
-                "claim-rescue-points-only": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ"
+                "claim-rescue-points-only": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ",
+                "claim-rescue-on-the-way-one": "{{team}}の救助を受ける：すでに救助隊1組が向かっている。どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ",
+                "claim-rescue-on-the-way-many": "{{team}}の救助を受ける：すでに救助隊{{count}}組が向かっている。どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ",
+                "claim-rescue-points-only-on-the-way-one": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊1組が向かっている",
+                "claim-rescue-points-only-on-the-way-many": "{{team}}の救助を受ける：お礼は受け取り済み、救助ポイントのみ。すでに救助隊{{count}}組が向かっている"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -11138,7 +11142,10 @@
             "rescue-job": {
                 "detail": "{{dungeon}}でたおれた · B{{floor}}F · 同じシードの探検 · {{rp}} RP",
                 "title": "🆘 {{team}}（{{species}}）",
-                "reward-claimed": "お礼は受け取り済み：救助ポイントのみ"
+                "reward-claimed": "お礼は受け取り済み：救助ポイントのみ",
+                "on-the-way-one": "すでに救助隊1組が向かっている",
+                "on-the-way-many": "すでに救助隊{{count}}組が向かっている",
+                "first-finisher-wins": "どうぐをもらえるのは最初に救助を終えた1組だけ。ほかは救助ポイントのみ"
             },
             "tab": {
                 "accepted": "受注中",
@@ -18360,6 +18367,13 @@
                 "quick_mark": "スロット{{slot}}",
                 "quick_mark_aria": "クイックスロット{{slot}}に セット"
             },
+            "rest": {
+                "title": "セーブして でる？",
+                "body": "チームは いえに かえり たんけんは けいじばんで まっています。 この フロアで ひろったり かったり ぬすんだ どうぐは もちかえれず つかった ポケも もどりません。 もちかえるには さきに かいだんを おりてください。",
+                "left": "おいていく どうぐ：{{items}}",
+                "yes": "セーブして でる",
+                "no": "たんけんを つづける"
+            },
             "buffer": {
                 "kind": {
                     "move": "{{move}}",
@@ -19269,7 +19283,8 @@
                 "cap_none_label": "チームのレベル",
                 "cap_value": "Lv {{level}}"
             },
-            "tiles_label": "ひと目で"
+            "tiles_label": "ひと目で",
+            "back_to": "{{tab}}にもどる"
         },
         "regions": {
             "blurb_open": "道を歩いてまわるか、この地方の場所へ出発しよう。",
@@ -19361,7 +19376,6 @@
             "notices": "依頼あり"
         },
         "footer": {
-            "back": "もどる",
             "enter": "出発！",
             "enter_aria": "{{place}}に入る",
             "enter_none": "まず場所をえらぼう",

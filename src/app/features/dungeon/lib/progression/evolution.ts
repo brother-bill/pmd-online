@@ -2,7 +2,7 @@ import type { Specie, TypeName } from '@pkmn/data';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_EVOLUTIONS, type EvoReq } from './pmd-evolution.generated';
 import { getItemDef } from '../../../../shared/config/item-registry';
-import { regionalSpringFor } from './regional-evolution';
+import { formRegionOf, regionalSpringFor } from './regional-evolution';
 
 /**
  * Evolution conditions (design doc 12 + doc 16): PMD-faithful — only at the
@@ -12,11 +12,18 @@ import { regionalSpringFor } from './regional-evolution';
  * Species not in the table (gen 5+) fall back to @pkmn: level → level, anything
  * else → the generic Luminous Ribbon.
  *
- * A regional form (Raichu-Alola, Typhlosion-Hisui) is evolved into only at
- * the Spring in its own region (`regional-evolution.ts`), on the same
- * requirement as its usual form where Explorers of Sky has one (Pikachu's
- * Thunder Stone, Cubone's level 28), and otherwise on the fallback above,
- * read off the form itself.
+ * A regional form evolves into the next regional form of its own region at
+ * any Spring, like any other Pokémon (owner, 2026-12-10, #6340): Vulpix-Alola
+ * into Ninetales-Alola, Zigzagoon-Galar into Linoone-Galar, on the fallback
+ * above (the game has no Ice Stone or Galarica Cuff, so those take the
+ * Ribbon). Those edges are usual edges, so the Guild Register carries them.
+ *
+ * A usual form evolving into a regional one (Pikachu into Raichu-Alola,
+ * Cubone into Marowak-Alola) stays closed at the town's Spring and in the
+ * register: it happens only at the Spring in that form's region
+ * (`regional-evolution.ts`), on the same requirement as its usual form where
+ * Explorers of Sky has one (Pikachu's Thunder Stone, Cubone's level 28), and
+ * otherwise on the fallback above, read off the form itself.
  */
 
 export const LUMINOUS_RIBBON_ID = 'luminous_ribbon';
@@ -139,11 +146,12 @@ function evolutionEdges(species: string): EvolutionEdge[] {
         if (evolved) edges.push({ evolved, req });
     }
 
-    // @pkmn fallback for evolutions the PMD table doesn't cover (gen 5+).
+    // @pkmn fallback for evolutions the PMD table doesn't cover (gen 5+), and
+    // for every regional form's own line (Vulpix-Alola → Ninetales-Alola).
     for (const evoName of current.evos ?? []) {
         const evolved = gen.species.get(evoName);
         if (!evolved) continue;
-        if (evolved.name !== evolved.baseSpecies) continue; // base formes only
+        if (evolved.name !== evolved.baseSpecies && !sameRegionStep(current, evolved)) continue;
         if (handled.has(evolved.name)) continue;
         edges.push({ evolved, req: null });
     }
@@ -151,7 +159,18 @@ function evolutionEdges(species: string): EvolutionEdge[] {
 }
 
 /**
- * The regional forms `species` evolves into (Pikachu → Raichu-Alola), each
+ * A regional form evolving into a regional form of the SAME region
+ * (Vulpix-Alola → Ninetales-Alola), the one non-base forme `evolutionEdges`
+ * takes. A usual form into a regional one (Cubone → Marowak-Alola) is not:
+ * that is `regionalEdges`, at the form's own Spring only.
+ */
+function sameRegionStep(from: Specie, evolved: Specie): boolean {
+    const region = formRegionOf(evolved);
+    return region !== null && region === formRegionOf(from);
+}
+
+/**
+ * The regional forms a usual form evolves into (Pikachu → Raichu-Alola), each
  * tied to its region's Spring. The requirement is the usual form's PMD one
  * when its edge has one, so a Raichu-Alola takes the Thunder Stone a Raichu
  * does; otherwise null, the fallback read off the regional form itself.
@@ -166,6 +185,8 @@ function regionalEdges(species: string): EvolutionEdge[] {
         const evolved = gen.species.get(evoName);
         const spring = evolved ? regionalSpringFor(evolved) : null;
         if (!evolved || !spring) continue;
+        // A regional form's own line is already a usual edge (`sameRegionStep`).
+        if (usual.some(edge => edge.evolved.name === evolved.name)) continue;
         const sibling = usual.find(edge => edge.evolved.name === evolved.baseSpecies);
         edges.push({ evolved, req: sibling?.req ?? null, regionId: spring.regionId });
     }
@@ -355,16 +376,16 @@ export function evolutionTargets(species: string): { toSpecies: string; toDexNo:
 }
 
 /**
- * The regional forms `species` can become, each at its region's Spring
- * (Pikachu → Raichu-Alola at the Sealed Coast).
+ * The regional forms a usual form `species` can become, each at its region's
+ * Spring (Pikachu → Raichu-Alola at the Sealed Coast). A regional form's own
+ * line (Vulpix-Alola → Ninetales-Alola) is not here: it is a usual edge, in
+ * `evolutionTargets`.
  *
  * Kept apart from `evolutionTargets` because the Guild Register does not
- * carry these edges yet: `EVOLUTION_EDGES` is generated into
- * `@singularity/pmd-contracts`, a repository of its own, and api-time reads
- * it there. Until a pmd-shared change adds them, the Spring offers a
- * regional form to an unregistered Pokémon only, and a registered one is
- * told why (`EvolutionSite.accepts`, the `register` need). Once the table
- * carries them, the generator walks both lists and nothing here changes.
+ * carry these edges: base-to-regional stays closed there (owner,
+ * 2026-12-10), and `EVOLUTION_EDGES` is generated from `evolutionTargets`
+ * alone. So the Spring offers one to an unregistered Pokémon only, and a
+ * registered one is told why (`EvolutionSite.accepts`, the `register` need).
  */
 export function regionalEvolutionTargets(species: string): { toSpecies: string; toDexNo: number; regionId: string }[] {
     return regionalEdges(species).flatMap(({ evolved, regionId }) =>

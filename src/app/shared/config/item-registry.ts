@@ -4,6 +4,7 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
 import type { EvolutionBand } from './evolution-band.config';
+import type { EosExclusiveItem } from './exclusive-items/exclusive-item-source';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
@@ -306,6 +307,13 @@ export interface ItemDef {
     stackable?: boolean;
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
+    /**
+     * An Explorers of Sky exclusive item (doc 88): it works from the bag. The
+     * name of its row in `EOS_EXCLUSIVE_ITEMS`, and the facts this row
+     * implements, which `exclusive-items-fidelity.spec.ts` holds equal to
+     * that row. No registry row carries one yet (doc 88 §8).
+     */
+    exclusive?: { eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
     /**
      * Mega stone (2026-07-16): held by its own species, it lets the LEADER
      * Mega Evolve from the dungeon menu. A party ally holding it stays in
