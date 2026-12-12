@@ -148,7 +148,7 @@ function stepAt(rank: MoveRank, gainsAccuracy: boolean, accuracy: number): MoveR
         powerPercent: percent,
         powerScale: (100 + percent) / 100,
         accuracyBonus: gainsAccuracy ? Math.max(0, Math.min(accuracy + accuracyBonus[rank - 1], accuracyCeiling) - accuracy) : 0,
-        ppBonus: rank === 1 ? 0 : ppBonus[rank - 1],
+        ppBonus: ppBonus[rank - 1],
     };
 }
 
