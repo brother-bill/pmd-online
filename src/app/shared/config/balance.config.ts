@@ -1497,6 +1497,17 @@ export const BALANCE = {
     crashReportExpectedNetworkSampleRate: 0.1,
 
     /**
+     * The bug report's diagnostics (#6342). `recentErrors` is how many of
+     * the client's latest errors `CrashReportService.recentErrors()` keeps,
+     * in memory only, and `recentErrorMessageChars` the most characters of
+     * each one's "name: message" it keeps. Not balance.
+     */
+    bugReport: {
+        recentErrors: 5,
+        recentErrorMessageChars: 300,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
@@ -2318,18 +2329,22 @@ export const BALANCE = {
     /**
      * A wild Pokémon's move draw (owner 2026-12-09, phase 2 of
      * docs/audit/wild-move-variance.md; `EnemyAI.eosMoveDraw`). Each move it
-     * can use weighs `enemyMoveAiWeight` and the regular attack weighs
-     * `enemyRegularAttackWeights[n]` for `n` usable moves, in ONE draw.
+     * can use weighs its own Explorers of Sky AI weight and the regular
+     * attack weighs `enemyRegularAttackWeights[n]` for `n` usable moves, in
+     * ONE draw.
      *
      * The regular attack's row is Explorers of Sky's own
      * `AI_REGULAR_ATTACK_WEIGHTS` = { 100, 20, 30, 40, 50 } (pret/pmd-sky
      * `src/dungeon_ai_parameters.c`). EoS gives each MOVE its own weight
-     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is ROM
-     * data this repository does not have, so every move gets one flat 20, the
-     * middle of the 10-30 the Rescue Team AI notes give (the owner's call:
-     * flat until the real weights are sourced, then a measured retune). At
-     * 20, a Pokémon with four moves draws each one 15% of the time and its
-     * regular attack 38%.
+     * (`GetMoveAiWeight`, the move data's `ai_weight` byte), which is
+     * `PMD_MOVE_AI_WEIGHT` (`eosMoveAiWeight`, sourced 2026-12-12, §7 of
+     * that doc): 10, 15, 20, 25 or 30 for every Generation I-IV move.
+     * `enemyMoveAiWeight` is the weight of a move that table does not have,
+     * which is every move after Generation IV, since EoS has none of them.
+     * 20 is the middle of the table's range (and of the 10-30 the Rescue
+     * Team AI notes give), and the flat weight every move had before the
+     * table: a Pokémon with four such moves draws each 15% of the time and
+     * its regular attack 38%.
      */
     enemyMoveAiWeight: 20,
     enemyRegularAttackWeights: [100, 20, 30, 40, 50] as readonly number[],
@@ -7672,11 +7687,13 @@ export const BALANCE = {
      */
     linkedMovesEnabled: true,
     /**
-     * Longest chain, in moves. EoS lets a full moveset link; two or three is
-     * what this game ships, and it is also where the accuracy tax below
-     * stops being a trade and starts being a coin flip.
+     * Longest chain, in moves: the whole moveset, as in Explorers of Sky
+     * (owner, 2026-12-10, raised from 3). A four-move chain costs three Link
+     * Boxes in a dungeon (one per link), and every move in it takes the
+     * accuracy tax below, so the full chain is a real price, not a free
+     * extra turn.
      */
-    maxLinkedMoves: 3,
+    maxLinkedMoves: 4,
     /**
      * EoS's linked-move accuracy penalty, as a multiplier applied to EVERY
      * move in a chain of two or more (not just the later ones — Sky taxes
@@ -7685,7 +7702,11 @@ export const BALANCE = {
      *
      * 0.9 is the transcription of Sky's "linked moves are slightly less
      * accurate"; the wiki never published the exact figure, so this is the
-     * knob to move if the owner has the real one.
+     * knob to move if the owner has the real one. It is flat: a four-move
+     * chain pays the same 0.9 per move as a two-move one (re-checked
+     * 2026-12-10 when the cap went to 4). Four 90% casts land all four about
+     * two times in three (0.9^4 = 0.66), which keeps the long chain a gamble
+     * and not a coin flip, so it did not need its own tier.
      */
     linkedMoveAccuracyScale: 0.9,
     /**
@@ -7696,7 +7717,7 @@ export const BALANCE = {
      * available".
      *
      * ON, the item is spent per LINK OPERATION: one box turns one gap on, so
-     * a three-move chain costs two. Breaking a link is always free, in the
+     * a four-move chain costs three. Breaking a link is always free, in the
      * dungeon and everywhere else — a cost to UNDO a purchase would trap a
      * player behind their own arrangement.
      *

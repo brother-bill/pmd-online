@@ -71,7 +71,7 @@ function render(partnerLinks: boolean[] = [false, false]) {
     const pad = new Subject<{ type: string; action: string }>();
     const asked: { event: string; payload: unknown }[] = [];
     vi.spyOn(EventBus, 'emit').mockImplementation(((event: string, payload: unknown) => {
-        if (event === AppEvents.TOGGLE_MOVE_LINK || event === AppEvents.MOVE_MOVE_SLOT) {
+        if (event === AppEvents.TOGGLE_MOVE_LINK || event === AppEvents.MOVE_MOVE_SLOT || event === AppEvents.LINK_MOVES) {
             asked.push({ event, payload });
         }
         return true;
@@ -150,10 +150,24 @@ describe('Party → a partner → Moves arranges the partner links', () => {
         const view = render();
         view.openPartnerMoves();
         view.click('Link moves');
-        expect(view.rowLabels()).toEqual(['Ember + Scratch', 'Scratch + Growl']);
-        view.click('Scratch + Growl');
+        expect(view.rowLabels()).toEqual(['Ember', 'Scratch', 'Growl']);
+        view.click('Ember');
+        expect(view.rowLabels()).toEqual(['Ember', 'Scratch', 'Growl']);
+        // Ember with Growl, two slots apart: the engine brings Growl up.
+        view.click('Growl');
         expect(view.asked).toEqual([
-            { event: AppEvents.TOGGLE_MOVE_LINK, payload: { index: 1, memberId: PARTNER } },
+            { event: AppEvents.LINK_MOVES, payload: { first: 0, second: 2, memberId: PARTNER } },
+        ]);
+    });
+
+    it('breaks a partner link with the partner id', () => {
+        const view = render([true, false]);
+        view.openPartnerMoves();
+        view.click('Link moves');
+        view.rows()[0].click();
+        view.fixture.detectChanges();
+        expect(view.asked).toEqual([
+            { event: AppEvents.TOGGLE_MOVE_LINK, payload: { index: 0, memberId: PARTNER } },
         ]);
     });
 
@@ -177,8 +191,9 @@ describe('Party → a partner → Moves arranges the partner links', () => {
         view.key('Escape');
         view.click('Moves');
         view.click('Link moves');
-        expect(view.rowLabels()).toEqual(['Water Gun + Tackle']);
-        view.click('Water Gun + Tackle');
-        expect(view.asked).toEqual([{ event: AppEvents.TOGGLE_MOVE_LINK, payload: { index: 0 } }]);
+        expect(view.rowLabels()).toEqual(['Water Gun', 'Tackle']);
+        view.click('Water Gun');
+        view.click('Tackle');
+        expect(view.asked).toEqual([{ event: AppEvents.LINK_MOVES, payload: { first: 0, second: 1 } }]);
     });
 });

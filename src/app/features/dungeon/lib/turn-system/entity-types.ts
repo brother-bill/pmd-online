@@ -271,6 +271,14 @@ export interface EntityStats {
      * exactly those. Absent everywhere else, so nothing local changes.
      */
     iqSkills?: string[];
+    /**
+     * Skills the player switched off for this Pokémon (its roster entry's
+     * `iqSkillsOff`, owner 2026-12-10): still learned, but no effect while
+     * named here. Read only with `iq` + `iqGroup`; an explicit `iqSkills`
+     * list above already leaves them out (`combatSheetOf` builds it from
+     * the owner's active skills). Absent = every learned skill on.
+     */
+    iqSkillsOff?: string[];
     types: TypeName[];
     /** The species' first ability (the one a single-ability line names). */
     ability?: string;

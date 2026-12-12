@@ -13,6 +13,7 @@ import { DungeonScene } from './dungeon.scene';
 import { BossFloor, type BossFloorHost } from './boss-floor';
 
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
+import { floorLootKey } from '../../../shared/lib/items/floor-loot-pool';
 
 const painting = { width: 536, height: 480 };
 const dry = { version: 1, slug: 'mt-blaze', painting, water: [], biome: 'cave' };
@@ -220,22 +221,28 @@ describe('boss floor scene ownership', () => {
         vi.stubGlobal('fetch', vi.fn(() => new Promise(() => { /* controlled pending sidecar */ })));
         const h = harness();
         const initTurnSystem = vi.fn();
+        const processGenerationResult = vi.fn();
         vi.spyOn(SimpleDungeonRenderer.prototype, 'renderTiles').mockImplementation(() => { /* tile rendering is covered separately */ });
         Object.assign(h.scene.add, { container: () => ({}) });
         const context = Object.assign(h.scene, {
-            run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => false },
+            run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', themeTags: ['fire'], boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => true, dl: () => 12 },
             fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn() }, captureCarryOver: vi.fn(), cleanupTurnSystem: vi.fn(),
             testApi: { registerBossArenaAmbienceReader: vi.fn() },
             clearBazaarStalls: vi.fn(), children: { list: [] }, dungeonLoader: { atlasKey: () => 'tiles' },
             sheetLoader: h.sheets, assetService: { getAssetUrl: url },
-            dungeonState: { setMoneyLevel: vi.fn(), processGenerationResult: vi.fn() },
+            dungeonState: { setMoneyLevel: vi.fn(), processGenerationResult },
             dungeonTurnStore: { floorNumber: () => 1, advanceFloor: vi.fn(), resetForNewFloor: vi.fn() },
             resolveMpSpawn: (x: number, y: number) => ({ x, y }), spawnLeader: vi.fn(), followLeader: vi.fn(), initTurnSystem,
         });
         // The context plays the whole host, its own Phaser stage included.
         await new BossFloor(Object.assign(context, { stage: context }) as unknown as BossFloorHost).enterBossFloor();
         expect(initTurnSystem).toHaveBeenCalledOnce();
+        // The arena's loot key is the floor after the last regular one, in
+        // the run's theme and band (docs/audit/loot-pool-sources.md §8).
+        expect(processGenerationResult).toHaveBeenCalledWith(expect.anything(), floorLootKey({
+            themeTags: ['fire'], dungeonId: 'mt-blaze', dungeonLevel: 12, floor: 2,
+        }));
         const backdrop = (context as unknown as { bossBackdrop: BossArenaBackdrop }).bossBackdrop;
         expect(backdrop.ambienceDiagnostics()?.state).toBe('loading');
         backdrop.destroy(); h.backdrop.destroy();
@@ -270,7 +277,7 @@ describe('boss floor scene ownership', () => {
         Object.assign(h.scene.add, { container: () => ({}) });
         let reader: (() => BossArenaBackdropObservation | null) | undefined;
         const context = Object.assign(h.scene, {
-            run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => false },
+            run: { isPit: () => false, dungeon: () => ({ id: 'mt-blaze', themeTags: ['fire'], boss: { count: 1 } }), enterBossFloor: vi.fn(), isActive: () => true, dl: () => 12 },
             fadeToBlack: vi.fn(), beginFloorEntry: vi.fn(), musicService: { preload: vi.fn() },
             floorSync: { hostCarryEscorts: vi.fn(), stopFloor: vi.fn() }, captureCarryOver: vi.fn(),
             testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn((next?: () => BossArenaBackdropObservation | null) => { reader = next; }) },

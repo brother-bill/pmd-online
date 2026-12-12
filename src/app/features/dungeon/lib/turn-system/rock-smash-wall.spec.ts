@@ -20,6 +20,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity } from './entity-types';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Rock Smash in a dungeon: once its damage has resolved, the wall tile its
@@ -61,7 +62,7 @@ function fixture(opts: FixtureOptions) {
     const store = TestBed.inject(DungeonTurnStore);
     store.setTerrainData(tiles.map(column => column.map(tile => tile.terrain_flags.terrain_type)));
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     const body = (id: string, species: string, at: GridPosition, enemy: boolean) =>
         ({
