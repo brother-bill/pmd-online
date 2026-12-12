@@ -33,6 +33,7 @@ import { STATUS_META, wonderTileCureLists } from '../dungeon/lib/turn-system/sta
 import { isMoveImplemented } from '../dungeon/lib/turn-system/move-support';
 import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/recruitment';
 import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.generated';
+import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
@@ -65,7 +66,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
-import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
+import { regionalEvolutions, regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -605,13 +606,32 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
 
 // ─── Regional forms ───
 
-/** Every regional form, with how it evolves here (`evolutionShort` over the Spring's edges). */
+/**
+ * The dungeons each regional form spawns in, by dungeon id in quest order:
+ * the page's "Where it lives" column. Written here because the spawn tables
+ * load on demand (#4924) and this page's text is built when it is imported;
+ * `wiki.content.spec.ts` holds it to the live index (`liveSpawnIndex`'s
+ * `foundIn`) for every regional form, so a spawn row that names one fails
+ * there until it is added here. A form not listed lives in no dungeon.
+ */
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+
+const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
+
+/** The forms a regional Spring evolves a Pokémon into (`regionalEvolutions`). */
+const SPRING_FORMS = new Set(regionalEvolutions().map(evo => evo.to));
+
+/** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
     const family = evolutionLine(name);
+    const dungeons = REGIONAL_FORM_DUNGEONS[name] ?? [];
     return {
         name,
         form: regionalForm(name)!,
         types: gen.species.get(name)?.types ?? [],
+        dungeons: dungeons.map(dungeonName),
+        /** Nothing but the Minecraft server brings one: no dungeon, and no Spring evolves into it. */
+        travelOnly: dungeons.length === 0 && !SPRING_FORMS.has(name),
         evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
         evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
     };
@@ -620,19 +640,41 @@ const REGIONAL_FORMS = regionalFormNames().map(name => {
 export const REGIONAL_FORM_TABLE: WikiTable = {
     wholeWords: true,
     caption: 'Every regional form',
-    headings: ['Form', 'In the Pokédex', 'Type', 'Evolution here'],
+    headings: ['Form', 'In the Pokédex', 'Type', 'Where it lives', 'Evolution here'],
     rows: REGIONAL_FORMS.map(row => [
         row.form.label,
         `${row.name}, No. ${gen.species.get(row.name)?.num ?? ''}`,
         row.types.join('/'),
+        row.dungeons.length > 0 ? listAnd(row.dungeons) : 'Travels here from Minecraft',
         row.evolution.length > 0 ? row.evolution.join('. ') : 'Does not evolve',
     ]),
 };
 
+/** How many regional forms live in a dungeon. */
+export const REGIONAL_WILD_COUNT = REGIONAL_FORMS.filter(row => row.dungeons.length > 0).length;
+/** The regional forms only the Minecraft server brings, by name. */
+export const REGIONAL_TRAVEL_ONLY = REGIONAL_FORMS.filter(row => row.travelOnly).map(row => row.name);
+
+/** The town Spring's edges into a regional form, each from a form of the same region: `Vulpix-Alola into Ninetales-Alola`. */
+const TOWN_SPRING_REGIONAL = [...gen.species].flatMap(species => evolutionTargets(species.name)
+    .filter(target => regionalForm(target.toSpecies))
+    .map(target => `${species.name} into ${target.toSpecies}`));
+
+/** Where the regional forms live, in a sentence: how many have a dungeon, and that the rest travel from Minecraft. */
+export const REGIONAL_HOMES_LINE = [
+    REGIONAL_WILD_COUNT === 0 ? 'No dungeon has a regional form yet.'
+    : REGIONAL_WILD_COUNT === 1 ? 'One regional form lives in a dungeon, named in the table.'
+    : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
+    'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
+    REGIONAL_TRAVEL_ONLY.length > 0
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
+        : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
+].join(' ');
+
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
 export const REGIONAL_EVOLVING = REGIONAL_FORMS.flatMap(row =>
     row.evolvesHere.map(step => `${step.from} into ${step.to} ${step.condition}`));
-/** The forms whose own regional evolution no Spring offers (none since the regional Springs). */
+/** The forms whose own regional evolution no Spring offers (none since the regional Springs), by name. */
 export const REGIONAL_STUCK = REGIONAL_FORMS.filter(row => row.evolution.some(line => line.endsWith('not here yet')))
     .map(row => row.name);
 
@@ -2492,10 +2534,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'Regional forms', paragraphs: [
                 `The Pokédex lists ${REGIONAL_FORMS.length} regional forms, each under its own number next to the usual form. Search for one the way you would say it, “Galarian Linoone”, or as the Pokédex spells it, Linoone-Galar.`,
-                'No dungeon, boss, raid, fishing spot or partner choice has one. A regional form comes two ways: by evolving at the Luminous Spring in its own region, or from the Minecraft server, where one caught in its form keeps it, and its own types, when it travels here. Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.',
+                `${REGIONAL_HOMES_LINE} Travel needs you signed in with your Minecraft player linked in Settings, and Pokémon check in at Chansey’s Traveling Pokémon tab.`,
                 ...REGIONAL_SPRING_LINES,
-                'A regional form takes what its usual form takes: a Pikachu needs a Thunder Stone for Alolan Raichu as for Raichu, and at Saltlight you choose which. The Spring in town offers only the usual forms, and names the Spring to visit for a regional one your Pokémon is ready for.',
+                `A regional form takes what its usual form takes: a Pikachu needs a Thunder Stone for Alolan Raichu as for Raichu, and at Saltlight you choose which. ${TOWN_SPRING_REGIONAL.length > 0
+                    ? `The Spring in town offers a regional form only to a Pokémon already in a form of that region (${listAnd(TOWN_SPRING_REGIONAL)}), and names the Spring to visit for any other regional form your Pokémon is ready for.`
+                    : 'The Spring in town offers only the usual forms, and names the Spring to visit for a regional one your Pokémon is ready for.'}`,
                 `${REGIONAL_EVOLVING.length} regional forms evolve further at the Luminous Spring: ${listAnd(REGIONAL_EVOLVING)}.`,
+                ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet.`] : []),
             ], table: REGIONAL_FORM_TABLE,
             ...(REGIONAL_REGISTER_PENDING ? {
                 note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
@@ -3083,7 +3128,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...DAMAGE_ABILITY_UNREAD.length > 0
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
-                ...(REGIONAL_STUCK.length > 0 ? ['The Luminous Spring cannot evolve a Pokémon into a regional form. See Where Pokémon live.'] : []),
+                ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
                 ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
