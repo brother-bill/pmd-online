@@ -7,9 +7,9 @@
  * On an expedition deep enough for tier 1 (`BALANCE.tmSupply`), a share of
  * the floor's Kecleon stalls are TM stalls instead: the same carpet, pay,
  * put back or steal, kept by the purple brother, with discs whose tier the
- * dungeon's level has reached. A TM's tier is its counter price (`tmTier`),
- * so a status disc can turn up from DL 10, a workhorse attack from DL 20
- * and a finisher from DL 40.
+ * dungeon's level has reached. A TM's tier is stated per disc in `TM_LIST`
+ * (`tmTier`), so a status disc can turn up from DL 10, a workhorse attack
+ * from DL 20 and a finisher from DL 40.
  *
  * Like the other stalls, everything here is a pure function of the floor
  * seed and the dungeon level: the shop is authority bucket 1 (doc 10 §2.1),
@@ -18,22 +18,23 @@
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
 import { ITEM_REGISTRY } from '../item-registry';
-import type { ItemDef } from '../item-registry';
+import type { ItemDef, TmTier } from '../item-registry';
 import { hash32, shuffleInPlace, unitHash } from '../../lib/util/rng';
 import { dungeonBuyPrice, dungeonSellPrice } from './kecleon-shop.config';
 import type { DungeonShopEntry } from './kecleon-shop.config';
 
-/** A TM's tier: 1 status disc, 2 workhorse attack, 3 finisher. */
-export type TmTier = 1 | 2 | 3;
+export type { TmTier } from '../item-registry';
 
 /** Every TM tier, shallowest first. */
 export const TM_TIERS: readonly TmTier[] = [1, 2, 3];
 
-/** The tier a TM's counter price puts it in (`BALANCE.tmSupply.tierPrice`). */
-export function tmTier(item: Pick<ItemDef, 'buyPrice'>): TmTier {
-    const { tierPrice } = BALANCE.tmSupply;
-    if (item.buyPrice >= tierPrice[3]) return 3;
-    return item.buyPrice >= tierPrice[2] ? 2 : 1;
+/**
+ * A TM's tier, as `TM_LIST` states it (`ItemDef.tmTier`). Not its price:
+ * the counter's are Explorers of Sky's, which do not follow power. A row
+ * with no tier (never a TM) reads as tier 1.
+ */
+export function tmTier(item: Pick<ItemDef, 'tmTier'>): TmTier {
+    return item.tmTier ?? 1;
 }
 
 /** Every TM still sold (none `retired`), sorted by id: the order a stall's shuffle starts from. */
