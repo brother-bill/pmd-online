@@ -288,17 +288,17 @@ export type CandidateKind = 'inert' | 'calc-only' | 'calc-collision';
  *
  * The owner's call (2026-12-06, Discord pass dec7): audit first, then
  * implement the missing abilities, most common first. The audit and its first
- * pass were fleet ticket #5791 (55915eaa6, #2474), and no ticket for the
- * implementation is named anywhere in this repository yet, so every kind
- * cites #5791 until one is filed (#6319 part 1).
+ * pass were fleet ticket #5791 (55915eaa6, #2474). The implementation is
+ * #6486, one ticket for all three kinds, worked through in the report's
+ * order (owner, 2026-12-12).
  */
 export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
     /** Build each ability that does nothing, in the report's order (most common first). */
-    inert: { ticket: '#5791' },
+    inert: { ticket: '#6486' },
     /** Give each damage-half-only ability its own row, and build the half the calc cannot do. */
-    'calc-only': { ticket: '#5791' },
+    'calc-only': { ticket: '#6486' },
     /** Apply the second damage ability of a body whose calc Pokémon holds one. */
-    'calc-collision': { ticket: '#5791' },
+    'calc-collision': { ticket: '#6486' },
 };
 
 const TRACKING_FILE = 'scripts/audit-ability-coverage.ts';
