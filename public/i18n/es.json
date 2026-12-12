@@ -18467,6 +18467,7 @@
                 "more": "Más",
                 "more_aria": "Más movimientos: abrir la rueda de movimientos",
                 "no_pp": "Sin PP",
+                "restore_aria": "pulsa para restaurar",
                 "power": "{{category}} · {{power}}",
                 "pp": "PP",
                 "pp_aria": "{{current}} de {{max}} PP",

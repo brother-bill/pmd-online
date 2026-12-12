@@ -574,6 +574,7 @@
         "dungeon.hud.moves.range.front-endlessly": ["6b963c0a0d7eaa36","6b963c0a0d7eaa36"],
         "dungeon.hud.moves.range.room": ["911ea89c43d9dbb8","911ea89c43d9dbb8"],
         "dungeon.hud.moves.range.self": ["85bc0f95858d7572","85bc0f95858d7572"],
+        "dungeon.hud.moves.restore_aria": ["c70eeda5f85dfc29","c70eeda5f85dfc29"],
         "dungeon.hud.moves.sealed": ["bbb86506271c0685","bbb86506271c0685"],
         "dungeon.hud.party.online": ["0d21bd52022ca7f7","0d21bd52022ca7f7"],
         "dungeon.hud.party.open_menu": ["41c3821f0436ae03","41c3821f0436ae03"],

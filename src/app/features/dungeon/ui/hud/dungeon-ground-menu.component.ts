@@ -1763,22 +1763,23 @@ export class DungeonGroundMenuComponent {
      * focus (WCAG 2.4.3). Like the menu it opens only on the player's turn,
      * and never over a dialog or the move wheel. A bag with no PP item for
      * the move opens nothing: it says so through the HUD announcer and the
-     * log (`openRestorePp`), and no turn is spent.
+     * log (`openRestorePp`), and no turn is spent. True when the page opened.
      */
-    offerMoveRestore(moveName: string, { returnFocus }: { returnFocus?: () => void } = {}): void {
-        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return;
-        if (!this.moveSlots().some(slot => slot.name === moveName)) return;
-        if (this.menuState() === 'closed' && !this.store.isPlayerTurn()) return;
-        if (!this.canOfferRestore(moveName)) return;
+    offerMoveRestore(moveName: string, { returnFocus }: { returnFocus?: () => void } = {}): boolean {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return false;
+        if (!this.moveSlots().some(slot => slot.name === moveName)) return false;
+        if (this.menuState() === 'closed' && !this.store.isPlayerTurn()) return false;
+        if (!this.canOfferRestore(moveName)) return false;
         if (this.menuState() === 'closed') {
             this.toggleMenu();
-            if (this.menuState() === 'closed') return;
+            if (this.menuState() === 'closed') return false;
         }
         this.returnStack.length = 0;
         this.choosingSlot.set(null);
         this.holdPadConfirmThisPress();
         this.openRestorePp(moveName, 'first');
         this.quickReturn = returnFocus ?? null;
+        return true;
     }
 
     /**
