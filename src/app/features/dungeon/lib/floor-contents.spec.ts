@@ -142,6 +142,26 @@ describe('contentsShinyRoll', () => {
         expect(rolls(77, 0.5, 64)).not.toEqual(rolls(78, 0.5, 64));
     });
 
+    it('rolls a legendary at its own odds off the same stream (owner 2026-12-12)', () => {
+        const roll = contentsShinyRoll(9, 0, 1);
+        expect([roll(false), roll(true), roll(), roll(true)]).toEqual([false, true, false, true]);
+        // Defaults: the wild odds, and BALANCE.legendaryShinyChance for a legendary
+        const same = (legendary: boolean) => {
+            const a = contentsShinyRoll(0x5eed);
+            const b = contentsShinyRoll(0x5eed, BALANCE.shinySpawnChance, BALANCE.legendaryShinyChance);
+            return Array.from({ length: 4096 }, () => a(legendary) === b(legendary)).every(Boolean);
+        };
+        expect(same(false)).toBe(true);
+        expect(same(true)).toBe(true);
+        const hits = (() => {
+            const legendary = contentsShinyRoll(0x5eed);
+            return Array.from({ length: 256_000 }, () => legendary(true)).filter(Boolean).length;
+        })();
+        // 500 expected at 1/512; a fair stream lands well inside ±20%.
+        expect(hits).toBeGreaterThan(400);
+        expect(hits).toBeLessThan(600);
+    });
+
     it('keeps shinies rare: the wild odds, never more', () => {
         const hits = rolls(0x5eed, BALANCE.shinySpawnChance, 256_000).filter(Boolean).length;
         // 1000 expected at 1/256; a fair stream lands well inside ±20%.

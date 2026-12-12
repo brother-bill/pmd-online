@@ -2690,6 +2690,13 @@ export const BALANCE = {
     shinySpawnChance: 1 / 256,
     shinyBossChance: 1 / 64,
     /**
+     * A legendary or mythical's shiny odds in a regular dungeon, wild or as a
+     * story boss (owner 2026-12-12, replacing the 2026-12-10 "never"): rarer
+     * than any other wild shiny, so the Pit trials and the weekly raid, whose
+     * bosses are always shiny, stay the way to count on one.
+     */
+    legendaryShinyChance: 1 / 512,
+    /**
      * The first sight of a wild shiny on a floor (owner 2026-12-06: keep the
      * rate, make them easy to spot): the sparkle off its sprite
      * (`shiny-sparkle.ts`). Each wave is a ring of `stars` gold ✦ of

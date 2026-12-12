@@ -70,11 +70,16 @@ export function freshContentsSalt(random: () => number = Math.random): number {
 
 /**
  * The shiny roll for a salted floor's wild Pokémon: one draw of its own
- * stream per spawn, at `BALANCE.shinySpawnChance`. Built once per floor
- * build and called in spawn order, which every member of a party walks
- * identically, so every client rolls the same coats.
+ * stream per spawn, at `BALANCE.shinySpawnChance`, or at
+ * `BALANCE.legendaryShinyChance` for a legendary (the spawner says which).
+ * Built once per floor build and called in spawn order, which every member
+ * of a party walks identically, so every client rolls the same coats.
  */
-export function contentsShinyRoll(contentsSeed: number, odds: number = BALANCE.shinySpawnChance): () => boolean {
+export function contentsShinyRoll(
+    contentsSeed: number,
+    odds: number = BALANCE.shinySpawnChance,
+    legendaryOdds: number = BALANCE.legendaryShinyChance,
+): (legendary?: boolean) => boolean {
     const rng = mulberry32(mixSeed(contentsSeed, SHINY_STREAM_SALT));
-    return () => rng() < odds;
+    return (legendary = false) => rng() < (legendary ? legendaryOdds : odds);
 }
