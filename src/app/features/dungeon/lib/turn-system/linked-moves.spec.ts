@@ -417,7 +417,7 @@ describe('the HUD is told', () => {
 
     it('re-normalises through toggleMoveLink rather than trusting the ask', () => {
         const h = harness(['Ember', 'Thunder Shock', 'Growl'], [true, true]);
-        // Slot 2 is already the tail of a three-chain; there is no slot 3.
+        // Slot 2 is the last move: there is no gap after it to link.
         expect(h.engine.toggleMoveLink(2)).toEqual([true, true]);
         expect(h.engine.toggleMoveLink(0)).toEqual([false, true]);
         // Neither of those is a LINK, so neither reached the bag — one was
@@ -471,9 +471,9 @@ describe('linking in a dungeon spends a Link Box', () => {
         expect(h.store.removeFromInventory).not.toHaveBeenCalled();
     });
 
-    it('spends nothing on a link the cap refuses', () => {
-        // Already a three-chain: gap 2 would make four, so `toggleMoveLink`
-        // hands back the same flags and the box must stay in the bag.
+    it('spends nothing on a link it refuses', () => {
+        // Slot 2 is the last of three moves: there is no gap 2, so
+        // `toggleMoveLink` hands back the same flags and the box stays.
         const h = harness(['Ember', 'Thunder Shock', 'Growl'], [true, true], 1);
         expect(h.engine.toggleMoveLink(2)).toEqual([true, true]);
         expect(h.store.removeFromInventory).not.toHaveBeenCalled();
@@ -549,5 +549,94 @@ describe('moveMoveSlot reorders the leader\'s moves', () => {
         expect(h.engine.moveMoveSlot(1, 1)).toBeNull();
         expect(h.adapter.moves).toEqual(['Ember', 'Thunder Shock']);
         expect(h.store.syncEntities).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Linking ANY two moves (Discord feedback 2026-12-04, owner 2026-12-10): the
+ * second move comes to sit under the first, its PP with it, and the join
+ * costs one Link Box like any link. A full moveset links end to end.
+ */
+describe('linkMoves joins two moves that are not neighbors', () => {
+    const FOUR = ['Ember', 'Thunder Shock', 'Growl', 'Tackle'];
+
+    it('links slot 1 with slot 4, moving slot 4 up and spending one box', async () => {
+        const h = harness([...FOUR], [false, false, false], 1);
+        await h.cast({ type: 'attack', moveName: 'Tackle' });
+        const tackle = h.ppOf('Tackle');
+        h.adapter.cast.length = 0;
+
+        expect(h.engine.linkMoves(0, 3)).toEqual({ firstAt: 0, secondAt: 1 });
+        expect(h.adapter.moves).toEqual(['Ember', 'Tackle', 'Thunder Shock', 'Growl']);
+        expect(h.engine.getMoveLinks()).toEqual([true, false, false]);
+        expect(h.ppOf('Tackle')).toBe(tackle);
+        expect(h.store.linkBoxesLeft()).toBe(0);
+        expect(h.store.syncEntities).toHaveBeenCalledTimes(1);
+        // It says where Tackle went, and what the box did.
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1])).join(' ');
+        expect(said).toContain('Tackle moved to slot 2');
+        expect(said).toContain('Link Box');
+
+        await h.cast({ type: 'attack', moveName: 'Ember' });
+        expect(h.adapter.cast).toEqual(['Ember', 'Tackle']);
+    });
+
+    it('fires a FOUR-move chain on one turn, built for three boxes', async () => {
+        expect(BALANCE.maxLinkedMoves).toBe(4);
+        const h = harness([...FOUR], [false, false, false], 5);
+        expect(h.engine.linkMoves(3, 0)).not.toBeNull();
+        expect(h.adapter.moves).toEqual(['Thunder Shock', 'Growl', 'Tackle', 'Ember']);
+        expect(h.engine.linkMoves(1, 2)).not.toBeNull();
+        expect(h.engine.linkMoves(0, 1)).not.toBeNull();
+        expect(h.adapter.moves).toEqual(['Thunder Shock', 'Growl', 'Tackle', 'Ember']);
+        expect(h.engine.getMoveLinks()).toEqual([true, true, true]);
+        // Cost = chain length - 1.
+        expect(h.store.linkBoxesLeft()).toBe(5 - (FOUR.length - 1));
+
+        const before = h.adapter.moves.map(move => h.ppOf(move));
+        await h.cast({ type: 'attack', moveName: 'Thunder Shock' });
+        expect(h.adapter.cast).toEqual(['Thunder Shock', 'Growl', 'Tackle', 'Ember']);
+        expect(h.adapter.moves.map(move => h.ppOf(move))).toEqual(before.map(pp => pp - 1));
+    });
+
+    it('refuses with no box and changes nothing, not even the order', () => {
+        const h = harness([...FOUR], [false, false, false], 0);
+        expect(h.engine.linkMoves(0, 3)).toBeNull();
+        expect(h.adapter.moves).toEqual(FOUR);
+        expect(h.engine.getMoveLinks()).toEqual([false, false, false]);
+        expect(h.store.syncEntities).not.toHaveBeenCalled();
+        const said = h.store.addMessage.mock.calls.map(call => logText(call[0], call[1])).join(' ');
+        expect(said).toContain('need a Link Box');
+    });
+
+    it('spends nothing on a pair it refuses: one move twice, or one chain', () => {
+        const h = harness([...FOUR], [true, false, false], 2);
+        expect(h.engine.linkMoves(2, 2)).toBeNull();
+        expect(h.engine.linkMoves(1, 0)).toBeNull();
+        expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+        expect(h.adapter.moves).toEqual(FOUR);
+    });
+
+    it('links neighbors in place, and says nothing about moving', () => {
+        const h = harness([...FOUR], [false, false, false], 1);
+        expect(h.engine.linkMoves(1, 2)).toEqual({ firstAt: 1, secondAt: 2 });
+        expect(h.adapter.moves).toEqual(FOUR);
+        expect(h.engine.getMoveLinks()).toEqual([false, true, false]);
+        const keys = h.store.addMessage.mock.calls.map(call => call[0]);
+        expect(keys).not.toContain('dungeon.log.move.link-moved');
+    });
+
+    it('links freely when the owner turns the box off', () => {
+        const flags = BALANCE as unknown as { linkBoxRequiredInDungeon: boolean };
+        const original = flags.linkBoxRequiredInDungeon;
+        flags.linkBoxRequiredInDungeon = false;
+        try {
+            const h = harness([...FOUR], [false, false, false], 0);
+            expect(h.engine.linkMoves(0, 3)).not.toBeNull();
+            expect(h.store.removeFromInventory).not.toHaveBeenCalled();
+            expect(h.engine.getMoveLinks()).toEqual([true, false, false]);
+        } finally {
+            flags.linkBoxRequiredInDungeon = original;
+        }
     });
 });

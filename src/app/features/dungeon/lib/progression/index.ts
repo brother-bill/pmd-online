@@ -32,6 +32,8 @@ export {
     chainFrom,
     linkAccuracyScale,
     linkBoxRequiredAt,
+    joinMoves,
+    joinRefusal,
     linksAfterAppend,
     moveSlot,
     normalizeMoveLinks,
@@ -39,7 +41,7 @@ export {
     storedMovesetAfterStep,
     toggleMoveLink,
 } from './move-links';
-export type { LinkSite, MovedSlots, MoveLinks, MoveStep, StoredMoveset } from './move-links';
+export type { JoinedSlots, JoinRefusal, LinkSite, MovedSlots, MoveLinks, MoveStep, StoredMoveset } from './move-links';
 export { pitCopyOf, runCopyMoveLinks } from './run-copy';
 export { recruitBase, recruitLevelBand, wildRecruitChance, bossRecruitChance, bossRecruitRoll } from './recruitment';
 export { PMD_RECRUIT_DATA } from './pmd-recruit-data.generated';

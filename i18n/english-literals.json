@@ -51,8 +51,8 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 14,
-            "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
+            "count": 19,
+            "reason": "internal 19: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
             "count": 2,
@@ -67,12 +67,12 @@
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
         },
         "src/app/core/services/database/save-database-closed.ts": {
-            "count": 5,
-            "reason": "internal 5: degradation report message (CrashReportService), never rendered"
+            "count": 6,
+            "reason": "internal 6: degradation report message (CrashReportService), never rendered"
         },
         "src/app/core/services/database/save-database-deleted.ts": {
-            "count": 3,
-            "reason": "internal 3: browser error text matched to detect a deleted database"
+            "count": 4,
+            "reason": "internal 4: browser and Dexie error text matched to detect a deleted database or a bare transaction abort"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 2,
@@ -587,7 +587,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1376,
+            "count": 1379,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -609,6 +609,18 @@
         "src/app/shared/config/dungeon-registry.ts": {
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
+        },
+        "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
+            "count": 1219,
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
+            "count": 42,
+            "reason": "internal 42: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
+            "count": 14,
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
         },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,

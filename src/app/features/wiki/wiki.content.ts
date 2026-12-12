@@ -69,7 +69,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
-import { regionalEvolutions, regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
+import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -655,9 +655,6 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
 
-/** The forms a regional Spring evolves a Pokémon into (`regionalEvolutions`). */
-const SPRING_FORMS = new Set(regionalEvolutions().map(evo => evo.to));
-
 /** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
     const family = evolutionLine(name);
@@ -667,8 +664,12 @@ const REGIONAL_FORMS = regionalFormNames().map(name => {
         form: regionalForm(name)!,
         types: gen.species.get(name)?.types ?? [],
         dungeons: dungeons.map(dungeonName),
-        /** Nothing but the Minecraft server brings one: no dungeon, and no Spring evolves into it. */
-        travelOnly: dungeons.length === 0 && !SPRING_FORMS.has(name),
+        /**
+         * Nothing but the Minecraft server brings one: no dungeon, and no Spring
+         * evolves into it (its region's Spring from a usual form, or any Spring
+         * from a form of its region, as Vulpix-Alola into Ninetales-Alola).
+         */
+        travelOnly: dungeons.length === 0 && !(family?.steps.some(step => step.to === name) ?? false),
         evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
         evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
     };
@@ -704,8 +705,8 @@ export const REGIONAL_HOMES_LINE = [
     : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
     'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
     REGIONAL_TRAVEL_ONLY.length > 0
-        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
-        : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at a Luminous Spring.`
+        : 'Every one of them can also be met in a dungeon or evolved into at a Luminous Spring.',
 ].join(' ');
 
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
@@ -2505,13 +2506,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
-                `You can link up to ${BALANCE.maxLinkedMoves} neighboring moves so they fire in one turn. Each link in a dungeon costs a Link Box, so a three-move chain is two.`,
+                `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
-                'A regional form, like Alolan Raichu, is evolved into only at the Luminous Spring in its own region: Saltlight, Skyreach Steps or Harrowfield.',
+                'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
                 'Evolving keeps your moves, experience and party slot.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
@@ -2553,6 +2554,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] },
             { title: 'IQ skills', paragraphs: [
                 iqGapSentence(),
+                'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
         ],
     },
@@ -2595,7 +2597,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet.`] : []),
             ], table: REGIONAL_FORM_TABLE,
             ...(REGIONAL_REGISTER_PENDING ? {
-                note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
+                note: 'A Pokémon registered with the Guild Register cannot evolve from a usual form into a regional one, because the register does not record those evolutions. It can still take the usual form, and a regional form it already is still evolves along its own line.',
             } : {}) },
         ],
     },
@@ -2646,6 +2648,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/rank/rank-engine.ts',
             'src/app/features/story/config/story-quests.ts',
             'src/app/features/dungeon/services/rescue.service.ts',
+            'src/app/features/dungeon/lib/request-leave-offer.ts',
             'src/app/features/dungeon/lib/rescue-reward/rescue-reward.ts',
             'src/app/features/dungeon/services/rescue-code.service.ts',
             'src/app/features/dungeon/lib/rescue-code/rescue-code.ts',
@@ -2663,6 +2666,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Jobs: rescue, defeat an outlaw, find an item, deliver an item, or escort someone.',
                 'An escort joins your team on the first floor and walks in beside your leader on every floor, in a party too. Keep it on its feet until the floor it asks for.',
                 `You may hold ${BOARD.maxAcceptedMissions} jobs at once, and finish several in one run.`,
+                'When a job is done in the dungeon, you are asked whether to leave. A finished job’s reward is yours either way; a found item still has to get out of the dungeon with you. Leaving brings your bag home, as an Escape Orb does.',
+                'In a party, every player is asked and answers alone: whoever leaves goes home with their run complete, and whoever stays keeps exploring. There is no vote.',
                 `There are ${STORY_QUESTS.length} side quests, and they pay more.`,
             ] },
             { title: 'Rescues', paragraphs: [
@@ -3187,7 +3192,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
-                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
+                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve from a usual form into a regional one. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',

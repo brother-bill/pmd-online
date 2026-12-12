@@ -1,0 +1,223 @@
+/**
+ * What an Explorers of Sky exclusive item does from the bag (doc 88 §3), as
+ * data, and what our dungeon engine has for each kind today (doc 88 §4).
+ *
+ * Every kind here is one EoS mechanic, read off the 906 item rows
+ * `scripts/generate-exclusive-items.ts` parses (`eos-exclusive-items.generated.ts`).
+ * The names are ours. The numbers are the source's. A source row whose
+ * sentence matches no kind is `unclassified`, and the fidelity spec fails
+ * until it is classified or an owner answer says what it does.
+ *
+ * `EXCLUSIVE_EFFECT_ENGINE` is the plan's map onto the engine, one row per
+ * kind:
+ *   - `exists`: the engine already has this exact mechanic (usually an
+ *     ability effect kind in `pmd-ability-effects.ts`, or a held-item
+ *     bonus), so the item only has to grant it from the bag;
+ *   - `adapt`: a near mechanic exists and needs a parameter, a gate (a
+ *     weather, a chance) or a second source;
+ *   - `new`: nothing in the engine does this yet.
+ * Whether a kind is BUILT is not this table's to say. The fidelity spec
+ * reads that off the registry (`exclusive-items-fidelity.spec.ts`).
+ */
+
+/** EoS's weathers. `clear` is our `weather: null`; the rest are `WeatherType`. */
+export type ExclusiveWeather = 'clear' | 'sunny' | 'rain' | 'sandstorm' | 'hail' | 'cloudy' | 'fog' | 'snow';
+
+/** The 17 types Explorers of Sky has (no Fairy). */
+export type EosType =
+    | 'Normal' | 'Fire' | 'Water' | 'Grass' | 'Electric' | 'Ice' | 'Fighting' | 'Poison' | 'Ground'
+    | 'Flying' | 'Psychic' | 'Bug' | 'Rock' | 'Ghost' | 'Dragon' | 'Dark' | 'Steel';
+
+/**
+ * A type an exclusive item can belong to: EoS's 17 and Fairy. Fairy is the
+ * one type this game has and EoS lacks, and the owner's rule is to follow
+ * mainline Pokémon there (2026-12-12, doc 88 §2.5), so it has a family of
+ * its own (`exclusive-item-additions.ts`).
+ */
+export type ExclusiveType = EosType | 'Fairy';
+
+/** A stat an exclusive item raises by a flat amount. */
+export type ExclusiveStat = 'atk' | 'spAtk' | 'def' | 'spDef';
+
+/** A status EoS's counter effects put on an attacker, by EoS's name for it. */
+export type ExclusiveCounterStatus =
+    | 'confusion' | 'cringe' | 'paralysis' | 'burn' | 'freeze' | 'sleep' | 'poison' | 'blinker'
+    | 'shadowHold' | 'sealed' | 'perishSong' | 'infatuation' | 'constriction' | 'nightmare';
+
+/** A status a bag item makes its Pokémon immune to. `all` is every negative status. */
+export type ExclusiveImmunity =
+    | 'all' | 'sleep' | 'paralysis' | 'confusion' | 'freeze' | 'infatuation' | 'disable' | 'sealed';
+
+export type ExclusiveEffect =
+    /** Flat combat stat bonus (Silk, Dust, most 1★ species items). */
+    | { kind: 'statBoost'; atk?: number; spAtk?: number; def?: number; spDef?: number }
+    /** Max HP bonus. */
+    | { kind: 'maxHpBoost'; amount: number }
+    /** +1 movement speed level in a weather (type Gems, some species items). */
+    | { kind: 'weatherSpeed'; weather: ExclusiveWeather }
+    /** Evasion stages in a weather. */
+    | { kind: 'weatherEvasion'; weather: ExclusiveWeather; stages: number }
+    /** No negative status lands in a weather (type Gems). */
+    | { kind: 'weatherStatusGuard'; weather: ExclusiveWeather }
+    /** Attacks twice a turn in a weather. */
+    | { kind: 'weatherDoubleStrike'; weather: ExclusiveWeather }
+    /** Moves of `type` do no damage (type Globes). */
+    | { kind: 'typeGuard'; type: EosType }
+    /** Damage from moves of `type` heals instead. */
+    | { kind: 'typeAbsorb'; type: EosType }
+    /** The holder's moves of `moveTypes` do more damage to `targetType`. */
+    | { kind: 'typeMatchupUp'; moveTypes: readonly EosType[]; targetType: EosType }
+    /** Moves pass through Reflect and Light Screen. */
+    | { kind: 'pierceScreens' }
+    /** Adds PP to every move. */
+    | { kind: 'ppBoost'; amount: number }
+    /** Never takes a critical hit. */
+    | { kind: 'critImmunity' }
+    /** An attacker sometimes gets one of these statuses; `gender` narrows who. */
+    | { kind: 'counterStatus'; statuses: readonly ExclusiveCounterStatus[]; gender?: 'opposite' | 'male' }
+    /** Immune to these statuses. */
+    | { kind: 'statusImmunity'; statuses: readonly ExclusiveImmunity[] }
+    /** Immune to negative status in a weather (Weather Cape: Clear). */
+    | { kind: 'weatherStatusImmunity'; weather: ExclusiveWeather }
+    /** Stats cannot be lowered. */
+    | { kind: 'statDropImmunity' }
+    /** Natural HP recovery runs `scalar` times as fast (`walking`: while walking). */
+    | { kind: 'regenScale'; scalar: number; walking?: true }
+    /** PP comes back after taking damage, sometimes (`oneMove`: to one move). */
+    | { kind: 'ppOnDamage'; oneMove?: true }
+    /** Earns `amount` Exp. Points after taking damage. */
+    | { kind: 'xpOnDamage'; amount: number }
+    /** Earns `scalar` times the Exp. Points; null when the source gives no number. */
+    | { kind: 'xpScale'; scalar: number | null }
+    /** Explosion damage: `one` takes 1, `half` halves it (`selfDestruct`: own Selfdestruct too). */
+    | { kind: 'explosionGuard'; mode: 'one' | 'half'; selfDestruct?: true }
+    /** No damage from the weather. */
+    | { kind: 'weatherDamageImmunity' }
+    /** Reflects `fraction` of physical damage taken onto the attacker. */
+    | { kind: 'physicalCounter'; fraction: number }
+    /** Moves sometimes use no PP. */
+    | { kind: 'ppSaver' }
+    /** Foes drop Treasure Boxes more often. */
+    | { kind: 'boxDropUp' }
+    /** Foes drop Poké more often. */
+    | { kind: 'pokeDropUp' }
+    /** Thrown items bounce off. */
+    | { kind: 'thrownBounce' }
+    /** Protected from thrown items. */
+    | { kind: 'thrownGuard' }
+    /** HP-draining moves restore all the damage dealt, not half. */
+    | { kind: 'drainFull' }
+    /** Hidden Stairs spawn more often. */
+    | { kind: 'hiddenStairsUp' }
+    /** Kecleon Shops spawn more often. */
+    | { kind: 'kecleonShopUp' }
+    /** Damage taken from `category` moves is multiplied by `scalar`. */
+    | { kind: 'damageTakenScale'; category: 'physical' | 'special'; scalar: number }
+    /** A fatal hit sometimes leaves 1 HP. */
+    | { kind: 'endureChance' }
+    /** Sometimes warps away when HP is low. */
+    | { kind: 'lowHpWarp' }
+    /** The Long Toss status: thrown items fly over obstacles. */
+    | { kind: 'longToss' }
+    /** Enemies attacking spend more PP. */
+    | { kind: 'extraPpCost' }
+    /** HP fully restored on each new floor. */
+    | { kind: 'floorFullHeal' }
+    /** `amount` PP restored to each move on each new floor. */
+    | { kind: 'floorPpRestore'; amount: number }
+    /** `amount` HP a turn while standing on water. */
+    | { kind: 'waterRegen'; amount: number }
+    /** Status conditions clear while standing on water. */
+    | { kind: 'waterCure' }
+    /** An attacker's movement speed sometimes drops a level when its hit lands. */
+    | { kind: 'attackerSlow' }
+    /** Its moves and thrown items pass through teammates. */
+    | { kind: 'allyPassThrough' }
+    /** Pickup activates more often. */
+    | { kind: 'pickupUp' }
+    /** Eating a Berry or an Apple also restores some HP. */
+    | { kind: 'berryHeal' }
+    /** A status it receives is reflected onto the attacker. */
+    | { kind: 'statusReflect' }
+    /** Sometimes turns Invisible when attacked. */
+    | { kind: 'invisibleWhenHit' }
+    /** Sometimes +1 movement speed when attacked. */
+    | { kind: 'speedUpWhenHit' }
+    /** Damage dealt multiplied by `scalar`. */
+    | { kind: 'damageDealtScale'; scalar: number }
+    /** Its stat-raising moves reach the rest of the party. */
+    | { kind: 'statMovesShareParty' }
+    /** Its type changes to one that resists the move it is hit by. */
+    | { kind: 'typeShiftResist' }
+    /** Enemy moves are sometimes reflected back. */
+    | { kind: 'moveReflect' }
+    /** Takes a teammate's Poison or Badly Poisoned and heals `heal` HP. */
+    | { kind: 'absorbTeamPoison'; heal: number }
+    /** The source sentence matched no kind above (the fidelity spec fails on one). */
+    | { kind: 'unclassified'; text: string };
+
+export type ExclusiveEffectKind = ExclusiveEffect['kind'];
+
+export type EngineSupport = 'exists' | 'adapt' | 'new';
+
+export interface EngineMapping {
+    support: EngineSupport;
+    /** Where the mechanic lives today, or what has to be built. */
+    path: string;
+}
+
+/** The plan's engine map (doc 88 §4). A new kind does not compile until it has a row. */
+export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKind, 'unclassified'>, EngineMapping>> = {
+    statBoost: { support: 'exists', path: '`addCombatBonus` (held bands, vitamins)' },
+    maxHpBoost: { support: 'exists', path: '`applyPermanentBoosts` maxHp path' },
+    weatherSpeed: { support: 'adapt', path: 'travel level (`CombatResolver.stepTravelSpeed`), gated on the floor weather' },
+    weatherEvasion: { support: 'exists', path: 'ability kind `weatherEvasion` (Sand Veil); `clear` needs the null-weather case' },
+    weatherStatusGuard: { support: 'adapt', path: 'ability kind `statusImmunity`, gated on the floor weather' },
+    weatherDoubleStrike: { support: 'exists', path: 'ability kind `weatherDoubleStrike` (Swift Swim); `clear` needs the null-weather case' },
+    typeGuard: { support: 'adapt', path: 'ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`)' },
+    typeAbsorb: { support: 'exists', path: 'ability kind `typeAbsorb` (Volt Absorb)' },
+    typeMatchupUp: { support: 'adapt', path: '`pmd-damage.ts` type chart re-read (Scrappy); confirm EoS\'s number in EX-1' },
+    pierceScreens: { support: 'new', path: 'damage path: skip `reflect` / `lightScreen` on the target (Infiltrator is not built)' },
+    ppBoost: { support: 'new', path: 'move PP maximum at floor entry' },
+    critImmunity: { support: 'exists', path: 'ability kind `critImmunity` (Battle Armor)' },
+    counterStatus: { support: 'adapt', path: 'ability kinds `contactStatus` / `contactStatusAny` / `immobiliseAttacker`; Seal, Constriction and a male-only Cute Charm are new statuses or gates' },
+    statusImmunity: { support: 'exists', path: 'ability kind `statusImmunity`, held `immuneStatuses`; `disable` and Seal need their statuses listed' },
+    weatherStatusImmunity: { support: 'adapt', path: 'ability kind `statusImmunity`, gated on Clear' },
+    statDropImmunity: { support: 'exists', path: 'ability kind `statDropImmunity` (Clear Body)' },
+    regenScale: { support: 'adapt', path: 'natural regen interval (ability kind `weatherRegen` scales it in a weather)' },
+    ppOnDamage: { support: 'new', path: 'a PP restore on the damage-taken path' },
+    xpOnDamage: { support: 'adapt', path: 'held `xpFromDamage` (Joy Ribbon) is per HP lost; EoS pays a flat amount per hit' },
+    xpScale: { support: 'new', path: 'Exp. award multiplier' },
+    explosionGuard: { support: 'new', path: 'explosion resolution (ability kind `suppressExplosions` stops them outright)' },
+    weatherDamageImmunity: { support: 'new', path: 'weather chip damage (Overcoat is not built)' },
+    physicalCounter: { support: 'adapt', path: 'the `counter` status (Counter) as a permanent share' },
+    ppSaver: { support: 'exists', path: 'IQ skill PP Saver' },
+    boxDropUp: { support: 'adapt', path: '`TurnEngine.rollCollectorDrop` (Collector)' },
+    pokeDropUp: { support: 'new', path: 'foes drop no Poké today; a drop roll is new' },
+    thrownBounce: { support: 'adapt', path: '`throwCatcher` (Item Catcher) path in `item-use-handler.ts`' },
+    thrownGuard: { support: 'adapt', path: '`throwCatcher` path in `item-use-handler.ts`' },
+    drainFull: { support: 'new', path: 'HP-drain heal share in the move resolver' },
+    hiddenStairsUp: { support: 'adapt', path: 'hidden staircase chance (doc 30 §1.3)' },
+    kecleonShopUp: { support: 'adapt', path: '`kecleon_shop_chance` in `dungeon-generator.ts`' },
+    damageTakenScale: { support: 'adapt', path: 'the `reflect` / `lightScreen` halving, as a permanent source' },
+    endureChance: { support: 'adapt', path: 'ability kind `surviveOHKO` (Sturdy) with a chance and no full-HP rule' },
+    lowHpWarp: { support: 'adapt', path: 'the warp effect, triggered on low HP' },
+    longToss: { support: 'new', path: 'a Long Toss status (no status for it yet)' },
+    extraPpCost: { support: 'exists', path: 'ability kind `extraPpCost` (Pressure)' },
+    floorFullHeal: { support: 'new', path: 'floor-entry heal' },
+    floorPpRestore: { support: 'new', path: 'floor-entry PP restore' },
+    waterRegen: { support: 'new', path: 'per-turn heal on a water tile' },
+    waterCure: { support: 'new', path: 'status cure on a water tile' },
+    attackerSlow: { support: 'adapt', path: 'travel level step on the attacker' },
+    allyPassThrough: { support: 'new', path: 'friendly-fire filter on moves and throws' },
+    pickupUp: { support: 'adapt', path: 'ability kind `floorEntryPickup` (Pickup) chance' },
+    berryHeal: { support: 'new', path: 'eat handler: an HP top-up on Berries and Apples' },
+    statusReflect: { support: 'adapt', path: 'ability kind `synchronize`, onto the attacker' },
+    invisibleWhenHit: { support: 'adapt', path: 'the `invisible` status, on a chance when hit' },
+    speedUpWhenHit: { support: 'adapt', path: 'travel level step, on a chance when hit' },
+    damageDealtScale: { support: 'adapt', path: 'a damage multiplier in `calculatePMDDamage`' },
+    statMovesShareParty: { support: 'new', path: 'stat-move targeting' },
+    typeShiftResist: { support: 'new', path: 'the damage path types from the species (why Color Change is declined), so this needs that wall moved' },
+    moveReflect: { support: 'adapt', path: 'Magic Coat\'s reflect, on a chance' },
+    absorbTeamPoison: { support: 'new', path: 'team status transfer' },
+};

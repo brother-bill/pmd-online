@@ -10,6 +10,7 @@ import { UiSettingsService } from '../../../../core/services/ui-settings/ui-sett
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
+import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 
 /** The overlay speaks through TranslationService (its announcer): keys stand in for words. */
 const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: string) => key } };
@@ -620,6 +621,57 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         const { calls, press } = withMemberRows(view);
         press('ally-1');
         expect(calls).toEqual([{ memberId: 'ally-1', returnFocus: undefined }]);
+    });
+
+    /**
+     * A move out of PP picked on the move wheel (#6373 part 2): the wheel, a
+     * canvas sibling, leaves the move in `MoveRestoreRequestService` and
+     * holds input until its trigger is released; the overlay opens the
+     * restore page only then. The ground menu is stubbed, so its call is
+     * caught here.
+     */
+    function withRestoreMenu(view: ReturnType<typeof setup>) {
+        const calls: { moveName: string; returnFocus?: () => void }[] = [];
+        const menu = {
+            offerMoveRestore: (moveName: string, opts: { returnFocus?: () => void } = {}) => {
+                calls.push({ moveName, returnFocus: opts.returnFocus });
+                return true;
+            },
+        };
+        (view.overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        return { calls, requests: TestBed.inject(MoveRestoreRequestService) };
+    }
+
+    it('a wheel spoke on a dry move opens the restore page only once the trigger is released', () => {
+        const view = setup();
+        const { calls, requests } = withRestoreMenu(view);
+        // The trigger is down: the wheel holds the flag and has hidden itself.
+        view.store.setMoveWheelOpen(true);
+        requests.request('Ember');
+        TestBed.tick();
+        expect(calls).toEqual([]);
+        expect(requests.requested()).toBe('Ember');
+        // Released: the page opens, once, with nothing to hand focus back to.
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls).toEqual([{ moveName: 'Ember', returnFocus: undefined }]);
+        expect(requests.requested()).toBeNull();
+        view.store.setMoveWheelOpen(true);
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls, 'a wheel closed with no request opens nothing').toHaveLength(1);
+    });
+
+    it('drops a wheel request its floor did not outlive', () => {
+        const view = setup();
+        const { calls, requests } = withRestoreMenu(view);
+        view.store.setMoveWheelOpen(true);
+        requests.request('Ember');
+        view.store.endDungeon();
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls).toEqual([]);
+        expect(requests.requested()).toBeNull();
     });
 
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {

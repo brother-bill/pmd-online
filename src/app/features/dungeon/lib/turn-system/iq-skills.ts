@@ -78,12 +78,18 @@ export function active(entity: DungeonEntity, skillName: string): boolean {
 /**
  * Same check against a bare stats object (used before an entity exists). An
  * explicit `iqSkills` list (a teammate's mirror, doc 55 §4.2) is the answer
- * outright; everything else derives it from IQ and group.
+ * outright; everything else derives it from IQ and group, less the skills
+ * the player switched off for this Pokémon (`iqSkillsOff`, owner
+ * 2026-12-10). This is the ONE gate every effect below goes through, so a
+ * switched-off skill does nothing anywhere in a dungeon, draws no RNG, and
+ * is left out of the combat sheet a teammate's mirror is built from.
  */
 function activeStats(stats: EntityStats, skillName: string): boolean {
     if (stats.iqSkills) return stats.iqSkills.includes(skillName);
     return (
-        stats.iq != null && stats.iqGroup != null && hasIqSkill(stats.iq, stats.iqGroup, skillName)
+        stats.iq != null &&
+        stats.iqGroup != null &&
+        hasIqSkill(stats.iq, stats.iqGroup, skillName, stats.iqSkillsOff)
     );
 }
 
@@ -424,8 +430,9 @@ export function hagglerActiveFor(
     iq: number | undefined,
     dexNo: number,
     eggGroups: readonly string[],
+    iqSkillsOff?: readonly string[],
 ): boolean {
-    return hasIqSkill(iq ?? 0, iqGroupFor(dexNo, eggGroups), 'Haggler');
+    return hasIqSkill(iq ?? 0, iqGroupFor(dexNo, eggGroups), 'Haggler', iqSkillsOff);
 }
 
 /**
