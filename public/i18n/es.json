@@ -3040,8 +3040,6 @@
                 "take": "Quitar el {{item}}",
                 "take_hint": "De vuelta a la mochila",
                 "take_refused": "Bien pegado: solo un Orbe Limpieza lo despega",
-                "feed": "Dar una Gumi",
-                "feed_hint": "Aumenta el CI",
                 "free": "Liberar",
                 "free_hint": "Deja tu equipo para siempre",
                 "free_refused_leader": "Antes, nombra líder a otro Pokémon",
@@ -3203,7 +3201,6 @@
                 "item-gone": "Ese objeto ya no está en la mochila.",
                 "swap-no-room": "No hay hueco en la mochila para {{item}}, que ya lleva. Haz sitio primero.",
                 "holding": "{{name}} ahora lleva {{item}}.",
-                "no-gummis": "No hay Gumis en la mochila para dar.",
                 "fed": "¡{{name}} se comió {{item}}! Su CI subió {{amount}}.",
                 "feed-failed": "No se pudo dar {{item}}.",
                 "take-no-room": "No hay hueco libre en la mochila para {{item}}. Haz sitio primero.",
@@ -7911,7 +7908,7 @@
             },
             "vitamin": "+{{amount}} por vitaminas",
             "iq-skills": {
-                "none": "Aún no tiene habilidades de CI. Dale Gominolas en el mostrador de Chansey para subir su CI."
+                "none": "Aún no tiene habilidades de CI. En el bar de zumos del Café de Spinda le licúan Gumis para subir su CI."
             }
         },
         "wiki": {
@@ -9153,11 +9150,12 @@
                 },
                 "items": "Objetos que Spinda puede licuar",
                 "hint": {
-                    "items": "Spinda convierte en zumo las vitaminas y las semillas que suben el nivel o los PS. Elige una de tu bolsa o del almacén.",
+                    "items": "Spinda convierte en zumo los Gumis, las vitaminas y las semillas que suben el nivel o los PS. Elige uno de tu bolsa o del almacén.",
                     "stat": "Sube {{stat}} para siempre, igual que en una mazmorra.",
-                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo."
+                    "level": "Sube el nivel, igual que en una mazmorra. Un Pokémon de Nv. {{max}} no puede tomarlo.",
+                    "iq": "Sube el CI para siempre, igual que en una mazmorra. La ficha de cada Pokémon dice cuánto le da uno."
                 },
-                "empty": "No hay nada que licuar. Las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
+                "empty": "No hay nada que licuar. Los Gumis, las vitaminas y las semillas que suben el nivel o los PS aparecen en mazmorras y tiendas.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -9167,7 +9165,9 @@
                 },
                 "effect": {
                     "stat": "sube {{stat}} en {{amount}}",
-                    "level": "sube el nivel en {{delta}}"
+                    "level": "sube el nivel en {{delta}}",
+                    "iq": "sube el CI (más a un Pokémon de su tipo)",
+                    "iqFlat": "sube el CI en {{amount}}"
                 },
                 "left": "Quedan {{count}} {{source}}",
                 "noRoster": "Aún no hay Pokémon en tu equipo.",
@@ -9178,7 +9178,8 @@
                     "stat": "{{stat}} +{{boost}} hasta ahora",
                     "level": "Nv. {{level}} → {{after}}",
                     "levelMax": "ya está en Nv. {{max}}",
-                    "unusable": "no puede tomarlo"
+                    "unusable": "no puede tomarlo",
+                    "iq": "CI {{iq}} → {{after}} (+{{gain}} cada uno)"
                 },
                 "other": "Otros objetos",
                 "done": {
@@ -9188,7 +9189,8 @@
                     "level": "¡Su nivel subió de {{before}} a {{after}}!",
                     "learned": "¡{{name}} aprendió {{move}}!",
                     "replaced": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!",
-                    "kept": "{{name}} no aprendió {{move}}."
+                    "kept": "{{name}} no aprendió {{move}}.",
+                    "iq": "¡CI +{{gain}} (ahora {{iq}})!"
                 },
                 "lastOne": "Era el último {{item}} {{source}}.",
                 "refused": {
@@ -9196,12 +9198,16 @@
                     "noMember": "Ese Pokémon ya no está en tu equipo.",
                     "missing": "Ya no queda {{item}} ahí. No se ha usado nada.",
                     "levelMax": "{{name}} ya está en Nv. {{max}}, así que {{item}} no haría nada. No se ha usado nada.",
-                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo."
+                    "stale": "El nivel o los movimientos de {{name}} cambiaron mientras tanto. No se usó {{item}}. Inténtalo de nuevo.",
+                    "noIq": "{{item}} no le hace nada a {{name}}. No se ha usado nada."
                 },
                 "chip": {
                     "stat": "▲ {{stat}} +{{amount}}",
                     "level": "▲ Nv. +{{delta}}",
-                    "boost": "{{stat}} +{{boost}}"
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ CI",
+                    "iqFlat": "▲ CI +{{amount}}",
+                    "iq": "CI {{iq}} ▲{{gain}}"
                 },
                 "pane": {
                     "itemLabel": "Qué hace el zumo de {{item}}",
@@ -9219,7 +9225,8 @@
                     "role": {
                         "leader": "Líder de tu equipo",
                         "party": "En tu grupo"
-                    }
+                    },
+                    "refusedIq": "{{item}} no le hace nada a {{name}}."
                 }
             }
         },
