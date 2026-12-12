@@ -353,7 +353,8 @@ status disc, 1,500 an attack, 2,500 a 100+ power finisher), plus Heat Wave
 and Work Up, which were asked for by name though Sky never sold them. Left
 out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
 Snatch, Recycle, Stealth Rock and Sleep Talk. Cut and Vacuum-Cut are out
-because the dex carries neither. Every row still passes
+because the dex carries neither (re-checked 2026-12-12, in the next
+subsection). Every row still passes
 `item-registry-effects.spec.ts` (the engine performs it, the id is the slug,
 the disc is the type's). "Ogerpon can't learn Agility" in the same thread is
 the mainline learnset, not a missing TM: the TM exists, and Ogerpon's
@@ -364,8 +365,8 @@ learnset does not list the move.
 attacks, 3 for the finishers.
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 100 discs on a 4–6 row shelf, any one disc is there about one day in
-  twenty.
+  With 130 discs on a 4–6 row shelf, any one disc is there about one day in
+  twenty-six.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
   TM stalls (`stallShare`, after the evolution stall's own roll): the purple
@@ -380,6 +381,82 @@ attacks, 3 for the finishers.
   re-recorded after it.
 - *Electivire's counter* (doc 30 §1.5): any TM's move, without the disc,
   for crafted materials.
+
+### The later games' tables (2026-12-12)
+
+The owner pasted the Explorers of Sky wiki's TM/HM table and the Super
+Mystery Dungeon and Rescue Team DX TM tables after the 100-row list shipped
+(#6397), and asked for the shop to match them: faithfulness is the bar, and
+newer-game TMs are wanted too. `TM_LIST` was compared with all three and went
+from 100 rows to 130. Prices stay on the ladder above for now; the prices
+themselves are a separate owner decision (the pricing ticket), so no existing
+row's price moved. Every new row is under 100 base power, so each is tier 1
+(the four status discs: Aurora Veil, Confide, Hone Claws, Quash) or tier 2
+(the rest).
+
+**1. Explorers of Sky TMs and HMs the shop lacked.**
+
+| Move | In the shop? | Why |
+|---|---|---|
+| Dive | Added | The engine performs it; the 2026-12-10 pass missed it. |
+| Recycle | No | Still withheld: EoS repairs Used TMs, an item this game does not have. |
+| Skill Swap | No | Still withheld: a body's ability is not on the co-op wire. |
+| Sleep Talk | No | Still withheld: a sleeping Pokémon gets no turn here. |
+| Stealth Rock | No | Still withheld: a floor's traps come from its seed, and a laid one has no co-op wire field. |
+| Snatch | No | A Wonder Orb in Sky, not a TM; withheld anyway (move stealing is not built). |
+| Cut | No | `@pkmn/dex` carries it, but flagged `Unobtainable` for generation 9, and `pmdExists` (`pmd-generations.ts`) keeps only `Past` among the nonstandard flags, so the game's dex does not have it. |
+| Vacuum-Cut | No | A Mystery Dungeon move: `@pkmn/dex` has no row for it at all. |
+| Wide Slash | No | A Mystery Dungeon move, likewise absent from `@pkmn/dex`. |
+
+Each withheld move was re-checked against `WITHHELD_MOVE_REASONS` and
+`isMoveImplemented` on 2026-12-12: none has gained support since 2026-12-10.
+Cut, Vacuum-Cut and Wide Slash would each need move data of their own (a dex
+row and an engine rule) before a disc could teach them.
+
+**2. Sky's Wonder Orbs that the later games sell as TMs.** Sky replaced the
+Hail, Sunny Day, Rain Dance, Sandstorm, Double Team and Rock Tomb TMs with
+Wonder Orbs. Super Mystery Dungeon and Rescue Team DX sell all six as TMs
+again, so the shop keeps them as TMs: that is faithful to the later games.
+
+**3. Rows that appear in no Mystery Dungeon table:** Agility, Air Slash, Bug
+Buzz and Heat Wave. Heat Wave was asked for by name in the Discord thread and
+owner-approved on 2026-12-10; the other three predate it (the catalog pass,
+§3.9). All four stay: removing a row strands every saved bag that holds the
+disc, and the ticket asked for additions only. Work Up and Dazzling Gleam are
+in the Rescue Team DX and Super Mystery Dungeon tables, so they are faithful.
+
+**4. Super Mystery Dungeon and Rescue Team DX TMs the shop lacked (30).**
+Twenty-nine are added. Nature Power is the one left out: it stays withheld,
+because EoS picks the called move from each dungeon's own table, which this
+game does not carry.
+
+- *In both games* (20): Acrobatics, Bulldoze, Confide, Dragon Tail, Echoed
+  Voice, Flame Charge, Frost Breath, Infestation, Low Sweep, Psyshock, Quash,
+  Round, Scald, Sky Drop, Sludge Wave, Smack Down, Snarl, Venoshock, Volt
+  Switch, Wild Charge.
+- *Super Mystery Dungeon only* (5): Hone Claws, Incinerate, Power-Up Punch,
+  Retaliate, Struggle Bug.
+- *Rescue Team DX only* (4): Aurora Veil, Brutal Swing, Leech Life, Smart
+  Strike. (Work Up, the fifth DX-only TM, was already in the shop.)
+
+Power-Up Punch and Sky Drop are `Past` moves in the generation-9 dex, which
+the game keeps. Dragon Tail and Smart Strike wear the damage-class disc until
+the Dragon and Steel type discs land, like the Dragon and Steel rows before
+them. Every row passes `item-registry-effects.spec.ts`.
+
+**What follows from a new row**, with no further work: the purple Kecleon's
+daily roll, the dungeon TM stalls (by tier), Electivire's counter, the wiki's
+"Throwing items and TMs" table, and the board reward pools once
+`market-items.generated.ts` is regenerated in `pmd-shared` (done in the same
+change, with `daily-board.golden.json` re-recorded). A TM's name is the
+English move name (move names stay English, owner), so a row adds no i18n key.
+
+**Where the originals put a TM, for reference.** Sky sells them at the
+Treasure Town Kecleon Wares (some only after Chapter 13 or after graduating),
+in dungeon Kecleon shops, and has them in Monster Houses, as job rewards, at
+hidden stairs and at Spinda's Café. Super Mystery Dungeon sells them at Kecleon
+shops (a few for Gold Bars). Rescue Team DX has them in dungeons, Monster
+Houses, Kecleon shops, the Pokémon Square wares and treasure boxes.
 
 ## §4 Effect execution
 
