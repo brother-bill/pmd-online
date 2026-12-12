@@ -27,6 +27,7 @@ import { evolutionItemsInBand } from '../../lib/items/evolution-bands';
 import { hash32, shuffleInPlace, unitHash } from '../../lib/util/rng';
 import { dungeonBuyPrice, dungeonSellPrice, dungeonShopStock } from './kecleon-shop.config';
 import type { DungeonShopEntry } from './kecleon-shop.config';
+import { isTmStall, tmStallStock } from './tm-stall.config';
 
 /** The bands a stall can sell. Treasure is never on a shelf. */
 export type StallBand = Exclude<EvolutionBand, 'treasure'>;
@@ -103,8 +104,11 @@ export function evolutionStallStock(floorSeed: number, dungeonLevel: number, ban
 
 /**
  * The shelf a floor's Kecleon stall lays out, whichever kind it is: the
- * evolution stall's when `evolutionStallBand` says so, the ordinary
- * `dungeonShopStock` otherwise. `band` is null for an ordinary stall.
+ * evolution stall's when `evolutionStallBand` says so, else the TM stall's
+ * when `isTmStall` does (`tm-stall.config.ts`), and the ordinary
+ * `dungeonShopStock` otherwise. `band` is null for anything but an
+ * evolution stall, and `tm` is true for a TM stall only. The evolution roll
+ * comes first, so a dungeon with evolution stalls keeps every one of them.
  *
  * @param dungeonId - the registry dungeon of an expedition, or null for any
  *   run that is not one (a pit, a raid, the dojo, a story run, free roam)
@@ -113,9 +117,11 @@ export function floorStallStock(
     floorSeed: number,
     dungeonLevel: number,
     dungeonId: string | null,
-): { band: StallBand | null; stock: DungeonShopEntry[] } {
+): { band: StallBand | null; tm: boolean; stock: DungeonShopEntry[] } {
     const band = evolutionStallBand(dungeonId, floorSeed);
-    return band
-        ? { band, stock: evolutionStallStock(floorSeed, dungeonLevel, band) }
-        : { band: null, stock: dungeonShopStock(floorSeed, dungeonLevel) };
+    if (band) return { band, tm: false, stock: evolutionStallStock(floorSeed, dungeonLevel, band) };
+    if (isTmStall(dungeonId, floorSeed, dungeonLevel)) {
+        return { band: null, tm: true, stock: tmStallStock(floorSeed, dungeonLevel) };
+    }
+    return { band: null, tm: false, stock: dungeonShopStock(floorSeed, dungeonLevel) };
 }
