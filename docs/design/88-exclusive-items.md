@@ -448,29 +448,27 @@ tracking until eggs exist. They are counted in `EXCLUSIVE_ITEMS_NOT_BUILT`
 like every other item, so they cannot be dropped in silence.
 
 **The plan EX-8 designs and builds** (the full plan is
-[doc 91](91-eggs.md), awaiting the owner's approval):
+[doc 91](91-eggs.md), rewritten after the owner's 2026-12-13 answer and
+awaiting approval):
 
-- #6449 **An egg is an item that hatches after one game day.** The game's day is
-  the real day, so an egg hatches once a full real day has passed since it
-  arrived, timed by the server clock (`ServerClock`), never the device
-  clock, so changing the device's date cannot hatch it. EX-8 settles the
-  exact boundary: 24 hours, or the first daily roll at least that far off.
-- #6449 **Where an egg waits.** At home or in storage, never in the bag, so a
-  faint cannot lose it.
-- #6449 **Where eggs come from.** EoS gives them as job rewards. EX-8 proposes the
-  sources: a 5★+ notice's "???" reward, as the Dusts (§5), is the first
-  candidate.
-- #6449 **What hatches.** One of the 15 baby Pokémon EoS hatches. It joins the
-  roster at the starting level, knowing one egg move. Egg moves exist
-  already, at the Guild Grounds' move relearner (`eggMovesFor`,
-  `BALANCE.eggMovesEnabled`), so the hatch only picks one.
+- #6449 **How an Egg hatches** (the owner's rule, 2026-12-13): once the game
+  day has rolled over since it arrived, timed by the server clock, never the
+  device clock, AND once it has been walked 250 steps in a dungeon in the
+  bag. Everything else follows Explorers of Sky.
+- #6449 **Where eggs come from.** A daily notice's "???" reward, as in EoS.
+  The species comes from the base forms on the mission's floor and the
+  gender from the floor number. One Egg at a time.
+- #6449 **What hatches.** That species at level 1, with random egg moves in
+  its empty slots from EoS's own egg-move lists (the owner's list for
+  species newer than EoS).
 - #6449 **The egg item.** In EoS a baby sometimes hatches holding its egg item,
   and the item helps only that exact Pokémon, not its species (§2.4). So the
   item records the roster entry it belongs to, and the bag hook (EX-1)
-  checks the entry, not the species.
-- #6449 **What it touches.** A new save collection or a schema bump for the egg
-  and its hatch time (`database.schema.ts`), the hatch dialog and its i18n
-  keys, and the sources' rewards. The design goes to the owner before
+  checks the entry, not the species. A female of a two-gender species never
+  hatches with one.
+- #6449 **What it touches.** A save-schema version bump for the egg's record
+  (`database.schema.ts`), the dungeon's step count, the hatch dialog and its
+  i18n keys, the board's "???" reward, and a generated egg-move table. The design goes to the owner before
   content lands, like this one.
 
 ### 11.2 Source facts still in question
