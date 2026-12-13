@@ -6454,6 +6454,7 @@
                 "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
+                "yard-smaller": "Holds a yard of {{lw}} by {{lh}} cells; yours is {{w}} by {{h}}. Pieces kept out of sight here: {{hidden}}. They stay saved and come back on a camp that holds them.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",

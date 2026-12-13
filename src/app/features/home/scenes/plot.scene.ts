@@ -179,6 +179,8 @@ import {
     yardShape,
 } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { yardWithinLimit } from '../../../shared/lib/home-layout/camp-yard-limit';
+import { campYardLimit } from '../../../shared/config/home/yard-plots.config';
 import {
     HOME_INTERACT,
     VISITOR_REFUSAL_KEY,
@@ -2460,6 +2462,8 @@ export class PlotScene extends DistrictScene {
             colliders: this.campColliders(),
             mapWidthPx: this.map.widthPx,
             mapHeightPx: this.map.heightPx,
+            // A yard bigger than this camp holds builds only inside its limit (#6142).
+            limit: campYardLimit(this.viewTerrain().id),
         });
         // The camp's own campfire's cells are never the owner's to build on.
         for (const cell of footprintYardCells(this.campDressing())) blocked.add(cell);
@@ -2479,7 +2483,7 @@ export class PlotScene extends DistrictScene {
     private async seedCampFlowers(): Promise<void> {
         const visit = this.stagingGeneration;
         if (this.visits.readOnly() || this.map.decorations.length === 0) return;
-        const room = this.yardRoom();
+        const room = this.savedYardRoom();
         if (!room) return;
         try {
             if (await this.terrains.seeded(this.terrain.id)) return;
@@ -2520,6 +2524,19 @@ export class PlotScene extends DistrictScene {
      * that was meant to be drawn).
      */
     private yardRoom(): RoomLayout | undefined {
+        const room = this.savedYardRoom();
+        // A yard bigger than this camp holds (#6142) shows only the pieces
+        // inside the camp's limit square: the rest stay in the save, neither
+        // drawn nor solid, here, in the 3D frame and for a visitor alike.
+        return room ? yardWithinLimit(room, campYardLimit(this.viewTerrain().id)) : undefined;
+    }
+
+    /**
+     * The yard as saved, every piece in it: what a WRITE builds on, so a
+     * piece kept out of sight on a camp that holds less (`yardRoom`) is never
+     * dropped from the save by a commit made here.
+     */
+    private savedYardRoom(): RoomLayout | undefined {
         const snapshot = this.visits.snapshot();
         const rooms = snapshot ? snapshot.rooms : this.editor.rooms();
         return rooms.find(room => room.id === EXTERIOR_ID);
@@ -3901,7 +3918,7 @@ export class PlotScene extends DistrictScene {
         const day = this.gardenDay ?? (await this.garden.today());
         if (!this.scene.isActive()) return { planted: 0, reason: 'left-the-plot' };
         // The yard as it stands after the await, not as it stood before it.
-        const room = this.yardRoom();
+        const room = this.savedYardRoom();
         if (!room) return { planted: 0, reason: 'no-yard' };
         // Through `validatePlacement`, like any placement: a bed the write
         // took and the validator refuses is one the next load evicts.

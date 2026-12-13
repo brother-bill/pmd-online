@@ -189,3 +189,54 @@ describe('HomeTerrainService — the starter tent', () => {
         expect(service.structureFor(0).id).toBe('tent_shinx');
     });
 });
+
+/**
+ * Change of Ground onto a camp that holds a smaller yard (#6142): the move
+ * writes the terrain alone, and `savedYard` is what the picker measures.
+ */
+describe('HomeTerrainService — the saved yard', () => {
+    let home: Record<string, unknown>;
+    let patches: Record<string, unknown>[];
+    let service: HomeTerrainService;
+
+    beforeEach(() => {
+        patches = [];
+        home = { id: 'main', tier: 2, house: 'house', terrain: 'cliff', rooms: [] };
+        TestBed.configureTestingModule({
+            providers: [
+                {
+                    provide: SaveService,
+                    useValue: {
+                        getHome: async () => home,
+                        updateHome: async (patch: Record<string, unknown>) => { patches.push(patch); home = { ...home, ...patch }; },
+                    },
+                },
+                { provide: SyncService, useValue: { markDirty: () => {} } },
+                { provide: HomeService, useValue: { markDirty: () => {} } },
+                { provide: StoryStateService, useValue: { cast: async () => null } },
+            ],
+        });
+        service = TestBed.inject(HomeTerrainService);
+    });
+
+    it('reads a 19×19 yard and its pieces as saved, dropping a row it cannot place', async () => {
+        const pot = { instanceId: 'pot-1', furnitureId: 'pot', x: 0, y: 0, rot: 0, layer: 'object' };
+        home['rooms'] = [{ id: 'yard', w: 19, h: 19, placed: [pot, { furnitureId: 'pot' }, 'junk'] }];
+        expect(await service.savedYard()).toEqual({ w: 19, h: 19, placed: [pot] });
+    });
+
+    it('reads the tier\'s own yard when none is saved', async () => {
+        const yard = await service.savedYard();
+        expect(yard.placed).toEqual([]);
+        expect(yard.w).toBe(yard.h);
+        expect(yard.w % 2).toBe(1);
+    });
+
+    it('moves the base without touching the yard: nothing is deleted', async () => {
+        const rooms = [{ id: 'yard', w: 19, h: 19, placed: [{ instanceId: 'pot-1', furnitureId: 'pot', x: 0, y: 0 }] }];
+        home['rooms'] = rooms;
+        await service.choose('forest');
+        expect(patches).toEqual([{ terrain: 'forest' }]);
+        expect(home['rooms']).toBe(rooms);
+    });
+});
