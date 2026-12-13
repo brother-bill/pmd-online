@@ -136,10 +136,18 @@ export interface BuriedItemLocation extends BuriedItem {
 export const BURIED_ITEM_STREAM_SALT = 0x6b0e1ed5;
 
 /**
- * Salt for the stream a rescue visit or a resume rerolls the floor's items
- * on (`rerollFloorItems`), `mulberry32(mixSeed(contentsSeed, salt))`.
+ * Salt for the stream a salted run rerolls the floor's items on
+ * (`rerollFloorItems`), `mulberry32(mixSeed(contentsSeed, salt))`.
  */
 export const FLOOR_ITEM_REROLL_SALT = 0x17e3a11;
+
+/**
+ * Which pool a floor item tile draws from (`rollFloorItem`'s first two
+ * steps): a Poké pile, a treasure row (`TREASURE_SUBPOOL`), or the floor's
+ * theme × band pool. A seed fixes it per tile; the item inside it is what a
+ * salted run rolls again (owner 2026-12-12, `floor-contents.ts`).
+ */
+export type FloorItemPool = 'money' | 'treasure' | 'floor';
 
 /** `"x,y"` keys in the floor's scan order: x first, then y. */
 function byScanOrder(a: string, b: string): number {
@@ -197,6 +205,12 @@ export class DungeonStateManager {
      */
     private floorLootKey: FloorLootKey = NEUTRAL_LOOT_KEY;
 
+    /**
+     * The pool each item tile drew from when the floor was built, by
+     * `"x,y"`: the seed's choice, which `rerollFloorItems` keeps.
+     */
+    private itemPools = new Map<string, FloorItemPool>();
+
     /** The loot key the current floor was built (or last rerolled) with. */
     lootKey(): FloorLootKey {
         return this.floorLootKey;
@@ -227,6 +241,7 @@ export class DungeonStateManager {
         this.monsterHouseSprung = false;
         this.shopTiles.clear();
         this.shopDoorTiles = [];
+        this.itemPools.clear();
 
         // Single pass through tiles to gather all data
         for (let x = 0; x < listTiles.length; x++) {
@@ -247,7 +262,7 @@ export class DungeonStateManager {
                         tile.spawn_or_visibility_flags.f_item &&
                         !tile.spawn_or_visibility_flags.f_stairs
                     ) {
-                        state.hasItem = this.rollFloorItem(gameplayRng);
+                        state.hasItem = this.rollFloorItem(gameplayRng, `${x},${y}`);
                     }
                 }
 
@@ -310,24 +325,48 @@ export class DungeonStateManager {
      * The item's count roll follows, as before. So a pile spends one draw
      * before its amount and an item tile three before its count
      * (`floor-item-draw.spec.ts`); the order is part of the floor promise.
+     * Steps 1 and 2 pick the tile's POOL, which is recorded under `tile` for
+     * `rerollFloorItems` to keep.
      */
-    private rollFloorItem(rng: () => number): NonNullable<TileState['hasItem']> {
-        if (rng() < MONEY_PILE_CHANCE) {
+    private rollFloorItem(rng: () => number, tile: string): NonNullable<TileState['hasItem']> {
+        const pool = this.drawItemPool(rng);
+        this.itemPools.set(tile, pool);
+        return this.rollFromPool(pool, rng);
+    }
+
+    /** Steps 1 and 2 of `rollFloorItem`: which pool the tile draws from. */
+    private drawItemPool(rng: () => number): FloorItemPool {
+        if (rng() < MONEY_PILE_CHANCE) return 'money';
+        return rng() < BALANCE.floorLoot.treasureShare ? 'treasure' : 'floor';
+    }
+
+    /**
+     * Step 3 of `rollFloorItem`: the item inside `pool` and its count (a
+     * pile's amount), one draw for the pick and the count roll after it.
+     */
+    private rollFromPool(pool: FloorItemPool, rng: () => number): NonNullable<TileState['hasItem']> {
+        if (pool === 'money') {
             return { itemKey: POKE_MONEY_ITEM_ID, count: this.rollMoneyAmount(rng), pickedUp: false };
         }
-        const pool = rng() < BALANCE.floorLoot.treasureShare ? TREASURE_SUBPOOL : floorLootPool(this.floorLootKey);
-        const itemKey = pool[Math.floor(rng() * pool.length)];
+        const rows = pool === 'treasure' ? TREASURE_SUBPOOL : floorLootPool(this.floorLootKey);
+        const itemKey = rows[Math.floor(rng() * rows.length)];
         return { itemKey, count: this.rollItemCount(itemKey, rng), pickedUp: false };
     }
 
     /**
      * Roll fresh contents for every item already lying on the floor (a
-     * rescue visit or a resume, `floor-contents.ts`): the same tiles, each
-     * rolled again from `mulberry32(mixSeed(contentsSeed,
-     * FLOOR_ITEM_REROLL_SALT))` in scan order. Call it right after
-     * `processGenerationResult`, which has already spent the gameplay
-     * stream on the seed's items exactly as an unsalted floor does, so
-     * everything rolled after it (the wild Pokémon) is the seed's.
+     * salted run, `floor-contents.ts`). The tiles are the seed's, and so is
+     * the POOL each tile drew from when `processGenerationResult` built the
+     * floor (a Poké pile, a treasure row or the floor's theme pool: owner
+     * 2026-12-12, so a seed shared for its rare drops keeps them rare drops).
+     * Only the item inside that pool, and its count or a pile's amount, is
+     * rolled again, from `mulberry32(mixSeed(contentsSeed,
+     * FLOOR_ITEM_REROLL_SALT))` in scan order. A tile with no recorded pool
+     * draws one off that stream as `rollFloorItem` would.
+     *
+     * Call it right after `processGenerationResult`, which has already spent
+     * the gameplay stream on the seed's items exactly as an unsalted floor
+     * does, so everything rolled after it (the wild Pokémon) is the seed's.
      * `lootKey` is the same key the floor was built with. Returns how many
      * it rolled.
      */
@@ -338,9 +377,15 @@ export class DungeonStateManager {
             .filter(key => this.tileStates.get(key)?.hasItem)
             .sort(byScanOrder);
         for (const key of keys) {
-            this.tileStates.get(key)!.hasItem = this.rollFloorItem(rng);
+            const pool = this.itemPools.get(key) ?? this.drawItemPool(rng);
+            this.tileStates.get(key)!.hasItem = this.rollFromPool(pool, rng);
         }
         return keys.length;
+    }
+
+    /** The pool the item on `(x, y)` was drawn from at floor build, if any. */
+    itemPoolAt(x: number, y: number): FloorItemPool | undefined {
+        return this.itemPools.get(`${x},${y}`);
     }
 
     /**

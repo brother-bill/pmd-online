@@ -11174,7 +11174,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will and meets the same Pokémon. The items on the floors, and which Pokémon are shiny, are rolled fresh for every run.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will, meets the same Pokémon, and finds the same kinds of loot in the same places: a pile of Poké, a treasure, or an everyday item. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11188,7 +11188,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors and Pokémon will match theirs. The items and the shiny Pokémon are your run's own.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors, your Pokémon and the kinds of loot lying on them will match theirs. What each item turns out to be, and the shiny Pokémon, are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
@@ -18848,7 +18848,8 @@
                 "quick_removed": "{{item}} is out of quick slot {{slot}}.",
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
-                "quick_mark_aria": "in quick slot {{slot}}"
+                "quick_mark_aria": "in quick slot {{slot}}",
+                "share_seed": "Share seed"
             },
             "rest": {
                 "title": "Save & leave?",
@@ -19069,6 +19070,16 @@
                     "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
                     "touch": "Tap an item · tap outside to cancel"
                 }
+            },
+            "shareSeed": {
+                "title": "Share this seed",
+                "body": "Send this to a friend, or post it for other players. Anyone who types the expedition code in at the town's bulletin board walks these floors and meets these Pokémon, with the same kinds of loot in the same places. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
+                "label": "Seed to share",
+                "line": "{{dungeon}}, seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "copy": "Copy",
+                "copied": "Copied. Paste it wherever you're sharing it.",
+                "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
+                "close": "Close"
             }
         },
         "swap": {
