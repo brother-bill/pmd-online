@@ -418,10 +418,10 @@
         },
         {
           "id": 36,
-          "name": "ampharos",
+          "name": "clerk",
           "type": "",
-          "x": 344,
-          "y": 228,
+          "x": 272,
+          "y": 240,
           "point": true,
           "rotation": 0,
           "visible": true
