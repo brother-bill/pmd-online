@@ -39,6 +39,11 @@ import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
 import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
+import { ACT3_SQUARE_DEX_NOS } from '../hub-world/act3-square-cutscenes';
+import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
+import { playHalfturnOnMap } from './halfturn-region-cutscene';
+import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
+import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
 
 /** The Spring's glow: the Luminous Spring's own pale cyan. */
 const SPRING_GLOW = 0x9fe8ff;
@@ -343,17 +348,40 @@ export class SkyreachStepsScene extends RegionScene {
     }
 }
 
-/** Halfturn (doc 70 §2): the ferry village where the hours come loose. */
+/**
+ * Halfturn (doc 70 §2): the ferry village where the hours come loose. A3-1a
+ * is told here when the square hands it over (R85,
+ * `halfturn-region-cutscene.ts`), then the player goes back to the square.
+ */
 export class HalfturnScene extends RegionScene {
     constructor() {
         super(HALFTURN_MAP);
     }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat !== ACT3_BEATS.halfturn) return null;
+        return { where: 'halfturn/halfturn', dexNos: ACT3_SQUARE_DEX_NOS, play: playHalfturnOnMap };
+    }
 }
 
-/** The Observatory (doc 70 §2.1): Team Alakazam's camp in the snow. */
+/**
+ * The Observatory (doc 70 §2.1): Team Alakazam's camp in the snow. A3-7a and
+ * A3-7c are told here when the square hands them over (R85,
+ * `observatory-region-cutscenes.ts`), then the player goes back to the
+ * square.
+ */
 export class ObservatoryScene extends RegionScene {
     constructor() {
         super(OBSERVATORY_MAP);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat === ACT3_BEATS.theRoadNorth) return { where: 'observatory/the-road-north', dexNos: ACT3_NORTH_DEX_NOS, play: playObservatoryOnMap };
+        if (story.beat === ACT3_BEATS.charizardGoes) {
+            const { dragon } = story;
+            return { where: 'observatory/charizard-goes', dexNos: ACT3_NORTH_DEX_NOS, play: ctx => playCharizardGoesOnMap(ctx, { dragon }) };
+        }
+        return null;
     }
 }
 
@@ -375,7 +403,9 @@ export class HarrowfieldScene extends RegionScene {
 
 /**
  * Lastlight (doc 71 §2): the lamp at the end of the road. The painting is
- * drawn unlit; from A4-2a, when Lampent lights it, it burns.
+ * drawn unlit; from A4-2a, when Lampent lights it, it burns. A4-2a and
+ * Kirlia's masks talk are told here when the square hands them over (R85,
+ * `lastlight-region-cutscenes.ts`), then the player goes back to the square.
  */
 export class LastlightScene extends RegionScene {
     private glow?: Phaser.GameObjects.Arc;
@@ -384,6 +414,12 @@ export class LastlightScene extends RegionScene {
 
     constructor() {
         super(LASTLIGHT_MAP);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat === ACT4_BEATS.lastlight) return { where: 'lastlight/lastlight', dexNos: ACT4_SQUARE_DEX_NOS, play: playLastlightOnMap };
+        if (story.beat === ACT4_BEATS.masks) return { where: 'lastlight/masks', dexNos: ACT4_SQUARE_DEX_NOS, play: playMasksOnMap };
+        return null;
     }
 
     protected override async onRegionCreate(): Promise<void> {
