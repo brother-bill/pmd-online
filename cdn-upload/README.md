@@ -28,7 +28,7 @@ pnpm run encode:mp3 -- --from-cdn sound/battle/DUN_Ember.mp3   # from the rip's 
 Xing/LAME header and checks every file it writes: the header must carry the
 encoder delay and padding, and the decoded MP3 must have its source's sample
 count and line up with it at a lag of 0. A new `sound/battle` key also goes
-into `scripts/audio/battle-sfx-keys.ts` (`list-battle-sfx-keys.ts` finds
+into `src/app/shared/config/battle-sfx-keys.ts` (`list-battle-sfx-keys.ts` finds
 them), so the audit asks the CDN for it.
 
 ### What the switch was measured against (2026-12-02)
@@ -81,6 +81,6 @@ the MP3-only build ships, the owner deletes the 315 Oggs the game no longer
 names: `sound/menu/{Select,Confirm,Cancel,Speak}.ogg`,
 `sound/fanfare/{Item,NewArea,LevelUp}.ogg`,
 `feature/personality-quiz/quiz-music.ogg`, and `sound/battle/<key>.ogg` for
-every key in `scripts/audio/battle-sfx-keys.ts`. The rip's other
+every key in `src/app/shared/config/battle-sfx-keys.ts`. The rip's other
 `sound/battle` Oggs, which the game has never asked for, are not part of
 this. The pull request that made the switch carries the exact command.

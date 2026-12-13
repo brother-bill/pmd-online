@@ -1,15 +1,18 @@
 /**
  * Every `sound/battle` key the game can ask the CDN for: 307 of them on
  * 2026-12-02, each one MP3 (`battleSfxPath`, `sound/battle/<key>.mp3`).
- * `list-battle-sfx-keys.ts` derived the list and says how; run it again when
- * a move sound or a cue key is added, and encode the new key's MP3 with
- * `encode-mp3.ts`.
+ * `scripts/audio/list-battle-sfx-keys.ts` derived the list and says how; run
+ * it again when a move sound or a cue key is added, and encode the new key's
+ * MP3 with `scripts/audio/encode-mp3.ts`.
  *
- * The client does not read this list: `BattleSfxService` (and the café's
- * `queueKitchenSfx`) build each path at run time from a move name or a cue
- * key, which the static reference scan cannot see. So the audit
- * (`audit-asset-refs.ts`, its `battle` group) HEADs every one, and a sound
- * that goes missing from the CDN fails it.
+ * `BattleSfxService` (and the café's `queueKitchenSfx`) do not read this list:
+ * they build each path at run time from a move name or a cue key, which the
+ * static reference scan cannot see. So the audit (`audit-asset-refs.ts`, its
+ * `battle` group) HEADs every one, and a sound that goes missing from the
+ * CDN fails it. The one client reader is a player's scene pack (doc 90 §7):
+ * its `{ sfx }` must name a key here (`features/player-stories/lib/
+ * pack-registries.ts`), which is why the list moved from `scripts/audio/`
+ * into `src/` on 2026-12-13.
  *
  * History: the rip on the CDN is Ogg Vorbis (759 files), which Safari on iOS
  * before 18.4 cannot decode. On 2026-12-02 these keys were given an MP3

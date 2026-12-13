@@ -58,7 +58,7 @@ import { CRACKED_BELL_SHEET, OLD_WELL_STAND_IN, oldWellSheet } from '../src/app/
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { assetBase, resolveAssetBase } from './assets/asset-base.ts';
 import { battleSfxPath } from '../src/app/shared/config/sfx-paths.config.ts';
-import { BATTLE_SFX_KEYS } from './audio/battle-sfx-keys.ts';
+import { BATTLE_SFX_KEYS } from '../src/app/shared/config/battle-sfx-keys.ts';
 import {
     PENDING_UPLOAD,
     appPaths,
@@ -251,7 +251,7 @@ async function main(): Promise<void> {
     };
     for (const ref of scan.refs) if (ref.where === 'cdn') add({ key: ref.key, group: 'static', why: ref.at });
     const battleProbes = BATTLE_SFX_KEYS.map(
-        (key): Probe => ({ key: battleSfxPath(key), group: 'battle', why: 'BATTLE_SFX_KEYS (scripts/audio/battle-sfx-keys.ts)' }),
+        (key): Probe => ({ key: battleSfxPath(key), group: 'battle', why: 'BATTLE_SFX_KEYS (src/app/shared/config/battle-sfx-keys.ts)' }),
     );
     [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir), ...battleProbes].forEach(add);
 
