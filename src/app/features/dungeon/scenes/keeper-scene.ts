@@ -26,7 +26,7 @@ import type { BodyJoint } from '../../../shared/lib/sprites/body-joints';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { Direction8 } from '../../../shared/types/grid';
-import { MemoryShades, type KeeperShadeDirection, type KeeperSilhouette } from './keeper-memory';
+import { MemoryShades, type KeeperShadeDirection, type KeeperSilhouette } from '../../../shared/lib/cutscene-stage/memory-shades';
 import { ascendAsLight } from '../../../shared/lib/cutscene-stage/light-ascend';
 
 export type { KeeperShadeDirection, KeeperSilhouette };
