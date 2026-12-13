@@ -317,14 +317,17 @@ function list(parts: readonly string[]): string {
 
 /**
  * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
- * level 35, ×1.5 up to level 50 and ×2 above that, by the attacker's level".
+ * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level".
  */
 export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
     const rows = BALANCE.enemyDamageScalarByLevel;
     const parts = rows.map((row, i) =>
         Number.isFinite(row.maxLevel)
             ? `×${row.scalar} up to level ${row.maxLevel}`
-            : `×${row.scalar} above ${i > 0 ? 'that' : 'every level'}`,
+            : i > 0
+              ? `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`
+              : `×${row.scalar} at every level`,
     );
     return `${list(parts)}, by the attacker’s level`;
 })();

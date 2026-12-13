@@ -147,11 +147,10 @@ describe('balance.config', () => {
                     Math.round(100 * row.scalar),
                 );
             }
-            // Past the last finite row, the last row; the rows only climb.
+            // Past the last finite row, the last row; the rows are in level order.
             expect(enemyDamageScalarFor(100)).toBe(rows[rows.length - 1]!.scalar);
             for (let i = 1; i < rows.length; i++) {
                 expect(rows[i]!.maxLevel).toBeGreaterThan(rows[i - 1]!.maxLevel);
-                expect(rows[i]!.scalar).toBeGreaterThanOrEqual(rows[i - 1]!.scalar);
             }
         });
 

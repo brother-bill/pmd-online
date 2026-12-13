@@ -2333,9 +2333,11 @@ export const BALANCE = {
      * cannot reach no attack at all, so deeper wild Pokémon lost most of
      * their pressure (the probe team's mean floor on Lush Prairie went from
      * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
-     * the draw barely moved them. Above, the rows are the median of what
-     * each sampled dungeon needed to reach its own pre-draw floor in
-     * `pnpm sim:wild-moves`. A row keys on the attacker's level rather
+     * the draw barely moved them. Lv 16-50, the rows are the median of
+     * what each sampled dungeon needed to reach its own pre-draw floor in
+     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
+     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
+     * a playtest. A row keys on the attacker's level rather
      * than the dungeon's so the damage calculator, which has no dungeon,
      * works a hit out the same way; a floor's level runs from its DL to
      * DL + 4, so a row's level is roughly a dungeon level.
@@ -2344,7 +2346,7 @@ export const BALANCE = {
         { maxLevel: 15, scalar: 0.9 },
         { maxLevel: 35, scalar: 1.2 },
         { maxLevel: 50, scalar: 1.5 },
-        { maxLevel: Infinity, scalar: 2 },
+        { maxLevel: Infinity, scalar: 0.9 },
     ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee

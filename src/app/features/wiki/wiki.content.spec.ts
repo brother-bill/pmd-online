@@ -812,7 +812,7 @@ describe('wild Pokémon moves (#6025)', () => {
 
     it('quotes the base-power cap and the enemy damage rows from BALANCE', () => {
         expect(ENEMY_BP_CAP_WORDS).toBe('nothing above 40 power up to dungeon level 10, 60 up to 25 and 80 up to 50');
-        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×2 above that, by the attacker’s level');
+        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker’s level');
     });
 
     it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {
