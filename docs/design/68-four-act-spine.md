@@ -2066,8 +2066,12 @@ half) and the old well ends on the act-complete card. The
   not built.
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
-- **Owed (§3.9, #6489): story beacons** on Wish Cave's and the lake trio's floors
-  are not built; the scenes play on the boss floor.
+- **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
+  Wish Cave's and the lake trio's dungeons. The beacons this note asked for
+  are the Dungeon Gate's and the world map's "Story waits" lamps (doc 69
+  G5 and R3), which already light all four while their scene waits. The
+  scenes stay on the boss floor by the owner's call: no mid-run scene is
+  added, and the four dungeons (12 to 16 floors) are no story descent.
 - **Done for boss floors (§3.8): party witnessing and 75% credit** (see
   below and §3.8). Hub scenes still play per client.
 - **Done (item 5c): the epilogue (A2-5e)** (see below; Mewtwo since 2026-12-13).
@@ -2717,6 +2721,8 @@ the owner may revisit:
 ## Open items
 
 Checked against the code on 2026-12-12. Act 2 is built and released (§3.2);
+#6489 (Team Rascal's tells, Latios by `latias-home`, Mewtwo's pay-off, the
+story beacons) was closed on 2026-12-13;
 this is what the design still leaves undone, and the owner's one open
 question.
 
@@ -2730,10 +2736,6 @@ question.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
   party (the Back Lanes chase is solo), and the skip for a key scene a guest
   has already witnessed.
-- #6489 **Act 2's story pieces left** (§3.2): Wish Cave's and the lake
-  trio's scenes on a run floor rather than only the boss floor. Team
-  Rascal's tells, Latios's fight by `latias-home` and Mewtwo's pay-off were
-  built on 2026-12-13.
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room
