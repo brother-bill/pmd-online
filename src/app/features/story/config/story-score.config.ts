@@ -27,6 +27,13 @@ import { AMBIENCE_BGM, BOSS_ENDING_BGM, STORY_BGM, STORY_SCORE_BGM } from '../..
  * Without one, the cue keeps a `track` row's opening and does nothing
  * otherwise.
  *
+ * Any row may also hold an `ambience` bed for the scene (doc 70 §11, doc 71
+ * §12: the place's sound under the scene). Under `silence` it is all there
+ * is; under a track it is a PURE loop (a registry row with no `music` of its
+ * own, so it can never replace the row's track), and `AmbienceService`
+ * ducks it under the music (owner 2026-11-28: ambience "quiet/subtle
+ * underneath" a scene's music). A bed whose loop is not shipped is silent.
+ *
  * Every track was chosen from the owner's listening pass
  * (`shared/config/music-vibes.data.json`, read through `music-catalog.ts`)
  * by the owner's tags and notes, not by title, and `why` quotes the note
@@ -41,11 +48,21 @@ import { AMBIENCE_BGM, BOSS_ENDING_BGM, STORY_BGM, STORY_SCORE_BGM } from '../..
  * the keeper scenes' cues); the beach's cold open and the
  * home's arrival are their own scenes' (`BeachIntroScene`, `PlotScene`).
  */
-export type StoryScore =
-    | { readonly kind: 'track'; readonly track: string; readonly cue?: string; readonly why: string }
-    | { readonly kind: 'silence'; readonly ambience?: AmbienceId; readonly cue?: string; readonly why: string }
-    | { readonly kind: 'map'; readonly cue?: string; readonly why: string }
-    | { readonly kind: 'scene'; readonly plays: readonly string[]; readonly cue?: string; readonly why: string };
+export type StoryScore = StoryScoreBase &
+    (
+        | { readonly kind: 'track'; readonly track: string }
+        | { readonly kind: 'silence' }
+        | { readonly kind: 'map' }
+        | { readonly kind: 'scene'; readonly plays: readonly string[] }
+    );
+
+interface StoryScoreBase {
+    /** The track the scene's own cue brings in mid-scene. */
+    readonly cue?: string;
+    /** The place's bed under the scene (`ambience-registry.ts`); a pure loop under any music. */
+    readonly ambience?: AmbienceId;
+    readonly why: string;
+}
 
 /** Beat id → its score. Order is story order, nothing more. */
 export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
@@ -188,6 +205,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act3.square-skips': {
         kind: 'track',
         track: STORY_SCORE_BGM.sawSomethingAgain,
+        ambience: 'clocks-out-of-step',
         why: 'The day cycle stutters and the brothers swap counters: "thought provoking and spooky dialogue ambience".',
     },
     'act3.briefing': {
@@ -199,6 +217,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act3.halfturn': {
         kind: 'track',
         track: STORY_SCORE_BGM.buriedRelic,
+        ambience: 'halfturn-river',
         why: 'The ferry arrives before it leaves and Slowpoke is early: a new region, told as comedy (owner: cheerful, playful, adventurous, dramatic; "nice song +1").',
     },
     'act3.offer': {
@@ -255,11 +274,13 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act3.the-road-north': {
         kind: 'track',
         track: STORY_SCORE_BGM.greatCanyonDx,
+        ambience: 'observatory-snow',
         why: 'The Observatory\'s map wall, both dragon doors opening (owner: adventurous, mysterious, dramatic, epic; legendary, reveal; "nice song +1").',
     },
     'act3.charizard-goes': {
         kind: 'track',
         track: STORY_SCORE_BGM.greatCanyonBlue,
+        ambience: 'observatory-snow',
         why: 'Charizard leaves at dawn, "I\'m not staying to watch" (owner: hopeful, dramatic, calm, bittersweet; heartfelt; "nice song +1").',
     },
     'act3.map': {
@@ -288,6 +309,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act4.harrowfield': {
         kind: 'track',
         track: STORY_SCORE_BGM.dream,
+        ambience: 'barley-wind',
         why: 'Harrowfield and the shrine carrot Calyrex reads: "dreamlike/thought provoking" (sacred).',
     },
     'act4.hold-it': {
@@ -298,6 +320,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act4.lastlight': {
         kind: 'track',
         track: STORY_SCORE_BGM.mtBlaze,
+        ambience: 'lastlight-cliff',
         why: 'The farthest lamp and Kirlia\'s board (owner: adventurous, mysterious, dramatic, hopeful; reveal; "nice song +1").',
     },
     'act4.masks': {
@@ -313,6 +336,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
     'act4.walk': {
         kind: 'track',
         track: STORY_SCORE_BGM.springCave,
+        ambience: 'crowd-cobbles',
         why: 'The walk to the Chasm\'s gate (owner: adventurous, mysterious, tense; "nice song +1").',
     },
     'act4.unbinding': {
@@ -334,6 +358,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         kind: 'track',
         track: STORY_SCORE_BGM.timeGearRemix,
         cue: BOSS_ENDING_BGM.wishForPeace,
+        ambience: 'well-voices',
         why: 'The Return, Act 4\'s last scene. From the first line, the voices out of the well at dusk: "great song to play when revealing plot/storytelling" (owner: bittersweet, lonely, calm, mysterious; favorite). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the bell from the hill path the cue: "A remix of 161, Farther Away…", grief\'s leitmotif turned hopeful.',
     },
     'epilogue.names': {
@@ -350,6 +375,7 @@ export const STORY_SCORE: Readonly<Record<string, StoryScore>> = {
         kind: 'track',
         track: STORY_BGM.endOfDay,
         cue: BOSS_ENDING_BGM.goodnight,
+        ambience: 'evensong-evening',
         why: 'The Partner\'s town at dusk, the lamps lit door by door: from the first line the evening theme, the end of a day (owner: cheerful, calm, hopeful). Until 2026-11-29 the opening played over the square\'s theme (act-end check, owner playtest: music from the first line). At the step onto the lane the cue: the evening song from its own tower, "Goodnight", the cue A3-2a first played (doc 71 A4-7c).',
     },
     'epilogue.well': {

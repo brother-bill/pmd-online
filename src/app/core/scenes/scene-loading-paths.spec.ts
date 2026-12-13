@@ -68,7 +68,7 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
     { file: 'features/town/scenes/district/district.scene.ts', calls: { transitionTo: 2, transitionToKey: 2, transitionToLazy: 1 },
         routes: ['Any town map → Main menu (skip recovery failed)', 'Any town map → Plot (skip home pending)',
             'Any town map → its road exit', 'Any town map → Square (party Follow)',
-            'Square / Landing → a region map with a story scene (the Long Walk, Saltlight, Harrowfield; region-story-handoff.ts, R85)'] },
+            'Square / Landing → a region map with a story scene (the Long Walk, Saltlight, Halfturn, the Observatory, Harrowfield, Lastlight; region-story-handoff.ts, R85)'] },
     { file: 'features/town/scenes/region/region.scene.ts', calls: { transitionTo: 1 },
         routes: ['A region map → back where the player stood at home, once its story scene is told (R85)'] },
     { file: 'features/town/scenes/district/guild-grounds.scene.ts', calls: { transitionTo: 1, transitionToLazy: 6 },

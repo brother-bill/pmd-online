@@ -15,8 +15,29 @@ import { SceneService } from '../scene/scene.service';
 import { ambienceTracks, catalogTrack } from '../../../shared/config/music-catalog';
 import { AMBIENCE_BGM, HUB_BGM, SOUTH_BGM } from '../../../shared/config/music-registry';
 import { AMBIENCE_REGISTRY, AMBIENCE_TRACKS } from './ambience-registry';
-import type { AmbienceTrack } from './ambience-registry';
+import type { AmbienceId, AmbienceTrack } from './ambience-registry';
 import { AmbienceService } from './ambience.service';
+
+/** The loops ticket #6495 names (doc 70 §14 item 18, doc 71 §15 item 18), besides the summit's wind. */
+const ACTS_3_AND_4_BEDS: readonly AmbienceId[] = [
+    'clocks-out-of-step',
+    'halfturn-river',
+    'spacial-rift',
+    'abyss-backwards-wind',
+    'nightmare-sleepers',
+    'crater-rumble',
+    'plateau-wind',
+    'observatory-snow',
+    'evensong-evening',
+    'barley-wind',
+    'orchard-hooves',
+    'lastlight-cliff',
+    'loyal-chains',
+    'hiding-forest',
+    'crowd-cobbles',
+    'silent-chimes',
+    'well-voices',
+];
 
 /**
  * The ambient beds (owner R21 point 33; owner 2026-11-28): the sea at the
@@ -285,8 +306,9 @@ describe('AmbienceService', () => {
     });
 
     it('today two generated loops are shipped and the summit\'s wind is wanted, each under the owner\'s ambience track of its kind as the place\'s music', () => {
-        expect(AMBIENCE_TRACKS.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake', 'summit-wind']);
-        for (const track of AMBIENCE_TRACKS) {
+        const places = AMBIENCE_TRACKS.filter(track => !ACTS_3_AND_4_BEDS.includes(track.id));
+        expect(places.map(track => track.id).sort()).toEqual(['landing-sea', 'pond-lake', 'summit-wind']);
+        for (const track of places) {
             expect(track.file?.startsWith('sound/ambience/'), track.id).toBe(true);
             // The summit's loop is not generated yet (R20): named, never fetched.
             expect(track.shipped, track.id).toBe(track.id !== 'summit-wind');
@@ -298,6 +320,20 @@ describe('AmbienceService', () => {
         expect(AMBIENCE_TRACKS.find(t => t.id === 'landing-sea')?.music).toBe(AMBIENCE_BGM.landingSea);
         expect(AMBIENCE_BGM.landingSea).toBe(SEA_TRACK);
         expect(AMBIENCE_BGM.pondLake).toBe(LAKE_TRACK);
+    });
+
+    it('the Acts 3 and 4 beds (ticket #6495) are pure loops in the ambience folder, each named and none fetched until it ships', () => {
+        expect(AMBIENCE_TRACKS.map(track => track.id)).toEqual(expect.arrayContaining([...ACTS_3_AND_4_BEDS]));
+        for (const id of ACTS_3_AND_4_BEDS) {
+            const track = AMBIENCE_TRACKS.find(row => row.id === id);
+            expect(track?.file, id).toBe(`sound/ambience/${id}.mp3`);
+            // A pure loop: no music of its own, so the beat's track or the
+            // Keeper's is never replaced by it (it ducks under them).
+            expect(track?.music, id).toBeUndefined();
+            expect(track?.level, id).toBeLessThanOrEqual(1);
+            // Not generated yet: a row flips with its upload.
+            expect(track?.shipped, id).toBe(false);
+        }
     });
 
     describe('the place\'s music (owner 2026-11-28)', () => {

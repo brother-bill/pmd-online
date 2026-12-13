@@ -17,6 +17,9 @@ import {
     type KeeperSceneSpec,
 } from './keeper-scene';
 import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
+import { AMBIENCE_TRACKS } from '../../../core/services/ambience/ambience-registry';
+import * as ACT3 from './keeper-scenes.act3';
+import * as ACT4 from './keeper-scenes.act4';
 
 /**
  * The runner's in-dialogue directions (`KeeperStagingDirection`): walk,
@@ -795,5 +798,69 @@ describe('The Keeper gift pays on the first clear only (owner 2026-12-06)', () =
         expect(paid.said).not.toContain('gift');
         expect(paid.batches).toContainEqual([BOSS_REWARD_GIVEN_KEY]);
         expect(paid.batches.length).toBe(owed.batches.length);
+    });
+});
+
+describe('a Keeper scene\'s ambient bed (ticket #6495)', () => {
+    it('is held from the walk-in through the talk, and let go when the intro ends, music left to the fight', async () => {
+        const { ctx } = harness();
+        const events: string[] = [];
+        const placeSound = {
+            play: vi.fn((id: string) => void events.push(`claim:${id}`)),
+            stop: vi.fn((id: string, opts?: { handBackMusic?: boolean }) => void events.push(`let-go:${id}:${String(opts?.handBackMusic)}`)),
+        };
+        Object.assign(ctx, { placeSound });
+        const say = ctx.say.bind(ctx);
+        ctx.say = async lines => {
+            events.push('say');
+            return say(lines);
+        };
+        await playKeeperIntro(ctx, spec([line('a')], { ambience: 'clocks-out-of-step', challenge: [line('b')] }));
+        expect(events).toEqual(['claim:clocks-out-of-step', 'say', 'say', 'let-go:clocks-out-of-step:false']);
+    });
+
+    it('is let go even when the visit is lost mid-talk', async () => {
+        const { ctx } = harness();
+        const placeSound = { play: vi.fn(), stop: vi.fn() };
+        Object.assign(ctx, { placeSound });
+        ctx.say = async () => {
+            throw new Error('visit lost');
+        };
+        await expect(playKeeperIntro(ctx, spec([line('a')], { ambience: 'spacial-rift' }))).rejects.toThrow('visit lost');
+        expect(placeSound.stop).toHaveBeenCalledWith('spacial-rift', { handBackMusic: false });
+    });
+
+    it('claims nothing for a scene without one, and a stand-in context with no place sound plays on', async () => {
+        const { ctx, said } = harness();
+        const placeSound = { play: vi.fn(), stop: vi.fn() };
+        Object.assign(ctx, { placeSound });
+        await playKeeperIntro(ctx, spec([line('a')]));
+        expect(placeSound.play).not.toHaveBeenCalled();
+        const bare = harness();
+        await playKeeperIntro(bare.ctx, spec([line('a')], { ambience: 'plateau-wind' }));
+        expect(bare.said).toEqual(['a']);
+        expect(said).toEqual(['a']);
+    });
+
+    it('every story Keeper\'s bed is a pure loop of the registry, so it ducks under the Keeper\'s track and never replaces it', () => {
+        const scenes = [...Object.values(ACT3), ...Object.values(ACT4)].filter(
+            (value): value is KeeperSceneSpec => typeof value === 'object' && value !== null && 'mood' in value && 'intro' in value,
+        );
+        const beds = scenes.flatMap(scene => (scene.ambience ? [scene.ambience] : []));
+        // Doc 70 §11 and doc 71 §12: Temporal Tower, Spacial Rift, World Abyss, The Nightmare,
+        // Dark Crater, Hidden Land; Apple Woods, the three Paths, Uproar Forest, the Chasm.
+        expect(new Set(beds)).toEqual(
+            new Set([
+                'clocks-out-of-step', 'spacial-rift', 'abyss-backwards-wind', 'nightmare-sleepers', 'crater-rumble', 'plateau-wind',
+                'orchard-hooves', 'loyal-chains', 'hiding-forest', 'silent-chimes',
+            ]),
+        );
+        for (const bed of beds) {
+            const row = AMBIENCE_TRACKS.find(track => track.id === bed);
+            expect(row, bed).toBeDefined();
+            expect(row?.music, bed).toBeUndefined();
+        }
+        expect(ACT4.OKIDOGI_FIRST.ambience).toBe('loyal-chains');
+        expect(ACT3.DIALGA_FIRST.ambience).toBe('clocks-out-of-step');
     });
 });

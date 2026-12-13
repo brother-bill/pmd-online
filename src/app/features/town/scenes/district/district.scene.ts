@@ -3895,31 +3895,33 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Apply `beat`'s opening (`story-score.config.ts`) as its scene starts:
-     * a `track` crossfades in, `silence` fades the map's track out and holds
-     * the row's ambient bed (unless the map already holds it). Returns how to
-     * end it: the bed let go, and, while the visit is still the scene's, the
-     * map's own track back. Null when there is nothing to undo (no row, or a
-     * `map` / `scene` row with no cue: the scene manages its own music).
+     * a `track` crossfades in, `silence` fades the map's track out, and any
+     * row's ambient bed is held for the scene (unless the map already holds
+     * it; under a track it is a pure loop, ducked). Returns how to end it:
+     * the bed let go, and, while the visit is still the scene's, the map's
+     * own track back when the row took the music. Null when there is nothing
+     * to undo (no row, or a `map` / `scene` row with no cue and no bed: the
+     * scene manages its own music).
      */
     private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
         // Falsy, not just null: a scene double built from the prototype has no field initializers.
         const score = beat ? this.storyScoreRow(beat) : undefined;
         if (!score) return null;
         const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
+        const takesMusic = score.kind === 'track' || score.kind === 'silence' || score.cue !== undefined;
+        if (!takesMusic && !score.ambience) return null;
         if (score.kind === 'track') {
             void this.musicService.play(score.track, { fadeInMs, crossfadeMs });
         } else if (score.kind === 'silence') {
             void this.musicService.stop(crossfadeMs);
-            if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
-                this.placeSound.play(score.ambience);
-                this.scoreClaim = score.ambience;
-            }
-        } else if (!score.cue) {
-            return null;
+        }
+        if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
+            this.placeSound.play(score.ambience);
+            this.scoreClaim = score.ambience;
         }
         return ownsVisit => {
             this.releaseScoreClaim();
-            if (ownsVisit) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
+            if (ownsVisit && takesMusic) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
         };
     }
 

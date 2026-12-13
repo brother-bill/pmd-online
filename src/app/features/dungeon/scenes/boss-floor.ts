@@ -106,6 +106,7 @@ import type { StoryScript } from '../../story/lib/story-script';
 import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
+import type { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import type { StorySayService } from '../../story/services/story-say.service';
 import type { DungeonRunService } from '../services/dungeon-run.service';
@@ -183,6 +184,8 @@ export interface BossFloorHost {
     readonly dungeonTurnStore: DungeonTurnStore;
     readonly musicService: MusicService;
     readonly battleSfx: BattleSfxService;
+    /** The place's ambient bed, for a Keeper scene's `ambience` (absent in a stand-in host: no bed). */
+    readonly placeSound?: AmbienceService;
     readonly uiSettings: UiSettingsService;
     readonly phoneLayout: PhoneLayoutService;
     readonly assetService: AssetService;
@@ -1620,6 +1623,7 @@ export class BossFloor {
             },
             reframe: () => this.bossScene?.camera.refresh(),
             cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
+            placeSound: this.host.placeSound,
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);

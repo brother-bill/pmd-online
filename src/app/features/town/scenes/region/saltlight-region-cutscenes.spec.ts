@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { TOWN_BELL_SFX } from '../../../story/config/story-sound.config';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES } from '../district/act2-landing-cutscenes';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../district/act2-saltlight-epilogue';
 import { onGround } from '../../../../../testing/stage-walk-audit';
@@ -239,7 +239,7 @@ describe('A2-5e, Ampharos goes to Saltlight, on the map', () => {
         const lit = run.at('lamp:0.6');
         expect(spark).toBeGreaterThan(run.at(`say:${L.meet.at(-1)!.key}`));
         expect(lit).toBeLessThan(run.at(`say:${L.lit[0].key}`));
-        const bell = run.at(`sfx:${BELL_RING_SFX}`);
+        const bell = run.at(`sfx:${TOWN_BELL_SFX}`);
         expect(bell).toBeGreaterThan(run.at(`say:${L.lit.at(-1)!.key}`));
         expect(bell).toBeLessThan(run.at(`say:${L.bell[0].key}`));
         // A dip, and back up: it never goes out.

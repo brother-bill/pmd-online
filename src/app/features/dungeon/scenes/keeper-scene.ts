@@ -9,6 +9,7 @@ export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
 import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossOutroTrack } from '../../../shared/config/music-registry';
+import type { AmbienceId } from '../../../core/services/ambience/ambience-registry';
 import type { BossSceneBgm } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
@@ -483,6 +484,15 @@ export interface KeeperSceneSpec {
     after?: KeeperBlock;
     /** A one-shot sound for the entrance; any `sound/battle` key. */
     entranceSfx?: string;
+    /**
+     * The place's bed under the arrival and the talk before the fight (doc
+     * 70 §11, doc 71 §12): held from the walk-in until the intro ends (the
+     * fight's white, or a passed floor), through `ctx.placeSound`. A pure
+     * loop (no `music` of its own, `keeper-scene-directions.spec.ts`), so it
+     * ducks under the Keeper's track instead of replacing it; silent until
+     * its loop ships.
+     */
+    ambience?: AmbienceId;
     /**
      * A `phases` boss's forme changes, in the order they happen (Deoxys:
      * Defense to Attack, Attack to Speed). Said during the fight, between
@@ -1255,6 +1265,18 @@ export async function playKeeperIntro(
     spec: KeeperSceneSpec,
     memory: KeeperMemory = {},
 ): Promise<void> {
+    if (ctx.isActive?.() === false) return;
+    const bed = spec.ambience;
+    if (bed) ctx.placeSound?.play(bed);
+    try {
+        await runKeeperIntro(ctx, spec, memory);
+    } finally {
+        // The fight (or the next scene) plays its own; the bed was the talk's.
+        if (bed) ctx.placeSound?.stop(bed, { handBackMusic: false });
+    }
+}
+
+async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, memory: KeeperMemory): Promise<void> {
     const active = () => ctx.isActive?.() !== false;
     if (!active()) return;
     // Before the first spawn, so the Keeper's and the cast's loads carry
