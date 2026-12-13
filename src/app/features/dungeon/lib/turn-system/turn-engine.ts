@@ -87,6 +87,8 @@ import {
     getPMDSpecies,
     getPMDMove,
     getMoveMechanics,
+    moveRankKey,
+    moveRankStep,
 } from '../../../../shared/lib/pokemon-data';
 import {
     abilityBellyDrainSteps,
@@ -203,6 +205,7 @@ import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
 import { moveRankPpBonuses } from './body-move-ranks';
+import type { MoveRankLedger } from '../progression/move-rank-ledger';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
@@ -3887,7 +3890,7 @@ export class TurnEngine implements TurnEngineContext {
                 await this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
                     this.reportEnemyEffects(results);
                     this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
-                });
+                }, repeat);
                 animationHandled = true;
                 cast = true;
             }
@@ -4326,8 +4329,12 @@ export class TurnEngine implements TurnEngineContext {
         action: EntityAction,
         firstAnimation: Promise<void>,
         onResolved?: (results: CombatResult[]) => void,
+        repeat = false,
     ): Promise<void> {
         let first = true;
+        // One rank point per use at most (doc 87 §3.4), however many strikes
+        // or targets it has; a weather repeat is the same use (`repeat`).
+        let rankEarned = repeat;
         for (const resolve of CombatResolver.strikes(attacker, action, this)) {
             let animation = firstAnimation;
             if (!first) {
@@ -4368,8 +4375,66 @@ export class TurnEngine implements TurnEngineContext {
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
             this.playSwapWalks();
+            if (!rankEarned && this.earnsMoveRank(attacker, action) && this.damagedFoe(attacker, results)) {
+                rankEarned = true;
+                this.earnMoveRankPoint(action.moveName!);
+            }
             first = false;
         }
+    }
+
+    /**
+     * Does this use of `action` earn its move a rank point if it hurts a foe
+     * (doc 87 §3.4, §4)? Only a cast move (not the regular attack, not a
+     * move another one called), only on a run with a ledger, and only by a
+     * body carrying the team's ranks: the leader and the player's own roster
+     * partners. A story guest, an escort, a peer's mirror, a decoy and every
+     * foe carry none, so they never earn.
+     */
+    private earnsMoveRank(attacker: DungeonEntity, action: EntityAction): boolean {
+        if (!this.moveRankLedger || !action.moveName || action.calledMove) return false;
+        if (!attacker.moveRanks || attacker.isRemotePeer || attacker.isDecoy) return false;
+        return attacker === this.playerAdapter || attacker.isPlayer || attacker.isAlly;
+    }
+
+    /**
+     * Did one strike deal damage to a foe of `attacker`? A miss, a guard, an
+     * immunity, a heal and damage only to allies did not (doc 87 §3.4). Read
+     * before the strike's knockouts leave the board.
+     */
+    private damagedFoe(attacker: DungeonEntity, results: readonly CombatResult[]): boolean {
+        return results.some(result => {
+            if (!result.hit || result.damage <= 0 || !result.targetId) return false;
+            const target = this.getEntitiesById(result.targetId);
+            return !!target && target !== attacker && isEnemy(target) !== isEnemy(attacker);
+        });
+    }
+
+    /**
+     * One rank point for `moveName` (doc 87 §3.4), and a rank-up at once
+     * when it crosses a threshold (§4): every body carrying the team's ranks
+     * fights at the new rank from its next use, the max PP the rank adds
+     * rises on each body that knows the move, its current PP by the same
+     * amount (a rank-up never feels like losing PP), and the log says so.
+     * No RNG is drawn.
+     */
+    private earnMoveRankPoint(moveName: string): void {
+        const earned = this.moveRankLedger?.earn(moveName);
+        if (!earned || earned.toRank === earned.fromRank) return;
+        const ranks = this.moveRankLedger!.ranks();
+        const ppGain =
+            moveRankStep(moveName, earned.toRank).ppBonus - moveRankStep(moveName, earned.fromRank).ppBonus;
+        const team: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        for (const body of team) {
+            if (!body.moveRanks || body.isRemotePeer || body.isDecoy) continue;
+            body.moveRanks = ranks;
+            if (ppGain <= 0) continue;
+            for (const slot of this.ppTracker.getMoveSlotsForEntity(body.id) ?? []) {
+                if (moveRankKey(slot.name) === earned.moveId) this.ppTracker.raiseMaxPp(body.id, slot.name, ppGain);
+            }
+        }
+        this.addMessage('dungeon.log.move.rank-up', { move: moveName, rank: earned.toRank });
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**
@@ -6110,6 +6175,18 @@ export class TurnEngine implements TurnEngineContext {
 
     setMaxBellyRaise(raise: number): void {
         this.maxBellyRaise = raise;
+    }
+
+    /**
+     * The run's move rank ledger (doc 87 §3.4, `DungeonRunService.moveRankLedger`),
+     * set on every floor's engine as Well rested is. Null (the default, and
+     * a dojo bout's or a spar's) earns nothing, so the combat goldens and
+     * every engine a spec builds run as before.
+     */
+    private moveRankLedger: MoveRankLedger | null = null;
+
+    setMoveRankLedger(ledger: MoveRankLedger | null): void {
+        this.moveRankLedger = ledger;
     }
 
     /**

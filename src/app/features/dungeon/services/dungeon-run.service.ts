@@ -9,6 +9,7 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
+import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -325,6 +326,13 @@ export class DungeonRunService implements RunInPlay {
      * run start or end clears it: the meal ends on leaving the dungeon.
      */
     private _mealArmed = false;
+    /**
+     * The run's move rank points (doc 87 §5, `MoveRankLedger`): a fresh one
+     * at every run start and end, the parked run's unbanked points on a
+     * resume (`setResume`). Read through `moveRankLedger`, which hides it
+     * outside a run and in a dojo bout or a spar.
+     */
+    private _moveRanks = new MoveRankLedger();
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
     /**
      * A seed the NEXT seedless run start must take, then forget (e2e).
@@ -814,6 +822,20 @@ export class DungeonRunService implements RunInPlay {
         this._restedBellyBonus = expedition ? (resume.restedBellyBonus ?? 0) : 0;
         const meal = expedition ? cafeMealRunOf(resume.cafeMeal) : undefined;
         this._cafeMeal.set(meal ? { dish: meal.dish, lastFloor: cafeMealLastFloor(resume.floor, meal.floorsLeft) } : null);
+        // The rank points the run earned before it was parked and had not
+        // banked yet come back with it (doc 87 §5).
+        this._moveRanks = new MoveRankLedger({}, resume.moveRankPoints);
+    }
+
+    /**
+     * The run's move rank ledger (doc 87 §4, §5): what the team's roster
+     * Pokémon fight with and earn into. Null outside a run, and in a dojo
+     * bout or a spar, where no body carries a rank or earns one. The Pit, a
+     * raid, a story run and the tutorial all keep the team's ranks.
+     */
+    moveRankLedger(): MoveRankLedger | null {
+        if (!this.isActive() || this.isDojo()) return null;
+        return this._moveRanks;
     }
 
     /**
@@ -845,6 +867,7 @@ export class DungeonRunService implements RunInPlay {
         this._restedBellyBonus = 0;
         this._mealArmed = armed;
         this._cafeMeal.set(null);
+        this._moveRanks = new MoveRankLedger();
     }
 
     /**

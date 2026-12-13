@@ -68,6 +68,8 @@ import {
     rollGender,
     speciesGenders,
     normalizeIqSkillsOff,
+    addMoveRankPoints,
+    moveRankPointsOf,
 } from '../../../shared/lib/pokemon-data';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { rowsFit } from '../../../shared/lib/items/item-stacking';
@@ -3338,6 +3340,32 @@ export class SaveService {
             console.warn(`[missions] refused ${id}: ${from} → ${to}`);
         }
         return false;
+    }
+
+    // ─── move ranks (doc 87 §5) ───
+
+    /**
+     * The team's move rank points as the profile holds them, read
+     * tolerantly (`moveRankPointsOf`): what a run starts from.
+     */
+    async moveRankPoints(): Promise<Record<string, number>> {
+        return moveRankPointsOf((await this.getProfile()).moveRanks);
+    }
+
+    /**
+     * Fold a run's earned move rank points into the profile (`moveRanks`),
+     * each move held to rank 5's threshold. Called where the run banks its
+     * experience (a floor advance, a Rest, the run's end), so a failed run
+     * keeps what it earned. Inside the profile lock, so two banks in a row
+     * add up rather than the second writing over the first. Nothing to bank
+     * writes nothing.
+     */
+    async bankMoveRankPoints(earned: Readonly<Record<string, number>>): Promise<void> {
+        if (Object.keys(moveRankPointsOf(earned)).length === 0) return;
+        await this.mutateProfile(current => ({
+            patch: { moveRanks: addMoveRankPoints(current.moveRanks, earned) },
+            result: null,
+        }));
     }
 
     // ─── rank points (doc 04) ───
