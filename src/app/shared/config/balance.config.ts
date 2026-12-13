@@ -6944,6 +6944,25 @@ export const BALANCE = {
         cacheMs: 30_000,
     },
     /**
+     * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
+     * hall (`GuildRollService`, `/pmd/guilds/*`).
+     *
+     *  - `requestTimeoutMs`: every guild route, one hop, like `FRIENDS`; also
+     *    a guild's Report (`POST /pmd/players/report`, reason `guild`).
+     *  - `pageSize`: guilds a page of the roll shows. Under the contract's
+     *    `PAGE_LIMIT_MAX`, and short enough that a page fits the dialog
+     *    without a scroll on a 1080p view.
+     *  - `foundMinRankTier`: the team rank a player needs to found a guild
+     *    (Silver), beside the Charter (`square.charter`). The server's own
+     *    bar is the account's age (`GUILD_TIMERS.foundMinAccountAgeDays`);
+     *    this one is the game's, so the form is never offered before it.
+     */
+    guildRoll: {
+        requestTimeoutMs: 6_000,
+        pageSize: 8,
+        foundMinRankTier: 3,
+    },
+    /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
      * relay's `t: 'cafe'` frames (`WorldRoom.sendCafe`, `ZosmaCafeService`).
      *

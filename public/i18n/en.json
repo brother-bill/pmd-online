@@ -9031,7 +9031,8 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Notice Board (Team Log)",
-                    "ampharos": "The Lampkeeper"
+                    "ampharos": "The Lampkeeper",
+                    "guildRoll": "Guild Roll"
                 },
                 "ampharos": {
                     "greeting": {
@@ -17472,7 +17473,8 @@
                     "name": "Playtester",
                     "about": "Tries new parts of the game before they ship."
                 }
-            }
+            },
+            "guild": "Guild: {{guild}}"
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -17831,6 +17833,228 @@
             },
             "end": {
                 "done": "Your watch is over."
+            }
+        },
+        "guild_roll": {
+            "title": "Guild Roll",
+            "intro": "Every player Guild is registered here, in the hall of the Lampkeepers' Guild. Read the roll, ask to join a Guild, or found your own.",
+            "sign-in": "The Guild Roll is kept for signed-in players. Sign in to read it, join a Guild or found one.",
+            "sign-in-button": "Sign in",
+            "guild-label": "{{name}} [{{tag}}]",
+            "members": "{{count}}/{{max}} members",
+            "open-to-new": "Open to new players",
+            "yours": "Your Guild: {{guild}} ({{role}})",
+            "open-yours": "Open",
+            "view": "View",
+            "back": "Back",
+            "cancel": "Cancel",
+            "retry": "Try again",
+            "decline": "Decline",
+            "decline-for-good": "Don't ask again",
+            "declined": "Declined.",
+            "never": {
+                "title": "Don't ask again?",
+                "invite": "Decline, and {{guild}} can't invite you again.",
+                "application": "Decline, and {{player}} can't ask to join this Guild again."
+            },
+            "roll": {
+                "heading": "At the board",
+                "list": "Registered Guilds",
+                "loading": "Reading the roll…",
+                "empty": "No Guild is on the roll yet. Found the first one!",
+                "end": "No more Guilds on the roll.",
+                "prev": "Previous page",
+                "next": "Next page",
+                "page": "Page {{n}}"
+            },
+            "invites": {
+                "heading": "Invites to you",
+                "from": "{{guild}} invited you to join.",
+                "join": "Join",
+                "joined": "You joined {{guild}}!"
+            },
+            "applied": {
+                "heading": "Your applications",
+                "waiting": "You asked to join {{guild}}. Waiting for an answer."
+            },
+            "role": {
+                "leader": "Leader",
+                "officer": "Officer",
+                "member": "Member"
+            },
+            "found": {
+                "open-form": "Found a Guild",
+                "heading": "Found a Guild",
+                "intro": "Choose a name, a short tag and an emblem. You will be the Guild's leader.",
+                "blocked": {
+                    "charter": "Founding a Guild opens once the Lampkeepers' Guild's Charter is found.",
+                    "rank": "Founding a Guild opens at Silver rank.",
+                    "in-guild": "You already belong to a Guild.",
+                    "rejoin-wait": "You left a Guild less than a day ago. You can found or join one again after that."
+                },
+                "name": "Guild name",
+                "name-hint": "{{min}} to {{max}} letters, numbers, spaces and ' - . &",
+                "tag": "Tag",
+                "tag-hint": "{{min}} to {{max}} letters or numbers, shown beside the name",
+                "keyboard-name": "Keyboard for the name",
+                "keyboard-tag": "Keyboard for the tag",
+                "hide-keyboard": "Hide keyboard",
+                "keyboard-done": "Done",
+                "part": {
+                    "shape": "Shape",
+                    "symbol": "Symbol",
+                    "primary": "Shape color",
+                    "secondary": "Symbol color"
+                },
+                "open": "Open to new players",
+                "open-hint": "Players new to the game see the Guilds open to them first on the roll.",
+                "submit": "Found the Guild",
+                "submitting": "Founding…",
+                "done": "{{guild}} is on the roll!",
+                "preview-name": "Your Guild",
+                "refusal": {
+                    "name-short": "A name needs at least {{min}} characters.",
+                    "name-long": "A name can be at most {{max}} characters.",
+                    "name-not-allowed": "That name can't be used. Use letters, numbers, spaces and ' - . &, starting and ending with a letter or number.",
+                    "tag-not-allowed": "A tag is {{min}} to {{max}} letters or numbers."
+                }
+            },
+            "card": {
+                "loading": "Reading the Guild's card…",
+                "founded": "Founded {{date}}",
+                "facts": "Records",
+                "rescues": "Confirmed rescues",
+                "raids": "Raid rewards claimed",
+                "roster": "Members",
+                "team": "Team {{team}}",
+                "make-leader": "Make leader",
+                "make-officer": "Make officer",
+                "make-member": "Make member",
+                "remove": "Remove",
+                "leave": "Leave the Guild",
+                "apply": "Ask to join",
+                "applied": "You asked to join. The Guild's leader or an officer will answer.",
+                "applied-now": "You asked to join {{guild}}."
+            },
+            "applications": {
+                "heading": "Asking to join",
+                "from": "{{player}} wants to join.",
+                "accept": "Accept",
+                "accepted": "{{player}} joined the Guild.",
+                "none": "Nobody is waiting to join."
+            },
+            "invite": {
+                "open": "Invite a friend",
+                "heading": "Invite a friend",
+                "intro": "Only friends can be invited. They will find the invite here, at the Guild Roll.",
+                "send": "Invite",
+                "sent": "You invited {{player}}.",
+                "none": "No friends to invite. Friends already in the Guild are not listed.",
+                "loading": "Reading your friends…"
+            },
+            "leave": {
+                "body": "Leave {{guild}}? You can't join or found another Guild for a day.",
+                "body-last": "You are the last member of {{guild}}, so leaving takes it off the roll for good. You can't join or found another Guild for a day.",
+                "done": "You left {{guild}}."
+            },
+            "remove": {
+                "body": "Remove {{player}} from the Guild? They can't join another Guild for a day.",
+                "done": "{{player}} is no longer in the Guild."
+            },
+            "promote": {
+                "leader-body": "Make {{player}} the leader? You will become an officer.",
+                "leader-done": "{{player}} leads the Guild now.",
+                "officer-done": "{{player}} is an officer now."
+            },
+            "demote": {
+                "done": "{{player}} is a member now."
+            },
+            "report": {
+                "open": "Report",
+                "title": "Report {{guild}}",
+                "body": "Report this Guild's name, tag or emblem? Only the operators of the Lampkeepers' Guild read reports, and nobody in the Guild is told.",
+                "send": "Send report",
+                "outcome": {
+                    "sent": "Thanks. Your report about {{guild}} was sent.",
+                    "already-reported": "You already reported this Guild's leader today.",
+                    "report-limit": "You have sent as many reports as you can today. Please try again tomorrow.",
+                    "rate-limited": "Too many reports at once. Please try again in a moment.",
+                    "player-gone": "Could not report {{guild}}: it has no leader right now.",
+                    "signed-out": "Sign in to report a Guild.",
+                    "offline": "Could not reach the server. Check your connection and try again.",
+                    "unavailable": "Could not send the report right now. Please try again later."
+                }
+            },
+            "emblem": {
+                "label": "Emblem: {{shape}} in {{primary}}, {{symbol}} in {{secondary}}",
+                "shape": {
+                    "shield": "Shield",
+                    "circle": "Circle",
+                    "diamond": "Diamond",
+                    "hexagon": "Hexagon",
+                    "star": "Star",
+                    "pennant": "Pennant",
+                    "crest": "Crest",
+                    "lantern": "Lantern"
+                },
+                "symbol": {
+                    "beacon": "Beacon",
+                    "flame": "Flame",
+                    "leaf": "Leaf",
+                    "drop": "Drop",
+                    "bolt": "Bolt",
+                    "star": "Star",
+                    "moon": "Moon",
+                    "sun": "Sun",
+                    "wing": "Wing",
+                    "paw": "Paw",
+                    "gem": "Gem",
+                    "compass": "Compass"
+                },
+                "color": {
+                    "gold": "Gold",
+                    "amber": "Amber",
+                    "ember": "Ember",
+                    "crimson": "Crimson",
+                    "rose": "Rose",
+                    "violet": "Violet",
+                    "navy": "Navy",
+                    "sky": "Sky",
+                    "teal": "Teal",
+                    "meadow": "Meadow",
+                    "slate": "Slate",
+                    "ivory": "Ivory"
+                }
+            },
+            "outcome": {
+                "ok": "Done.",
+                "guild-gone": "That Guild is no longer on the roll.",
+                "player-gone": "That player is no longer in the Guild.",
+                "request-gone": "That invite or request has already been answered.",
+                "not-in-guild": "You don't belong to a Guild.",
+                "name-not-allowed": "That name can't be used. Please choose another.",
+                "tag-not-allowed": "That tag can't be used. Please choose another.",
+                "self-target": "You can't do that to yourself.",
+                "account-too-young": "Your account needs to be a week old to found a Guild.",
+                "not-permitted": "Your role in the Guild can't do that.",
+                "not-friends": "Only friends can be invited.",
+                "not-request-recipient": "That invite or request isn't yours to answer.",
+                "already-in-guild": "Already in a Guild. A player belongs to one Guild at a time.",
+                "name-taken": "Another Guild already has that name.",
+                "guild-full": "That Guild is full.",
+                "officer-limit": "The Guild already has as many officers as it can.",
+                "request-pending": "An invite or request is already waiting.",
+                "request-limit": "Too many invites or requests are waiting. Wait for some to be answered.",
+                "declined-for-good": "They asked not to be asked again.",
+                "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
+                "rename-cooldown": "A Guild can be renamed once a week.",
+                "leader-must-hand-over": "Make an officer the leader before you leave.",
+                "role-unchanged": "They already have that role.",
+                "rate-limited": "Too many requests at once. Please try again in a moment.",
+                "signed-out": "Sign in to use the Guild Roll.",
+                "offline": "Could not reach the server. Check your connection and try again.",
+                "invalid-response": "The server's answer could not be read. Please update the game.",
+                "unavailable": "The Guild Roll is not available right now. Please try again later."
             }
         }
     },

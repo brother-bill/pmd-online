@@ -45,6 +45,9 @@ import {
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
 import type { AccessorySlot } from '../../../../shared/lib/sprites/accessory-pose';
+import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
+import { GuildEmblemComponent } from '../guild-emblem/guild-emblem.component';
+import { emblemLabel, guildLabel } from '../guild-emblem/guild-emblem-text';
 import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerCardService } from '../../services/player-card/player-card.service';
 import { PlayerReportService } from '../../services/player-card/player-report.service';
@@ -53,6 +56,7 @@ import {
     ownLookSlots,
     PLAYER_CARD_FIGURE_STAGE_EM,
     playerCardFigureScale,
+    playerCardGuild,
     playerCardLevel,
     playerCardOrigin,
     playerCardStatRows,
@@ -196,6 +200,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
         RegisterOriginBadgeComponent,
         SpeciesArtNoteComponent,
         FriendActionComponent,
+        GuildEmblemComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
@@ -246,6 +251,14 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
                     <h2 class="name" [id]="headingId">{{ card.target.presence.name }}</h2>
                     @if (teamLine(); as team) {
                     <p class="team">{{ t('story.player-card.team', { team: team }) }}</p>
+                    }
+                    @if (guild(); as guild) {
+                    <!-- Their player Guild (doc 87 §6): its emblem, named in
+                         words for a screen reader, then its name and tag. -->
+                    <p class="guild">
+                        <app-guild-emblem class="guild-emblem" [emblem]="guild.emblem" [label]="guild.emblemLabel" />
+                        <span class="guild-name">{{ t('story.player-card.guild', { guild: guild.label }) }}</span>
+                    </p>
                     }
                     @if (rank() || level() !== null) {
                     <p class="rank">
@@ -535,8 +548,23 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             }
 
             .team,
+            .guild,
             .rank {
                 margin: 0 0 0.25em;
+            }
+
+            .guild {
+                display: flex;
+                align-items: center;
+                gap: 0.35em;
+            }
+
+            .guild-emblem {
+                font-size: 1.5em;
+            }
+
+            .guild-name {
+                overflow-wrap: anywhere;
             }
 
             .rank {
@@ -765,6 +793,7 @@ export class PlayerCardComponent {
     private readonly aliases = inject(PlayerAliasService);
     private readonly portraits = inject(PortraitLoaderService);
     private readonly looks = inject(OwnLookService);
+    private readonly guilds = inject(GuildRollService);
     private readonly reports = inject(PlayerReportService);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
@@ -827,6 +856,14 @@ export class PlayerCardComponent {
     protected readonly teamLine = computed(() => {
         const target = this.cardService.target();
         return target ? playerCardTeamLine(target, this.card()?.card.teamName ?? null) : null;
+    });
+
+    /** Their Guild's emblem and name in words (`playerCardGuild`), or null when the card cannot say. */
+    protected readonly guild = computed(() => {
+        const target = this.cardService.target();
+        const guild = target ? playerCardGuild(target, this.guilds.myGuild()) : null;
+        if (!guild) return null;
+        return { emblem: guild.emblem, label: guildLabel(this.trans, guild), emblemLabel: emblemLabel(this.trans, guild.emblem) };
     });
 
     protected readonly rank = computed(() => {
@@ -952,6 +989,8 @@ export class PlayerCardComponent {
                 this.loadProfile(opening, target.worldPeerId);
                 // My own badges ride on my card: one fetch a session, best-effort.
                 if (target.own) void this.aliases.loadOnce().catch(() => null);
+                // …and so does my Guild, read once a session (the Guild Roll re-reads it on every change).
+                if (target.own && this.guilds.signedIn() && this.guilds.mine() === null) void this.guilds.loadMine();
                 this.loadArt(opening, target.presence.species, target.presence.shiny);
                 // Smeargle's studio opens the own card straight into Edit look.
                 if (target.own && this.cardService.opensInLook()) this.toggleLook();

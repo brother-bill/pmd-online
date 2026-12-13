@@ -67,7 +67,7 @@ describe('the guild hall is the induction room (R83)', () => {
         }
     });
 
-    it('anchors both stations to points on the map, Ampharos on his induction mark', () => {
+    it('anchors every station to a point on the map, Ampharos on his induction mark', () => {
         for (const station of GUILD_HALL_STATIONS) {
             const anchor = hall.anchors.get(station.anchor);
             expect(anchor, station.key).toEqual({ x: station.x, y: station.y });
@@ -76,6 +76,18 @@ describe('the guild hall is the induction room (R83)', () => {
         expect({ x: master.x, y: master.y }).toEqual(GUILD_INTERIOR_MARKS.master);
         expect(master.npcName).toBe('Ampharos');
         expect(Number(master.npcId)).toBe(181);
+    });
+
+    it('keeps the Guild Roll on the right-hand board, the Team Log board\'s twin (doc 87 §6)', () => {
+        const left = GUILD_HALL_STATIONS.find(station => station.key === 'noticeboard')!;
+        const right = GUILD_HALL_STATIONS.find(station => station.key === 'guildRoll')!;
+        // Same height on the back wall, across the ladder from the Team Log.
+        expect(right.y).toBe(left.y);
+        expect(right.x).toBeGreaterThan(GUILD_INTERIOR_MARKS.master.x);
+        expect(left.x).toBeLessThan(GUILD_INTERIOR_MARKS.master.x);
+        // A board, not a keeper: nobody stands there to swap with.
+        expect(right.npcId).toBeUndefined();
+        expect(right.swappable).toBeUndefined();
     });
 
     it('greets in all three languages, and names the board and the hall in them', () => {

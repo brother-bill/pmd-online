@@ -19,7 +19,7 @@ import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
  * `public/maps/guild-hall.json` adds what a walkable map needs: colliders
  * from a hand-drawn floor mask (`author:zone-collision`), the walls, the
  * back wall's hedges, the ladder's alcove, the sign and the stone seat
- * ruled out, and three points on its "Stations" layer.
+ * ruled out, and four points on its "Stations" layer.
  *
  * It is NOT a zone visit: the painting is reused, the zone registry row is
  * not entered, and `ZoneAccessService` stays uncalled as the owner wants.
@@ -29,7 +29,7 @@ import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
  * (`pnpm run emit:map-obstacles guild-hall`).
  */
 
-export type GuildHallStationKey = 'noticeboard' | 'ampharos';
+export type GuildHallStationKey = 'noticeboard' | 'guildRoll' | 'ampharos';
 
 /** The presence `zoneId` the hall sends (see its `scene-registry.ts` row). */
 export const GUILD_HALL_ZONE_ID = 'guild-hall';
@@ -50,6 +50,19 @@ export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKe
         x: 251,
         y: 178,
         labelKey: 'story.district.guildHall.station.noticeboard',
+    },
+    // The right-hand board, the left one's twin across the ladder: the
+    // Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
+    // hall, this hall is where every player guild is registered). Walking up
+    // opens the roll (`GuildRollDialogComponent`). Mirrored from the left
+    // board about the room's middle, on its foot inside the wall, so it is
+    // read from the floor gap in front of it.
+    {
+        key: 'guildRoll',
+        anchor: 'guildRoll',
+        x: 445,
+        y: 178,
+        labelKey: 'story.district.guildHall.station.guildRoll',
     },
     // The Lampkeeper himself, at the foot of the ladder where the induction
     // has him make his entrance (`GUILD_INTERIOR_MARKS.master`), facing the

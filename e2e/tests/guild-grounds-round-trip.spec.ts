@@ -203,11 +203,11 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         }).toPass({ timeout: 30_000 });
         expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
         await waitForStations(page);
-        // The board and the Lampkeeper, on the map's own points.
+        // The two boards and the Lampkeeper, on the map's own points.
         const stations: { key: string }[] = await page.evaluate(
             () => (window as any).__pmdTestApi.districtStations()?.stations ?? [],
         );
-        expect(stations.map(station => station.key).sort()).toEqual(['ampharos', 'noticeboard']);
+        expect(stations.map(station => station.key).sort()).toEqual(['ampharos', 'guildRoll', 'noticeboard']);
 
         // ── the notice board opens the Team Log ────────────────────────────
         await waitForPlayerControl(page, 30_000);
