@@ -108,11 +108,11 @@ export class PlaytimeService {
         const visibility = () => {
             if (this.document.visibilityState !== 'hidden') return;
             this.endStretch();
-            this.flush();
+            void this.flush();
         };
         const pagehide = () => {
             this.endStretch();
-            this.flush();
+            void this.flush();
         };
         this.document.addEventListener('visibilitychange', visibility);
         win.addEventListener('pagehide', pagehide);
@@ -220,7 +220,7 @@ export class PlaytimeService {
         if (this.flushTimer === null) {
             this.flushTimer = setTimeout(() => {
                 this.flushTimer = null;
-                this.flush();
+                void this.flush();
             }, BALANCE.playtime.flushIntervalMs);
         }
         this.schedulePublish();
@@ -237,13 +237,24 @@ export class PlaytimeService {
         this.loadStored();
     }
 
+    /**
+     * Write the counted seconds now, for a page about to reload itself
+     * (`AppUpdateService`'s reload over a missing chunk): `pagehide` starts
+     * the same write, but the page may be gone before it lands. Resolves
+     * once it is written, or failed (reported as any flush is); at once when
+     * there is nothing to write.
+     */
+    saveNow(): Promise<void> {
+        return this.flush();
+    }
+
     /** Write the whole unsaved seconds. Does nothing when there are none. */
-    private flush(): void {
+    private flush(): Promise<void> {
         if (this.flushTimer !== null) clearTimeout(this.flushTimer);
         this.flushTimer = null;
         this.adoptGeneration();
         const seconds = Math.floor(this.unsavedMs / 1000);
-        if (seconds <= 0) return;
+        if (seconds <= 0) return Promise.resolve();
         const ms = seconds * 1000;
         this.unsavedMs -= ms;
         this.writingMs += ms;
@@ -255,7 +266,7 @@ export class PlaytimeService {
                 const playtime = addPlaytime(playtimeRecordOf(current.playtime), deviceId, seconds);
                 return { patch: { playtime }, result: totalPlaytimeSeconds(playtime) };
             }));
-        write.then(total => {
+        return write.then(total => {
             this.writingMs -= ms;
             if (total !== null && generation === this.generation) this.stored = total;
             this.publish();
@@ -266,7 +277,7 @@ export class PlaytimeService {
             if (generation === this.db.saveGeneration && generation === this.generation) this.unsavedMs += ms;
             this.publish();
             throw error;
-        }).catch(this.crashReports.reportRejection('playtime'));
+        }).then(() => undefined, this.crashReports.reportRejection('playtime'));
     }
 
     /** Read the save's total once (and again after a restore). */
