@@ -193,19 +193,19 @@ interface PartPicker {
             }
 
             .preview-emblem {
-                font-size: 64px;
+                font-size: calc(64px * var(--ui-font-scale, 1));
             }
 
             .preview-name {
                 margin: 0;
-                font-size: 16px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
             }
 
             .label,
             .part-name {
-                font-size: 13px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
@@ -218,7 +218,7 @@ interface PartPicker {
                 background: rgba(0, 0, 0, 0.35);
                 color: inherit;
                 font: inherit;
-                font-size: 14px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
@@ -234,7 +234,7 @@ interface PartPicker {
             .note,
             .error {
                 margin: 0;
-                font-size: max(var(--ui-text-floor, 0px), 11px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.35;
             }
 
@@ -256,12 +256,12 @@ interface PartPicker {
             }
 
             .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
             }
 
             .keys {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .part {
@@ -280,17 +280,17 @@ interface PartPicker {
 
             .tile {
                 gap: 6px;
-                font-size: 12px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.25;
             }
 
             .tile-emblem {
-                font-size: 26px;
+                font-size: calc(26px * var(--ui-font-scale, 1));
             }
 
             .open-row {
                 margin-top: 6px;
-                font-size: 13px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
         `,

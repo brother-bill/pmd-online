@@ -388,7 +388,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             .member-text,
             .card-line {
                 margin: 0;
-                font-size: 13px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.45;
             }
 
@@ -405,23 +405,23 @@ type LoadState = 'loading' | 'ready' | 'error';
 
             .view-title {
                 margin: 0;
-                font-size: 16px;
+                font-size: calc(16px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
             }
 
             .sub-title {
                 margin: 6px 0 0;
-                font-size: 14px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
             .row-emblem {
-                font-size: 32px;
+                font-size: calc(32px * var(--ui-font-scale, 1));
             }
 
             .card-emblem {
-                font-size: 72px;
+                font-size: calc(72px * var(--ui-font-scale, 1));
             }
 
             .yours,
@@ -466,7 +466,7 @@ type LoadState = 'loading' | 'ready' | 'error';
             .member-team,
             .roll-meta,
             .roll-open {
-                font-size: 12px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
                 line-height: 1.35;
             }
 
@@ -486,7 +486,7 @@ type LoadState = 'loading' | 'ready' | 'error';
 
             .roll-name {
                 flex: 1 1 10em;
-                font-size: 14px;
+                font-size: calc(14px * var(--ui-font-scale, 1));
                 line-height: 1.3;
                 overflow-wrap: anywhere;
             }
@@ -509,7 +509,7 @@ type LoadState = 'loading' | 'ready' | 'error';
                 display: flex;
                 justify-content: space-between;
                 gap: 8px;
-                font-size: 13px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.4;
             }
 
@@ -540,12 +540,12 @@ type LoadState = 'loading' | 'ready' | 'error';
             }
 
             .page {
-                font-size: 13px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
                 line-height: 1.3;
             }
 
             .lib-game-btn.small {
-                font-size: max(var(--ui-text-floor, 0px), 12px);
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
                 padding: 6px 10px;
                 min-height: 44px;
             }
