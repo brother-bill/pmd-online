@@ -48,12 +48,17 @@ import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
  * - A3-4e "The grief talk": that night, the pair sitting on the square's
  *   hill under a night grade, backs to the camera (no plot set at night);
  *   the lead-in reads `yveltal-question` (`GRIEF_STAGING`).
- * - A3-7a "The Observatory": Team Alakazam's camp in the snow, over its
- *   painting from the square (§14 item 2), the team and Cubchoo on its snow
- *   (`OBSERVATORY_STAGING`). Opens the two dragon doors.
- * - A3-7c "Charizard goes": dawn at the camp, over the Observatory's
- *   painting with the team on it; one line reads the dragon, and Charizard
- *   flies off the top of the frame (`CHARIZARD_GOES_STAGING`).
+ * - A3-7a "The Observatory": Team Alakazam's camp in the snow. Opens the two
+ *   dragon doors. Since R85 the square hands it to the Observatory's own map
+ *   (`region/observatory-region-cutscenes.ts`, with these lines), which
+ *   tells it and sends the player back; `playObservatory` is the telling
+ *   over its painting (§14 item 2) the square falls back to while the camp's
+ *   painting will not load, the team and Cubchoo on its snow
+ *   (`OBSERVATORY_STAGING`).
+ * - A3-7c "Charizard goes": dawn at the camp; one line reads the dragon.
+ *   Handed to the Observatory's map as A3-7a is; `playCharizardGoes` is the
+ *   fallback over the Observatory's painting with the team on it, Charizard
+ *   flying off the top of the frame (`CHARIZARD_GOES_STAGING`).
  * - A3-7e "The Map": the summit in a gray blizzard (`SummitBlizzard`),
  *   Alakazam and Tyranitar on it (`SUMMIT_STAGING`, `SUMMIT_BACKDROP`). The
  *   gray climbs him in three turns as the team sees it; he is Silenced mid-sentence
@@ -598,7 +603,8 @@ export const OBSERVATORY_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations(
 
 /**
  * A3-7a: the camp in the snow, over its painting with a white flare, the
- * team and Cubchoo on it (`OBSERVATORY_STAGING`). Charizard's every "not
+ * team and Cubchoo on it (`OBSERVATORY_STAGING`); the fallback to
+ * `playObservatoryOnMap`. Charizard's every "not
  * you" is a 💢, Tyranitar turns to him on "…Boss.", Alakazam turns to the
  * team for the dragons, and Cubchoo has the last word. Opens both dragon
  * doors.
@@ -690,7 +696,8 @@ export const CHARIZARD_GOES_ANIMATIONS: CutsceneAnimationDecl = CHARIZARD_GOES_C
 
 /**
  * A3-7c: dawn at the camp, over the Observatory's painting (A3-7a's) with a
- * dawn flare, the team pinned on its snow (`CHARIZARD_GOES_STAGING`).
+ * dawn flare, the team pinned on its snow (`CHARIZARD_GOES_STAGING`); the
+ * fallback to `playCharizardGoesOnMap`.
  * Alakazam looks away for "I know" and back for the thanks; Charizard
  * turns to the hero (toward the camera) for his last word to them, and on
  * "gone" rises and leaves off the top. Under reduced motion there is no

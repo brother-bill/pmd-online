@@ -50,11 +50,15 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  * - A4-1c "Hold it for me": that night, under a night grade, to "At the End
  *   of the Day" (§12). Staged on the square's hill: the pair side by side,
  *   their backs to the camera (`playHoldIt`).
- * - A4-2a "Lastlight": over the Lastlight painting (§15 item 2), Kirlia's
- *   board on the road and Lampent, Kirlia, Spiritomb and the pair on it
- *   (`LASTLIGHT_STAGING`).
- * - Kirlia and the three masks, after the third Path: over Lastlight's
- *   painting, the masks laid on the road.
+ * - A4-2a "Lastlight": since R85 the square hands it to Lastlight's own map
+ *   (`region/lastlight-region-cutscenes.ts`, with these lines), which tells
+ *   it and sends the player back; `playLastlight` is the telling over the
+ *   Lastlight painting (§15 item 2) the square falls back to while the
+ *   outpost's painting will not load, Kirlia's board on the road and
+ *   Lampent, Kirlia, Spiritomb and the pair on it (`LASTLIGHT_STAGING`).
+ * - Kirlia and the three masks, after the third Path: handed to Lastlight's
+ *   map as A4-2a is; `playMasks` is the fallback over Lastlight's painting,
+ *   the masks laid on the road.
  *
  * Part 2 (doc 71 §7, §9, §10):
  * - A4-4b "The walk to the gate": the town, a line each, on the game day
@@ -984,7 +988,7 @@ export function lastlightAnimations(script: StoryScript): CutsceneAnimationDecl 
 
 /**
  * A4-2a: Lastlight, over its painting, with Kirlia's board on the road and
- * its people on it (`LASTLIGHT_STAGING`). Lampent lights the lamp (a gold
+ * its people on it (`LASTLIGHT_STAGING`); the fallback to `playLastlightOnMap`. Lampent lights the lamp (a gold
  * flare) and Kirlia flinches; Spiritomb is pleased with its forty; Kirlia
  * turns to the pair to read them the board, and feels something from the
  * hero.
@@ -1040,7 +1044,7 @@ export const MASKS_ON_THE_ROAD = [
 /** Kirlia's board on Lastlight's road (painting px), behind the masks. */
 export const LASTLIGHT_BOARD_AT = { x: 76, y: 98 } as const;
 
-/** After the third Path: Kirlia and the three masks, over Lastlight, the masks laid on the road. */
+/** After the third Path: Kirlia and the three masks, over Lastlight, the masks laid on the road (the fallback to `playMasksOnMap`). */
 export function playMasks(ctx: Act2SquareContext): Promise<void> {
     const L = ACT4_SQUARE_LINES.masks;
     return toldOverBackdrop(ctx, [L.open, L.talk], 'lastlight', {

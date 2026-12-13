@@ -1367,8 +1367,15 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       World's Edge's Visit), with Miltank, Skwovet and Applin, and Kirlia
       and Spiritomb; Lastlight's lamp is painted unlit and burns from
       A4-2a. Since R85 (2026-11-28) Harrowfield's A4-1a is told on its
-      map (`region-story-handoff.ts`); Lastlight's A4-2a and Kirlia's
-      masks talk still play from the square over the painting. A4-0a
+      map (`region-story-handoff.ts`), and since 2026-12-13 so are
+      Lastlight's A4-2a and Kirlia's masks talk
+      (`lastlight-region-cutscenes.ts`), both at dusk: the pair walk in by
+      the west road to Kirlia's board; for A4-2a the camera goes on down
+      the road to the lamp, Lampent lights it on the map (it burns there
+      from then on) and Kirlia flinches, then she reads the pair the board;
+      for the masks the three masks are laid before the board as the line
+      says so. The square tells each over the `lastlight` painting only
+      while the outpost's own painting will not load. A4-0a
       stages Tyranitar on the crossroads stone since 2026-11-20, Starly
       perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
@@ -1814,7 +1821,9 @@ subtree. The act card is `story.campaign.act4.card.*`.
 2. **Harrowfield, Lastlight and the masks are told from the square** (no
    region maps then): over black when decided, over the `harrowfield` and
    `lastlight` paintings since the art passes (all on the CDN since
-   2026-11-18). **Hold it for me** is told in the square at night, to the night
+   2026-11-18). Since R85 (2026-11-28, Harrowfield) and 2026-12-13
+   (Lastlight, the masks) the square hands each to its region map, and the
+   painting is the fallback while that map's painting will not load. **Hold it for me** is told in the square at night, to the night
    theme.
 3. **Glastrier and Spectrier speak as Calyrex's cast** in its Keeper scene,
    either side of it. The shrine carrot is the beat `act4.harrowfield`
@@ -2318,9 +2327,6 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Lastlight board.
 - #6491 **Evensong as a visitable district and Zosma room** (item 14), with
   the region maps' world rooms.
-- #6492 **Lastlight's beats onto its map** (item 2): A4-2a and Kirlia's masks
-  talk still play from the square over the painting; Harrowfield's A4-1a
-  moved with R85.
 - #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
   and the hill, and the Chasm's Stellar-Lamp-lit and graypatch floors
   (B25F to B39F).
