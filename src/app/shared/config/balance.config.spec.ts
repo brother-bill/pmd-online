@@ -9,6 +9,25 @@ import { HOME_TIER_COUNT } from './home.config';
 import { WORLD_TICK_MS } from '@singularity/pmd-contracts';
 
 describe('balance.config', () => {
+    it('bounds the Sentry Duty purse by what a day of the Play Yard pays', () => {
+        const bands = BALANCE.sentryDutyRewards;
+        const yardWinsPerDay = BALANCE.yardTicketCapPerDay / BALANCE.yardTicketsPerWin;
+        const maxScore = BALANCE.sentryDutyVisitors * BALANCE.sentryDutyPointsByClue[0];
+        expect(bands[0].minScore).toBe(0);
+        for (const [index, band] of bands.entries()) {
+            expect(band.poke).toBeLessThanOrEqual(BALANCE.yardTicketCapPerDay * BALANCE.sentryDutyPokePerYardTicket);
+            expect(band.rankPoints).toBeLessThanOrEqual(yardWinsPerDay);
+            expect(band.minScore).toBeLessThanOrEqual(maxScore);
+            if (index === 0) continue;
+            const below = bands[index - 1];
+            expect(band.minScore).toBeGreaterThan(below.minScore);
+            expect(band.poke).toBeGreaterThan(below.poke);
+            expect(band.rankPoints).toBeGreaterThanOrEqual(below.rankPoints);
+        }
+        expect(BALANCE.sentryDutyWeightBandsKg).toHaveLength(4);
+        expect([...BALANCE.sentryDutyPointsByClue]).toEqual([3, 2, 1]);
+    });
+
     it('paces world presence at the relay tick, and draws a ghost at least two reports behind', () => {
         expect(BALANCE.worldPresenceMinGapMs).toBe(WORLD_TICK_MS);
         // The party link keeps #2159's wider gap; the world never paces slower than it.
