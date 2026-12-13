@@ -915,12 +915,13 @@ lib-info-tip {
     --lib-info-tip-font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
 }
 
-// The chat's help dialog (chat-widget.component.ts), lifted into an overlay
-// pane at the end of <body> when it opens, so out of reach of the widget's
-// host font. The pane carries that one magnified size instead, and the
-// dialog sizes itself in em off it, as the widget's every other text does
-// off its host (ui-scale.config.spec.ts audits the widget for exactly one
-// px size). Nothing zooms the pane: this is screen space.
+// The chat's help dialog (chat-help.component.ts, opened by the chat
+// widget), lifted into an overlay pane at the end of <body> when it opens,
+// so out of reach of the widget's host font. The pane carries that one
+// magnified size instead, and the dialog sizes itself in em off it, as the
+// widget's every other text does off its host (ui-scale.config.spec.ts
+// audits the two for exactly one px size). Nothing zooms the pane: this is
+// screen space.
 .pmd-chat-help-pane {
     font-size: max(var(--pmd-hud-text-floor, 12px), calc(12px * var(--ui-magnification, 3)));
 }
