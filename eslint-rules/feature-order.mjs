@@ -32,7 +32,7 @@ export const FEATURE_ORDER = [
     'fishing',
     'colosseum',
     'town',
-    // Player-made stories (doc 90 §3): its converters read story, dungeon and town.
+    // The player's own stories (doc 90 §3): its converters read story, dungeon and town.
     'player-stories',
     'settings',
     'wiki',

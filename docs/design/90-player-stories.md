@@ -769,9 +769,9 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   game's registries, and the contract's v1 file (every block and direction
   kind) resolves except its one made-up title key, `story.act1.title`.
   PS-9's template spec runs `validateScenePack` over every row.
-- **The folder** came with this ticket, because the validator is its first
-  file. `player-stories` is in `FEATURE_ORDER` between `town` and
-  `settings`. PS-1's shelf token, dialog key and providers are still PS-1's.
+- **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
+  `settings`, which this ticket and PS-7 each needed for their first files.
+  PS-1's shelf token, dialog key and providers are still PS-1's.
 
 ## §8 Storage
 
@@ -802,6 +802,60 @@ per-account storage (§10).
 scoped to a save slot, and not in the cloud save or the save file. Export
 is the backup. The service is `PlayerStoryStore`, with a memory backend
 for specs, as `DeviceKeyBackend` has.
+
+### §8.1 The store as built (PS-7, 2026-12-13)
+
+`features/player-stories/services/`: `player-stories-db.ts` (the database,
+its two row backends and the unreadable report), `player-story.store.ts`
+(`PlayerStoryStore`) and `player-image.store.ts` (`PlayerImageStore`).
+`player-stories.testing.ts` holds the specs' fixtures. Where §6 and §8
+left a shape open, the build chose:
+
+- **One database, two stores, out-of-line keys.** `pmd-player-stories`
+  version 1 holds `packs`, keyed by the pack's `id`, and `images`, keyed by
+  the SHA-256 of the PNG bytes. Each has a `bytes` index, so a write totals
+  its store with a key cursor and reads no pack or picture to do it. The
+  database's version moves only when a store or an index is added. A pack's
+  format moves with its own `version`.
+- **A pack row** is `{ json, hash, bytes, savedAt }`: the canonical JSON,
+  `scenePackHash`, its UTF-8 length and the time of the save. A pack the
+  contract refuses (`checkScenePack`) is never written, so the store holds
+  no draft that would read back unreadable.
+- **A picture row** is `{ hash, bytes, png, width, height, savedAt }`. The
+  bytes are an `ArrayBuffer`, not a `Blob`, because every IndexedDB clones a
+  buffer the same way. `get` hands back an `image/png` Blob. The width and
+  height come from the PNG's own IHDR, never from the caller, and a file
+  that is not a PNG by its signature, or is over 640×360, is refused before
+  anything is stored. The same picture is stored once (`alreadyStored`).
+- **Two tabs.** `save` takes `expect`: the hash the editor read, or null for
+  a new pack. The check and the write run in one transaction, and IndexedDB
+  runs two `readwrite` transactions on one store one after the other. So
+  the slower of two tabs saving one pack gets `conflict` with the winner's
+  hash, and two tabs racing for the last room under a limit cannot both
+  fit. `player-stories-db.spec.ts` races two connections over
+  fake-indexeddb, and those tests fail against a check made in a
+  transaction of its own.
+- **Quota** is two things. The store's own limits are
+  `BALANCE.playerStories`: 16 MiB of packs (64 at the contract's ceiling)
+  and §6's 32 MiB of pictures. A save over one is `quota` with the bytes
+  used. The browser refusing for space (`QuotaExceededError`) is
+  `deviceFull`. Neither throws.
+- **An unreadable row** is skipped, kept and reported. `list` and `get`
+  check every row: its shape, its JSON, its hash against its bytes (or a
+  PNG's header and hash against its key), then the contract's reader, which
+  migrates an older pack and refuses a newer one. A skipped row comes back
+  in `unreadable` with one of `shape`, `notJson`, `damaged`, `newer`,
+  `invalid` or `notPng`. It goes to the crash reporter once a session as a
+  warning (`player-stories/unreadable`) tagged with its store and reason,
+  and never its key or text. It is never deleted for being unreadable,
+  because a pack from a newer build reads again once this device runs that
+  build. `delete` removes it by its key when the player asks.
+- **No IndexedDB** (jsdom, or a browser that withholds it):
+  `available` is false, lists are empty and a write answers `unavailable`.
+  Specs give the stores `MemoryRowBackend`.
+- **What PS-11 adds:** the importer's own pictures, bound to a slot by the
+  pack's id (§6), need a third store, so the database's version goes to 2
+  then.
 
 ## §9 Co-op playback
 
