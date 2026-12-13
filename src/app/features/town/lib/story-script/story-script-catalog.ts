@@ -52,6 +52,8 @@ import {
     ENTEI_FIRST,
     MEW_AHEAD,
     MEW_FIGHT_OUTRO,
+    MEWTWO_HEARD,
+    MEWTWO_PAYOFF,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
     ZAPDOS_FIRST,
@@ -123,7 +125,7 @@ import {
 } from '../../scenes/district/act2-festival-cutscene';
 import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../scenes/district/act2-saltlight-epilogue';
-import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { KECLEON_DINNER_BEAT, MEWTWO_PAYOFF_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
     ARCEUS_FIRST,
@@ -1651,11 +1653,6 @@ function lanternOwnerName(owner: string): string {
 }
 const L_WELL = ACT2_WELL_LINES;
 
-/** A scene doc 68 describes and no file plays yet. */
-function planned(id: string, title: string, where: string, beatId: string | undefined, synopsis: string, dungeonId?: string): ScriptScene {
-    return { id, title, where, ...(beatId ? { beatId } : {}), ...(dungeonId ? { dungeonId } : {}), status: 'planned', synopsis, entries: [] };
-}
-
 const ACT2: ScriptSection = {
     id: 'act2',
     title: 'Act 2 · The Toll',
@@ -1995,8 +1992,21 @@ const ACT2: ScriptSection = {
         { id: 'revisit-uxie', title: 'Uxie, again', where: "Foggy Forest boss floor, every visit after Act 2's scene (UXIE_REVISIT).", dungeonId: 'foggy-forest', entries: keeperSceneEntries(UXIE_REVISIT, 'Uxie') },
         { id: 'revisit-mesprit', title: 'Mesprit, again', where: "Quicksand Cave boss floor, every visit after Act 2's scene (MESPRIT_REVISIT).", dungeonId: 'quicksand-cave', entries: keeperSceneEntries(MESPRIT_REVISIT, 'Mesprit') },
         { id: 'revisit-azelf', title: 'Azelf, again', where: "Crystal Crossing boss floor, every visit after Act 2's scene (AZELF_REVISIT).", dungeonId: 'crystal-crossing', entries: keeperSceneEntries(AZELF_REVISIT, 'Azelf') },
-        planned('act2-epilogue-mewtwo', 'Epilogue: Mewtwo pays off', 'Western Cave, after the act card (A2-5e).', undefined,
-            '"So. You found who called you." "It was the small one."'),
+        {
+            id: 'act2-epilogue-mewtwo',
+            title: 'Epilogue: Mewtwo pays off',
+            where: "Western Cave boss floor, the next visit after the act card (A2-5e, the epilogue campaign; MEWTWO_PAYOFF). Pushed on the boss floor, nudged in the square.",
+            beatId: MEWTWO_PAYOFF_BEAT,
+            dungeonId: 'western-cave',
+            entries: keeperSceneEntries(MEWTWO_PAYOFF, 'Mewtwo'),
+        },
+        {
+            id: 'revisit-mewtwo-heard',
+            title: 'Mewtwo, after the pay-off',
+            where: 'Western Cave boss floor, every visit after the pay-off (MEWTWO_HEARD).',
+            dungeonId: 'western-cave',
+            entries: keeperSceneEntries(MEWTWO_HEARD, 'Mewtwo'),
+        },
         {
             id: 'act2-epilogue-kecleon-dinner',
             title: "Epilogue: the Kecleon brothers' dinner",

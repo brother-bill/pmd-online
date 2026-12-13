@@ -453,6 +453,14 @@ export interface DungeonEntity {
      */
     hearsPerishSong?: boolean;
     /**
+     * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
+     * the Partner). The AI's target search walks past them and refuses any
+     * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
+     * Set by the boss floor on a story crew member; absent on everything
+     * else, which therefore decides exactly as before.
+     */
+    spares?: ReadonlySet<string>;
+    /**
      * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
      * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
      */

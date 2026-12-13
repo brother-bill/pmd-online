@@ -14,8 +14,11 @@ import {
     bossStoryBeatOf,
     bossVisitFor,
     isGuardianTemplate,
+    storyChoiceHpScale,
     GUARDIAN_TEMPLATE,
 } from './boss-encounters.config';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { MEWTWO_PAYOFF_BEAT } from '../../story/lib/campaigns/act2-epilogue.campaign';
 import { GUARDIAN_TEMPLATE_SLOTS, GUARDIAN_VOICES, guardianVoiceKey } from './guardian-voices.config';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from './boss-encounters.config';
 import { playLugiaIntro, playLugiaOutro } from '../scenes/lugia-cutscene';
@@ -298,7 +301,9 @@ describe('every campaign boss has its own lines (#3355)', () => {
     });
 
     it('meets a story Keeper off its beat with its own off-story lines', async () => {
-        for (const id of CAMPAIGN.filter(id => bossStoryBeatOf(id))) {
+        // Western Cave's off-beat pair is Act 1's own Mewtwo (its beat is the
+        // Act 2 epilogue's pay-off), checked in "Mewtwo pays off" below.
+        for (const id of CAMPAIGN.filter(id => bossStoryBeatOf(id) && id !== 'western-cave')) {
             for (const visit of ['first', 'revisit'] as const) {
                 const script = bossEncounterScript(id, visit, { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: null });
                 const lines = await linesOf(script.intro, id);
@@ -404,6 +409,77 @@ describe("Act 2's story Keepers (doc 68 §2.3, §2.4)", () => {
 
         // A raid wearing the id never gets the Keeper.
         expect(bossEncounterScript('purity-forest', 'first', { storyGuardian: false, storyBeat: 'act2.celebi' })).toBe(GUARDIAN_TEMPLATE_SHORT);
+    });
+});
+
+describe('Mewtwo pays off (A2-5e, #6489)', () => {
+    it("is Western Cave's story beat, the epilogue's", () => {
+        expect(bossStoryBeatOf('western-cave')).toBe(MEWTWO_PAYOFF_BEAT);
+    });
+
+    it("keeps Act 1's own scenes off the beat: the bespoke first meeting, then the revisit", async () => {
+        expect(bossEncounterScript('western-cave', 'first', { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: 'act1.mewtwo' }).intro).toBe(playMewtwoIntro);
+        const revisit = bossEncounterScript('western-cave', 'revisit', { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: null });
+        const lines = await linesOf(revisit.intro, 'western-cave');
+        expect(lines).toEqual(expect.arrayContaining(['story.keeper.mewtwo.revisit.intro.1', 'story.keeper.mewtwo.revisit.intro.2']));
+        expect(lines.some(key => key.includes('.called.'))).toBe(false);
+    });
+
+    it('hears who called the hero when the director hands the floor the pay-off', async () => {
+        const payoff = bossEncounterScript('western-cave', 'revisit', { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: MEWTWO_PAYOFF_BEAT });
+        const intro = await linesOf(payoff.intro, 'western-cave');
+        const said = ['story.keeper.mewtwo.revisit.intro.1', 'story.keeper.mewtwo.revisit.called.1', 'story.keeper.mewtwo.revisit.called.2', 'story.keeper.mewtwo.revisit.called.3'];
+        expect(intro.filter(key => said.includes(key))).toEqual(said);
+        expect(intro).not.toContain('story.keeper.mewtwo.revisit.intro.2');
+        expect(await linesOf(payoff.outro, 'western-cave')).toEqual(expect.arrayContaining(['story.keeper.mewtwo.payoff.outro.1', 'story.keeper.mewtwo.payoff.outro.2']));
+    });
+
+    it('says it has its answer on every visit after, and never asks again', async () => {
+        const heard = bossEncounterScript('western-cave', 'revisit', { storyGuardian: true, storyState: BLANK_SAVE, storyMet: true });
+        const lines = [...(await linesOf(heard.intro, 'western-cave')), ...(await linesOf(heard.outro, 'western-cave'))];
+        expect(lines).toContain('story.keeper.mewtwo.heard.intro.1');
+        expect(lines).toContain('story.keeper.mewtwo.heard.outro.1');
+        expect(lines.some(key => key.includes('.called.') || key === 'story.keeper.mewtwo.revisit.intro.2')).toBe(false);
+    });
+
+    it('after the well, the plain revisit no longer says Mewtwo is still looking at a question', async () => {
+        const afterWell: EncounterMemory = { ...BLANK_SAVE, hasBeat: beat => Promise.resolve(beat === 'act2.old-well') };
+        const revisit = bossEncounterScript('western-cave', 'revisit', { storyGuardian: true, storyState: afterWell, storyBeat: null });
+        const lines = await linesOf(revisit.intro, 'western-cave');
+        expect(lines).toContain('story.keeper.mewtwo.revisit.intro.1');
+        expect(lines).not.toContain('story.keeper.mewtwo.revisit.intro.2');
+        expect(lines.some(key => key.includes('.called.'))).toBe(false);
+    });
+});
+
+describe("Latios by latias-home (doc 68 §2.4, #6489)", () => {
+    const answer = (picked: string | null) => () => Promise.resolve(picked);
+
+    it("is harder when Latias stayed home and easier when she came, on Latios's own beat", async () => {
+        expect(await storyChoiceHpScale('northern-range', 'act2.latios', answer('stay'))).toBe(BALANCE.latiasHomeHpScale['stay']);
+        expect(await storyChoiceHpScale('northern-range', 'act2.latios', answer('come'))).toBe(BALANCE.latiasHomeHpScale['come']);
+        expect(BALANCE.latiasHomeHpScale['stay']).toBeGreaterThan(1);
+        expect(BALANCE.latiasHomeHpScale['come']).toBeLessThan(1);
+    });
+
+    it('reads the latias-home answer, and only on the beat', async () => {
+        const asked: string[] = [];
+        const reader = (id: string) => {
+            asked.push(id);
+            return Promise.resolve('stay');
+        };
+        expect(await storyChoiceHpScale('northern-range', null, reader)).toBe(1);
+        expect(await storyChoiceHpScale('northern-range', 'act2.latias', reader)).toBe(1);
+        expect(asked).toEqual([]);
+        await storyChoiceHpScale('northern-range', 'act2.latios', reader);
+        expect(asked).toEqual(['latias-home']);
+    });
+
+    it('is the full fight with no answer, an unknown answer, or on any other Keeper', async () => {
+        expect(await storyChoiceHpScale('northern-range', 'act2.latios', answer(null))).toBe(1);
+        expect(await storyChoiceHpScale('northern-range', 'act2.latios', answer('constructor'))).toBe(1);
+        expect(await storyChoiceHpScale('pitfall-valley', 'act2.latias', answer('stay'))).toBe(1);
+        expect(await storyChoiceHpScale('not-a-dungeon', 'act2.latios', answer('stay'))).toBe(1);
     });
 });
 

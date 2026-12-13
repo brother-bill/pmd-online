@@ -23,9 +23,17 @@
  *   lit once this beat has played. Found at the Landing, never pushed; the
  *   square nudges.
  *
- * Mewtwo's pay-off (the third A2-5e beat) is not built: it needs a revisit
- * home in Western Cave, long cleared by then. Persian's water rights are
- * the dinner's last line.
+ * - **Mewtwo pays off** (Western Cave's boss floor): Mewtwo asked in Act 1
+ *   to hear who called the hero (`story.act1.mewtwo.outro.4`). Western Cave
+ *   is long cleared by now, so its home is the boss floor of the next VISIT
+ *   (#6489): the director hands that floor this beat, the floor plays
+ *   `MEWTWO_PAYOFF` instead of the revisit, and the fall records it
+ *   (`BOSS_ENCOUNTERS['western-cave'].story`). Every visit after says
+ *   `MEWTWO_HEARD`. A save that never met Mewtwo cannot be owed it
+ *   (`requires: act1.mewtwo`). The square nudges; the cave never pushes
+ *   anything but its own floor.
+ *
+ * Persian's water rights are the dinner's last line.
  *
  * No clock: the epilogue is not one of the campaign's real-time waits
  * (doc 68 §3.7), it is simply what the town does next.
@@ -47,6 +55,7 @@ export const KECLEON_CUSTOMER_GATE: Gate = { kind: 'beat', beat: 'square.post-in
 
 export const KECLEON_DINNER_BEAT = 'act2.epilogue.kecleon-dinner';
 export const SALTLIGHT_EPILOGUE_BEAT = 'act2.epilogue.saltlight';
+export const MEWTWO_PAYOFF_BEAT = 'act2.epilogue.mewtwo';
 
 export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
     id: 'act2-epilogue',
@@ -76,6 +85,16 @@ export const ACT2_EPILOGUE_CAMPAIGN = defineCampaign({
             home: { kind: 'district', id: Scenes.DistrictSouth },
             pushAt: [],
             nudgeKey: 'story.campaign.nudge.saltlight-epilogue',
+        },
+        {
+            // A2-5e: "So. You found who called you." On Western Cave's boss
+            // floor, the next visit after the act card (`MEWTWO_PAYOFF`).
+            id: MEWTWO_PAYOFF_BEAT,
+            requires: { kind: 'beat', beat: 'act1.mewtwo' },
+            home: { kind: 'boss', dungeonId: 'western-cave' },
+            pushAt: ['boss-floor'],
+            dismissible: false,
+            nudgeKey: 'story.campaign.nudge.mewtwo-epilogue',
         },
     ],
 });
