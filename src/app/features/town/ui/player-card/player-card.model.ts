@@ -1,5 +1,6 @@
 import {
     PLAYER_REPORT_REASONS,
+    type GuildSummary,
     type PlayerProfileStats,
     type PlayerReportReason,
     type WorldPlayerWalker,
@@ -119,6 +120,21 @@ export function playerCardOrigin(target: PlayerCardTarget, walker: WorldPlayerWa
     if (target.own) return target.own.origin;
     if (!walker || walker.species !== target.presence.species) return null;
     return walker.origin;
+}
+
+/**
+ * The player Guild the card names (doc 87 §6): its emblem, name and tag.
+ *
+ *  - The player's own card: their Guild as the Guild Roll last read it
+ *    (`GuildRollService.myGuild`); none when they belong to none, are a
+ *    guest, or it has not been read yet.
+ *  - A peer's card: none. api-time's card (`PlayerCardSchema`,
+ *    `WorldPlayerCardResponseSchema`) does not carry a guild yet, and the
+ *    peer's own presence is never trusted to name one (a name nobody
+ *    checked is exactly what the roll's chat filter is for).
+ */
+export function playerCardGuild(target: PlayerCardTarget, myGuild: GuildSummary | null): GuildSummary | null {
+    return target.own ? myGuild : null;
 }
 
 /** The profile, when it is a card (a guest, a pure-P2P peer, an outage: none). */

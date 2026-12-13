@@ -425,6 +425,16 @@
           "point": true,
           "rotation": 0,
           "visible": true
+        },
+        {
+          "id": 38,
+          "name": "guildRoll",
+          "type": "",
+          "x": 445,
+          "y": 178,
+          "point": true,
+          "rotation": 0,
+          "visible": true
         }
       ]
     },
@@ -447,6 +457,6 @@
       ]
     }
   ],
-  "nextobjectid": 38,
+  "nextobjectid": 39,
   "nextlayerid": 5
 }

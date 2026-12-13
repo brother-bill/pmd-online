@@ -6,6 +6,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
+import { GuildRollDialogComponent } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
@@ -35,8 +36,9 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  * Everything a map needs (the painting, the colliders, the camera, the
  * walker, the `[E]` prompt, the way out, presence and ghosts, the story host)
  * is `DistrictScene`'s. What is in this file is what the hall IS: the notice
- * board, which opens the Team Log the door used to, and Sentret, the
- * induction's clerk, on the floor in front of it: a word for whoever walks
+ * board, which opens the Team Log the door used to, the board across from
+ * it, which keeps the Guild Roll (doc 87 §6), and Sentret, the induction's
+ * clerk, on the floor in front of the left board: a word for whoever walks
  * up, then Sentry Duty (doc 87 §5). Ampharos keeps his desk in the square
  * and is in the hall only in scenes.
  *
@@ -192,6 +194,11 @@ export class GuildHallScene extends DistrictScene {
             case 'noticeboard':
                 this.openTeamLog();
                 return;
+            // The right-hand board: the Guild Roll, where every player guild
+            // is registered (doc 87 §6).
+            case 'guildRoll':
+                this.openGuildRoll();
+                return;
             case 'clerk':
                 await this.greetAndOfferDuty();
                 return;
@@ -202,6 +209,15 @@ export class GuildHallScene extends DistrictScene {
         if (this.dialogBusy) return;
         this.dialogBusy = true;
         const ref = this.dialogService.open(TeamLogDialogComponent);
+        void firstValueFrom(ref.closed).then(() => {
+            this.dialogBusy = false;
+        });
+    }
+
+    private openGuildRoll(): void {
+        if (this.dialogBusy) return;
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(GuildRollDialogComponent);
         void firstValueFrom(ref.closed).then(() => {
             this.dialogBusy = false;
         });
