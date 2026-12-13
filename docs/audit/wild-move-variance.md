@@ -487,7 +487,7 @@ The retune measures again.
 ## 8. The measured retune (#6025, 2026-12-13)
 
 The owner's target: bring each measured dungeon back to its difficulty
-before phase 2 by `pnpm sim:wild-moves` (the probe team's mean floor), keep
+before the move draw by `pnpm sim:wild-moves` (the probe team's mean floor), keep
 `pnpm sim:opening`'s clear rates within noise, and keep the move variety
 (no named move above about 25% of a species' attack turns in the mid and
 late dungeons). The knobs, in order: the enemy damage scalar (or a stand-in
@@ -534,12 +534,12 @@ and every move weight are as they were.
   nothing on its `neutralSides` board, so its fingerprint and bank stand.
 
 **How the target was measured.** `WILD_MOVE_SIM_RULE=level-kit` plays the
-rule from before phase 2 on today's tree: every spawn knows its last four
+rule from before the move draw on today's tree: every spawn knows its last four
 level-up moves, and the tuned picker chooses (`OpeningRunSim`'s
 `wildRule`). That is the reference below, at ×0.9. §4's 6.3 for Lush
 Prairie was taken at `f3776df24`; today's tree, with the old rule, reads
 10.6 there, so the target is the same-tree number and the difference is
-not phase 2's.
+not the move draw's.
 
 ### 8.1 `pnpm sim:wild-moves`, the three dungeons
 
@@ -547,7 +547,7 @@ Defaults: 40 runs of Mew and Celebi at the dungeon's level plus 6, run seed
 1, 1,000 spawns per species and floor. Deep Limestone Cavern's wild Pokémon
 are all above Lv 50, so its row is unchanged and so is its report.
 
-| Dungeon | Reference: before phase 2 | Before this change | After |
+| Dungeon | Reference: before the move draw | Before this change | After |
 |---|---|---|---|
 | Tiny Woods (DL 3), mean floor / clears | 3.0 / 100% | 3.0 / 100% | 3.0 / 100% |
 | Lush Prairie (DL 40), mean floor / clears | 10.6 / 0% | 19.9 / 73% | 16.1 / 15% |
