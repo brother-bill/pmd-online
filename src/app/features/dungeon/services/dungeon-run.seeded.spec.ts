@@ -1,0 +1,203 @@
+import { TestBed } from '@angular/core/testing';
+import { seededRunFor, seededWeekFor, type SeededRun } from '@singularity/pmd-contracts';
+import { DungeonRunService } from './dungeon-run.service';
+import { DungeonGenerator, floorHasHiddenStairs } from '../lib/dungeon-generator/dungeon-generator';
+import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
+import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID } from '../lib/seeded-run';
+import { pitEnemyLevel } from '../../../shared/config/pit-config';
+
+/**
+ * The seeded run mode (doc 87 §4.1 and §4.3, SR-2) as `DungeonRunService`
+ * plays it: the day's floors on every attempt, the contents per the run's
+ * rule, solo, nothing kept, and the generator pin's refusal.
+ */
+
+/** A game day on this build's generator (`SEEDED_GENERATOR_PINS`). */
+const DAY = '2026-12-20';
+/** A day pinned to the generator before this build's. */
+const OLD_DAY = '2026-12-12';
+/** The week `DAY` falls in. */
+const WEEK = '2026-W51';
+
+/**
+ * A floor as the scene builds its layout (`DungeonScene.buildDungeon`): the
+ * run's floor seed, DL, floor profile and skin, nothing else. Terrain, the
+ * leader's spawn and the stairs, as one string.
+ */
+function layoutOf(run: DungeonRunService, floor: number): string {
+    const seed = run.floorSeed(floor);
+    const generated = DungeonGenerator.generateReachableFloor({
+        storeAllSteps: false,
+        seed,
+        hiddenStairs: !run.stairsLeadToBoss(floor) && floorHasHiddenStairs(seed),
+        dungeonLevel: run.dl(),
+        floorProfileId: run.floorProfileId(),
+        dungeon: run.dungeon(),
+    });
+    const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
+    const info = step.dungeon_generation_info;
+    const terrain = step.dungeon_data.list_tiles
+        .map(column => column.map(tile => tile.terrain_flags.terrain_type).join(''))
+        .join('|');
+    return `${terrain}/${info.player_spawn_x},${info.player_spawn_y}/${info.stairs_spawn_x},${info.stairs_spawn_y}`;
+}
+
+function daily(day = DAY): SeededRun {
+    const run = seededRunFor(day);
+    if (!run) throw new Error(`no seeded run for ${day}`);
+    return run;
+}
+
+describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+    });
+
+    it('is pinned to this build\'s generator on the test day', () => {
+        // The other specs lean on DAY being playable here; a bump that
+        // appends a pin row moves which day that is, and says so first.
+        expect(daily().generatorVersion).toBe(GENERATOR_VERSION);
+        expect(daily(OLD_DAY).generatorVersion).not.toBe(GENERATOR_VERSION);
+    });
+
+    it('lays the same floors on two attempts at the daily, with a fresh contents seed each', () => {
+        const day = daily();
+        const floors = [1, 6, 42];
+
+        expect(run.startSeededRun(day)).toBeNull();
+        const first = {
+            runSeed: run.runSeed(),
+            layouts: floors.map(floor => {
+                run.seededAdvanceTo(floor);
+                return layoutOf(run, floor);
+            }),
+            skins: floors.map(floor => {
+                run.seededAdvanceTo(floor);
+                return run.dungeon()?.id;
+            }),
+            contents: floors.map(floor => run.floorContentsSeed(floor)),
+            salt: run.contentsSalt(),
+        };
+        run.endRun();
+
+        expect(run.startSeededRun(day)).toBeNull();
+        const second = {
+            runSeed: run.runSeed(),
+            layouts: floors.map(floor => {
+                run.seededAdvanceTo(floor);
+                return layoutOf(run, floor);
+            }),
+            skins: floors.map(floor => {
+                run.seededAdvanceTo(floor);
+                return run.dungeon()?.id;
+            }),
+            contents: floors.map(floor => run.floorContentsSeed(floor)),
+            salt: run.contentsSalt(),
+        };
+
+        // The day's seed, signed as a code's (`seed | 0`).
+        expect(first.runSeed).toBe(day.seed | 0);
+        expect(second.runSeed).toBe(first.runSeed);
+        expect(second.layouts).toEqual(first.layouts);
+        expect(second.skins).toEqual(first.skins);
+        // A different skin a segment on: the run is not one dungeon's.
+        expect(new Set(first.skins).size).toBeGreaterThan(1);
+        // The owner's rule: every attempt rerolls items and shiny coats.
+        expect(first.salt).not.toBeNull();
+        expect(second.salt).not.toBeNull();
+        expect(second.salt).not.toBe(first.salt);
+        floors.forEach((_, i) => expect(second.contents[i]).not.toBe(first.contents[i]));
+    });
+
+    it('pins the weekly\'s contents with its layout (§7 Q6)', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(week.contents).toBe('pinned');
+
+        expect(run.startSeededRun(week)).toBeNull();
+        const first = { layout: layoutOf(run, 1), contents: run.floorContentsSeed(1) };
+        expect(run.contentsSalt()).toBeNull();
+        run.endRun();
+
+        expect(run.startSeededRun(week)).toBeNull();
+        expect(layoutOf(run, 1)).toBe(first.layout);
+        expect(run.floorContentsSeed(1)).toBe(first.contents);
+        expect(run.seededKit()).toEqual(week.preset.bag);
+    });
+
+    it('is the seeded kind of run: no cap, no party, no ranks, nothing kept', () => {
+        expect(run.startSeededRun(daily())).toBeNull();
+
+        expect(run.isSeeded()).toBe(true);
+        expect(run.isPit()).toBe(false);
+        expect(run.capRunKind()).toBe('seeded');
+        expect(run.keepsNothing()).toBe(true);
+        expect(run.moveRankLedger()).toBeNull();
+        expect(run.floorProfileId()).toBe(SEEDED_RUN_ID);
+        // Solo: a teammate in the room latches no party run, and nobody is
+        // told where this run is.
+        run.notePartyPresence(true);
+        expect(run.partyRun()).toBe(false);
+        expect(run.describeForParty(1)).toBeNull();
+        // No Well rested, no café meal carried in from town.
+        expect(run.restedBellyBonus()).toBe(0);
+        expect(run.cafeMealOn(1)).toBeNull();
+    });
+
+    it('is 99 floors in the Pit\'s shape, ended by the last floor\'s stairs', () => {
+        const day = daily();
+        expect(run.startSeededRun(day)).toBeNull();
+
+        expect(run.totalFloors()).toBe(99);
+        expect(run.stairsLeadToBoss(5)).toBe(false);
+        expect(run.stairsLeadToBoss(98)).toBe(false);
+        expect(run.endsSeededRun(98)).toBe(false);
+        expect(run.endsSeededRun(99)).toBe(true);
+        // The Pit's depth ramp.
+        run.seededAdvanceTo(30);
+        expect(run.enemyLevelFor(30)).toBe(pitEnemyLevel(30));
+        // Each segment wears the dungeon the day drew for it.
+        expect(run.dungeon()?.id).toBe(day.segments[5].dungeonId);
+    });
+
+    it('starts with the daily\'s fixed kit, never the bag', () => {
+        expect(run.startSeededRun(daily())).toBeNull();
+        expect(run.seededKit().map(item => item.itemId)).toEqual(['oran_berry', 'reviver_seed', 'big_apple']);
+    });
+
+    it('refuses a day pinned to another generator, and starts nothing', () => {
+        run.startPitRun(1);
+        const old = daily(OLD_DAY);
+        const refusal = run.startSeededRun(old);
+
+        expect(refusal).toEqual({
+            key: SEEDED_REFUSAL_KEYS.dailyGenerator,
+            params: { build: GENERATOR_VERSION, run: old.generatorVersion },
+        });
+        // The run that was going on is untouched.
+        expect(run.isSeeded()).toBe(false);
+        expect(run.isPit()).toBe(true);
+    });
+
+    it('says which mode it refuses', () => {
+        const week = seededWeekFor(WEEK)!;
+        expect(run.startSeededRun(week, GENERATOR_VERSION + 1)?.key).toBe(SEEDED_REFUSAL_KEYS.weeklyGenerator);
+        expect(run.startSeededRun(daily(), GENERATOR_VERSION + 1)?.key).toBe(SEEDED_REFUSAL_KEYS.dailyGenerator);
+        expect(run.isActive()).toBe(false);
+    });
+
+    it('leaves the mode with the run', () => {
+        expect(run.startSeededRun(daily())).toBeNull();
+        run.endRun();
+        expect(run.isSeeded()).toBe(false);
+        expect(run.seededRun()).toBeNull();
+        expect(run.seededKit()).toEqual([]);
+
+        expect(run.startSeededRun(daily())).toBeNull();
+        run.startPitRun(1);
+        expect(run.isSeeded()).toBe(false);
+        expect(run.capRunKind()).toBe('pit');
+    });
+});

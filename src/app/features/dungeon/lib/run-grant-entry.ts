@@ -41,6 +41,9 @@ const PARTY_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
  *
  * - `tutorial` (`capRunKind`): its bag is not the save's
  *   (`carryCustodyFor`: untracked), and the contract has no kind for it.
+ * - `seeded` (doc 87 §4.1, §5.1): its bag is a fixed kit that never came
+ *   from the save and never goes back to it, it recruits nothing, and
+ *   phase 1 makes no server call. The contract has no kind for it either.
  * - an expedition into a dungeon outside the acquisition catalog:
  *   `RegistryService.requestRunGrant` answers `ineligible` without a
  *   request, because api-time refuses it (`dungeonUnknown`) before writing
@@ -58,7 +61,7 @@ export interface RunGrantAsk {
     readonly requestKey: string;
 }
 
-export type RunGrantSkip = 'tutorial' | 'no-dungeon';
+export type RunGrantSkip = 'tutorial' | 'seeded' | 'no-dungeon';
 
 export interface RunGrantEntry {
     /**
@@ -81,6 +84,9 @@ export interface RunGrantEntry {
 
 export function runGrantAsk(entry: RunGrantEntry): { ask: RunGrantAsk } | { skip: RunGrantSkip } {
     if (entry.kind === 'tutorial') return { skip: 'tutorial' };
+    // A seeded run recruits nothing and carries nothing home (doc 87 §4.1),
+    // and phase 1 makes no server call (§5.1): no grant to ask for.
+    if (entry.kind === 'seeded') return { skip: 'seeded' };
     if (!entry.dungeonId) return { skip: 'no-dungeon' };
     return {
         ask: {

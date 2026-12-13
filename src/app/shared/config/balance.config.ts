@@ -4797,6 +4797,16 @@ export const BALANCE = {
      */
     pitFaintPerishSongChance: 0.01,
     /**
+     * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
+     * member a copy at exactly this level, with that level's learnset
+     * (`seededCopyOf`), so the team you own decides who walks in and never
+     * how strong they are. The Pit's entry level (`PIT_ENTRY_LEVEL`), because
+     * a seeded run is the Pit's shape and plays the Pit's enemy ramp
+     * (`pitEnemyLevel`), which is tuned against a level-5 start. A Weekly
+     * Trial's preset members carry their own authored level instead.
+     */
+    seededRunEntryLevel: 5,
+    /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
      * retuned threshold can't drift away from the line that announces it.
