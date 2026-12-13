@@ -168,9 +168,10 @@ function pot(instanceId: string, x: number, y: number): PlacedItem {
 }
 
 describe('a camp that holds a smaller yard (#6142)', () => {
-    // A 19×19 yard on the Forest, which holds 15×15: Snow, Cliff, Canyon and
-    // Cave Stop hold it, the Spring holds 17×17 and the rest 15×15 (#6142).
-    // Either smaller square hides the two corner pots and keeps the middle one.
+    // A 19×19 yard on the Forest, which holds it: Forest, Snow, Cliff,
+    // Canyon and Cave Stop hold the 19×19, the Spring 17×17 and the Garden
+    // 15×15 (#6142). Either smaller square hides the two corner pots and
+    // keeps the middle one.
     const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
     const holdsGrand = (id: BaseTerrainId) => campYardLimit(id).id === 'grand';
 

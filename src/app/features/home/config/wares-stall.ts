@@ -39,11 +39,12 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *
  * Clear of every yard a base can have on five camps: each tier's own and
  * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
- * limit, `campYardLimit`, #4606 and #6142: 19×19 on Snow, Cliff, Canyon and
- * Cave Stop, 17×17 on the Spring, 15×15 elsewhere). Canyon's stall moved 16 px west for its
- * 19×19, and Cave Stop's from the west wall to below the yard's south-east
- * corner (2026-12-13). Two are exceptions, both decided against the shipped
- * maps on 2026-11-22:
+ * limit, `campYardLimit`, #4606 and #6142: 19×19 on Forest, Snow, Cliff,
+ * Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden). Canyon's
+ * stall moved 16 px west for its 19×19, and Cave Stop's from the west wall
+ * to below the yard's south-east corner (2026-12-13); the Forest's already
+ * stood below its 19×19. Two are exceptions, both decided against the
+ * shipped maps on 2026-11-22:
  *
  * - **Spring**: its meadow IS its 13×13, 15×15 and 17×17 yards (the pool's
  *   wall above, the trees either side; since the 17×17, 2026-12-13, only the

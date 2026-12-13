@@ -105,9 +105,9 @@ describe('decodeCampHeightfield', () => {
 });
 
 describe('campYardSquare', () => {
-    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 elsewhere (#6142)', () => {
+    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Forest, Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden (#6142)', () => {
         expect([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h]).toEqual([19, 19]);
-        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, cavestop: 19, forest: 15, spring: 17, garden: 15 };
+        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, cavestop: 19, forest: 19, spring: 17, garden: 15 };
         expect(Object.keys(sides).sort()).toEqual(Object.keys(YARD_LIMIT_BY_CAMP).sort());
         for (const [camp, cells] of Object.entries(sides) as [CampId, number][]) {
             const side = cells * CELL_PX;

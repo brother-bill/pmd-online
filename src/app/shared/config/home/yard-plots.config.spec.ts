@@ -70,9 +70,9 @@ describe('YARD_PLOTS (#4606)', () => {
 });
 
 describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
-    it('has one row per camp and no other: Snow, Cliff, Canyon and Cave Stop at 19×19, the Spring at 17×17, the other two at 15×15', () => {
+    it('has one row per camp and no other: Forest, Snow, Cliff, Canyon and Cave Stop at 19×19, the Spring at 17×17, the Garden at 15×15', () => {
         expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
-        const grand: readonly BaseTerrainId[] = ['snow', 'cliff', 'canyon', 'cavestop'];
+        const grand: readonly BaseTerrainId[] = ['forest', 'snow', 'cliff', 'canyon', 'cavestop'];
         for (const id of CAMP_IDS) {
             const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true }
                 : id === 'spring' ? { id: 'broad', w: 17, h: 17, offered: true }
@@ -91,7 +91,7 @@ describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
     });
 
     it('lists the rows up to a size in order, the size\'s own row included', () => {
-        expect(yardPlotsUpTo(campYardLimit('forest')).map(plot => plot.id)).toEqual(['ring', 'farm-strip', 'wide', 'full']);
+        expect(yardPlotsUpTo(campYardLimit('garden')).map(plot => plot.id)).toEqual(['ring', 'farm-strip', 'wide', 'full']);
         expect(yardPlotsUpTo({ w: 13, h: 11 }).map(plot => plot.id)).toEqual(['ring', 'farm-strip']);
         expect(yardPlotsUpTo({ w: 19, h: 19 })).toEqual(YARD_PLOTS);
     });
@@ -107,7 +107,7 @@ describe('campStopsYard (#6142)', () => {
         }
     });
 
-    it('names the ground on the two 15×15 camps and the 17×17 Spring at their limit, and never on the four 19×19 ones (the shipped table)', () => {
+    it('names the ground on the 15×15 Garden and the 17×17 Spring at their limit, and never on the five 19×19 camps (the shipped table)', () => {
         for (const id of CAMP_IDS) {
             const limit = campYardLimit(id);
             const grand = limit.id === 'grand';

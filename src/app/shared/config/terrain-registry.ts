@@ -166,7 +166,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.forest.name',
         blurbKey: 'story.home.terrain.forest.blurb',
         water: false,
-        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 304 }),
+        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 384 }),
     },
     {
         id: 'cliff',

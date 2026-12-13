@@ -78,9 +78,9 @@ describe('HomeYardPlotsService (#4606)', () => {
     });
 
     it('stops at the camp\'s limit, and names the ground on every camp below the largest (#6142)', async () => {
-        // 19×19 on Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring,
-        // 15×15 on the rest; a stored value that is no camp reads as the camp
-        // it resolves to.
+        // 19×19 on Forest, Snow, Cliff, Canyon and Cave Stop, 17×17 on the
+        // Spring, 15×15 on the Garden; a stored value that is no camp reads
+        // as the camp it resolves to.
         for (const terrain of [undefined, ...CAMP_IDS, 'tiny-woods-not-a-camp']) {
             const camp = sanitizeBaseTerrain(terrain);
             const limit = campYardLimit(camp);
