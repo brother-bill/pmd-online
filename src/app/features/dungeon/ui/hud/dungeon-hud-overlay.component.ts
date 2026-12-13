@@ -88,6 +88,14 @@ import {
     type InputAction,
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import {
+    HUD_PAD_ACTIONS,
+    hudActionForPadName,
+    hudInputLive,
+    hudPadActionName,
+    hudPadButtons,
+    type HudInputState,
+} from './hud-pad-actions';
 
 /**
  * Who answers a `dhud.*` key right now (doc 69 §6.2): nobody while the
@@ -95,13 +103,8 @@ import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
  * owns input, or the key is typed into a text field, or carries a modifier
  * other than Shift (Shift+digit is a quick item).
  */
-export function hudKeysLive(
-    event: KeyboardEvent,
-    state: { dungeonActive: boolean; dialogOpen: boolean; groundMenuOpen: boolean; moveWheelOpen: boolean; cutscene: boolean },
-): boolean {
-    if (!state.dungeonActive || state.dialogOpen || state.groundMenuOpen || state.moveWheelOpen || state.cutscene) {
-        return false;
-    }
+export function hudKeysLive(event: KeyboardEvent, state: HudInputState): boolean {
+    if (!hudInputLive(state)) return false;
     if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
     return !acceptsTypedText(event.target);
 }
@@ -727,6 +730,7 @@ export class DungeonHudOverlayComponent {
 
     constructor() {
         this.registerFocusPad();
+        this.registerActionPad();
         this.answerQuickSlotPresses();
         this.answerWheelRestores();
         this.watchForAnnouncements();
@@ -896,16 +900,49 @@ export class DungeonHudOverlayComponent {
             this.leaveFocusMode(true);
             return;
         }
-        const live = hudKeysLive(event, {
+        if (!hudKeysLive(event, this.inputState())) return;
+        const action = this.bindings.actionFor(event, DUNGEON_ACTIONS);
+        if (action && this.runAction(action)) event.preventDefault();
+    }
+
+    /** What the keys' and the buttons' one guard reads (`hudInputLive`). */
+    private inputState(): HudInputState {
+        return {
             dungeonActive: this.store.dungeonActive(),
             dialogOpen: this.dialogs.hasOpenDialogs(),
             groundMenuOpen: this.store.groundMenuOpen(),
             moveWheelOpen: this.store.moveWheelOpen(),
             cutscene: this.store.cutsceneActive(),
+        };
+    }
+
+    /**
+     * The pad's half of the direct keys (#6105): every `dhud.*` action in
+     * `HUD_PAD_ACTIONS` registered on its bound buttons, re-registered when
+     * the player remaps, minus the floor's own buttons (`hudPadButtons`). A
+     * down press runs the action under the keys' own guard. No auto-repeat:
+     * a held button is one cast or one item, as a held key is
+     * (`event.repeat`).
+     */
+    private registerActionPad(): void {
+        for (const action of HUD_PAD_ACTIONS) {
+            effect(() => {
+                const buttons = hudPadButtons(this.bindings.buttonsFor(action));
+                untracked(() =>
+                    this.gamepad.registerAction(hudPadActionName(action), { gamepad: { buttons }, repeat: false }),
+                );
+            });
+        }
+        inject(DestroyRef).onDestroy(() => {
+            for (const action of HUD_PAD_ACTIONS) this.gamepad.unregisterAction(hudPadActionName(action));
         });
-        if (!live) return;
-        const action = this.bindings.actionFor(event, DUNGEON_ACTIONS);
-        if (action && this.runAction(action)) event.preventDefault();
+    }
+
+    /** One pad press of a bound HUD action. Public for specs; false when nothing answered. */
+    onActionPad(name: string): boolean {
+        const action = hudActionForPadName(name);
+        if (!action || !hudInputLive(this.inputState())) return false;
+        return this.runAction(action);
     }
 
     /** Run one HUD action; false when it is not one this build answers. */
@@ -1296,17 +1333,17 @@ export class DungeonHudOverlayComponent {
 
     /**
      * The pad's half of the mode: R3 (or whatever `dhud.hud-focus` is bound
-     * to) steps it like F6; inside it the d-pad walks the focused group as
+     * to, minus the floor's own buttons) steps it like F6; inside it the d-pad walks the focused group as
      * arrow keys, A presses the focused control and B leaves.
      */
     private registerFocusPad(): void {
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS);
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons: [...buttons] } }));
+            const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons } }));
         });
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK);
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons: [...buttons] } }));
+            const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons } }));
         });
         const fixed: [string, number][] = [
             [HUD_FOCUS_PAD.UP, LibGamepadButton.DPAD_UP],
@@ -1322,6 +1359,7 @@ export class DungeonHudOverlayComponent {
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe(event => {
                 if (event.type !== 'down') return;
+                if (this.onActionPad(event.action)) return;
                 this.onFocusPad(event.action);
             });
     }

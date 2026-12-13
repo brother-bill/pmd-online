@@ -9482,6 +9482,19 @@
             "saved": "{{action}}は{{route}}になりました。",
             "refused": "{{route}}は{{group}}で{{other}}に使われています。別のキーかボタンを押すか、EscapeかBでキャンセルしてください。",
             "unbindable": "{{route}}は使えません。別のキーかボタンを押してください。",
+            "refusedFloor": "{{reason}}別のボタンを押すか、EscapeかBでキャンセルしてください。",
+            "floorClash": "{{reason}}そこでは、この割り当ては使われません。",
+            "floorUse": {
+                "attack": "ダンジョンのフロアでは、{{button}}は攻撃と話しかけに使われます。",
+                "menu": "ダンジョンのフロアでは、{{button}}はグラウンドメニューを開きます。",
+                "aim": "ダンジョンのフロアでは、{{button}}は向きを決めるのに使われます。",
+                "moveWheel": "ダンジョンのフロアでは、{{button}}はわざホイールを開きます。",
+                "itemWheel": "ダンジョンのフロアでは、{{button}}はクイックアイテムホイールを開きます。",
+                "emote": "ダンジョンのフロアでは、{{button}}はエモートリングを開きます。",
+                "quickChat": "ダンジョンのフロアでは、{{button}}はクイックチャットを開きます。",
+                "chat": "ダンジョンのフロアでは、{{button}}はチャットを開きます。",
+                "walk": "ダンジョンのフロアでは、{{button}}は歩くのに使われます。"
+            },
             "capture": {
                 "prompt": "{{action}}に使うキーかコントローラーのボタンを押してください。EscapeかBでキャンセル。",
                 "waiting": "キーかボタンを押してください…",
@@ -16594,6 +16607,31 @@
         },
         "boss-reward": {
             "given": "贈り物は初クリアのときに受け取った。今回は何も光っていない…"
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "門に足あとが残っている。",
+                "type_one": "{{type}}タイプだ。",
+                "type_two": "{{type}}と{{type2}}タイプだ。",
+                "weight": {
+                    "tiny": "とても小さい。片手で持ち上げられそう。",
+                    "light": "軽い。",
+                    "medium": "人と同じくらいの重さだ。",
+                    "heavy": "重い。",
+                    "huge": "とても大きい。門がきしむ。"
+                },
+                "area": "{{area}}に住んでいる。",
+                "family_prevo": "{{species}}から進化する。",
+                "family_evo": "{{species}}に進化できる。"
+            },
+            "board": "訪問者 {{visitor}}/{{total}}。スコア：{{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}（除外）"
+            },
+            "end": {
+                "done": "見張りは終わりだ。"
+            }
         }
     },
     "species": {

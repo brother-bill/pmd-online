@@ -5835,6 +5835,42 @@ export const BALANCE = {
      * call stack and the board would jump straight to the result.
      */
     yardNpcMoveDelayMs: 700,
+    // ─── Sentry Duty (doc 87 §5) ───
+    /** Visitors at the gate in one round (one round a day, on the day's seed). */
+    sentryDutyVisitors: 10,
+    /** Species offered for each visitor: the answer and three wrong ones. */
+    sentryDutyChoices: 4,
+    /**
+     * Points for naming the visitor right after this many wrong picks
+     * (index = wrong picks). Past the end it pays 0: by then the last choice
+     * standing is the answer, and naming it is not a guess.
+     */
+    sentryDutyPointsByClue: [3, 2, 1],
+    /**
+     * Upper bounds (kg, exclusive) of the first four weight bands; anything
+     * heavier is the fifth. `@pkmn/data` has no height, so weight is the
+     * size clue. Chosen so each band holds a fair share of the dex.
+     */
+    sentryDutyWeightBandsKg: [5, 20, 50, 120],
+    /**
+     * What one Play Yard ticket counts as in Poké when the purse below is
+     * bounded. A day of the yard pays at most `yardTicketCapPerDay` tickets,
+     * so a perfect Sentry Duty round may pay at most that many tickets'
+     * worth, and at most a day's wins (`yardTicketCapPerDay /
+     * yardTicketsPerWin`) in rank points. `balance.config.spec.ts` holds it.
+     */
+    sentryDutyPokePerYardTicket: 25,
+    /**
+     * The purse by round score (out of `sentryDutyVisitors` × 3): the band
+     * with the highest `minScore` the score reaches. Each band pays Poké, one
+     * item and a small rank point grant.
+     */
+    sentryDutyRewards: [
+        { minScore: 0, poke: 40, itemId: 'oran_berry', rankPoints: 0 },
+        { minScore: 10, poke: 100, itemId: 'apple_red', rankPoints: 1 },
+        { minScore: 18, poke: 180, itemId: 'sitrus_berry', rankPoints: 2 },
+        { minScore: 25, poke: 300, itemId: 'reviver_seed', rankPoints: 3 },
+    ],
     /**
      * How long a seat is held after its peer disappears (doc 26 §3.3). Board
      * games are slow and a refresh costs a few seconds; dropping someone's

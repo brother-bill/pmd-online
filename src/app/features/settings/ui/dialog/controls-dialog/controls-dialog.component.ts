@@ -17,9 +17,11 @@ import {
     INPUT_ACTIONS,
     eventToken,
     findBindingConflict,
+    floorPadClash,
     heldKeyToken,
 } from '../../../../../shared/config/input-bindings.config';
 import type {
+    FloorPadUse,
     InputAction,
     InputActionGroup,
     InputActionGroupId,
@@ -30,6 +32,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import {
     ACTION_LABEL_KEYS,
     BINDABLE_PAD_BUTTONS,
+    FLOOR_USE_KEYS,
     GROUP_INTRO_KEYS,
     GROUP_LABEL_KEYS,
     keyName,
@@ -145,6 +148,9 @@ interface ControlsSection {
                                             <span class="route">{{ t('story.controls.controller', { buttons: buttonsText(action) }) }}</span>
                                         }
                                     </span>
+                                    @if (floorClashNote(action); as note) {
+                                        <span class="floor-clash" [id]="clashId(action)">{{ note }}</span>
+                                    }
                                 </div>
                                 <div class="binding-actions">
                                     <button
@@ -152,7 +158,7 @@ interface ControlsSection {
                                         libGameBtn variant="secondary"
                                         [id]="changeId(action)"
                                         [attr.aria-label]="changeLabel(action)"
-                                        [attr.aria-describedby]="routesId(action)"
+                                        [attr.aria-describedby]="describedBy(action)"
                                         (click)="toggleCapture(action)">
                                         {{
                                             capturing() === action
@@ -263,6 +269,14 @@ interface ControlsSection {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
                 opacity: 0.85;
+            }
+
+            .floor-clash {
+                display: block;
+                margin-top: 2px;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+                color: var(--pmd-warn);
             }
 
             .binding.capturing .routes {
@@ -427,6 +441,24 @@ export class ControlsDialogComponent {
         return names.join(', ');
     }
 
+    /** "RT opens the quick-item wheel on a dungeon floor.", in the pad in hand's printing. */
+    private floorUseText(use: FloorPadUse, button: number): string {
+        return this.t(FLOOR_USE_KEYS[use], {
+            button: padButtonName(button, this.t.bind(this), this.inputDevice.padFamily()),
+        });
+    }
+
+    /**
+     * The refusal, on the row of a binding saved before the floor's own
+     * buttons were refused (#6105): kept, but it gives way on a floor, and
+     * the row says so. Empty for every other row.
+     */
+    protected floorClashNote(action: InputAction): string {
+        const clash = floorPadClash(this.bindings.bindings(), action);
+        if (!clash) return '';
+        return this.t('story.controls.floorClash', { reason: this.floorUseText(clash.use, clash.button) });
+    }
+
     protected sharedNote(section: ControlsSection): string {
         return this.t('story.controls.sharedNote', {
             actions: section.shared.map(action => this.actionName(action)).join(', '),
@@ -451,6 +483,15 @@ export class ControlsDialogComponent {
 
     protected routesId(action: InputAction): string {
         return `controls-routes-${action.replace(/[^a-z0-9]/gi, '-')}`;
+    }
+
+    protected clashId(action: InputAction): string {
+        return `controls-clash-${action.replace(/[^a-z0-9]/gi, '-')}`;
+    }
+
+    /** The row's routes, and its floor refusal when it has one. */
+    protected describedBy(action: InputAction): string {
+        return this.floorClashNote(action) ? `${this.routesId(action)} ${this.clashId(action)}` : this.routesId(action);
     }
 
     protected changeId(action: InputAction): string {
@@ -512,6 +553,12 @@ export class ControlsDialogComponent {
                 ? keyName(route.key, this.t.bind(this))
                 : padButtonName(route.button, this.t.bind(this), this.inputDevice.padFamily());
         const conflict = findBindingConflict(this.bindings.bindings(), action, route);
+        if (conflict && 'floor' in conflict) {
+            this.notice.set(
+                this.t('story.controls.refusedFloor', { reason: this.floorUseText(conflict.floor, conflict.button) }),
+            );
+            return;
+        }
         if (conflict) {
             this.notice.set(
                 this.t('story.controls.refused', {

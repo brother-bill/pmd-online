@@ -9482,6 +9482,19 @@
             "saved": "{{action}} ahora es {{route}}.",
             "refused": "{{route}} ya es {{other}} en {{group}}. Pulsa otra tecla u otro botón, o Escape o B para cancelar.",
             "unbindable": "{{route}} no se puede usar. Pulsa otra tecla u otro botón.",
+            "refusedFloor": "{{reason}} Pulsa otro botón, o Escape o B para cancelar.",
+            "floorClash": "{{reason}} Allí, esta asignación le cede el paso.",
+            "floorUse": {
+                "attack": "{{button}} ataca y habla en un piso de mazmorra.",
+                "menu": "{{button}} abre el menú del suelo en un piso de mazmorra.",
+                "aim": "{{button}} apunta en un piso de mazmorra.",
+                "moveWheel": "{{button}} abre la rueda de movimientos en un piso de mazmorra.",
+                "itemWheel": "{{button}} abre la rueda de objetos rápidos en un piso de mazmorra.",
+                "emote": "{{button}} abre el anillo de gestos en un piso de mazmorra.",
+                "quickChat": "{{button}} abre el chat rápido en un piso de mazmorra.",
+                "chat": "{{button}} abre el chat en un piso de mazmorra.",
+                "walk": "{{button}} camina en un piso de mazmorra."
+            },
             "capture": {
                 "prompt": "Pulsa una tecla o un botón del mando para {{action}}. Escape o B cancela.",
                 "waiting": "Pulsa una tecla o un botón…",
@@ -16594,6 +16607,31 @@
         },
         "boss-reward": {
             "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "Su huella está en la puerta.",
+                "type_one": "Es de tipo {{type}}.",
+                "type_two": "Es de tipo {{type}} y {{type2}}.",
+                "weight": {
+                    "tiny": "Es diminuto: podrías levantarlo con una mano.",
+                    "light": "Es ligero.",
+                    "medium": "Pesa más o menos lo que una persona.",
+                    "heavy": "Es pesado.",
+                    "huge": "Es enorme: la puerta cruje."
+                },
+                "area": "Vive en {{area}}.",
+                "family_prevo": "Evoluciona de {{species}}.",
+                "family_evo": "Puede evolucionar a {{species}}."
+            },
+            "board": "Visitante {{visitor}} de {{total}}. Puntos: {{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}, descartado"
+            },
+            "end": {
+                "done": "Tu guardia ha terminado."
+            }
         }
     },
     "species": {
