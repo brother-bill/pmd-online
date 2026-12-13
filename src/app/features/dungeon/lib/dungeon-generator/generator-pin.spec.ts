@@ -1,0 +1,25 @@
+import { SEEDED_GENERATOR_PINS } from '@singularity/pmd-contracts';
+import { GENERATOR_VERSION } from './generator-version';
+
+/**
+ * The seeded runs' generator pin keeps up with this build (doc 87 §4.3 and
+ * §9.2.4).
+ *
+ * A Daily Descent or Weekly Trial names the floor generator it is played on
+ * (`SEEDED_GENERATOR_PINS` in pmd-contracts' `seeded-gen.ts`), and a client
+ * on another version refuses the run by name. The pin is a table in the
+ * contracts lib, which cannot import `GENERATOR_VERSION`, so nothing tied
+ * the two together: version 16 shipped on 2026-12-12 with the table still
+ * ending at 15, and every current build would have refused the daily.
+ *
+ * So the newest row has to be this build's version. A bump that forgets
+ * the row goes red here; the fix is to append
+ * `{ fromDay: <the game day after it lands>, version: GENERATOR_VERSION }`
+ * in pmd-contracts (append only) and point `libs/pmd-shared` at it.
+ */
+describe('the seeded-run generator pin', () => {
+    it('ends at GENERATOR_VERSION', () => {
+        const newest = SEEDED_GENERATOR_PINS.at(-1);
+        expect(newest?.version).toBe(GENERATOR_VERSION);
+    });
+});

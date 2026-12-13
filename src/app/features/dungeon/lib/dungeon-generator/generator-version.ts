@@ -54,6 +54,14 @@
  * same commit — the spec asserts nothing about WHY the floor moved, only
  * that a moved floor and a moved version travel together.
  *
+ * A bump also needs a new row in pmd-contracts' `SEEDED_GENERATOR_PINS`
+ * (`seeded-gen.ts`, doc 87 §4.3), because the Daily Descent and the Weekly
+ * Trial name the generator they are played on. Append
+ * `{ fromDay: <the game day after the bump lands>, version: <the new one> }`
+ * (append only) and point `libs/pmd-shared` at it. `generator-pin.spec.ts`
+ * fails while the newest row is not this version, so a forgotten row goes
+ * red, as v16's did (2026-12-12, its row added 2026-12-13).
+ *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
  * rather than being dropped onto the wrong floor.
