@@ -345,8 +345,13 @@ function scene(
         account?: number;
         /** A party run: this client is one member, the floor host or not. */
         party?: { hosting?: boolean; runId?: string };
+<<<<<<< HEAD
         /** The run bag after the entry carried the home bag in (#6247). */
         bag?: { itemKey: string; count: number; sticky?: boolean }[];
+=======
+        /** The run bag once the home bag is carried in: what the entry's grant carries (#6247). */
+        bag?: { itemKey: string; count: number }[];
+>>>>>>> origin/main
     } = {},
 ) {
     let bag = opts.bag ?? [];
@@ -371,7 +376,11 @@ function scene(
         dungeonTurnStore: {
             addMessage: (key: string) => log.push(key),
             floorNumber: () => opts.floor ?? 1,
+<<<<<<< HEAD
             inventory: () => bag,
+=======
+            inventory: () => opts.bag ?? [],
+>>>>>>> origin/main
         },
         dialogService: {
             confirm: async (data: ConfirmData) => {
@@ -602,6 +611,19 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(entry.id).not.toMatch(/^[0-9a-f]{8}-/);
         expect(s.log).toEqual([]);
         expect(await s.queue()).toEqual([]);
+    });
+
+    it('the entry\'s run grant carries the bag the run took in (#6247)', async () => {
+        const server = fakeServer();
+        const s = scene({ bag: [{ itemKey: 'oran_berry', count: 6 }, { itemKey: 'power_band', count: 1 }] });
+        await s.enter();
+
+        expect(server.runCalls()).toHaveLength(1);
+        expect(server.runCalls()[0].body['loadout']).toEqual([
+            { itemId: 'oran_berry', qty: 6 },
+            { itemId: 'power_band', qty: 1 },
+        ]);
+        expect(s.runGrant()).not.toBeNull();
     });
 
     it('signed out asks nothing at all', async () => {
@@ -873,7 +895,8 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
         expect(await member.offer()).toBe('party');
 
         // One run grant each, under each one's own session, linked by the
-        // party's run id for the audit and by nothing else.
+        // party's run id for the audit and by nothing else. Each carries its
+        // own member's bag (#6247), empty here.
         expect(server.runCalls().map(c => [c.token, c.body])).toEqual(
             [HOST, MEMBER].map(account => [
                 tokenFor(account),
@@ -882,9 +905,13 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: DUNGEON,
                     partyRunId: PARTY_RUN,
+<<<<<<< HEAD
                     // Each member's own bag (#6247), empty here, and its save slot.
                     loadout: [],
                     saveSlot: 1,
+=======
+                    loadout: [],
+>>>>>>> origin/main
                 },
             ]),
         );

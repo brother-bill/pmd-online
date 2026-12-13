@@ -790,15 +790,27 @@ export class RegistryService {
      * retry through a dropped response returns the run the server already
      * opened instead of opening a second one.
      *
+<<<<<<< HEAD
      * `loadout` is the bag the run carried in (`runLoadout`, #6247), sent
      * with the save slot this page plays: the server stores both with the
      * run, so a bag lost with its run can be read back. Neither is in the
      * request's idempotency hash, and neither can refuse the grant. A retry
      * sends the same `ask`, so the same loadout.
+=======
+     * `loadout` is the bag the run carried in (#6247, `runItemRows`): it
+     * rides this request, the one a dungeon entry already makes, so a bag in
+     * no uploaded save once the run starts is on the server all the same.
+     * The save slot goes with it (absent is slot 1), so api-time compares it
+     * with the right save. Neither can refuse or slow the grant: the server
+     * checks the loadout after the grant is written, and reports a mismatch
+     * only. Neither is in the request's idempotency hash, so a retry is the
+     * same entry whatever it carries.
+>>>>>>> origin/main
      */
     async requestRunGrant(ask: {
         dungeonId: string;
         partyRunId?: string;
+        loadout?: RunLoadout;
         requestKey: string;
         loadout?: RunLoadout;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
@@ -809,6 +821,11 @@ export class RegistryService {
         }
         const partyRunId =
             ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
+        const slot = activeSaveSlot();
+        const carried = {
+            ...(ask.loadout ? { loadout: ask.loadout } : {}),
+            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
+        };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
             pmdRegister.pmdOpenAcquisitionRun,
@@ -818,7 +835,11 @@ export class RegistryService {
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: ask.dungeonId,
                     ...partyRunId,
+<<<<<<< HEAD
                     ...(ask.loadout ? { loadout: ask.loadout, saveSlot: activeSaveSlot() } : {}),
+=======
+                    ...carried,
+>>>>>>> origin/main
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },

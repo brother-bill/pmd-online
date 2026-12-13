@@ -395,8 +395,15 @@ first.
     record, never the party one. `WORLD_PRESENCE_KEYS` (contract) is: `name,
     species, badge, rankTier, accessories, location, x, y, z, dir, hd, mv,
     inCutscene, fs, vf, shiny, tm, pt, helper` (`z` and `hd` since doc 73
-    phase P, §13; `helper`, the opt-in Helper badge's 0/1, since #5812). The client sends only these to the world, and
-    the server drops any other key in a `state` frame. That keeps the
+    phase P, §13; `helper`, the Helper badge's 0/1, since #5812). The client sends only these to the world, and
+    the server drops any other key in a `state` frame.
+    `helper` is **owner-granted, relay-stamped from the ticket** (owner
+    2026-12-08): the relay never takes it from the client, and writes the
+    ticket's `helper` claim (§8) over it on every `state` frame, `1` with
+    the claim and `0` without, the way it writes `alias` over `name` (§9). So
+    a modified client cannot wear the badge in Zosma. P2P party presence
+    stays client-claimed: a party is people who swapped a code, and no relay
+    sits between them. That keeps the
     party-only fields (`floor`, `hp`, `st`/`stg`, `atk`…`spd`, `rc`,
     `homeOwner`, `homeRoom`) away from strangers. `shiny` (0/1, the
     leader's coat) joined on 2026-09-30 so a stranger's avatar wears it; the
@@ -716,8 +723,9 @@ or Team Talk needs.
   digits. `hashString` comes from `@singularity/pmd-contracts` (the RNG
   rule).
 - `pt` rides **world** presence (in `WORLD_PRESENCE_KEYS`). The server copies
-  it into the roster entry, the one extra field it reads, validated as
-  `^[0-9a-f]{3}$`.
+  it into the roster entry, validated as `^[0-9a-f]{3}$`. It is one of the two
+  presence fields the roster reads besides `name`; the other, `helper`, the
+  server stamps from the ticket rather than the client (§6).
 - **Why a 12-bit hash, not the code or a longer hash.** Share codes are
   32^6 ≈ 2^30. A 12-bit tag leaves about 2^18 codes behind each tag, so it
   cannot be walked back to a joinable code. It is cosmetic. Two parties
@@ -897,8 +905,13 @@ or Team Talk needs.
   `{ ticket, expiresIn: 60 }`. The ticket is an HS256 JWT signed with a new
   secret, **`PMD_WORLD_TICKET_SECRET`**, which is shared only by api-time and
   pmd-world. Its claims are
-  `{ sub: <user id>, alias: <pseudonym>, aud: 'pmd-world', iat, exp }`, and
-  the shape is `WorldTicketClaimsSchema` in the contract.
+  `{ sub: <user id>, alias: <pseudonym>, aud: 'pmd-world', iat, exp, jti }`,
+  plus `ca` (the account's creation time, for the café) and `helper: 1` (an
+  account the owner granted Helper, #5812) when they apply, and the shape is
+  `WorldTicketClaimsSchema` in the contract. The relay stamps `helper` over
+  presence `helper` (§6), so the badge in Zosma is the ticket's. **Deploy
+  order:** api-time issues the claim before the relay that reads it ships,
+  or every Helper loses the badge in Zosma until it does.
 - **Beta gate:** the endpoint answers `403 { code: 'world_closed' }` unless
   the user is allowed by `PMD_WORLD_ALLOWLIST` (comma-separated user ids, or
   `*`). If api-time's `feature_flag` entity already supports per-user rules,
@@ -906,6 +919,9 @@ or Team Talk needs.
 - **Resume:** `welcome` carries a `resume` token that the world server signs
   with its own key, valid for 10 min. A reconnect uses it, so an api-time
   outage or a world pod restart does not need a fresh ticket from api-time.
+  It carries the ticket's `ca` and `helper` down the chain. A token minted
+  before the relay read `helper` carries none, so that player reads as not a
+  Helper until their next fresh ticket.
 - **Guests have no account and so cannot enter.** They keep P2P parties.
   The Zosma row says "Sign in to join Zosma".
 - The account id never leaves the world server. Clients see a per-connection
@@ -1203,7 +1219,7 @@ room, refuse reason or bye reason needs no bump at all.
 | S→C | `peers` | `room, join: [{id, d}], leave: [id]` (a full snapshot on each room change) |
 | S→C | `tick` | `s: { [peerId]: partial record }` |
 | S→C | `msg` | `a, d, from` |
-| S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string, helper?: 1 }], drop: [id]` (#1114). World-wide, not per room. `helper: 1` is the peer's opt-in Helper badge, copied from presence `helper` like `pt` (#5812). A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
+| S→C | `roster` | `full?: 1, set: [{ id, alias, room: WorldRoomKey \| null, away?: string, pt?: string, helper?: 1 }], drop: [id]` (#1114). World-wide, not per room. `helper: 1` is the peer's owner-granted Helper badge (#5812): the relay stamps presence `helper` from the ticket's `helper` claim, never from the client (§6), and copies it here like `pt`. A full snapshot comes after `welcome`, then deltas coalesced onto the tick. It costs about 3 KB at 50 players once, then rare deltas |
 | S→C | `bye` | `reason: 'restart' \| 'moved' \| 'abuse' \| 'idle'` (`idle` never for an away peer, §5.1) |
 | C→S | `card` | `peer: peerId` (#4541, §8): ask for a card token opening that peer's player card. Never relayed |
 | S→C | `card` | `peer, token: string \| null` (#4541): to the asker alone. `token` is opaque, at most `WORLD_CARD_TOKEN_MAX_CHARS` (2048), live at most 60 s; `null` when the peer is not in the asker's world and room. Past the relay's `card` bucket (2/s, burst 10) a request is dropped unanswered and without a strike, so the client gives up after `BALANCE.playerCard.tokenTimeoutMs` |

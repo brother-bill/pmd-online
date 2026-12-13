@@ -9370,7 +9370,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú, encontrará los mismos Pokémon y los mismos tipos de botín en los mismos lugares: un montón de Poké, un tesoro o un objeto corriente. Qué objeto es cada uno, y qué Pokémon son variocolor, se sortea de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9384,7 +9384,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos, tus Pokémon y los tipos de botín que hay en ellos serán los mismos que los suyos. Qué objeto es cada uno, y los Pokémon variocolor, son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -18445,7 +18445,8 @@
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
                 "quick_choose": "Elegir para la ranura rápida {{slot}}",
                 "quick_mark": "Ranura {{slot}}",
-                "quick_mark_aria": "en la ranura rápida {{slot}}"
+                "quick_mark_aria": "en la ranura rápida {{slot}}",
+                "share_seed": "Compartir semilla"
             },
             "rest": {
                 "title": "¿Guardar y salir?",
@@ -18666,6 +18667,16 @@
                     "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
                     "touch": "Toca un objeto · toca fuera para cancelar"
                 }
+            },
+            "shareSeed": {
+                "title": "Compartir esta semilla",
+                "body": "Envíasela a un amigo o publícala para otros jugadores. Quien escriba el código de expedición en el tablón de anuncios del pueblo recorrerá estos pisos y se cruzará con estos Pokémon, con los mismos tipos de botín en los mismos lugares. Qué objeto es cada uno, y qué Pokémon son variocolor, se decide de nuevo en cada partida.",
+                "label": "Semilla para compartir",
+                "line": "{{dungeon}}, semilla {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
+                "copy": "Copiar",
+                "copied": "Copiado. Pégalo donde lo quieras compartir.",
+                "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
+                "close": "Cerrar"
             }
         },
         "swap": {
