@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import { DungeonStateManager, FLOOR_ITEM_REROLL_SALT } from './dungeon-state';
+import type { FloorItemPool } from './dungeon-state';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
 import type { Tile } from '../../../shared/lib/floor-generator';
@@ -114,47 +115,98 @@ describe('a floor item tile, draw by draw (generator v16)', () => {
     });
 });
 
-describe('rerollFloorItems takes the same three steps', () => {
+/** A row of `width` open floor tiles, every one flagged `f_item`. */
+function itemRow(width: number): Tile[][] {
+    const tiles: Tile[][] = [];
+    for (let x = 0; x < width; x++) {
+        tiles.push([
+            { terrain_flags: { terrain_type: 1 }, spawn_or_visibility_flags: { f_item: true } } as unknown as Tile,
+        ]);
+    }
+    return tiles;
+}
+
+/** A floor of `width` item tiles built off one fixed gameplay stream. */
+function builtRow(width: number, key: FloorLootKey = NEUTRAL_LOOT_KEY): DungeonStateManager {
+    setGameplayRng(mulberry32(0x0b5e55));
+    const state = new DungeonStateManager();
+    state.setMoneyLevel(30);
+    state.processGenerationResult(itemRow(width), key);
+    return state;
+}
+
+function poolsOf(state: DungeonStateManager, width: number): (FloorItemPool | undefined)[] {
+    return Array.from({ length: width }, (_, x) => state.itemPoolAt(x, 0));
+}
+
+function itemsOf(state: DungeonStateManager): string[] {
+    return state
+        .getItemLocations()
+        .sort((a, b) => a.x - b.x || a.y - b.y)
+        .map(item => item.itemKey);
+}
+
+describe('rerollFloorItems keeps each tile’s pool and rolls the item in it (owner 2026-12-12)', () => {
     afterEach(() => resetGameplayRng());
 
-    it('rolls each tile from the salted stream as rollFloorItem does, under its own key', () => {
-        const key: FloorLootKey = { theme: 'cavern', band: 'deep', dungeonId: null, floor: 7 };
-        const width = 40;
-        const tiles: Tile[][] = [];
-        for (let x = 0; x < width; x++) {
-            tiles.push([
-                { terrain_flags: { terrain_type: 1 }, spawn_or_visibility_flags: { f_item: true } } as unknown as Tile,
-            ]);
-        }
-        setGameplayRng(mulberry32(0x0b5e55));
-        const state = new DungeonStateManager();
-        state.setMoneyLevel(30);
-        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
-        const contentsSeed = 0x1234567;
-        expect(state.rerollFloorItems(contentsSeed, key)).toBe(width);
-        expect(state.lootKey()).toBe(key);
+    const WIDTH = 400;
 
-        // The expected kinds, replayed off the same salted stream: the pile
-        // check, then (an item) the treasure check, the pick, and a count
-        // draw for a throwable; (a pile) the amount.
+    it('records the pool each tile drew from at floor build', () => {
+        const state = builtRow(WIDTH);
+        const pools = poolsOf(state, WIDTH);
+        const items = itemsOf(state);
+        pools.forEach((pool, x) => {
+            if (pool === 'money') expect(items[x]).toBe(POKE_MONEY_ITEM_ID);
+            else if (pool === 'treasure') expect(TREASURE_SUBPOOL).toContain(items[x]);
+            else expect(floorLootPool(NEUTRAL_LOOT_KEY)).toContain(items[x]);
+        });
+        // Wide enough that the row holds every kind of pool.
+        expect(new Set(pools)).toEqual(new Set<FloorItemPool>(['money', 'treasure', 'floor']));
+    });
+
+    it('rolls the item inside the seed’s pool off the salted stream, in scan order', () => {
+        const key: FloorLootKey = { theme: 'cavern', band: 'deep', dungeonId: null, floor: 7 };
+        const state = builtRow(WIDTH);
+        const pools = poolsOf(state, WIDTH);
+        const contentsSeed = 0x1234567;
+        expect(state.rerollFloorItems(contentsSeed, key)).toBe(WIDTH);
+        expect(state.lootKey()).toBe(key);
+        // The pools did not move.
+        expect(poolsOf(state, WIDTH)).toEqual(pools);
+
+        // Replayed off the same salted stream: no pile or treasure check,
+        // only (a pile) the amount, or (an item) the pick and a count draw
+        // for a throwable.
         const rng = mulberry32(mixSeed(contentsSeed, FLOOR_ITEM_REROLL_SALT));
-        const pool = floorLootPool(key);
-        const expected: string[] = [];
-        for (let x = 0; x < width; x++) {
-            if (rng() < BALANCE.moneyPileChance) {
+        const expected = pools.map(pool => {
+            if (pool === 'money') {
                 rng();
-                expected.push(POKE_MONEY_ITEM_ID);
-                continue;
+                return POKE_MONEY_ITEM_ID;
             }
-            const from = rng() < BALANCE.floorLoot.treasureShare ? TREASURE_SUBPOOL : pool;
+            const from = pool === 'treasure' ? TREASURE_SUBPOOL : floorLootPool(key);
             const itemKey = from[Math.floor(rng() * from.length)];
             if (getItemDef(itemKey)?.category === 'throwable') rng();
-            expected.push(itemKey);
-        }
-        const rolled = state
-            .getItemLocations()
-            .sort((a, b) => a.x - b.x || a.y - b.y)
-            .map(item => item.itemKey);
-        expect(rolled).toEqual(expected);
+            return itemKey;
+        });
+        expect(itemsOf(state)).toEqual(expected);
+    });
+
+    it('gives two salts the same pools and different items', () => {
+        const a = builtRow(WIDTH);
+        a.rerollFloorItems(0x1111, NEUTRAL_LOOT_KEY);
+        const b = builtRow(WIDTH);
+        b.rerollFloorItems(0x2222, NEUTRAL_LOOT_KEY);
+        expect(poolsOf(a, WIDTH)).toEqual(poolsOf(b, WIDTH));
+        const itemsA = itemsOf(a);
+        const itemsB = itemsOf(b);
+        expect(itemsA).not.toEqual(itemsB);
+        // Every pile stayed a pile and every treasure a treasure.
+        poolsOf(a, WIDTH).forEach((pool, x) => {
+            if (pool === 'money') expect([itemsA[x], itemsB[x]]).toEqual([POKE_MONEY_ITEM_ID, POKE_MONEY_ITEM_ID]);
+            if (pool === 'treasure') {
+                expect(TREASURE_SUBPOOL).toContain(itemsA[x]);
+                expect(TREASURE_SUBPOOL).toContain(itemsB[x]);
+            }
+        });
     });
 });

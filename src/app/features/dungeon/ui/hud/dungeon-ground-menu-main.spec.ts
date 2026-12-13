@@ -19,6 +19,11 @@ import type { UnstuckReport } from '../../lib/turn-system/unstuck';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
 import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import type { CapRunKind } from '../../lib/progression/first-clear-cap';
+import { ShareSeedDialogComponent } from '../dialog/share-seed-dialog/share-seed-dialog.component';
+import { decodeRescueCode, normalizeRescueCode } from '../../lib/rescue-code/rescue-code';
+import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version';
 
 /**
  * The ground (Esc / START) menu's half of the 2026-10-06 co-op ticket:
@@ -31,11 +36,13 @@ import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
  *    Throw in the item submenu and Status in Party;
  *  - Report a bug follows Options in a build with api-time (#6342).
  */
-function render(opts: { canRest?: boolean; online?: boolean } = {}) {
+function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null } } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
     const report: UnstuckReport = { outcome: 'nothing', line: { key: 'dungeon.log.unstuck.nothing' }, detail: '' };
     const runner = vi.fn(() => Promise.resolve(report));
     const openDialog = vi.fn(() => ({ closed: EMPTY }));
+    const openComponent = vi.fn(() => ({ closed: EMPTY }));
+    const share = opts.share;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
@@ -53,9 +60,15 @@ function render(opts: { canRest?: boolean; online?: boolean } = {}) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, openDialog } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, openDialog, open: openComponent } },
             { provide: ONLINE_FEATURES, useValue: opts.online ?? true },
-            { provide: DungeonRunService, useValue: { isActive: () => opts.canRest ?? false } },
+            { provide: DungeonRunService, useValue: {
+                isActive: () => (opts.canRest ?? false) || !!share,
+                // No dungeon, no seed to share, unless the test names one.
+                capRunKind: () => share?.kind ?? 'expedition',
+                dungeon: () => (share?.dungeonId ? getDungeonById(share.dungeonId) ?? null : null),
+                runSeed: () => -2,
+            } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>
                     params ? `${key} ${JSON.stringify(params)}` : key,
@@ -78,7 +91,7 @@ function render(opts: { canRest?: boolean; online?: boolean } = {}) {
         fixture.detectChanges();
     };
     return {
-        fixture, actions, unstuck, runner, key, press, openDialog,
+        fixture, actions, unstuck, runner, key, press, openDialog, openComponent,
         open: () => host.querySelector('.ground-menu') !== null,
         rows: () => [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')],
         unstuckRow: () =>
@@ -263,5 +276,56 @@ describe('the main page\'s Report a bug row (#6342)', () => {
         await settle(view);
         expect(view.open()).toBe(false);
         expect(view.openDialog).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+    });
+});
+
+describe('the main page\'s Share seed row (owner 2026-12-12)', () => {
+    const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
+    const shareRow = (view: ReturnType<typeof render>) =>
+        view.rows().find(row => row.textContent?.trim() === 'dungeon.hud.menu.share_seed');
+
+    it('follows Report a bug on an expedition, before Rest', () => {
+        const view = render({ canRest: true, share: { kind: 'expedition', dungeonId: 'tiny-woods' } });
+        view.key('Escape');
+        const rows = labels(view);
+        expect(rows.indexOf('dungeon.hud.menu.share_seed')).toBe(rows.indexOf('bugReport.menu.label') + 1);
+        expect(rows.indexOf('dungeon.hud.menu.rest')).toBe(rows.indexOf('dungeon.hud.menu.share_seed') + 1);
+    });
+
+    it('is not listed for a run whose floors a code cannot carry', () => {
+        for (const kind of ['pit', 'raid', 'dojo', 'tutorial', 'story'] as const) {
+            const view = render({ canRest: true, share: { kind, dungeonId: 'tiny-woods' } });
+            view.key('Escape');
+            expect(labels(view)).not.toContain('dungeon.hud.menu.share_seed');
+        }
+        // Nor with no run, or a dungeon the registry does not know.
+        const free = render();
+        free.key('Escape');
+        expect(labels(free)).not.toContain('dungeon.hud.menu.share_seed');
+        const unknown = render({ share: { kind: 'expedition', dungeonId: 'not-a-dungeon' } });
+        unknown.key('Escape');
+        expect(labels(unknown)).not.toContain('dungeon.hud.menu.share_seed');
+    });
+
+    it('opens Share seed with the run\'s seed, its expedition code and the versions', () => {
+        const view = render({ share: { kind: 'expedition', dungeonId: 'tiny-woods' } });
+        view.key('Escape');
+        shareRow(view)!.click();
+        view.fixture.detectChanges();
+        expect(view.open()).toBe(false);
+        expect(view.openComponent).toHaveBeenCalledTimes(1);
+        const [component, config] = view.openComponent.mock.calls[0] as unknown as [unknown, { data: Record<string, unknown> }];
+        expect(component).toBe(ShareSeedDialogComponent);
+        const data = config.data;
+        // The run seed -2 travels unsigned.
+        expect(data).toMatchObject({ seed: 0xfffffffe, version: 'dev', generator: GENERATOR_VERSION });
+        expect(data['dungeon']).toBe('Tiny Woods');
+        const decoded = decodeRescueCode(normalizeRescueCode(String(data['code'])));
+        expect(decoded.ok && decoded.code).toMatchObject({
+            kind: 'mission',
+            dungeonIndex: getDungeonById('tiny-woods')!.index,
+            floor: 1,
+            seed: 0xfffffffe,
+        });
     });
 });
