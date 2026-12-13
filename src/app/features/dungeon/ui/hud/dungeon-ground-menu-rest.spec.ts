@@ -56,6 +56,10 @@ function render(opts: RestOpts = {}) {
                 isActive: () => true,
                 isTutorial: () => opts.tutorial ?? false,
                 isDojo: () => opts.dojo ?? false,
+                // No dungeon, so no Share seed row (`share-seed.ts`).
+                capRunKind: () => 'expedition',
+                dungeon: () => null,
+                runSeed: () => 0,
             } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>

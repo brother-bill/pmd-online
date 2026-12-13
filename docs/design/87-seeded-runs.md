@@ -386,3 +386,70 @@ on the ones in its "After" column.
 | SR-6 | 3 | The input log: capture, size bound and upload | `features/dungeon`, pmd-contracts | SR-5 |
 | SR-7 | 3 | The public weekly board, the review hold, Report, and the admin review view | api-time, client-time's admin (`feature/admin/pmd`), `features/town` | SR-6 |
 | SR-8 | 3 | The public daily board, gated on #5940's team check | api-time, `features/town` | SR-7, #5940 |
+
+## §9 Sharing seeds (owner decision 2026-12-12)
+
+From the Discord thread on sharing seeds (2026-12-07 to 2026-12-08), which
+#6031 does not track. A player plays his runs seeded to find interesting
+seeds and share them, and asked for a place to post them. The owner's
+answer, 2026-12-12: a shared seed fixes the floor layouts, the Pokémon and
+**which item pool each floor draws from**, but the items themselves are
+**always** rolled again on the same seed, as the shiny coats are, so a seed
+cannot be used to farm or copy items. The salt is held by the server, one
+per game version. Seeds are shared in a Discord forum channel named `seeds`,
+one post per seed, with no pings.
+
+### §9.1 What a shared seed fixes (built, fleet job 9289)
+
+- **Kept from the seed:** the layout (terrain, rooms, stairs, traps, the
+  bonus Wonder Tile, which tiles hold items), the wild Pokémon (species,
+  levels, tiles, movesets), and now the **pool** each item tile draws from:
+  a Poké pile, a treasure row (`TREASURE_SUBPOOL`: the Key or a floor box)
+  or the floor's theme × band pool. `DungeonStateManager.rollFloorItem`
+  records the pool per tile when the floor is built, and `rerollFloorItems`
+  keeps it.
+- **Rolled again on every run** (the contents salt, `floor-contents.ts`):
+  the item inside each pool, its count or a pile's amount, the buried items,
+  the Kecleon stall, a sealed chamber's box, the Secret Bazaar and every
+  shiny coat.
+- **No generator bump.** The pool is read off the unsalted gameplay stream,
+  which did not move, so every v16 expedition code still lays the same pools
+  on the same tiles (`generator-version.ts`).
+- **Share seed**, a row on the dungeon menu during an expedition
+  (`share-seed.ts`, `ShareSeedDialogComponent`): one line to paste, with the
+  dungeon, the seed, the expedition code that starts a run on it and the game
+  and generator versions. The pit, a raid, a dojo bout, a story run and the
+  tutorial list no row, because a code cannot carry their floors.
+
+### §9.2 The server-held salt (decided, not built)
+
+The owner's pick: the visible seed stays public, and a salt the server holds
+for each game version makes a run reproducible by the server, so it can
+verify a run later, and a version change retires old seeds. It belongs with
+SR-4's server-held seed, which is gated on #5940. Two facts constrain it:
+
+- **A client that plays a floor holds its seed.** Floors are built on the
+  client (doc 10 §2), so whatever the salt turns a public seed into reaches
+  every player who plays it. What the server can keep to itself is the salt,
+  not the result: api-time answers "public seed P under version V" with the
+  layout seed, an HMAC of P keyed by V's salt, one request at a time. Nobody
+  can compute a public seed's floors without asking, and nobody can compute
+  them in bulk.
+- **Every run's seed is a shareable one,** so an expedition started offline
+  has no server to ask. SR-4 has to say what such a run plays on (the public
+  seed unsalted, marked as never ranked, is the cheapest answer), and
+  applying the salt changes how a seed becomes a floor, which is a
+  `GENERATOR_VERSION` bump that retires every outstanding code.
+
+## Open items
+
+- none (owner's answer needed before SR-2 is built): §7 Q6 pins the
+  weekly's contents, so a preset team meets the same items, while the
+  2026-12-12 rule in §9 says items are always rolled again on the same seed.
+  The weekly brings nothing home (§7 Q3), so pinning cannot be used to farm,
+  but the two read as a conflict. SR-2 should not be built until the owner
+  says which one governs the weekly.
+- none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
+  forum channel in `apps/discord-bot/servers/home.yaml`.
+- none (proposed as a ticket by fleet job 9289, beside SR-4): the
+  server-held salt of §9.2.

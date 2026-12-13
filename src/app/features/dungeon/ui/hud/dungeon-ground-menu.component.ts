@@ -72,6 +72,11 @@ import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { dungeonName } from '../../../../shared/config/dungeon-registry';
+import { sharedSeedFor } from '../../lib/share-seed';
+import type { SharedSeed } from '../../lib/share-seed';
+import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
@@ -622,6 +627,8 @@ export class DungeonGroundMenuComponent {
      */
     private readonly activation = new LibKeyActivation();
     private readonly runService = inject(DungeonRunService);
+    /** The build a shared seed was played on (Share seed). */
+    private readonly buildVersion = inject(BuildVersionService);
     /** Who is online, for the Party page. */
     private readonly session = inject(PARTY_ROSTER);
     /**
@@ -1216,6 +1223,13 @@ export class DungeonGroundMenuComponent {
         // A build with no api-time has nowhere to send one.
         if (this.online) {
             rows.push(groundRow(this.t('bugReport.menu.label'), () => this.openIssueReport()));
+        }
+        // Share seed (owner 2026-12-12): the run's seed, as a line to paste
+        // where players trade seeds. Only an expedition has one to share
+        // (`share-seed.ts`); the pit, a raid, a dojo bout, a story run and
+        // the tutorial list no row.
+        if (this.canShareSeed()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.share_seed'), () => this.openShareSeed()));
         }
         // The staircase under the leader asks again from here (#5511 part 2,
         // EoS's own route, and the pad's: Start, then Stairs). Only while
@@ -2806,6 +2820,28 @@ export class DungeonGroundMenuComponent {
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+    }
+
+    /**
+     * Whether this run has a seed to share: an expedition in a registry
+     * dungeon (`sharedSeedFor`). Free-roam debug has no run, so no seed.
+     */
+    protected readonly canShareSeed = computed(() => this.runService.isActive() && this.sharedSeed() !== null);
+
+    private sharedSeed(): SharedSeed | null {
+        return sharedSeedFor(
+            this.runService,
+            dungeon => dungeonName(key => this.t(key), dungeon),
+            this.buildVersion.label(),
+        );
+    }
+
+    /** Share seed: the run's seed, its expedition code and the versions. */
+    protected openShareSeed(): void {
+        const seed = this.sharedSeed();
+        if (!seed) return;
+        this.closeMenu();
+        openShareSeed(this.dialogService, seed);
     }
 
     /** Report a bug: by key, since the dialog is the settings feature's. */
