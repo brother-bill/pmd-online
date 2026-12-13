@@ -296,6 +296,22 @@ export class CarriedBag {
     }
 }
 
+/**
+ * Stock a seeded run's bag (doc 87 §4.1): the fixed kit and nothing else
+ * (`DungeonRunService.seededKit`). The home bag is not even read: it stays
+ * in town, so nothing can leave it and nothing can come back to it, and the
+ * run bag is thrown away with the run (the next `startDungeon` empties it).
+ * Stacked as a saved row would be (`splitIntoStacks`), so a kit row over a
+ * stack's size takes the slots it needs.
+ */
+export function stockSeededKit(runBag: CarryRunBag, kit: readonly { itemId: string; qty: number }[]): void {
+    for (const item of kit) {
+        for (const stack of splitIntoStacks(item.itemId, item.qty, 0)) {
+            if (!runBag.addInventoryStack(stack.itemKey, stack.count, stack.sticky)) return;
+        }
+    }
+}
+
 /** What a dojo bout's bag is made of — `DungeonRunService` answers both. */
 export interface DojoBagSource {
     /** The open mat / an own-bag spar: a COPY of the home bag. */
