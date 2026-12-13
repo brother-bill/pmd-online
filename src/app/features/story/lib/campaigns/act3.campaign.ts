@@ -48,7 +48,9 @@
  * Kyurem (`keeper-scenes.act3.ts`); the square plays the return of the
  * stash, the grief talk, the Observatory, Charizard going and the map, then
  * the act card (`act3-north-cutscenes.ts`); the guild desk the worst oath.
- * Released.
+ * Released. Since R85 the square hands Halfturn, the Observatory and
+ * Charizard going to their region maps, which tell them; the paintings are
+ * the fallback while a map's painting will not load.
  *
  * **Built** (2026-11-03, last): the mid-run story encounters (doc 70 §14
  * item 10): the three mochi-bound mini-bosses, Corsola, a Wingull twin and
@@ -90,6 +92,8 @@ export const ACT3_BEATS = {
     soulDew: 'act3.soul-dew',
     chime: 'act3.chime',
     nib: 'act3.nib',
+    theRoadNorth: 'act3.the-road-north',
+    charizardGoes: 'act3.charizard-goes',
 } as const;
 
 const B = ACT3_BEATS;
@@ -300,8 +304,11 @@ export const ACT3_CAMPAIGN = defineCampaign({
         // ─── Movement 1: Time and Space ───
         {
             // A3-1a (E, trimmable): Lapras ferries the team across to
-            // Halfturn, told over the Halfturn painting from the square, the
-            // entry after A3-0b (doc 70 §14 item 2).
+            // Halfturn, the square entry after A3-0b (doc 70 §14 item 2).
+            // The square hands it to Halfturn's own map, which tells it and
+            // sends the player back (R85, `halfturn-region-cutscene.ts`);
+            // over the Halfturn painting while that map's painting will not
+            // load.
             id: B.halfturn,
             requires: beat(B.briefing),
             home: { kind: 'hub' },
@@ -484,8 +491,11 @@ export const ACT3_CAMPAIGN = defineCampaign({
         {
             // A3-7a (E, core, key): the Observatory, `north-dragon`. The
             // anchor the Northern Reach and the zone table already read.
-            // Staged from the square over the Observatory painting (§14.1).
-            id: 'act3.the-road-north',
+            // Raised on the square and handed to the Observatory's own map,
+            // which tells it and sends the player back (R85,
+            // `observatory-region-cutscenes.ts`); over the Observatory
+            // painting on the square while that map's painting will not load.
+            id: B.theRoadNorth,
             requires: M6_DONE,
             home: { kind: 'hub' },
             patience: 0,
@@ -499,7 +509,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
         storyBoss('act3.zekrom', 'far-amp-plains', beat('act3.the-road-north'), { required: false, excludes: ['act3.reshiram'] }),
         {
             // A3-7c (E, core, key): Charizard goes, at dawn. Needs a dragon.
-            id: 'act3.charizard-goes',
+            // Handed to the Observatory's map as A3-7a is.
+            id: B.charizardGoes,
             requires: any(beat('act3.reshiram'), beat('act3.zekrom')),
             home: { kind: 'hub' },
             patience: 0,

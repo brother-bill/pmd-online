@@ -1,6 +1,7 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
+import type { NorthDragon } from '../hub-world/act3-north-cutscenes';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { isDirection8 } from '../../../../shared/lib/grid/heading';
@@ -16,11 +17,14 @@ import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
  * - A3-2b, the Long Walk: the square to the Skyreach waystation. The player
  *   stays there afterwards and walks home down the stair.
  * - A2-1a, Saltlight, and A2-5e, Ampharos goes to Saltlight: the Landing to
- *   Saltlight. A4-1a, Harrowfield: the square to Harrowfield. These three
- *   were told over a painting at home, and still are whenever the region's
- *   own painting is not there to stand on (`waitsForPainting`): the player
- *   never sees the flat missing-painting stand-in in a story moment. Once
- *   told, the player goes back to where they stood at home (`back`).
+ *   Saltlight. A4-1a, Harrowfield: the square to Harrowfield. A3-1a,
+ *   Halfturn: the square to Halfturn. A3-7a, the Observatory, and A3-7c,
+ *   Charizard goes: the square to the Observatory. A4-2a, Lastlight, and
+ *   Kirlia's masks talk: the square to Lastlight. These were told over a
+ *   painting at home, and still are whenever the region's own painting is
+ *   not there to stand on (`waitsForPainting`): the player never sees the
+ *   flat missing-painting stand-in in a story moment. Once told, the player
+ *   goes back to where they stood at home (`back`).
  *
  * Its own small file so the square and the Landing (in the main bundle) can
  * build the transition data without pulling the region chunk in with it.
@@ -33,11 +37,24 @@ export interface LongWalkStory {
     tookEmber: boolean;
 }
 
+/** Charizard goes (A3-7c): which dragon the team asked (`north-dragon`), for the line that reads it. */
+export interface CharizardGoesStory {
+    beat: typeof ACT3_BEATS.charizardGoes;
+    dragon: NorthDragon;
+}
+
 /** The scenes that carry nothing but their beat. */
-export type PlainRegionStoryBeat = 'act2.saltlight' | typeof SALTLIGHT_EPILOGUE_BEAT | typeof ACT4_BEATS.harrowfield;
+export type PlainRegionStoryBeat =
+    | 'act2.saltlight'
+    | typeof SALTLIGHT_EPILOGUE_BEAT
+    | typeof ACT4_BEATS.harrowfield
+    | typeof ACT3_BEATS.halfturn
+    | typeof ACT3_BEATS.theRoadNorth
+    | typeof ACT4_BEATS.lastlight
+    | typeof ACT4_BEATS.masks;
 
 /** One region story, by its beat. */
-export type RegionStory = LongWalkStory | { beat: PlainRegionStoryBeat };
+export type RegionStory = LongWalkStory | CharizardGoesStory | { beat: PlainRegionStoryBeat };
 
 export type RegionStoryBeat = RegionStory['beat'];
 
@@ -60,6 +77,11 @@ export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> =
     'act2.saltlight': { scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true },
     [SALTLIGHT_EPILOGUE_BEAT]: { scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true },
     [ACT4_BEATS.harrowfield]: { scene: Scenes.RegionHarrowfield, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.halfturn]: { scene: Scenes.RegionHalfturn, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.theRoadNorth]: { scene: Scenes.RegionObservatory, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.charizardGoes]: { scene: Scenes.RegionObservatory, returns: true, waitsForPainting: true },
+    [ACT4_BEATS.lastlight]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
+    [ACT4_BEATS.masks]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
 };
 
 /** The CDN path of the painting a region story stands on. */
@@ -91,12 +113,16 @@ export interface RegionStoryHandOff {
 
 /** The transition data for the hand-off: an arrival by the gate's spawn, carrying the scene. */
 export function regionStoryHandOffData(handOff: RegionStoryHandOff): { from: 'gate'; regionStory: RegionStoryHandOff } {
-    const story: RegionStory =
-        handOff.story.beat === ACT3_BEATS.longWalk
-            ? { beat: handOff.story.beat, night: handOff.story.night, tookEmber: handOff.story.tookEmber }
-            : { beat: handOff.story.beat };
+    const story = copyStory(handOff.story);
     const back = handOff.back ? { scene: handOff.back.scene, at: { ...handOff.back.at }, facing: handOff.back.facing } : null;
     return { from: 'gate', regionStory: { story, back } };
+}
+
+/** A story with only its own fields, so the transition data carries nothing else. */
+function copyStory(story: RegionStory): RegionStory {
+    if (story.beat === ACT3_BEATS.longWalk) return { beat: story.beat, night: story.night, tookEmber: story.tookEmber };
+    if (story.beat === ACT3_BEATS.charizardGoes) return { beat: story.beat, dragon: story.dragon };
+    return { beat: story.beat };
 }
 
 const SCENE_KEYS: ReadonlySet<string> = new Set(Object.values(Scenes));
@@ -123,6 +149,10 @@ export function readRegionStoryHandOff(data: unknown, scene: string): RegionStor
 function readStory(story: unknown): RegionStory | null {
     if (!isRecord(story) || typeof story['beat'] !== 'string' || !Object.hasOwn(REGION_STORIES, story['beat'])) return null;
     const beat = story['beat'] as RegionStoryBeat;
+    if (beat === ACT3_BEATS.charizardGoes) {
+        const { dragon } = story;
+        return dragon === 'reshiram' || dragon === 'zekrom' ? { beat, dragon } : null;
+    }
     if (beat !== ACT3_BEATS.longWalk) return { beat };
     const { night, tookEmber } = story;
     if (typeof night !== 'boolean' || typeof tookEmber !== 'boolean') return null;

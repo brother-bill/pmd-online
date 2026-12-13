@@ -78,6 +78,7 @@ export const ACT3_STAGING = {
 
 export const DIALGA_FIRST: KeeperSceneSpec = {
     mood: 'loud',
+    ambience: 'clocks-out-of-step',
     intro: [
         ...LEADS_FACE_KEEPER,
         narrator('story.keeper.dialga.first.intro.0'),
@@ -137,6 +138,7 @@ export const DIALGA_REVISIT: KeeperSceneSpec = {
 
 export const PALKIA_FIRST: KeeperSceneSpec = {
     mood: 'loud',
+    ambience: 'spacial-rift',
     intro: [
         k('story.keeper.palkia.first.intro.1', 'Angry'),
         k('story.keeper.palkia.first.intro.2'),
@@ -325,6 +327,7 @@ export const GIRATINA_IN_ITS_WORLD = { species: 'Giratina', at: { x: 236, y: 84 
 
 export const GIRATINA_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
+    ambience: 'abyss-backwards-wind',
     intro: [
         // The inverted world (doc 70 item 11): a painting, not a rotated arena; the door hangs in it.
         // Owner R5: the Keeper is seen in it, hanging in the air beside its
@@ -409,6 +412,7 @@ export const REGIGIGAS_REVISIT: KeeperSceneSpec = {
 
 export const CRESSELIA_FIRST: KeeperSceneSpec = {
     mood: 'calm',
+    ambience: 'nightmare-sleepers',
     intro: [
         k('story.keeper.cresselia.first.intro.1'),
         k('story.keeper.cresselia.first.intro.2', 'Worried'),
@@ -435,6 +439,7 @@ export const CRESSELIA_REVISIT: KeeperSceneSpec = {
 
 export const DARKRAI_FIRST: KeeperSceneSpec = {
     mood: 'solemn',
+    ambience: 'crater-rumble',
     intro: [
         ...LEADS_FACE_KEEPER,
         k('story.keeper.darkrai.first.intro.1', 'Angry'),
@@ -500,6 +505,7 @@ export const DARKRAI_REVISIT: KeeperSceneSpec = {
 
 export const ARCEUS_FIRST: KeeperSceneSpec = {
     mood: 'calm',
+    ambience: 'plateau-wind',
     intro: [
         ...LEADS_FACE_KEEPER,
         k('story.keeper.arceus.first.intro.1', 'Happy'),

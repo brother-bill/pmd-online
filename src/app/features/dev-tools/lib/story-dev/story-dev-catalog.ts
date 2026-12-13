@@ -289,7 +289,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.halfturn': {
         chapter: 'A3-1a',
         title: 'Halfturn',
-        scene: 'Square entry after the Refrain, told over the Halfturn painting.',
+        scene: "Square entry after the Refrain: handed to Halfturn's own map, which tells it and sends the player back. Over the Halfturn painting only when the village's painting will not load.",
     },
     'act3.dialga': {
         chapter: 'A3-1b',
@@ -409,7 +409,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.the-road-north': {
         chapter: 'A3-7a',
         title: 'The Observatory',
-        scene: 'Square entry after Arceus, over the Observatory painting.',
+        scene: "Square entry after Arceus: handed to the Observatory's own map, which tells it and sends the player back. Over the Observatory painting only when the camp's painting will not load.",
     },
     'act3.reshiram': {
         chapter: 'A3-7b',
@@ -424,7 +424,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.charizard-goes': {
         chapter: 'A3-7c',
         title: 'Charizard goes',
-        scene: 'Square entry after the dragon, under a dawn grade; records north-dragon.',
+        scene: "Square entry after the dragon; records north-dragon, then hands it to the Observatory's own map at dawn, which tells it and sends the player back. Over the Observatory painting only when the camp's painting will not load.",
     },
     'act3.kyurem': {
         chapter: 'A3-7d',
@@ -473,7 +473,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.lastlight': {
         chapter: 'A4-2a',
         title: 'Lastlight',
-        scene: 'Square entry after Hold it for me, over the Lastlight painting.',
+        scene: "Square entry after Hold it for me: handed to Lastlight's own map, which tells it and sends the player back; the lamp burns there from then on. Over the Lastlight painting only when the outpost's painting will not load.",
     },
     'act4.okidogi': {
         chapter: 'A4-2b',
@@ -493,7 +493,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act4.masks': {
         chapter: 'A4-2',
         title: 'Kirlia and the three masks',
-        scene: 'Square entry after the third Path, over the Lastlight painting.',
+        scene: "Square entry after the third Path: handed to Lastlight's own map, the masks laid before Kirlia's board, which tells it and sends the player back. Over the Lastlight painting only when the outpost's painting will not load.",
     },
     'act4.ogerpon': {
         chapter: 'A4-3a',

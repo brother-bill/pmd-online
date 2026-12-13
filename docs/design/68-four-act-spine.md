@@ -2132,7 +2132,11 @@ plus reuse, 160 plan generations, $0 of credits):**
   - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
     `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
     and tells them over the Saltlight backdrop only while the region's
-    painting does not load. Region icons are doc 69 §8.2's. No region quest
+    painting does not load. A4-1a moved onto `HarrowfieldScene` the same
+    day, and on 2026-12-13 A3-1a onto `HalfturnScene`, A3-7a and A3-7c onto
+    `ObservatoryScene`, and A4-2a and Kirlia's masks talk onto
+    `LastlightScene` (doc 70 §14.1, doc 71 §15 item 20), each handed over
+    by the square the same way. Region icons are doc 69 §8.2's. No region quest
     board and no region dungeon doors yet (#6491).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
