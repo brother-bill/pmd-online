@@ -12,6 +12,7 @@ import {
     ACT2_EPILOGUE_CAMPAIGN,
     KECLEON_CUSTOMER_GATE,
     KECLEON_DINNER_BEAT,
+    MEWTWO_PAYOFF_BEAT,
     SALTLIGHT_EPILOGUE_BEAT,
 } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT3_BEATS, ACT3_CAMPAIGN } from '../../../story/lib/campaigns/act3.campaign';
@@ -121,10 +122,39 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
         expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, lateCustomer).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
     });
 
-    it('completes once Saltlight has played; the dinner is optional', () => {
+    it('completes once Saltlight and Mewtwo have played; the dinner is optional', () => {
         expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', KECLEON_DINNER_BEAT]))).toBe(false);
-        expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', SALTLIGHT_EPILOGUE_BEAT]))).toBe(true);
-        expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT]))).toBe(true);
+        expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', SALTLIGHT_EPILOGUE_BEAT]))).toBe(false);
+        expect(isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', SALTLIGHT_EPILOGUE_BEAT, MEWTWO_PAYOFF_BEAT]))).toBe(true);
+        expect(
+            isCampaignComplete(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete', KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT, MEWTWO_PAYOFF_BEAT])),
+        ).toBe(true);
+    });
+
+    it("hands Mewtwo's pay-off to Western Cave's boss floor after the act card, and nudges for it in the square", () => {
+        const done = snapshotWith(['act1.mewtwo', 'act1.complete', 'act2.complete', SALTLIGHT_EPILOGUE_BEAT]);
+        const cave = runStoryMoment({ kind: 'boss-floor', where: 'western-cave' }, done, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
+        expect(cave.due?.beat.id).toBe(MEWTWO_PAYOFF_BEAT);
+        // `home`: the delivery a boss floor plays (`DungeonScene.raiseDungeonMoment`).
+        expect(cave.due?.delivery).toBe('home');
+        const square = runStoryMoment({ kind: 'hub-enter' }, done, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
+        expect(square.due).toBeNull();
+        expect(square.nudgeKeys).toEqual(['story.campaign.nudge.mewtwo-epilogue']);
+
+        // Another dungeon's boss floor never plays it (nothing there is its
+        // home), and once played it is never due again.
+        expect(runStoryMoment({ kind: 'boss-floor', where: 'mt-blaze' }, done, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]).due?.delivery).not.toBe('home');
+        const heard = snapshotWith(['act1.mewtwo', 'act1.complete', 'act2.complete', SALTLIGHT_EPILOGUE_BEAT, MEWTWO_PAYOFF_BEAT]);
+        expect(runStoryMoment({ kind: 'boss-floor', where: 'western-cave' }, heard, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]).due).toBeNull();
+    });
+
+    it("is never owed to a save that never met Mewtwo, and still comes to one whose epilogue was stamped complete before it existed", () => {
+        const neverMet = snapshotWith(['act1.complete', 'act2.complete']);
+        expect(runStoryMoment({ kind: 'boss-floor', where: 'western-cave' }, neverMet, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]).due).toBeNull();
+        const stamped = snapshotWith(['act1.mewtwo', 'act1.complete', 'act2.complete', SALTLIGHT_EPILOGUE_BEAT, 'act2.epilogue.complete']);
+        const owed = runStoryMoment({ kind: 'boss-floor', where: 'western-cave' }, stamped, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]).due;
+        expect(owed?.beat.id).toBe(MEWTWO_PAYOFF_BEAT);
+        expect(owed?.delivery).toBe('home');
     });
 });
 

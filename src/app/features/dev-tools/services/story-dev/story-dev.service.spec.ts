@@ -1163,11 +1163,12 @@ describe('StoryDevService — a boss in its own voice is a boss point (#5072 R55
         for (const dungeonId of Object.keys(GUARDIAN_VOICES)) expect(index(dungeonId), dungeonId).toBeLessThanOrEqual(46);
         const dungeons = points.flatMap(point => (point.dungeonId ? [point.dungeonId] : []));
         expect(dungeons.filter(id => index(id) >= 47 && index(id) <= 90)).toEqual([]);
-        // Harrowfield is point 100 (102 until the camp welcome joined the
-        // tutorial's sitting and Persian's grant left the line, 2026-11-29),
-        // and Calyrex comes straight after it (was point 147).
+        // Harrowfield is point 101 (102 until the camp welcome joined the
+        // tutorial's sitting and Persian's grant left the line, 2026-11-29;
+        // 100 until Mewtwo's pay-off, A2-5e, joined it, 2026-12-13), and
+        // Calyrex comes straight after it (was point 147).
         const harrowfield = points.findIndex(point => point.beatId === 'act4.harrowfield');
-        expect(harrowfield + 1).toBe(100);
+        expect(harrowfield + 1).toBe(101);
         expect(points[harrowfield + 1].beatId).toBe('act4.calyrex');
     });
 });

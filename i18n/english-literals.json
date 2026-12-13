@@ -111,7 +111,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts": {
-            "count": 189,
+            "count": 191,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-diff.ts": {
@@ -459,11 +459,11 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 647,
+            "count": 648,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
-            "count": 15,
+            "count": 17,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-stage/story-stage-catalog.ts": {

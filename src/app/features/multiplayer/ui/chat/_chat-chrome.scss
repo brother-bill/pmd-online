@@ -1,0 +1,34 @@
+// The chat's HUD chrome in its own units: shared by the widget
+// (chat-widget.component.ts) and its help dialog (chat-help.component.ts),
+// which is its own component so that the widget's stylesheet stays under
+// the 12 kB anyComponentStyle budget (angular.json).
+
+@use 'sass:math';
+@use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
+
+/*
+ * Lengths from the HUD's chrome are design px, and one design px is exactly
+ * 1/36em in the widget, because its host font is 12px times
+ * --ui-magnification and design space draws at --ui-scale, which is that
+ * magnification over 3 (UI_DESIGN_FONT_SCALE). So design-em() turns the
+ * chrome's own radius, frame and drop into the widget's units, and they
+ * match the HUD's panels at every magnification.
+ *
+ * Rounded to four decimals: Sass prints ten (16px is .4444444444em), which
+ * cost the widget's budget a quarter of a kB over its forty-odd lengths. At
+ * the largest host font (about 40px) the rounding is under 0.002px.
+ */
+@function design-em($px) {
+    @return math.div(math.round(math.div(math.div($px, 1px) * 10000, 36)), 10000) * 1em;
+}
+
+/*
+ * The HUD panel's chrome (_dungeon-hud-chrome.scss's panel-frame): the soft
+ * frame, the gradient and the drop. No flat 'background' fallback before
+ * the gradient: every browser in .browserslistrc draws gradients.
+ */
+@mixin panel-chrome {
+    border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
+    background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
+    box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+}

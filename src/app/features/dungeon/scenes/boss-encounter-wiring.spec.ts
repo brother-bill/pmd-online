@@ -38,6 +38,9 @@ function harness({ firstClear = true, raid = false, pit = false, party = true } 
             getStoryFlag: vi.fn(async () => false),
             setStoryFlag: vi.fn(async () => undefined),
         },
+        // Western Cave has a story row since Mewtwo's pay-off (A2-5e, #6489),
+        // so choosing its scene asks whether that beat has played.
+        storyState: { hasBeat: vi.fn(async () => false), setChoice: vi.fn() },
         crashReports: { reportRejection: vi.fn(() => vi.fn()) },
     });
     const boss = bossOf(scene, { bossVisit: Promise.resolve('revisit') as Promise<string> });
@@ -117,7 +120,7 @@ describe('boss encounter scene wiring', () => {
             dungeonTurnStore: { setCutsceneActive: vi.fn(), floorNumber: () => 6 },
             refreshLeaderSwitchLock: vi.fn(), preloadCutscenePortraits: vi.fn(),
             resyncPlayerGrid: vi.fn(),
-            storyState: { setChoice: vi.fn() },
+            storyState: { hasBeat: vi.fn(async () => false), setChoice: vi.fn() },
             logger: { error: vi.fn() },
         });
         bossOf(scene, {
