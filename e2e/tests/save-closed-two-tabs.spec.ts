@@ -108,13 +108,15 @@ test.describe('the save with a second tab open', () => {
         const reload = closedPrompt(a).getByRole('button', { name: 'Reload' });
         await expect(reload).toBeVisible();
 
-        // One report, tagged with the trigger and what the tab knew of it.
+        // Counted, not sent (2d61b500b): a versionchange is a newer build
+        // retiring the database, so its report has its own message
+        // (`SAVE_CLOSED_BY_VERSIONCHANGE_REPORT`) at `info`, which the budget
+        // keeps as a breadcrumb and a count (`crash-report.service.spec.ts`).
+        const message = 'Save database closed under the tab by a versionchange';
         await expect
-            .poll(() => logged.find(args => args.includes('Save database closed under the tab'))?.at(-1) ?? null)
-            .toMatchObject({ via: 'versionchange', change: 'upgrade', collection: 'pmdProfile', where: 'save/closed' });
-        const tags = logged.find(args => args.includes('Save database closed under the tab'))?.at(-1) as Record<string, string>;
-        expect(typeof tags['build']).toBe('string');
-        expect(tags['visibility']).toBe('visible');
+            .poll(() => logged.find(args => args.at(-1) === message)?.[1] ?? null)
+            .toMatchObject({ where: 'save/closed' });
+        expect(logged.some(args => args.includes('Save database closed under the tab'))).toBe(false);
 
         // A write after the close is refused before it reaches the storage.
         const after = await a.evaluate(() =>
