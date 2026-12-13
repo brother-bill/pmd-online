@@ -183,7 +183,7 @@ export type WorldSessionState =
     | { state: 'refused'; reason: WorldRefuseReason }
     | {
           state: 'lost';
-          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left'> | 'unavailable';
+          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left' | 'declined'> | 'unavailable';
       };
 
 /**
@@ -2852,6 +2852,13 @@ export class PartySessionService {
             case 'closed': {
                 const reason = status.reason;
                 if (reason === 'left') return;
+                // The player declined the online-play notice: they chose to
+                // stay offline, so the world is left and forgotten, as Leave
+                // does, rather than shown as a failure.
+                if (reason === 'declined') {
+                    this.leaveWorld();
+                    return;
+                }
                 this.closeWorld();
                 this.setWorldState(
                     isRefusal(reason) ? { state: 'refused', reason } : { state: 'lost', reason },

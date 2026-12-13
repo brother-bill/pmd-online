@@ -9,7 +9,7 @@ import { partyTag } from '../lib/party-tag';
 import { partyTagMark } from '../config/party-tag.config';
 import { PMD_INFO } from '../../../shared/config/ui-colours.config';
 import { townGhostLabel, visibleTownPeers } from '../../town/scenes/district/town-peers';
-import { WorldRoom } from '../lib/world-room';
+import { WorldRoom, WorldTicketRefusal } from '../lib/world-room';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { PartyRejoinService } from './party-rejoin.service';
@@ -75,7 +75,7 @@ const myCard = (extra: Record<string, unknown> = {}) => ({
     userId: 7, teamName: 'Team Me', alias: 'Shy Eevee #1200', aliasAvatar: 'Eevee', leaderSpecies: 'Eevee', rankTier: 1, ...extra,
 });
 
-function harness(account?: Account) {
+function harness(account?: Account, ticket: () => Promise<string> = () => Promise.resolve('ticket-1')) {
     /** Which room was opened when: `world:<id>` and `party:<code>`. */
     const opened: string[] = [];
     const sockets: FakeWorldSocket[] = [];
@@ -86,7 +86,7 @@ function harness(account?: Account) {
             url: 'wss://world.test',
             getTicket: () => {
                 tickets.push(world);
-                return Promise.resolve('ticket-1');
+                return ticket();
             },
             build: 'test-build',
             world,
@@ -868,6 +868,24 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             // And the party hears our new world id (§7.2 `wid`).
             const lastPresence = h.party.sent.filter(m => m.name === 'presence').at(-1)?.payload as { wid?: string };
             expect(lastPresence.wid).toBe('w-me2');
+        });
+
+        it('leaves and forgets the world, with nothing to report, when the online-play notice is declined', async () => {
+            const h = harness(undefined, () => Promise.reject(new WorldTicketRefusal('declined')));
+            h.session.joinWorld('zosma');
+            expect(recallWorld()?.id).toBe('zosma');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.session.worldState()).toEqual({ state: 'off' });
+            expect(h.session.inWorld()).toBe(false);
+            // Not rejoined on the next reload: the player chose to stay offline.
+            expect(recallWorld()).toBeNull();
+        });
+
+        it('reports a ban the ticket was refused for as the relay\'s own banned refusal', async () => {
+            const h = harness(undefined, () => Promise.reject(new WorldTicketRefusal('banned')));
+            h.session.joinWorld('zosma');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(h.session.worldState()).toEqual({ state: 'refused', reason: 'banned' });
         });
 
         it('has company in a world alone, and reports a refusal without touching the party', async () => {

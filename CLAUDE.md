@@ -663,12 +663,12 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 - A feature is one folder: `src/app/features/<feature>/` with `config/`,
   `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
   the ones it needs). The features are colosseum, dev-tools, dungeon,
-  fishing, home, multiplayer, restaurant, rhythm, settings, story, town and
-  wiki. A new file for one of them goes in its folder, never in `core/` or
+  fishing, home, multiplayer, online-consent, restaurant, rhythm, settings,
+  story, town and wiki. A new file for one of them goes in its folder, never in `core/` or
   `shared/`.
 - Features import each other in one direction (`pmd/feature-order`): a
   feature may import the ones listed before it in `FEATURE_ORDER`
-  (`eslint-rules/feature-order.mjs`: multiplayer, story, dungeon, home,
+  (`eslint-rules/feature-order.mjs`: online-consent, multiplayer, story, dungeon, home,
   restaurant, rhythm, fishing, colosseum, town, settings, wiki, dev-tools).
   The back edges that predate the rule are counted in
   `eslint-suppressions.json` and only shrink.
@@ -764,6 +764,17 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only
   wire-semantic constants. `BALANCE.starterLevel` is THE starting level.
+- The online-play gate: `OnlineConsentService` (`features/online-consent/`).
+  Every online mode a player starts (a P2P party, so tables, spars, the café
+  and home visits too, and Zosma) asks it before opening the room:
+  `if (!consent.allowedNow() && !(await consent.gate())) return;`. It reads
+  `GET /pmd/online/standing`, shows the notice until `POST
+  /pmd/online/consent` lands, and shows a ban with its appeal link. What
+  starts by itself (a reload's rejoin) uses `allowedWithoutAsking()`, which
+  never opens a dialog. Guests, offline play and a build with no server are
+  never asked. `online-gate-callers.spec.ts` fails a new room opener that
+  skips it; `online-consent-notice.spec.ts` pins the notice's English to
+  `ONLINE_CONSENT_VERSION` (pmd-contracts), so editing the text means a bump.
 - Multiplayer: `electHost()` (`features/multiplayer/lib/host-election.ts`) is
   the one election — the channel owns only its candidate set. Every party
   channel's payload goes through a `parse*` validator in

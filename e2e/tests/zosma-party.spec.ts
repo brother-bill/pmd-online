@@ -17,6 +17,7 @@ import { waitForPlayerControl, walkerRested } from '../helpers/walk';
 import { closeDialog } from '../helpers/close-dialog';
 import { hubMenuRow, openHubMenu } from '../helpers/hub-menu';
 import { mirrorAssets } from '../helpers/asset-mirror';
+import { routeOnlineStanding } from '../helpers/online-standing';
 import { BOOT_TIMEOUT_MS } from '../helpers/fixtures';
 import { routeTickets, startWorldRelay } from '../helpers/world-relay';
 import type { WorldRelay } from '../helpers/world-relay';
@@ -248,6 +249,7 @@ async function signIn(context: BrowserContext, spec: PlayerSpec): Promise<void> 
     }, [LAST_USER_HINT_KEY, id] as const);
     await context.route('**/api/**', route => json(route, 503, {}));
     await context.route('**/api/auth/current-user', route => json(route, 200, { id, email: `${id}@example.test` }));
+    await routeOnlineStanding(context);
 }
 
 /** A cold context on the square, pointed at the relay — or null with no CDN. */

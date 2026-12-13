@@ -106,17 +106,24 @@ export type WorldCloseReason =
      */
     | 'relay-restart'
     /** `leave()` was called. */
-    | 'left';
+    | 'left'
+    /**
+     * api-time wants the online-play notice accepted, and the player declined
+     * it (`WorldTicketRefusal`): they chose to stay offline, which is not a
+     * failure to show.
+     */
+    | 'declined';
 
 /**
  * A `getTicket` rejection that is an ANSWER rather than a failed attempt:
  * api-time will not mint this player a ticket (signed out → `auth`, not on
- * the beta allow-list → `closed`, doc 50 §7.3, §8). The room stops refused
+ * the beta allow-list → `closed`, doc 50 §7.3, §8; a ban from online play →
+ * `banned`; the online-play notice declined → `declined`). The room stops
  * with that reason at once, the way a relay `refuse` does, instead of
  * spending `worldReconnectMaxTries` asking again and reading as "lost".
  */
 export class WorldTicketRefusal extends Error {
-    constructor(readonly reason: Extract<WorldRefuseReason, 'auth' | 'closed'>) {
+    constructor(readonly reason: Extract<WorldRefuseReason, 'auth' | 'closed' | 'banned'> | 'declined') {
         super(`world ticket refused: ${reason}`);
     }
 }

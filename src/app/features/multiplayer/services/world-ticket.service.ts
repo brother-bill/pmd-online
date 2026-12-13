@@ -1,11 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { pmdWorld } from '@singularity/pmd-contracts';
+import { ONLINE_STANDING_ERRORS, pmdWorld } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { WorldTicketRefusal } from '../lib/world-room';
 import { WorldConfigService } from './world-config.service';
 import { pmdRoute } from '../../../shared/lib/http/pmd-route';
+import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 
 const TICKET_TIMEOUT_MS = 8_000;
 
@@ -32,43 +34,72 @@ export class WorldTicketError extends Error {
  * ticket key on api-time) is no answer: one failed attempt, like any 5xx.
  *
  * The body names the save the player will play (`WorldTicketRequestSchema`:
- * slot, revision, `saveBlobHash`), and api-time mints only for the save it
+ * slot, revision, `blobHash`), and api-time mints only for the save it
  * holds, so the save is pushed first (`SyncService.worldTicketSave`). A push
- * that does not land is one failed attempt, asking nothing; so is a 409
- * `save_out_of_sync`, and the next attempt pushes again. The online-standing
- * refusals (403 `online_consent_required`, `online_banned`) are failed
- * attempts too until the client has the notice and the standing to show
- * (#6189).
+ * that does not land is one failed attempt, asking nothing. A 409
+ * `save_out_of_sync` (the save moved between the push and the mint) pushes
+ * again and asks once more; a second one is a failed attempt.
+ *
+ * The online standing (`OnlineConsentService`): the Zosma row's Join gates
+ * before it opens the room, so these are for a room nobody pressed Join for
+ * (a reload's rejoin, an availability retry) or a notice bumped since. A 403
+ * `online_consent_required` shows the notice and asks once more when the
+ * player accepts it, and ends the room `declined` when they do not. A 403
+ * `online_banned` ends it `banned`, and the ban is shown with its appeal
+ * link.
  */
 @Injectable({ providedIn: 'root' })
 export class WorldTicketService {
     private readonly auth = inject(PmdAuthService);
     private readonly config = inject(WorldConfigService);
     private readonly sync = inject(SyncService);
+    private readonly consent = inject(OnlineConsentService);
+    private readonly crashReports = inject(CrashReportService);
     /** `POST /pmd/world/ticket`, through its route definition (`pmdRoute`). */
     private readonly http = inject(HttpClient);
 
     async ticket(): Promise<string> {
         // A test relay's ticket is the suite's stub, which needs no session
         // (`WorldConfigService.ticketsWithoutSession`).
-        if (!this.auth.isSignedIn() && !this.config.ticketsWithoutSession()) throw new WorldTicketRefusal('auth');
-        // The suite's stub checks no save, and its signed-in player has no
-        // api-time to push to: the save as this device holds it.
-        const save = this.config.ticketsWithoutSession()
-            ? await this.sync.localWorldTicketSave()
-            : await this.sync.worldTicketSave();
-        if (save === null) throw new WorldTicketError('unavailable');
-        const answer = await pmdRoute(pmdWorld.pmdMintWorldTicket, { body: save }, {
-            http: this.http,
-            timeoutMs: TICKET_TIMEOUT_MS,
-            session: this.auth,
-        });
-        if (!answer.ok && answer.status === 403 && codeOf(answer.body) === 'world_closed') {
-            throw new WorldTicketRefusal('closed');
+        const testRelay = this.config.ticketsWithoutSession();
+        if (!this.auth.isSignedIn() && !testRelay) throw new WorldTicketRefusal('auth');
+        let resynced = false;
+        let consented = false;
+        for (;;) {
+            // The suite's stub checks no save, and its signed-in player has no
+            // api-time to push to: the save as this device holds it.
+            const save = testRelay ? await this.sync.localWorldTicketSave() : await this.sync.worldTicketSave();
+            if (save === null) throw new WorldTicketError('unavailable');
+            const answer = await pmdRoute(pmdWorld.pmdMintWorldTicket, { body: save }, {
+                http: this.http,
+                timeoutMs: TICKET_TIMEOUT_MS,
+                session: this.auth,
+            });
+            if (answer.ok) {
+                const ticket = ticketOf(answer.data);
+                if (ticket === null) throw new WorldTicketError('unavailable');
+                return ticket;
+            }
+            const code = codeOf(answer.body);
+            if (answer.status === 403 && code === 'world_closed') throw new WorldTicketRefusal('closed');
+            if (answer.status === 403 && code === ONLINE_STANDING_ERRORS.banned) {
+                this.consent.banRefused().catch(this.crashReports.reportRejection('WorldTicketService.banRefused'));
+                throw new WorldTicketRefusal('banned');
+            }
+            if (answer.status === 403 && code === ONLINE_STANDING_ERRORS.consentRequired) {
+                // Accepted once and refused again: api-time and this page
+                // disagree, and asking again would loop. One failed attempt.
+                if (consented) throw new WorldTicketError('unavailable');
+                if (!(await this.consent.consentRefused())) throw new WorldTicketRefusal('declined');
+                consented = true;
+                continue;
+            }
+            if (answer.status === 409 && code === ONLINE_STANDING_ERRORS.saveOutOfSync && !resynced) {
+                resynced = true;
+                continue;
+            }
+            throw new WorldTicketError('unavailable');
         }
-        const ticket = answer.ok ? ticketOf(answer.data) : null;
-        if (ticket === null) throw new WorldTicketError('unavailable');
-        return ticket;
     }
 }
 

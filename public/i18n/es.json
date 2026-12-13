@@ -20625,5 +20625,27 @@
             "label": "Informar de un error",
             "hint": "Cuéntales a los desarrolladores un error, una idea o una pregunta"
         }
+    },
+    "online_consent": {
+        "label": "Aviso de juego en línea",
+        "title": "Antes de jugar en línea",
+        "notice": "Las partidas guardadas en línea se analizan en busca de actividad inusual; si un análisis falla, se pueden revertir objetos o progreso, o restablecer la cuenta.",
+        "offline_note": "Si sigues sin conexión, tu partida no cambia. Se te volverá a preguntar la próxima vez que elijas jugar en línea.",
+        "accept": "Aceptar y jugar en línea",
+        "decline": "Seguir sin conexión",
+        "sending": "Guardando tu respuesta",
+        "failed": "No se pudo guardar tu respuesta. Comprueba tu conexión e inténtalo de nuevo.",
+        "outdated": "Este aviso ha cambiado desde esta versión del juego. Recarga el juego para leer el nuevo.",
+        "ban": {
+            "label": "Juego en línea cerrado",
+            "title": "El juego en línea está cerrado para esta cuenta",
+            "until": "Dura hasta el {{when}}.",
+            "permanent": "No termina por sí solo.",
+            "unknown": "No se pudieron cargar los detalles en este momento.",
+            "offline": "Puedes seguir jugando sin conexión.",
+            "appeal": "Apelar esta decisión",
+            "new_tab": "(se abre en una pestaña nueva)",
+            "close": "Cerrar"
+        }
     }
 }
