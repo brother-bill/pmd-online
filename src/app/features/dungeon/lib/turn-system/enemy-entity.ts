@@ -46,6 +46,8 @@ export class EnemyEntity implements DungeonEntity {
     isRaidBoss = false;
     /** A boss Perish Song reaches (`DungeonEntity.hearsPerishSong`); bosses resist it otherwise. */
     hearsPerishSong = false;
+    /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
+    spares?: ReadonlySet<string>;
     isShiny = false;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;

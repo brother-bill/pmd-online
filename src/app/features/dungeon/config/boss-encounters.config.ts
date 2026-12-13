@@ -16,6 +16,8 @@ import {
     LUGIA_REVISIT,
     MEW_FIGHT_OUTRO,
     MEW_REVISIT,
+    MEWTWO_HEARD,
+    MEWTWO_PAYOFF,
     MEWTWO_REVISIT,
     MOLTRES_REVISIT,
     RAIKOU_FIRST,
@@ -53,6 +55,7 @@ import {
     KYOGRE_WILD_FIRST,
     KYOGRE_WILD_REVISIT,
     LATIAS_FIRST,
+    LATIAS_HOME_CHOICE_ID,
     LATIAS_REVISIT,
     LATIAS_WILD_FIRST,
     LATIAS_WILD_REVISIT,
@@ -167,6 +170,8 @@ import {
     TERAPAGOS_WILD_REVISIT,
 } from '../scenes/keeper-scenes.act4';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../story/config/story-runs.config';
+import { MEWTWO_PAYOFF_BEAT } from '../../story/lib/campaigns/act2-epilogue.campaign';
+import { BALANCE } from '../../../shared/config/balance.config';
 import { GUARDIAN_VOICES } from './guardian-voices.config';
 import type { GuardianVoiceId } from './guardian-voices.config';
 
@@ -227,6 +232,15 @@ export interface BossEncounter {
          * (doc 71 §19 item 9), so they are personal by construction.
          */
         alsoPlays?: readonly string[];
+        /**
+         * The first scene's fight answers a choice the save made earlier
+         * (doc 68 §2.4, Latios by `latias-home`): every boss on the arena
+         * comes in with `scales[answer]` of its HP, 1 for an answer the
+         * table does not name or no answer at all. Only when the floor plays
+         * `beat` itself, never a revisit, and solo only: a party's clients
+         * must agree on every boss's HP (`storyChoiceHpScale`).
+         */
+        hpByChoice?: { choice: string; scales: Readonly<Record<string, number>> };
     };
     /**
      * A `phases` boss's forme changes (`KeeperSceneSpec.formeChanges`), the
@@ -268,12 +282,18 @@ function storyKeeperRow(
     beat: string,
     first: KeeperSceneSpec,
     revisit: KeeperSceneSpec,
-    opts: { wild: WildPair; alsoPlays?: readonly string[] },
+    opts: { wild: WildPair; alsoPlays?: readonly string[]; hpByChoice?: NonNullable<BossEncounter['story']>['hpByChoice'] },
 ): BossEncounter {
     const [wildFirst, wildRevisit] = opts.wild;
     return {
         ...keeperRow(wildFirst, wildRevisit),
-        story: { beat, first, revisit, ...(opts.alsoPlays ? { alsoPlays: opts.alsoPlays } : {}) },
+        story: {
+            beat,
+            first,
+            revisit,
+            ...(opts.alsoPlays ? { alsoPlays: opts.alsoPlays } : {}),
+            ...(opts.hpByChoice ? { hpByChoice: opts.hpByChoice } : {}),
+        },
     };
 }
 
@@ -389,7 +409,13 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'frosty-forest': keeperRow({ intro: playArticunoIntro, outro: playArticunoOutro }, ARTICUNO_REVISIT),
     'mt-thunder': keeperRow(ZAPDOS_FIRST, ZAPDOS_REVISIT),
     'mt-blaze': { ...keeperRow(moltresEncounter(NO_SAVE), MOLTRES_REVISIT), firstWithStory: moltresEncounter },
-    'western-cave': keeperRow(MEWTWO_FIRST, MEWTWO_REVISIT),
+    // Act 1's Mewtwo by the visit, and Act 2's epilogue pay-off (A2-5e) by
+    // its beat: the next visit after the act card plays it, every one after
+    // that the heard revisit (#6489).
+    'western-cave': {
+        ...keeperRow(MEWTWO_FIRST, MEWTWO_REVISIT),
+        story: { beat: MEWTWO_PAYOFF_BEAT, first: MEWTWO_PAYOFF, revisit: MEWTWO_HEARD },
+    },
     'buried-relic': keeperRow(MEW_FIRST, MEW_REVISIT),
     'lightning-field': keeperRow(RAIKOU_FIRST, RAIKOU_REVISIT),
     'deep-dark-crater': keeperRow(ENTEI_FIRST, ENTEI_REVISIT),
@@ -403,7 +429,11 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'aegis-cave-ice': keeperRow(REGICE_FIRST, REGICE_REVISIT),
     'aegis-cave-steel': keeperRow(REGISTEEL_FIRST, REGISTEEL_REVISIT),
     'pitfall-valley': storyKeeperRow('act2.latias', LATIAS_FIRST, LATIAS_REVISIT, { wild: [LATIAS_WILD_FIRST, LATIAS_WILD_REVISIT] }),
-    'northern-range': storyKeeperRow('act2.latios', LATIOS_FIRST, LATIOS_REVISIT, { wild: [LATIOS_WILD_FIRST, LATIOS_WILD_REVISIT] }),
+    // Harder or easier by what the team told Latias (`latias-home`, doc 68 §2.4).
+    'northern-range': storyKeeperRow('act2.latios', LATIOS_FIRST, LATIOS_REVISIT, {
+        wild: [LATIOS_WILD_FIRST, LATIOS_WILD_REVISIT],
+        hpByChoice: { choice: LATIAS_HOME_CHOICE_ID, scales: BALANCE.latiasHomeHpScale },
+    }),
     'stormy-sea': storyKeeperRow('act2.kyogre', KYOGRE_FIRST, KYOGRE_REVISIT, { wild: [KYOGRE_WILD_FIRST, KYOGRE_WILD_REVISIT] }),
     'magma-cavern': storyKeeperRow('act2.groudon', GROUDON_FIRST, GROUDON_REVISIT, { wild: [GROUDON_WILD_FIRST, GROUDON_WILD_REVISIT] }),
     'sky-tower': storyKeeperRow('act2.rayquaza', RAYQUAZA_FIRST, RAYQUAZA_REVISIT, { wild: [RAYQUAZA_WILD_FIRST, RAYQUAZA_WILD_REVISIT] }),
@@ -465,6 +495,25 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
 /** The beat a story Keeper row waits for (`BossEncounter.story`), if the dungeon has one. */
 export function bossStoryBeatOf(dungeonId: string): string | null {
     return BOSS_ENCOUNTERS[dungeonId]?.story?.beat ?? null;
+}
+
+/**
+ * The HP share a story fight's bosses come in with (`BossEncounter.story.hpByChoice`):
+ * the save's answer to the row's choice, read only when `sceneBeat` is the
+ * row's own beat. 1 everywhere else: another dungeon, a revisit, the wild
+ * pair, an answer the table does not name. `answer` is asked lazily, so a
+ * floor with nothing to scale never reads the save.
+ */
+export async function storyChoiceHpScale(
+    dungeonId: string,
+    sceneBeat: string | null,
+    answer: (choiceId: string) => Promise<string | null>,
+): Promise<number> {
+    const story = BOSS_ENCOUNTERS[dungeonId]?.story;
+    const rule = story?.hpByChoice;
+    if (!rule || !sceneBeat || sceneBeat !== story.beat) return 1;
+    const picked = await answer(rule.choice);
+    return picked !== null && Object.hasOwn(rule.scales, picked) ? rule.scales[picked] : 1;
 }
 
 /** The beats a dungeon's story scene plays besides its own (`BossEncounter.story.alsoPlays`). */

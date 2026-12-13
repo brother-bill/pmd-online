@@ -30,7 +30,7 @@ export interface StoryRunDef {
     /** The beat the boss fight's win plays. */
     beat: string;
     /** Several boss species on one arena, in spawn-slot order (`BossDef.count` must match). */
-    crew: readonly { species: string; dexNo: number }[];
+    crew: readonly StoryRunCrewMember[];
     /**
      * The tileset to wear when `def.tileset` is not on the CDN (yet): a new
      * story tileset ships before its upload, and the run must still build.
@@ -54,13 +54,50 @@ export interface WaitingStoryRun {
     readonly campaignId: string;
 }
 
+export interface StoryRunCrewMember {
+    species: string;
+    dexNo: number;
+    /** How this member fights in character (doc 68 §2.4), if it does. */
+    tell?: CrewTell;
+}
+
+/**
+ * A crew member's tell in the fight itself, not only in the scene around it
+ * (doc 68 §2.4, #6489), played by the boss floor (`crew-tells.ts`):
+ * - `after-hit`: after every strike that lands a hit on the team, one line
+ *   in the dungeon log, `keys` in turn (`{{name}}` is the member). Zangoose
+ *   apologizes; Sableye brags.
+ * - `spares-partner`: it never targets the Partner, and never fires a move
+ *   that would catch them (`DungeonEntity.spares`). Nib.
+ *
+ * Words and a target filter only: no tell changes a number, draws from the
+ * RNG, or reaches another client (a story run is solo).
+ */
+export type CrewTell = { kind: 'after-hit'; keys: readonly string[] } | { kind: 'spares-partner' };
+
 export const RASCAL_CHASE_ID = 'rascal-chase';
 
-const RASCAL_CREW = [
-    { species: 'Sableye', dexNo: 302 },
-    { species: 'Zangoose', dexNo: 335 },
-    { species: 'Shuppet', dexNo: 353 },
-] as const;
+/** Zangoose, after every hit it lands (doc 68 §2.4: "apologizes after every hit"). */
+export const ZANGOOSE_SORRY_KEYS: readonly string[] = [
+    'dungeon.log.boss.tell.zangoose-sorry.1',
+    'dungeon.log.boss.tell.zangoose-sorry.2',
+    'dungeon.log.boss.tell.zangoose-sorry.3',
+    'dungeon.log.boss.tell.zangoose-sorry.4',
+];
+/** Sableye, after every hit it lands ("fights dirty and brags about it"). */
+export const SABLEYE_BRAG_KEYS: readonly string[] = [
+    'dungeon.log.boss.tell.sableye-brag.1',
+    'dungeon.log.boss.tell.sableye-brag.2',
+    'dungeon.log.boss.tell.sableye-brag.3',
+    'dungeon.log.boss.tell.sableye-brag.4',
+];
+
+const RASCAL_CREW: readonly StoryRunCrewMember[] = [
+    { species: 'Sableye', dexNo: 302, tell: { kind: 'after-hit', keys: SABLEYE_BRAG_KEYS } },
+    { species: 'Zangoose', dexNo: 335, tell: { kind: 'after-hit', keys: ZANGOOSE_SORRY_KEYS } },
+    // Nib: a thrown-away doll, and the Partner's town's lost name (doc 68 §1.1).
+    { species: 'Shuppet', dexNo: 353, tell: { kind: 'spares-partner' } },
+];
 
 /**
  * Act 3's climb to the Skyreach waystation at night (doc 70 A3-3d): one
@@ -70,7 +107,7 @@ const RASCAL_CREW = [
  */
 export const SKYREACH_BELL_ID = 'skyreach-bell';
 
-const CHIME_CREW = [{ species: 'Chimecho', dexNo: 358 }] as const;
+const CHIME_CREW: readonly StoryRunCrewMember[] = [{ species: 'Chimecho', dexNo: 358 }];
 
 export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
     [RASCAL_CHASE_ID]: {

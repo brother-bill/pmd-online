@@ -1723,7 +1723,8 @@
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
                 "long-walk": "{{partner}} wants to walk at sunset.",
                 "soul-dew": "The Soul Dew is still wrapped up in your bag. At the café, somebody has poured a second cup and is pretending not to wait.",
-                "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in."
+                "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in.",
+                "mewtwo-epilogue": "Western Cave has been very quiet since the well. Mewtwo did say it wanted to hear who called you."
             },
             "summons": {
                 "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
@@ -13176,6 +13177,20 @@
                         "2": "It was {{partner}}. A wish, at the old well in our square.",
                         "3": "The small one. I thought it might be. I said I would like to hear it. …I did."
                     }
+                },
+                "payoff": {
+                    "outro": {
+                        "1": "Hm. The small ones are always the loudest. Keep that one close.",
+                        "2": "Go. I have my answer, and you have yours. That is enough for one cave."
+                    }
+                },
+                "heard": {
+                    "intro": {
+                        "1": "And the small one with you. Good. I would not have liked to hear otherwise."
+                    },
+                    "outro": {
+                        "1": "Better. Go home. You have one now."
+                    }
                 }
             },
             "lugia": {
@@ -17593,7 +17608,8 @@
                 "epilogue-names": "Names, out loud",
                 "epilogue-post": "The post",
                 "epilogue-evensong": "Evensong",
-                "epilogue-well": "The well"
+                "epilogue-well": "The well",
+                "act2-epilogue-mewtwo": "Mewtwo hears who called you"
             },
             "act": "Act {{n}}",
             "count": "{{seen}} of {{total}} seen",
@@ -19044,7 +19060,21 @@
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!",
-                "forme-change": "{{name}} stood back up in a new Forme!"
+                "forme-change": "{{name}} stood back up in a new Forme!",
+                "tell": {
+                    "zangoose-sorry": {
+                        "1": "{{name}}: Sorry! Sorry. Are you okay?",
+                        "2": "{{name}}: Oh no, that one landed. I'm so sorry.",
+                        "3": "{{name}}: Sorry! It's nothing personal! It's a job!",
+                        "4": "{{name}}: Sorry. I'll try to miss next time. I won't, but I'll try."
+                    },
+                    "sableye-brag": {
+                        "1": "{{name}}: Kekeke! Did you see that? Nobody saw that coming!",
+                        "2": "{{name}}: Low blow? It's called technique.",
+                        "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
+                        "4": "{{name}}: Fair fights are for teams with nothing to steal!"
+                    }
+                }
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",
