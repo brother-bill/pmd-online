@@ -2917,6 +2917,23 @@ export class DungeonGroundMenuComponent {
             EventBus.emit(AppEvents.SUSPEND_RUN, {});
             return;
         }
+        // A seeded run never parks (doc 87 §4.1): the row gives the attempt
+        // up, so it asks first, and opens on the answer that keeps playing.
+        if (this.runService.isSeeded?.()) {
+            void this.dialogService
+                .confirm({
+                    title: this.t('dungeon.seeded.give-up.title'),
+                    body: this.t('dungeon.seeded.give-up.body'),
+                    confirmLabel: this.t('dungeon.seeded.give-up.yes'),
+                    cancelLabel: this.t('dungeon.seeded.give-up.no'),
+                    defaultTo: 'cancel',
+                })
+                .then(go => {
+                    if (go) EventBus.emit(AppEvents.SUSPEND_RUN, {});
+                })
+                .catch(this.crashReports.reportRejection('dungeon/seeded-give-up-confirm'));
+            return;
+        }
         const player = this.store.playerEntity();
         // A teammate's mirror is never in the store's entities
         // (`snapshotEntities`), so these are this player's own team

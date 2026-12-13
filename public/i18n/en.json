@@ -19126,6 +19126,9 @@
             "cafeMeal": {
                 "hearty": "A hearty café meal! Your Belly can hold {{bonus}} more this expedition, and it empties more slowly for {{floors}} floors.",
                 "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
+            },
+            "seeded": {
+                "reached-end": "The last floor's stairs lead out. The descent is done!"
             }
         },
         "hud": {
@@ -19509,6 +19512,33 @@
         },
         "pit": {
             "name": "Pit of 104 Trials"
+        },
+        "seeded": {
+            "name": {
+                "daily": "Daily Descent",
+                "weekly": "Weekly Trial"
+            },
+            "refuse": {
+                "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
+            },
+            "results": {
+                "heading": {
+                    "cleared": "The descent is done!",
+                    "gave-up": "Attempt given up"
+                },
+                "subheading": {
+                    "cleared": "{{dungeon}}: your team reached the last floor. Nothing comes home from a seeded run.",
+                    "gave-up": "{{dungeon}}: your team walked out. Nothing comes home from a seeded run."
+                }
+            },
+            "give-up": {
+                "title": "Give up this attempt?",
+                "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
+                "yes": "Give up",
+                "no": "Keep going"
+            }
         }
     },
     "title": {

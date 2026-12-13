@@ -106,7 +106,7 @@ export function seededRunRefusal(run: SeededRun, generatorVersion: number): LogL
     if (run.generatorVersion !== generatorVersion) {
         return {
             key: run.mode === 'weekly' ? SEEDED_REFUSAL_KEYS.weeklyGenerator : SEEDED_REFUSAL_KEYS.dailyGenerator,
-            params: { generator: generatorVersion, expected: run.generatorVersion },
+            params: { build: generatorVersion, run: run.generatorVersion },
         };
     }
     const missing = run.segments.find(segment => !getDungeonById(segment.dungeonId));
