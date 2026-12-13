@@ -12,7 +12,8 @@ import { doublesOnHiddenPlace } from './move-rules/hidden-place';
 
 export type MoveDamageRule =
     | 'user-hp' | 'user-hp-falloff' | 'target-hp' | 'target-half-hp' | 'target-weight' | 'weight-ratio'
-    | 'half-speed' | 'faster-user' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user' | 'pp'
+    | 'half-speed' | 'faster-user' | 'moves-first' | 'last-move-failed' | 'empty-hand' | 'poisoned-target' | 'lowered-user'
+    | 'raised-user' | 'user-type' | 'pp'
     | 'stockpile' | 'magnitude' | 'iq' | 'punishment'
     | 'fixed' | 'ohko' | 'present' | 'hidden-power' | 'natural-gift' | 'weather-ball'
     | 'resolver';
@@ -80,12 +81,19 @@ export function weatherBallFor(weather: string | null | undefined): { type: Type
     return { type: row.type, scalar: row.scalar };
 }
 
+/** Revelation Dance's type: the user's primary type, or the dex's when the caller names none. */
+function userTypeFor(types: readonly TypeName[] | undefined): TypeName | undefined {
+    return types?.[0];
+}
+
 /** The type a variable-type move takes this use, or undefined for every other move. */
 export function variableMoveType(
     moveId: string,
-    context: Pick<Partial<PMDDamageContext>, 'dungeonId' | 'naturalGiftItem' | 'weather'>,
+    context: Pick<Partial<PMDDamageContext>, 'dungeonId' | 'naturalGiftItem' | 'weather' | 'attackerTypes'>,
 ): TypeName | undefined {
     switch (PMD_MOVE_OVERRIDES[moveId]?.damageRule) {
+        case 'user-type':
+            return userTypeFor(context.attackerTypes);
         case 'hidden-power':
             return hiddenPowerFor(context.dungeonId ?? '').type;
         case 'natural-gift':
@@ -224,6 +232,19 @@ function tier(value: number, rows: readonly (readonly [number, number])[]): numb
 /** The stages Lash Out reads: every one but travel speed, which is a level of its own. */
 const LOWERED_USER_STAGES = ['atk', 'def', 'spAtk', 'spDef', 'accuracy', 'evasion'] as const;
 
+/**
+ * Stored Power's and Power Trip's raised steps: each of the user's stages
+ * above neutral (`LOWERED_USER_STAGES`, so travel speed is left out), at most
+ * the main series' +6 a stat, so the move's power stops where the main
+ * series' stops for those stats.
+ */
+export function raisedUserSteps(stages: Partial<PMDDamageContext['attackerStatStages']> | undefined): number {
+    const { neutralStatStage, raisedUserMaxStepsPerStat } = PMD_VARIABLE_DAMAGE;
+    if (!stages) return 0;
+    return LOWERED_USER_STAGES.reduce((sum, stat) =>
+        sum + Math.min(raisedUserMaxStepsPerStat, Math.max(0, (stages[stat] ?? neutralStatStage) - neutralStatStage)), 0);
+}
+
 /** Pure target calculation. State-changing effects belong to the turn resolver. */
 export function resolveMovePower(
     move: PMDMove,
@@ -337,6 +358,18 @@ export function resolveMovePower(
         case 'faster-user':
             scalar = context.attackerFaster ? config.fasterUserScalar : 1;
             break;
+        case 'moves-first':
+            scalar = context.attackerFaster ? config.movesFirstScalar : 1;
+            break;
+        case 'raised-user':
+            return {
+                power: move.basePower + config.raisedUserPowerPerStep * raisedUserSteps(context.attackerStatStages),
+                scalar: hidden,
+            };
+        case 'user-type': {
+            const type = userTypeFor(context.attackerTypes);
+            return { power: move.basePower, scalar: hidden, ...(type ? { type } : {}) };
+        }
         case 'last-move-failed':
             scalar = context.attackerLastMoveFailed ? BALANCE.stompingTantrumFailedScalar : 1;
             break;

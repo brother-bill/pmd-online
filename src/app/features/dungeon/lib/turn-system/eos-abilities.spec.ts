@@ -342,6 +342,22 @@ describe("Explorers of Sky's abilities the table lacked", () => {
         expect(activeAbilities(lanturn)).toEqual(['Volt Absorb']);
     });
 
+    it('Sunsteel Strike and Photon Geyser take the Mold Breaker path through Wonder Guard (main series: they ignore Abilities)', () => {
+        const shedinja = only(foe('Shedinja'), 'Wonder Guard');
+        const hit = (species: string, move: string) => {
+            shedinja.stats.hp = shedinja.stats.maxHp = 1;
+            return strike(only(hero(species), 'Sheer Force'), shedinja, move).result.damage;
+        };
+        // Steel and Psychic are both neutral on a Bug/Ghost, so only an
+        // ability-ignoring move passes Wonder Guard.
+        expect(hit('Solgaleo', 'Iron Head')).toBe(0);
+        expect(hit('Solgaleo', 'Sunsteel Strike')).toBeGreaterThan(0);
+        expect(hit('Necrozma', 'Psychic')).toBe(0);
+        expect(hit('Necrozma', 'Photon Geyser')).toBeGreaterThan(0);
+        // The target's ability is back on afterwards.
+        expect(activeAbilities(shedinja)).toEqual(['Wonder Guard']);
+    });
+
     it('Motor Drive drinks an Electric hit and moves a level faster', () => {
         const electivire = only(foe('Electivire'), 'Motor Drive');
         electivire.stats.travelSpeed = 1;

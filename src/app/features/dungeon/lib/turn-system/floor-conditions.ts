@@ -3,7 +3,10 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
 import {
+    EXPANDING_FORCE_MOVE,
     GRASSY_HALVED_MOVES,
+    TERRAIN_PULSE_MOVE,
+    TERRAIN_PULSE_TYPES,
     TERRAIN_TYPES,
     TERRAINS,
     type FloorConditionType,
@@ -51,21 +54,35 @@ export function activeTerrain(conditions: readonly FloorConditionType[]): FloorC
 }
 
 /**
- * Ion Deluge (Super Mystery Dungeon): a Normal move is Electric while it
+ * The type the floor gives a move. Terrain Pulse takes the terrain's type
+ * under a grounded user (main series, `TERRAIN_PULSE_TYPES`); then Ion
+ * Deluge (Super Mystery Dungeon) makes a Normal move Electric while it
  * lasts. Returns the type to resolve with, or undefined for no change.
  */
 export function floorMoveType(
     moveType: string | undefined,
     conditions: readonly FloorConditionType[],
+    moveName?: string,
+    attacker?: FloorBody,
 ): TypeName | undefined {
-    if (moveType === 'Normal' && conditions.includes('ionDeluge')) return 'Electric';
-    return undefined;
+    const pulse = moveName === TERRAIN_PULSE_MOVE && attacker ? terrainPulseType(conditions, attacker) : undefined;
+    const type = pulse ?? moveType;
+    if (type === 'Normal' && conditions.includes('ionDeluge')) return 'Electric';
+    return pulse;
+}
+
+/** Terrain Pulse's type under this user on this floor, or undefined off a terrain or off the ground. */
+function terrainPulseType(conditions: readonly FloorConditionType[], attacker: FloorBody): TypeName | undefined {
+    const terrain = activeTerrain(conditions);
+    if (!terrain || !isGrounded(attacker, conditions)) return undefined;
+    return TERRAIN_PULSE_TYPES[terrain] as TypeName | undefined;
 }
 
 /**
  * The factor the floor puts on one landed move's damage: Mud Sport and
  * Water Sport halve Electric and Fire (EoS); a terrain powers up a GROUNDED
- * attacker's move of its type by half (Super); Misty Terrain halves a Dragon
+ * attacker's move of its type by half (Super), and Terrain Pulse and
+ * Expanding Force by their own factors; Misty Terrain halves a Dragon
  * move into a grounded target, and Grassy Terrain halves Earthquake,
  * Bulldoze and Magnitude into one. Exactly 1 when nothing applies, so a
  * floor without conditions resolves byte-identically.
@@ -83,8 +100,16 @@ export function floorConditionDamageScale(
     if (moveType === 'Fire' && conditions.includes('waterSport')) scale *= BALANCE.floorSportDamageScale;
     const terrain = activeTerrain(conditions);
     if (terrain) {
-        if (moveType && TERRAIN_TYPES[terrain] === moveType && isGrounded(attacker, conditions)) {
+        const grounded = isGrounded(attacker, conditions);
+        if (moveType && TERRAIN_TYPES[terrain] === moveType && grounded) {
             scale *= BALANCE.terrainBoostScale;
+        }
+        // Main series, neither in a Mystery Dungeon game: Terrain Pulse
+        // doubles on any terrain, Expanding Force is half again as strong
+        // on Psychic Terrain, both under a grounded user.
+        if (moveName === TERRAIN_PULSE_MOVE && grounded) scale *= BALANCE.terrainPulseScale;
+        if (moveName === EXPANDING_FORCE_MOVE && terrain === 'psychicTerrain' && grounded) {
+            scale *= BALANCE.expandingForceScale;
         }
         if (terrain === 'mistyTerrain' && moveType === 'Dragon' && isGrounded(target, conditions)) {
             scale *= BALANCE.terrainWeakenScale;

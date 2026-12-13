@@ -3448,6 +3448,14 @@ export const BALANCE = {
     floorSportDamageScale: 0.5,
     terrainBoostScale: 1.5,
     terrainWeakenScale: 0.5,
+    /**
+     * Terrain Pulse under a grounded user on any terrain: the main series
+     * doubles its power (and retypes it, `TERRAIN_PULSE_TYPES`). Expanding
+     * Force under a grounded user on Psychic Terrain: ×1.5, the main series'
+     * own boost. Neither is in a Mystery Dungeon game.
+     */
+    terrainPulseScale: 2,
+    expandingForceScale: 1.5,
     /** Grassy Terrain triples the team's natural recovery (Super). */
     grassyTerrainRegenScale: 3,
     /**
