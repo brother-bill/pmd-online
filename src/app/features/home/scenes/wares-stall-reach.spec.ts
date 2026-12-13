@@ -67,7 +67,7 @@ function yardRect(id: CampId, size: { readonly w: number; readonly h: number }):
 /**
  * Every yard a base can have on this camp (#4606): each tier's own and each
  * bought yard upgrade the camp sells (`YARD_PLOTS` up to its own limit,
- * `campYardLimit`: 19×19 on Snow, Cliff and Canyon, 15×15 elsewhere, #6142),
+ * `campYardLimit`: 19×19 on Snow, Cliff, Canyon and Cave Stop, 15×15 elsewhere, #6142),
  * by name.
  */
 function yardsOn(id: CampId): readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] {

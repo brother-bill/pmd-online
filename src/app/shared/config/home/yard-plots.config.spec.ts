@@ -70,9 +70,9 @@ describe('YARD_PLOTS (#4606)', () => {
 });
 
 describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
-    it('has one row per camp and no other: Snow, Cliff and Canyon at 19×19, the other four at 15×15', () => {
+    it('has one row per camp and no other: Snow, Cliff, Canyon and Cave Stop at 19×19, the other three at 15×15', () => {
         expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
-        const grand: readonly BaseTerrainId[] = ['snow', 'cliff', 'canyon'];
+        const grand: readonly BaseTerrainId[] = ['snow', 'cliff', 'canyon', 'cavestop'];
         for (const id of CAMP_IDS) {
             const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true } : { id: 'full', w: 15, h: 15, offered: true };
             expect(YARD_LIMIT_BY_CAMP[id], id).toBe(row.id);
