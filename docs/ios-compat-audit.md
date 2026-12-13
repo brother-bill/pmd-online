@@ -237,6 +237,11 @@ The scan of the e2e build found:
   night was 9 iPhones out of 10 events.
 - **In flight:**
   - #2120 reopens the save in place when the tab is visible again.
+  - A read or write that meets Dexie's `DatabaseClosedError` with no
+    `close` event heard (Dexie's own reopen failed; PMD-ONLINE-G at
+    `playtime/read`, 102 a day on 2026.12.08) starts that same reopen and is
+    made once more after it (`closedSaveGuard`). The save is called lost only
+    when the reopen fails or the retry meets a closed connection again.
   - #2116 handles a newer build's migration deleting the old database.
   - #2117 is the e2e reproduction for a save deleted mid-open (ticket 5282).
 - **What they leave open:**

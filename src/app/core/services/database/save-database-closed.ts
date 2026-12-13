@@ -41,8 +41,10 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * The save is in one of three states (`state`):
  *
  * - `open`: writes go straight through.
- * - `reopening`: the browser closed a connection (Dexie's `close`, and only
- *   that). Writes WAIT (`closedSaveGuard`) rather than fail. Once the tab is
+ * - `reopening`: the browser closed a connection (Dexie's `close`), or a
+ *   read or write met Dexie's `DatabaseClosedError` while the save read
+ *   open: Dexie had lost the connection with no `close` the tab heard
+ *   (PMD-ONLINE-G, `DatabaseService.reopenAfterFailure`). Writes WAIT (`closedSaveGuard`) rather than fail. Once the tab is
  *   visible the closed connections are opened again, and every collection's
  *   documents are checked against what the tab knew they were
  *   (`SaveReopen.verify`). If they are the same, the waiting writes go
@@ -50,8 +52,9 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  *   expected (a document changed under it is a conflict, never a blind
  *   overwrite), and the state is `open` again.
  * - `closed`: for good. A `versionchange` (another connection upgrading or
- *   deleting the database), a write that failed on a connection Dexie never
- *   said had closed, or a reopen that failed or found the documents changed.
+ *   deleting the database), a collection RxDB closed (COL21), a reopen that
+ *   failed or found the documents changed, or a call that met a closed
+ *   connection again on its retry after a reopen.
  *   No write reaches the storage at all (`closedSaveGuard`; the guarded save
  *   writes, `DatabaseService.withSaveMutation`, do not even start), and
  *   `SaveDatabaseFailureHostService` puts up a prompt whose only way out is
@@ -63,7 +66,9 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  *
  * - A write whose IndexedDB transaction was running at the moment of the
  *   close. The browser aborts it, and its caller gets the error as any
- *   failed write would. It is not retried.
+ *   failed write would. It is not retried. (A call Dexie refused for want
+ *   of a connection, `DatabaseClosedError`, started no transaction, and is
+ *   made once more after the reopen: `closedSaveGuard`.)
  * - The writes waiting while the save reopens, if the page never gets back
  *   to visible (iOS discards a background tab it needs the memory of), or if
  *   the reopen fails (they are then refused, as every write after a close
@@ -91,6 +96,34 @@ export class SaveDatabaseClosedService {
 
     /** Writes waiting for the reopen, told how it went. */
     private waiting: ((open: boolean) => void)[] = [];
+
+    /** `DatabaseService`'s way in to a reopen (`setReopener`). */
+    private reopener: ((detail: SaveClosedDetail) => boolean) | null = null;
+
+    /**
+     * How a call that met a closed connection asks for the save to be
+     * reopened (`DatabaseService`, which owns the connections). This service
+     * sits below both it and the crash reporter, so the reporter asks here.
+     */
+    setReopener(reopener: (detail: SaveClosedDetail) => boolean): void {
+        this.reopener = reopener;
+    }
+
+    /**
+     * A read or write failed because Dexie had lost its connection, with no
+     * `close` event to say so (PMD-ONLINE-G: `playtime/read`, the tab
+     * visible): reopen the save rather than call it lost. True while a
+     * reopen is running for it, started now or already, so the caller waits
+     * for its verdict (`writable`) instead of closing the save; false when
+     * there is none to wait for (closed for good, nothing open, or no
+     * reopener), and the failure is the closed save as before.
+     */
+    reopenAfterFailure(detail: SaveClosedDetail): boolean {
+        const state = this._state();
+        if (state === 'reopening') return true;
+        if (state === 'closed') return false;
+        return this.reopener?.(detail) ?? false;
+    }
 
     /**
      * How many times the save has left `open` in this page: a close for
@@ -310,7 +343,8 @@ export function saveCollectionOf(dexieName: string | undefined): string | undefi
  *   the phone locked (PMD-ONLINE-G), site data cleared, storage evicted, its
  *   storage backend lost. A `close` from a connection Dexie has already
  *   replaced (the tab reopened it, and the old one's event came late) is
- *   not passed on.
+ *   not passed on. One that comes while Dexie holds no connection at all
+ *   is: Dexie's own reopen failed, and the connection is gone.
  *
  * Neither fires for a `close()` this tab makes itself, nor for one already
  * closed; `DatabaseService` still ignores both while no save is open (the
@@ -330,7 +364,11 @@ export function watchSaveConnection(
     });
     db.on('close', event => {
         const target = event?.target;
-        if (target !== undefined && db.backendDB && db.backendDB() !== target) return;
+        // Dexie holding no connection at all is not a replacement: its own
+        // reopen ("Need to reopen db") failed and dropped the connection
+        // before this event came, and the save needs reopening all the same.
+        const held = db.backendDB?.();
+        if (target !== undefined && held !== undefined && held !== null && held !== target) return;
         closed('close', named);
     });
 }
@@ -395,37 +433,157 @@ export class SaveNotWrittenError extends Error {
 }
 
 /**
+ * The storage calls that read or write the save, each retried once after a
+ * reopen when it met a closed connection (`closedSaveGuard`). Not
+ * `changeStream` (an observable, which RxDB re-subscribes on its own), nor
+ * `cleanup`, `close` or `remove` (this tab's own housekeeping).
+ */
+const RETRIED_CALLS = ['bulkWrite', 'findDocumentsById', 'query', 'count', 'getChangedDocumentsSince', 'getAttachmentData'] as const;
+
+/**
  * `storage`, with every `bulkWrite` held at the gate: refused once the save
  * is closed for good, before it reaches IndexedDB, and kept waiting while it
  * reopens (`SaveDatabaseClosedService.writable`). Every RxDB write, guarded
  * or not, is a `bulkWrite` (the same seam RxDB's own validation wrapper
  * uses), so this is the one place that can say no write is attempted on a
- * closed save. `onInstance` is told about every instance it wraps (the
- * reopen's record of the documents, `SaveReopen.track`).
+ * closed save.
+ *
+ * And every read and write (`RETRIED_CALLS`) that fails because Dexie lost
+ * its connection (`isReopenableClosedError`) asks `reopen` for the save to
+ * be opened again, waits for that at the gate, and is made once more
+ * (PMD-ONLINE-G). Dexie refuses such a call before it starts a transaction,
+ * so nothing of it was written and the retry is the call itself; a write
+ * still carries the revisions it expected, so a document changed meanwhile
+ * is a conflict, never an overwrite. A reopen that fails, or a retry that
+ * meets a closed connection again, gives the caller the error, and the
+ * save is closed for good (`markRetried`: a reopen is asked for once a call).
+ *
+ * `onInstance` is told about every instance it wraps (the reopen's record of
+ * the documents, `SaveReopen.track`), with the instance's reads as they were
+ * before the wrap: the reopen's own check reads through those, since a check
+ * that waited for the reopen it is part of would never end.
  */
 export function closedSaveGuard<Internals, Options>(
     storage: RxStorage<Internals, Options>,
     writable: () => boolean | Promise<boolean>,
-    onInstance?: (instance: RxStorageInstance<unknown, Internals, Options>) => void,
+    onInstance?: (instance: RxStorageInstance<unknown, Internals, Options>, unguarded: RxStorageInstance<unknown, Internals, Options>) => void,
+    reopen?: (detail: SaveClosedDetail) => boolean,
 ): RxStorage<Internals, Options> {
     return Object.assign({}, storage, {
         async createStorageInstance<RxDocType>(params: RxStorageInstanceCreationParams<RxDocType, Options>) {
             const instance = await storage.createStorageInstance(params);
-            const bulkWrite = instance.bulkWrite.bind(instance);
+            const calls = instance as unknown as Record<string, unknown>;
+            // The instance with its calls as they were: prototype-chained, so
+            // the rest of it (its schema, its name) reads through.
+            const unguarded = Object.create(instance) as Record<string, unknown>;
+            for (const name of RETRIED_CALLS) {
+                const call = calls[name];
+                if (typeof call !== 'function') continue;
+                const bound = (call as (...args: unknown[]) => Promise<unknown>).bind(instance);
+                unguarded[name] = bound;
+                calls[name] = (...args: unknown[]) =>
+                    bound(...args).catch((error: unknown) =>
+                        retryAfterReopen(error, () => bound(...args), writable, reopen, {
+                            collection: params.collectionName,
+                            at: `storage/${name}`,
+                        }),
+                    );
+            }
+            const reached = calls['bulkWrite'] as typeof instance.bulkWrite;
             instance.bulkWrite = (rows, context) => {
                 const gate = writable();
-                if (gate === true) return bulkWrite(rows, context);
+                if (gate === true) return reached(rows, context);
                 if (gate === false) return Promise.reject(new SaveNotWrittenError());
-                return gate.then(open => (open ? bulkWrite(rows, context) : Promise.reject(new SaveNotWrittenError())));
+                return gate.then(open => (open ? reached(rows, context) : Promise.reject(new SaveNotWrittenError())));
             };
-            onInstance?.(instance as unknown as RxStorageInstance<unknown, Internals, Options>);
+            onInstance?.(
+                instance as unknown as RxStorageInstance<unknown, Internals, Options>,
+                unguarded as unknown as RxStorageInstance<unknown, Internals, Options>,
+            );
             return instance;
         },
     });
 }
 
+/**
+ * `error` from a storage call: when it is a connection Dexie lost and a
+ * reopen is running for it, the call made once more after the reopen
+ * worked. Otherwise, or when the reopen failed, `error` itself.
+ */
+async function retryAfterReopen<T>(
+    error: unknown,
+    again: () => Promise<T>,
+    writable: () => boolean | Promise<boolean>,
+    reopen: ((detail: SaveClosedDetail) => boolean) | undefined,
+    detail: SaveClosedDetail,
+): Promise<T> {
+    if (!reopen || !isReopenableClosedError(error) || !reopen(detail)) throw error;
+    console.warn('[save] a call met a closed connection: reopening the save, then making it again', detail, error);
+    if (!(await writable())) throw error;
+    try {
+        return await again();
+    } catch (retryError: unknown) {
+        // Reopened and closed again at once: not one to reopen from twice.
+        markRetried(retryError);
+        throw retryError;
+    }
+}
+
+/** RxDB's message for a call on a storage instance it has closed itself. */
+const RXDB_INSTANCE_CLOSED = 'RxStorageInstanceDexie is closed';
+
+/** Errors a call met again after the reopen it asked for (`markRetried`). */
+const RETRIED = new WeakSet<object>();
+
+/**
+ * `error` is what a call met on its retry after a reopen. It is never reopened
+ * from again (`isReopenableClosedError`): the save is closed for good.
+ */
+export function markRetried(error: unknown): void {
+    if (typeof error === 'object' && error !== null) RETRIED.add(error);
+}
+
+/**
+ * Whether `error` is Dexie's own `DatabaseClosedError` (or wraps it): Dexie
+ * no longer holds a connection to the collection's database, which opening
+ * it again can mend (`DatabaseService.reopenAfterFailure`). Not:
+ *
+ * - `SaveNotWrittenError`: this tab's own refusal, once the save is closed.
+ * - RxDB's COL21 and "RxStorageInstanceDexie is closed": RxDB closed the
+ *   collection or its instance, and nothing in the page reopens those.
+ * - an error already met on a retry (`markRetried`).
+ */
+export function isReopenableClosedError(error: unknown): boolean {
+    const chain = errorChain(error);
+    if (chain.some(entry => RETRIED.has(entry) || entry['name'] === 'SaveNotWrittenError' || isCollectionClosedError(entry))) return false;
+    if (chain.some(entry => typeof entry['message'] === 'string' && entry['message'].includes(RXDB_INSTANCE_CLOSED))) return false;
+    return chain.some(entry => entry['name'] === 'DatabaseClosedError');
+}
+
+/** `error` and every error it wraps, as `isDatabaseClosedError` walks them. Bounded, so a cyclic error cannot hold it. */
+function errorChain(error: unknown, depth = 0, found: Record<string, unknown>[] = []): Record<string, unknown>[] {
+    if (depth > 4 || !isRecord(error) || found.includes(error)) return found;
+    found.push(error);
+    for (const inner of nestedErrors(error)) errorChain(inner, depth + 1, found);
+    return found;
+}
+
+/** What `error` wraps: RxDB's `parameters.error` and `errors`, Dexie's `inner` and `failures`, a `cause`. */
+function nestedErrors(error: Record<string, unknown>): unknown[] {
+    const parameters = error['parameters'];
+    return [
+        error['cause'],
+        error['inner'],
+        isRecord(parameters) ? parameters['error'] : undefined,
+        ...(Array.isArray(error['errors']) ? (error['errors'] as unknown[]) : []),
+        ...(isRecord(parameters) && Array.isArray(parameters['errors']) ? (parameters['errors'] as unknown[]) : []),
+        // Dexie's BulkError keeps the failure of each write it carried here.
+        ...(Array.isArray(error['failures']) ? (error['failures'] as unknown[]) : []),
+    ];
+}
+
 /** Dexie's own message for it, and RxDB's for a storage instance it already closed. A closed RxDB collection (COL21) counts too. */
-const CLOSED_MESSAGES = ['Database has been closed', 'RxStorageInstanceDexie is closed'];
+const CLOSED_MESSAGES = ['Database has been closed', RXDB_INSTANCE_CLOSED];
 
 /**
  * Whether `error` is, or wraps, a closed-database error. Dexie throws one
@@ -439,15 +597,5 @@ export function isDatabaseClosedError(error: unknown, depth = 0): boolean {
     if (isCollectionClosedError(error)) return true;
     const message = error['message'];
     if (typeof message === 'string' && CLOSED_MESSAGES.some(text => message.includes(text))) return true;
-    const parameters = error['parameters'];
-    const nested: unknown[] = [
-        error['cause'],
-        error['inner'],
-        isRecord(parameters) ? parameters['error'] : undefined,
-        ...(Array.isArray(error['errors']) ? (error['errors'] as unknown[]) : []),
-        ...(isRecord(parameters) && Array.isArray(parameters['errors']) ? (parameters['errors'] as unknown[]) : []),
-        // Dexie's BulkError keeps the failure of each write it carried here.
-        ...(Array.isArray(error['failures']) ? (error['failures'] as unknown[]) : []),
-    ];
-    return nested.some(inner => isDatabaseClosedError(inner, depth + 1));
+    return nestedErrors(error).some(inner => isDatabaseClosedError(inner, depth + 1));
 }
