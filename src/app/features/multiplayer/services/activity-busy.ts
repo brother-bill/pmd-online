@@ -20,8 +20,9 @@ export type ActivityBusyTest = (options?: ActivityBusyOptions) => boolean;
  * THE "busy" test for anything that asks this player to stop and answer
  * (doc 50 §7a.2, doc 54 §1.3): away in a dungeon (a run, or the world's
  * away pin on our own roster row), in a spar, at a Play Yard table or on a
- * café shift, and with `{ cutscene: true }` watching a cutscene. One function, so the party invite and the trade cannot
- * disagree about whether we are free. Read only.
+ * café shift, and with `{ cutscene: true }` watching a cutscene. One
+ * function, so the party invite and the trade cannot disagree about whether
+ * we are free. Read only.
  *
  * Call it in an injection context (a service's field initialiser); the
  * returned test reads the signals live on every call.

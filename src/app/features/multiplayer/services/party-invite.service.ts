@@ -44,8 +44,8 @@ const OUTCOME_OF_REPLY: Record<PartyInviteReply, PartyInviteOutcome> = {
  *
  * Receiving: an invite from a muted pseudonym is declined without a word,
  * and one that finds us away in a dungeon, at a table, in a spar, on a
- * kitchen shift or watching a cutscene is answered `busy`; a prompt mid-fight is worse than a
- * retry. Anyone else gets a prompt naming the inviter by pseudonym (§9),
+ * kitchen shift or watching a cutscene is answered `busy`; a prompt
+ * mid-fight is worse than a retry. Anyone else gets a prompt naming the inviter by pseudonym (§9),
  * one per inviter: a newer invite from them replaces the open one.
  *
  * Built by `PhaserGameComponent`, not by whoever asks first, because an

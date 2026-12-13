@@ -10,7 +10,8 @@ import { TableSessionService } from './table-session.service';
 /**
  * The one busy test (doc 54 §1.3), shared by the party invite and the
  * trade. `party-invite.service.spec.ts` drives each activity through the
- * invite; this pins the one place the two callers differ — a cutscene.
+ * invite; this pins the one activity a caller opts into — a cutscene, which
+ * both of them ask for (#6465).
  */
 describe('injectActivityBusy', () => {
     function setup() {
@@ -69,7 +70,7 @@ describe('injectActivityBusy', () => {
         }
     });
 
-    it('counts a cutscene only when asked to (the trade does, the invite does not)', () => {
+    it('counts a cutscene only when asked to (the trade and the invite both ask)', () => {
         const { state, isBusy } = setup();
         state.inCutscene.set(1);
         expect(isBusy()).toBe(false);
