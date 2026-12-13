@@ -51,6 +51,7 @@ import { SaveReopen, boundedReopen, reopenTag, whenVisible, type SaveConnection,
 import { SAVE_DELETED_REPORT, SaveDatabaseDeletedService, isSaveStorageDeletedError } from './save-database-deleted';
 import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStorageUnavailable } from './save-storage-unavailable';
 import { storedDocOnConflict } from './stored-doc-on-conflict';
+import { RunStateCleared } from './run-state-cleared';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 
@@ -1050,6 +1051,8 @@ export class DatabaseService {
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
+    /** Who hears a parked run cleared by its activity (`clearRunState(id)`): the cloud copy of it is forgotten. */
+    private readonly runStateCleared = inject(RunStateCleared);
 
     private database: MyDatabase | null = null;
     /**
@@ -1885,12 +1888,45 @@ export class DatabaseService {
     async clearRunState(dungeonId?: string, includeTutorialSkip = false): Promise<void> {
         const collections = await this.collections();
         const docs = await collections.pmdRunState.find().exec();
+        let cleared = false;
         for (const doc of docs) {
             if (!includeTutorialSkip && (doc.id === TUTORIAL_SKIP_ACTIVITY || doc.tutorialSkipSettlement)) continue;
             if (dungeonId === undefined || doc.dungeonId === dungeonId) {
                 await doc.remove();
+                cleared = true;
             }
         }
+        // A run cleared by its activity has ended or was abandoned, and
+        // api-time may hold a copy of it (#6247, `RunStateCleared`). A
+        // database built without its injector (a spec's `Object.create`) has
+        // nobody to tell.
+        if (cleared && dungeonId !== undefined) this.runStateCleared?.emit(dungeonId);
+    }
+
+    /**
+     * Put a parked run back as api-time kept it (#6247: Rest and leave on
+     * another device, or the same device before a restore), under its own
+     * `updatedAt`, which names that state (`suspendedRunKey`). `expect` sees
+     * the row parked under the same activity now (null for none) and says
+     * whether to write: the caller decided against what it read, and a run
+     * parked or resumed in between is never written over. True when written.
+     */
+    async restoreParkedRun(
+        row: Omit<PmdRunState, 'id'>,
+        expect: (current: PmdRunState | null) => boolean,
+    ): Promise<boolean> {
+        if (row.dungeonId === TUTORIAL_SKIP_ACTIVITY || row.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
+        const written = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            const { pmdRunState } = await this.collections();
+            const docs = await pmdRunState.find().exec();
+            const current = docs.map(doc => doc.toJSON() as PmdRunState).find(state => state.dungeonId === row.dungeonId) ?? null;
+            if (!owned() || !expect(current)) return false;
+            // Under the activity, as `writeRunState` parks one; a status that
+            // is not a frozen run has no settlement id.
+            await pmdRunState.upsert({ ...row, collapseSettlementId: undefined, id: row.dungeonId });
+            return true;
+        });
+        return written === true;
     }
 
     // Utility method for development

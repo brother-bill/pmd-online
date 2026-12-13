@@ -21,6 +21,7 @@ import {
     ReleaseResponseSchema,
     pmdRegister,
     type PrizeSource,
+    type RunLoadout,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
@@ -788,11 +789,18 @@ export class RegistryService {
      * (`newIdempotencyKey()`) and send the same one on every retry, so a
      * retry through a dropped response returns the run the server already
      * opened instead of opening a second one.
+     *
+     * `loadout` is the bag the run carried in (`runLoadout`, #6247), sent
+     * with the save slot this page plays: the server stores both with the
+     * run, so a bag lost with its run can be read back. Neither is in the
+     * request's idempotency hash, and neither can refuse the grant. A retry
+     * sends the same `ask`, so the same loadout.
      */
     async requestRunGrant(ask: {
         dungeonId: string;
         partyRunId?: string;
         requestKey: string;
+        loadout?: RunLoadout;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         // The catalog is the server's too: a dungeon outside it is refused
         // there, so asking would spend a request on a known answer.
@@ -810,6 +818,7 @@ export class RegistryService {
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: ask.dungeonId,
                     ...partyRunId,
+                    ...(ask.loadout ? { loadout: ask.loadout, saveSlot: activeSaveSlot() } : {}),
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },

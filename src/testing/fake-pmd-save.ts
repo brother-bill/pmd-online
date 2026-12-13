@@ -12,7 +12,7 @@ import type { PmdApiMethod, PmdApiReply } from './pmd-api-testing';
  * what they need beyond `pmd-api-testing.ts`.
  */
 
-/** One `/pmd/save` or `/pmd/unlocks` request as a spec's api-time sees it. */
+/** One `/pmd/save` (`/pmd/save/suspended-run` too) or `/pmd/unlocks` request as a spec's api-time sees it. */
 export interface SaveApiRequest {
     method: PmdApiMethod;
     /** As the client sends it, query included: `/api/pmd/save?fork=true`. */
@@ -30,7 +30,7 @@ export type SaveApiServer = (request: SaveApiRequest) => PmdApiReply | Promise<P
  * same ones the services send.
  */
 const SAVE_ROUTES: ReadonlySet<string> = new Set(
-    [pmdSave.pmdGetSave, pmdSave.pmdPutSave, pmdSave.pmdRecordUnlocks].map(route => `/api${route.path}`),
+    [pmdSave.pmdGetSave, pmdSave.pmdPutSave, pmdSave.pmdClearSuspendedRun, pmdSave.pmdRecordUnlocks].map(route => `/api${route.path}`),
 );
 
 /**
