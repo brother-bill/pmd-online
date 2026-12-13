@@ -429,7 +429,7 @@ The change is one field and one derivation, not eleven edits:
   `DungeonEntity`s with `isAlly = false` and `isEnemy` true — the engine
   already fights those. Nothing else changes: the eleven sites keep reading
   `isAlly`, and a hostile peer is now an "enemy" to every one of them,
-  including the friendly-fire confirm (`friendly-fire-confirm.ts`), which
+  including the friendly-fire confirm (`FriendlyFireGuardService`), which
   stays exactly right — it warns on same-team hits only.
 - The one site that needs a real edit is `enemy-ai.ts`: NPC maze teams use
   the shipped enemy AI (A\*, LOS, move scoring), and it must target the

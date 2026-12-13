@@ -50,6 +50,8 @@ export class PokemonSpriteManager {
     private baseUrl: string;
     private animationData: Record<string, any> = {};
     private onVariantChangeCallbacks: ((variant: string) => void)[] = [];
+    /** `initialize`'s coat, as asked (`getRequestedVariant`). */
+    private requestedVariant: SpriteVariant | undefined;
     private readonly resolveUrl: (rel: string) => string;
     private readonly baseRel: string;
     /**
@@ -152,6 +154,15 @@ export class PokemonSpriteManager {
     /** Initialised: the current variant's load has completed. */
     isReady(): boolean {
         return !this.destroyed && !!this.manifest && this.loadedVariants.has(this.currentVariant);
+    }
+
+    /**
+     * The coat this manager was initialized for (shiny, mega, a fixed
+     * variant, an arrived form), whatever the CDN had of it: what the body
+     * IS, for the face that speaks for it (`portraitCoatOf`).
+     */
+    getRequestedVariant(): SpriteVariant | undefined {
+        return this.requestedVariant;
     }
 
     /** The manifest KEY of the variant being drawn ('0000', '0000/0001'…). */
@@ -362,6 +373,7 @@ export class PokemonSpriteManager {
      */
     async initialize(variant?: SpriteVariant): Promise<void> {
         if (this.destroyed) return;
+        this.requestedVariant = variant;
         const manifestKey = this.getManifestKey();
         this.manifest = this.scene.cache.json.get(manifestKey);
 

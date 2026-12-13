@@ -10,7 +10,8 @@
  *  2. `DungeonGenerator.generateReachableFloor` with the run's
  *     `floorGenerationProps(dl)` and the floor's hidden-staircase roll;
  *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
- *     tile (a Poké pile or one `FLOOR_LOOT_POOL` draw);
+ *     tile in `rollFloorItem`'s three steps (a Poké pile, a treasure
+ *     row, or one draw of the floor's `floorLootPool`);
  *  4. `layBonusWonderTile` (`BALANCE.wonderTileFloorChance`);
  *  5. `layShopWares` (the Kecleon stall, when the floor has one), given the
  *     run's dungeon so a stall dungeon's stall can be an evolution stall;
@@ -48,6 +49,8 @@ import {
     floorHasHiddenStairs,
 } from '../../app/features/dungeon/lib/dungeon-generator/dungeon-generator';
 import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
+import { floorLootKey } from '../../app/shared/lib/items/floor-loot-pool';
+import { getDungeonById } from '../../app/shared/config/dungeon-registry';
 import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../../app/features/dungeon/lib/floor-dressing';
 import { buildSecretRoom } from '../../app/features/dungeon/lib/secret-room/secret-room-builder';
 
@@ -107,8 +110,17 @@ export function simulateFloor(
     const info = last.dungeon_generation_info;
     const tiles = last.dungeon_data.list_tiles;
     state.setMoneyLevel(dl);
+    // The loot pool's key: the dungeon's theme (neutral with none) and the
+    // band of `dl`. The sim names no floor, and the floor only picks a
+    // dungeon's signature rows, so it reads as the first.
     state.processGenerationResult(
         tiles,
+        floorLootKey({
+            themeTags: dungeonId === null ? undefined : getDungeonById(dungeonId)?.themeTags,
+            dungeonId,
+            dungeonLevel: dl,
+            floor: 1,
+        }),
         hiddenStairs && info.hidden_stairs_spawn_x >= 0
             ? { x: info.hidden_stairs_spawn_x, y: info.hidden_stairs_spawn_y }
             : undefined,
@@ -142,7 +154,11 @@ export function simulateChamber(floorSeed: number, dl: number): SimChamber {
     const state = new DungeonStateManager();
     state.setTrapSalt(salted);
     state.setMoneyLevel(dl);
-    state.processGenerationResult(room.tiles);
+    // A chamber with no dungeon named: the neutral theme at the band of `dl`.
+    state.processGenerationResult(
+        room.tiles,
+        floorLootKey({ themeTags: undefined, dungeonId: null, dungeonLevel: dl, floor: 1 }),
+    );
     const box = chamberTreasure(floorSeed, dl);
     if (room.treasure) state.setItemAt(room.treasure.x, room.treasure.y, box);
     const items = state.getItemLocations().map(({ x, y, itemKey }) => ({ x, y, itemKey }));

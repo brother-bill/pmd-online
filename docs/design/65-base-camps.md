@@ -1,5 +1,7 @@
 # 65 — Friend Areas (where your Pokémon live)
 
+<!-- doc-followups-baseline: 1 -->
+
 > **Words (2026-11-21).** This doc was titled "Friend Areas as base camps",
 > after the owner's request, and below it calls a Friend Area a "camp". It is
 > not one of the seven **base camps** a player's own base stands on (doc 33

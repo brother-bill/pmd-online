@@ -105,12 +105,20 @@ describe('RescueConfirmService', () => {
         expect(confirmer.retrying(42)).toBe(false);
     });
 
-    it('does not retry a first answer of unavailable: the caller says so and the next return to town asks again', async () => {
+    // The marker records a rescue it could not confirm (Discord 2026-12-10,
+    // "The rescue could not be confirmed"), and this retry is what confirms
+    // it and tells the square to turn it in.
+    it('retries a first answer of unavailable in the background and says when it is confirmed', async () => {
         const confirmer = setup();
-        complete.mockResolvedValue({ kind: 'unavailable' });
-        await confirmer.confirm(42);
+        const heard: number[] = [];
+        confirmer.confirmed$.subscribe(id => heard.push(id));
+        complete.mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValue(success);
+        expect(await confirmer.confirm(42)).toEqual({ kind: 'unavailable' });
+        expect(confirmer.retrying(42)).toBe(true);
         await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.retryMs * 3);
-        expect(complete).toHaveBeenCalledTimes(1);
+        expect(complete).toHaveBeenCalledTimes(3);
+        expect(heard).toEqual([42]);
+        expect(confirmer.retrying(42)).toBe(false);
     });
 
     it('gives up after its bounded number of tries', async () => {

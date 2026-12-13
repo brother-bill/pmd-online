@@ -10,6 +10,12 @@ describe('login sync resolution (doc 09 §2)', () => {
         ).toBe('push');
     });
 
+    it('asks, never restores silently, over a save with play in it and no date (Discord, owner 2026-12-09)', () => {
+        expect(
+            decideSyncAction({ serverSavedAt: '2026-12-09T10:00:00.000Z', localUpdatedAt: null, localIsFresh: false }),
+        ).toBe('offer-restore');
+    });
+
     it('restores silently onto a fresh install (returning user, new device)', () => {
         expect(
             decideSyncAction({

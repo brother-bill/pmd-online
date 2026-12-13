@@ -3,6 +3,7 @@ import type { PokemonVariant } from '../../types/sprite-manifest';
 import {
     baseVariantId,
     drawnVariantId,
+    inBodyForme,
     peerSpriteIdentity,
     peerSpriteVariant,
     pickSpriteVariant,
@@ -246,6 +247,48 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
         const rayquaza = { species: 'Rayquaza', heldItem: null, moves: ['Dragon Ascent'] };
         expect(spriteVariantFor(rayquaza, 'evolved')).toEqual({ mega: 'Mega' });
         expect(spriteVariantFor(rayquaza, 'held-stone')).toEqual({});
+    });
+});
+
+/**
+ * The forme a Pokémon is kept in (the Register's switch, roster `forme`) is
+ * how it looks outside a dungeon (owner playtest 2026-12-10: a Meloetta
+ * switched to Pirouette still walked the town as Aria). In a dungeon the
+ * body's own forme wins (`inBodyForme`).
+ */
+describe('spriteVariantFor — the forme a Pokémon is kept in', () => {
+    const meloetta = { species: 'Meloetta', moves: ['Relic Song', 'Psychic'] };
+    const PIROUETTE = speciesFormVariant('Meloetta-Pirouette')!;
+
+    it('draws a Meloetta kept in Pirouette as Pirouette, shiny included, under any town rule', () => {
+        expect(PIROUETTE).toBe('0001');
+        expect(spriteVariantFor({ ...meloetta, forme: 'Pirouette' })).toEqual({ form: PIROUETTE });
+        expect(spriteVariantFor({ ...meloetta, forme: 'Pirouette', shiny: true }, 'held-stone')).toEqual({
+            shiny: true,
+            form: PIROUETTE,
+        });
+    });
+
+    it('draws Aria with no forme kept, and when Relic Song is forgotten (it would enter as Aria)', () => {
+        expect(spriteVariantFor(meloetta)).toEqual({});
+        expect(spriteVariantFor({ species: 'Meloetta', moves: ['Psychic'], forme: 'Pirouette' })).toEqual({});
+        expect(spriteVariantFor({ species: 'Meloetta', forme: 'Pirouette' })).toEqual({});
+    });
+
+    it('a different coat key for each forme, so the walker repaints on a switch', () => {
+        expect(spriteVariantKey(spriteVariantFor({ ...meloetta, forme: 'Pirouette' }))).not.toBe(
+            spriteVariantKey(spriteVariantFor(meloetta)),
+        );
+    });
+
+    it('a dungeon body draws the forme it is IN, never the one it is kept in', () => {
+        const kept = { ...meloetta, forme: 'Pirouette', shiny: true };
+        // Sang Relic Song back to Aria: no forme on the body.
+        expect(inBodyForme(kept, undefined)).not.toHaveProperty('forme');
+        expect(spriteVariantFor(inBodyForme(kept, undefined))).toEqual({ shiny: true });
+        expect(spriteVariantFor(inBodyForme(kept, 'Meloetta-Pirouette'))).toEqual({ shiny: true, form: PIROUETTE });
+        // An Aria-kept Meloetta that sang into Pirouette.
+        expect(spriteVariantFor(inBodyForme(meloetta, 'Meloetta-Pirouette'))).toEqual({ form: PIROUETTE });
     });
 });
 

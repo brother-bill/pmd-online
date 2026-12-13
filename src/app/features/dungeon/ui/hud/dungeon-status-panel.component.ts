@@ -3,7 +3,6 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { entityName } from '../../lib/turn-system/log-ref';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonTurnStore } from '../../lib/turn-system';
-import { DungeonHudMeterComponent } from './leader-panel/hud-meter.component';
 import { DungeonHudNameRowComponent } from './leader-panel/hud-name-row.component';
 import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.component';
 
@@ -13,25 +12,21 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
  * left in the same container as in combat/status"). It used to be the
  * bottom bar's left end, a 96px face in a ring that was the HP meter (H2).
  *
- * The leader's face is the panel's largest, in a gold frame; beside it the
- * name row (the level in gold) and the HP meter on one line. The belly moved
- * to the top of the screen beside the floor pill with a second HP reading
- * (`app-dungeon-vitals`, owner dec7 review 2026-12-06: a player who keeps
- * this panel collapsed never found it), and the EXP bar is gone (the battle
- * log says what EXP each fight gave). Teammates' rows below
- * (`app-party-sidebar part="team"`) have smaller faces, indented so every HP
- * bar in the panel starts at the same x as this one: the face column plus
- * the gap is `$face` + `$gap` here and `$indent` + their face + the same gap
- * there (`_dungeon-hud-chrome.scss`'s `$member-*`).
+ * The leader's face is the panel's largest, in a gold frame, drawn in the
+ * forme its body is in now (`formeSpecies`: Relic Song's Pirouette); beside
+ * it the name row (the level in gold). No HP here (owner playtest
+ * 2026-12-10: "the leader's HP is shown twice"): the leader's HP and belly
+ * are the top of the screen's (`app-dungeon-vitals`, beside the floor pill,
+ * owner dec7 review 2026-12-06), which is also where a screen reader finds
+ * them, and the EXP bar is gone (the battle log says what EXP each fight
+ * gave). Teammates' rows below (`app-party-sidebar part="team"`) keep their
+ * HP bars, with smaller faces indented so their bars line up with each
+ * other (`_dungeon-hud-chrome.scss`'s `$member-*`).
  *
- * Compact (the panel collapsed, sidenav-style): the face and a thin HP bar
- * under it; the meters' readings stay in the DOM for a screen reader.
- *
- * HP never rests on colour: the meter prints the numbers, and its fill is
- * solid, hatched or cut into segments with the step (WCAG 1.4.1). Each
- * meter is `role="img"` with one spoken reading, and the row is a region
- * named "{{name}}, you". The element keeps its old name so imports, specs
- * and the cover measure keep theirs.
+ * Compact (the panel collapsed, sidenav-style): the face alone; the name
+ * stays in the DOM for a screen reader. The row is a region named
+ * "{{name}}, you". The element keeps its old name so imports, specs and the
+ * cover measure keep theirs.
  *
  * The whole row is a button (owner 2026-12-06): it opens the leader's page
  * of the ground menu (`openMember`, which the overlay hands to
@@ -41,7 +36,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 @Component({
     selector: 'app-dungeon-status-panel',
     standalone: true,
-    imports: [LibGameButtonDirective, DungeonHudMeterComponent, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
+    imports: [LibGameButtonDirective, DungeonHudNameRowComponent, DungeonHudPortraitComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     host: { '[class.compact]': 'compact()' },
     template: `
@@ -62,6 +57,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             <app-dungeon-hud-portrait
                 class="face"
                 [species]="leader.speciesName"
+                [forme]="leader.formeSpecies"
                 [shiny]="!!leader.isShiny"
                 [down]="hp() <= 0" />
             } @else {
@@ -75,13 +71,6 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                     [shiny]="!!player()?.isShiny"
                     [mega]="!!player()?.megaForme"
                     [capped]="player()?.stats?.levelCap !== undefined" />
-                <app-dungeon-hud-meter
-                    class="meter hp"
-                    [layout]="compact() ? 'bar' : 'inline'"
-                    [key]="t('dungeon.hud.hp')"
-                    [value]="hp()"
-                    [max]="maxHp()"
-                    [label]="t('dungeon.hud.hp_aria', { hp: hp(), max: maxHp() })" />
             </div>
         </section>
     `,
@@ -101,7 +90,9 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             .leader-block {
                 position: relative;
                 display: flex;
-                align-items: flex-start;
+                /* The name row beside the face's middle: with no meter under
+                   it, a top-aligned name left the face's lower half bare. */
+                align-items: center;
                 gap: chrome.$member-gap;
                 min-width: 0;
             }
@@ -134,17 +125,12 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
                 --dhud-level-px: 10px;
             }
 
-            .meter.hp {
-                --dhud-meter-track: 8px;
-            }
-
-            /* Compact (the panel collapsed): the face over a thin HP bar.
-               The words leave the eye, never the reader: the meters keep
-               their role="img" names. */
+            /* Compact (the panel collapsed): the face alone. The name
+               leaves the eye, never the reader (visually hidden below). */
             :host(.compact) .leader-block {
                 flex-direction: column;
                 align-items: center;
-                gap: 4px;
+                gap: 0;
             }
 
             :host(.compact) .face {
@@ -153,15 +139,13 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
             }
 
             :host(.compact) .facts {
-                align-self: stretch;
-            }
-
-            :host(.compact) .who {
-                display: none;
-            }
-
-            :host(.compact) .meter.hp {
-                --dhud-meter-track: 5px;
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                margin: -1px;
+                overflow: hidden;
+                clip: rect(0, 0, 0, 0);
+                white-space: nowrap;
             }
         `,
     ],
@@ -187,6 +171,6 @@ export class DungeonStatusPanelComponent {
         const player = this.player();
         return player ? entityName(player) : '';
     });
+    /** Only for the face: a fainted leader's is greyed. The number is the top vitals'. */
     protected readonly hp = computed(() => this.player()?.stats?.hp ?? 0);
-    protected readonly maxHp = computed(() => this.player()?.stats?.maxHp ?? 0);
 }

@@ -13,6 +13,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * WHAT A DARK FLOOR LETS THE MINIMAP REMEMBER (doc 30 §1.3).
@@ -72,7 +73,7 @@ function makeEngine(darkness: DarknessLevel, lit = false) {
         },
     };
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles());
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
     const player = {
         id: 'player',
         speciesName: 'Piplup',

@@ -1,5 +1,7 @@
 # 26 — Minigames: the Play Yard, shared tables, and the games on them
 
+<!-- doc-followups-baseline: 4 -->
+
 _Provenance: **written by the owner** (PR #18, 2026-09-11). Automated jobs have since edited it in place as each part shipped._
 
 _Status: first pass, 2026-09-09. One of the six feature documents under

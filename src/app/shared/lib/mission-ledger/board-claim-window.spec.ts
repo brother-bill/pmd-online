@@ -1,4 +1,9 @@
-import { expiredBoardJobs, isBoardClaimOpen, previousDayKey } from './board-claim-window';
+import {
+    expiredBoardJobs,
+    isBoardClaimOpen,
+    previousDayKey,
+    staleClaimedBoardJobs,
+} from './board-claim-window';
 
 /**
  * api-time's turn-in window for a daily board job (api-time #549): the
@@ -62,5 +67,38 @@ describe('board claim window', () => {
             'daily-2026-11-08-0',
             'daily-2026-11-08-1',
         ]);
+    });
+});
+
+describe('staleClaimedBoardJobs', () => {
+    const doc = (id: string, boardDate: string, status: string) => ({ id, boardDate, status });
+
+    it('keeps a week of claimed daily jobs and drops the older ones', () => {
+        const docs = [
+            doc('daily-2026-12-11-a', '2026-12-11', 'claimed'),
+            doc('daily-2026-12-04-a', '2026-12-04', 'claimed'),
+            doc('daily-2026-12-03-a', '2026-12-03', 'claimed'),
+            doc('daily-2026-11-01-a', '2026-11-01', 'claimed'),
+        ];
+        expect(staleClaimedBoardJobs(docs, '2026-12-11').map(d => d.id)).toEqual([
+            'daily-2026-12-03-a',
+            'daily-2026-11-01-a',
+        ]);
+    });
+
+    it('never drops a job that is still open, or one that is not a board job', () => {
+        const docs = [
+            doc('daily-2026-10-01-a', '2026-10-01', 'accepted'),
+            doc('daily-2026-10-01-b', '2026-10-01', 'completed'),
+            doc('story-cafe', '', 'claimed'),
+            doc('rescue-1', '', 'claimed'),
+        ];
+        expect(staleClaimedBoardJobs(docs, '2026-12-11')).toEqual([]);
+    });
+
+    it('removes nothing when the day cannot be read', () => {
+        expect(
+            staleClaimedBoardJobs([doc('daily-x', '2026-01-01', 'claimed')], 'nonsense'),
+        ).toEqual([]);
     });
 });

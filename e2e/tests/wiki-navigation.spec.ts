@@ -35,14 +35,15 @@ async function noStaticRing(page: Page, id: string): Promise<void> {
 
 test('direct patch notes and resize keep the full public reader on screen', { tag: '@smoke' }, async ({ page }) => {
     await reader(page, '#patch-notes');
-    const tab = page.getByRole('tab', { name: 'Patch notes', exact: true });
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-    await expect(tab).toBeInViewport();
+    // Patch notes is a section with its own h2 since the comment tab went
+    // (#2566, comments moved to Discord); the fragment lands on that heading.
+    const heading = page.getByRole('heading', { name: 'Patch notes', exact: true });
+    await expect(heading).toBeInViewport();
     await viewportOwned(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await viewportOwned(page);
-    await expect(tab).toBeInViewport();
-    await expect(tab).toBeFocused();
+    await expect(heading).toBeInViewport();
+    await noStaticRing(page, 'patch-notes');
     await page.getByRole('link', { name: 'Back to top', exact: true }).last().click();
     await expect(page).toHaveURL(/#wiki-top$/);
     await viewportOwned(page);
@@ -114,9 +115,15 @@ test('the spawn finder fetches its tables on demand and finds Gabite by keyboard
     await card.scrollIntoViewIfNeeded();
     await test.info().attach('finder: Gabite on a desktop', { body: await finder.screenshot({ style: HIDE_BANNER }), contentType: 'image/png' });
 
-    // Tab from the search through the filters to the first dungeon, and Enter opens its table.
+    // Tab from the search through the filters (type, recruitable) to the
+    // card's Friend Area link (#2602), with its ring drawn, then on to the
+    // first dungeon, and Enter opens its table.
     await search.focus();
     for (let i = 0; i < 3; i++) await page.keyboard.press('Tab');
+    const friendArea = card.locator('.home a');
+    await expect(friendArea).toBeFocused();
+    expect(await friendArea.evaluate(node => getComputedStyle(node).outlineStyle)).not.toBe('none');
+    await page.keyboard.press('Tab');
     const firstDungeon = card.locator('tbody th button').first();
     await expect(firstDungeon).toBeFocused();
     const dungeonName = (await firstDungeon.textContent())!.trim();

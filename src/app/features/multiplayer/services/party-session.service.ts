@@ -201,6 +201,17 @@ export interface WorldStateTransition {
 /** Which room a chat line or an emote arrived by (doc 50 §7a.4). */
 export type ArrivedVia = 'world' | 'party';
 
+/**
+ * One line of the world room's recent chat (`onWorldRecentChat`): the payload
+ * still unparsed, who said it (their world peer id) and the pseudonym the
+ * relay knew them by, for a sender who has left since.
+ */
+export interface WorldRecentChatLine {
+    payload: unknown;
+    fromPeerId: string;
+    alias: string;
+}
+
 /** How a join the player started is looked after (`PartySessionService.joinParty`). */
 export interface JoinPartyOptions {
     /**
@@ -1276,9 +1287,10 @@ export class PartySessionService {
     onVoteMessage?: (message: PartyVoteMessage, fromPeerId: string) => void;
     onVotePeerLeave?: (peerId: string) => void;
     onVoteSessionLeave?: () => void;
-    private sendVoteAction?: (message: PartyVoteMessage) => void;
+    private sendVoteAction?: (message: PartyVoteMessage, target?: string) => void;
 
-    sendVote(message: PartyVoteMessage): void { this.sendVoteAction?.(message); }
+    /** Broadcast, or to one peer (a replayed verdict, an ack). */
+    sendVote(message: PartyVoteMessage, target?: string): void { this.sendVoteAction?.(message, target); }
 
     /** A party member stepped on stairs — the 30s wait window opened (doc 10 §3). */
     onStairsVote?: (payload: StairsVotePayload, fromPeerId: string) => void;
@@ -1336,6 +1348,14 @@ export class PartySessionService {
      * room, as with `onEmote`.
      */
     onChat?: (payload: ChatPayload, fromPeerId: string, via?: ArrivedVia) => void;
+    /**
+     * The world room's recent chat, replayed by the relay as we enter a room
+     * (a join, a reconnect, a walk into another room; owner 2026-12-10):
+     * earlier lines, oldest first, each with its sender's world peer id and
+     * pseudonym. Only the kinds the world carries reach here; ChatService
+     * validates each payload as it does a live line.
+     */
+    onWorldRecentChat?: (lines: readonly WorldRecentChatLine[]) => void;
     /**
      * Someone joined and asked where the party is. Answered by
      * `PartyRejoinService` from our own location + run, targeted back at
@@ -1809,8 +1829,8 @@ export class PartySessionService {
 
         // Reusable party votes: every ballot is broadcast for host handover.
         const vote = makeAction<PartyVoteMessage>(VOTE_ACTIONS.message);
-        this.sendVoteAction = message => {
-            if (isCurrentRoom()) void vote.send(message);
+        this.sendVoteAction = (message, target) => {
+            if (isCurrentRoom()) void (target === undefined ? vote.send(message) : vote.send(message, { target }));
         };
         vote.onMessage = (payload, context) => {
             if (!isCurrentRoom()) return;
@@ -2617,6 +2637,15 @@ export class PartySessionService {
         room.onCafe = cafe => {
             if (isCurrentWorld()) this.setWorldCafe(cafe);
         };
+        room.onRecent = lines => {
+            if (!isCurrentWorld()) return;
+            const carried = lines.filter(line => worldCarriesChatKind((line.d as { k?: unknown }).k));
+            if (carried.length === 0) return;
+            this.eventLog.system('world', 'recent', { detail: String(carried.length) });
+            this.onWorldRecentChat?.(
+                carried.map(line => ({ payload: line.d, fromPeerId: line.from, alias: line.alias })),
+            );
+        };
         room.onNotice = notice => {
             if (!isCurrentWorld()) return;
             this.eventLog.system('world', 'notice', { detail: `${notice.kind} ${notice.ms}` });
@@ -2867,7 +2896,7 @@ export class PartySessionService {
         this.worldEpoch += 1;
         this.eventLog.system('world', 'leave');
         room.onStatus = room.onRoster = room.onPeerJoin = room.onPeerLeave = null;
-        room.onCafe = room.onNotice = room.onPresenceBatch = null;
+        room.onCafe = room.onNotice = room.onPresenceBatch = room.onRecent = null;
         if (this.worldTouch) clearInterval(this.worldTouch);
         this.worldTouch = undefined;
         this.releaseWorldAwayPin();

@@ -94,8 +94,9 @@ export function recruitBase(
  *
  * clamped to [0,1], so negative-base (evolved) mons only recruit once the
  * bonuses push the sum positive. Fixed mons always join; a non-boostable
- * legendary keeps its base rate and ignores every bonus. A shiny rolls exactly
- * like its species — the coat changes the message, never the odds.
+ * legendary keeps its base rate and ignores every bonus. The coat never moves
+ * this number, and a shiny never uses it: `tryWildRecruit` skips the
+ * comparison for a shiny, which always asks (owner, 2026-12-06, #5810).
  *
  * Best case today: Lv 99 (+0.245) + Master rank (+0.05) + Friend Bow (+0.10)
  * + Fast Friend (+0.05) = +0.445 on top of the base rate.

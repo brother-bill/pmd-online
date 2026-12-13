@@ -31,6 +31,15 @@ export function rescueRewardClaimed(job: Pick<RescueJob, 'rewardClaimed'>): bool
     return job.rewardClaimed === true;
 }
 
+/**
+ * How many other rescuers hold a live claim on this SOS (shared SOS), from
+ * the server's `rescuersOnTheWay`. Absent (an older server) means none.
+ */
+export function rescuersOnTheWay(job: Pick<RescueJob, 'rescuersOnTheWay'>): number {
+    const count = job.rescuersOnTheWay;
+    return typeof count === 'number' && Number.isInteger(count) && count > 0 ? count : 0;
+}
+
 /** Whether a rescuer would be paid an offered item for this SOS. */
 export function rescueOffersItem(job: Pick<RescueJob, 'rewardItemId' | 'rewardClaimed'>): boolean {
     return !rescueRewardClaimed(job) && !!job.rewardItemId && isRescueGiftItemId(job.rewardItemId);

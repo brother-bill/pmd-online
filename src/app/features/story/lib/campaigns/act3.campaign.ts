@@ -64,6 +64,7 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
+import { MAIN_STORY_LINE_ID } from '../story-lines';
 import type { StoryClockGate, StoryMovementDef } from '../campaign';
 
 const beat = (id: string): Gate => ({ kind: 'beat', beat: id });
@@ -255,6 +256,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
     id: 'act3',
     // After Act 2's epilogue (25): a tie-break only.
     order: 30,
+    // Act 3 of the main story (`story-lines.ts`).
+    line: { id: MAIN_STORY_LINE_ID, act: 3 },
     // Released with part 2 (2026-11-03): no required beat is planned.
     nameKey: 'story.campaign.act3.name',
     blurbKey: 'story.campaign.act3.blurb',

@@ -259,8 +259,10 @@ combine.
   those levels. Mt. Blaze from Lv 10: 45% solo, 93% as a party. Western
   Cave from Lv 11: 11% solo, 76% as a party. Mewtwo stays a solo wall even
   then (Lv 10, 2.25×, base stats 680). A further step for it alone
-  (another level off, or its HP wall at 1.5×) is the follow-up to look at
-  after D ships.
+  (another level off, or its HP wall at 1.5×) was left to look at after D
+  shipped. Doc 01 measured D as shipped: a solo team clears Western Cave
+  from Lv 12 41% of the time if it played the tutorial and 16% if it
+  skipped it, and Mewtwo has had no further ease since.
 - **E. Change nothing in XP; measure first.** Add an anonymous run-outcome
   counter (dungeon, floor, cleared or fainted, team level) to api-time, and
   query the SOS records now. That gives real faint data, at the cost of a

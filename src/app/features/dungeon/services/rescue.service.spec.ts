@@ -13,6 +13,8 @@ import {
     rescueOfferPaid,
     rescueCodeMissionId,
     rescueRewardWon,
+    rescueMissionAsPaid,
+    rescuePointsWithheld,
     RESCUE_REWARD_ITEMS,
 } from './rescue.service';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -223,6 +225,14 @@ describe('rescue transport boundary', () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 400, body: { error: 'claim-expired', message: 'something else' } }))
             .toEqual({ kind: 'unavailable' });
     });
+    // A job the server no longer has is final, never "try again" (Discord
+    // 2026-12-10): no live claim on it, so the lapsed-claim path lets it go.
+    it('reads a completion of a job that no longer exists as a lapsed claim, and a server fault as unavailable', async () => {
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 404, body: { message: 'not found' } }))
+            .toEqual({ kind: 'refused', code: 'claim-expired' });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { status: 503, body: null }))
+            .toEqual({ kind: 'unavailable' });
+    });
     it('reads which reward a completion won from rewardWon, absent meaning won (an older server)', async () => {
         // An older server sends no rewardWon: its one completion is the winner.
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued', rewardItemId: 'joy_seed' }) }))
@@ -237,6 +247,20 @@ describe('rescue transport boundary', () => {
         expect(rescueRewardWon({})).toBe('full');
         expect(rescueRewardWon({ rewardWon: true })).toBe('full');
         expect(rescueRewardWon({ rewardWon: false })).toBe('points-only');
+        // Past the pair caps (#6390): the completion is a success all the same.
+        const capped = job({ status: 'rescued', rewardWon: true, rewardClaimed: true, rpWon: false });
+        expect(await answered(service.complete(42), 'POST', COMPLETE, { body: capped }))
+            .toEqual({ kind: 'success', job: capped, reward: 'full' });
+    });
+    it('pays no rescue points for a completion the pair caps withheld (#6390), and full points otherwise', () => {
+        expect(rescuePointsWithheld({})).toBe(false);
+        expect(rescuePointsWithheld({ rpWon: true })).toBe(false);
+        expect(rescuePointsWithheld({ rpWon: false })).toBe(true);
+        const mission = rescueJobToMission(job({ rewardItemId: 'joy_seed' }));
+        expect(rescueMissionAsPaid(mission, false)).toBe(mission);
+        const paid = rescueMissionAsPaid(mission, true);
+        expect(paid.reward).toEqual({ ...mission.reward, rp: 0 });
+        expect(mission.reward.rp).toBe(RESCUE_REWARD_RP);
     });
     it('requires a rescued acknowledgment, including idempotent replays', async () => {
         expect(await answered(service.complete(42), 'POST', COMPLETE, { body: job({ status: 'rescued' }) }))

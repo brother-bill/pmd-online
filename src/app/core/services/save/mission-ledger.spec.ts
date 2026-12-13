@@ -66,6 +66,34 @@ describe('mission ledger — accepting', () => {
     });
 });
 
+describe('mission ledger — refreshing an accepted mission (a rescue whose reward went)', () => {
+    const pointsOnly = mission('player-rescue-42', { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30 } });
+    const withItem = mission('player-rescue-42', { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30, item: 'joy_seed' } });
+    const doc = (over: Partial<PmdMissionDoc> = {}) => missionDoc('player-rescue-42', {
+        boardDate: '', missionJson: withItem as unknown as Record<string, unknown>, progress: { reached: true }, ...over,
+    });
+    const rowOf = (db: ReturnType<typeof harness>['db']) =>
+        (db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).find(m => m.id === 'player-rescue-42');
+
+    it('replaces the carried terms of an accepted doc, keeping its status, progress and acceptance', async () => {
+        const { save, db } = harness([doc()]);
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(true);
+        expect(rowOf(db)).toEqual(doc({ missionJson: pointsOnly as unknown as Record<string, unknown> }));
+    });
+
+    it('does nothing for a missing doc', async () => {
+        const { save, db } = harness();
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(false);
+        expect(db.collections.pmdMissions.rows).toHaveLength(0);
+    });
+
+    it.each(['completed', 'claimed'] as const)('does nothing for a %s doc: those terms were earned', async status => {
+        const { save, db } = harness([doc({ status })]);
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(false);
+        expect(rowOf(db)).toEqual(doc({ status }));
+    });
+});
+
 describe('mission ledger — one pickup completes one job', () => {
     it('two same-dungeon find-item jobs + one pickup → exactly one completed', async () => {
         const { save, statusOf } = harness();
@@ -156,7 +184,7 @@ describe('mission ledger — load-time normaliser and the debug reset', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         const { save, statusOf } = harness([
             missionDoc('odd', { status: 'done' as never }),
-            missionDoc('fine', { status: 'claimed' }),
+            missionDoc('fine', { status: 'claimed', boardDate: '' }),
         ]);
 
         await save.getMissions();
@@ -221,7 +249,11 @@ describe('mission ledger — board jobs expire with their claim window (api-time
         const expired = await save.expireBoardMissions('2026-11-10');
 
         expect(expired.map(doc => doc.id)).toEqual(['daily-2026-11-08-1', 'daily-2026-11-08-2']);
-        expect((db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).map(doc => doc.id).sort()).toEqual([
+        expect(
+            (db.collections.pmdMissions.rows as unknown as PmdMissionDoc[])
+                .map(doc => doc.id)
+                .sort(),
+        ).toEqual([
             'daily-2026-11-08-3',
             'daily-2026-11-09-1',
             'daily-2026-11-10-1',
@@ -229,5 +261,32 @@ describe('mission ledger — board jobs expire with their claim window (api-time
         ]);
         // Nothing left to expire the second time round.
         expect(await save.expireBoardMissions('2026-11-10')).toEqual([]);
+    });
+});
+
+describe('mission ledger — claimed daily jobs do not fill the save', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('reading the ledger drops claimed board jobs older than a week and keeps everything else', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2026-12-11T15:00:00Z'));
+        const { save, db } = harness([
+            missionDoc('daily-2026-11-01-1', { boardDate: '2026-11-01', status: 'claimed' }),
+            missionDoc('daily-2026-12-03-1', { boardDate: '2026-12-03', status: 'claimed' }),
+            missionDoc('daily-2026-12-05-1', { boardDate: '2026-12-05', status: 'claimed' }),
+            missionDoc('daily-2026-12-11-1', { boardDate: '2026-12-11', status: 'claimed' }),
+            missionDoc('daily-2026-11-01-2', { boardDate: '2026-11-01', status: 'completed' }),
+            missionDoc('story-whismur-lost-sibling', { boardDate: '', status: 'claimed' }),
+        ]);
+
+        const ids = (await save.getMissions()).map(m => m.id).sort();
+
+        expect(ids).toEqual([
+            'daily-2026-11-01-2',
+            'daily-2026-12-05-1',
+            'daily-2026-12-11-1',
+            'story-whismur-lost-sibling',
+        ]);
+        expect((db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).length).toBe(4);
     });
 });

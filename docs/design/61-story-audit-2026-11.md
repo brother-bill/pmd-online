@@ -658,8 +658,8 @@ break if those three never arrived.
 - The Partner is one voice in the beach, bell, Mewtwo and Lugia scenes,
   and a slightly different, more earnest one in the tutorial tips and the
   wrongness reply ("Your lost memories aren't all of you"). The earnest
-  lines are the ones added by follow-up tickets to "connect the memory
-  promises" (2026-10-14); they read as a note from the writers' room rather
+  lines are the ones added on 2026-10-14 to "connect the memory
+  promises"; they read as a note from the writers' room rather
   than the character. The promise is now restated five times (beach leave
   line, bell close, Mewtwo after, wrongness reply, Lugia aftermath 6), which
   is at least three more than a brash motormouth would.
@@ -988,3 +988,9 @@ quest's prerequisite inside their own chain. Chains: whismur (2), beasts
 (3), lake guardians (3), regi cipher (3), loyal three (2), genie (2); the
 other eleven quests are single. No cutscene, chatter entry, Keeper scene or
 townsfolk line reads any of them.
+
+## Open items
+
+- none (a dated writeup, answered 2026-11-03: its §5 backlog was folded into
+  doc 68's four-act spine and the Act 3 and Act 4 playouts, docs 70 and 71,
+  and what is still undone is under their Open items).

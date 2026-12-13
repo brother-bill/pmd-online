@@ -1,5 +1,7 @@
 # 81. Admin gifts of Poké money and plain items
 
+<!-- doc-followups-baseline: 1 -->
+
 **Design, docs only** (automated job 7708, 2026-12-02). The owner asked for
 "a way to give gold to players too if needed (poke money)", and there is none
 in the admin console today. This document plans the money gift, and plain

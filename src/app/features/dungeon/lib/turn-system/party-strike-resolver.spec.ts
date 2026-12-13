@@ -104,8 +104,9 @@ describe('resolvePartyStrike: one strikes[] entry per swing', () => {
 /**
  * The second swing in one turn (#5821), as Explorers of Sky has it. Extra and
  * Quick Striker repeat the regular attack only. Chlorophyll / Swift Swim
- * repeat a move as a second, paid cast: the owner paid it after the sheet
- * left, so the host repeats only while the sheet still shows PP for it.
+ * repeat a move as part of the same use (Discord 2026-12-09, owner
+ * 2026-12-10): the owner pays one PP for both, so the host repeats whatever
+ * PP the sheet shows.
  */
 describe('resolvePartyStrike: the second swing (#5821)', () => {
     // A Lv 60 Snorlax beside the mirror, so every swing finds a body standing.
@@ -140,21 +141,16 @@ describe('resolvePartyStrike: the second swing (#5821)', () => {
         expect(keys(outcome)).not.toContain('dungeon.log.iq.extra-strike');
     });
 
-    it('Swift Swim in the rain repeats a move the owner could pay for twice', () => {
+    it('Swift Swim in the rain repeats a move', () => {
         const outcome = strike(DOUBLE_KICK, { ...withPp(20), ability: 'Swift Swim' }, 'rain');
         expect(outcome.strikes).toHaveLength(4);
         expect(keys(outcome)).toContain('dungeon.log.ability.strike-again');
     });
 
-    it('Swift Swim does not repeat a move its first cast emptied', () => {
+    it('Swift Swim repeats a move whose cast spent its last PP: one use, one PP', () => {
         const outcome = strike(DOUBLE_KICK, { ...withPp(0), ability: 'Swift Swim' }, 'rain');
-        expect(outcome.strikes).toHaveLength(2);
-        expect(keys(outcome)).not.toContain('dungeon.log.ability.strike-again');
-    });
-
-    it('Swift Swim gives no free repeat to a sheet that carries no PP', () => {
-        const outcome = strike(DOUBLE_KICK, { ...unlinked, ability: 'Swift Swim' }, 'rain');
-        expect(outcome.strikes).toHaveLength(2);
+        expect(outcome.strikes).toHaveLength(4);
+        expect(keys(outcome)).toContain('dungeon.log.ability.strike-again');
     });
 
     it('Swift Swim still repeats the regular attack, which costs no PP', () => {

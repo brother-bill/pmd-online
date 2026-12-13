@@ -17,8 +17,9 @@ aborts with a ticket refund and a voided pool. The shared
 the sequenced floor outbox, ordered watermark, dedupe, retry bound and
 host-migration state described in §2.2–§2.9. The §2.12 sync chip and
 give-up line (Q1, Q2) landed on 2026-10-07 — see the note at the head of
-§2.12. Move-path collapsing and the Q3 refund remain follow-up scope. Measurements and
-remaining uncertainty are recorded in
+§2.12. Move-path collapsing (§4 step 8) and the Q3 refund beyond the
+Reviver Seed (step 11) are not built; both are under Open items.
+Measurements and remaining uncertainty are recorded in
 `records/audit/2026-09-25-coop-intent-delivery.md`.
 
 Owner brief: *"We need the best multiplayer experience that is in sync."*
@@ -847,7 +848,7 @@ verification checklist (`CLAUDE.md`).
 | 2 | **The pure helpers.** `intent-seen.ts` + `intent-outbox.ts`, unwired. | New `intent-seen.spec.ts` / `intent-outbox.spec.ts`: contiguous advance, the bounded `ahead` set draining over a filled gap, overflow, prune, `reanchor` max-rule; outbox allocate/retire/due/supersede/give-up with an injected clock. Pure, no transport — the `floor-sim.spec.ts` idiom. | ~3 |
 | 3 | **The ack.** `intentsSeen` event kind, `FloorSimState.intentSeen`, reducer case, `INTENT_ACK_FLUSH_MS` coalescing flush (never built, see §2.4), watermark recorded on receipt (before every guard). Peers record it and do nothing with it yet. | `floor-sim.spec.ts` additions in the existing style: feed intents through `FloorHost`, replay the log through two independent reducers, assert identical `floorStateHash` **and** identical `intentSeen`. `protocol-surface.spec.ts` for the new kind. `floor-sync.service.spec.ts`: a refused intent (downed sender, betting spectator) still advances the watermark. | ~4 |
 | 4 | **Dedupe.** Drop `seq <= seen` before validation; re-ack. | `floor-sim.spec.ts`: the same `damageEnemy` twice applies once; the same `attack` twice spends once and the round does not double-advance; a `claimItem` replay still yields the standing verdict for a legacy (unsequenced) sender. | ~3 |
-| 5 | **The one resend timer.** Wire the outbox into `submitIntent`; retire on `intentSeen[selfId]`; resend off a dedicated interval; retries call the transport only (Q4). **Delete** `reassertPendingClaims`, `reassertPendingDefeats`, `reassertSelfFaint`, `pendingDefeatReports`, `faintReport`; park deferred `faint` host-side. | `floor-sync.service.spec.ts` with a fake transport that drops sends on demand: a dropped `reviveTeammate` is resent and lands; an acked one is never resent; a refused one stops; **a retry fires no scene hook** (assert the VFX/log callbacks are untouched — the Q4 guard). `floor-rejoin.spec.ts` for the faint parking (presence catches up a tick late → `peerFainted` still ordered). Existing claim/defeat specs are rewritten against the generic path, not deleted. | ~5 |
+| 5 | **The one resend timer.** Wire the outbox into `submitIntent`; retire on `intentSeen[selfId]`; resend off a dedicated interval; retries call the transport only (Q4). **Delete** `reassertPendingClaims`, `reassertPendingDefeats`, `reassertSelfFaint`, `pendingDefeatReports`, `faintReport`; park `faint` host-side while its refusal waits (§2.5). | `floor-sync.service.spec.ts` with a fake transport that drops sends on demand: a dropped `reviveTeammate` is resent and lands; an acked one is never resent; a refused one stops; **a retry fires no scene hook** (assert the VFX/log callbacks are untouched — the Q4 guard). `floor-rejoin.spec.ts` for the faint parking (presence catches up a tick late → `peerFainted` still ordered). Existing claim/defeat specs are rewritten against the generic path, not deleted. | ~5 |
 | 6 | **Lifecycle edges.** Outbox cleared on `stopFloor`; counter re-anchored via `max()` on `startFloor`/`adoptSnapshot` *before* the outbox drains; `intentSeen` pruned on `peerLeftFloor`; `sendFloorIntent` reports whether a transport existed, and a failed send does not burn a try. | `floor-rejoin.spec.ts`: leave and re-enter the same floor, assert the first post-rejoin intent is not deduped. `floor-sync.service.spec.ts`: intents submitted before the room exists are sent once it does, with the try counter still at zero; nothing crosses a floor transition. | ~2 |
 | 7 | **Durable natural keys.** `dropItem` instance id from `d<from>:<seq>`; `shopHostile` latch for `kecleonTheft`. | `floor-item-ledger.spec.ts`: a duplicate drop does not create a second instance and the id is stable across a host change. `floor-sim.spec.ts`: a duplicate `kecleonTheft` emits one `shopTurnedHostile`. | ~2 |
 | 8 | **Supersede `move` with `via` (§2.5.1).** `via?: GridPos[]` on the intent and on `peerMoved`; the outbox collapses only non-spending steps, bounded at 8, and queues past that; `onPeerStepped` replays `via` in order before the landing tile. | `floor-sim.spec.ts`: three collapsed free-roam steps produce one `peerMoved` carrying two `via` tiles, one spend, and a hash identical to three separate steps. `floor-sync.service.spec.ts`: `onPeerStepped` fires once per `via` tile, in order, then the landing tile — the Monster-House guard; a spending step is never collapsed. | ~4 |
@@ -877,8 +878,8 @@ landed in this same PR, at the owner's direction.
 
 ## §5 Doc 10 edits (applied in this PR)
 
-The owner asked for consistent docs rather than a follow-up, so these are
-made, not merely listed:
+The owner asked for the docs to be made consistent in this PR, not later,
+so these are made, not merely listed:
 
 1. **§2 "Authority: floor-host arbitration"** — the intents bullet now says
    intents are per-sender sequenced and acknowledged by watermark, so the
@@ -1010,3 +1011,29 @@ design creates, free, for someone else to use.
    that the floor never agreed to. Read the other way, the §3 table is a
    list of exactly which intents can move value without the host being able
    to verify it — and that list is the audit's starting scope.
+
+---
+
+## Open items
+
+Checked against the code on 2026-12-12. Steps 1 to 7, 10 and 12 of §4
+are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`);
+this is what the design still leaves undone.
+
+- #6481 **Supersede `move` with `via`** (§2.5.1, §4 step 8, Q7). Not
+  built: every floor `move` is its own outbox entry, so a peer that lags
+  walks late, step by step (the queueing fallback §2.5.1 names). The outbox
+  has `supersede`, but only the café and the dojo lobby call it; the floor's
+  `move` intent and `peerMoved` carry no `via`.
+- #6482 **The Q3 refund for the other consumables** (§2.12, §3.1, §4
+  step 11). Only the Reviver Seed comes back (doc 55 §4.6). A thrown or
+  dropped item whose intent the host refused, or that never reached it, is
+  not refunded: there is no `consumableRef` and no `dungeon.log.mp.refunded`
+  line. §2.12 says Q3's premise changed (a give-up no longer drops a
+  payload), so the rule for these kinds is re-decided before it is built.
+- #6483 **The lossy-channel scenario** (§4 step 9, doc 10's Definition
+  of done M8). Neither half exists: no test API hook drops a share of the
+  floor intents, and `scripts/mp-two-clients.mjs` has no `--intent-loss`
+  scenario. Today the resend path is proved by unit specs over a fake
+  transport only. The doc's `?debug` gate is out of date: a new hook goes
+  behind `environment.debugHooks`, like the rest of `__pmdTestApi`.

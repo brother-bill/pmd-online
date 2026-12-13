@@ -347,15 +347,10 @@
     "set_out": {
         "title": "Set Out Exploring",
         "dialog_label": "Set Out Exploring: choose a place",
-        "requests_aria": "Requests taken: {{taken}} of {{max}}",
-        "requests_short": "{{taken}}/{{max}}",
         "view": {
             "label": "How to show the places",
             "list": "List",
             "map": "Map"
-        },
-        "scope": {
-            "clear_aria": "Showing {{region}} only. Press to show every region."
         },
         "events": {
             "all": "All",
@@ -378,31 +373,29 @@
                 "detail_done": "The story so far"
             },
             "free": {
-                "name": "Free Exploration",
-                "detail": "All open places"
+                "name": "Free Exploration"
             },
             "events": {
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
-            },
-            "regions": {
-                "name": "Regions",
-                "detail": "{{count}} to visit"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "regions": "No region has a map to visit yet.",
             "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
         },
         "row": {
             "cleared": "Cleared",
             "taken": "{{count}} taken",
+            "requests_one": "1 request: {{parts}}",
+            "requests_many": "{{count}} requests: {{parts}}",
             "locked": "Locked",
             "beacon": "Story waits",
+            "story_next": "Next for the story. {{reason}}",
+            "story_next_short": "Next",
             "story": "{{count}} side quest(s)",
             "board": "{{count}} on the board",
             "required": "Required",
@@ -425,7 +418,6 @@
                 "locked": "Locked"
             },
             "subtitle": "{{region}} · {{band}}",
-            "tiles_label": "At a glance",
             "tile": {
                 "cap": "Team level cap",
                 "cap_maybe": "Possible level cap",
@@ -433,7 +425,6 @@
                 "cap_none_label": "Team level",
                 "cap_none": "No level cap"
             },
-            "flags_label": "What to expect",
             "flag": {
                 "recruit": "Recruiting possible",
                 "recruit_boss": "Recruiting: the boss only",
@@ -450,7 +441,19 @@
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
-            "more_pad": "More below: scroll with the right stick"
+            "more_pad": "More below: scroll with the right stick",
+            "back_to": "Back to {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Requests",
+                "requests_count_none": "none for this place",
+                "requests_count_one": "1 request",
+                "requests_count_many": "{{count}} requests",
+                "requests_taken": "{{taken}} of {{max}} taken overall"
+            }
         },
         "footer": {
             "setting_out": "Setting out",
@@ -476,7 +479,6 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "back": "Back",
             "pad_hint": "({{button}})"
         },
         "filter": {
@@ -495,7 +497,10 @@
             "soon_hint": "Still being written.",
             "progress": "Required places cleared: {{met}} of {{needed}}",
             "regions_line": "Through: {{regions}}",
-            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places"
+            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places",
+            "lines_label": "Stories",
+            "line_act": "Act {{n}} of {{total}}",
+            "line_done": "All {{total}} acts done"
         },
         "kicker": {
             "event": "Event",
@@ -581,15 +586,9 @@
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
-            "blurb_open": "Walk its roads, or set out for one of its places.",
-            "band_map": "Map open",
-            "band_no_map": "No map yet",
-            "visit_line": "Walk around {{region}} with everyone in it.",
-            "no_map_line": "This region has no map to walk yet. Its places are open from the list.",
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "browse": "Enter a dungeon",
-            "browse_aria": "Enter a dungeon in {{region}}: show its places"
+            "label": "Regions"
         },
         "story_run": {
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
@@ -1790,6 +1789,11 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "line": {
+            "main": {
+                "name": "Main Story"
+            }
+        },
         "crafting": {
             "haul": {
                 "learned": "📜 Learned: {{name}}"
@@ -2048,7 +2052,8 @@
             "why": {
                 "broke": "You cannot afford that.",
                 "unhurt": "Nobody here is hurt.",
-                "full": "You are full."
+                "full": "You are full.",
+                "soldOut": "Sold out."
             }
         },
         "box": {
@@ -2204,6 +2209,26 @@
             "parked": {
                 "resume": {
                     "1": "You already have an expedition waiting in {{dungeon}}. Returning to it."
+                },
+                "unfinished": {
+                    "title": "Unfinished expedition",
+                    "body": "Your team is still on B{{floor}}F of {{dungeon}}, with the bag it carried in (items: {{count}}). Go back to it first?",
+                    "note": "If you set out for {{target}} instead, that expedition stays on the expedition board with its bag.",
+                    "resume": "Resume {{dungeon}}",
+                    "proceed": "Set out for {{target}}"
+                },
+                "retired": {
+                    "unknown": "Your expedition in {{dungeon}} cannot continue in this version of the game.",
+                    "spent": "Your expedition in {{dungeon}} is over: its story has already played.",
+                    "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
+                    "money": "The {{money}} Poké it found is in your wallet."
+                }
+            },
+            "rescue": {
+                "reward-gone": {
+                    "line": "Another rescuer already finished this rescue; you will earn rescue points only. Continue or leave?",
+                    "continue": "Continue",
+                    "leave": "Leave"
                 }
             }
         },
@@ -4781,8 +4806,6 @@
                 "take": "Take the {{item}}",
                 "take_hint": "Back into the bag",
                 "take_refused": "Stuck fast: a Cleanse Orb or leaving the dungeon frees it",
-                "feed": "Feed a Gummi",
-                "feed_hint": "Raises IQ",
                 "free": "Set free",
                 "free_hint": "Leaves your team for good",
                 "free_refused_leader": "Make another Pokémon leader first",
@@ -4796,7 +4819,9 @@
                 "town_look_end_hint": "Look like your leader in town again",
                 "forme": "Switch to {{forme}}",
                 "forme_hint": "Enters dungeons in that forme. {{move}} still switches it in battle",
-                "forme_refused": "Learns {{move}} first"
+                "forme_refused": "Learns {{move}} first",
+                "iq": "IQ skills",
+                "iq_hint": "Switch its IQ skills on or off"
             },
             "origin": {
                 "quiz": "Quiz starter",
@@ -4944,7 +4969,6 @@
                 "item-gone": "That item is no longer in the bag.",
                 "swap-no-room": "No bag slot for the {{item}} it is already holding. Make room first.",
                 "holding": "{{name}} is now holding the {{item}}.",
-                "no-gummis": "No Gummis in the bag to feed.",
                 "fed": "{{name}} ate the {{item}}! IQ rose by {{amount}}.",
                 "feed-failed": "Couldn't feed the {{item}}.",
                 "take-no-room": "Your bag has no free slot for the {{item}}. Make room first.",
@@ -4955,7 +4979,9 @@
                 "favorite_off": "{{name}} is no longer a favorite.",
                 "town_look_on": "In town you now look like {{name}}. Only the look changes: your leader still goes into dungeons.",
                 "town_look_off": "In town you look like your leader again.",
-                "forme": "{{name}} is in {{forme}} now and enters dungeons that way."
+                "forme": "{{name}} is in {{forme}} now and enters dungeons that way.",
+                "iq_on": "{{name}}'s {{skill}} is on again.",
+                "iq_off": "{{name}}'s {{skill}} is off. It does nothing in dungeons until you switch it back on."
             },
             "release": {
                 "title_one": "Set {{species}} free?",
@@ -4971,14 +4997,6 @@
                 "yes": "Set free",
                 "no": "Keep"
             },
-            "feed": {
-                "title": "Feed {{species}} a Gummi",
-                "iq": "IQ now: {{iq}}",
-                "pick_label": "Which Gummi",
-                "option": "{{item}} ×{{qty}}, +{{gain}} IQ each",
-                "preview": "Feeding {{count}}: IQ {{iq}} to {{after}}.",
-                "go": "Feed {{count}}"
-            },
             "empty_favorites": "No favorites in storage yet. Press a Pokémon and choose “Favorite” to star it.",
             "town_look": {
                 "note": "Town look: {{name}} (town only; dungeons use your leader)"
@@ -4990,6 +5008,14 @@
             "forme": {
                 "aria": "Aria Forme",
                 "pirouette": "Pirouette Forme"
+            },
+            "iq": {
+                "title": "{{species}}'s IQ skills",
+                "hint": "A skill you switch off stays learned but does nothing in dungeons until you switch it back on.",
+                "list_label": "IQ skills, each a switch",
+                "on": "On",
+                "off": "Off",
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ."
             }
         },
         "yard": {
@@ -7136,13 +7162,9 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat lives in this session only: nothing is saved. Tap a line to mute its sender. In Zosma you can also report a line: the server notes who said it, never the words.",
+            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "report": "Report",
             "reported": "Reported",
-            "reportLabel": "Report {{name}}'s line: {{text}}",
             "reportedLabel": "You reported {{name}}'s line",
             "reportedAnnounce": "Reported {{name}}'s line.",
             "reportFailed": "Could not report {{name}}'s line just now. Try again in a moment.",
@@ -7210,6 +7232,26 @@
                 "resized": "Chat resized.",
                 "restored": "The chat is back where it was.",
                 "reset": "Reset position and size"
+            },
+            "actions": {
+                "title": "Actions for {{name}}",
+                "open": "show actions",
+                "back": "Back to chat",
+                "viewProfile": "View profile",
+                "viewProfileLabel": "View {{name}}'s profile",
+                "addFriend": "Add friend",
+                "mute": "Mute",
+                "muteLabel": "Mute {{name}}",
+                "unmute": "Unmute",
+                "unmuteLabel": "Unmute {{name}}",
+                "report": "Report line",
+                "reportLabel": "Report {{name}}'s line",
+                "muted": "Muted {{name}}.",
+                "unmuted": "Unmuted {{name}}.",
+                "profileGone": "{{name}} is not standing here any more.",
+                "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
+                "friendSent": "Friend request sent to {{name}}.",
+                "friendAccepted": "You and {{name}} are friends now."
             }
         },
         "party": {
@@ -7842,9 +7884,9 @@
                     },
                     "quickItems": {
                         "label": "Quick items",
-                        "keyboard": "Shift+1–8",
-                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad",
-                        "touch": "Hold R → tap an item, or tap a slot"
+                        "keyboard": "Shift+1–8 · Page Up / Page Down on the bar for the rest of the bag",
+                        "gamepad": "Hold RT → Ⓨ Ⓑ Ⓐ Ⓧ / d-pad · LT / RT on the bar for the rest of the bag",
+                        "touch": "Hold R → tap an item, or tap a slot · swipe the bar for the rest of the bag"
                     }
                 },
                 "change": "Change controls…",
@@ -7866,7 +7908,7 @@
                 },
                 "warnFriendlyFire": {
                     "label": "Warn before moves that hit my team",
-                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Off: it never asks."
+                    "hint": "On: a move that would catch a teammate, like Earthquake, asks first, once per dungeon run. Tick \"Don't ask again for 24 hours\" on the question to skip it for a day. Off: it never asks."
                 }
             },
             "version": {
@@ -7899,6 +7941,10 @@
                 "master": "Master",
                 "music": "Music",
                 "sfx": "Sound Effects",
+                "backgroundLabel": "Mute when the tab is in the background",
+                "backgroundHint": "Silences the game while you are in another tab or its window is minimized. Applies straight away and is remembered.",
+                "backgroundOn": "On",
+                "backgroundOff": "Off",
                 "rhythmTiming": "Rhythm timing",
                 "rhythmTimingHint": "For the Stadium. If the arrows reach the line before you hear the beat (Bluetooth headphones, a TV), raise this.",
                 "rhythmTimingValue": "{{ms}} ms",
@@ -7916,11 +7962,10 @@
             }
         },
         "issueReport": {
-            "open": "Experiencing issues? Send a report",
-            "title": "Send a report",
-            "messageLabel": "What happened? (optional)",
+            "open": "Report a bug",
+            "title": "Report a bug",
+            "messageLabel": "Tell us about it (optional)",
             "count": "{{count}} / {{max}} characters",
-            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems), your recent party connection attempts (connection states and candidate types, never the party code) and the recent multiplayer log. No names, no chat and no account details.",
             "send": "Send report",
             "retry": "Try again",
             "sending": "Sending…",
@@ -7932,10 +7977,50 @@
             "select": "Select all",
             "status": {
                 "sending": "Sending your report…",
-                "sent": "Report sent. Thank you!",
-                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
-                "unavailable": "This version of the game cannot send reports. You can copy it instead."
-            }
+                "sent": "Report #{{ticketId}} sent. Thank you!",
+                "sentNoTicket": "Report sent. Thank you!",
+                "reportLimit": "You've sent as many reports as we can take for now. Please try again later.",
+                "rateLimited": "Too many reports are arriving right now. Wait a moment and try again.",
+                "offline": "The report couldn't reach the server. Check your connection and try again.",
+                "accountChanged": "Your account changed while the report was on its way. Check what gets sent above, then send it again.",
+                "fallbackSent": "Report sent to the developers' error log. Thank you!",
+                "fallbackCopy": "The report couldn't be sent. Copy it and share it with us instead.",
+                "failed": "Something went wrong preparing the report. Try again."
+            },
+            "kindLabel": "What is it?",
+            "kind": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "question": "Question"
+            },
+            "previewHeading": "What gets sent",
+            "preview": {
+                "account": "Account",
+                "build": "Game version",
+                "screen": "Where you are",
+                "run": "Dungeon run",
+                "sync": "Cloud save",
+                "errors": "Recent errors",
+                "device": "Device and browser",
+                "accountId": "#{{id}}",
+                "guest": "Guest",
+                "noRun": "Not in a dungeon",
+                "runValue": "{{dungeon}}, floor {{floor}}, {{items}} items carried, {{party}} (run {{run}})",
+                "party": "in a party",
+                "solo": "solo",
+                "syncValue": "Last upload: {{last}}. Changes not uploaded yet: {{pending}}.",
+                "never": "never",
+                "yes": "yes",
+                "no": "no",
+                "noErrors": "None",
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "desktop",
+                "phone": "phone",
+                "tablet": "tablet"
+            },
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
         },
         "cast": {
             "shop": {
@@ -8417,6 +8502,15 @@
             },
             "kangaskhan": {
                 "title": "Kangaskhan Storage"
+            },
+            "search": {
+                "label": "Search",
+                "placeholder": "Item name",
+                "clear": "Clear search",
+                "empty": "Nothing here matches “{{query}}”.",
+                "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
+                "count": "Matches: {{count}}",
+                "done": "Done"
             }
         },
         "bag": {
@@ -8449,6 +8543,16 @@
             },
             "restore": {
                 "title": "Restore which move?"
+            },
+            "restore-pp": {
+                "title": "Restore {{move}}’s PP",
+                "one": "x{{count}}, +{{amount}} PP",
+                "all": "x{{count}}, every move",
+                "stuck": "x{{count}}, stuck",
+                "one_aria": "{{count}} in the bag, restores {{amount}} PP",
+                "all_aria": "{{count}} in the bag, restores the PP of every move",
+                "stuck_aria": "{{count}} in the bag, stuck to the bag",
+                "none": "No item in your bag restores PP."
             },
             "sort": {
                 "label": "Sort",
@@ -8798,6 +8902,14 @@
                     "body": "{{species}} was moved by your strength and is asking to join. Welcome them into the guild?",
                     "added": "{{species}} was added to the roster!"
                 }
+            },
+            "request-leave": {
+                "title": "Leave the dungeon?",
+                "body-done": "The request is complete, and its reward is safe whether you leave now or keep exploring.",
+                "body-found": "You found the item! Leave now and the request is complete. Keep exploring and it only counts if your team gets out of the dungeon with it.",
+                "party-note": "Each teammate chooses for themselves: whoever leaves goes home with their run complete, and whoever stays keeps exploring.",
+                "leave": "Leave the dungeon",
+                "stay": "Keep exploring"
             }
         },
         "district": {
@@ -9381,14 +9493,17 @@
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
+                "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
+                "confirm-tm": "Teach {{move}} to {{name}} for {{cost}}? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
-                "egg-locked": "Egg moves: Silver rank teams only"
+                "egg-locked": "Egg moves: Silver rank teams only",
+                "tm-row": "TM moves: paid in crafted materials"
             },
             "rank": {
                 "needed": "Silver"
@@ -9396,38 +9511,74 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
-                "none": "Nothing here for this one."
+                "none": "Nothing here for this one.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
+                "other": "Choose another move",
+                "tm-teach": "Teach it: {{cost}}"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!",
+                "tm-learn": "{{name}} learned {{move}}!",
+                "tm-swap": "{{name}} forgot {{forgot}} and learned {{move}}!"
             },
             "refused": {
                 "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked. Nothing was charged."
+                "stale": "Its moves changed while we talked. Nothing was charged.",
+                "materials": "You do not have those materials. Nothing was taken."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "You have: {{list}}"
             }
         },
         "moves": {
             "link": {
                 "open": "Link moves ▸",
                 "title": "Link Moves",
-                "hint": "Linked moves all fire on one turn, each paying its own PP, and every one of them is a little less accurate.",
+                "hint": "Pick a move, then the move to link it with. If they are apart, the second one moves to sit under the first. Linked moves fire on one turn, top to bottom, each paying its own PP, and every one is a little less accurate.",
                 "linked": "Linked",
-                "unlinked": "Not linked",
                 "too-long": "A chain can hold at most {{max}} moves.",
                 "cost": "Each new link spends one {{item}}. You have {{count}}. Breaking a link is free.",
                 "needs-box": "Needs a {{item}}",
                 "no-box": "There is no {{item}} in the bag to link with.",
                 "aria": {
-                    "chain": "Chain {{first}} into {{second}}",
-                    "needs-box": "Chain {{first}} into {{second}}, needs a {{item}}",
                     "break": "Break the chain between {{first}} and {{second}}",
                     "in-chain": "part of a linked chain",
-                    "sealed": "sealed"
+                    "sealed": "sealed",
+                    "pick": "Link {{move}} with another move",
+                    "pick-needs-box": "Link {{move}} with another move, needs a {{item}}",
+                    "full": "{{move}}, its chain is full at {{max}} moves"
+                },
+                "pick": "Link…",
+                "full": "Chain full",
+                "same-chain": "{{first}} and {{second}} are already in one chain.",
+                "done": "Linked {{first}} into {{second}}.",
+                "done-moved": "Moved {{second}} to slot {{slot}}, under {{first}}, and linked them.",
+                "info-break": "Choose to break the link between {{first}} and {{second}}. Breaking a link is free.",
+                "partner": {
+                    "title": "Link {{move}} with…",
+                    "picked": "Picked",
+                    "in-chain": "Same chain",
+                    "next": "Link",
+                    "to-slot": "To slot {{slot}}",
+                    "too-long": "Too long",
+                    "info-next": "{{first}} and {{second}} link: {{first}} fires, then {{second}}.",
+                    "info-move": "{{second}} moves to slot {{slot}}, right under {{first}}, and the two link. The moves between them shift one place.",
+                    "info-chain": "{{second}} is linked under {{head}}, so the whole chain from {{head}} moves to sit under {{first}} and links on.",
+                    "info-picked": "This is the move being linked. Choose it again to go back.",
+                    "aria": {
+                        "picked": "{{move}}, the move being linked. Choose it again to go back",
+                        "in-chain": "{{move}}, already in this chain",
+                        "too-long": "{{move}}, the chain would pass {{max}} moves",
+                        "next": "Link {{first}} with {{second}}",
+                        "move": "Link {{first}} with {{second}}, {{second}} moves to slot {{slot}}",
+                        "needs-box": "Link {{first}} with {{second}}, needs a {{item}}"
+                    }
                 }
             },
             "reorder": {
@@ -9494,6 +9645,7 @@
                 "floor": "The whole floor",
                 "self": "The user"
             },
+            "rangeLine": "Range: {{range}}",
             "target": {
                 "enemy": "Foes",
                 "ally": "One teammate",
@@ -9647,7 +9799,8 @@
                 "matBlock": "Damaging moves from other Pokémon are turned away."
             },
             "iq-skills": {
-                "none": "No IQ skills yet. Feed it Gummis at Chansey's desk to raise its IQ."
+                "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
+                "off": "(off)"
             }
         },
         "wiki": {
@@ -10889,11 +11042,12 @@
                 },
                 "items": "Items Spinda can blend",
                 "hint": {
-                    "items": "Spinda blends vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
+                    "items": "Spinda blends Gummis, vitamins and Life, Joy and Golden Seeds into juice. Pick one from your bag or storage.",
                     "stat": "It raises {{stat}} for good, just as it would in a dungeon.",
-                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it."
+                    "level": "It raises the level, just as it would in a dungeon. A Pokémon at Lv. {{max}} can't have it.",
+                    "iq": "It raises IQ for good, just as it would in a dungeon. Each Pokémon’s tile says how much one gives it."
                 },
-                "empty": "Nothing to blend. Vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
+                "empty": "Nothing to blend. Gummis, vitamins and Life, Joy and Golden Seeds turn up in dungeons and shops.",
                 "pile": "{{item}} ×{{count}}",
                 "pileDetail": "{{source}} · {{effect}}",
                 "source": {
@@ -10903,7 +11057,9 @@
                 },
                 "effect": {
                     "stat": "raises {{stat}} by {{amount}}",
-                    "level": "raises the level by {{delta}}"
+                    "level": "raises the level by {{delta}}",
+                    "iq": "raises IQ (most for a Pokémon of its type)",
+                    "iqFlat": "raises IQ by {{amount}}"
                 },
                 "left": "{{count}} left {{source}}",
                 "noRoster": "No Pokémon on your team yet.",
@@ -10914,7 +11070,8 @@
                     "stat": "{{stat}} +{{boost}} so far",
                     "level": "Lv. {{level}} → {{after}}",
                     "levelMax": "already at Lv. {{max}}",
-                    "unusable": "can't drink this"
+                    "unusable": "can't drink this",
+                    "iq": "IQ {{iq}} → {{after}} (+{{gain}} each)"
                 },
                 "other": "Other items",
                 "done": {
@@ -10924,7 +11081,8 @@
                     "level": "Its level rose from {{before}} to {{after}}!",
                     "learned": "{{name}} learned {{move}}!",
                     "replaced": "{{name}} forgot {{forgot}} and learned {{move}}!",
-                    "kept": "{{name}} didn't learn {{move}}."
+                    "kept": "{{name}} didn't learn {{move}}.",
+                    "iq": "IQ +{{gain}} (now {{iq}})!"
                 },
                 "lastOne": "That was the last {{item}} {{source}}.",
                 "refused": {
@@ -10932,7 +11090,35 @@
                     "noMember": "That Pokémon isn't on your team anymore.",
                     "missing": "There's no {{item}} left there. Nothing was used.",
                     "levelMax": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing. Nothing was used.",
-                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again."
+                    "stale": "{{name}}'s level or moves changed meanwhile. The {{item}} wasn't used. Try again.",
+                    "noIq": "The {{item}} does nothing for {{name}}. Nothing was used."
+                },
+                "chip": {
+                    "stat": "▲ {{stat}} +{{amount}}",
+                    "level": "▲ Lv. +{{delta}}",
+                    "boost": "{{stat}} +{{boost}}",
+                    "iqItem": "▲ IQ",
+                    "iqFlat": "▲ IQ +{{amount}}",
+                    "iq": "IQ {{iq}} ▲{{gain}}"
+                },
+                "pane": {
+                    "itemLabel": "What the {{item}} juice does",
+                    "count": "×{{count}} · {{effect}} each",
+                    "where": {
+                        "bag": "In your bag",
+                        "storage": "In storage",
+                        "storageLocked": "Locked in storage"
+                    },
+                    "memberLabel": "{{name}} and the {{item}} juice",
+                    "statSub": "Lv. {{level}} · {{fact}}",
+                    "refused": "{{name}} is already at Lv. {{max}}, so the {{item}} would do nothing.",
+                    "give": "Give {{name}} the juice",
+                    "giveMany": "Give {{name}} {{count}} juices",
+                    "role": {
+                        "leader": "Your team's leader",
+                        "party": "In your party"
+                    },
+                    "refusedIq": "The {{item}} does nothing for {{name}}."
                 }
             }
         },
@@ -10989,7 +11175,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will, meets the same Pokémon, and finds the same kinds of loot in the same places: a pile of Poké, a treasure, or an everyday item. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11003,7 +11189,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors will match theirs exactly.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors, your Pokémon and the kinds of loot lying on them will match theirs. What each item turns out to be, and the shiny Pokémon, are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
@@ -11123,7 +11309,7 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
-                "issueReport": "Send a report",
+                "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
                 "homeCameraZoomIn": "3D camera: zoom in",
@@ -11276,7 +11462,6 @@
             "team": "Team",
             "settings": "Settings",
             "rename": "Rename team",
-            "team_log": "Team Log",
             "level": "Lv {{level}}",
             "team_hint": "Choose a team member to see their Status. Change who's in your party at Chansey's.",
             "online": "Reports & Connection",
@@ -11333,7 +11518,10 @@
             "lobby": {
                 "heading": "Worlds",
                 "here": "You're here",
-                "switch": "Switch to {{world}}"
+                "switch": "Switch to {{world}}",
+                "recommended": "Recommended",
+                "full": "Full",
+                "closed": "Closed"
             },
             "roster": {
                 "title": "Who's here",
@@ -11693,12 +11881,14 @@
                 "cleared": "Dungeon cleared!",
                 "cleared-first": "Dungeon cleared! ✨",
                 "sos": "SOS sent!",
-                "defeated": "Your team was defeated…"
+                "defeated": "Your team was defeated…",
+                "request-done": "Request complete!"
             },
             "subheading": {
                 "cleared": "{{dungeon}}: expedition results",
                 "sos": "{{dungeon}}: waiting for another team's rescue",
-                "defeated": "{{dungeon}}: the team was carried back to town"
+                "defeated": "{{dungeon}}: the team was carried back to town",
+                "request-done": "{{dungeon}}: your team left with the job done"
             },
             "money-earned": "💰 Earned {{amount}} Poké",
             "rp-earned": "⭐ Earned {{amount}} Rescue Points",
@@ -11739,7 +11929,8 @@
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
-                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
+                    "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
                 }
             },
             "handout": {
@@ -17135,7 +17326,11 @@
                 "review-expedition": "Review expedition in {{name}}",
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
-                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only"
+                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
+                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -17157,7 +17352,10 @@
             "rescue-job": {
                 "title": "🆘 {{team}} ({{species}})",
                 "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP",
-                "reward-claimed": "Reward claimed: rescue points only"
+                "reward-claimed": "Reward claimed: rescue points only",
+                "on-the-way-one": "1 rescuer already on the way",
+                "on-the-way-many": "{{count}} rescuers already on the way",
+                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -17180,7 +17378,10 @@
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
-                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-items-only": "Claimed {{items}}!",
+                "rescue-confirmed": "Rescue confirmed!",
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",
@@ -17471,7 +17672,14 @@
             },
             "cost-held": "(the {{item}} it holds)",
             "have-held": "(it holds one)",
-            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)"
+            "have-held-by": "({{name}} holds one: give it to this Pokémon or put it back in your bag)",
+            "need-region-line": "→ {{into}} evolves only at the Luminous Spring in {{region}}.",
+            "need-register-line": "→ {{into}}: the Guild Register cannot record this evolution for a registered Pokémon yet.",
+            "regional": {
+                "alola": "Sea spray drifts over this spring. Here, a Pokémon whose evolution has an Alolan form may take that form instead.",
+                "hisui": "Mountain mist hangs over this spring, as it did in an older age. Here, a Pokémon whose evolution has a Hisuian form may take that form instead.",
+                "galar": "Apple blossom floats on this spring. Here, a Pokémon whose evolution has a Galarian form may take that form instead."
+            }
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -17895,7 +18103,8 @@
                 "escort-offline-only": "Escort clients wait at the guild during online expeditions.",
                 "escort-arrived": "{{name}}: \"This is my stop. Thank you for guarding me!\"",
                 "escort-complete": "Escort complete! Claim your reward at the bulletin board.",
-                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\""
+                "escort-start": "{{name}}: \"Please escort me to B{{floor}}F!\"",
+                "leaving": "Your team heads home with the request done."
             },
             "combat": {
                 "multihit": "Hit {{count}} times!",
@@ -17908,6 +18117,7 @@
                 "attacked-nothing": "Lv{{level}} {{name}} attacked! But nothing happened.",
                 "blew-up": "{{name}} exploded!",
                 "rain-stops-explosion": "The rain kept {{name}} from exploding!",
+                "blast-destroyed-items": "The blast destroyed the items on the ground!",
                 "fainted": "{{name}} fainted!",
                 "missed": "{{name}}'s {{move}} missed {{target}}!",
                 "missed-attack": "{{name}}'s attack missed {{target}}!",
@@ -18170,7 +18380,8 @@
                 },
                 "perishSong": {
                     "applied": "{{name}} heard the Perish Song!",
-                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!"
+                    "countdown": "{{name}}'s Perish Song count fell to {{count}}!",
+                    "faint-song": "{{name}} sang Perish Song as it fainted!"
                 },
                 "torment": {
                     "applied": "{{name}} was tormented!",
@@ -18334,7 +18545,8 @@
                 "link-no-box": "You need {{item}} to link moves together.",
                 "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
                 "disabled": "{{name}}'s {{move}} is disabled!",
-                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!"
+                "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
+                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it."
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -18395,7 +18607,9 @@
                 "evolution-shop-here": "There is a Kecleon evolution shop on this floor!",
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
-                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it."
+                "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -18455,7 +18669,8 @@
                 "peer-level-up": "{{name}} grew to level {{level}}!",
                 "peer-down": "{{name}} went down on B{{floor}}F! A Reviver Seed will bring them back.",
                 "revive-refunded": "The {{item}} wasn't needed: {{name}} isn't waiting on one. It's back in your bag.",
-                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!"
+                "revive-refund-full": "The {{item}} wasn't needed, but your bag is too full to take it back!",
+                "left-run": "{{name}} left the dungeon with the request done."
             },
             "exp": {
                 "gained": "{{name}} got {{amount}} EXP!",
@@ -18477,6 +18692,7 @@
                 "no-such-ware": "Ursaring has nothing like that.",
                 "bag-full": "Ursaring: “No room in that bag of yours.”",
                 "bought": "You bought the {{item}}. ({{amount}} Poké)",
+                "sold-out": "Ursaring: “The {{item}} is sold. That was all I had.”",
                 "stuck": "It is stuck fast to your bag.",
                 "sold": "Swalot took the {{item}} for {{amount}} Poké.",
                 "no-swap": "Swalot turns his head away.",
@@ -18508,7 +18724,7 @@
                 }
             },
             "rescue": {
-                "unavailable": "The rescue could not be confirmed. Try again.",
+                "unavailable": "The guild could not be reached to confirm it. It will be confirmed and turned in for you when the guild answers.",
                 "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
                 "claim-expired": "This rescue claim expired. No rescue reward is available.",
                 "too-soon": "The guild confirms a rescue a minute after it is claimed. It will be confirmed and turned in for you.",
@@ -18606,7 +18822,8 @@
                 "sealed": "(sealed)",
                 "hits_allies": "Hits allies",
                 "pp_aria": "{{current}} of {{max}} PP",
-                "locked": "({{reason}})"
+                "locked": "({{reason}})",
+                "restore_aria": "no PP, choose to restore"
             },
             "menu": {
                 "actions": "Actions",
@@ -18630,7 +18847,17 @@
                 "quick_remove": "Remove from slot {{slot}}",
                 "quick_assigned": "{{item}} is in quick slot {{slot}}.",
                 "quick_removed": "{{item}} is out of quick slot {{slot}}.",
-                "quick_choose": "Choose for quick slot {{slot}}"
+                "quick_choose": "Choose for quick slot {{slot}}",
+                "quick_mark": "Slot {{slot}}",
+                "quick_mark_aria": "in quick slot {{slot}}",
+                "share_seed": "Share seed"
+            },
+            "rest": {
+                "title": "Save & leave?",
+                "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "left": "Left behind: {{items}}.",
+                "yes": "Save & leave",
+                "no": "Keep exploring"
             },
             "buffer": {
                 "kind": {
@@ -18677,6 +18904,7 @@
                 "empty": "Empty",
                 "empty_aria": "{{slot}}, empty move slot",
                 "no_pp": "No PP",
+                "restore_aria": "press to restore",
                 "sealed": "Sealed",
                 "linked": "Linked",
                 "allies": "Allies in range",
@@ -18688,13 +18916,13 @@
                 "range": {
                     "front-1": "Front",
                     "front-1-wide": "Front wide",
-                    "front-2": "Front 2",
+                    "front-2": "2 tiles ahead",
                     "front-area": "Fan",
-                    "front-10": "Line",
-                    "front-10-piercing": "Piercing line",
-                    "front-endlessly": "Beam",
-                    "around-1": "Around",
-                    "around-2": "Around 2",
+                    "front-10": "Line 10 tiles",
+                    "front-10-piercing": "Pierce 10 tiles",
+                    "front-endlessly": "Line to wall",
+                    "around-1": "Around user",
+                    "around-2": "Within 2 tiles",
                     "room": "Room",
                     "floor": "Floor",
                     "self": "Self"
@@ -18730,9 +18958,12 @@
                 "slot_key": "{{label}}, {{key}}",
                 "slot_choose": "{{label}}. Choose an item",
                 "none_left": "No {{item}} left.",
-                "row_show": "Show quick slots {{from}} to {{to}}",
-                "row_shown": "Quick slots {{from}} to {{to}}.",
-                "row_range": "{{from}}–{{to}}"
+                "prev": "Previous items",
+                "next": "Next items",
+                "page": "{{page}}/{{total}}",
+                "page_quick": "Quick slots {{from}} to {{to}}, page {{page}} of {{total}}",
+                "page_bag": "Rest of the bag, page {{page}} of {{total}}",
+                "page_hint": "{{label}} ({{key}} or {{pad}})"
             },
             "team": {
                 "aria": "Team",
@@ -18800,7 +19031,8 @@
                 "body_one": "{{move}} hits everything in range: a teammate would be caught in it. Use it anyway?",
                 "body_many": "{{move}} hits everything in range: {{count}} teammates would be caught in it. Use it anyway?",
                 "once": "Choose Use it and you won't be asked again this run. You can turn this warning off in Settings → Controls.",
-                "confirm": "Use it"
+                "confirm": "Use it",
+                "snooze": "Don't ask again for 24 hours"
             },
             "map": {
                 "label": "Floor map: walk to a spot",
@@ -18839,6 +19071,16 @@
                     "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
                     "touch": "Tap an item · tap outside to cancel"
                 }
+            },
+            "shareSeed": {
+                "title": "Share this seed",
+                "body": "Send this to a friend, or post it for other players. Anyone who types the expedition code in at the town's bulletin board walks these floors and meets these Pokémon, with the same kinds of loot in the same places. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
+                "label": "Seed to share",
+                "line": "{{dungeon}}, seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "copy": "Copy",
+                "copied": "Copied. Paste it wherever you're sharing it.",
+                "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
+                "close": "Close"
             }
         },
         "swap": {
@@ -20066,9 +20308,17 @@
             "device": "This device",
             "use_cloud": "Use the cloud save",
             "keep_device": "Keep this device's save",
+            "unsent_device": "This device has progress that never reached the cloud save. Using the cloud save replaces it here.",
             "kept_device": "If you use the cloud save, this device puts its own save aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
             "not_kept_device": "This device has no room to put its own save aside, so using the cloud save loses the save on this device.",
             "kept_cloud": "If you keep this device's save, the cloud save it replaces stays in the server's recent history for a while. Ask the Guild on Discord soon if you want it back.",
+            "suspended": {
+                "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
+                "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+                "pit": "the Pit of 104 Trials",
+                "raid": "the weekly raid",
+                "unknown": "a dungeon"
+            },
             "fresh": {
                 "body": "Your cloud save has made progress, and this device holds a new game. A new game can't replace a save with progress, so your cloud save carries on here.",
                 "kept_device": "This device's new game is put aside first: Settings → Save slots → Download set-aside save gets it back as a file.",
@@ -20101,5 +20351,11 @@
     },
     "menu_overlay": {
         "label": "Main menu"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Report a bug",
+            "hint": "Tell the developers about a bug, an idea or a question"
+        }
     }
 }

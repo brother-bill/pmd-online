@@ -52,6 +52,7 @@ import { markSupport } from './replicated-hits';
 import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation';
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
+import { wholeFloorTiles } from './whole-floor-tiles';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -1106,22 +1107,29 @@ export class ItemUseHandler {
             }
 
             case 'heal-belly': {
+                // A Huge or Golden Apple (`raisesAlways`) raises the run's max
+                // belly whatever the belly was, BEFORE the refill, so the
+                // eater ends full at the new max: Explorers of Sky's 999
+                // restore (#6317, `docs/audit/belly-costs.md` row 13).
+                const raisedFirst =
+                    effect.maxBellyRaise && effect.raisesAlways ? this.store.raiseMaxBelly(effect.maxBellyRaise) : 0;
                 const gained = this.store.restoreBelly(effect.amount);
                 context.addMessage('dungeon.log.item.heal-belly', {
                     name: who(target),
                     item: name,
                     amount: effect.amount,
                 });
-                // An apple eaten with the belly already full raises the run's
-                // max belly (Explorers of Sky, owner 2026-12-06). Full is read
-                // off the refill itself: a positive amount that gained nothing
-                // met a belly at its cap. Nothing past the ceiling, and the
-                // log says only a raise that happened.
-                if (effect.maxBellyRaise && effect.amount > 0 && gained === 0) {
-                    const raised = this.store.raiseMaxBelly(effect.maxBellyRaise);
-                    if (raised > 0) {
-                        context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
-                    }
+                // Any other apple eaten with the belly already full raises
+                // the run's max belly (Explorers of Sky, owner 2026-12-06).
+                // Full is read off the refill itself: a positive amount that
+                // gained nothing met a belly at its cap. Nothing past the
+                // ceiling, and the log says only a raise that happened.
+                const raised =
+                    effect.maxBellyRaise && !effect.raisesAlways && effect.amount > 0 && gained === 0
+                        ? this.store.raiseMaxBelly(effect.maxBellyRaise)
+                        : raisedFirst;
+                if (raised > 0) {
+                    context.addMessage('dungeon.log.item.max-belly-raised', { amount: raised });
                 }
                 // Survivalist IQ: 50% chance to shrug off Grimy Food's risk.
                 // The resist roll is drawn only when the risk would have fired
@@ -1558,19 +1566,9 @@ export class ItemUseHandler {
         switch (effect) {
             case 'reveal-map': {
                 const terrain = this.store.terrainData();
-                if (terrain) {
-                    const tiles: { x: number; y: number }[] = [];
-                    for (let x = 0; x < terrain.length; x++) {
-                        for (let y = 0; y < terrain[x].length; y++) {
-                            // WALLS INCLUDED. The minimap draws explored
-                            // WALLS and nothing else (it is a glass overlay),
-                            // so the old `!== 0` filter revealed the whole
-                            // floor onto a map that then drew none of it.
-                            tiles.push({ x, y });
-                        }
-                    }
-                    this.store.markExplored(tiles);
-                }
+                // WALLS INCLUDED (`wholeFloorTiles`): the minimap draws
+                // explored walls and nothing else.
+                if (terrain) this.store.markExplored(wholeFloorTiles(terrain));
                 // …and on a darkness floor (doc 30 §1.3) the orb is a LAMP as
                 // well as a map: the field itself stays lit for the rest of
                 // the floor. Said separately, because "revealed" is about the

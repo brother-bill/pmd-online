@@ -195,7 +195,7 @@ tree with `dirty: false`. Missing CDN assets make the test skip, and a skip is
 | `pnpm exec tsc --noEmit -p e2e/tsconfig.json` | passed |
 | `pnpm run lint`, plus `eslint --no-cache` on every touched file | passed |
 | `pnpm run test:dir scripts` | 9/10. `author-zone-collision.spec.ts` fails identically on clean `main` (strip-only `enum`, `ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX`); unrelated |
-| Full unit suite, Angular build, Playwright | **not run in the worker** (deferred to the combined CI batch) |
+| Full unit suite, Angular build, Playwright | **not run in the worker** (left to the combined CI batch) |
 
 `zone-water-real-zones.spec.ts` decodes both paintings and checks:
 - **Painting and contract:** each painting's sha256 and dimensions; a strict

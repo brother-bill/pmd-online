@@ -1,7 +1,7 @@
 import { PmdAssetTextures } from '../../../../shared/lib/three/pmd-asset-textures';
 import { GROUND_TIMBER } from '../../../../shared/lib/home-draw/yard-ground';
 import { PMD_BILLBOARD_DEPTH_NUDGE, PmdBillboard } from '../../../../shared/lib/three/pmd-billboard';
-import { MODEL_FILE } from '../../../../shared/lib/three/pmd-model-library';
+import { MODEL_FILE, type ModelParser } from '../../../../shared/lib/three/pmd-model-library';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
 import { gridToWorld } from '../../../../shared/lib/three/grid-world';
 import { STAGE_SET_CAMERA, STAGE_SET_MAX_AZIMUTH } from '../../../../shared/config/stage-set-camera.config';
@@ -9,7 +9,7 @@ import { home3dActors } from './home-3d-actors';
 import type { Home3dRoomFrame } from '../../services/home-3d-overlay.service';
 import { Home3dScene, type Home3dSceneOptions } from './home-3d-scene';
 import * as THREE from 'three';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { FURNITURE_REGISTRY, getFurnitureDef, type FurnitureDef } from '../../../../shared/config/furniture-registry';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -1752,5 +1752,140 @@ describe('actual Home3dScene required-art readiness', () => {
         resolve(source(0)); await Promise.resolve(); await Promise.resolve();
         expect(scene.isReady()).toBe(true); expect(region).not.toHaveBeenCalled();
         scene.dispose(); expect(await scene.whenReady()).toBe(false); image.mockRestore(); region.mockRestore();
+    });
+});
+
+/**
+ * Discord 2026-12-06, "Chairs aren't loading in 3D" (reload fixed it). Every
+ * chair-type piece has a shipped model and every one of its files answers on
+ * the CDN (`furniture-3d-coverage.spec.ts` holds the first), so what stays
+ * is a request that failed on the way. Until #2440 the library remembered
+ * that as a miss for the session; since, it forgets it, but nothing asked
+ * again while the view stood, so the chair stayed its flat picture for the
+ * whole visit. A real scene and model library over a stubbed CDN.
+ */
+describe('Home3dScene — a chair whose model request failed on the way (Discord 2026-12-06)', () => {
+    const art = { floor: { art: null, repeatY: 1 }, wall: { art: null, repeatY: 1 }, trim: 0, furniture: () => null };
+    const pose = { az: 0, polar: HOME_3D_STAGE.pitch, dist: HOME_3D_STAGE.startDistance };
+    const CHAIR_URL = 'models/chair_wood.glb';
+    // The wooden chair pulled up to the table's north edge, facing it: it tucks (#4872).
+    const table: PlacedItem = { instanceId: 'table-1', furnitureId: 'table', x: 2, y: 2, rot: 0, layer: 'object' };
+    const chair: PlacedItem = { instanceId: 'chair-1', furnitureId: 'chair_wood', x: 3, y: 1, rot: 0, layer: 'object' };
+    const LAYOUT: RoomLayout = { id: 'main', w: 8, h: 6, placed: [table, chair] };
+    const shippedRow = (id: string) => ({ path: `models/${id}.glb`, scale: 1, yOffset: 0, status: 'shipped' as const });
+
+    // The grade table's chunk, which the library fetches with its first model file, loaded before the clock is held.
+    beforeAll(() => import('../../../../shared/lib/three/material-grade'));
+    beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+    afterEach(() => vi.useRealTimers());
+
+    /**
+     * Every answer the room is owed by now, with the clock held: a parse and
+     * the grade table's lazy chunk (`import('./material-grade')`) land on
+     * real turns of the loop, which the fake clock does not hold.
+     */
+    async function settled(): Promise<void> {
+        for (let turn = 0; turn < 20; turn++) {
+            await vi.advanceTimersByTimeAsync(0);
+            await new Promise(resolve => setImmediate(resolve));
+        }
+    }
+
+    /** `ms` of the clock, then what is owed. */
+    async function after(ms: number): Promise<void> {
+        await vi.advanceTimersByTimeAsync(ms);
+        await settled();
+    }
+
+    /** The room in 3D, its models from a real `PmdModelLibrary` whose CDN answers by `cdn`. */
+    function open(cdn: (url: string, init: RequestInit, calls: number) => Promise<Response>) {
+        const asked = new Map<string, number>();
+        const fetch = vi.fn((url: string, init: RequestInit) => {
+            const calls = (asked.get(url) ?? 0) + 1;
+            asked.set(url, calls);
+            return cdn(url, init, calls);
+        });
+        const parser: ModelParser = {
+            parse: async () => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial()),
+            dispose: () => undefined,
+        };
+        const scene = new HeadlessHome3dScene(document.createElement('canvas'), LAYOUT, {
+            camera: { step: () => pose },
+            resolveAssetUrl: path => path,
+            onContextLost: vi.fn(),
+            onFrameError: vi.fn(),
+            art,
+            models: {
+                registry: { table: shippedRow('table'), chair_wood: shippedRow('chair_wood') },
+                fetch: fetch as unknown as typeof globalThis.fetch,
+                createParser: async () => parser,
+                misses: new Set(),
+            },
+        });
+        const room = (scene as unknown as { room: Home3dRoom }).room;
+        const pictureShown = () => (room.standingPieces().get(chair.instanceId)!.material as THREE.Material).visible;
+        const chairAsks = () => fetch.mock.calls.filter(([url]) => url === CHAIR_URL).length;
+        return { scene, pictureShown, chairAsks };
+    }
+
+    const ok = (): Promise<Response> => Promise.resolve({ ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8) } as Response);
+
+    it('stands the chair as its model once the link is back, its picture showing meanwhile, never nothing', async () => {
+        // The chair's first HEAD is dropped (a network change, a tab put away); everything else answers.
+        const { scene, pictureShown, chairAsks } = open((url, _init, calls) =>
+            url === CHAIR_URL && calls === 1 ? Promise.reject(new TypeError('Failed to fetch')) : ok());
+        try {
+            await settled();
+            expect(scene.modelled()).toEqual([table.instanceId]);
+            expect(pictureShown()).toBe(true);
+            expect(chairAsks()).toBe(1);
+
+            await after(BALANCE.home3dModelRetryMs[0]);
+            expect(scene.modelled().sort()).toEqual([chair.instanceId, table.instanceId].sort());
+            expect(pictureShown()).toBe(false);
+            // HEAD again, then the GET.
+            expect(chairAsks()).toBe(3);
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('asks no more than its waits allow while the link stays down, and stays its picture', async () => {
+        const { scene, pictureShown, chairAsks } = open(url =>
+            url === CHAIR_URL ? Promise.reject(new TypeError('Failed to fetch')) : ok());
+        try {
+            const waits = BALANCE.home3dModelRetryMs;
+            await settled();
+            for (const wait of waits) await after(wait);
+            await after(waits.reduce((sum, wait) => sum + wait, 0));
+            expect(chairAsks()).toBe(1 + waits.length);
+            expect(scene.modelled()).toEqual([table.instanceId]);
+            expect(pictureShown()).toBe(true);
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('never asks again for a chair the CDN answered as missing', async () => {
+        const { scene, pictureShown, chairAsks } = open(url =>
+            url === CHAIR_URL ? Promise.resolve({ ok: false, status: 404 } as Response) : ok());
+        try {
+            await settled();
+            await after(BALANCE.home3dModelRetryMs.reduce((sum, wait) => sum + wait, 0));
+            expect(chairAsks()).toBe(1);
+            expect(pictureShown()).toBe(true);
+            expect(scene.modelled()).toEqual([table.instanceId]);
+        } finally {
+            scene.dispose();
+        }
+    });
+
+    it('calls off a waiting ask when the view closes', async () => {
+        const { scene, chairAsks } = open(url => (url === CHAIR_URL ? Promise.reject(new TypeError('Failed to fetch')) : ok()));
+        await settled();
+        expect(chairAsks()).toBe(1);
+        scene.dispose();
+        await after(BALANCE.home3dModelRetryMs.reduce((sum, wait) => sum + wait, 0));
+        expect(chairAsks()).toBe(1);
     });
 });

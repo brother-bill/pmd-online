@@ -59,7 +59,8 @@ import type {
     PartyTargetRow,
 } from '../../../../shared/lib/items/item-target';
 import { megaEligibility } from '../../../../shared/lib/pokemon-data';
-import { canLearnMove, canLinkAt, linkBoxRequiredAt } from '../../lib/progression';
+import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
+import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -70,6 +71,13 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { dungeonName } from '../../../../shared/config/dungeon-registry';
+import { sharedSeedFor } from '../../lib/share-seed';
+import type { SharedSeed } from '../../lib/share-seed';
+import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -105,6 +113,14 @@ import { PmdCursorRowDirective } from '../../../../shared/components/cursor-list
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { MoveReorderListComponent } from '../move-reorder/move-reorder-list.component';
 import { QUICK_SLOT_COUNT } from '../../lib/quick-slots/quick-slots';
+import {
+    defaultPpOfferIndex,
+    emptiestMemberIndex,
+    emptiestMoveIndex,
+    offerRestoresAll,
+    ppRestoreOffers,
+} from '../../lib/pp-restore/pp-restore';
+import type { PpRestoreOffer } from '../../lib/pp-restore/pp-restore';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import type { MoveReorderRow, MoveReorderStep } from '../move-reorder/move-reorder-list.component';
 
@@ -146,6 +162,15 @@ type MenuState =
      * slot, so there is nothing to choose.
      */
     | 'restore-move'
+    /**
+     * "Restore ‹move›'s PP" (#6373 part 1, owner 2026-12-12): the same
+     * question asked from the MOVE's side. One row per PP item in the bag
+     * (`ppRestoreOffers`: single-move items cheapest first, Max Elixir last),
+     * opened by choosing a dry move on the Moves page, or from the HUD
+     * through `offerMoveRestore`. A row spends its item on that move only
+     * when it is pressed.
+     */
+    | 'restore-pp'
     /** Party roster: the leader (what they hold), then one row per ally (its standing order). */
     | 'party'
     /** One member: Tactics / Moves / Switch to them (doc 30 §1.5) / Take the held item (#3111); the leader gets Take alone. */
@@ -157,8 +182,17 @@ type MenuState =
      * (`ally-move-switch.ts`, owner 2026-12-03). Choosing a row flips it.
      */
     | 'ally-moves'
-    /** One row per GAP between move slots: chain it, or break it (doc 30 §1.6). */
+    /**
+     * One row per MOVE (doc 30 §1.6, reworked 2026-12-10): a move linked to
+     * the one under it breaks that link; any other move opens
+     * `link-partner` to pick what it links with.
+     */
     | 'link-moves'
+    /**
+     * Link a picked move with ANY other move: the picked one fires first,
+     * and a partner that is not its neighbor moves under it (`joinMoves`).
+     */
+    | 'link-partner'
     /**
      * The leader's moves with up / down controls (owner, 2026-12-04): pick a
      * move up, move it, put it down (`MoveReorderListComponent`). A chain
@@ -231,6 +265,11 @@ const ITEM_ACTION_KEYS: Readonly<Record<ItemAction, string>> = {
     Sell: 'dungeon.hud.menu.sell',
     Quick: 'dungeon.hud.menu.quick',
 };
+
+/** A dry move: no PP, and nothing else (a seal, a status) refusing it. */
+function isDryMove(slot: MoveSlotSnapshot): boolean {
+    return slot.currentPp <= 0 && !slot.sealed && !slot.lockedBy;
+}
 
 /** A list page's row, in one call. */
 function groundRow(
@@ -315,6 +354,14 @@ function groundRow(
                                 <!-- Marker + word, never colour alone (WCAG 1.4.1) -->
                                 @if (item.sticky) {
                                 <span class="sticky-mark">🔒 {{ stickyMark() }}</span>
+                                }
+                                <!-- In a quick slot (owner playtest 2026-12-10):
+                                     the slot's number in words on a chip, never
+                                     color alone, and in the row's name too. The
+                                     same list is where an empty slot's item is
+                                     chosen, so the mark shows there as well. -->
+                                @if (quickSlotOf(item.itemKey); as slot) {
+                                <span class="quick-mark" aria-hidden="true">{{ t('dungeon.hud.menu.quick_mark', { slot }) }}</span>
                                 }
                             </span>
                             <span class="item-count">x{{ item.count }}</span>
@@ -545,6 +592,18 @@ function groundRow(
                 font-size: calc(11px * var(--ui-font-scale, 1));
                 white-space: nowrap;
             }
+
+            /* The quick slot an item is in: a framed chip in the slot
+               cell's gold, matching the corner number on the bar's cells */
+            .quick-mark {
+                margin-left: 6px;
+                padding: 0 4px;
+                border: 1px solid var(--pmd-gold);
+                border-radius: 4px;
+                color: var(--pmd-gold);
+                font-size: calc(11px * var(--ui-font-scale, 1));
+                white-space: nowrap;
+            }
         `,
     ],
 })
@@ -558,6 +617,8 @@ export class DungeonGroundMenuComponent {
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
+    /** Whether this build has api-time; offline, Report a bug is not listed. */
+    private readonly online = inject(ONLINE_FEATURES);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
@@ -566,6 +627,8 @@ export class DungeonGroundMenuComponent {
      */
     private readonly activation = new LibKeyActivation();
     private readonly runService = inject(DungeonRunService);
+    /** The build a shared seed was played on (Share seed). */
+    private readonly buildVersion = inject(BuildVersionService);
     /** Who is online, for the Party page. */
     private readonly session = inject(PARTY_ROSTER);
     /**
@@ -735,10 +798,22 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name);
+            return describeMove(slot.name, (key, params) => this.t(key, params));
         }
         if (state === 'link-moves') {
+            const row = this.linkRows()[idx];
+            if (row?.linked) {
+                return this.t('story.moves.link.info-break', {
+                    first: row.name,
+                    second: this.arrangedSlots()[idx + 1]?.name ?? '',
+                });
+            }
             return this.linkHint();
+        }
+        if (state === 'link-partner') {
+            const row = this.partnerRows()[idx];
+            if (!row?.plan) return row?.info ?? '';
+            return `${row.info} ${this.linkCostLine()}`.trim();
         }
         if (state === 'reorder-moves') {
             return this.t('story.moves.reorder.hint');
@@ -747,11 +822,15 @@ export class DungeonGroundMenuComponent {
             // What the move DOES, exactly as the Moves page describes it —
             // which is how a player decides the PP is worth spending here.
             const row = this.restoreRows()[idx];
-            return row ? describeMove(row.name) : '';
+            return row ? describeMove(row.name, (key, params) => this.t(key, params)) : '';
         }
         if (state === 'items' || state === 'throw') {
             const item = this.inventoryItems()[idx];
             return item ? describeItem(item.itemKey) : '';
+        }
+        if (state === 'restore-pp') {
+            const offer = this.ppOffers()[idx];
+            return offer ? describeItem(offer.itemKey) : '';
         }
         if (state === 'use-target' && this.pendingItemRevives()) {
             // The body list says "no range requirement" out loud, because the
@@ -954,18 +1033,54 @@ export class DungeonGroundMenuComponent {
      * page renders: one list of moves in one order, whether you are picking
      * one to cast or one to top up.
      */
-    protected readonly restoreRows = computed<MoveRestoreRow[]>(() => {
+    private readonly restoreTargetSlots = computed(() => {
         const id = this.restoreTargetId();
         const leader = this.store.playerEntity();
         const entity = id
             ? [leader, ...this.store.allyEntities()].find(member => member?.id === id)
             : leader;
-        return moveRestoreRows(entity?.moveSlots ?? []);
+        return entity?.moveSlots ?? [];
     });
+
+    protected readonly restoreRows = computed<MoveRestoreRow[]>(() => moveRestoreRows(this.restoreTargetSlots()));
 
     /** "Ember, 10/35 PP" — the two columns as one string for a reader. */
     protected restoreAriaLabel(row: MoveRestoreRow): string {
         return `${row.name}, ${this.targetFact(row)}`;
+    }
+
+    // ─── Restore ‹move›'s PP : from the move's side (#6373 part 1) ───
+
+    /** The leader's move the restore page is about ('' when it is shut). */
+    private readonly restorePpMove = signal('');
+
+    /** That move's slot, live off the entity sync. */
+    private readonly restorePpSlot = computed(() =>
+        this.moveSlots().find(slot => slot.name === this.restorePpMove()),
+    );
+
+    /** The page's rows: the bag's PP items that can help the move (`ppRestoreOffers`). */
+    protected readonly ppOffers = computed((): PpRestoreOffer[] => {
+        const slot = this.restorePpSlot();
+        return slot ? ppRestoreOffers(this.store.inventory(), slot) : [];
+    });
+
+    /** "x3, +10 PP", "x1, every move", or "x2, stuck" for a pile glued to the bag. */
+    private ppOfferFact(offer: PpRestoreOffer): string {
+        const params = { count: offer.count, amount: offer.amount };
+        if (offer.refusal) return this.t('story.bag.restore-pp.stuck', params);
+        return this.t(offerRestoresAll(offer) ? 'story.bag.restore-pp.all' : 'story.bag.restore-pp.one', params);
+    }
+
+    /** The fact in words for a reader: "Leppa Berry, 3 in the bag, restores 10 PP". */
+    private ppOfferAria(offer: PpRestoreOffer): string {
+        const params = { count: offer.count, amount: offer.amount };
+        const key = offer.refusal
+            ? 'story.bag.restore-pp.stuck_aria'
+            : offerRestoresAll(offer)
+              ? 'story.bag.restore-pp.all_aria'
+              : 'story.bag.restore-pp.one_aria';
+        return `${this.getItemName(offer.itemKey)}, ${this.t(key, params)}`;
     }
 
     // ─── The list pages: one row model, one lib-game-menu ───
@@ -1010,14 +1125,23 @@ export class DungeonGroundMenuComponent {
             case 'moves':
                 return this.moveRows();
             case 'link-moves':
-                return this.linkGaps().map((gap, i) => {
-                    const refused = !gap.linked && (!gap.canLink || gap.needsBox);
-                    return groundRow(gap.label, () => this.toggleLink(i), {
-                        fact: gap.state,
-                        refused,
-                        ariaLabel: gap.aria,
-                    });
-                });
+                return this.linkRows().map(row =>
+                    groundRow(row.name, () => this.chooseLinkRow(row.index), {
+                        mark: row.mark,
+                        fact: row.fact,
+                        refused: row.refused,
+                        ariaLabel: row.aria,
+                    }),
+                );
+            case 'link-partner':
+                return this.partnerRows().map(row =>
+                    groundRow(row.name, () => this.choosePartner(row.index), {
+                        mark: row.mark,
+                        fact: row.fact,
+                        refused: !row.plan && row.index !== this.linkFrom(),
+                        ariaLabel: row.aria,
+                    }),
+                );
             case 'item-action':
                 return this.itemActions().map(action =>
                     groundRow(this.t(ITEM_ACTION_KEYS[action]), () => this.selectItemAction(action)),
@@ -1047,6 +1171,16 @@ export class DungeonGroundMenuComponent {
                         factClass: 'move-pp',
                         refused: row.disabled,
                         ariaLabel: this.restoreAriaLabel(row),
+                    }),
+                );
+            // A stuck pile is refused rather than removed (doc 29 §3.2): it
+            // answers its press with the bag's own sticky line.
+            case 'restore-pp':
+                return this.ppOffers().map(offer =>
+                    groundRow(this.getItemName(offer.itemKey), () => this.restorePpWith(offer.itemKey), {
+                        fact: this.ppOfferFact(offer),
+                        refused: offer.refusal !== null,
+                        ariaLabel: this.ppOfferAria(offer),
                     }),
                 );
             case 'give-target':
@@ -1084,6 +1218,19 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
+        // Report a bug (#6342): the floor and the run are what a report
+        // attaches, so the pause menu on a floor is where it matters most.
+        // A build with no api-time has nowhere to send one.
+        if (this.online) {
+            rows.push(groundRow(this.t('bugReport.menu.label'), () => this.openIssueReport()));
+        }
+        // Share seed (owner 2026-12-12): the run's seed, as a line to paste
+        // where players trade seeds. Only an expedition has one to share
+        // (`share-seed.ts`); the pit, a raid, a dojo bout, a story run and
+        // the tutorial list no row.
+        if (this.canShareSeed()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.share_seed'), () => this.openShareSeed()));
+        }
         // The staircase under the leader asks again from here (#5511 part 2,
         // EoS's own route, and the pad's: Start, then Stairs). Only while
         // the leader stands on one that would ask.
@@ -1114,9 +1261,15 @@ export class DungeonGroundMenuComponent {
 
     /** The leader's moves, then the row that opens Link Moves. */
     private readonly moveRows = computed((): GroundOption[] => {
+        // A dry move is not disabled (#6373): choosing it opens "Restore
+        // ‹move›'s PP" on top of this page. A sealed or locked move stays
+        // refused, since PP would not make it usable.
         const rows = this.moveSlots().map((slot, i) =>
-            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => this.selectMove(slot.name), {
-                disabled: slot.currentPp <= 0 || slot.sealed || !!slot.lockedBy,
+            groundRow(`${slot.name}${this.moveSlotMark(slot)}`, () => {
+                if (isDryMove(slot)) this.openRestorePp(slot.name, 'push');
+                else this.selectMove(slot.name);
+            }, {
+                disabled: slot.sealed || !!slot.lockedBy,
                 ariaLabel: this.moveAriaLabel(i),
                 mark: this.linkGlyph(i) || undefined,
                 // Room-wide moves hit teammates too (canon) — flagged in the
@@ -1150,11 +1303,16 @@ export class DungeonGroundMenuComponent {
             case 'ally-moves': return this.t('story.party.moves.title');
             case 'moves': return this.t('dungeon.hud.menu.moves');
             case 'link-moves': return this.t('story.moves.link.title');
+            case 'link-partner':
+                return this.t('story.moves.link.partner.title', {
+                    move: this.arrangedSlots()[this.linkFrom()]?.name ?? '',
+                });
             case 'reorder-moves': return this.t('story.moves.reorder.title');
             case 'item-action': return this.getItemName(this.pendingItemKey());
             case 'quick-slot': return this.t('dungeon.hud.menu.quick_title', { item: this.getItemName(this.pendingItemKey()) });
             case 'use-target': return this.useTargetTitle();
             case 'restore-move': return this.t('story.bag.restore.title');
+            case 'restore-pp': return this.t('story.bag.restore-pp.title', { move: this.restorePpMove() });
             case 'give-target': return this.t('dungeon.hud.menu.give_to');
             default: return '';
         }
@@ -1620,6 +1778,94 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * "Restore ‹move›'s PP" for one of the leader's moves, from the HUD
+     * (#6373 part 1): the page that lists the bag's PP items for that move,
+     * the cursor on the first single-move item (`defaultPpOfferIndex`).
+     *
+     * Like a quick slot's list it opens with nothing under it: Back
+     * (Escape, Backspace, B, the backdrop) closes the menu to the floor and
+     * runs `returnFocus`, which the caller passes when its control held
+     * focus (WCAG 2.4.3). Like the menu it opens only on the player's turn,
+     * and never over a dialog or the move wheel. A bag with no PP item for
+     * the move opens nothing: it says so through the HUD announcer and the
+     * log (`openRestorePp`), and no turn is spent. True when the page opened.
+     */
+    offerMoveRestore(moveName: string, { returnFocus }: { returnFocus?: () => void } = {}): boolean {
+        if (this.dialogService.hasOpenDialogs() || this.store.moveWheelOpen()) return false;
+        if (!this.moveSlots().some(slot => slot.name === moveName)) return false;
+        if (this.menuState() === 'closed' && !this.store.isPlayerTurn()) return false;
+        if (!this.canOfferRestore(moveName)) return false;
+        if (this.menuState() === 'closed') {
+            this.toggleMenu();
+            if (this.menuState() === 'closed') return false;
+        }
+        this.returnStack.length = 0;
+        this.choosingSlot.set(null);
+        this.holdPadConfirmThisPress();
+        this.openRestorePp(moveName, 'first');
+        this.quickReturn = returnFocus ?? null;
+        return true;
+    }
+
+    /**
+     * Is there anything to put on the restore page for this move? When not,
+     * say why (no page opens, no turn is spent): a full move in the target
+     * picker's own words, an empty bag in "No item in your bag restores PP."
+     */
+    private canOfferRestore(moveName: string): boolean {
+        const slot = this.moveSlots().find(candidate => candidate.name === moveName);
+        if (!slot) return false;
+        if (ppRestoreOffers(this.store.inventory(), slot).length > 0) return true;
+        const line =
+            slot.currentPp >= slot.maxPp
+                ? logLine('story.bag.target.refused', { name: moveName, reason: logLine('story.bag.target.pp-full') })
+                : logLine('story.bag.restore-pp.none');
+        this.announcer.announce(this.translate(line));
+        this.store.addMessage(line);
+        this.playSound('menuCancel');
+        return false;
+    }
+
+    /**
+     * Open the restore page for `moveName`: pushed over the Moves page
+     * (Back returns to it), or as the first page (Back closes to the floor).
+     */
+    private openRestorePp(moveName: string, how: 'push' | 'first'): void {
+        if (!this.canOfferRestore(moveName)) return;
+        this.restorePpMove.set(moveName);
+        if (how === 'push') {
+            this.pushMenu('restore-pp');
+        } else {
+            this.menuState.set('restore-pp');
+            this.playSound('menuConfirm');
+        }
+        this.selectedIndex.set(defaultPpOfferIndex(this.ppOffers()));
+    }
+
+    /**
+     * A restore row was pressed: the item is used on the move. A single-move
+     * item carries the move (`targetMove`); one that refills every move goes
+     * without it, as the bag's Use sends it. A stuck pile is refused in the
+     * log with the bag's reason and costs no turn, the `restoreMove` idiom.
+     * The engine re-checks the bag and the slot when the action lands.
+     */
+    protected restorePpWith(itemKey: string): void {
+        const offer = this.ppOffers().find(candidate => candidate.itemKey === itemKey);
+        if (!offer) return;
+        if (offer.refusal) {
+            this.store.addMessage(offer.refusal);
+            this.playSound('menuCancel');
+            return;
+        }
+        this.actionService.submitAction({
+            type: 'useItem',
+            itemKey,
+            ...(offerRestoresAll(offer) ? {} : { targetMove: this.restorePpMove() }),
+        });
+        this.closeMenu();
+    }
+
+    /**
      * Where focus goes when the player backs out of a page a quick slot
      * opened (`activateQuickSlot`, `chooseForQuickSlot`), or chooses a slot's
      * item; null once anything else closes the menu.
@@ -1860,55 +2106,159 @@ export class DungeonGroundMenuComponent {
      */
     protected readonly linkHint = computed(() => {
         const what = this.t('story.moves.link.hint');
-        if (!linkBoxRequiredAt('dungeon')) return what;
-        return `${what} ${this.t('story.moves.link.cost', {
-            item: this.linkBoxName,
-            count: this.linkBoxes(),
-        })}`;
+        const cost = this.linkCostLine();
+        return cost ? `${what} ${cost}` : what;
     });
 
     /**
-     * One row per GAP between move slots. `canLink` is the same predicate
-     * the engine re-checks (`canLinkAt`), so a gap the cap refuses is greyed
-     * here for the reason it would be refused there — and greyed with
-     * `aria-disabled`, never the disabled attribute, so a screen reader
-     * still reads the row and the info line still says why (doc 29 §3.2).
-     *
-     * `needsBox` is the second refusal and reads the same way: a gap you
-     * cannot afford says so in WORDS in its own state column and in its
-     * aria-label, never by dimming alone (WCAG 1.4.1). Rows that would BREAK
-     * a chain never ask — unlinking is free — which is why the page itself
-     * stays reachable with an empty bag.
+     * What a new link costs and how many the bag can pay for, or '' when
+     * `BALANCE.linkBoxRequiredInDungeon` is off.
      */
-    protected readonly linkGaps = computed(() => {
+    private linkCostLine(): string {
+        if (!linkBoxRequiredAt('dungeon')) return '';
+        return this.t('story.moves.link.cost', { item: this.linkBoxName, count: this.linkBoxes() });
+    }
+
+    /** The arranged member's move names and link flags, off the entity sync. */
+    private readonly arrangedMoveset = computed(() => {
         const slots = this.arrangedSlots();
-        const moves = slots.map(slot => slot.name);
-        const links = slots.slice(0, -1).map(slot => slot.linkedToNext === true);
-        const unaffordable = linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0;
-        return links.map((linked, index) => {
-            const needsBox = !linked && unaffordable;
+        return {
+            moves: slots.map(slot => slot.name),
+            links: slots.slice(0, -1).map(slot => slot.linkedToNext === true),
+        };
+    });
+
+    /** No Link Box to spend, where a link costs one. */
+    private readonly linkUnaffordable = computed(
+        () => linkBoxRequiredAt('dungeon') && this.linkBoxes() <= 0,
+    );
+
+    /**
+     * The Link Moves page: one row per MOVE, in slot order, with the chain
+     * bracket (owner 2026-12-10; it was one row per GAP, which only ever
+     * offered neighbors, Discord feedback 2026-12-04).
+     *
+     * - A move linked to the one under it reads "Linked", and choosing it
+     *   breaks that link (free, so never refused).
+     * - Any other move reads "Link…" and opens the partner page, where ANY
+     *   other move can be picked.
+     * - It is refused, in words and in its aria-label (doc 29 §3.2, WCAG
+     *   1.4.1), when no partner could fit under the cap ("Chain full") or
+     *   when the bag holds no Link Box ("Needs a Link Box"). A refused row
+     *   stays focusable and answers its press with the reason.
+     */
+    protected readonly linkRows = computed(() => {
+        const slots = this.arrangedSlots();
+        const { moves, links } = this.arrangedMoveset();
+        return slots.map((slot, index) => {
+            const linked = links[index] === true;
+            const mark = this.linkGlyph(index, slots) || undefined;
+            const name = slot.name;
+            if (linked) {
+                return {
+                    index, name, mark, linked, refused: false,
+                    fact: this.t('story.moves.link.linked'),
+                    aria: this.t('story.moves.link.aria.break', { first: name, second: moves[index + 1] }),
+                    refusal: null as 'full' | 'no-box' | null,
+                };
+            }
+            const full = !moves.some((_, other) => joinRefusal(moves, links, index, other) === null);
+            const refusal = full ? 'full' : this.linkUnaffordable() ? 'no-box' : null;
+            const inChain = mark ? `, ${this.t('story.moves.link.aria.in-chain')}` : '';
             return {
-                index,
-                linked,
-                canLink: canLinkAt(moves, links, index),
-                needsBox,
-                label: `${moves[index]} + ${moves[index + 1]}`,
-                state: this.t(
-                    linked
-                        ? 'story.moves.link.linked'
-                        : needsBox
-                          ? 'story.moves.link.needs-box'
-                          : 'story.moves.link.unlinked',
-                    { item: this.linkBoxName },
-                ),
+                index, name, mark, linked, refused: refusal !== null, refusal,
+                fact: refusal === 'full'
+                    ? this.t('story.moves.link.full')
+                    : refusal === 'no-box'
+                      ? this.t('story.moves.link.needs-box', { item: this.linkBoxName })
+                      : this.t('story.moves.link.pick'),
+                aria: refusal === 'full'
+                    ? this.t('story.moves.link.aria.full', { move: name, max: BALANCE.maxLinkedMoves })
+                    : refusal === 'no-box'
+                      ? `${this.t('story.moves.link.aria.pick-needs-box', { move: name, item: this.linkBoxName })}${inChain}`
+                      : `${this.t('story.moves.link.aria.pick', { move: name })}${inChain}`,
+            };
+        });
+    });
+
+    /** The move the partner page links FROM (a slot of the arranged member). */
+    protected readonly linkFrom = signal(0);
+
+    /**
+     * The partner page: every move again, each saying what picking it does.
+     * A legal partner carries its `plan` (`joinMoves`, the same function the
+     * engine runs), so the row can say "To slot 2" before anything moves and
+     * the info line can say where it goes and why. The picked move itself
+     * reads "Picked" and choosing it goes back; a move already in its chain,
+     * one the cap refuses and any move without a Link Box are refused with
+     * the reason, in words.
+     */
+    protected readonly partnerRows = computed(() => {
+        const slots = this.arrangedSlots();
+        const { moves, links } = this.arrangedMoveset();
+        const from = this.linkFrom();
+        const first = moves[from] ?? '';
+        return slots.map((slot, index) => {
+            const name = slot.name;
+            const mark = this.linkGlyph(index, slots) || undefined;
+            const refusal = joinRefusal(moves, links, from, index);
+            const base = { index, name, mark, refusal };
+            if (refusal === 'same') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.picked'),
+                    aria: this.t('story.moves.link.partner.aria.picked', { move: name }),
+                    info: this.t('story.moves.link.partner.info-picked'),
+                };
+            }
+            if (refusal === 'same-chain' || refusal === 'out-of-range') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.in-chain'),
+                    aria: this.t('story.moves.link.partner.aria.in-chain', { move: name }),
+                    info: this.t('story.moves.link.same-chain', { first, second: name }),
+                };
+            }
+            if (refusal === 'too-long') {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.partner.too-long'),
+                    aria: this.t('story.moves.link.partner.aria.too-long', { move: name, max: BALANCE.maxLinkedMoves }),
+                    info: this.t('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves }),
+                };
+            }
+            const plan = joinMoves(moves, links, undefined, from, index);
+            const slotNo = (plan?.to ?? index) + 1;
+            // A partner inside a chain brings the chain from its head, so
+            // the line names the head rather than saying "right under".
+            const head = moves[chainBlockAt(moves, links, index).start] ?? name;
+            const params = { first, second: name, slot: slotNo, item: this.linkBoxName, head };
+            const info = this.t(
+                head !== name
+                    ? 'story.moves.link.partner.info-chain'
+                    : plan?.reordered
+                      ? 'story.moves.link.partner.info-move'
+                      : 'story.moves.link.partner.info-next',
+                params,
+            );
+            if (this.linkUnaffordable()) {
+                return {
+                    ...base, plan: null,
+                    fact: this.t('story.moves.link.needs-box', { item: this.linkBoxName }),
+                    aria: this.t('story.moves.link.partner.aria.needs-box', params),
+                    info: `${info} ${this.t('story.moves.link.no-box', { item: this.linkBoxName })}`,
+                };
+            }
+            return {
+                ...base, plan,
+                fact: plan?.reordered
+                    ? this.t('story.moves.link.partner.to-slot', { slot: slotNo })
+                    : this.t('story.moves.link.partner.next'),
                 aria: this.t(
-                    linked
-                        ? 'story.moves.link.aria.break'
-                        : needsBox
-                          ? 'story.moves.link.aria.needs-box'
-                          : 'story.moves.link.aria.chain',
-                    { first: moves[index], second: moves[index + 1], item: this.linkBoxName },
+                    plan?.reordered ? 'story.moves.link.partner.aria.move' : 'story.moves.link.partner.aria.next',
+                    params,
                 ),
+                info,
             };
         });
     });
@@ -1936,6 +2286,7 @@ export class DungeonGroundMenuComponent {
             `${slot.name}${this.moveSlotMark(slot)}`,
             this.t('dungeon.hud.move.pp_aria', { current: slot.currentPp, max: slot.maxPp }),
         ];
+        if (isDryMove(slot)) parts.push(this.t('dungeon.hud.move.restore_aria'));
         if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
@@ -1965,34 +2316,84 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
-     * Ask the engine to flip a gap. It re-validates and owns the flags, so
-     * the page stays open and re-renders off the next entity sync —
-     * arranging links is not a turn, and a player linking three moves should
-     * not have to re-open the menu twice to do it.
-     *
-     * Both refusals are announced as KEYS: the log resolves them at render, so
-     * "you need a Link Box" re-translates with a language switch like every
-     * other line in the scrollback (doc 30 §1.7). The engine re-checks the bag
-     * before it spends anything, so this is the fast answer and not the
-     * authority.
+     * A row of the Link Moves page was chosen. A linked row breaks its link
+     * (free: the engine flips the gap, `TurnEngine.toggleMoveLink`); a
+     * refused one says why in the log, as a KEY the log re-translates (doc
+     * 30 §1.7); any other opens the partner page with the cursor on the
+     * move right under the chain, so two presses link a move with its
+     * neighbor, as the per-gap page did in one.
      */
-    protected toggleLink(index: number): void {
-        const gap = this.linkGaps()[index];
-        if (!gap) return;
-        if (!gap.linked && !gap.canLink) {
-            this.store.addMessage('story.moves.link.too-long', {
-                max: BALANCE.maxLinkedMoves,
-            });
+    protected chooseLinkRow(index: number): void {
+        const row = this.linkRows()[index];
+        if (!row) return;
+        if (row.linked) {
+            EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index, ...this.arrangedMember() });
+            this.playSound('menuConfirm');
+            return;
+        }
+        if (row.refusal === 'full') {
+            this.store.addMessage('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves });
             this.playSound('menuCancel');
             return;
         }
-        if (gap.needsBox) {
+        if (row.refusal === 'no-box') {
             this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
             this.playSound('menuCancel');
             return;
         }
-        EventBus.emit(AppEvents.TOGGLE_MOVE_LINK, { index: gap.index, ...this.arrangedMember() });
+        this.linkFrom.set(index);
+        this.pushMenu('link-partner');
+        const { moves, links } = this.arrangedMoveset();
+        const under = chainBlockAt(moves, links, index).end + 1;
+        const legal = this.partnerRows().filter(partner => partner.plan);
+        const start = legal.find(partner => partner.index === under) ?? legal[0];
+        this.selectedIndex.set(start?.index ?? index);
+    }
+
+    /**
+     * A partner was chosen. The engine joins the two (`TurnEngine.linkMoves`:
+     * the partner's chain moves under the picked move's, the gap links, a
+     * Link Box is spent) and re-validates everything; this page has already
+     * said what it would do, and now says what it did, then goes back to the
+     * Link Moves page with the cursor on the partner, which is the chain's
+     * foot: the row to choose to make the chain longer still.
+     */
+    protected choosePartner(index: number): void {
+        const from = this.linkFrom();
+        const row = this.partnerRows()[index];
+        if (!row) return;
+        if (index === from) {
+            this.goBack();
+            return;
+        }
+        if (!row.plan) {
+            const first = this.arrangedSlots()[from]?.name ?? '';
+            if (row.refusal === 'too-long') {
+                this.store.addMessage('story.moves.link.too-long', { max: BALANCE.maxLinkedMoves });
+            } else if (row.refusal) {
+                this.store.addMessage('story.moves.link.same-chain', { first, second: row.name });
+            } else {
+                this.store.addMessage('story.moves.link.no-box', { item: this.linkBoxName });
+            }
+            this.playSound('menuCancel');
+            return;
+        }
+        const plan = row.plan;
+        const first = this.arrangedSlots()[from]?.name ?? '';
+        EventBus.emit(AppEvents.LINK_MOVES, { first: from, second: index, ...this.arrangedMember() });
+        this.announcer.announce(
+            plan.reordered
+                ? this.t('story.moves.link.done-moved', { first, second: row.name, slot: plan.to + 1 })
+                : this.t('story.moves.link.done', { first, second: row.name }),
+        );
         this.playSound('menuConfirm');
+        const previous = this.returnStack.pop();
+        if (!previous) {
+            this.closeMenu();
+            return;
+        }
+        this.menuState.set(previous.state);
+        this.selectedIndex.set(plan.to);
     }
 
     // ─── Reordering moves (owner, 2026-12-04) ───
@@ -2422,6 +2823,34 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * Whether this run has a seed to share: an expedition in a registry
+     * dungeon (`sharedSeedFor`). Free-roam debug has no run, so no seed.
+     */
+    protected readonly canShareSeed = computed(() => this.runService.isActive() && this.sharedSeed() !== null);
+
+    private sharedSeed(): SharedSeed | null {
+        return sharedSeedFor(
+            this.runService,
+            dungeon => dungeonName(key => this.t(key), dungeon),
+            this.buildVersion.label(),
+        );
+    }
+
+    /** Share seed: the run's seed, its expedition code and the versions. */
+    protected openShareSeed(): void {
+        const seed = this.sharedSeed();
+        if (!seed) return;
+        this.closeMenu();
+        openShareSeed(this.dialogService, seed);
+    }
+
+    /** Report a bug: by key, since the dialog is the settings feature's. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
+    }
+
+    /**
      * Status for the open party member (owner 2026-11-03: Status moved off
      * the top page into Party, "including online multiplayer with
      * friends"). The leader or one of this game's allies opens the Status
@@ -2471,10 +2900,45 @@ export class DungeonGroundMenuComponent {
         this.actionService.offerStairs();
     }
 
-    /** Park the run on the expedition board and head home (doc 05 §4). */
+    /**
+     * Park the run on the expedition board and head home (doc 05 §4), after
+     * saying what a park keeps (owner ruling 2026-12-09/10): nothing gained
+     * on this floor, so the prompt names what would stay behind and opens on
+     * the answer that costs nothing when anything would. A tutorial run, a
+     * dojo bout and a spar take the row too, and none of them parks, so they
+     * leave as before, unasked.
+     */
     protected doRest(): void {
         this.closeMenu();
-        EventBus.emit(AppEvents.SUSPEND_RUN, {});
+        if (this.runService.isTutorial() || this.runService.isDojo()) {
+            EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            return;
+        }
+        const player = this.store.playerEntity();
+        // A teammate's mirror is never in the store's entities
+        // (`snapshotEntities`), so these are this player's own team
+        const holders = [...(player ? [player] : []), ...this.store.allyEntities()]
+            .map(member => ({ rosterId: member.id, heldItem: member.heldItem ?? null }));
+        const { leftBehind } = dropFloorGains(this.store.floorArrivalItems(), this.store.inventory(), holders);
+        const items = leftBehind
+            .map(({ itemKey, count }) => {
+                const name = this.getItemName(itemKey);
+                return count > 1 ? `${name} ×${count}` : name;
+            })
+            .join(', ');
+        void this.dialogService
+            .confirm({
+                title: this.t('dungeon.hud.rest.title'),
+                body: this.t('dungeon.hud.rest.body'),
+                ...(items ? { note: this.t('dungeon.hud.rest.left', { items }) } : {}),
+                confirmLabel: this.t('dungeon.hud.rest.yes'),
+                cancelLabel: this.t('dungeon.hud.rest.no'),
+                defaultTo: items ? 'cancel' : 'confirm',
+            })
+            .then(go => {
+                if (go) EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            })
+            .catch(this.crashReports.reportRejection('dungeon/rest-confirm'));
     }
 
     protected selectMove(moveName: string): void {
@@ -2646,6 +3110,12 @@ export class DungeonGroundMenuComponent {
     private openUseTargets(tmMove: string | null): void {
         this.tmLearnable.set({});
         this.pushMenu('use-target');
+        // A PP item opens on whoever needs it most (#6373 option B); every
+        // other item keeps the leader on row 0. The rows are the members, in
+        // order (`partyTargetRows`), so the index is the row's.
+        if (getItemDef(this.pendingItemKey())?.effect.kind === 'restore-pp') {
+            this.selectedIndex.set(emptiestMemberIndex(this.targetMembers()));
+        }
         this.tmProbe = tmMove ? this.loadLearnability(tmMove) : Promise.resolve();
     }
 
@@ -2715,6 +3185,9 @@ export class DungeonGroundMenuComponent {
         this.restoreTargetId.set(targetId);
         if (this.restoreRows().length === 0) return false;
         this.pushMenu('restore-move');
+        // On the emptiest move, not row 0 (#6373 option B): the slot the
+        // drink most likely wants, still one press from being spent.
+        this.selectedIndex.set(emptiestMoveIndex(this.restoreTargetSlots()));
         return true;
     }
 
@@ -2825,10 +3298,21 @@ export class DungeonGroundMenuComponent {
         this.closeMenu();
     }
 
-    /** Screen-reader label: the name, the count, and whether it's stuck. */
+    /**
+     * Screen-reader label: the name, the count, whether it's stuck, and the
+     * quick slot it is in ("Oran Berry, 3, in quick slot 2").
+     */
     protected itemAriaLabel(item: InventoryItem): string {
         const base = `${this.getItemName(item.itemKey)}, ${item.count}`;
-        return item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const stuck = item.sticky ? `${base}, ${this.stickyMark()}` : base;
+        const slot = this.quickSlotOf(item.itemKey);
+        return slot === null ? stuck : `${stuck}, ${this.t('dungeon.hud.menu.quick_mark_aria', { slot })}`;
+    }
+
+    /** Which quick slot (1-based) holds `itemKey`, or null (an item holds one slot at most). */
+    protected quickSlotOf(itemKey: string): number | null {
+        const at = this.quickSlots.slots().indexOf(itemKey);
+        return at === -1 ? null : at + 1;
     }
 
     /** One word for the sticky state, shown beside the 🔒 marker. */

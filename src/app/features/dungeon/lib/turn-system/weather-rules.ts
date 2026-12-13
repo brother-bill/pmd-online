@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import type { WeatherType } from './dungeon-turn.store';
+import type { WeatherType } from './weather-type';
 
 /**
  * The floor-weather rules every system shares (doc 17).

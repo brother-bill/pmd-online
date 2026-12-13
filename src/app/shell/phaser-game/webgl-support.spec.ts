@@ -12,6 +12,7 @@ import {
     renderFailureReport,
     type GpuFacts,
 } from './webgl-support';
+import { expectedNetworkKind } from '../../core/services/crash-report/expected-network';
 
 /**
  * The WebGL check before the game is built, and the two failures Sentry
@@ -301,6 +302,14 @@ describe('renderFailureReport', () => {
         expect(report.message).toBe('Game could not start: the browser blocked WebGL texture uploads');
         expect(report.tags['gpu_renderer']).toHaveLength(200);
         expect(report.tags['error']).toBeUndefined();
+    });
+
+    it('no WebGL is an expected kind on the crash budget; a blocked upload is not (2026-12-12)', () => {
+        // `expected-network.ts` repeats the message, since `core/` may not import the shell.
+        const missing = renderFailureReport({ reason: 'no-webgl', stage: 'probe' }, facts);
+        expect(expectedNetworkKind(missing.where, missing.message)).toBe('render-failure:no-webgl');
+        const blocked = renderFailureReport({ reason: 'blocked', stage: 'texture' }, facts);
+        expect(expectedNetworkKind(blocked.where, blocked.message)).toBeNull();
     });
 });
 

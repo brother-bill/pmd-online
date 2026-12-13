@@ -1,28 +1,22 @@
 import { signal } from '@angular/core';
-import { arrivedFormVariant } from '../../lib/pokemon-data';
-import type { ArrivedFormName } from '../../lib/pokemon-data';
-import { loadSpeciesArt } from '../../lib/portraits/species-portrait';
+import { loadSpeciesArt, portraitSubjectKey } from '../../lib/portraits/species-portrait';
 import type {
+    PortraitSubject,
     SpeciesArt,
     SpeciesArtStatus,
     SpeciesPortraitSource,
 } from '../../lib/portraits/species-portrait';
 
-/** What a row is drawn as: the species, its coat, and the form it arrived as. */
-export interface SpeciesArtSubject {
-    species: string;
-    shiny?: boolean;
-    /** `arrivedAs` on a roster entry or a traveller: its form's portrait when SpriteCollab has one. */
-    arrivedAs?: ArrivedFormName | null;
-}
-
 /**
- * A list's portraits and art statuses, one lookup per species, coat and
- * arrived form (`loadSpeciesArt`), held in a signal so the rows and the art
- * line read them as they land. Keyed on the coat as well, because a shiny
- * row's portrait is the recolour and a plain one's is not, and on the form
- * (`arrivedFormVariant`), because an Unown that arrived as Unown-B is not
- * drawn as the Unown beside it.
+ * A list's portraits and art statuses, one lookup per subject
+ * (`loadSpeciesArt`), held in a signal so the rows and the art line read
+ * them as they land. Keyed on the whole subject (`portraitSubjectKey`):
+ * a shiny row's portrait is the recolor and a plain one's is not, and an
+ * Unown that arrived as Unown-B is not drawn as the Unown beside it.
+ *
+ * Every read takes the same `PortraitSubject` the load did (`portraitOf`
+ * for a Pokémon somebody has, `speciesPortrait` for a bare species), so a
+ * row cannot load the shiny and read back the plain coat.
  */
 export class SpeciesArtCache {
     private readonly entries = signal(new Map<string, SpeciesArt>());
@@ -31,41 +25,33 @@ export class SpeciesArtCache {
     constructor(private readonly portraits: SpeciesPortraitSource) {}
 
     /** The portrait URL, or null while loading and when there is none (the "?"). */
-    url(species: string, shiny = false, arrivedAs?: ArrivedFormName | null): string | null {
-        return this.entries().get(key(species, shiny, arrivedAs))?.url ?? null;
+    url(subject: PortraitSubject): string | null {
+        return this.entries().get(portraitSubjectKey(subject))?.url ?? null;
     }
 
     /** The art status, or null until it is known. */
-    status(species: string, shiny = false, arrivedAs?: ArrivedFormName | null): SpeciesArtStatus | null {
-        return this.entries().get(key(species, shiny, arrivedAs))?.status ?? null;
+    status(subject: PortraitSubject): SpeciesArtStatus | null {
+        return this.entries().get(portraitSubjectKey(subject))?.status ?? null;
     }
 
-    /** The lookup for this species, coat and form has landed (its URL may still be null). */
-    has(species: string, shiny = false, arrivedAs?: ArrivedFormName | null): boolean {
-        return this.entries().has(key(species, shiny, arrivedAs));
+    /** The lookup for this subject has landed (its URL may still be null). */
+    has(subject: PortraitSubject): boolean {
+        return this.entries().has(portraitSubjectKey(subject));
     }
 
     /** Look up every subject not asked for yet; never throws. */
-    async load(subjects: readonly SpeciesArtSubject[]): Promise<void> {
-        const fresh = new Map<string, SpeciesArtSubject>();
+    async load(subjects: readonly PortraitSubject[]): Promise<void> {
+        const fresh = new Map<string, PortraitSubject>();
         for (const subject of subjects) {
-            const k = key(subject.species, subject.shiny === true, subject.arrivedAs);
+            const k = portraitSubjectKey(subject);
             if (!this.asked.has(k)) fresh.set(k, subject);
         }
         await Promise.all(
             [...fresh].map(async ([k, subject]) => {
                 this.asked.add(k);
-                const art = await loadSpeciesArt(this.portraits, subject.species, {
-                    shiny: subject.shiny === true,
-                    arrivedAs: subject.arrivedAs ?? null,
-                });
+                const art = await loadSpeciesArt(this.portraits, subject);
                 this.entries.update(map => new Map(map).set(k, art));
             }),
         );
     }
-}
-
-function key(species: string, shiny: boolean, arrivedAs: ArrivedFormName | null | undefined): string {
-    const form = arrivedFormVariant(species, arrivedAs);
-    return `${species}${shiny ? ':shiny' : ''}${form ? `:form:${form}` : ''}`;
 }

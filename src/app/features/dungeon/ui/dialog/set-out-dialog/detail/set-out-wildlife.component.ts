@@ -9,6 +9,7 @@ import {
     signal,
 } from '@angular/core';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 import type { SpeciesPortraitSource } from '../../../../../../shared/lib/portraits/species-portrait';
 import { onReducedMotionChange, prefersReducedMotion } from '../../../../../../shared/lib/motion/reduced-motion';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
@@ -28,7 +29,9 @@ const FACE_BATCH = 4;
  * aborts the previous load between batches, and the cache keeps whatever
  * already landed, so going back to a place shows its faces at once.
  *
- * Screen readers: the section is a heading and one list per tier, each
+ * Screen readers: the section is a heading (or, inside the detail pane's
+ * Local wildlife disclosure, that disclosure's header: `headed` false) and
+ * one list per tier, each
  * named by its tier ("Common: 6"), and every tile carries its species' name
  * (or, hidden, "Rare: found after your first clear") in text.
  */
@@ -43,7 +46,9 @@ const FACE_BATCH = 4;
     },
     template: `
         @if (wildlife(); as w) {
+            @if (headed()) {
             <h4 class="section">{{ w.heading }}</h4>
+            }
             @for (tier of w.tiers; track tier.tier) {
                 <div class="tier" [attr.data-tier]="tier.tier">
                     <span class="tier-label" [id]="tierId(tier.tier)">{{ tier.label }}</span>
@@ -55,7 +60,7 @@ const FACE_BATCH = 4;
                                 <li>
                                     <app-wildlife-tile
                                         [state]="stateOf(species)"
-                                        [url]="cache.url(species)"
+                                        [url]="faceUrl(species)"
                                         [label]="species" />
                                 </li>
                             }
@@ -122,6 +127,8 @@ const FACE_BATCH = 4;
 })
 export class SetOutWildlifeComponent {
     readonly wildlife = input<GateWildlife | null>(null);
+    /** Draw the section's own heading; false where a disclosure header already names it. */
+    readonly headed = input(true);
 
     /** Overridable for a spec; the real one reads the CDN manifest. */
     protected readonly cache = new SpeciesArtCache(inject<SpeciesPortraitSource>(PortraitLoaderService));
@@ -138,10 +145,10 @@ export class SetOutWildlifeComponent {
             return wildlife && species.length > 0 ? { key: wildlife.key, species } : undefined;
         },
         loader: async ({ params, abortSignal }) => {
-            const pending = params.species.filter(species => !this.cache.has(species));
+            const pending = params.species.filter(species => !this.cache.has(speciesPortrait(species)));
             for (let i = 0; i < pending.length; i += FACE_BATCH) {
                 if (abortSignal.aborted) break;
-                await this.cache.load(pending.slice(i, i + FACE_BATCH).map(species => ({ species })));
+                await this.cache.load(pending.slice(i, i + FACE_BATCH).map(speciesPortrait));
             }
             return params.key;
         },
@@ -156,8 +163,16 @@ export class SetOutWildlifeComponent {
         return `set-out-wild-${tier}`;
     }
 
+    /**
+     * A wild species' face: the species, not a particular Pokémon, so its
+     * base coat (a wild shiny is a roll on the floor, never a list entry).
+     */
+    protected faceUrl(species: string): string | null {
+        return this.cache.url(speciesPortrait(species));
+    }
+
     protected stateOf(species: string): 'face' | 'loading' | 'none' {
-        if (!this.cache.has(species)) return 'loading';
-        return this.cache.url(species) ? 'face' : 'none';
+        if (!this.cache.has(speciesPortrait(species))) return 'loading';
+        return this.faceUrl(species) ? 'face' : 'none';
     }
 }

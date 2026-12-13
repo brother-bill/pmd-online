@@ -23,6 +23,7 @@ import {
 } from '../../../../../../../testing/trade-post-harness';
 import type { TradePostDialogComponent } from '../trade-post-dialog.component';
 import { TradePostStore } from '../trade-post-store';
+import { speciesPortrait } from '../../../../../../shared/lib/portraits/species-portrait';
 
 const say = (key: string, params?: Record<string, string | number>): string => transStub.instant(key, params);
 
@@ -451,7 +452,7 @@ describe('Trade Post: the Vault counter', () => {
         });
 
         it.each([
-            { name: 'a Pokémon', vault: { pokemon: pokemon(PICHU) }, line: { kind: 'pokemon', species: 'pichu', level: null }, into: 'story.market.summary.intoStorage' },
+            { name: 'a Pokémon', vault: { pokemon: pokemon(PICHU) }, line: { kind: 'pokemon', species: 'pichu', level: null, portrait: speciesPortrait('pichu') }, into: 'story.market.summary.intoStorage' },
             { name: 'the wallet', vault: { wallet: 250 }, line: { kind: 'poke', amount: 250 }, into: 'story.market.summary.intoBank' },
         ])('says where $name goes', async ({ vault, line, into }) => {
             await open(vault);

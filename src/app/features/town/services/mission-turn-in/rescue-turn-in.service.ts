@@ -8,7 +8,13 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import type { RankTier } from '../../../../shared/config/rank.config';
 import { claimRewardScene } from '../../../dungeon/lib/missions/claim-reward-scene';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
-import { rescueCodeFrom, rescueJobIdFrom, rescueOfferPaid } from '../../../dungeon/services/rescue.service';
+import {
+    rescueCodeFrom,
+    rescueJobIdFrom,
+    rescueMissionAsPaid,
+    rescueOfferPaid,
+    rescuePointsWithheld,
+} from '../../../dungeon/services/rescue.service';
 import { RewardSceneService } from '../../../story/services/reward-scene.service';
 import { MissionPayoutService } from './mission-payout.service';
 
@@ -40,7 +46,8 @@ export function isCompletedRescue(doc: Pick<PmdMissionDoc, 'id' | 'status'>): bo
  *
  * A shared SOS another rescuer reached first is confirmed with
  * `reward: 'points-only'`: it pays the rank points alone
- * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why.
+ * (`MissionPayoutService.pay`'s `pointsOnly`), and its scene says why. One
+ * past the pair caps (`rpWon: false`, #6390) pays no rank points at all.
  */
 @Injectable({ providedIn: 'root' })
 export class RescueTurnInService {
@@ -69,13 +76,15 @@ export class RescueTurnInService {
         if (!alive()) return [];
         const docs = (await this.save.getMissions()).filter(isCompletedRescue);
         const paid: {
-            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; crossed: RankTier[];
+            doc: PmdMissionDoc; mission: Mission; bonusItem: string | null; pointsOnly: boolean; rpWithheld: boolean;
+            crossed: RankTier[];
         }[] = [];
         for (const doc of docs) {
             if (!alive()) break;
-            const mission = doc.missionJson as unknown as Mission;
+            let mission = doc.missionJson as unknown as Mission;
             let bonusItem: string | null = null;
             let pointsOnly = false;
+            let rpWithheld = false;
             const jobId = rescueJobIdFrom(doc.id);
             if (jobId !== null) {
                 const result = await this.confirmer.confirm(jobId);
@@ -87,21 +96,24 @@ export class RescueTurnInService {
                 // The offer the completion's own copy names (`rescueOfferPaid`),
                 // as the board's turn-in pays it.
                 bonusItem = pointsOnly ? null : rescueOfferPaid(result.job);
+                // Past the pair caps (#6390): the rescue counts, the rank points do not.
+                rpWithheld = rescuePointsWithheld(result.job);
+                mission = rescueMissionAsPaid(mission, rpWithheld);
             }
             const payment = await this.payout.pay(doc, mission, { bonusItem, treasure: null, pointsOnly });
-            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, crossed: payment.crossed });
+            if (payment) paid.push({ doc, mission, bonusItem, pointsOnly, rpWithheld, crossed: payment.crossed });
         }
         if (paid.length === 0) return [];
         // Make room BEFORE the scenes, as the board does: a reward handed
         // over inside a scene the player cannot skip must not find the bag full.
         if (alive()) await this.grants.drain({ interactive: true });
-        for (const { mission, bonusItem, pointsOnly } of paid) {
+        for (const { mission, bonusItem, pointsOnly, rpWithheld } of paid) {
             if (!alive()) break;
             const scene = claimRewardScene(
                 { ...mission, reward: { ...mission.reward, bonusItem: bonusItem ?? undefined } },
                 undefined,
                 itemId => getItemDef(itemId)?.name ?? itemId,
-                { pointsOnly },
+                { pointsOnly, rpWithheld },
             );
             if (scene) await this.rewardScene.play(scene).catch(this.crashReports.reportRejection('hub/rescue-reward-scene'));
         }

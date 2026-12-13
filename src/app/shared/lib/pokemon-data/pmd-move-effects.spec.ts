@@ -62,6 +62,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Venoshock', 'projectile', 'Venoshock'],
     ['Hard Press', 'melee', 'Hard_Press'],
     ['Stomping Tantrum', 'melee', 'Stomping_Tantrum'],
+    ['Temper Flare', 'melee', 'Temper_Flare'],
     ['Acrobatics', 'melee', 'Acrobatics'],
     ['Lash Out', 'melee', 'Lash_Out'],
     ['Sonic Boom', 'projectile', 'Sonic_Boom'],
@@ -137,6 +138,9 @@ const EFFECTS: readonly EffectRow[] = [
     ['Misty Explosion', 'special', 'Misty_Explosion'],
     ['Mind Blown', 'special', 'Mind_Blown'],
     ['Steel Beam', 'projectile', 'Steel_Beam'],
+    // Its teammate heal's description (move-rules/ally-heal.ts): the sheet
+    // named after it, as the adapter infers it.
+    ['Pollen Puff', 'projectile', 'Pollen_Puff'],
     ['Chloroblast', 'projectile', 'Chloroblast'],
     ['Clangorous Soul', 'status', 'Clangorous_Soul'],
     ['Fillet Away', 'status', 'Fillet_Away'],

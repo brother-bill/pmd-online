@@ -464,7 +464,7 @@ class DockedButtonHost {}
 describe('HudDockComponent — every docked button is solid over the game (owner 2026-12-06)', () => {
     /** The shared rule in styles.scss: .pmd-hud-btn's resting fills, declared on the dock's host too. */
     const globalStyles = read('src/styles.scss').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    const fillRule = /^\.pmd-hud-btn,\s*app-hud-dock \{([^}]*)\}/m.exec(globalStyles)?.[1];
+    const fillRule = /^\.pmd-hud-btn,[^{]*\bapp-hud-dock\b[^{]*\{([^}]*)\}/m.exec(globalStyles)?.[1];
 
     /**
      * The value an element INHERITS for a custom property: the nearest
@@ -531,6 +531,75 @@ describe('HudDockComponent — every docked button is solid over the game (owner
             expect(fill?.from, name).toBe(dock);
             expect(fill!.value, name).toMatch(/^#[0-9a-f]{6}$/i);
             expect(contrast(label, fill!.value), name).toBeGreaterThanOrEqual(4.5);
+        }
+    });
+});
+
+describe('HudDockComponent — every docked button has the neighbors’ box (owner 2026-12-10)', () => {
+    const globalStyles = read('src/styles.scss').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    /** The dock's own geometry rule: `app-hud-dock { … }` on its own, apart from the shared fills. */
+    const geometryRule = /(?<!,\s*)^app-hud-dock \{([^}]*)\}/m.exec(globalStyles)?.[1] ?? '';
+    const token = (name: string) => new RegExp(`--lib-game-btn-${name}:\\s*([^;]+);`).exec(geometryRule)?.[1].trim();
+
+    /** A rule's body in a component's styles, by its exact selector. */
+    function ruleIn(file: string, selector: string): string {
+        const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const body = new RegExp(`^\\s*${escaped} \\{([^}]*)\\}`, 'm').exec(read(file))?.[1];
+        expect(body, `${file} still has ${selector}`).toBeDefined();
+        return body!;
+    }
+    const prop = (body: string, name: string) => new RegExp(`(?:^|[;\\s])${name}:\\s*([^;]+);`).exec(body)?.[1].trim();
+
+    it('sets the corner, padding and edge in em on the dock host, never the generated px', () => {
+        expect(token('radius')).toBe('0.25em');
+        expect(token('padding')).toBe('0.3em 0.7em');
+        // The edge's 1px is a floor, so a hairline never vanishes.
+        expect(token('border-width')).toBe('max(1px, 0.03em)');
+        expect(geometryRule).not.toMatch(/--ui-chrome/);
+    });
+
+    it('is the box the chat and the 2D/3D switch restate, which also stand outside the dock', () => {
+        const chat = ruleIn('src/app/features/multiplayer/ui/chat/chat-widget.component.ts', '.chat-help .lib-game-btn');
+        const toggle = ruleIn('src/app/features/home/ui/view-3d-hint/view-3d-toggle.component.ts', '.walk-toggle');
+        for (const [label, body] of [['chat', chat], ['2D/3D switch', toggle]] as const) {
+            expect(prop(body, 'border-radius'), label).toBe(token('radius'));
+            expect(prop(body, 'padding'), label).toBe(token('padding'));
+            expect(prop(body, 'border-width'), label).toBe(token('border-width'));
+        }
+    });
+
+    it('reaches the Friends, Decorate and mute buttons with no box of their own', () => {
+        const friends = ruleIn('src/app/features/town/ui/hub-menu/hub-menu.component.ts', '.dock-friends');
+        const decorate = ruleIn('src/app/features/home/ui/home-editor/home-editor.component.ts', '.dock-button');
+        const mute = ruleIn('src/app/features/settings/ui/mute-shortcut/mute-shortcut.component.ts', '.mute-indicator');
+        for (const [label, body] of [['Friends', friends], ['Decorate', decorate], ['mute', mute]] as const) {
+            expect(body, label).not.toMatch(/border-radius|padding|border-width|--lib-game-btn-(radius|padding|border-width)/);
+        }
+    });
+
+    it('is inherited by a docked libGameBtn from the dock host', () => {
+        const style = document.createElement('style');
+        style.textContent = `app-hud-dock {${geometryRule}}`;
+        document.head.append(style);
+        try {
+            TestBed.configureTestingModule({
+                imports: [DockedButtonHost],
+                providers: [{ provide: TranslationService, useValue: { instant: (key: string) => key } }],
+            });
+            const fixture = TestBed.createComponent(DockedButtonHost);
+            fixture.detectChanges();
+            const root: HTMLElement = fixture.nativeElement;
+            const dock = root.querySelector('app-hud-dock')!;
+            const button = dock.querySelector<HTMLButtonElement>('button.docked')!;
+            for (const name of ['radius', 'padding', 'border-width']) {
+                // jsdom computes declared custom properties but does not inherit them.
+                let node: Element | null = button;
+                while (node && !getComputedStyle(node).getPropertyValue(`--lib-game-btn-${name}`).trim()) node = node.parentElement;
+                expect(node, name).toBe(dock);
+                expect(getComputedStyle(node!).getPropertyValue(`--lib-game-btn-${name}`).trim(), name).toBe(token(name));
+            }
+        } finally {
+            style.remove();
         }
     });
 });

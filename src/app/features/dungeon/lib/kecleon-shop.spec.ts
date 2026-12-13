@@ -35,6 +35,7 @@ import type { UnpaidItem } from './turn-system/dungeon-turn.store';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { Tile } from '../../../shared/lib/floor-generator';
+import { NEUTRAL_LOOT_KEY } from '../../../shared/lib/items/floor-loot-pool';
 
 /**
  * G3 (doc 30 §1.3) — the in-dungeon Kecleon shop, end to end at the level
@@ -76,7 +77,7 @@ const APPLE = 'apple';
 
 function makeState(shop = CARPET): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(makeTiles(6, 6, shop));
+    state.processGenerationResult(makeTiles(6, 6, shop), NEUTRAL_LOOT_KEY);
     return state;
 }
 
@@ -191,6 +192,9 @@ function fakeStore(inventory: { itemKey: string; count: number; sticky?: boolean
             hostile = value;
         },
         shopTheftValue: () => theftValue,
+        bookStolenWare(price: number) {
+            theftValue += price;
+        },
         onShopCarpet: () => onCarpet,
         setOnShopCarpet(value: boolean) {
             onCarpet = value;
@@ -670,7 +674,7 @@ describe('kecleon shop — thievery', () => {
         expect(store.unpaidItems()).toHaveLength(0);
     });
 
-    it('once the brothers are hostile the shelf is just floor loot', () => {
+    it('once the brothers are hostile a ware goes straight into the bag, and is still stolen', () => {
         const { handler, context, player, store } = harness();
         store.setShopHostile(true);
 
@@ -678,6 +682,20 @@ describe('kecleon shop — thievery', () => {
 
         expect(store.inventory()).toEqual([{ itemKey: ORAN, count: 1 }]);
         expect(store.unpaidItems()).toHaveLength(0);
+        // Striking (or beating) Kecleon first no longer makes the shelf free
+        // (Discord 2026-12-09): the ware's price is booked as theft at once.
+        expect(store.shopTheftValue()).toBe(120);
+    });
+
+    it('plain floor loot on a hostile floor is never booked', () => {
+        const { handler, context, player, store, state } = harness({ stocked: false });
+        store.setShopHostile(true);
+        state.setItemAt(2, 2, APPLE, 1);
+
+        handler.checkTile(player, { x: 2, y: 2 }, context);
+
+        expect(store.inventory()).toEqual([{ itemKey: APPLE, count: 1 }]);
+        expect(store.shopTheftValue()).toBe(0);
     });
 
     it('the rank penalty scales with the value taken and is capped', () => {

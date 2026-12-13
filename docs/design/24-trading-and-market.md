@@ -466,6 +466,7 @@ export const TRADE_RULES: Readonly<Record<string, TradeRule>>;
 | `megaStone: true` | **no** | progression-bound (doc: pmd-mega) |
 | `evolutionItem: true` | **no** | consumed at the Spring; a market makes evolution a purchase |
 | mission/quest items, rescue thank-you items | **no** | they carry obligations |
+| `retired: true` | **no** | sold and found nowhere (owner, 2026-12-12; Heat Wave's TM, doc 06 §3.10). Its row stays, so a held copy keeps its prices |
 
 `ItemDef` gains `vaultEligible?: false` (default true for the yes rows; the
 generator derives `vaultEligible = !(untradeable ?? false) && !megaStone &&

@@ -102,7 +102,7 @@ export const pmdProfileSchema = {
 
 /** One doc per recruited Pokémon (doc 09 §1). partySlot 0 = leader, 1 = partner, -1 = storage. */
 export const pmdRosterSchema = {
-    version: 14,
+    version: 15,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -299,6 +299,22 @@ export const pmdRosterSchema = {
             type: 'string',
             maxLength: 24,
         },
+        /**
+         * v15: the IQ skills the player switched off for it at the team
+         * desk (owner 2026-12-10): still learned, no effect in a dungeon
+         * until switched back on. Names from the IQ table, at most one per
+         * skill (`IQ_SKILLS_OFF_MAX`). Absent = every skill on, which is
+         * every Pokémon saved before this and the default for every new
+         * one. Read through `normalizeIqSkillsOff`, never raw.
+         */
+        iqSkillsOff: {
+            type: 'array',
+            maxItems: 64,
+            items: {
+                type: 'string',
+                maxLength: 32,
+            },
+        },
     },
     required: [
         'id',
@@ -328,7 +344,8 @@ export const pmdRosterSchema = {
  * none, so it is called by its species as before), v13 `favorite` (a
  * saved Pokémon arrives unstarred, so the box keeps its order), v14 `forme`
  * (a saved Pokémon arrives in its base forme, which is the one it was
- * always in). All
+ * always in), v15 `iqSkillsOff` (a saved Pokémon arrives with every IQ
+ * skill on, which is what every skill always was). All
  * optional, none reshaping what was already stored — a saved Pokémon keeps
  * everything it had and simply arrives with nothing stuck to it and nothing
  * linked, which is what it was.
@@ -348,6 +365,7 @@ export const pmdRosterMigrations = {
     12: (doc: unknown) => doc,
     13: (doc: unknown) => doc,
     14: (doc: unknown) => doc,
+    15: (doc: unknown) => doc,
 };
 
 /**

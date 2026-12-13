@@ -83,6 +83,8 @@ export class FakeDatabaseService {
     readonly replaceSave = DatabaseService.prototype.replaceSave;
     readonly saveSettled = DatabaseService.prototype.saveSettled;
     readonly clearRunState = DatabaseService.prototype.clearRunState;
+    /** The expedition board's read, and the sync prompt's (its parked runs). */
+    readonly listRunStates = DatabaseService.prototype.listRunStates;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
     readonly ready = Promise.resolve();
     /** What `SyncService` asks before deciding: this database was never thrown away by the recovery screen. */

@@ -1,5 +1,7 @@
 # 66 — Loading screens: the curtain over every scene handoff
 
+<!-- doc-followups-baseline: 2 -->
+
 > **Status 2026-10-28: built, concept A (owner's pick, 2026-10-28).** First
 > landed as #1172 and reverted in #1174: build-sites run 40656350368 had 47
 > e2e failures, because the curtain took pointer input and stayed down over a

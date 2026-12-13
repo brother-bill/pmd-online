@@ -17,7 +17,7 @@ import {
     ITEM_MASTER_HEAL_HP_FRACTION,
     PP_SAVER_CHANCE,
     iqBellyCapMultiplier,
-    iqBellyDrainScale,
+    iqBellyDrainSteps,
     iqHealMultiplier,
     iqMultitalentBonus,
 } from './iq-skills';
@@ -32,7 +32,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { IQ_SKILL_EFFECTS } from '../../../../shared/lib/pokemon-data/pmd-iq-effects';
 import { gummiIqGain, iqGainFor } from '../../../../shared/lib/pokemon-data/pmd-gummi';
 import type { TypeName } from '@pkmn/data';
-import { cafeMealBellyDrainScale } from '../../../../shared/lib/cafe-meal/cafe-meal';
+import { cafeMealBellyDrainSteps } from '../../../../shared/lib/cafe-meal/cafe-meal';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { pushLog } from '../../../../../testing/log-text';
@@ -749,23 +749,21 @@ describe('belly drain and max belly', () => {
         expect(await run()).toEqual({ belly: expected, maxBelly: expected });
     });
 
-    it('IQ line "When it leads, the team’s Belly empties more slowly." (Energy Saver): the drain scaled below 1', () => {
+    it('IQ line "When it leads, the team’s Belly empties more slowly." (Energy Saver): a step down the drain table', () => {
         expect(IQ_SKILL_EFFECTS['Energy Saver']).toBe("When it leads, the team's Belly empties more slowly.");
         const plain = body('player');
         const saver = body('player');
         saver.stats.iqSkills = ['Energy Saver'];
-        expect(iqBellyDrainScale(plain)).toBe(1);
-        expect(iqBellyDrainScale(saver)).toBe(BALANCE.energySaverBellyDrainScale);
-        expect(iqBellyDrainScale(saver)).toBeLessThan(1);
+        expect(iqBellyDrainSteps(plain)).toBe(0);
+        expect(iqBellyDrainSteps(saver)).toBe(BALANCE.energySaverBellyDrainSteps);
+        expect(iqBellyDrainSteps(saver)).toBeLessThan(0);
     });
 
-    it('BALANCE.cafeMeal "hearty" docstring: the larger slow-down of the meal and Energy Saver, never both', () => {
-        const hearty = BALANCE.cafeMeal.buffs.hearty.bellyDrainScale;
-        const saver = BALANCE.energySaverBellyDrainScale;
-        expect(cafeMealBellyDrainScale(1, 'hearty')).toBe(hearty);
-        expect(cafeMealBellyDrainScale(saver, 'hearty')).toBe(Math.min(saver, hearty));
-        expect(cafeMealBellyDrainScale(1, null)).toBe(1);
-        expect(cafeMealBellyDrainScale(1, 'bright')).toBe(1);
+    it('BALANCE.cafeMeal "hearty" docstring: one slow-down step, adding to Energy Saver\'s (#6317)', () => {
+        expect(cafeMealBellyDrainSteps('hearty')).toBe(BALANCE.cafeMeal.buffs.hearty.bellyDrainSteps);
+        expect(cafeMealBellyDrainSteps('hearty')).toBeLessThan(0);
+        expect(cafeMealBellyDrainSteps(null)).toBe(0);
+        expect(cafeMealBellyDrainSteps('bright')).toBe(0);
     });
 });
 

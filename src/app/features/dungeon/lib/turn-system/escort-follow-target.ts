@@ -1,4 +1,3 @@
-import { EnemyAI } from './enemy-ai';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 
 /**
@@ -24,7 +23,19 @@ import type { DungeonEntity, TurnEngineContext } from './entity-types';
  * One per engine, and an engine is built per floor, so a new floor starts
  * with no picks.
  */
+/**
+ * The two teammate lookups the pick needs, from `EnemyAI` (the turn engine
+ * passes it in, so this file does not import the AI and stays out of its
+ * type-import cycle).
+ */
+export interface TeammateSense {
+    seesTeammate(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): boolean;
+    teammatePathLength(entity: DungeonEntity, mate: DungeonEntity, context: TurnEngineContext): number;
+}
+
 export class EscortFollowTargets {
+    constructor(private readonly sense: TeammateSense) {}
+
     /** Escort id → the id of the teammate it follows. */
     private readonly held = new Map<string, string>();
 
@@ -41,14 +52,14 @@ export class EscortFollowTargets {
         const living = [leader, ...mates].filter(mate => mate.stats.hp > 0);
         const heldId = this.held.get(escort.id);
         const kept = heldId === undefined ? undefined : living.find(mate => mate.id === heldId);
-        if (kept && EnemyAI.seesTeammate(escort, kept, context)) return kept;
+        if (kept && this.sense.seesTeammate(escort, kept, context)) return kept;
 
         // The host's leader first, so a strict `<` gives him every tie.
         let pick = leader;
-        let best = leader.stats.hp > 0 ? EnemyAI.teammatePathLength(escort, leader, context) : Infinity;
+        let best = leader.stats.hp > 0 ? this.sense.teammatePathLength(escort, leader, context) : Infinity;
         for (const mate of living) {
             if (mate === leader) continue;
-            const steps = EnemyAI.teammatePathLength(escort, mate, context);
+            const steps = this.sense.teammatePathLength(escort, mate, context);
             if (steps < best) {
                 best = steps;
                 pick = mate;

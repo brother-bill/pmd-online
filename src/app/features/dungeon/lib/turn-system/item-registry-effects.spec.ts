@@ -136,6 +136,7 @@ function makeHarness(itemKeys: string[], entity: DungeonEntity, enemies: Dungeon
             if (entry) entry.count -= 1;
         },
         restoreBelly: (n: number) => void (flags.bellyRestored += n),
+        raiseMaxBelly: () => 0,
         setEndReason: (r: string) => void (flags.endReason = r),
         // Cleanse Orb (doc 30 §1.4): nothing here is sticky, so the honest
         // stand-in returns 0 — the orb's "nothing was stuck" branch.

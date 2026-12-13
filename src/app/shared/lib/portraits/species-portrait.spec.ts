@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { AssetService } from '../../../core/services/asset.service';
 import type { PortraitManifest } from './portrait-loader.service';
 import { PortraitLoaderService } from './portrait-loader.service';
-import { loadSpeciesArt, loadSpeciesPortraitUrl, speciesArtStatus } from './species-portrait';
+import { loadSpeciesArt, loadSpeciesPortraitUrl, portraitOf, speciesArtStatus, speciesPortrait } from './species-portrait';
 
 /**
  * A species' portrait, through the real loader against a fake CDN (owner
@@ -98,14 +98,14 @@ describe('a species portrait', () => {
     });
 
     it("draws Squawkabilly-Blue with its own portrait, not the Substitute's", async () => {
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue')).toBe(
+        expect(await loadSpeciesPortraitUrl(loader, speciesPortrait('Squawkabilly-Blue'))).toBe(
             'https://cdn.test/portraits/0931/0001/Normal.png',
         );
         expect(requested.some(url => url.includes('/portraits/0000/'))).toBe(false);
     });
 
     it('draws a shiny with the forme recolour when the CDN has it', async () => {
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue', { shiny: true })).toBe(
+        expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Squawkabilly-Blue', shiny: true }))).toBe(
             'https://cdn.test/portraits/0931/0001_0001/Normal.png',
         );
     });
@@ -113,63 +113,63 @@ describe('a species portrait', () => {
     it('falls back to the plain forme when the recolour is missing', async () => {
         const { '0001/0001': _gone, ...rest } = SQUAWKABILLY.variants;
         manifests['0931'] = { ...SQUAWKABILLY, variants: rest };
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue', { shiny: true })).toBe(
+        expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Squawkabilly-Blue', shiny: true }))).toBe(
             'https://cdn.test/portraits/0931/0001/Normal.png',
         );
     });
 
     it('draws a forme SpriteCollab has no portrait for as its species', async () => {
         manifests['0931'] = { ...SQUAWKABILLY, variants: { '0000': variant('0000') } };
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue')).toBe(
+        expect(await loadSpeciesPortraitUrl(loader, speciesPortrait('Squawkabilly-Blue'))).toBe(
             'https://cdn.test/portraits/0931/0000/Normal.png',
         );
     });
 
     it('is null with no manifest, so the pane shows its "?"', async () => {
         delete manifests['0931'];
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue')).toBeNull();
+        expect(await loadSpeciesPortraitUrl(loader, speciesPortrait('Squawkabilly-Blue'))).toBeNull();
         expect(requested.some(url => url.includes('/portraits/0000/'))).toBe(false);
     });
 
     it('is null when neither the forme nor the base variant exists', async () => {
         manifests['0931'] = { ...SQUAWKABILLY, variants: { '0002': variant('0002') } };
-        expect(await loadSpeciesPortraitUrl(loader, 'Squawkabilly-Blue')).toBeNull();
+        expect(await loadSpeciesPortraitUrl(loader, speciesPortrait('Squawkabilly-Blue'))).toBeNull();
     });
 
     it('is null for a species the dex does not know, without asking the CDN', async () => {
-        expect(await loadSpeciesPortraitUrl(loader, 'Missingno')).toBeNull();
+        expect(await loadSpeciesPortraitUrl(loader, speciesPortrait('Missingno'))).toBeNull();
         expect(requested).toEqual([]);
     });
 
     describe('a Pokémon that arrived as another form (arrivedAs)', () => {
         it('draws an Unown that arrived as Unown-B with B, and a shiny with its recolour', async () => {
-            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-B' } })).toBe(
+            expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }))).toBe(
                 'https://cdn.test/portraits/0201/0001/Normal.png',
             );
             expect(
-                await loadSpeciesPortraitUrl(loader, 'Unown', { shiny: true, arrivedAs: { name: 'Unown-B' } }),
+                await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Unown', shiny: true, arrivedAs: { name: 'Unown-B' } })),
             ).toBe('https://cdn.test/portraits/0201/0001_0001/Normal.png');
-            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-!' } })).toBe(
+            expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-!' } }))).toBe(
                 'https://cdn.test/portraits/0201/0026/Normal.png',
             );
         });
 
         it("draws a form with no portrait as its species — the nearest art, from its own dex", async () => {
-            expect(await loadSpeciesPortraitUrl(loader, 'Flabébé', { arrivedAs: { name: 'Flabébé-Blue' } })).toBe(
+            expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Flabébé', arrivedAs: { name: 'Flabébé-Blue' } }))).toBe(
                 'https://cdn.test/portraits/0669/0000/Normal.png',
             );
             expect(
-                await loadSpeciesPortraitUrl(loader, 'Flabébé', { shiny: true, arrivedAs: { name: 'Flabébé-Blue' } }),
+                await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Flabébé', shiny: true, arrivedAs: { name: 'Flabébé-Blue' } })),
             ).toBe('https://cdn.test/portraits/0669/0000_0001/Normal.png');
         });
 
         it("never asks another species' directory, nor the Substitute's placeholder", async () => {
             // An arrivedAs left over from before it evolved names another species.
-            expect(await loadSpeciesPortraitUrl(loader, 'Pikachu', { arrivedAs: { name: 'Unown-B' } })).toBe(
+            expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Pikachu', arrivedAs: { name: 'Unown-B' } }))).toBe(
                 'https://cdn.test/portraits/0025/0000/Normal.png',
             );
             delete manifests['0201'];
-            expect(await loadSpeciesPortraitUrl(loader, 'Unown', { arrivedAs: { name: 'Unown-B' } })).toBeNull();
+            expect(await loadSpeciesPortraitUrl(loader, portraitOf({ species: 'Unown', arrivedAs: { name: 'Unown-B' } }))).toBeNull();
             const dirs = requested.map(url => /portraits\/(\d{4})\//.exec(url)?.[1]);
             expect(dirs).not.toContain('0000');
             expect(new Set(dirs)).toEqual(new Set(['0201', '0025']));
@@ -178,27 +178,42 @@ describe('a species portrait', () => {
 
     describe('its art status', () => {
         it('is portrait-only for a species with a portrait but no sprites', async () => {
-            expect(await loadSpeciesArt(loader, 'Squawkabilly-Blue')).toEqual({
+            expect(await loadSpeciesArt(loader, speciesPortrait('Squawkabilly-Blue'))).toEqual({
                 url: 'https://cdn.test/portraits/0931/0001/Normal.png',
                 status: 'portrait-only',
             });
         });
 
         it('is full for a species with both', async () => {
-            expect((await loadSpeciesArt(loader, 'Pikachu')).status).toBe('full');
+            expect((await loadSpeciesArt(loader, speciesPortrait('Pikachu'))).status).toBe('full');
         });
 
         it('is none with neither', async () => {
             delete manifests['0931'];
-            expect(await loadSpeciesArt(loader, 'Squawkabilly-Blue')).toEqual({
+            expect(await loadSpeciesArt(loader, speciesPortrait('Squawkabilly-Blue'))).toEqual({
                 url: null,
                 status: 'none',
             });
-            expect((await loadSpeciesArt(loader, 'Missingno')).status).toBe('none');
+            expect((await loadSpeciesArt(loader, speciesPortrait('Missingno'))).status).toBe('none');
         });
 
         it('says nothing when a sprited species has no portrait (a failed fetch, not missing art)', () => {
             expect(speciesArtStatus(true, false)).toBeNull();
         });
+    });
+});
+
+describe('portraitOf / speciesPortrait', () => {
+    it("reads a Pokémon's coat however its source spells it, and a species as the base coat", () => {
+        expect(portraitOf({ species: 'Groudon', shiny: true })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null });
+        // A peer's presence says 1, not true.
+        expect(portraitOf({ species: 'Groudon', shiny: 1 })).toEqual({ species: 'Groudon', shiny: true, arrivedAs: null });
+        expect(portraitOf({ species: 'Groudon', shiny: 0 })).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null });
+        expect(portraitOf({ species: 'Unown', shiny: null, arrivedAs: { name: 'Unown-B' } })).toEqual({
+            species: 'Unown',
+            shiny: false,
+            arrivedAs: { name: 'Unown-B' },
+        });
+        expect(speciesPortrait('Groudon')).toEqual({ species: 'Groudon', shiny: false, arrivedAs: null });
     });
 });

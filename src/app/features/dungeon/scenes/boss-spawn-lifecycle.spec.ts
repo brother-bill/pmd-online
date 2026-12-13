@@ -25,7 +25,7 @@ function harness(count: number) {
         bossArena: { bossSpawns: Array.from({ length: count }, (_, i) => ({ x: i + 1, y: 1 })) },
         run: {
             dungeon: () => ({ boss: { species: 'Bidoof', dexNo: 399, count } }),
-            runInstanceId: () => 'original-run', runSeed: () => 42,
+            runInstanceId: () => 'original-run', runSeed: () => 42, contentsRunSeed: () => 42,
             bossLevel: () => 5, dl: () => 5, isRaid: () => false, isPit: () => false, isActive: () => true,
         },
         dungeonTurnStore: { floorNumber: () => 3 },

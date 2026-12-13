@@ -26,7 +26,7 @@ import { LUMINOUS_RIBBON_ID, evolutionFitFor } from '../../../dungeon/lib/progre
  * `teachMoveFromTm` (what `ItemUseHandler.teachMove` asks), and a row's TM
  * fact is the bag picker's `tmTargetFact`. A give is Chansey's own
  * (`HeldItemService`), and a Gummi feed of any size is `GummiFeedService`,
- * which Chansey's Feed uses too. Pure and Angular-free; the
+ * which Spinda's Café juice bar uses too. Pure and Angular-free; the
  * service writes, the dialog draws.
  */
 

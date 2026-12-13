@@ -19,8 +19,9 @@ import {
  *
  * - **Priority to the dash (§4.2).** The dungeon has no in-turn order to
  *   move up, so priority becomes reach: a damaging move with priority above
- *   zero is `front-2`, physical and special alike, without cutting corners,
- *   as EoS's own dash group does not. +1, +2 and above all map the same way
+ *   zero is `front-2`, physical and special alike, with a row that does not
+ *   cut corners, as EoS's own dash group's does not (used, it passes a wall
+ *   corner anyway; the row only steers the AI, `passesWallCorner`). +1, +2 and above all map the same way
  *   (§6(d)'s default). A negative priority means nothing and is dropped.
  * - **Field-wide to the room or the floor (§4.3).** A floor state (a
  *   weather, a terrain, a room such as Trick Room) is `floor` with target
@@ -41,7 +42,7 @@ export interface MoveReach {
     readonly cutsCorners: boolean;
 }
 
-/** §4.2: the dash. Two tiles, no corner cutting (EoS's dash group). */
+/** §4.2: the dash. Two tiles, a row without corner cutting (EoS's dash group). */
 export const DASH_REACH: MoveReach = Object.freeze({ range: 'front-2', target: 'enemy', cutsCorners: false });
 
 /** §4.3: a weather, terrain or room. One floor state; no body is a target. */

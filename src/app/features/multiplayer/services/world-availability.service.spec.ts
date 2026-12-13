@@ -50,6 +50,8 @@ function setup(options: { directoryAnswers?: (WorldDirectory | null)[] } = {}) {
     const crash = {
         connectivityBreadcrumb: vi.fn(),
         captureMessage: vi.fn(),
+        /** The budget lets everything through, untagged, unless a test says otherwise. */
+        admitDegradation: vi.fn((): Record<string, string> | null => ({})),
         reportRejection: vi.fn(() => (error: unknown) => { throw error; }),
     };
     TestBed.configureTestingModule({
@@ -145,6 +147,40 @@ describe('WorldAvailabilityService', () => {
         session.worldState.set({ state: 'refused', reason: 'banned' });
         flush();
         expect(crash.captureMessage).toHaveBeenCalledTimes(2);
+    });
+
+    it('asks the budget with the cause, or offline, and sends only what it admits, with its tags (2026-12-12)', () => {
+        const { crash, session, lose, directoryFailed } = setup();
+        crash.admitDegradation.mockReturnValueOnce(null);
+        lose('lost');
+        expect(crash.admitDegradation).toHaveBeenLastCalledWith(WORLD_UNAVAILABLE_WHERE, 'Town world unavailable: socket-lost');
+        // Withheld: still the breadcrumb, never the event.
+        expect(crash.captureMessage).not.toHaveBeenCalled();
+        expect(crash.connectivityBreadcrumb).toHaveBeenCalledOnce();
+
+        session.worldState.set({ state: 'off' });
+        crash.admitDegradation.mockReturnValueOnce({ budget_kind: 'world-unavailable:directory-network', sample_rate: '0.1' });
+        directoryFailed('directory-network');
+        expect(crash.admitDegradation).toHaveBeenLastCalledWith(WORLD_UNAVAILABLE_WHERE, 'Town world unavailable: directory-network');
+        expect(crash.captureMessage).toHaveBeenCalledOnce();
+        const [message, context] = crash.captureMessage.mock.calls[0] as [string, { tags: Record<string, string>; fingerprint: string[] }];
+        expect(message).toBe(WORLD_UNAVAILABLE_MESSAGE);
+        expect(context.fingerprint).toEqual([WORLD_UNAVAILABLE_WHERE, 'directory-network']);
+        expect(context.tags).toMatchObject({ cause: 'directory-network', budget_kind: 'world-unavailable:directory-network', sample_rate: '0.1' });
+    });
+
+    it('asks the budget with offline when the browser says so, unless the cause is the server\'s', () => {
+        const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+        try {
+            const { crash, session, flush, directoryFailed } = setup();
+            directoryFailed('directory-parse');
+            expect(crash.admitDegradation).toHaveBeenLastCalledWith(WORLD_UNAVAILABLE_WHERE, 'Town world unavailable: directory-parse');
+            session.worldState.set({ state: 'lost', reason: 'lost' });
+            flush();
+            expect(crash.admitDegradation).toHaveBeenLastCalledWith(WORLD_UNAVAILABLE_WHERE, 'Town world unavailable: offline');
+        } finally {
+            online.mockRestore();
+        }
     });
 
     it('says nothing when the row does not say unavailable', () => {
