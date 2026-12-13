@@ -369,7 +369,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 250 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 256 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -586,8 +586,8 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 250 discs are on sale: §3.10's 129, the 120 and
-Heat Wave.
+`scripts/tm-rule.spec.ts`), so 256 discs are on sale: §3.10's 129, the 120,
+the six whose checks cleared on 2026-12-13 (build item 2) and Heat Wave.
 
 ### What is missing
 
@@ -829,18 +829,21 @@ Open item below.
    disc is a move a TM now reaches. A TM's name is the English move name, so
    no i18n key is added.
 
-   *As built (2026-12-13).* The 121 rows (the 120 and Heat Wave) are
-   `SCARLET_VIOLET_TM_LIST`, spread at the end of `TM_LIST`;
-   `RETIRED_TM_LIST` is empty. The spec is `scripts/tm-rule.spec.ts`, on
-   node's runner because doc 83's audit is a script (`test:tm-rule`, part of
-   `pnpm run test`). It reads doc 83's verdict through `checkIfReached`, which
-   runs `classify` with every move treated as a priority row, since a disc
-   alone does not put a move in that subset. It also pins the tier and the
-   6,500 price per row against the dex. The app's daily-board golden moved
-   two rewards (Bug Buzz to Chilling Water, Thunder Wave to Taunt), and
+   *As built (2026-12-13).* 127 rows are `SCARLET_VIOLET_TM_LIST`, spread
+   at the end of `TM_LIST`: the 120, the six build item 2's checks cleared
+   first (Fire, Grass and Water Pledge, Flip Turn, Temper Flare and Tera
+   Blast, all tier 2), and Heat Wave. `RETIRED_TM_LIST` is empty. The spec
+   is `scripts/tm-rule.spec.ts`, on node's runner because doc 83's audit is
+   a script (`test:tm-rule`, part of `pnpm run test`). It reads doc 83's
+   verdict through `checkIfReached`, which runs `classify` with every move
+   treated as a priority row, since a disc alone does not put a move in that
+   subset. It also pins the tier and the 6,500 price per row against the
+   dex, and the ten held moves' verdicts. The app's daily-board golden moved
+   two rewards (Bug Buzz to Close Combat, Thunder Wave to Tera Blast), and
    pmd-shared's 2026-01-04 golden re-recorded unchanged, since no draw that
-   day lands on a disc. `i18n/english-literals.json` counts the new move
-   names as known English.
+   day lands on a disc. Doc 83 now lists 756 moves (738 before), each new
+   disc's move reached by `TM`. `i18n/english-literals.json` counts the new
+   move names as known English.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -854,7 +857,8 @@ Open item below.
 ### Open items
 
 - #6513 done: **Build item 1** (owner, 2026-12-12: rule A, all 120,
-  6,500 each, and Heat Wave back as a Scarlet and Violet TM). It answers
+  6,500 each, and Heat Wave back as a Scarlet and Violet TM), with the six
+  moves build item 2's checks cleared. It answers
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
