@@ -32,7 +32,12 @@
  * painted trees, a river, a drop) unless a yard cell a piece can stand on
  * samples it. The yard refuses every cell over a collider
  * (`blockedYardCells`), so nothing stands there to lean, and flattening the
- * bank would sink the trees the camp paints on it.
+ * bank would sink the trees the camp paints on it. A texel no walker
+ * reaches from the arrival point keeps its byte on the same terms: the
+ * Spring's pool, its shore and the woods beside it lie behind a wall nobody
+ * crosses, with no collider of their own, and blending them towards the yard
+ * would drop the shore under the water's level and sink the bank's trees
+ * (#6142, the Spring's 17×17).
  *
  * `<camp>` is a camp id (`CampId`): the yard square is that camp's limit.
  *
@@ -157,15 +162,52 @@ function blendIntoYard(value: number, doorValue: number, yard: MapRect, point: M
 }
 
 /**
+ * The texels a walker reaches: a 4-way flood over texel centres from the
+ * arrival point's texel, never into a centre inside a collider. Colliders
+ * sit on the 8 px grid a texel is, so a wall stays a wall at this grain.
+ * `null` (every texel reached) for a map with no arrival point.
+ */
+function reachedTexels(start: MapPoint | undefined, colliders: readonly ColliderSpec[], cols: number, rows: number, texelPx: number): Uint8Array | null {
+    if (!start) return null;
+    const centre = (index: number): MapPoint => ({ x: (index % cols) * texelPx + texelPx / 2, y: Math.floor(index / cols) * texelPx + texelPx / 2 });
+    const reached = new Uint8Array(cols * rows);
+    const first = Math.min(rows - 1, Math.floor(start.y / texelPx)) * cols + Math.min(cols - 1, Math.floor(start.x / texelPx));
+    const queue = [first];
+    reached[first] = 1;
+    for (let head = 0; head < queue.length; head++) {
+        const index = queue[head];
+        const i = index % cols;
+        const visit = (other: number) => {
+            if (reached[other] || insideCollider(centre(other), colliders)) return;
+            reached[other] = 1;
+            queue.push(other);
+        };
+        if (i > 0) visit(index - 1);
+        if (i < cols - 1) visit(index + 1);
+        if (index >= cols) visit(index - cols);
+        if (index < (rows - 1) * cols) visit(index + cols);
+    }
+    return reached;
+}
+
+/**
  * The texels a re-flatten keeps (#6142): each whose centre lies inside one
- * of the map's colliders, unless a cell of the yard square that the yard
+ * of the map's colliders or that no walker reaches (`reached`, the ground
+ * behind the Spring's wall), unless a cell of the yard square that the yard
  * does NOT refuse (`hitsColliders`, as `blockedYardCells` asks it) reads
  * it. A cell's ground is bilinear between texel centres, so a texel
  * centred less than `texelPx` from a cell, on both axes, is part of that
  * cell's ground: flattening it keeps a free cell level to its edges where
  * the cell grid sits half a texel off the texel grid (the Cliff's rows).
  */
-function keptTexels(yard: MapRect, colliders: readonly ColliderSpec[], cols: number, rows: number, texelPx: number): Uint8Array {
+function keptTexels(
+    yard: MapRect,
+    colliders: readonly ColliderSpec[],
+    reached: Uint8Array | null,
+    cols: number,
+    rows: number,
+    texelPx: number,
+): Uint8Array {
     const cellCols = Math.round(yard.w / CELL_PX);
     const cellRows = Math.round(yard.h / CELL_PX);
     const cell = (col: number, row: number): MapRect => ({ x: yard.x + col * CELL_PX, y: yard.y + row * CELL_PX, w: CELL_PX, h: CELL_PX });
@@ -176,7 +218,8 @@ function keptTexels(yard: MapRect, colliders: readonly ColliderSpec[], cols: num
     const kept = new Uint8Array(cols * rows);
     for (let index = 0; index < kept.length; index++) {
         const point = { x: (index % cols) * texelPx + texelPx / 2, y: Math.floor(index / cols) * texelPx + texelPx / 2 };
-        if (!insideCollider(point, colliders)) continue;
+        const behindWall = !!reached && !reached[index];
+        if (!behindWall && !insideCollider(point, colliders)) continue;
         // The cells whose px lie within one texel of this centre, on both axes.
         const col0 = Math.max(0, Math.floor((point.x - texelPx - yard.x) / CELL_PX));
         const col1 = Math.min(cellCols - 1, Math.ceil((point.x + texelPx - yard.x) / CELL_PX) - 1);
@@ -203,7 +246,7 @@ export interface ReflattenedHeightmap {
     readonly yard: MapRect;
     /** How many texels changed value. */
     readonly changedTexels: number;
-    /** How many texels in reach of the yard kept their byte for a collider over them. */
+    /** How many texels in reach of the yard kept their byte for a collider over them, or for lying where no walker reaches. */
     readonly keptTexels: number;
 }
 
@@ -215,10 +258,12 @@ export interface ReflattenedHeightmap {
  * already had. Texels within `yardBlendPx` of the square blend towards it
  * from their OWN value (a hand edit there is softened, never replaced by
  * the first pass's clearing), and every texel past that keeps its byte. So
- * does every texel whose centre lies inside one of the map's colliders
- * (#6142) and that no free yard cell reads (`keptTexels`): the edge bank
- * and the camp's own water and drops stay where they were, and the yard
- * refuses those cells anyway. Run it once when a camp's
+ * does every texel whose centre lies inside one of the map's colliders, or
+ * that no walker reaches from the `spawn` point (#6142), and that no free
+ * yard cell reads (`keptTexels`): the edge bank, the camp's own water and
+ * drops, and the ground behind a wall (the Spring's pool and the woods
+ * beside it) stay where they were, and the yard refuses those cells
+ * anyway. Run it once when a camp's
  * yard limit grows: a repeat run keeps the square and everything past the
  * blend, and softens the blend ring a little further towards the yard.
  * Throws on a map with no `house` point or an image whose size is not the
@@ -238,7 +283,8 @@ export function reflattenCampYard(image: GrayImage, map: TiledMapJson, camp: Cam
     const yard = campYardSquare(house, camp);
     const doorTexel = Math.min(rows - 1, Math.floor(house.y / texelPx)) * cols + Math.min(cols - 1, Math.floor(house.x / texelPx));
     const doorValue = image.data[doorTexel];
-    const kept = keptTexels(yard, data.rawColliders, cols, rows, texelPx);
+    const reached = reachedTexels(data.anchors.get('spawn'), data.rawColliders, cols, rows, texelPx);
+    const kept = keptTexels(yard, data.rawColliders, reached, cols, rows, texelPx);
     const out = new Uint8Array(image.data);
     let changedTexels = 0;
     let keptCount = 0;
@@ -426,7 +472,7 @@ function runReflatten(map: TiledMapJson, camp: CampId, source: string, target: s
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, encodeGrayPng(done.image));
     const { yard } = done;
-    log(`${target}: yard ${yard.w}×${yard.h} px at (${yard.x},${yard.y}) flat at ${done.doorValue}; ${done.changedTexels} texels changed, ${done.keptTexels} under colliders kept, the rest kept`);
+    log(`${target}: yard ${yard.w}×${yard.h} px at (${yard.x},${yard.y}) flat at ${done.doorValue}; ${done.changedTexels} texels changed, ${done.keptTexels} under colliders or behind walls kept, the rest kept`);
     return 0;
 }
 

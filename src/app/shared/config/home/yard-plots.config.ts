@@ -23,8 +23,8 @@ import type { CampId as BaseTerrainId } from '../camp-id';
  * Where a row is sold is the camp's to say (#6142, owner 2026-12-09): a yard
  * grows only as far as its camp's ground holds, `YARD_LIMIT_BY_CAMP`. The
  * rows past 15×15 (`broad`, `grand`) are sold on Snow, Cliff, Canyon and
- * Cave Stop, whose ground holds the 19×19 (2026-12-13); every other camp
- * stops at `full`.
+ * Cave Stop, whose ground holds the 19×19 (2026-12-13), and `broad` on the
+ * Spring, whose ground holds the 17×17; every other camp stops at `full`.
  *
  * `offered: false` keeps a row out of `nextYardPlot` on every camp; a yard
  * that already holds that size still counts as owning it. Every row is
@@ -47,7 +47,7 @@ export const YARD_PLOTS = [
     { id: 'wide', w: 13, h: 13, offered: true },
     // On sale since the 3D camp draws it (#4606): flat ground, scenery clear, the camera fits it.
     { id: 'full', w: 15, h: 15, offered: true },
-    // Past 15×15 (#6142): sold only on a camp whose `YARD_LIMIT_BY_CAMP` row reaches them (Snow, Cliff, Canyon, Cave Stop).
+    // Past 15×15 (#6142): sold only on a camp whose `YARD_LIMIT_BY_CAMP` row reaches them (Snow, Cliff, Canyon, Cave Stop; the 17×17 on the Spring too).
     { id: 'broad', w: 17, h: 17, offered: true },
     { id: 'grand', w: 19, h: 19, offered: true },
 ] as const satisfies readonly YardPlotDef[];
@@ -78,10 +78,18 @@ export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: 
  * from the door, their nearest arrival point, road sign or road home is
  * 236, 344 and 200 px off, and a 19×19 reaches 152. Cave Stop holds it
  * too (2026-12-13), its arrival point and road sign moved into the lane
- * between the 19×19 and the east wall (doc 67 §4.1). The other three stop
- * at 15×15 (`full`). The Garden stays there on purpose (2026-12-13): its yard
- * is one path, and a 17×17 or 19×19 adds only 10 or 20 free cells, under
- * the 64 one ring adds (doc 67 §4.1, `terrain-station-reach.spec.ts`).
+ * between the 19×19 and the east wall (doc 67 §4.1).
+ *
+ * The Spring holds the 17×17 (`broad`, 2026-12-13), which reaches 136 px
+ * north of the door to the band under the pool's wall and 136 px south,
+ * 8 px short of the map's bottom edge. Its walkable meadow is 288 px from
+ * that wall to the edge, and a 19×19 is 304, so it would run off the map
+ * or put the arrival point and the road home past the wall, by the water.
+ *
+ * The other two stop at 15×15 (`full`). The Garden stays there on purpose
+ * (2026-12-13): its yard is one path, and a 17×17 or 19×19 adds only 10 or
+ * 20 free cells, under the 64 one ring adds (doc 67 §4.1,
+ * `terrain-station-reach.spec.ts`).
  */
 export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
     forest: 'full',
@@ -89,7 +97,7 @@ export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
     cavestop: 'grand',
     snow: 'grand',
     canyon: 'grand',
-    spring: 'full',
+    spring: 'broad',
     garden: 'full',
 };
 

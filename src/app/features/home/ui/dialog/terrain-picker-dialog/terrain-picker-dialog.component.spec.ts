@@ -168,8 +168,9 @@ function pot(instanceId: string, x: number, y: number): PlacedItem {
 }
 
 describe('a camp that holds a smaller yard (#6142)', () => {
-    // A 19×19 yard, as a camp raised to it holds (Snow, Cliff, Canyon and
-    // Cave Stop): a move to a 15×15 camp is the case the note is for.
+    // A 19×19 yard on the Forest, which holds 15×15: Snow, Cliff, Canyon and
+    // Cave Stop hold it, the Spring holds 17×17 and the rest 15×15 (#6142).
+    // Either smaller square hides the two corner pots and keeps the middle one.
     const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
     const holdsGrand = (id: BaseTerrainId) => campYardLimit(id).id === 'grand';
 
@@ -181,11 +182,12 @@ describe('a camp that holds a smaller yard (#6142)', () => {
         expect(forest.yard).toBe('');
         for (const row of component.rows().filter(candidate => candidate.id !== 'forest')) {
             // A camp that holds the 19×19 too is no smaller: it says nothing.
+            const side = String(campYardLimit(row.id).w);
             expect(row.yard, row.id).toBe(holdsGrand(row.id) ? '' :
-                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: '15', lh: '15', w: '19', h: '19', hidden: '2' })}`,
-            );
+                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: side, lh: side, w: '19', h: '19', hidden: '2' })}`);
         }
         expect(component.rows().filter(row => holdsGrand(row.id)).length).toBeGreaterThan(0);
+        expect(component.rows().find(row => row.id === 'spring')!.yard).toContain('"lw":"17"');
         expect(component.yardLines()).toBe(true);
     });
 

@@ -353,7 +353,9 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
     cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
     canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
     // The pool's edge is a narrow band: its specks run out of tries at High, so Ultra draws High's.
-    spring: { ultra: { draws: [8500, 274], kinds: { clover: 8500, litter: 0, fern: 0, speck: 274 } } },
+    // 272, not 274, since the 17×17 re-lay (#6142): the band under the pool's wall is the yard's flat
+    // ground now and the arrival point moved, and the edge's specks land on other tries (each shifts it).
+    spring: { ultra: { draws: [8500, 272], kinds: { clover: 8500, litter: 0, fern: 0, speck: 272 } } },
     garden: { ultra: { draws: [10000, 1040], kinds: { clover: 10000, litter: 0, fern: 0, speck: 1040 } } },
 };
 

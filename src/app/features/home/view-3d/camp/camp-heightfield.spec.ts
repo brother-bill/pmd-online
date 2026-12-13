@@ -105,9 +105,9 @@ describe('decodeCampHeightfield', () => {
 });
 
 describe('campYardSquare', () => {
-    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Snow, Cliff, Canyon and Cave Stop, 15×15 elsewhere (#6142)', () => {
+    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 elsewhere (#6142)', () => {
         expect([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h]).toEqual([19, 19]);
-        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, cavestop: 19, forest: 15, spring: 15, garden: 15 };
+        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, cavestop: 19, forest: 15, spring: 17, garden: 15 };
         expect(Object.keys(sides).sort()).toEqual(Object.keys(YARD_LIMIT_BY_CAMP).sort());
         for (const [camp, cells] of Object.entries(sides) as [CampId, number][]) {
             const side = cells * CELL_PX;
@@ -280,7 +280,11 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         }
         // The clearing is most of the map; a broken flood cannot pass empty.
         expect(checked).toBeGreaterThan(size.walkCells);
-        expect(steepest).toBeGreaterThan(0);
+        // The Spring's walked ground is all yard since its 17×17 (#6142): the
+        // strip under the pool's wall, the meadow and the green's south tongue
+        // are the flat square and its one-texel ring, so it is level throughout.
+        if (camp === 'spring') expect(steepest).toBe(0);
+        else expect(steepest).toBeGreaterThan(0);
         expect(steepest).toBeLessThanOrEqual(CAMP_3D.maxWalkSlope);
     });
 });

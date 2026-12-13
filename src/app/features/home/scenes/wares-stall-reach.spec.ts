@@ -67,7 +67,7 @@ function yardRect(id: CampId, size: { readonly w: number; readonly h: number }):
 /**
  * Every yard a base can have on this camp (#4606): each tier's own and each
  * bought yard upgrade the camp sells (`YARD_PLOTS` up to its own limit,
- * `campYardLimit`: 19×19 on Snow, Cliff, Canyon and Cave Stop, 15×15 elsewhere, #6142),
+ * `campYardLimit`: 19×19 on Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 elsewhere, #6142),
  * by name.
  */
 function yardsOn(id: CampId): readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] {
@@ -156,11 +156,11 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
         }
     });
 
-    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its two largest, Garden of all but its largest', () => {
+    it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its 13×13 and up, Garden of all but its largest', () => {
         for (const id of CAMP_IDS) {
             const box = waresStallBox(WARES_STALLS[id]);
             for (const yard of yardsOn(id)) {
-                // Spring's meadow IS its 13×13 and 15×15 yards (the pond's bank
+                // Spring's meadow IS its 13×13, 15×15 and 17×17 yards (the pond's bank
                 // above, the trees either side): its stall stands in their corner,
                 // and the plot refuses the cells under it to the editor.
                 // Garden's lawn path is too narrow past its 15×15: its top edge
