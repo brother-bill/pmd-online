@@ -203,6 +203,7 @@ import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
+import { moveRankPpBonuses } from './body-move-ranks';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
@@ -1526,14 +1527,16 @@ export class TurnEngine implements TurnEngineContext {
         // enemies need no line here because a new floor spawns new ones.
         this.clearFloorScopedPartyState();
 
-        // Init PP tracking for player + allies (Multitalent IQ raises max PP)
+        // Init PP tracking for player + allies (Multitalent IQ raises max PP,
+        // and so does each move's rank, doc 87 §3.3)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
             this.playerAdapter.moves,
             iqMultitalentBonus(this.playerAdapter),
+            moveRankPpBonuses(this.playerAdapter),
         );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally));
+            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally), moveRankPpBonuses(ally));
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
@@ -9167,6 +9170,7 @@ export class TurnEngine implements TurnEngineContext {
                     recruit.id,
                     recruit.moves,
                     iqMultitalentBonus(recruit),
+                    moveRankPpBonuses(recruit),
                 );
         } else if (placement === 'storage') {
             this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });

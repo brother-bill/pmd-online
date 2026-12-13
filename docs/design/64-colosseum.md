@@ -1985,7 +1985,7 @@ against wild enemies:
 
 Its sides are not equal either:
 
-- enemy damage tuning (`enemyDamageScalar` 0.9, ranged ×0.85);
+- enemy damage tuning (`enemyDamageScalarByLevel`, ×0.9 to ×1.5 by level, ranged ×0.85);
 - the 340/256 non-team divisor in `calculatePMDDamage`;
 - the enemy BP cap;
 - fog for the AI only.

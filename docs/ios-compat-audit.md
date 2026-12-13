@@ -126,7 +126,7 @@ audio sprite. The game has no Pokémon cries.
 | Group | Format | Count | Loaded by | iOS 16 / 17 / 18.0–18.3 | current, Android |
 |---|---|---|---|---|---|
 | UI blips (Select, Confirm, Cancel, Speak; `menuClick` reuses Confirm) | MP3 | 5 keys, 4 files | `UI_SFX_ASSETS` (`ui-sfx.config.ts`), preloader, `UiSfxService` late load | plays | plays |
-| Battle, cutscene, pickup and gray-patch sounds | MP3 | 307 keys the game can ask for (`scripts/audio/battle-sfx-keys.ts`); the rip's 759 files under `sound/battle/` are Ogg | `BattleSfxService.ensureLoaded` over `battleSfxPath` (`sfx-paths.config.ts`) | plays | plays |
+| Battle, cutscene, pickup and gray-patch sounds | MP3 | 307 keys the game can ask for (`src/app/shared/config/battle-sfx-keys.ts`); the rip's 759 files under `sound/battle/` are Ogg | `BattleSfxService.ensureLoaded` over `battleSfxPath` (`sfx-paths.config.ts`) | plays | plays |
 | Café kitchen sounds | the same `sound/battle` MP3s | 10 keys | `kitchenSfxPath` (`kitchen-sfx.config.ts`) | plays | plays |
 | Fanfares Item, NewArea, LevelUp | MP3 | 3 | `FANFARE_PATHS` (`sfx-paths.config.ts`) | plays | plays |
 | Personality quiz music | MP3 | 1 | `QUIZ_BGM` (`music-registry.ts`), an `HTMLAudioElement` | plays | plays |

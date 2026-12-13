@@ -324,7 +324,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         burnWeakened: pmdMove.category === 'Physical' && inputs.burned
             && !hasActiveAbility(attackerBody, 'Guts'),
         enemyTuning: foeAttacks
-            ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1 }
+            ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,
         screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category),
         floorScalar: 1,

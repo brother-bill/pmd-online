@@ -2354,17 +2354,37 @@ export const BALANCE = {
     quickBarSwipeMinPx: 24,
 
     /**
-     * Applied to all regular enemy outgoing damage vs player/allies; a story
-     * boss reads bossDamageScalar and a raid boss raidBossDamageScalar
-     * instead (`applyEnemyDamageTuning`).
+     * Applied to all regular enemy outgoing damage vs player/allies, by the
+     * attacker's LEVEL (`enemyDamageScalarFor`): the first row whose
+     * `maxLevel` is at or above it. A story boss reads bossDamageScalar and a
+     * raid boss raidBossDamageScalar instead (`applyEnemyDamageTuning`).
      * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →
      * 0.9 — walking regen (naturalRegen) came
      * back, so between-fight attrition is largely recoverable; regular
      * floors were trivial next to on-curve bosses ("Lv15 Piplup destroys
      * Western Cave mobs, boss feels right"). Mob pressure has to land
      * DURING fights now that HP recovers between them.
+     * 2026-12-13, the measured retune after Explorers of Sky's move draw
+     * (#6025, docs/audit/wild-move-variance.md §8): the draw gives the
+     * regular attack 40-53% of a wild Pokémon's turns and a drawn move that
+     * cannot reach no attack at all, so deeper wild Pokémon lost most of
+     * their pressure (the probe team's mean floor on Lush Prairie went from
+     * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
+     * the draw barely moved them. Lv 16-50, the rows are the median of
+     * what each sampled dungeon needed to reach its own pre-draw floor in
+     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
+     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
+     * a playtest. A row keys on the attacker's level rather
+     * than the dungeon's so the damage calculator, which has no dungeon,
+     * works a hit out the same way; a floor's level runs from its DL to
+     * DL + 4, so a row's level is roughly a dungeon level.
      */
-    enemyDamageScalar: 0.9,
+    enemyDamageScalarByLevel: [
+        { maxLevel: 15, scalar: 0.9 },
+        { maxLevel: 35, scalar: 1.2 },
+        { maxLevel: 50, scalar: 1.5 },
+        { maxLevel: Infinity, scalar: 0.9 },
+    ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
      * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
@@ -2555,9 +2575,9 @@ export const BALANCE = {
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
      * The variance is restored by rounding (not flooring) the scalar in
      * applyEnemyDamageTuning: floor systematically under-delivered the enemy
-     * scalar (enemyDamageScalar, 0.8 at the time, 0.9 since 2026-09-27) and
-     * crushed every low roll to a flat 1, which is what read as "all enemies
-     * do 1." With rounding (measured at that 0.8), a resisted Ice move on an
+     * scalar (enemyDamageScalar, 0.8 at the time, 0.9 since 2026-09-27,
+     * enemyDamageScalarByLevel since 2026-12-13) and crushed every low roll
+     * to a flat 1, which is what read as "all enemies do 1." With rounding (measured at that 0.8), a resisted Ice move on an
      * over-leveled Piplup rolls 1–2, its neutral moves 3–4 — 1 is possible
      * but the spread is alive.
      */
@@ -9140,6 +9160,14 @@ export interface EnemyDamageTuningContext {
     isRaidBoss?: boolean;
     /** Attacker's current HP fraction — drives the raid enrage phase. */
     attackerHpFraction?: number;
+    /** Attacker's level: picks the regular enemy's `enemyDamageScalarByLevel` row (absent: the first). */
+    attackerLevel?: number;
+}
+
+/** A regular (not boss) enemy's damage scalar at this level (`enemyDamageScalarByLevel`). */
+export function enemyDamageScalarFor(level: number): number {
+    const rows = BALANCE.enemyDamageScalarByLevel;
+    return (rows.find(row => level <= row.maxLevel) ?? rows[rows.length - 1]!).scalar;
 }
 
 /**
@@ -9158,7 +9186,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
             ? BALANCE.raidBossDamageScalar
             : ctx.isBoss
               ? BALANCE.bossDamageScalar
-              : BALANCE.enemyDamageScalar);
+              : enemyDamageScalarFor(ctx.attackerLevel ?? 1));
     if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
     }

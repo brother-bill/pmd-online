@@ -195,6 +195,12 @@ describe('moveRankRule: which moves rank (§3.5)', () => {
         for (const id of ['fissure', 'guillotine', 'sheercold', 'horndrill']) expectExcluded(id, 'ohko');
     });
 
+    it('excludes the moves that deal a number of their own: Magnitude, Return, Frustration', () => {
+        expectExcluded('magnitude', 'magnitude');
+        expectExcluded('return', 'iq');
+        expectExcluded('frustration', 'iq');
+    });
+
     it('excludes the counter family', () => {
         for (const id of ['counter', 'mirrorcoat', 'metalburst', 'bide', 'comeuppance', 'payback', 'revenge', 'avalanche']) {
             expectExcluded(id, 'resolver');
@@ -206,9 +212,9 @@ describe('moveRankRule: which moves rank (§3.5)', () => {
         expectExcluded('nosuchmove', 'not-a-move');
     });
 
-    it('derives the exclusions from the data: every fixed, ohko or resolver override row, every Status move', () => {
+    it('derives the exclusions from the data: every powerless override row, every Status move', () => {
         for (const [id, row] of Object.entries(PMD_MOVE_OVERRIDES)) {
-            if (row.damageRule !== 'fixed' && row.damageRule !== 'ohko' && row.damageRule !== 'resolver') continue;
+            if (!row.damageRule || !POWERLESS.has(row.damageRule)) continue;
             expect(moveRankRule(id).eligible, id).toBe(false);
         }
         for (const id of allDexMoveIds()) {
@@ -217,7 +223,7 @@ describe('moveRankRule: which moves rank (§3.5)', () => {
             const category = categoryOf(id);
             if (category === 'Status') expect(rule.exclusion, id).toBe('status');
             const damageRule = PMD_MOVE_OVERRIDES[id]?.damageRule;
-            const powerless = damageRule === 'fixed' || damageRule === 'ohko' || damageRule === 'resolver';
+            const powerless = !!damageRule && POWERLESS.has(damageRule);
             if (category !== null && category !== 'Status' && !powerless) expect(rule.eligible, id).toBe(true);
         }
     });
@@ -227,6 +233,9 @@ describe('moveRankRule: which moves rank (§3.5)', () => {
         expect(moveRankRule('Thunderbolt').eligible).toBe(true);
     });
 });
+
+/** The damage rules that resolve to no power (doc 87 §3.5): fixed damage, one-hit KO, the counter family, Magnitude, IQ. */
+const POWERLESS: ReadonlySet<string> = new Set(['fixed', 'ohko', 'resolver', 'magnitude', 'iq']);
 
 /** Every move id any generation the adapter walks knows. */
 function allDexMoveIds(): string[] {

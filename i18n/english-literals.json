@@ -402,6 +402,10 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-stories/lib/validate-pack.ts": {
+            "count": 36,
+            "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
+        },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
             "count": 8,
             "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
@@ -591,7 +595,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1384,
+            "count": 1388,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
