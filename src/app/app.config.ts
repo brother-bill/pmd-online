@@ -54,6 +54,8 @@ import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-re
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
+import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
@@ -163,6 +165,8 @@ export const appConfig: ApplicationConfig = {
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
         provideSceneLedgerStage(),
+        // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
+        providePlayerStoryShelf(),
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),
@@ -180,6 +184,7 @@ export const appConfig: ApplicationConfig = {
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),
         provideLastRunLogDialog(),
+        provideSceneEditorDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
