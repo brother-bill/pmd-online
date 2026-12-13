@@ -33,10 +33,11 @@ export type PokemonIconHeld = 'none' | 'held' | 'stuck';
  * Sized by its container (100% × 100%): the adopter's fixed cell is what
  * the icon grid measures (doc 29 §6c), so the face must never size itself.
  *
- * The first adopter is the register's box. Three older faces are hand-rolled
- * copies of a subset of this one and are follow-ups, not part of it:
- * `home-residents-dialog` (`.icon` + `.level`), `travelling-pokemon-pane`
- * and `partner-select-dialog`.
+ * The first adopter was the register's box. Every Pokémon icon is drawn by
+ * this one now: the three older hand-rolled faces adopted it on 2026-12-13
+ * (`home-residents-dialog`, `travelling-pokemon-pane`,
+ * `partner-select-dialog`). A large detail-pane portrait beside a name is
+ * not an icon and keeps its own `<img>`.
  */
 @Component({
     selector: 'app-pokemon-icon',

@@ -51,6 +51,7 @@ import {
 } from './travelling-rows';
 import type { TravelOrigin, TravellingFilter, TravellingRow } from './travelling-rows';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { PokemonIconComponent } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
@@ -122,6 +123,7 @@ interface Candidate {
         PmdCursorRailComponent,
         AutoScrollOverflowDirective,
         SpeciesArtNoteComponent,
+        PokemonIconComponent,
     ],
     template: `
         <!-- Pokémon travel through api-time (brobot, Minecraft): the
@@ -144,15 +146,12 @@ interface Candidate {
             @for (slot of list.window(); track slot.item.entry.id) {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
-                <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(portraitOf(row.entry)); as url) {
-                    <img class="portrait" [src]="url" alt="" />
-                    } @else {
-                    <span class="portrait placeholder">?</span>
-                    }
-                </span>
+                <app-pokemon-icon
+                    class="portrait-cell"
+                    [portraitUrl]="art.url(portraitOf(row.entry)) ?? undefined"
+                    [shiny]="row.entry.shiny === true" />
                 <span class="name" appAutoScrollLine>
-                    {{ nameOf(row.entry) }}@if (row.entry.shiny) {<span class="shiny" aria-hidden="true"> ★</span>}@if (genderGlyph(row.entry.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
+                    {{ nameOf(row.entry) }}@if (genderGlyph(row.entry.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
                 </span>
                 <span class="level" appAutoScrollLine>
                     {{ t('minecraftTravel.row.level', { level: row.entry.level }) }}
@@ -306,15 +305,12 @@ interface Candidate {
             @for (slot of list.window(); track slot.item.key) {
             @let row = slot.item;
             <li class="row" [appPmdCursorRow]="slot">
-                <span class="portrait-cell" aria-hidden="true">
-                    @if (art.url(rowPortrait(row)); as url) {
-                    <img class="portrait" [src]="url" alt="" />
-                    } @else {
-                    <span class="portrait placeholder">?</span>
-                    }
-                </span>
+                <app-pokemon-icon
+                    class="portrait-cell"
+                    [portraitUrl]="art.url(rowPortrait(row)) ?? undefined"
+                    [shiny]="row.mon.shiny" />
                 <span class="name" appAutoScrollLine>
-                    {{ displayName(row) }}@if (row.mon.shiny) {<span class="shiny" aria-hidden="true"> ★</span>}@if (genderGlyph(row.mon.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
+                    {{ displayName(row) }}@if (genderGlyph(row.mon.gender); as glyph) {<span class="gender" aria-hidden="true"> {{ glyph }}</span>}
                 </span>
                 <span class="level" appAutoScrollLine>{{ levelText(row) }}</span>
                 <span class="origin" [class.minecraft]="row.origin === 'minecraft'">
@@ -485,32 +481,17 @@ interface Candidate {
                 padding: var(--lib-game-ring-clearance);
             }
 
+            /* The face is app-pokemon-icon (doc 29 §6f): the portrait and
+               the shiny ✨. The level stays a column of its own, because it
+               carries the cap ("Lv 100 (Lv 150 in brobot)"). */
             .portrait-cell {
                 flex: 0 0 auto;
-                display: flex;
-                align-items: center;
-                justify-content: center;
                 box-sizing: border-box;
                 width: calc(30px * var(--ui-font-scale, 1));
                 height: calc(30px * var(--ui-font-scale, 1));
                 border: 1px solid rgba(255, 255, 255, 0.25);
                 border-radius: var(--ui-radius-sm);
                 background: rgba(0, 0, 0, 0.25);
-            }
-
-            .portrait {
-                width: 100%;
-                height: 100%;
-                object-fit: contain;
-                image-rendering: pixelated;
-            }
-
-            .portrait.placeholder {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                opacity: 0.45;
-                line-height: 1;
             }
 
             /* One line each: a wrapped line is a taller row, and one taller
@@ -532,14 +513,9 @@ interface Candidate {
                 color: var(--pmd-info);
             }
 
-            /* The glyphs are outside the game font, so their own line box. */
-            .shiny,
+            /* The glyph is outside the game font, so its own line box. */
             .gender {
                 line-height: 1;
-            }
-
-            .shiny {
-                color: var(--pmd-gold-bright, #ffe082);
             }
 
             /* Where it is from: an icon AND the word, so neither shape nor

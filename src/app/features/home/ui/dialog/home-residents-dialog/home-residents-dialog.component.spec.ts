@@ -67,6 +67,18 @@ describe('HomeResidentsDialogComponent — the hover card’s move', () => {
         cell.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', bubbles: true, cancelable: true }));
     }
 
+    it('draws each cell’s face with the shared icon and its level badge', async () => {
+        const el = await render();
+        // doc 29 §6f: the portrait (a "?" without art) and the Lv badge are
+        // app-pokemon-icon's, aria-hidden; the cell's own name says both.
+        const cell = el.querySelector<HTMLButtonElement>('.grid [role="gridcell"] button')!;
+        const face = cell.querySelector('app-pokemon-icon')!;
+        expect(face.getAttribute('aria-hidden')).toBe('true');
+        expect(face.querySelector('.placeholder')?.textContent?.trim()).toBe('?');
+        expect(face.querySelector('.level')?.textContent?.trim()).toBe('common_units.level_compact');
+        expect(cell.getAttribute('aria-label')).toBe('story.home.residents.cell-label');
+    });
+
     it('moves the focused resident out on F, and a candidate in on the other side', async () => {
         const el = await render();
         pressF(el);
