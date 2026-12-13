@@ -1604,7 +1604,10 @@ describe('UI magnification — the formulas behind the retired browser probes', 
 
     describe('the chat widget, a screen-space overlay sibling', () => {
         const widget = read('src/app/features/multiplayer/ui/chat/chat-widget.component.ts');
-        const styles = widget.slice(widget.indexOf('styles: ['));
+        // The help dialog is the widget's text too, in its own component (the
+        // 12 kB style budget), sized off the same font through its pane.
+        const help = read('src/app/features/multiplayer/ui/chat/chat-help.component.ts');
+        const styles = widget.slice(widget.indexOf('styles: [')) + help.slice(help.indexOf('styles: ['));
         const fontSizes = declarations(styles, 'font-size');
         const HOST_FONT =
             /^max\(var\(--pmd-hud-text-floor, 12px\),\s*calc\(12px \* var\(--ui-magnification, 3\)\)\)$/;
@@ -1732,10 +1735,13 @@ describe('UI magnification — the formulas behind the retired browser probes', 
             expect(floating).not.toMatch(/zoom:/);
             expect(floating).not.toMatch(/\d(vw|vh|vmin|vmax)\b/);
             expect(floating).toMatch(/padding:\s*design-em\(/);
-            const handle = rule('.chat-panel.floating .log-handle');
+            // Its handles: the fold arrow's box, and the top-edge strip the
+            // floating and the corner-docked panel share (.tabbed).
+            expect(styles).toMatch(/\.log-fold,\s*\.log-handle \{/);
+            const handle = rule('.log-handle');
             expect(handle).toMatch(/min-width:\s*max\(24px, 1\.1em\);/);
             expect(handle).toMatch(/min-height:\s*max\(24px, 1\.1em\);/);
-            expect(handle).toMatch(/font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*0\.72em\);/);
+            expect(styles).toMatch(/\.chat-panel\.tabbed \.log-handle \{[^}]*font-size:\s*max\(var\(--pmd-hud-text-floor, 12px\),\s*0\.72em\);/);
         });
     });
 

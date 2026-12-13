@@ -34,6 +34,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
+import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
@@ -134,9 +135,6 @@ interface PlacedRect {
     readonly rect: NoticeRect;
     readonly viewportHeight: number;
 }
-
-/** Who hears a line said now — see `ChatWidgetComponent.reach`. */
-type ChatReach = 'solo' | 'world' | 'party' | 'worldParty';
 
 /** Quick Chat menu payload: a group drill-down or a sendable phrase. */
 type QuickPick = { type: 'group'; id: string } | { type: 'phrase'; id: string };
@@ -260,6 +258,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
+        ChatHelpComponent,
         ChatLineActionsComponent,
         DungeonLogLineComponent,
         RankBadgeComponent,
@@ -345,6 +344,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             [class.idle]="logIdle() && !store.dungeonActive()"
             [class.log-only]="logOnly()"
             [class.floating]="!inDock && floating()"
+            [class.tabbed]="inDock ? logPlacement() === 'corner' : floating()"
             [class.with-handles]="movable()"
             [class.layout-dragging]="layoutDragging()"
             [style]="inDock ? null : floatStyle()"
@@ -601,62 +601,25 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
             }
 
-            <!-- The help, a small non-modal dialog the info button opens:
-                 what used to be the always-on key hint line and the "Chat
-                 help" disclosure. It stays in the DOM while shut ([hidden]),
-                 so the solo field's aria-describedby (the soloHint below)
-                 always resolves; open, it is lifted into an overlay pane
-                 (createLibOverlay), which gives it Esc, click-away and focus
-                 return to the info button. Log-only has no info button, so
-                 no help either. -->
+            <!-- The help, a small non-modal dialog the info button opens
+                 (ChatHelpComponent). It stays in the DOM while shut
+                 ([hidden]), so the solo field's aria-describedby (its
+                 soloHint) always resolves; open, it is lifted into an
+                 overlay pane (createLibOverlay), which gives it Esc,
+                 click-away and focus return to the info button. Log-only
+                 has no info button, so no help either. -->
             @if (!logOnly()) {
-            <div
+            <app-chat-help
                 #helpBox
-                class="chat-help"
-                data-screen-notice-avoid
-                role="dialog"
-                tabindex="-1"
-                data-lib-focus-target
-                [id]="helpId"
-                [attr.aria-labelledby]="helpTitleId"
-                [hidden]="!helpOpen()">
-                <h3 class="help-title" [id]="helpTitleId">{{ t('story.chat.help') }}</h3>
-                <p class="notice hint-row">{{ hintText() }}</p>
-                <p class="notice">{{ t('story.chat.sessionNotice') }}</p>
-                @if (!inParty()) {
-                @if (reach() === 'world') {
-                <p class="notice">{{ t(worldNoticeKey) }}</p>
-                } @else {
-                <p class="notice" [attr.id]="noPartyReasonId">
-                    {{ t('story.chat.soloHint') }}
-                </p>
-                }
-                @if (!store.dungeonActive()) {
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="start-party"
-                    (click)="openPartyDialog()">
-                    {{ t('story.chat.startParty') }}
-                </button>
-                }
-                }
-                @if (movable() && uiSettings.chatLayout() !== undefined) {
-                <!-- The panel's own way back to its corner (#6128 item 4),
-                     beside Settings → Chat's row. -->
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="layout-reset"
-                    (click)="resetLayout()">
-                    {{ t('story.chat.layout.reset') }}
-                </button>
-                }
-                <button
-                    type="button"
-                    libGameBtn variant="secondary" class="help-close"
-                    (click)="closeHelp()">
-                    {{ t('dialog_frame.close') }}
-                </button>
-            </div>
+                [hidden]="!helpOpen()"
+                [hint]="hintText()"
+                [reach]="reach()"
+                [worldNoticeKey]="worldNoticeKey"
+                [canStartParty]="!store.dungeonActive()"
+                [canResetLayout]="movable() && uiSettings.chatLayout() !== undefined"
+                (startParty)="openPartyDialog()"
+                (resetLayout)="resetLayout()"
+                (dismiss)="closeHelp()" />
             }
         </section>
         </ng-template>
@@ -694,9 +657,10 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
     `,
     styles: [
         `
-            @use 'sass:math';
             // The dungeon HUD's chrome: the panel family this log is drawn in.
             @use '../../../dungeon/ui/hud/dungeon-hud-chrome' as chrome;
+            // design-em() and the panel's chrome, shared with the help dialog.
+            @use './chat-chrome' as *;
 
             /*
              * ── How this widget is magnified ────────────────────────────
@@ -758,19 +722,6 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             /*
-             * Lengths from the HUD's chrome are design px, and one design px
-             * is exactly 1/36em here, because this host font is 12px times
-             * --ui-magnification and design space draws at --ui-scale, which
-             * is that magnification over 3 (UI_DESIGN_FONT_SCALE). So
-             * design-em() turns the chrome's own radius, frame and drop into
-             * this widget's units, and they match the HUD's panels at every
-             * magnification.
-             */
-            @function design-em($px) {
-                @return math.div($px, 1px) * math.div(1em, 36);
-            }
-
-            /*
              * The resting log's height on a desktop, in design px (owner
              * 2026-11-10: "the log chat, both in dungeons and outside,
              * should be taller"). It matched the bottom bar's
@@ -796,17 +747,13 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             $log-share: 0.4;
 
             /*
-             * The HUD panel's chrome (_dungeon-hud-chrome.scss's panel-frame):
-             * the soft frame, the gradient and the drop. The panel, the
-             * cafe's resting icon and the help dialog all wear it, and the
-             * placeholder emits it once for the three. No flat 'background'
-             * fallback before the gradient: every browser in .browserslistrc
-             * draws gradients, so it never applied.
+             * The HUD panel's chrome (_chat-chrome.scss's panel-chrome): the
+             * panel and the cafe's resting icon both wear it, and the
+             * placeholder emits it once for the two. The help dialog
+             * (chat-help.component.ts) includes the same mixin.
              */
             %hud-panel-chrome {
-                border: max(1px, #{design-em(chrome.$frame-width)}) solid var(--dhud-frame-soft);
-                background: linear-gradient(175deg, var(--dhud-panel-top) 0%, var(--dhud-panel-bg) 70%);
-                box-shadow: 0 max(1px, #{design-em(chrome.$drop-y)}) 0 chrome.$drop-colour;
+                @include panel-chrome;
             }
 
             /*
@@ -1148,10 +1095,9 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             /* The global .lib-game-btn is authored in real px (padding
                6px 16px) for a pane that magnifies it with 'zoom'. Nothing
                magnifies it here, so the widget's own buttons restate their
-               box in em. The help dialog's buttons (it is lifted out of the
-               panel when open) take the same box. */
-            .chat-panel .lib-game-btn,
-            .chat-help .lib-game-btn {
+               box in em. The help dialog's buttons (chat-help.component.ts)
+               take the same box. */
+            .chat-panel .lib-game-btn {
                 padding: 0.3em 0.7em;
                 border-radius: 0.25em;
                 border-width: max(1px, 0.03em);
@@ -1192,63 +1138,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 overflow-y: auto;
             }
 
-            /*
-             * ── The help dialog (owner playtest 2026-11-14) ─────────────
-             *
-             * Shut, it is a hidden child of the panel. Open, it is lifted
-             * into a CDK overlay pane at the end of <body>, outside this
-             * host, so the pane (pmd-chat-help-pane, styles.scss) carries
-             * the host's one magnified size, and the dialog takes the HUD
-             * body's 0.72em of it and states the chrome's 1.25 line box (see
-             * :host) itself; every other length is in em off that. The panel's own frame and
-             * gradient, since it opens over the game as the panel does. The
-             * pane is screen space and nothing zooms it, so the 44px touch
-             * floors below are real px.
-             */
-            .chat-help {
-                box-sizing: border-box;
-                display: flex;
-                flex-direction: column;
-                align-items: flex-start;
-                gap: 0.4em;
-                width: min(22em, calc(100vw - 16px));
-                max-height: min(26em, calc(100dvh - 16px));
-                overflow-y: auto;
-                padding: 0.6em 0.75em 0.7em;
-                font-family: var(--font-family-base, 'Pokemon-MD', sans-serif);
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
-                line-height: 1.25;
-                color: var(--dhud-text);
-                @extend %hud-panel-chrome;
-                border-radius: design-em(chrome.$radius);
-            }
-
-            .chat-help[hidden] {
-                display: none;
-            }
-
-            .help-title {
-                margin: 0;
-                font-size: 1em;
-                font-weight: normal;
-                color: var(--dhud-header-text);
-                letter-spacing: 0.04em;
-                text-transform: uppercase;
-            }
-
-            /* The help's body copy reads at the dialog's own size, not the
-               panel's smaller notice size: it is the whole of the dialog. */
-            .chat-help .notice {
-                font-size: 1em;
-            }
-
-            .chat-help .lib-game-btn {
-                font-size: 1em;
-            }
-
-            .help-close.lib-game-btn {
-                align-self: flex-end;
-            }
+            /* The help dialog and its look: ChatHelpComponent
+               (chat-help.component.ts). */
 
             /* The battle log's rows (.message) and their colours are
                DungeonLogLineComponent's (dungeon-log-line.component.ts). */
@@ -1299,9 +1190,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 color: var(--pmd-ok);
             }
 
-            /* The fold arrow: small in the corner, its hit area the 24 CSS
-               px floor (2.5.8) at the least. */
-            .log-fold {
+            /* The fold arrow, and on a desktop the Move and Resize handles
+               beside it: small, each one button wide, the hit area the 24
+               CSS px floor (2.5.8) at the least. */
+            .log-fold,
+            .log-handle {
                 min-width: max(24px, 1.1em);
                 min-height: max(24px, 1.1em);
                 line-height: 1;
@@ -1311,7 +1204,8 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 --hud-icon-size: 0.8em;
             }
 
-            .chat-panel .log-fold.lib-game-btn {
+            .chat-panel .log-fold.lib-game-btn,
+            .chat-panel .log-handle.lib-game-btn {
                 padding: 0.1em;
             }
 
@@ -1396,8 +1290,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                  * keeps its compact sizes (owner 2026-11-03).
                  */
                 .chat-panel .lib-game-btn,
-                .chat-panel .talk-input,
-                .chat-help .lib-game-btn {
+                .chat-panel .talk-input {
                     min-height: 44px;
                 }
 
@@ -1743,16 +1636,17 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 min-height: 0;
             }
 
-            .chat-panel.dock-start .log-head,
-            .chat-panel.floating .log-head {
+            /* The desktop panel's head and body, docked in the corner
+               (.dock-start) or moved by the player (.floating, below): both
+               wear .tabbed, so these are written once for the two. */
+            .chat-panel.tabbed .log-head {
                 position: absolute;
                 inset: 0 0 auto 0;
                 min-height: 0;
                 pointer-events: none;
             }
 
-            .chat-panel.dock-start .log-title,
-            .chat-panel.floating .log-title {
+            .chat-panel.tabbed .log-title {
                 position: absolute;
                 top: 0;
                 left: design-em(14px);
@@ -1766,43 +1660,42 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 line-height: 1.3;
             }
 
-            /* The fold arrow rides the top edge like the name tab, in the
-               opposite corner (owner 2026-11-04: the arrow and the log's
-               scrollbar were "overflowing ontop of each other"). Up there
-               it is out of the transcript's box entirely, so the scrollbar
-               keeps its whole track and the text its whole measure. The
-               head ignores the pointer; the arrow takes it back. */
-            .chat-panel.dock-start .log-fold,
-            .chat-panel.floating .log-fold {
+            /*
+             * The control strip on the top edge. The fold arrow rides it like
+             * the name tab, in the opposite corner (owner 2026-11-04: the
+             * arrow and the log's scrollbar were "overflowing ontop of each
+             * other"). Up there it is out of the transcript's box entirely,
+             * so the scrollbar keeps its whole track and the text its whole
+             * measure. Team / Town (doc 84) rides it too, just left of the
+             * arrow, in the arrow's own type size so the two read as one
+             * strip, and on a desktop so do the handles (below). The head
+             * ignores the pointer; each control takes it back.
+             */
+            .chat-panel.tabbed .log-fold,
+            .chat-panel.tabbed .channel-btn,
+            .chat-panel.tabbed .log-handle {
                 position: absolute;
                 /* Half its own height up (its min-height, above), by 'top'
                    rather than a transform: the button's press offset is a
                    transform, which would replace this one mid-click. */
                 top: calc(max(24px, 1.1em) / -2);
-                right: design-em(14px);
                 pointer-events: auto;
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
-            /* Team / Town (doc 84) rides the top edge too, just left of the
-               fold arrow, in the arrow's own type size so the two read as
-               one control strip. The head ignores the pointer, so this takes
-               it back as the arrow does. */
-            .chat-panel.dock-start .channel-btn,
-            .chat-panel.floating .channel-btn {
-                position: absolute;
-                top: calc(max(24px, 1.1em) / -2);
+            .chat-panel.tabbed .log-fold {
+                right: design-em(14px);
+            }
+
+            .chat-panel.tabbed .channel-btn {
                 right: calc(#{design-em(14px)} + max(24px, 1.1em) + #{design-em(6px)});
                 margin-left: 0;
                 display: inline-flex;
                 align-items: center;
                 line-height: 1;
-                pointer-events: auto;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
             }
 
-            .chat-panel.dock-start .chat-log,
-            .chat-panel.floating .chat-log {
+            .chat-panel.tabbed .chat-log {
                 flex: 1 1 auto;
                 min-height: 0;
                 max-height: none;
@@ -1815,13 +1708,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @include chrome.game-scrollbar-thin;
             }
 
-            .chat-panel.dock-start.log-folded .chat-log,
-            .chat-panel.floating.log-folded .chat-log {
+            .chat-panel.tabbed.log-folded .chat-log {
                 flex: none;
             }
 
-            .chat-panel.dock-start .input-row,
-            .chat-panel.floating .input-row {
+            .chat-panel.tabbed .input-row {
                 font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
                 padding-top: design-em(5px);
             }
@@ -1862,31 +1753,11 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
             }
 
             /*
-             * The control strip on the top edge, with the handles: from the
-             * corner in, the Resize grip, the fold arrow, Move, Team/Town,
-             * each one button wide (max(24px, 1.1em), the 2.5.8 floor) and a
-             * gap apart. Only on a desktop, so only in the dock's corner or
-             * floating.
+             * The strip with the handles: from the corner in, the Resize
+             * grip, the fold arrow, Move, Team/Town, each one button wide
+             * and a gap apart. Only on a desktop, so only in the dock's
+             * corner or floating (.tabbed).
              */
-            .chat-panel.dock-start .log-handle,
-            .chat-panel.floating .log-handle {
-                position: absolute;
-                top: calc(max(24px, 1.1em) / -2);
-                min-width: max(24px, 1.1em);
-                min-height: max(24px, 1.1em);
-                display: inline-flex;
-                align-items: center;
-                justify-content: center;
-                line-height: 1;
-                pointer-events: auto;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.72em);
-                --hud-icon-size: 0.8em;
-            }
-
-            .chat-panel .log-handle.lib-game-btn {
-                padding: 0.1em;
-            }
-
             .chat-panel .chat-move {
                 cursor: move;
             }
@@ -1974,26 +1845,24 @@ export class ChatWidgetComponent {
 
     /**
      * `aria-describedby` target for the solo state's field: the one line
-     * saying a solo send is heard by nobody else. A constant rather than a
-     * generated id because exactly one chat widget is mounted per document
-     * (phaser-game.component.html).
+     * saying a solo send is heard by nobody else, which is the help's.
      */
-    protected readonly noPartyReasonId = 'pmd-chat-no-party-reason';
+    protected readonly noPartyReasonId = CHAT_NO_PARTY_REASON_ID;
 
     private readonly talkInput = viewChild<ElementRef<HTMLInputElement>>('talkInput');
     private readonly logBox = viewChild<ElementRef<HTMLDivElement>>('logBox');
     private readonly panelBox = viewChild<ElementRef<HTMLElement>>('panelBox');
-    private readonly helpBox = viewChild<ElementRef<HTMLElement>>('helpBox');
+    /** The help's host element: what the overlay lifts into its pane. */
+    private readonly helpBox = viewChild('helpBox', { read: ElementRef<HTMLElement> });
     private readonly helpButton = viewChild<ElementRef<HTMLButtonElement>>('helpButton');
 
     /**
      * The chat's help, behind the footer's info button (owner playtest
      * 2026-11-14: the always-on "Press T or Enter to chat" line "is not
-     * helpful and just wastes space"). Constant ids for the same reason as
-     * `noPartyReasonId`: one widget per document.
+     * helpful and just wastes space"). The dialog is `ChatHelpComponent`;
+     * the widget opens and shuts it.
      */
-    protected readonly helpId = 'pmd-chat-help';
-    protected readonly helpTitleId = 'pmd-chat-help-title';
+    protected readonly helpId = CHAT_HELP_ID;
     protected readonly helpOpen = signal(false);
 
     /**
