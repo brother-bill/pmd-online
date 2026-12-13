@@ -16607,6 +16607,31 @@
         },
         "boss-reward": {
             "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "Su huella está en la puerta.",
+                "type_one": "Es de tipo {{type}}.",
+                "type_two": "Es de tipo {{type}} y {{type2}}.",
+                "weight": {
+                    "tiny": "Es diminuto: podrías levantarlo con una mano.",
+                    "light": "Es ligero.",
+                    "medium": "Pesa más o menos lo que una persona.",
+                    "heavy": "Es pesado.",
+                    "huge": "Es enorme: la puerta cruje."
+                },
+                "area": "Vive en {{area}}.",
+                "family_prevo": "Evoluciona de {{species}}.",
+                "family_evo": "Puede evolucionar a {{species}}."
+            },
+            "board": "Visitante {{visitor}} de {{total}}. Puntos: {{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}, descartado"
+            },
+            "end": {
+                "done": "Tu guardia ha terminado."
+            }
         }
     },
     "species": {
