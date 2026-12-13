@@ -16918,6 +16918,18 @@
             "editor": {
                 "title": "シーンエディター",
                 "notBuilt": "シーンエディターはまだ制作中です。ここで自分の物語を書けるようになります。"
+            },
+            "premise": {
+                "happened": "もう起きた",
+                "notYet": "まだ",
+                "cleared": "クリア済み",
+                "notCleared": "まだクリアしていない",
+                "guestCame": "ゲストが一緒に来た",
+                "noGuest": "ゲストはいなかった",
+                "northDragon": "チームはどちらのドラゴンにたずねた？"
+            },
+            "catalog": {
+                "title": "物語のセリフ"
             }
         }
     },
