@@ -521,10 +521,11 @@ describe('the TM page (crafted materials, 2026-12-10)', () => {
         await ui.pick('tm');
 
         const moves = ui.component.options().map(option => option.value);
-        // Charmander: Flame Charge and Rest are TMs it learns; Surf is not.
-        // Heat Wave is a move it learns, but its TM is retired (2026-12-12).
+        // Charmander: Flame Charge, Heat Wave and Rest are TMs it learns
+        // (Heat Wave's is a Scarlet and Violet disc since 2026-12-12); Surf
+        // is not.
         expect(moves).toContain('Flame Charge');
-        expect(moves).not.toContain('Heat Wave');
+        expect(moves).toContain('Heat Wave');
         expect(moves).toContain('Rest');
         expect(moves).not.toContain('Surf');
     });
