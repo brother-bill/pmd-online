@@ -16918,6 +16918,18 @@
             "editor": {
                 "title": "Editor de escenas",
                 "notBuilt": "El editor de escenas aún está en construcción. Aquí escribirás tus historias."
+            },
+            "premise": {
+                "happened": "Ya pasó",
+                "notYet": "Todavía no",
+                "cleared": "Completado",
+                "notCleared": "Aún sin completar",
+                "guestCame": "Vino alguien de invitado",
+                "noGuest": "No vino ningún invitado",
+                "northDragon": "¿A qué dragón le preguntó el equipo?"
+            },
+            "catalog": {
+                "title": "Diálogos de la historia"
             }
         }
     },

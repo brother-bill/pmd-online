@@ -25,7 +25,7 @@ import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-a
 import type { LedgerCast, LedgerCondition, LedgerEntry, LedgerSpeaker, SceneLedgerScripts } from '../../../story/lib/scene-ledger';
 import type { KeeperCondition } from '../../../dungeon/scenes/keeper-scene';
 import { isScriptChoice, isScriptConditional, isScriptLine, STORY_SCRIPT } from './story-script-catalog';
-import type { ScriptCast, ScriptEntry, ScriptSection, ScriptSpeaker } from './story-script-catalog';
+import type { ScriptCast, ScriptEntry, ScriptScene, ScriptSection, ScriptSpeaker } from './story-script-catalog';
 
 /** Speakers named by something other than their species ('Chime' is a Chimecho). */
 const NAMED_SPEAKERS: Readonly<Record<string, string>> = {
@@ -100,13 +100,23 @@ function convert(entries: readonly ScriptEntry[], sceneParams: Readonly<Record<s
     return out;
 }
 
+/**
+ * One scene's lines, choices and save-readable variants, as the ledger
+ * replays them. The player's scene packs read the same conversion
+ * (`player-stories/lib/catalog-to-pack.ts`, doc 90 §1.6), so a pack made from
+ * a scene holds exactly the lines the ledger replays.
+ */
+export function sceneLedgerEntries(scene: ScriptScene): LedgerEntry[] {
+    return convert(scene.entries, scene.params);
+}
+
 /** Every built scene that writes a beat, converted, keyed by beat id. */
 export function sceneLedgerScripts(sections: readonly ScriptSection[] = STORY_SCRIPT): SceneLedgerScripts {
     const scripts = new Map<string, LedgerEntry[]>();
     for (const scene of sections.flatMap(section => section.scenes)) {
         const beatId = scene.beatId ?? scene.ledgerBeat;
         if (!beatId || scene.status === 'planned') continue;
-        const entries = convert(scene.entries, scene.params);
+        const entries = sceneLedgerEntries(scene);
         if (!entries.length) continue;
         scripts.set(beatId, [...(scripts.get(beatId) ?? []), ...entries]);
     }
