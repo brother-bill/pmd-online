@@ -2658,6 +2658,7 @@ export class CombatResolver {
                       range: move?.range ?? 'front-1',
                       isBoss: attacker.isBoss,
                       isRaidBoss: attacker.isRaidBoss,
+                      attackerLevel: attacker.stats.level,
                       attackerHpFraction:
                           attacker.stats.maxHp > 0
                               ? attacker.stats.hp / attacker.stats.maxHp

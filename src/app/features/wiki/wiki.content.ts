@@ -305,6 +305,42 @@ function regularAttackShare(usable: number): number {
     return regular / (regular + usable * BALANCE.enemyMoveAiWeight);
 }
 
+/**
+ * The wiki's words for the two wild-enemy tables in `BALANCE`, so the page
+ * quotes the numbers the engine reads (docs/audit/wild-move-variance.md §8).
+ */
+
+/** "a, b and c" */
+function list(parts: readonly string[]): string {
+    return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/**
+ * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
+ * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level".
+ */
+export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
+    const rows = BALANCE.enemyDamageScalarByLevel;
+    const parts = rows.map((row, i) =>
+        Number.isFinite(row.maxLevel)
+            ? `×${row.scalar} up to level ${row.maxLevel}`
+            : i > 0
+              ? `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`
+              : `×${row.scalar} at every level`,
+    );
+    return `${list(parts)}, by the attacker’s level`;
+})();
+
+/**
+ * `enemyMoveBpCapByDL` in words: "nothing above 40 power up to dungeon
+ * level 10, 60 up to 25 and 80 up to 50". The uncapped rows say nothing.
+ */
+export const ENEMY_BP_CAP_WORDS: string = (() => {
+    const capped = BALANCE.enemyMoveBpCapByDL.filter(row => Number.isFinite(row.bpCap));
+    return `nothing above ${list(capped.map((row, i) => (i === 0 ? `${row.bpCap} power up to dungeon level ${row.maxDL}` : `${row.bpCap} up to ${row.maxDL}`)))}`;
+})();
+
 /** A full moveset, the case the draw's shares are quoted for, and how the page says it. */
 const FULL_MOVESET = 4;
 const FULL_MOVESET_WORDS = 'four moves';
@@ -319,7 +355,7 @@ export const WILD_MOVE_TEXT: readonly string[] = [
     'A wild Pokémon always knows the last move it learned by leveling up. Its other moves are drawn at random from the ones it learned before, so two of one species on the same floor can know different moves.',
     `Each turn it draws between the moves it can use and its regular attack. The fewer moves it can use, the likelier the regular attack: with ${FULL_MOVESET_WORDS}, each move comes up ${percent((1 - regularAttackShare(FULL_MOVESET)) / FULL_MOVESET)} of the time and the regular attack ${percent(regularAttackShare(FULL_MOVESET))}; with one move, the regular attack comes up ${percent(regularAttackShare(1))} of the time.`,
     'If the drawn move cannot reach you, it uses its regular attack when it stands beside you, and takes a step when it does not.',
-    'Early enemies never use very strong moves.',
+    `Early enemies never use very strong moves: ${ENEMY_BP_CAP_WORDS}.`,
     'Bosses keep their own moves and their own way of choosing them.',
 ];
 
@@ -2263,7 +2299,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
-                `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
+                `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'A hit with a ×0 type factor (the two pairings under the type chart) does 0 instead. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
             ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
