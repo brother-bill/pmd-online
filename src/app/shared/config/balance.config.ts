@@ -2058,6 +2058,19 @@ export const BALANCE = {
     },
 
     /**
+     * The player's online standing (`PlayerNoticesService`): what admins told
+     * them, and whether a ban is in force. Read at every account session's
+     * start and then this often while the tab is visible; a hidden tab stops
+     * reading at once and reads again the moment it is shown. A notice is
+     * rare and never urgent to the second, so the poll is slow.
+     */
+    playerNotices: {
+        pollIntervalMs: 5 * 60_000,
+        /** A read or an acknowledgement that has not answered by then has failed. */
+        requestTimeoutMs: 8_000,
+    },
+
+    /**
      * The planned restart notice (`ServerNoticeService`): what the presence
      * heartbeat's `X-PMD-Notice` announces, on screen as "Server restart in
      * about 5 minutes" and then "Server restarting now".
