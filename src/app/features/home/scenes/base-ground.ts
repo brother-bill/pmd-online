@@ -109,8 +109,8 @@ function rectsOverlap(
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-/** Does this world rect touch any of the map's collision shapes? */
-function hitsColliders(
+/** Does this world rect touch any of the map's collision shapes? A yard cell that does is refused (`blockedYardCells`). */
+export function hitsColliders(
     rect: { x: number; y: number; w: number; h: number },
     colliders: readonly ColliderSpec[],
 ): boolean {

@@ -205,7 +205,10 @@ export const CAMP_SCENERY: CampSceneryList = {
     // The Snow (doc 67 §14.5). The seven snow lumps the painting has on the
     // field, each on its map box (`solid`); the ice cave fronts at the north
     // corners, an arch and a cluster of pillars each; the carved dais the
-    // walker crosses; rocks half buried in the drifts either side.
+    // walker crosses, on the raised pad between the north bank and the
+    // 19×19 yard (#6142: 1.34 and y 197 since that yard, so it stays flat and
+    // off the square; its stone mark in `camp-biome.config.ts` follows it);
+    // rocks half buried in the drifts either side.
     snow: [
         { id: 'lump-nw', kind: 'snow_rock', x: 128, y: 152, yaw: 10, scale: 0.42, rank: 'dressing', solid: { x: 120, y: 144, w: 16, h: 16 } },
         { id: 'lump-west-big', kind: 'snow_rock', x: 96, y: 180, yaw: -8, scale: 0.62, rank: 'dressing', solid: { x: 80, y: 168, w: 32, h: 24 } },
@@ -220,7 +223,7 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'ne-pillars', kind: 'ice_pillar', x: 438, y: 30, yaw: 0, scale: 0.7, rank: 'hero' },
         { id: 'nw-pillars-low', kind: 'ice_pillar', x: -24, y: 110, yaw: 45, scale: 0.5, rank: 'dressing' },
         { id: 'ne-pillars-low', kind: 'ice_pillar', x: 624, y: 110, yaw: -30, scale: 0.5, rank: 'dressing' },
-        { id: 'dais', kind: 'snowflake_dais', x: 300, y: 218, yaw: 0, scale: 1.55, rank: 'hero' },
+        { id: 'dais', kind: 'snowflake_dais', x: 300, y: 197, yaw: 0, scale: 1.34, rank: 'hero' },
         { id: 'west-drift-rock', kind: 'snow_rock', x: 36, y: 440, yaw: 10, scale: 0.8, rank: 'detail' },
         { id: 'east-drift-rock', kind: 'snow_rock', x: 560, y: 470, yaw: -10, scale: 0.8, rank: 'detail' },
         { id: 'southwest-drift-rock', kind: 'snow_rock', x: 70, y: 600, yaw: 5, scale: 0.7, rank: 'detail' },
@@ -240,7 +243,7 @@ export const CAMP_SCENERY: CampSceneryList = {
     // The Cliff (doc 67 §14.7). The painting's rail fences: the five on the
     // ledge each on its map box (`solid`), the three on the north slope as
     // dressing; grey rocks just over the lip, on the face, where the painting's
-    // stumps stood on PMDO's ground.
+    // stumps stood on PMDO's ground (the door's below the 19×19 yard, #6142).
     cliff: [
         { id: 'fence-lip-west', kind: 'rail_fence', x: 236, y: 316, yaw: 0, scale: 1.05, rank: 'hero', solid: { x: 200, y: 308, w: 72, h: 16 } },
         { id: 'fence-lip-door', kind: 'rail_fence', x: 404, y: 316, yaw: 0, scale: 0.4, rank: 'hero', solid: { x: 392, y: 308, w: 24, h: 16 } },
@@ -252,7 +255,7 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'fence-north-east', kind: 'rail_fence', x: 696, y: 90, yaw: 0, scale: 1.0, rank: 'dressing' },
         { id: 'fence-north-far-east', kind: 'rail_fence', x: 760, y: 90, yaw: 0, scale: 1.0, rank: 'dressing' },
         { id: 'lip-rocks-west', kind: 'cliff_rocks', x: 130, y: 414, yaw: 15, scale: 0.7, rank: 'hero' },
-        { id: 'lip-rocks-door', kind: 'cliff_rocks', x: 282, y: 386, yaw: -20, scale: 0.6, rank: 'hero' },
+        { id: 'lip-rocks-door', kind: 'cliff_rocks', x: 282, y: 418, yaw: -20, scale: 0.6, rank: 'hero' },
         { id: 'lip-rocks-mid', kind: 'cliff_rocks', x: 566, y: 392, yaw: 30, scale: 0.6, rank: 'dressing' },
         { id: 'lip-rocks-east', kind: 'cliff_rocks', x: 668, y: 418, yaw: -10, scale: 0.6, rank: 'dressing' },
     ],
@@ -260,6 +263,9 @@ export const CAMP_SCENERY: CampSceneryList = {
     // each on its map box (`solid`); the plank bridge over the river's south
     // leg, its deck on the walked ground (`walkOver` with a `deck`); the
     // sandstone faces dressed where the mesas meet the floor; shrubs up top.
+    // The 19×19 yard (#6142) reaches x 708 and y 124: the bridge stands 22 px
+    // west of the painting's rails (the water, x 651 to 695, still under its
+    // deck), and the north-east mesa face and shrub sit higher on the mesa.
     canyon: [
         { id: 'dead-tree-1', kind: 'dead_tree', x: 320, y: 192, yaw: 0, scale: 0.6, rank: 'hero', solid: { x: 312, y: 184, w: 16, h: 16 } },
         { id: 'dead-tree-2', kind: 'dead_tree', x: 272, y: 464, yaw: 90, scale: 0.6, rank: 'hero', solid: { x: 264, y: 456, w: 16, h: 16 } },
@@ -274,14 +280,14 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'red-rocks-east', kind: 'red_rocks', x: 960, y: 316, yaw: 180, scale: 0.85, rank: 'dressing', solid: { x: 944, y: 304, w: 32, h: 24 } },
         { id: 'red-rock-east', kind: 'red_rocks', x: 1000, y: 328, yaw: 0, scale: 0.45, rank: 'dressing', solid: { x: 992, y: 320, w: 16, h: 16 } },
         { id: 'red-rock-road', kind: 'red_rocks', x: 1120, y: 432, yaw: 0, scale: 0.45, rank: 'dressing', solid: { x: 1112, y: 424, w: 16, h: 16 } },
-        { id: 'bridge', kind: 'plank_bridge', x: 672, y: 400, yaw: 0, scale: 1, rank: 'hero' },
+        { id: 'bridge', kind: 'plank_bridge', x: 650, y: 400, yaw: 0, scale: 1, rank: 'hero' },
         { id: 'mesa-west', kind: 'mesa_wall', x: 96, y: 246, yaw: 0, scale: 0.7, rank: 'dressing' },
         { id: 'mesa-north-west', kind: 'mesa_wall', x: 420, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
         { id: 'mesa-north', kind: 'mesa_wall', x: 600, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
-        { id: 'mesa-north-east', kind: 'mesa_wall', x: 820, y: 100, yaw: 0, scale: 0.5, rank: 'dressing' },
+        { id: 'mesa-north-east', kind: 'mesa_wall', x: 820, y: 94, yaw: 0, scale: 0.5, rank: 'dressing' },
         { id: 'shrub-mesa-west', kind: 'canyon_shrub', x: 330, y: 92, yaw: 0, scale: 0.8, rank: 'detail' },
         { id: 'shrub-mesa-mid', kind: 'canyon_shrub', x: 644, y: 148, yaw: 0, scale: 0.8, rank: 'detail' },
-        { id: 'shrub-mesa-east', kind: 'canyon_shrub', x: 948, y: 142, yaw: 0, scale: 0.7, rank: 'detail' },
+        { id: 'shrub-mesa-east', kind: 'canyon_shrub', x: 948, y: 110, yaw: 0, scale: 0.7, rank: 'detail' },
         { id: 'shrub-mesa-far-east', kind: 'canyon_shrub', x: 1124, y: 284, yaw: 0, scale: 0.8, rank: 'detail' },
     ],
 };

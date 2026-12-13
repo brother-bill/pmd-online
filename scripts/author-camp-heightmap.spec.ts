@@ -10,7 +10,7 @@ import type { TiledMapJson } from '../src/app/core/scenes/district-kit/district-
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
 import { decodePng } from '../src/app/shared/lib/wardrobe/wardrobe-art.ts';
 import { readGrayPng } from '../src/testing/gray-png.ts';
-import { YARD_PLOTS, YARD_PLOT_LARGEST } from '../src/app/shared/config/home/yard-plots.config.ts';
+import { YARD_PLOTS, campYardLimit } from '../src/app/shared/config/home/yard-plots.config.ts';
 
 const inflate = (data: Uint8Array) => new Uint8Array(inflateSync(data));
 
@@ -63,7 +63,7 @@ test('the edge band is the border-joined colliders only, and distance counts out
 });
 
 test('the first pass raises the edge band into a bank, leaves props at ground level, and keeps the yard flat', () => {
-    const authored = authorCampHeightmap(camp());
+    const authored = authorCampHeightmap(camp(), 'forest');
     const { image } = authored;
     assert.equal(image.w, 50);
     assert.equal(image.h, 50);
@@ -76,13 +76,13 @@ test('the first pass raises the edge band into a bank, leaves props at ground le
     const bare = camp();
     const obstacles = bare.layers.find(layer => layer.name === 'obstacles')!;
     obstacles.objects = obstacles.objects!.filter(object => object.x !== 8);
-    const unpropped = authorCampHeightmap(bare).image;
+    const unpropped = authorCampHeightmap(bare, 'forest').image;
     for (const [i, j] of [[2, 44], [3, 45], [1, 43]]) {
         assert.equal(at(i, j), unpropped.data[j * unpropped.w + i], `prop texel (${i},${j})`);
     }
     // The whole largest yard square is the door's value.
     assert.notEqual(authored.doorValue, null);
-    const square = campYardSquare({ x: 200, y: 200 });
+    const square = campYardSquare({ x: 200, y: 200 }, 'forest');
     assert.deepEqual(authored.yard, square);
     const field = decodeCampHeightfield(image);
     const door = field.heightAt(200, 200);
@@ -93,13 +93,13 @@ test('the first pass raises the edge band into a bank, leaves props at ground le
     }
     assert.equal(door, authored.doorValue! * (CAMP_3D.heightWorld / 255));
     // Pure: the same map gives the same bytes.
-    assert.deepEqual(authorCampHeightmap(camp()).image.data, image.data);
+    assert.deepEqual(authorCampHeightmap(camp(), 'forest').image.data, image.data);
 });
 
 test('a map with no house point has no flat yard and still authors', () => {
     const map = camp();
     map.layers = map.layers.filter(layer => layer.name !== 'Stations');
-    const authored = authorCampHeightmap(map);
+    const authored = authorCampHeightmap(map, 'forest');
     assert.equal(authored.yard, null);
     assert.equal(authored.doorValue, null);
     assert.equal(authored.image.data.length, 50 * 50);
@@ -109,36 +109,38 @@ test('the CLI writes a new PNG, refuses to overwrite one without --force, and ho
     const root = mkdtempSync(join(tmpdir(), 'camp-heightmap-'));
     try {
         mkdirSync(join(root, 'public/maps'), { recursive: true });
-        writeFileSync(join(root, 'public/maps/test.json'), JSON.stringify(camp()));
+        writeFileSync(join(root, 'public/maps/forest.json'), JSON.stringify(camp()));
         const lines: string[] = [];
         const log = (line: string) => lines.push(line);
-        const target = join(root, 'public/maps/heightmaps/test.png');
+        const target = join(root, 'public/maps/heightmaps/forest.png');
 
-        assert.equal(run(['test'], { root, log }), 0);
+        assert.equal(run(['forest'], { root, log }), 0);
         const first = readFileSync(target);
         assert.equal(decodePng(new Uint8Array(first), inflate).width, 50);
 
         // A hand edit survives a plain re-run.
         const edited = Buffer.from(encodeGrayPng({ w: 1, h: 1, data: Uint8Array.of(9) }));
         writeFileSync(target, edited);
-        assert.equal(run(['test'], { root, log }), 1);
+        assert.equal(run(['forest'], { root, log }), 1);
         assert.match(lines.at(-1)!, /--force/);
         assert.match(lines.at(-1)!, /--reflatten-yard/);
         assert.deepEqual(readFileSync(target), edited);
 
-        assert.equal(run(['test', '--force'], { root, log }), 0);
+        assert.equal(run(['forest', '--force'], { root, log }), 0);
         assert.deepEqual(readFileSync(target), first);
 
-        assert.equal(run(['test', '--out', 'elsewhere/out.png'], { root, log }), 0);
+        assert.equal(run(['forest', '--out', 'elsewhere/out.png'], { root, log }), 0);
         assert.deepEqual(readFileSync(join(root, 'elsewhere/out.png')), first);
 
         assert.equal(run([], { root, log }), 2);
-        assert.equal(run(['test', '--out'], { root, log }), 2);
+        assert.equal(run(['forest', '--out'], { root, log }), 2);
         assert.equal(run(['a', 'b'], { root, log }), 2);
         assert.equal(run(['missing'], { root, log }), 2);
+        assert.match(lines.at(-1)!, /missing is not a camp a base stands on/);
+        assert.equal(run(['snow'], { root, log }), 2);
         assert.match(lines.at(-1)!, /no map at/);
-        assert.equal(run(['test', '--reflatten-yard', '--force'], { root, log }), 2);
-        assert.equal(run(['test', '--flatten'], { root, log }), 2);
+        assert.equal(run(['forest', '--reflatten-yard', '--force'], { root, log }), 2);
+        assert.equal(run(['forest', '--flatten'], { root, log }), 2);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
@@ -146,15 +148,15 @@ test('the CLI writes a new PNG, refuses to overwrite one without --force, and ho
 
 test('the forest first pass is 63×69 with its yard flat at the door', () => {
     const map = JSON.parse(readFileSync(new URL('../public/maps/forest.json', import.meta.url), 'utf-8')) as TiledMapJson;
-    const authored = authorCampHeightmap(map);
+    const authored = authorCampHeightmap(map, 'forest');
     assert.equal(authored.image.w, 63);
     assert.equal(authored.image.h, 69);
-    assert.deepEqual(authored.yard, campYardSquare({ x: 228, y: 204 }));
+    assert.deepEqual(authored.yard, campYardSquare({ x: 228, y: 204 }, 'forest'));
 });
 
 /** The 400×400 camp's first pass, with hand edits: a mound inside the square, a dip in its blend ring, a ridge far off. */
 function handEdited() {
-    const authored = authorCampHeightmap(camp());
+    const authored = authorCampHeightmap(camp(), 'forest');
     const { w } = authored.image;
     const data = new Uint8Array(authored.image.data);
     const square = authored.yard!;
@@ -170,7 +172,7 @@ function handEdited() {
 
 test('--reflatten-yard flattens only the yard square and its blend, and keeps every other texel', () => {
     const edited = handEdited();
-    const done = reflattenCampYard(edited.image, camp());
+    const done = reflattenCampYard(edited.image, camp(), 'forest');
     assert.deepEqual(done.yard, edited.square);
     assert.equal(done.doorValue, edited.doorValue);
     const field = decodeCampHeightfield(done.image);
@@ -204,7 +206,7 @@ test('--reflatten-yard flattens only the yard square and its blend, and keeps ev
     assert.ok(done.changedTexels >= 2);
     // A second run keeps the square flat at the same height and every texel
     // past the blend; only the blend ring softens again, towards the yard.
-    const again = reflattenCampYard(done.image, camp());
+    const again = reflattenCampYard(done.image, camp(), 'forest');
     assert.equal(again.doorValue, done.doorValue);
     for (let index = 0; index < done.image.data.length; index++) {
         const before = done.image.data[index], after = again.image.data[index];
@@ -217,8 +219,8 @@ test('--reflatten-yard flattens only the yard square and its blend, and keeps ev
 
 test('--reflatten-yard grows a smaller flat yard to the largest one, round the same door height', () => {
     // A first pass whose square is only the tier's 13×13: what every committed PNG was before #4606.
-    const authored = authorCampHeightmap(camp());
-    assert.deepEqual([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h], [15, 15]);
+    const authored = authorCampHeightmap(camp(), 'forest');
+    assert.deepEqual([campYardLimit('forest').w, campYardLimit('forest').h], [15, 15]);
     const data = new Uint8Array(authored.image.data);
     const { w } = authored.image;
     const square = authored.yard!;
@@ -230,7 +232,7 @@ test('--reflatten-yard grows a smaller flat yard to the largest one, round the s
         const inSquare = cx >= square.x - 8 && cx <= square.x + square.w + 8 && cy >= square.y - 8 && cy <= square.y + square.h + 8;
         if (inSquare && !inner) data[index] = Math.min(255, data[index] + 6);
     }
-    const done = reflattenCampYard({ w, h: authored.image.h, data }, camp());
+    const done = reflattenCampYard({ w, h: authored.image.h, data }, camp(), 'forest');
     const field = decodeCampHeightfield(done.image);
     for (let y = square.y; y <= square.y + square.h; y += 2) {
         for (let x = square.x; x <= square.x + square.w; x += 2) {
@@ -241,54 +243,94 @@ test('--reflatten-yard grows a smaller flat yard to the largest one, round the s
 });
 
 test('--reflatten-yard refuses a map with no house and a PNG of the wrong size', () => {
-    const authored = authorCampHeightmap(camp());
+    const authored = authorCampHeightmap(camp(), 'forest');
     const noHouse = camp();
     noHouse.layers = noHouse.layers.filter(layer => layer.name !== 'Stations');
-    assert.throws(() => reflattenCampYard(authored.image, noHouse), /no house point/);
-    assert.throws(() => reflattenCampYard({ w: 2, h: 2, data: new Uint8Array(4) }, camp()), /2×2 texels, but the map needs 50×50/);
+    assert.throws(() => reflattenCampYard(authored.image, noHouse, 'forest'), /no house point/);
+    assert.throws(() => reflattenCampYard({ w: 2, h: 2, data: new Uint8Array(4) }, camp(), 'forest'), /2×2 texels, but the map needs 50×50/);
 });
 
 test('the CLI re-flattens the committed PNG in place, or to --out, and refuses a camp with no PNG', () => {
     const root = mkdtempSync(join(tmpdir(), 'camp-heightmap-'));
     try {
         mkdirSync(join(root, 'public/maps/heightmaps'), { recursive: true });
-        writeFileSync(join(root, 'public/maps/test.json'), JSON.stringify(camp()));
+        writeFileSync(join(root, 'public/maps/forest.json'), JSON.stringify(camp()));
         const lines: string[] = [];
         const log = (line: string) => lines.push(line);
-        const target = join(root, 'public/maps/heightmaps/test.png');
+        const target = join(root, 'public/maps/heightmaps/forest.png');
 
-        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 1);
+        assert.equal(run(['forest', '--reflatten-yard'], { root, log }), 1);
         assert.match(lines.at(-1)!, /no heightmap at .* author it first/);
 
         const edited = handEdited();
         writeFileSync(target, encodeGrayPng(edited.image));
         const before = readFileSync(target);
-        assert.equal(run(['test', '--reflatten-yard', '--out', 'elsewhere/out.png'], { root, log }), 0);
+        assert.equal(run(['forest', '--reflatten-yard', '--out', 'elsewhere/out.png'], { root, log }), 0);
         assert.deepEqual(readFileSync(target), before, '--out leaves the committed PNG alone');
         const out = readGrayPng(join(root, 'elsewhere/out.png'));
-        assert.deepEqual(out.data, reflattenCampYard(edited.image, camp()).image.data);
+        assert.deepEqual(out.data, reflattenCampYard(edited.image, camp(), 'forest').image.data);
 
-        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 0);
-        assert.match(lines.at(-1)!, /flat at \d+; \d+ texels changed, the rest kept/);
+        assert.equal(run(['forest', '--reflatten-yard'], { root, log }), 0);
+        assert.match(lines.at(-1)!, /flat at \d+; \d+ texels changed, \d+ under colliders kept, the rest kept/);
         assert.deepEqual(readGrayPng(target).data, out.data);
 
         // An RGB PNG is not a heightmap.
         writeFileSync(target, Buffer.from(encodeGrayPng({ w: 50, h: 50, data: new Uint8Array(2500) })).fill(2, 25, 26));
-        assert.equal(run(['test', '--reflatten-yard'], { root, log }), 1);
+        assert.equal(run(['forest', '--reflatten-yard'], { root, log }), 1);
         assert.match(lines.at(-1)!, /8-bit greyscale/);
     } finally {
         rmSync(root, { recursive: true, force: true });
     }
 });
 
-test('the largest yard square holds every yard size, centred on the same door cell', () => {
+test('the largest yard square holds every yard size the camp sells, centred on the same door cell', () => {
     const door = { x: 228, y: 204 };
-    const square = campYardSquare(door);
-    assert.equal(square.w, 15 * 16);
-    assert.equal(square.h, 15 * 16);
+    const square = campYardSquare(door, 'snow');
+    assert.equal(square.w, 19 * 16);
+    assert.equal(square.h, 19 * 16);
+    assert.equal(campYardSquare(door, 'forest').w, 15 * 16);
     for (const plot of YARD_PLOTS) {
         const x = door.x - Math.floor(plot.w / 2) * 16 - 8;
         const y = door.y - Math.floor(plot.h / 2) * 16 - 8;
         assert.ok(x >= square.x && y >= square.y && x + plot.w * 16 <= square.x + square.w && y + plot.h * 16 <= square.y + square.h, plot.id);
     }
+});
+
+test('--reflatten-yard grows the square to the camp\'s own limit and keeps the texels under its colliders, save those a free cell reads (#6142)', () => {
+    // The 400×400 camp's first pass at Forest's 15×15, re-flattened as Snow's 19×19: the square
+    // (48..352 on both axes) now reaches into the tree band on the north edge (y 0..64).
+    const authored = authorCampHeightmap(camp(), 'forest');
+    const done = reflattenCampYard(authored.image, camp(), 'snow');
+    const square = done.yard;
+    assert.deepEqual(square, { x: 48, y: 48, w: 19 * 16, h: 19 * 16 });
+    assert.equal(done.doorValue, authored.doorValue);
+    const { w } = done.image;
+    const at = (data: Uint8Array | Uint8ClampedArray, i: number, j: number) => data[j * w + i];
+    // The bank under the square's first row keeps its byte: texel centres at y 44 and 52 are in the band and no free cell reads them.
+    for (let i = 8; i < 42; i++) {
+        for (const j of [5, 6]) assert.equal(at(done.image.data, i, j), at(authored.image.data, i, j), `bank texel (${i},${j})`);
+    }
+    assert.ok(done.keptTexels > 0, `kept ${done.keptTexels}`);
+    // Every px of every cell the yard does not refuse is level at the door height, its edges too.
+    const field = decodeCampHeightfield(done.image);
+    const door = field.heightAt(200, 200);
+    const colliders = [{ x: 0, y: 0, w: 400, h: 64 }, { x: 8, y: 344, w: 24, h: 24 }];
+    let free = 0;
+    for (let row = 0; row < 19; row++) {
+        for (let col = 0; col < 19; col++) {
+            const x0 = square.x + col * 16, y0 = square.y + row * 16;
+            if (colliders.some(c => x0 < c.x + c.w && x0 + 16 > c.x && y0 < c.y + c.h && y0 + 16 > c.y)) continue;
+            free++;
+            for (let y = y0; y <= y0 + 16; y += 2) {
+                for (let x = x0; x <= x0 + 16; x += 2) {
+                    assert.equal(field.heightAt(x, y), door, `cell (${col},${row}) at (${x},${y})`);
+                    assert.equal(field.slopeAt(x, y), 0, `cell (${col},${row}) at (${x},${y})`);
+                }
+            }
+        }
+    }
+    // The first row (y 48..64) is in the band; the other eighteen rows are free.
+    assert.equal(free, 19 * 18);
+    // The band texel the second row's top edge reads (centre y 60) is flattened.
+    assert.equal(at(done.image.data, 25, 7), done.doorValue);
 });

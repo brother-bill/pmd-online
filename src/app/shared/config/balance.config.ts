@@ -6226,7 +6226,12 @@ export const BALANCE = {
      *   would cut a route. Coarser than the specs' 2px flood, which only ever
      *   errs toward calling a gap closed (a skipped piece, never a sealed
      *   camp). Measured on Forest at 4 (2026-11-02): ~2ms for a twelve-piece
-     *   yard, ~22ms for 169 crates tried one at a time.
+     *   yard, ~22ms for 169 crates tried one at a time. Re-measured for the
+     *   19×19 yard (#6142, 2026-12-13, fleet box, a crate on every one of the
+     *   361 cells, so the pieces go one at a time): Canyon, the largest map
+     *   (1152×624), ~80ms; Snow ~74ms; Cliff ~47ms; Forest's 169 ~17ms on
+     *   the same box. Kept at 4: only a yard crated wall to wall pays it,
+     *   once each time the yard changes (`PlotScene.refreshPropColliders`).
      * - `houseFitScales`: the sizes a house's 3D model may stand at, largest
      *   first (`fitHouseModel`, owner 2026-11-21). The walker collides with
      *   the ground the model stands on, so on a camp where the full-size

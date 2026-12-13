@@ -9,7 +9,7 @@ import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/distri
 import { BALANCE } from '../../../shared/config/balance.config';
 import { campPickupsFor } from '../../../shared/config/camp/camp-pickups.config';
 import { CAMPS, terrainFor } from '../../../shared/config/terrain-registry';
-import { YARD_PLOT_LARGEST, yardPlotsUpTo } from '../../../shared/config/home/yard-plots.config';
+import { campYardLimit, yardPlotsUpTo } from '../../../shared/config/home/yard-plots.config';
 import type { CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
@@ -65,14 +65,17 @@ function yardRect(id: CampId, size: { readonly w: number; readonly h: number }):
 }
 
 /**
- * Every yard a base can have (#4606): each tier's own and each bought yard
- * upgrade any camp sells (`YARD_PLOTS` up to `YARD_PLOT_LARGEST`, 15×15 on
- * every camp today, #6142), by name.
+ * Every yard a base can have on this camp (#4606): each tier's own and each
+ * bought yard upgrade the camp sells (`YARD_PLOTS` up to its own limit,
+ * `campYardLimit`: 19×19 on Snow, Cliff and Canyon, 15×15 elsewhere, #6142),
+ * by name.
  */
-const YARDS: readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] = [
-    ...BALANCE.yardRadiusByTier.map((_, tier) => ({ name: `tier ${tier}`, size: exteriorSize(tier) })),
-    ...yardPlotsUpTo(YARD_PLOT_LARGEST).map(plot => ({ name: `${plot.id} (${plot.w}×${plot.h})`, size: plot })),
-];
+function yardsOn(id: CampId): readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] {
+    return [
+        ...BALANCE.yardRadiusByTier.map((_, tier) => ({ name: `tier ${tier}`, size: exteriorSize(tier) })),
+        ...yardPlotsUpTo(campYardLimit(id)).map(plot => ({ name: `${plot.id} (${plot.w}×${plot.h})`, size: plot })),
+    ];
+}
 const BODIES = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
 
 describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 2026-11-21)", () => {
@@ -156,7 +159,7 @@ describe("Sudowoodo's stall stands somewhere you can shop at it (owner playtest 
     it('stands clear of every yard a base can have, the largest bought one too; Spring clear of all but its two largest, Garden of all but its largest', () => {
         for (const id of CAMP_IDS) {
             const box = waresStallBox(WARES_STALLS[id]);
-            for (const yard of YARDS) {
+            for (const yard of yardsOn(id)) {
                 // Spring's meadow IS its 13×13 and 15×15 yards (the pond's bank
                 // above, the trees either side): its stall stands in their corner,
                 // and the plot refuses the cells under it to the editor.

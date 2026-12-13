@@ -33,7 +33,7 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 function springWorld() {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/spring.png')));
     const door = readDistrictMap(terrainMapJson('spring')).anchors.get('house')!;
-    const square = campYardSquare(door);
+    const square = campYardSquare(door, 'spring');
     const tiles = square.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },

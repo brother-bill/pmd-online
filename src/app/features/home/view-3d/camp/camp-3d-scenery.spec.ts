@@ -69,7 +69,7 @@ describe.each(CAMPS_WITH_SCENERY)('the %s\'s authored scenery', camp => {
         return anchor;
     };
     const door = point('house');
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, camp);
     const tiles = yardSquare.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },

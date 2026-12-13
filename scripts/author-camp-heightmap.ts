@@ -16,16 +16,25 @@
  *    over `bankRampTexels` from the ground beside it, so the walkable edge
  *    never meets a step. Interior colliders (a tent, the campfire) stay at
  *    ground level: they are props, not hills;
- *  - the yard, `campYardSquare` round the `house` point, FLAT at the
- *    door's height and blended into the ground over `yardBlendPx` past its
- *    edge, so a piece placed on the largest yard never leans.
+ *  - the yard, `campYardSquare` round the `house` point (the camp's own
+ *    yard limit, `campYardLimit`), FLAT at the door's height and blended
+ *    into the ground over `yardBlendPx` past its edge, so a piece placed on
+ *    the largest yard the camp sells never leans.
  *
  * `--reflatten-yard` is the second mode, for a PNG that exists and may be
- * hand-edited (#4606, when the largest yard grew from 13×13 to 15×15). It
- * reads the committed PNG, flattens ONLY the yard square (and the one texel
- * ring that interpolates into it) at the door texel's own value, blends the
- * texels within `yardBlendPx` of the square towards it, and leaves every
- * other texel exactly as it was (`reflattenCampYard`).
+ * hand-edited (#4606, when the largest yard grew from 13×13 to 15×15; #6142,
+ * when Snow, Cliff and Canyon grew to 19×19). It reads the committed PNG,
+ * flattens ONLY the yard square (and the one texel ring that interpolates
+ * into it) at the door texel's own value, blends the texels within
+ * `yardBlendPx` of the square towards it, and leaves every other texel
+ * exactly as it was (`reflattenCampYard`). A texel whose centre lies inside
+ * one of the map's colliders keeps its byte too (the edge bank under the
+ * painted trees, a river, a drop) unless a yard cell a piece can stand on
+ * samples it. The yard refuses every cell over a collider
+ * (`blockedYardCells`), so nothing stands there to lean, and flattening the
+ * bank would sink the trees the camp paints on it.
+ *
+ * `<camp>` is a camp id (`CampId`): the yard square is that camp's limit.
  *
  * The PNG writer is `node:zlib` (deflate and CRC-32): there is no PNG
  * dependency in this workspace, and a heightmap is four chunks.
@@ -43,10 +52,19 @@ import { pathToFileURL } from 'node:url';
 import { crc32, deflateSync } from 'node:zlib';
 import { campYardSquare, type GrayImage } from '../src/app/features/home/view-3d/camp/camp-heightfield.ts';
 import { decodeGrayPng } from '../src/testing/gray-png.ts';
+import { hitsColliders } from '../src/app/features/home/scenes/base-ground.ts';
+import { CELL_PX } from '../src/app/shared/lib/home-draw/furniture-draw.ts';
 import { readDistrictMap, type ColliderSpec, type MapPoint, type MapRect, type TiledMapJson } from '../src/app/core/scenes/district-kit/district-map.ts';
 import { CAMP_3D } from '../src/app/features/home/config/camp-3d.config.ts';
+import { YARD_LIMIT_BY_CAMP } from '../src/app/shared/config/home/yard-plots.config.ts';
+import type { CampId } from '../src/app/shared/config/camp-id.ts';
 
 type AuthorConfig = Pick<typeof CAMP_3D, 'texelPx' | 'author'>;
+
+/** Is this a camp a base stands on, so it has a yard limit (`YARD_LIMIT_BY_CAMP`)? */
+export function isYardCamp(value: string): value is CampId {
+    return Object.hasOwn(YARD_LIMIT_BY_CAMP, value);
+}
 
 /** Everything the pass decided, for the summary and the spec. */
 export interface AuthoredHeightmap {
@@ -138,6 +156,45 @@ function blendIntoYard(value: number, doorValue: number, yard: MapRect, point: M
     return value + (doorValue - value) * weight;
 }
 
+/**
+ * The texels a re-flatten keeps (#6142): each whose centre lies inside one
+ * of the map's colliders, unless a cell of the yard square that the yard
+ * does NOT refuse (`hitsColliders`, as `blockedYardCells` asks it) reads
+ * it. A cell's ground is bilinear between texel centres, so a texel
+ * centred less than `texelPx` from a cell, on both axes, is part of that
+ * cell's ground: flattening it keeps a free cell level to its edges where
+ * the cell grid sits half a texel off the texel grid (the Cliff's rows).
+ */
+function keptTexels(yard: MapRect, colliders: readonly ColliderSpec[], cols: number, rows: number, texelPx: number): Uint8Array {
+    const cellCols = Math.round(yard.w / CELL_PX);
+    const cellRows = Math.round(yard.h / CELL_PX);
+    const cell = (col: number, row: number): MapRect => ({ x: yard.x + col * CELL_PX, y: yard.y + row * CELL_PX, w: CELL_PX, h: CELL_PX });
+    const free = new Uint8Array(cellCols * cellRows);
+    for (let row = 0; row < cellRows; row++) {
+        for (let col = 0; col < cellCols; col++) free[row * cellCols + col] = hitsColliders(cell(col, row), colliders) ? 0 : 1;
+    }
+    const kept = new Uint8Array(cols * rows);
+    for (let index = 0; index < kept.length; index++) {
+        const point = { x: (index % cols) * texelPx + texelPx / 2, y: Math.floor(index / cols) * texelPx + texelPx / 2 };
+        if (!insideCollider(point, colliders)) continue;
+        // The cells whose px lie within one texel of this centre, on both axes.
+        const col0 = Math.max(0, Math.floor((point.x - texelPx - yard.x) / CELL_PX));
+        const col1 = Math.min(cellCols - 1, Math.ceil((point.x + texelPx - yard.x) / CELL_PX) - 1);
+        const row0 = Math.max(0, Math.floor((point.y - texelPx - yard.y) / CELL_PX));
+        const row1 = Math.min(cellRows - 1, Math.ceil((point.y + texelPx - yard.y) / CELL_PX) - 1);
+        let read = false;
+        for (let row = row0; row <= row1 && !read; row++) {
+            for (let col = col0; col <= col1 && !read; col++) {
+                if (!free[row * cellCols + col]) continue;
+                const { x, y } = cell(col, row);
+                read = x < point.x + texelPx && x + CELL_PX > point.x - texelPx && y < point.y + texelPx && y + CELL_PX > point.y - texelPx;
+            }
+        }
+        if (!read) kept[index] = 1;
+    }
+    return kept;
+}
+
 /** What `reflattenCampYard` did, for the summary and the spec. */
 export interface ReflattenedHeightmap {
     readonly image: GrayImage;
@@ -146,22 +203,28 @@ export interface ReflattenedHeightmap {
     readonly yard: MapRect;
     /** How many texels changed value. */
     readonly changedTexels: number;
+    /** How many texels in reach of the yard kept their byte for a collider over them. */
+    readonly keptTexels: number;
 }
 
 /**
  * Re-flatten the yard square into an existing heightmap, and nothing else
- * (#4606). The square is `campYardSquare` round the map's `house` point;
- * it is flat at the value of the texel under the door, which every earlier
- * pass left flat, so the yard keeps the height it already had. Texels
- * within `yardBlendPx` of the square blend towards it from their OWN value
- * (a hand edit there is softened, never replaced by the first pass's
- * clearing), and every texel past that keeps its byte. Run it once when
- * the largest yard grows: a repeat run keeps the square and everything past
- * the blend, and softens the blend ring a little further towards the yard.
+ * (#4606). The square is `campYardSquare` round the map's `house` point, at
+ * the camp's own yard limit; it is flat at the value of the texel under the
+ * door, which every earlier pass left flat, so the yard keeps the height it
+ * already had. Texels within `yardBlendPx` of the square blend towards it
+ * from their OWN value (a hand edit there is softened, never replaced by
+ * the first pass's clearing), and every texel past that keeps its byte. So
+ * does every texel whose centre lies inside one of the map's colliders
+ * (#6142) and that no free yard cell reads (`keptTexels`): the edge bank
+ * and the camp's own water and drops stay where they were, and the yard
+ * refuses those cells anyway. Run it once when a camp's
+ * yard limit grows: a repeat run keeps the square and everything past the
+ * blend, and softens the blend ring a little further towards the yard.
  * Throws on a map with no `house` point or an image whose size is not the
  * map's.
  */
-export function reflattenCampYard(image: GrayImage, map: TiledMapJson, config: AuthorConfig = CAMP_3D): ReflattenedHeightmap {
+export function reflattenCampYard(image: GrayImage, map: TiledMapJson, camp: CampId, config: AuthorConfig = CAMP_3D): ReflattenedHeightmap {
     const data = readDistrictMap(map);
     const { texelPx } = config;
     const cols = Math.ceil(data.widthPx / texelPx);
@@ -172,25 +235,30 @@ export function reflattenCampYard(image: GrayImage, map: TiledMapJson, config: A
     if (image.data.length !== cols * rows) throw new Error(`heightmap ${cols}×${rows} needs ${cols * rows} bytes, got ${image.data.length}`);
     const house = data.anchors.get('house');
     if (!house) throw new Error('the map has no house point, so it has no yard to flatten');
-    const yard = campYardSquare(house);
+    const yard = campYardSquare(house, camp);
     const doorTexel = Math.min(rows - 1, Math.floor(house.y / texelPx)) * cols + Math.min(cols - 1, Math.floor(house.x / texelPx));
     const doorValue = image.data[doorTexel];
+    const kept = keptTexels(yard, data.rawColliders, cols, rows, texelPx);
     const out = new Uint8Array(image.data);
     let changedTexels = 0;
+    let keptCount = 0;
     for (let index = 0; index < out.length; index++) {
         const point = { x: (index % cols) * texelPx + texelPx / 2, y: Math.floor(index / cols) * texelPx + texelPx / 2 };
         const before = out[index];
         const after = Math.round(Math.min(255, Math.max(0, blendIntoYard(before, doorValue, yard, point, config))));
-        if (after !== before) {
-            out[index] = after;
-            changedTexels++;
+        if (after === before) continue;
+        if (kept[index]) {
+            keptCount++;
+            continue;
         }
+        out[index] = after;
+        changedTexels++;
     }
-    return { image: { w: cols, h: rows, data: out }, doorValue, yard, changedTexels };
+    return { image: { w: cols, h: rows, data: out }, doorValue, yard, changedTexels, keptTexels: keptCount };
 }
 
-/** The first pass over a camp map. Pure: the same map and config give the same bytes. */
-export function authorCampHeightmap(map: TiledMapJson, config: AuthorConfig = CAMP_3D): AuthoredHeightmap {
+/** The first pass over a camp map, its yard square the camp's limit. Pure: the same map and config give the same bytes. */
+export function authorCampHeightmap(map: TiledMapJson, camp: CampId, config: AuthorConfig = CAMP_3D): AuthoredHeightmap {
     const data = readDistrictMap(map);
     const { texelPx, author } = config;
     const cols = Math.ceil(data.widthPx / texelPx);
@@ -209,7 +277,7 @@ export function authorCampHeightmap(map: TiledMapJson, config: AuthorConfig = CA
     };
 
     const house = data.anchors.get('house') ?? null;
-    const yard = house ? campYardSquare(house) : null;
+    const yard = house ? campYardSquare(house, camp) : null;
     const doorValue = house ? ground(house) : null;
     const isFlat = (point: MapPoint): boolean => !!yard && flatOver(yard, texelPx, point);
 
@@ -312,6 +380,10 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
         log('       author:camp-heightmap <camp> --reflatten-yard [--out <png>]');
         return 2;
     }
+    if (!isYardCamp(camp)) {
+        log(`${camp} is not a camp a base stands on (${Object.keys(YARD_LIMIT_BY_CAMP).join(', ')})`);
+        return 2;
+    }
     const mapPath = resolve(root, 'public/maps', `${camp}.json`);
     if (!existsSync(mapPath)) {
         log(`no map at ${mapPath}`);
@@ -320,12 +392,12 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
     const committed = resolve(root, 'public/maps/heightmaps', `${camp}.png`);
     const target = out ? resolve(root, out) : committed;
     const map = JSON.parse(readFileSync(mapPath, 'utf-8')) as TiledMapJson;
-    if (reflatten) return runReflatten(map, committed, target, log);
+    if (reflatten) return runReflatten(map, camp, committed, target, log);
     if (existsSync(target) && !force) {
         log(`${target} exists; it is hand-editable, so pass --force to overwrite it, or --reflatten-yard to flatten only its yard`);
         return 1;
     }
-    const authored = authorCampHeightmap(map);
+    const authored = authorCampHeightmap(map, camp);
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, encodeGrayPng(authored.image));
     const { image } = authored;
@@ -339,14 +411,14 @@ export function run(argv: readonly string[], options: RunOptions = {}): number {
 }
 
 /** `--reflatten-yard`: the committed PNG in, its yard flattened, out to `target` (the same file unless `--out`). */
-function runReflatten(map: TiledMapJson, source: string, target: string, log: (line: string) => void): number {
+function runReflatten(map: TiledMapJson, camp: CampId, source: string, target: string, log: (line: string) => void): number {
     if (!existsSync(source)) {
         log(`no heightmap at ${source} to re-flatten; author it first (without --reflatten-yard)`);
         return 1;
     }
     let done: ReflattenedHeightmap;
     try {
-        done = reflattenCampYard(decodeGrayPng(new Uint8Array(readFileSync(source))), map);
+        done = reflattenCampYard(decodeGrayPng(new Uint8Array(readFileSync(source))), map, camp);
     } catch (error) {
         log(`${source}: ${error instanceof Error ? error.message : String(error)}`);
         return 1;
@@ -354,7 +426,7 @@ function runReflatten(map: TiledMapJson, source: string, target: string, log: (l
     mkdirSync(dirname(target), { recursive: true });
     writeFileSync(target, encodeGrayPng(done.image));
     const { yard } = done;
-    log(`${target}: yard ${yard.w}×${yard.h} px at (${yard.x},${yard.y}) flat at ${done.doorValue}; ${done.changedTexels} texels changed, the rest kept`);
+    log(`${target}: yard ${yard.w}×${yard.h} px at (${yard.x},${yard.y}) flat at ${done.doorValue}; ${done.changedTexels} texels changed, ${done.keptTexels} under colliders kept, the rest kept`);
     return 0;
 }
 

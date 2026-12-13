@@ -1,6 +1,7 @@
 import { CAMP_3D } from '../../config/camp-3d.config';
 import { CELL_PX } from '../../../../shared/lib/home-draw/furniture-draw';
-import { YARD_PLOT_LARGEST } from '../../../../shared/config/home/yard-plots.config';
+import { campYardLimit } from '../../../../shared/config/home/yard-plots.config';
+import type { CampId } from '../../../../shared/config/camp-id';
 import { yardOrigin } from '../../scenes/base-ground';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 
@@ -174,17 +175,18 @@ export function decodeCampHeightfield(
 }
 
 /**
- * The largest yard a camp can hold (`YARD_PLOT_LARGEST`, 15×15, a bought
- * yard upgrade, #4606; the largest any camp's limit sells, #6142) round a
- * door, as the rect it covers on the map in
- * px, laid out by the plot's own `yardOrigin`. Every yard is laid out round
- * the same door cell with odd sides, so any yard a player has, bought or a
+ * The largest yard this camp can hold round a door (its limit row,
+ * `campYardLimit`, #6142: 15×15 on most camps, 19×19 where the ground
+ * holds it), as the rect it covers on the map in px, laid out by the
+ * plot's own `yardOrigin`. Every yard is laid out round the same door cell
+ * with odd sides, so any yard a player can have on this camp, bought or a
  * tier's own, sits inside it. The heightmap is flat at the door's height
- * over all of it (`author-camp-heightmap.ts`), so a yard of ANY size stands
- * level and a piece placed at its edge never leans.
+ * over all of it (`author-camp-heightmap.ts`), save the texels under the
+ * map's own colliders, whose cells the yard refuses anyway, so a yard of
+ * ANY size stands level and a piece placed at its edge never leans.
  */
-export function campYardSquare(door: MapPoint): MapRect {
-    const size = YARD_PLOT_LARGEST;
+export function campYardSquare(door: MapPoint, terrain: CampId): MapRect {
+    const size = campYardLimit(terrain);
     const origin = yardOrigin(door, 0, size);
     return { x: origin.x, y: origin.y, w: size.w * CELL_PX, h: size.h * CELL_PX };
 }
