@@ -156,7 +156,7 @@ test('the forest first pass is 63×69 with its yard flat at the door', () => {
 
 /** The 400×400 camp's first pass, with hand edits: a mound inside the square, a dip in its blend ring, a ridge far off. */
 function handEdited() {
-    const authored = authorCampHeightmap(camp(), 'cavestop');
+    const authored = authorCampHeightmap(camp(), 'garden');
     const { w } = authored.image;
     const data = new Uint8Array(authored.image.data);
     const square = authored.yard!;
@@ -172,7 +172,7 @@ function handEdited() {
 
 test('--reflatten-yard flattens only the yard square and its blend, and keeps every other texel', () => {
     const edited = handEdited();
-    const done = reflattenCampYard(edited.image, camp(), 'cavestop');
+    const done = reflattenCampYard(edited.image, camp(), 'garden');
     assert.deepEqual(done.yard, edited.square);
     assert.equal(done.doorValue, edited.doorValue);
     const field = decodeCampHeightfield(done.image);
@@ -206,7 +206,7 @@ test('--reflatten-yard flattens only the yard square and its blend, and keeps ev
     assert.ok(done.changedTexels >= 2);
     // A second run keeps the square flat at the same height and every texel
     // past the blend; only the blend ring softens again, towards the yard.
-    const again = reflattenCampYard(done.image, camp(), 'cavestop');
+    const again = reflattenCampYard(done.image, camp(), 'garden');
     assert.equal(again.doorValue, done.doorValue);
     for (let index = 0; index < done.image.data.length; index++) {
         const before = done.image.data[index], after = again.image.data[index];
@@ -219,8 +219,8 @@ test('--reflatten-yard flattens only the yard square and its blend, and keeps ev
 
 test('--reflatten-yard grows a smaller flat yard to the largest one, round the same door height', () => {
     // A first pass whose square is only the tier's 13×13: what every committed PNG was before #4606.
-    const authored = authorCampHeightmap(camp(), 'cavestop');
-    assert.deepEqual([campYardLimit('cavestop').w, campYardLimit('cavestop').h], [15, 15]);
+    const authored = authorCampHeightmap(camp(), 'garden');
+    assert.deepEqual([campYardLimit('garden').w, campYardLimit('garden').h], [15, 15]);
     const data = new Uint8Array(authored.image.data);
     const { w } = authored.image;
     const square = authored.yard!;
@@ -232,7 +232,7 @@ test('--reflatten-yard grows a smaller flat yard to the largest one, round the s
         const inSquare = cx >= square.x - 8 && cx <= square.x + square.w + 8 && cy >= square.y - 8 && cy <= square.y + square.h + 8;
         if (inSquare && !inner) data[index] = Math.min(255, data[index] + 6);
     }
-    const done = reflattenCampYard({ w, h: authored.image.h, data }, camp(), 'cavestop');
+    const done = reflattenCampYard({ w, h: authored.image.h, data }, camp(), 'garden');
     const field = decodeCampHeightfield(done.image);
     for (let y = square.y; y <= square.y + square.h; y += 2) {
         for (let x = square.x; x <= square.x + square.w; x += 2) {
@@ -271,7 +271,7 @@ test('the CLI re-flattens the committed PNG in place, or to --out, and refuses a
         assert.deepEqual(out.data, reflattenCampYard(edited.image, camp(), 'forest').image.data);
 
         assert.equal(run(['forest', '--reflatten-yard'], { root, log }), 0);
-        assert.match(lines.at(-1)!, /flat at \d+; \d+ texels changed, \d+ under colliders kept, the rest kept/);
+        assert.match(lines.at(-1)!, /flat at \d+; \d+ texels changed, \d+ under colliders or behind walls kept, the rest kept/);
         assert.deepEqual(readGrayPng(target).data, out.data);
 
         // An RGB PNG is not a heightmap.
@@ -288,7 +288,7 @@ test('the largest yard square holds every yard size the camp sells, centred on t
     const square = campYardSquare(door, 'snow');
     assert.equal(square.w, 19 * 16);
     assert.equal(square.h, 19 * 16);
-    assert.equal(campYardSquare(door, 'cavestop').w, 15 * 16);
+    assert.equal(campYardSquare(door, 'garden').w, 15 * 16);
     for (const plot of YARD_PLOTS) {
         const x = door.x - Math.floor(plot.w / 2) * 16 - 8;
         const y = door.y - Math.floor(plot.h / 2) * 16 - 8;
@@ -297,9 +297,9 @@ test('the largest yard square holds every yard size the camp sells, centred on t
 });
 
 test('--reflatten-yard grows the square to the camp\'s own limit and keeps the texels under its colliders, save those a free cell reads (#6142)', () => {
-    // The 400×400 camp's first pass at the Cave Stop's 15×15, re-flattened as Snow's 19×19: the square
+    // The 400×400 camp's first pass at the Garden's 15×15, re-flattened as Snow's 19×19: the square
     // (48..352 on both axes) now reaches into the tree band on the north edge (y 0..64).
-    const authored = authorCampHeightmap(camp(), 'cavestop');
+    const authored = authorCampHeightmap(camp(), 'garden');
     const done = reflattenCampYard(authored.image, camp(), 'snow');
     const square = done.yard;
     assert.deepEqual(square, { x: 48, y: 48, w: 19 * 16, h: 19 * 16 });
@@ -333,4 +333,48 @@ test('--reflatten-yard grows the square to the camp\'s own limit and keeps the t
     assert.equal(free, 19 * 18);
     // The band texel the second row's top edge reads (centre y 60) is flattened.
     assert.equal(at(done.image.data, 25, 7), done.doorValue);
+});
+
+test('--reflatten-yard keeps the ground behind a wall no walker crosses, and still blends the ground in front of it (#6142, the Spring)', () => {
+    // A 400×400 camp with a wall across it at y 96..104 and a dug pool behind
+    // it with no collider of its own, the Spring's pool behind its ledge. The
+    // Garden's 15×15 round a door at (200,240) is y 120..360, and its blend
+    // reaches 48 px past it: up to y 72, over the wall and into the pool.
+    const rect = (id: number, x: number, y: number, width: number, height: number) =>
+        ({ id, name: '', x, y, width, height, rotation: 0, visible: true });
+    const walled = (wall: boolean): TiledMapJson => ({
+        width: 50, height: 50, tilewidth: 8, tileheight: 8,
+        layers: [
+            { id: 1, type: 'imagelayer', name: 'Below Player', image: 'feature/district/test.png', x: 0, y: 0 },
+            { id: 2, type: 'objectgroup', name: 'obstacles', objects: wall ? [rect(1, 0, 96, 400, 8)] : [] },
+            { id: 3, type: 'objectgroup', name: 'Stations', objects: [
+                { id: 3, name: 'house', x: 200, y: 240, point: true },
+                { id: 4, name: 'spawn', x: 200, y: 360, point: true },
+            ] },
+        ],
+    } as unknown as TiledMapJson);
+    const w = 50;
+    const data = new Uint8Array(w * w).fill(100);
+    // The pool's bottom (texel centres y 76..92) and the wall's own row (y 100), off the door's 100.
+    for (let j = 9; j <= 11; j++) for (let i = 0; i < w; i++) data[j * w + i] = 30;
+    for (let i = 0; i < w; i++) data[12 * w + i] = 140;
+    // The strip in front of the wall (y 108, 116), rising to it.
+    for (let i = 0; i < w; i++) data[13 * w + i] = 120;
+    for (let i = 0; i < w; i++) data[14 * w + i] = 110;
+    const image = { w, h: w, data };
+
+    const done = reflattenCampYard(image, walled(true), 'garden');
+    assert.deepEqual(done.yard, { x: 80, y: 120, w: 15 * 16, h: 15 * 16 });
+    for (let j = 9; j <= 12; j++) {
+        for (let i = 0; i < w; i++) assert.equal(done.image.data[j * w + i], data[j * w + i], `texel (${i},${j}) behind or under the wall`);
+    }
+    // In front of the wall, the walked strip: flat at the door's value one texel off the square, blended past it.
+    for (let i = 10; i < 40; i++) {
+        assert.equal(done.image.data[14 * w + i], 100, `strip texel (${i},14)`);
+        assert.ok(done.image.data[13 * w + i] < 120, `strip texel (${i},13) blended`);
+    }
+    // Without the wall the same pool is walked ground, and its rim blends towards the yard.
+    const open = reflattenCampYard(image, walled(false), 'garden');
+    assert.ok(open.image.data[11 * w + 25] > 30, 'the open pool\'s rim blends');
+    assert.ok(done.keptTexels > open.keptTexels);
 });

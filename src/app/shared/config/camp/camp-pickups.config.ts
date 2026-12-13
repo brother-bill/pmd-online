@@ -54,18 +54,20 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },
     ],
     cavestop: [
-        // The stone ring along the west wall, beside the yard's left edge.
-        { id: 'fallen-branch', x: 96, y: 240, itemId: 'wood', qty: 1 },
+        // The stone ring along the west wall, in the strip between the
+        // 19×19 yard's left edge (#6142) and the wall.
+        { id: 'fallen-branch', x: 62, y: 288, itemId: 'wood', qty: 1 },
         // The south-west of the hollow, under the rocks, then the green by the south path.
         { id: 'twig-pile', x: 112, y: 400, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 200, y: 424, itemId: 'plant_fiber', qty: 2 },
     ],
     spring: [
-        // The strip is the yard almost wall to wall, and its north band holds
-        // the signs, the arrival point and the pool's walk-up: the two nodes
-        // lie on the green's south tongue, below the yard, a radius apart.
-        { id: 'fallen-branch', x: 270, y: 578, itemId: 'wood', qty: 1 },
-        { id: 'tall-grass', x: 330, y: 578, itemId: 'plant_fiber', qty: 2 },
+        // The 17×17 yard (#6142) is the strip wall to wall and down the green's
+        // south tongue to the map's edge: the two nodes lie in the band under
+        // the pool's wall, above the yard, a radius apart and west of the
+        // arrival point and the pool's walk-up.
+        { id: 'fallen-branch', x: 260, y: 316, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 320, y: 316, itemId: 'plant_fiber', qty: 2 },
     ],
     snow: [
         // A snowfield grows no grass: a branch and a pile of twigs blown

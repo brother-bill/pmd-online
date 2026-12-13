@@ -189,8 +189,10 @@ export const CAMP_SCENERY: CampSceneryList = {
     ],
     // The Cave Stop (doc 67 §14.2): the north cave mouth framing the dark
     // past the north exit, and slate boulders on the ring round the hollow.
+    // The 19×19 yard (#6142) reaches y 88: the mouth stands 12 px further
+    // north than it did, its foot just short of the square.
     cavestop: [
-        { id: 'north-mouth', kind: 'cave_mouth', x: 228, y: 28, yaw: 0, scale: 0.8, rank: 'hero' },
+        { id: 'north-mouth', kind: 'cave_mouth', x: 228, y: 16, yaw: 0, scale: 0.8, rank: 'hero' },
         { id: 'west-boulder', kind: 'cave_boulder', x: -4, y: 196, yaw: 20, rank: 'hero' },
         { id: 'west-boulder-south', kind: 'cave_boulder', x: -4, y: 372, yaw: -15, scale: 0.85, rank: 'dressing' },
         { id: 'east-boulder', kind: 'cave_boulder', x: 460, y: 168, yaw: -25, rank: 'hero' },
