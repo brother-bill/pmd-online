@@ -5,7 +5,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
 import { HubMenuComponent } from './hub-menu.component';
@@ -39,6 +39,8 @@ import { HudDockService } from '../../../../shared/components/overlays/hud-dock/
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -99,6 +101,8 @@ function harness(options: {
     signedIn?: WritableSignal<boolean>;
     /** The friends lists' stand-in; no requests waiting when absent. */
     friends?: Partial<{ pendingCount: () => number; watch: () => () => void; refreshIfStale: () => Promise<void> }>;
+    /** A build with a server (the Report a bug row); true, as shipped, when absent. */
+    online?: boolean;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -155,6 +159,7 @@ function harness(options: {
             isTouchDevice: options.portrait ?? signal(false),
             isPortraitTouch: options.portrait ?? signal(false),
         } },
+        { provide: ONLINE_FEATURES, useValue: options.online ?? true },
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -1493,10 +1498,10 @@ describe('hub menu — Reports & Connection', () => {
         [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
     const zosmaRow = (root: HTMLElement) => button(root, 'story.zosma.menu');
 
-    it('opens the Reports & Connection screen straight away with no world configured', async () => {
+    it('opens the Reports & Connection screen straight away with no world configured, in a build with no server', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog, online: false });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -1550,7 +1555,7 @@ describe('hub menu — Reports & Connection', () => {
             // Opening the page opens nothing else.
             expect(openDialog).not.toHaveBeenCalled();
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.online');
-            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu']);
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu', 'bugReport.menu.label']);
             expect(button(root, 'story.party.status.open')?.classList).toContain('selected');
             key('ArrowDown');
             expect(zosmaRow(root)?.classList).toContain('selected');
@@ -1609,15 +1614,18 @@ describe('hub menu — Reports & Connection', () => {
                 walked.push(selected());
             }
             expect(walked).toEqual([...rows, 'Bag']);
-            // Into the page: its title and both rows, each reached by keyboard.
+            // Into the page: its title and its three rows, each reached by keyboard.
             for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('Reports & Connection');
-            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma']);
+            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma', 'Report a bug']);
             expect(selected()).toBe('Reports & Connection');
             key('ArrowDown');
             expect(selected()).toBe('Zosma');
-            key('ArrowUp');
+            key('ArrowDown');
+            expect(selected()).toBe('Report a bug');
+            key('ArrowDown');
+            expect(selected()).toBe('Reports & Connection');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
             await fixture.whenStable();
@@ -1627,13 +1635,14 @@ describe('hub menu — Reports & Connection', () => {
         }
     });
 
-    it('drops Zosma once the beta gate refuses, and the row opens the screen again', async () => {
+    it('drops Zosma once the beta gate refuses, and with no server the row opens the screen again', async () => {
         environment.worldUrl = 'wss://world.test';
         const openDialog = vi.fn();
         const fixture = harness({
             scene: sceneStream(Scenes.HubWorld),
             openDialog,
             worldState: () => ({ state: 'refused', reason: 'closed' }),
+            online: false,
         });
         const root = fixture.nativeElement as HTMLElement;
         try {
@@ -1648,6 +1657,156 @@ describe('hub menu — Reports & Connection', () => {
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Report a bug (#6342): the last row of the Reports & Connection page, never
+ * a seventh main row, so the report is two steps away. It opens the one issue
+ * report dialog (`ISSUE_REPORT_DIALOG`), and only in a build with a server.
+ */
+describe('hub menu — Report a bug', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+        TestBed.resetTestingModule();
+    });
+
+    function bugHarness(options: { online?: boolean; world?: boolean; pad?: Subject<{ type: string; action: string }> } = {}) {
+        if (options.world) environment.worldUrl = 'wss://world.test';
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog, pad: options.pad, online: options.online });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+            fixture.detectChanges();
+        };
+        const button = (label: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
+        const title = () => root.querySelector('.menu-title')?.textContent?.trim();
+        /** Escape, then down two to Reports & Connection, then Enter. */
+        const openPage = () => {
+            fixture.detectChanges();
+            key('Escape');
+            for (let i = 0; i < 2; i++) key('ArrowDown');
+            key('Enter');
+        };
+        return { fixture, root, key, button, title, openPage, openDialog };
+    }
+
+    it('is the page\'s last row, after Reports & Connection and Zosma, and the main page stays six', async () => {
+        const { fixture, root, key, openPage, title } = bugHarness({ world: true });
+        try {
+            fixture.detectChanges();
+            key('Escape');
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            key('Escape');
+            openPage();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu', 'bugReport.menu.label']);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('with no world, makes Reports & Connection a page of the screen and Report a bug', async () => {
+        const { fixture, root, openPage, title, openDialog } = bugHarness();
+        try {
+            openPage();
+            // Two rows now, so the main row opens the page, not the screen
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'bugReport.menu.label']);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    for (const [name, press] of [['Enter', 'Enter'], ['Space', ' ']] as const) {
+        it(`opens the issue report on ${name}, and closes the menu first`, async () => {
+            const { fixture, root, key, button, openPage, openDialog } = bugHarness({ world: true });
+            try {
+                openPage();
+                key('ArrowDown');
+                key('ArrowDown');
+                expect(button('bugReport.menu.label')?.classList).toContain('selected');
+                // The menu listens on the document: the cursor is a value, not focus
+                pressActivationKey(document.body, press);
+                fixture.detectChanges();
+                expect(openDialog).toHaveBeenCalledTimes(1);
+                expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+                expect(root.querySelector('.ground-menu')).toBeNull();
+                await fixture.whenStable();
+            } finally {
+                fixture.destroy();
+            }
+        });
+    }
+
+    it('opens the issue report on the pad\'s A, and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const { fixture, root, key, button, openDialog } = bugHarness({ pad });
+        try {
+            fixture.detectChanges();
+            // Pad: START, down two, A (the page), down one, A
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 2; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(1);
+            expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pointer / touch: Reports & Connection, then Report a bug
+            key('Escape');
+            button('story.hub_menu.online')!.click();
+            fixture.detectChanges();
+            button('bugReport.menu.label')!.click();
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('Back from the page lands on the Reports & Connection main row', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const { fixture, key, button, openPage, title } = bugHarness({ pad });
+        try {
+            openPage();
+            key('ArrowDown');
+            expect(button('bugReport.menu.label')?.classList).toContain('selected');
+            key('Backspace');
+            expect(title()).not.toBe('story.hub_menu.online');
+            expect(button('story.hub_menu.online')?.classList).toContain('selected');
+            // And by the pad's B
+            key('Enter');
+            key('ArrowDown');
+            pad.next({ type: 'down', action: 'hubMenuBack' });
+            fixture.detectChanges();
+            expect(button('story.hub_menu.online')?.classList).toContain('selected');
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('is hidden in a build with no server', async () => {
+        const { fixture, root, openPage, title } = bugHarness({ world: true, online: false });
+        try {
+            openPage();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu']);
+            expect(root.querySelector('[data-testid="hub-menu-bug-report"]')).toBeNull();
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
         }
     });
 });
