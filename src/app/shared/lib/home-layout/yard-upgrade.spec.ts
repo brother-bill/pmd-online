@@ -106,8 +106,8 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
         }
     });
 
-    it('never offers a row past the camp\'s limit: 19×19 on Snow, Cliff and Canyon, 17×17 on the Spring, 15×15 elsewhere (#6142)', () => {
-        const limits = { snow: 'grand', cliff: 'grand', canyon: 'grand', spring: 'broad', forest: 'full', cavestop: 'full', garden: 'full' };
+    it('never offers a row past the camp\'s limit: 19×19 on Snow, Cliff, Canyon and Cave Stop, 17×17 on the Spring, 15×15 elsewhere (#6142)', () => {
+        const limits = { snow: 'grand', cliff: 'grand', canyon: 'grand', cavestop: 'grand', spring: 'broad', forest: 'full', garden: 'full' };
         for (const terrain of CAMP_IDS) {
             const limit = campYardLimit(terrain);
             expect(limit.id, terrain).toBe(limits[terrain]);

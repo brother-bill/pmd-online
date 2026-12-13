@@ -54,8 +54,9 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },
     ],
     cavestop: [
-        // The stone ring along the west wall, beside the yard's left edge.
-        { id: 'fallen-branch', x: 96, y: 240, itemId: 'wood', qty: 1 },
+        // The stone ring along the west wall, in the strip between the
+        // 19×19 yard's left edge (#6142) and the wall.
+        { id: 'fallen-branch', x: 62, y: 288, itemId: 'wood', qty: 1 },
         // The south-west of the hollow, under the rocks, then the green by the south path.
         { id: 'twig-pile', x: 112, y: 400, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 200, y: 424, itemId: 'plant_fiber', qty: 2 },

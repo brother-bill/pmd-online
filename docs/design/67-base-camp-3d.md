@@ -472,14 +472,44 @@ which the service worker's `local-assets` group already caches.
 ### 4.1 Per-camp yard limits (#6142, 2026-12-13)
 
 A yard is sold only as large as its camp's ground holds
-(`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Snow, Cliff and Canyon hold the
-19×19 (`grand`, through the 17×17 `broad`); the Spring holds the 17×17
-(`broad`); Forest, Cave Stop and Garden stop at the 15×15 (`full`).
+(`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Snow, Cliff, Canyon and Cave Stop
+hold the 19×19 (`grand`, through the 17×17 `broad`); the Spring holds the
+17×17 (`broad`); Forest and Garden stop at the 15×15 (`full`).
 
 - **Why those three.** From the door, the nearest arrival point, road sign
   or road home is 236 px off on the Snow, 344 on the Cliff and 200 on the
-  Canyon, and a 19×19 yard reaches 152. On the other four, one of them is
-  inside a 17×17 as the maps were laid (the Spring's re-lay is §14.4).
+  Canyon, and a 19×19 yard reaches 152. On the other four, one of them was
+  inside a 17×17 (the Spring's re-lay is §14.4).
+- **The Cave Stop re-laid for the 19×19** (#6142 follow-up C, 2026-12-13).
+  It is the smallest map (456×456), and its door (228,240) is the middle of
+  a hollow 360 px wide between the walls (x 48 to 408). From the door the
+  road sign (352,340) was 124 px off and the arrival point (366,304) 138,
+  both inside a 17×17. The road home (`hub`, x 399) was already 171 off,
+  outside a 19×19, which reaches 152 (x 76 to 380, y 88 to 392).
+  - **What moved: the arrival and the sign, not the house.** The arrival is
+    (388,304) and the sign (388,344), in the 28 px lane between the 19×19's
+    east edge and the wall, both still at the road home. Moving the door
+    would have moved every saved Cave Stop yard against the north funnel's
+    colliders, which are symmetric about x 228, so a piece saved on a free
+    cell could land on a refused one. The arrival lane stays open with the
+    yard full: `plotPropColliders` drops the body of any piece that would
+    cut the door, the sign or the road home off from the arrival.
+  - The square's top two rows lie in the north bank and its next rows in the
+    funnel, refused cells all, so the yard gains less than its area:
+    196 free cells at 15×15, 237 at 17×17 and 278 at 19×19.
+  - **Off the square:** the fallen branch (96,240 to 62,288, in the lane
+    by the west wall, a walk-up radius clear of both west boulders); Sudowoodo's
+    stall (76,304 to 344,406, below the square's south-east corner, its box's
+    top on the yard's bottom edge); the north cave mouth 12 px further north
+    (y 28 to 16), its foot just short of the square's top row. The twig pile
+    and the tall grass were already below it.
+  - **The campfire stays on the yard.** It is yard dressing at a cell offset
+    from the door (`camp-dressing.config.ts`), inside the default 7×7 at every
+    size, so no yard can be bought out from under it; moving it off a 19×19
+    would stand it nine cells from the door.
+  - The heightmap was re-flattened (`--reflatten-yard`: 627 texels changed,
+    714 under colliders kept, flat at 87), and the fixture re-emitted
+    (`pnpm run emit:map-obstacles cavestop`).
 - **The Garden stays at 15×15** (#6142 follow-up C, 2026-12-13). Its yard
   is the one path past the house (§14.6), three to five cells wide, and the
   15×15 already spans that path from hedge to hedge. A bigger square only
@@ -1428,8 +1458,9 @@ What it took, in order. **This is the checklist for every next camp.**
    friend-plot-reach, pickups and walls specs pass with the house's boxes in.
    Its campfire dressing is the Forest's, at the same offset
    (`camp-dressing.config.ts`), solid and lit in 3D.
-5. **Pickups.** Three nodes (`fallen-branch` 96,240; `twig-pile` 112,400;
-   `tall-grass` 200,424), held by `camp-pickups.config.spec.ts`'s rules.
+5. **Pickups.** Three nodes (`fallen-branch` 96,240, at 62,288 since the
+   19×19 yard, §4.1; `twig-pile` 112,400; `tall-grass` 200,424), held by
+   `camp-pickups.config.spec.ts`'s rules.
 6. **Pilot.** Added to `CAMP_3D_TERRAINS`.
 7. **e2e** (§11's seam): one more test in `e2e/tests/home-3d.spec.ts`, the
    Cave Stop opened by the real J, a non-blank canvas, the real arrow keys

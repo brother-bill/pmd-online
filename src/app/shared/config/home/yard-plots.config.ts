@@ -22,9 +22,9 @@ import type { CampId as BaseTerrainId } from '../camp-id';
  *
  * Where a row is sold is the camp's to say (#6142, owner 2026-12-09): a yard
  * grows only as far as its camp's ground holds, `YARD_LIMIT_BY_CAMP`. The
- * rows past 15×15 (`broad`, `grand`) are sold on Snow, Cliff and Canyon,
- * whose ground holds the 19×19 (2026-12-13), and `broad` on the Spring,
- * whose ground holds the 17×17; every other camp stops at `full`.
+ * rows past 15×15 (`broad`, `grand`) are sold on Snow, Cliff, Canyon and
+ * Cave Stop, whose ground holds the 19×19 (2026-12-13), and `broad` on the
+ * Spring, whose ground holds the 17×17; every other camp stops at `full`.
  *
  * `offered: false` keeps a row out of `nextYardPlot` on every camp; a yard
  * that already holds that size still counts as owning it. Every row is
@@ -47,7 +47,7 @@ export const YARD_PLOTS = [
     { id: 'wide', w: 13, h: 13, offered: true },
     // On sale since the 3D camp draws it (#4606): flat ground, scenery clear, the camera fits it.
     { id: 'full', w: 15, h: 15, offered: true },
-    // Past 15×15 (#6142): sold only on a camp whose `YARD_LIMIT_BY_CAMP` row reaches them (Snow, Cliff, Canyon; the 17×17 on the Spring too).
+    // Past 15×15 (#6142): sold only on a camp whose `YARD_LIMIT_BY_CAMP` row reaches them (Snow, Cliff, Canyon, Cave Stop; the 17×17 on the Spring too).
     { id: 'broad', w: 17, h: 17, offered: true },
     { id: 'grand', w: 19, h: 19, offered: true },
 ] as const satisfies readonly YardPlotDef[];
@@ -76,7 +76,9 @@ export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: 
  *
  * Snow, Cliff and Canyon hold the 19×19 (`grand`, 2026-12-13): measured
  * from the door, their nearest arrival point, road sign or road home is
- * 236, 344 and 200 px off, and a 19×19 reaches 152.
+ * 236, 344 and 200 px off, and a 19×19 reaches 152. Cave Stop holds it
+ * too (2026-12-13), its arrival point and road sign moved into the lane
+ * between the 19×19 and the east wall (doc 67 §4.1).
  *
  * The Spring holds the 17×17 (`broad`, 2026-12-13), which reaches 136 px
  * north of the door to the band under the pool's wall and 136 px south,
@@ -84,15 +86,15 @@ export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: 
  * that wall to the edge, and a 19×19 is 304, so it would run off the map
  * or put the arrival point and the road home past the wall, by the water.
  *
- * The other three stop at 15×15 (`full`). The Garden stays there on
- * purpose (2026-12-13): its yard is one path, and a 17×17 or 19×19 adds
- * only 10 or 20 free cells, under the 64 one ring adds (doc 67 §4.1,
+ * The other two stop at 15×15 (`full`). The Garden stays there on purpose
+ * (2026-12-13): its yard is one path, and a 17×17 or 19×19 adds only 10 or
+ * 20 free cells, under the 64 one ring adds (doc 67 §4.1,
  * `terrain-station-reach.spec.ts`).
  */
 export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
     forest: 'full',
     cliff: 'grand',
-    cavestop: 'full',
+    cavestop: 'grand',
     snow: 'grand',
     canyon: 'grand',
     spring: 'broad',
@@ -115,7 +117,7 @@ export function campYardLimit(terrain: BaseTerrainId): YardPlot {
  * True when the yard already holds the camp's limit and some other camp's
  * limit is larger, so Persian's counter names the ground rather than saying
  * the yard is as large as the counter sells. False on every camp at the
- * largest limit (Snow, Cliff and Canyon today).
+ * largest limit (Snow, Cliff, Canyon and Cave Stop today).
  * `limits` is the table, a parameter so a spec can give camps different rows.
  */
 export function campStopsYard(
@@ -135,7 +137,7 @@ export function yardPlotsUpTo(limit: { w: number; h: number }): readonly YardPlo
 
 /**
  * The largest yard there can be today: the largest row any camp's limit
- * reaches (19×19, on Snow, Cliff and Canyon), and at least every tier's own
+ * reaches (19×19, on Snow, Cliff, Canyon and Cave Stop), and at least every tier's own
  * yard (`yard-plots.config.spec.ts`). Each camp's own flat ground is its
  * own limit round the door (`campYardSquare`), not this.
  */

@@ -180,7 +180,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.cavestop.name',
         blurbKey: 'story.home.terrain.cavestop.blurb',
         water: false,
-        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 366, y: 304 }),
+        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 388, y: 304 }),
     },
     {
         id: 'snow',
