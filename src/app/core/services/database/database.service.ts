@@ -53,6 +53,7 @@ import { SAVE_STORAGE_UNAVAILABLE_REPORT, saveStorageUnavailable, type SaveStora
 import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
+import { RunStateEvents } from './run-state-events';
 
 interface QuizAnswer {
     id: string;
@@ -1050,6 +1051,8 @@ export class DatabaseService {
     private crashReports = inject(CrashReportService);
     private readonly closedSave = inject(SaveDatabaseClosedService);
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
+    /** A parked run written or removed (`run-state-events.ts`). */
+    private readonly runStateEvents = inject(RunStateEvents);
 
     private database: MyDatabase | null = null;
     /**
@@ -1768,6 +1771,8 @@ export class DatabaseService {
             id: state.dungeonId,
             updatedAt: new Date().toISOString(),
         });
+        // (`?.`: the specs' constructor-less doubles of this service have no field.)
+        this.runStateEvents?.emit(state.dungeonId);
     }
 
     /** Raw local recovery read, deliberately separate from parked-run queries. */
@@ -1889,6 +1894,9 @@ export class DatabaseService {
             if (!includeTutorialSkip && (doc.id === TUTORIAL_SKIP_ACTIVITY || doc.tutorialSkipSettlement)) continue;
             if (dungeonId === undefined || doc.dungeonId === dungeonId) {
                 await doc.remove();
+                // One run ended or was handed back. A clear of every row is a
+                // wipe of the save (a restore, a reset), which ends no run.
+                if (dungeonId !== undefined) this.runStateEvents?.emit(dungeonId);
             }
         }
     }
