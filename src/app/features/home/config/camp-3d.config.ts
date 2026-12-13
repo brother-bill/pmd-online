@@ -108,6 +108,9 @@ export const CAMP_3D = {
      * walker instead of snapping. Zoom is clamped so the tent never fills
      * the screen and the far side of the camp is never the whole picture.
      * The stops are the stage set's, and so are J/L3 and the turn keys.
+     * `fitMaxDistance` is the yard editor's alone (`editor` below): its fit
+     * may stand past the walk's 15 to hold a 19×19 yard (#6142), and the
+     * walk's zoom, and the fades tuned to it, keep their 15.
      */
     camera: {
         pitch: 1.04,
@@ -116,6 +119,7 @@ export const CAMP_3D = {
         startDistance: 8.5,
         minDistance: 4,
         maxDistance: 15,
+        fitMaxDistance: 19,
         zoomPerWheelPx: 0.001,
         zoomPerPress: 1,
         damping: 5,
@@ -153,18 +157,23 @@ export const CAMP_3D = {
      * the room's `HOME_3D.frameMargin` clear of the framed area's edges (the
      * canvas less the docked palette), at every one of `camera.stops`, so a
      * turn never crops it. Held to `minDistance`..`maxDistance`, inside
-     * `camera`'s clamps: a starter's 5 cells come out at the floor, 7, so the
-     * house and the yard's edge stay in the frame, and the 15×15 yard (#4606)
-     * at about 14.3 on a desktop beside the palette. Where even `maxDistance`
-     * cannot hold the yard's width (a phone held upright, the palette below
-     * the scene), the depth still fits and the camera follows the cursor
-     * along the width. Recentre comes back to it while the editor is up, a
-     * new frame (a resize, the palette docking) fits it again, and the walk's
-     * own distance comes back when it closes.
+     * `camera`'s clamps (its `fitMaxDistance`, past the walk's own 15): a
+     * starter's 5 cells come out at the floor, 7, so the house and the
+     * yard's edge stay in the frame, the 15×15 yard (#4606) at about 14.3 on
+     * a desktop beside the palette, and the 19×19 (Snow, Cliff and Canyon,
+     * #6142) at about 18.2 there and 17.1 on a phone on its side. Where even
+     * `maxDistance` cannot hold the yard's width (a phone held upright, the
+     * palette below the scene: 17.4 for a 15×15, 22 for a 19×19), the depth
+     * still fits and the camera follows the cursor along the width. Recentre
+     * comes back to it while the editor is up, a new frame (a resize, the
+     * palette docking) fits it again, and the walk's own distance comes back
+     * when it closes. Past 15 the ground's fine grain has begun to ease back
+     * (`groundDetail`, 16 to 30 off the lens): at the 19×19's 18.2, about 5%
+     * at the yard's middle and about 30% at its far edge.
      */
     editor: {
         minDistance: 7,
-        maxDistance: 15,
+        maxDistance: 19,
     },
     /**
      * The staged reveal (owner 2026-11-30, `lib/camp-reveal.ts`): the first
@@ -1074,7 +1083,11 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 179,072 B (2026-12-06: the road home's whole mouth and gold
+     * Measured 179,182 B (2026-12-13, #6142: the yard editor's fit past the
+     * walk's zoom, `StageSetCamera`'s `fitMaxDistance`, for the 19×19 yard;
+     * 179,232 B with a runtime check of it, which went to the camp's spec
+     * instead to fit, 18 B under this ceiling);
+     * 179,072 B (2026-12-06: the road home's whole mouth and gold
      * shaft as its click target, and the pointing hand over what a click
      * would use, owner report that day. `main` measured 179,117 B, 83 B
      * under this ceiling, and the branch 180,220 B with both in the camp's

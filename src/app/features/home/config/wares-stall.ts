@@ -38,9 +38,11 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * `wares-stall-reach.spec.ts` holds every row to those rules.
  *
  * Clear of every yard a base can have on five camps: each tier's own and
- * every bought yard upgrade up to the 15×15 (`YARD_PLOTS`, #4606; the
- * largest any camp sells, `YARD_PLOT_LARGEST`, #6142). Two are
- * exceptions, both decided against the shipped maps on 2026-11-22:
+ * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
+ * limit, `campYardLimit`, #4606 and #6142: 19×19 on Snow, Cliff and Canyon,
+ * 15×15 elsewhere). Canyon's stall moved 16 px west for its 19×19
+ * (2026-12-13). Two are exceptions, both decided against the shipped maps
+ * on 2026-11-22:
  *
  * - **Spring**: its meadow IS its 13×13 and 15×15 yards (the pond's bank
  *   above, the trees either side, and the arrival strip above the meadow
@@ -67,8 +69,9 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     cavestop: { x: 76, y: 304 },
     // Under the ice spires north of the arrival.
     snow: { x: 424, y: 136 },
-    // On the grass above the sandy path west of the yard, facing it, by the river.
-    canyon: { x: 700, y: 196 },
+    // On the grass above the sandy path west of the yard, facing it, by the river:
+    // its box's east edge on the 19×19 yard's west edge (#6142).
+    canyon: { x: 684, y: 196 },
     // The meadow's north-west corner, under the arrival strip (see above:
     // inside its 13×13 and 15×15 yards only).
     spring: { x: 216, y: 360 },

@@ -55,7 +55,7 @@ describe('YARD_PLOTS (#4606)', () => {
     });
 
     it('names its largest row: the largest any camp sells, which holds every camp\'s limit and every tier\'s own yard', () => {
-        expect(YARD_PLOT_LARGEST).toEqual({ id: 'full', w: 15, h: 15, offered: true });
+        expect(YARD_PLOT_LARGEST).toEqual({ id: 'grand', w: 19, h: 19, offered: true });
         for (const id of CAMP_IDS) expect(yardHolds(YARD_PLOT_LARGEST, campYardLimit(id)), id).toBe(true);
         expect(CAMP_IDS.some(id => campYardLimit(id) === YARD_PLOT_LARGEST)).toBe(true);
         for (const tier of tiers) expect(yardHolds(YARD_PLOT_LARGEST, exteriorSize(tier)), `tier ${tier}`).toBe(true);
@@ -70,11 +70,13 @@ describe('YARD_PLOTS (#4606)', () => {
 });
 
 describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
-    it('has one row per camp and no other, every camp at 15×15 today', () => {
+    it('has one row per camp and no other: Snow, Cliff and Canyon at 19×19, the other four at 15×15', () => {
         expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
+        const grand: readonly BaseTerrainId[] = ['snow', 'cliff', 'canyon'];
         for (const id of CAMP_IDS) {
-            expect(YARD_LIMIT_BY_CAMP[id], id).toBe('full');
-            expect(campYardLimit(id), id).toEqual({ id: 'full', w: 15, h: 15, offered: true });
+            const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true } : { id: 'full', w: 15, h: 15, offered: true };
+            expect(YARD_LIMIT_BY_CAMP[id], id).toBe(row.id);
+            expect(campYardLimit(id), id).toEqual(row);
         }
     });
 
@@ -94,13 +96,21 @@ describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
 });
 
 describe('campStopsYard (#6142)', () => {
-    const allFull = YARD_LIMIT_BY_CAMP;
-    const raised: Record<BaseTerrainId, YardPlotId> = { ...YARD_LIMIT_BY_CAMP, canyon: 'grand' };
+    const allFull: Record<BaseTerrainId, YardPlotId> = { forest: 'full', cliff: 'full', cavestop: 'full', snow: 'full', canyon: 'full', spring: 'full', garden: 'full' };
+    const raised: Record<BaseTerrainId, YardPlotId> = { ...allFull, canyon: 'grand' };
 
     it('is false on every camp while they share one limit, at any size', () => {
         for (const id of CAMP_IDS) {
             for (const size of [exteriorSize(1), ...YARD_PLOTS]) expect(campStopsYard(size, id, allFull), `${id} ${size.w}×${size.h}`).toBe(false);
-            expect(campStopsYard({ w: 15, h: 15 }, id), id).toBe(false);
+        }
+    });
+
+    it('names the ground on the four 15×15 camps at their limit, and never on the three 19×19 ones (the shipped table)', () => {
+        for (const id of CAMP_IDS) {
+            const grand = campYardLimit(id).id === 'grand';
+            expect(campStopsYard({ w: 15, h: 15 }, id), id).toBe(!grand);
+            expect(campStopsYard({ w: 13, h: 13 }, id), id).toBe(false);
+            expect(campStopsYard({ w: 19, h: 19 }, id), id).toBe(!grand);
         }
     });
 

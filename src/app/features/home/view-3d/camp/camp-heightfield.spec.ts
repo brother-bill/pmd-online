@@ -10,9 +10,10 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { reachGrid } from '../../../../../testing/station-reach';
 import { campYardSquare, decodeCampHeightfield, type GrayImage } from './camp-heightfield';
-import { YARD_PLOT_LARGEST, campYardLimit, yardPlotsUpTo } from '../../../../shared/config/home/yard-plots.config';
+import { YARD_LIMIT_BY_CAMP, YARD_PLOT_LARGEST, campYardLimit, yardPlotsUpTo } from '../../../../shared/config/home/yard-plots.config';
+import type { CampId } from '../../../../shared/config/camp-id';
 import { exteriorSize } from '../../../../shared/lib/home-layout/placement';
-import { yardOrigin } from '../../scenes/base-ground';
+import { hitsColliders, yardOrigin } from '../../scenes/base-ground';
 
 /**
  * The camp heightfield (ticket #3303, step 3): the sampler on hand-made
@@ -104,22 +105,24 @@ describe('decodeCampHeightfield', () => {
 });
 
 describe('campYardSquare', () => {
-    it('is the yard-upgrade maximum, 15×15, centred on the door cell', () => {
-        expect([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h]).toEqual([15, 15]);
-        const side = 15 * CELL_PX;
-        const square = campYardSquare({ x: 228, y: 204 });
-        expect(square.w).toBe(side);
-        expect(square.h).toBe(side);
-        expect(square.x + side / 2).toBe(228);
-        expect(square.y + side / 2).toBe(204);
+    it('is the camp\'s own yard limit, centred on the door cell: 19×19 on Snow, Cliff and Canyon, 15×15 elsewhere (#6142)', () => {
+        expect([YARD_PLOT_LARGEST.w, YARD_PLOT_LARGEST.h]).toEqual([19, 19]);
+        const sides: Record<CampId, number> = { snow: 19, cliff: 19, canyon: 19, forest: 15, cavestop: 15, spring: 15, garden: 15 };
+        expect(Object.keys(sides).sort()).toEqual(Object.keys(YARD_LIMIT_BY_CAMP).sort());
+        for (const [camp, cells] of Object.entries(sides) as [CampId, number][]) {
+            const side = cells * CELL_PX;
+            const square = campYardSquare({ x: 228, y: 204 }, camp);
+            expect([square.w, square.h], camp).toEqual([side, side]);
+            expect(square.x + side / 2, camp).toBe(228);
+            expect(square.y + side / 2, camp).toBe(204);
+        }
     });
 
-    it('holds every yard there can be: each YARD_PLOTS row any camp sells and each tier\'s own, laid out round the same door', () => {
+    it.each(Object.keys(YARD_LIMIT_BY_CAMP) as CampId[])('%s: holds every yard there can be on the camp, each YARD_PLOTS row it sells and each tier\'s own, round the same door', camp => {
         const door = { x: 228, y: 204 };
-        const square = campYardSquare(door);
+        const square = campYardSquare(door, camp);
         const radii: readonly number[] = BALANCE.yardRadiusByTier;
-        // Rows past `YARD_PLOT_LARGEST` are in the table, but no camp sells them yet (#6142).
-        const sizes = [...yardPlotsUpTo(YARD_PLOT_LARGEST), ...radii.map((_, tier) => exteriorSize(tier))];
+        const sizes = [...yardPlotsUpTo(campYardLimit(camp)), ...radii.map((_, tier) => exteriorSize(tier))];
         for (const size of sizes) {
             const origin = yardOrigin(door, 0, size);
             const label = `${size.w}×${size.h}`;
@@ -128,8 +131,8 @@ describe('campYardSquare', () => {
             expect(origin.x + size.w * CELL_PX, label).toBeLessThanOrEqual(square.x + square.w);
             expect(origin.y + size.h * CELL_PX, label).toBeLessThanOrEqual(square.y + square.h);
         }
-        // The largest row is the square itself.
-        expect(yardOrigin(door, 0, YARD_PLOT_LARGEST)).toEqual({ x: square.x, y: square.y });
+        // The camp's largest row is the square itself.
+        expect(yardOrigin(door, 0, campYardLimit(camp))).toEqual({ x: square.x, y: square.y });
     });
 });
 
@@ -179,29 +182,62 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         expect(high - low).toBeGreaterThan(100);
     });
 
-    it('keeps the largest yard square round the house level, at the door height', () => {
+    /**
+     * The cells of a yard of `size` round the door that the yard does not
+     * refuse to the map's own colliders (`hitsColliders`, as
+     * `blockedYardCells` asks it; the house's ground is the yard's too), as
+     * px corners. The heightmap keeps its byte under a refused cell
+     * (`author-camp-heightmap.ts`, #6142: the bank under the edge trees, a
+     * river, a drop), so the level checks are over these.
+     */
+    const freeCells = (size: { w: number; h: number }) => {
+        const origin = yardOrigin(point('house'), 0, size);
+        return Array.from({ length: size.w * size.h }, (_, i) => ({
+            x: origin.x + (i % size.w) * CELL_PX,
+            y: origin.y + Math.floor(i / size.w) * CELL_PX,
+        })).filter(cell => !hitsColliders({ ...cell, w: CELL_PX, h: CELL_PX }, map.rawColliders));
+    };
+
+    it('keeps the camp\'s largest yard square round the house level, at the door height, on every cell the yard takes', () => {
         const door = point('house');
-        const square = campYardSquare(door);
+        const square = campYardSquare(door, camp);
+        const limit = campYardLimit(camp);
+        expect([square.w, square.h]).toEqual([limit.w * CELL_PX, limit.h * CELL_PX]);
         const doorHeight = hf.heightAt(door.x, door.y);
-        for (let y = square.y; y <= square.y + square.h; y += 2) {
-            for (let x = square.x; x <= square.x + square.w; x += 2) {
-                expect(hf.heightAt(x, y), `(${x},${y})`).toBeCloseTo(doorHeight, 9);
-                expect(hf.slopeAt(x, y), `(${x},${y})`).toBeCloseTo(0, 9);
+        const cells = freeCells(limit);
+        // A broken filter cannot pass empty: the Garden, the narrowest camp, opens just over a quarter of its largest yard.
+        expect(cells.length).toBeGreaterThan((limit.w * limit.h) / 4);
+        for (const cell of cells) {
+            // Level to its edges; flat inside them. On an edge that lies on a
+            // texel centre, `slopeAt` is the patch PAST it (the bilinear
+            // forward difference), which under a refused neighbour is that
+            // neighbour's ground, so the slope is read a px in.
+            for (let y = cell.y; y <= cell.y + CELL_PX; y += 2) {
+                for (let x = cell.x; x <= cell.x + CELL_PX; x += 2) {
+                    expect(hf.heightAt(x, y), `(${x},${y})`).toBeCloseTo(doorHeight, 9);
+                }
+            }
+            for (let y = cell.y + 1; y < cell.y + CELL_PX; y += 2) {
+                for (let x = cell.x + 1; x < cell.x + CELL_PX; x += 2) {
+                    expect(hf.slopeAt(x, y), `(${x},${y})`).toBeCloseTo(0, 9);
+                }
             }
         }
     });
 
     // Each row this camp sells (`campYardLimit`, #6142), none past it.
-    it.each(yardPlotsUpTo(campYardLimit(camp)).map(plot => [plot.id, plot] as const))('stands the %s yard level: every cell corner at the door height, no slope to lean on', (_id, plot) => {
+    it.each(yardPlotsUpTo(campYardLimit(camp)).map(plot => [plot.id, plot] as const))('stands the %s yard level: every corner of every cell it takes at the door height, no slope inside it to lean on', (_id, plot) => {
         const door = point('house');
-        const origin = yardOrigin(door, 0, plot);
         const doorHeight = hf.heightAt(door.x, door.y);
-        for (let row = 0; row <= plot.h; row++) {
-            for (let col = 0; col <= plot.w; col++) {
-                const x = origin.x + col * CELL_PX;
-                const y = origin.y + row * CELL_PX;
+        for (const cell of freeCells(plot)) {
+            for (const [cx, cy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
+                const x = cell.x + cx * CELL_PX;
+                const y = cell.y + cy * CELL_PX;
                 expect(hf.heightAt(x, y), `${plot.id} (${x},${y})`).toBeCloseTo(doorHeight, 9);
-                expect(hf.slopeAt(x, y), `${plot.id} (${x},${y})`).toBeCloseTo(0, 9);
+                // The slope a px in from the corner: on the corner itself it is the patch past it, a refused neighbour's.
+                const ix = x + (cx ? -1 : 1);
+                const iy = y + (cy ? -1 : 1);
+                expect(hf.slopeAt(ix, iy), `${plot.id} (${ix},${iy})`).toBeCloseTo(0, 9);
             }
         }
     });

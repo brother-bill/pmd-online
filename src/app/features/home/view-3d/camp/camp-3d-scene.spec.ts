@@ -2855,9 +2855,9 @@ const EDITOR_FRAMES = [
     { name: 'phone upright 390×364 over the bottom sheet', w: 390, h: 364, inset: 0, whole: false },
 ] as const;
 
-/** Yards the editor frames: the two the ticket names, and the rest of the yard plots and a starter's. */
+/** Yards the editor frames: the two the ticket names, the two past 15×15 (#6142), and the rest of the yard plots and a starter's. */
 const EDITOR_YARDS = [
-    { w: 13, h: 9 }, { w: 15, h: 15 }, { w: 13, h: 13 }, { w: 9, h: 9 }, { w: 5, h: 5 },
+    { w: 13, h: 9 }, { w: 15, h: 15 }, { w: 17, h: 17 }, { w: 19, h: 19 }, { w: 13, h: 13 }, { w: 9, h: 9 }, { w: 5, h: 5 },
 ] as const;
 
 describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
@@ -2898,7 +2898,9 @@ describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
                 const { minDistance, maxDistance } = CAMP_3D.editor;
                 expect(dist).toBeGreaterThanOrEqual(minDistance);
                 expect(dist).toBeLessThanOrEqual(maxDistance);
-                expect(maxDistance).toBeLessThanOrEqual(CAMP_3D.camera.maxDistance);
+                // Past the walk's own zoom, inside the camera's ceiling for a fit, which is never under the walk's.
+                expect(maxDistance).toBeLessThanOrEqual(CAMP_3D.camera.fitMaxDistance);
+                expect(CAMP_3D.camera.fitMaxDistance).toBeGreaterThanOrEqual(CAMP_3D.camera.maxDistance);
                 // Its depth always fits; its width wherever the frame is wide enough.
                 expect(holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, false)).toBe(true);
                 const whole = holds(yard, frame, dist, HOME_3D.frameMargin * 0.999, true);
@@ -2910,9 +2912,10 @@ describe('camp3dEditorDistance — the yard editor\'s framing (#4606)', () => {
         }
     }
 
-    it('frames the 15×15 yard at about 14.3 on a desktop beside the palette, and a starter\'s at the floor', () => {
+    it('frames the 15×15 yard at about 14.3 and the 19×19 at about 18.2 on a desktop beside the palette, and a starter\'s at the floor', () => {
         const desktop = EDITOR_FRAMES[0];
         expect(camp3dEditorDistance({ w: 15, h: 15 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(14.3, 1);
+        expect(camp3dEditorDistance({ w: 19, h: 19 }, (desktop.w / desktop.h) * (1 - desktop.inset))).toBeCloseTo(18.2, 1);
         expect(camp3dEditorDistance({ w: 5, h: 5 }, desktop.w / desktop.h)).toBe(CAMP_3D.editor.minDistance);
     });
 });
@@ -2939,8 +2942,8 @@ describe('Camp3dScene — the yard editor\'s layer (doc 77 §2.2 and §2.5, A2)'
 
     const idAt = (yard: RoomLayout, x: number, y: number) => yard.placed.find(each => each.x === x && each.y === y)!.instanceId;
 
-    it('fits the 15×15 and the 13×9 yard in what the palette leaves, and again on a new frame (#4606)', async () => {
-        for (const size of [{ w: 15, h: 15 }, { w: 13, h: 9 }]) {
+    it('fits the 19×19, the 15×15 and the 13×9 yard in what the palette leaves, and again on a new frame (#4606, #6142)', async () => {
+        for (const size of [{ w: 19, h: 19 }, { w: 15, h: 15 }, { w: 13, h: 9 }]) {
             const yard: RoomLayout = { id: EXTERIOR_ID, ...size, placed: [] };
             const { scene } = await editing(yard);
             const [desktop, phone] = EDITOR_FRAMES;
