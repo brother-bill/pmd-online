@@ -27,7 +27,15 @@ export const BALANCE = {
   // making between-fight attrition recoverable — regular floors turned
   // trivial while bosses stayed on-curve. Mob damage must matter in-fight.
   // 2026-09-27 owner playtest: 0.8 → 0.9.
-  enemyDamageScalar: 0.9,
+  // 2026-12-13, the measured retune after Explorers of Sky's move draw
+  // (docs/audit/wild-move-variance.md §8): by the attacker's level, the
+  // first row at or above it. Up to Lv 15 (the opening dungeons) stays 0.9.
+  enemyDamageScalarByLevel: [
+    { maxLevel: 15, scalar: 0.9 },
+    { maxLevel: 35, scalar: 1.2 },
+    { maxLevel: 50, scalar: 1.5 },
+    { maxLevel: Infinity, scalar: 2 },
+  ],
   // Extra multiplier when the attacking move's PMD range is beyond melee
   // (front-2, front-10, front-10-piercing, room). Compounds with the scalar.
   enemyRangedPenalty: 0.85,         // 2026-07-15: was 0.75, same rebalance
@@ -54,7 +62,8 @@ export const BALANCE = {
 
 1. **`combat-resolver.ts`** — after `calculatePMDDamage()` returns, if
    `attacker.isEnemy && defender.isPlayerSide`, multiply by
-   `enemyDamageScalar`, then by `enemyRangedPenalty` when the resolved
+   the attacker level's row of `enemyDamageScalarByLevel`
+   (`enemyDamageScalarFor`), then by `enemyRangedPenalty` when the resolved
    `PMDMoveRange` is not `front-1`/`around-1`/`self`. Round to nearest
    (not down, so the scalars are delivered on average), min 1
    (`BALANCE.enemyMinDamage`). A story boss uses `bossDamageScalar` and a raid
@@ -398,7 +407,7 @@ screens and floor conditions.
 | 7c | Type: the ×0 pairings | Ghost on Normal, Electric on Ground (`TRUE_IMMUNITIES`). Normal and Fighting on Ghost were ×0 too until 2026-12-06 and are halved since (owner, #5647 Option A) | "Only two type pairings do no damage at all" | Ghost is immune to Normal and Fighting unless exposed or Scrappy (`GhostImmunityIsActive`). No other zero found. | Normal/Fighting on Ghost: was a match on this column's reading; the owner's call reads EoS as halving them, so the two readings disagree. Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"). All four to confirm against `CalcTypeBasedDamageEffects` once decompiled (Open items). |
 | 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | Bulbapedia: attacker or defender | Possible mismatch, not confirmed in the decompile. |
 | 8 | Foe factor | ÷ 340/256 (= ×64/85) for an attacker not on the team | Said, "about ×0.75" | ÷ 85/64 | Match. |
-| 9 | Enemy tuning | ×0.9, ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
+| 9 | Enemy tuning | ×0.9 to Lv 15, ×1.2 to Lv 35, ×1.5 to Lv 50 and ×2 above, by the attacker's level (since 2026-12-13, wild-move-variance §8), ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
 | 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
 | 11 | Critical hit | 12% for every move (+15 Super Luck, +15 Sharp Shooter, +15 Type-Advantage Master), ×1.5, Sniper ×2; ignores the attacker's drops and the defender's raises | All said, with "every move has the same chance" | Per-move rate, ×1.5, Sniper ×2; stages are not touched | Multiplier: match. Rate: DEPARTURE (said). Stage rule: DEPARTURE kept from the main-series calc (`pmdStageFactors`), said. |
 | 12 | Stat stages | EoS's offensive table as a factor on the damage: the attacking stage read straight (+10 ×1.85, −10 ×0.5), the defending stage read from the other end and divided out (−10 ×1.85 through, +10 halves). Before 2026-12-07 a table that was not EoS's (+10 ×2.25, −10 ×0.25), so +10 Attack into −10 Defense was ×9 | Said | `OFFENSIVE_STAT_STAGE_MULTIPLIERS` (×0.5 to ×473/256) on A and P, `DEFENSIVE_STAT_STAGE_MULTIPLIERS` (×7/256 to ×844/256) on D, inside the formula | DEPARTURE, follows from row 1, measured (below). |
