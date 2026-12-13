@@ -16,7 +16,12 @@
  * (`features/dungeon/lib/floor-contents.ts`), so a fainted team's shiny or
  * box is not there again. The salt touches nothing the list below pins:
  * those are the unsalted floor every other run plays, so this version
- * moves exactly as it did before.
+ * moves exactly as it did before. Since 2026-12-12 the salted reroll keeps
+ * the POOL each item tile drew from on the unsalted floor (a Poké pile, a
+ * treasure row or the floor's pool) and rolls only the item inside it.
+ * That pool is read off the unsalted gameplay stream, so it is part of the
+ * floor a code promises, and it did not need a bump: no unsalted floor
+ * moved, so every v16 code still lays the same pools on the same tiles.
  *
  * ## When to bump
  *
