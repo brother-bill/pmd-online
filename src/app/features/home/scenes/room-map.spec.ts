@@ -13,11 +13,13 @@ import {
     roomDescriptor,
 } from './room-map';
 import { CELL_PX, WALL_FACE_PX, cellToWorld, worldToCell } from '../../../shared/lib/home-draw/furniture-draw';
-import { roomBlocked, roomDoor, tentRoom } from '../../../shared/lib/home-layout/placement';
+import { EXTERIOR_ID, roomBlocked, roomDoor, tentRoom } from '../../../shared/lib/home-layout/placement';
 import type { RoomLayout, PlacedItem } from '../../../shared/lib/home-layout/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { Scenes } from '../../../shared/enums/scenes';
+import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
+import { clampCenterToRoom } from '../../../shared/lib/rendering/room-camera-bounds';
 
 function placed(id: string, x: number, y: number, rot: 0 | 1 = 0): PlacedItem {
     return { instanceId: id, furnitureId: id, x, y, rot, layer: getFurnitureDef(id)!.layer };
@@ -177,5 +179,44 @@ describe('the door between the main room and the back room (owner playtest 2026-
         const door = innerDoorOf(main, [main, back])!;
         expect(roomBlocked(main).has(`${door.at.x},${door.at.y}`)).toBe(false);
         expect(safeRoomCell(main, door.at)).toEqual(door.at);
+    });
+});
+
+describe('the yard pane in the 2D room scene scrolls the whole grid at every size up to 19×19 (#6142)', () => {
+    // The game's canvas at the room's fixed zoom: 240×135 world px, 15 by 8.4 cells.
+    const VIEW = { width: 1920, height: 1080, zoom: BALANCE.homeRoomZoom };
+    const SIZES = YARD_PLOTS.filter(plot => ['full', 'broad', 'grand'].includes(plot.id));
+
+    it('reads the 15×15, 17×17 and 19×19 rows', () => {
+        expect(SIZES.map(plot => [plot.w, plot.h])).toEqual([[15, 15], [17, 17], [19, 19]]);
+    });
+
+    it.each(SIZES.map(plot => [`${plot.w}×${plot.h}`, plot] as const))('a %s yard: every cell is inside the bounds, and the follow reaches each corner', (_label, plot) => {
+        const yard: RoomLayout = { id: EXTERIOR_ID, w: plot.w, h: plot.h, placed: [] };
+        const bounds = { x: 0, y: 0, ...roomCameraBounds(yard) };
+        const walk = roomWalkBounds(yard);
+        // At least the view on both axes (the 15×15 is exactly its 240 px wide), so the
+        // camera scrolls, never letterboxes; the 17×17 and 19×19 scroll both ways.
+        expect(bounds.width).toBeGreaterThanOrEqual(VIEW.width / VIEW.zoom);
+        expect(bounds.height).toBeGreaterThan(VIEW.height / VIEW.zoom);
+        if (plot.w > 15) expect(bounds.width).toBeGreaterThan(VIEW.width / VIEW.zoom);
+        // The walker reaches the last column and the last row (the door's).
+        expect(walk.x + walk.width).toBe(cellToWorld(ROOM_ORIGIN, plot.w - 1, 0).x + CELL_PX);
+        expect(walk.y + walk.height).toBe(cellToWorld(ROOM_ORIGIN, 0, plot.h - 1).y + CELL_PX);
+        const half = { x: VIEW.width / VIEW.zoom / 2, y: VIEW.height / VIEW.zoom / 2 };
+        for (const cell of [{ x: 0, y: 0 }, { x: plot.w - 1, y: 0 }, { x: 0, y: plot.h - 1 }, { x: plot.w - 1, y: plot.h - 1 }]) {
+            const at = cellToWorld(ROOM_ORIGIN, cell.x, cell.y);
+            // The cell is on the camera's ground…
+            expect(at.x).toBeGreaterThanOrEqual(bounds.x);
+            expect(at.y).toBeGreaterThanOrEqual(bounds.y);
+            expect(at.x + CELL_PX).toBeLessThanOrEqual(bounds.x + bounds.width);
+            expect(at.y + CELL_PX).toBeLessThanOrEqual(bounds.y + bounds.height);
+            // …and a camera following a walker on it, clamped as Phaser clamps it, has the whole cell on screen.
+            const centre = clampCenterToRoom({ x: at.x + CELL_PX / 2, y: at.y + CELL_PX / 2 }, bounds, VIEW);
+            expect(at.x, JSON.stringify(cell)).toBeGreaterThanOrEqual(centre.x - half.x);
+            expect(at.x + CELL_PX, JSON.stringify(cell)).toBeLessThanOrEqual(centre.x + half.x);
+            expect(at.y, JSON.stringify(cell)).toBeGreaterThanOrEqual(centre.y - half.y);
+            expect(at.y + CELL_PX, JSON.stringify(cell)).toBeLessThanOrEqual(centre.y + half.y);
+        }
     });
 });
