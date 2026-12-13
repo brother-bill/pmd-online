@@ -18117,6 +18117,18 @@
             "editor": {
                 "title": "Scene editor",
                 "notBuilt": "The scene editor is still being built. Your stories will be written here."
+            },
+            "premise": {
+                "happened": "Already happened",
+                "notYet": "Not yet",
+                "cleared": "Cleared",
+                "notCleared": "Not cleared yet",
+                "guestCame": "A guest came along",
+                "noGuest": "No guest came along",
+                "northDragon": "Which dragon did the team ask?"
+            },
+            "catalog": {
+                "title": "Lines from the story"
             }
         }
     },

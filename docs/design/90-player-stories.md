@@ -390,6 +390,64 @@ chose:
 - **Map stages are in v1's shape** (`{ map }`). The game refuses them until
   PS-6, so adding them later needs no version bump.
 
+### §1.8 The catalog converter as built (PS-3, 2026-12-13)
+
+`features/player-stories/lib/catalog-to-pack.ts` turns one built catalog
+scene into a pack scene: `catalogSceneToPack(scene)` returns the scene, its
+cast, its premises and a report, and `catalogScenePack(conversion, id)`
+wraps that in a pack of one act and one scene. Its spec is
+`catalog-to-pack.spec.ts`. It converts every built scene of `STORY_SCRIPT`
+(249 on 2026-12-13). Each converted pack passes `checkScenePack` and
+`validateScenePack` with no findings, and stands on `{ blank: true }` with
+no light, music, arrival or wash. Its keys equal the ledger's: per beat
+against `sceneLedgerScripts()`, and for a scene with no beat against the
+same function run over that scene alone. Where §1.6 left a choice open,
+the build chose:
+
+- **It reads the ledger's conversion, not the catalog a second way.**
+  `scene-ledger-scripts.ts` now exports `sceneLedgerEntries(scene)`, which
+  `sceneLedgerScripts` uses, and the converter maps those entries to blocks.
+  What the ledger drops (stage directions, and variants only a person can
+  read, both sides) is dropped here too, and counted in the report.
+- **Blocks**: lines, choices and branches, and one more. A one-option
+  choice with no replies (a Keeper's "Show me." prompt, recorded nowhere)
+  becomes a `{ do: 'prompt' }` direction. It names the same two keys.
+- **Ids**: catalog ids holding characters a pack id refuses (an option
+  named by its own key, `story.act1.mew.offer.quiz`, or the prompt's
+  `(one option, recorded nowhere)`) have them turned into `-`. Repeats in
+  a scene or a choice get `-2`, `-3`. When the catalog records one answer
+  under several options (`refusal`'s three ways to say "the well"), each
+  option gets its own id, and a variant reading that answer reads any of
+  them.
+- **Conditions**: a choice asked earlier in the same scene is read as that
+  pack choice. Every other condition becomes a premise worded with keys we
+  already have, so a converted pack holds no inline text but its names:
+  - a choice from another scene asks that choice's own prompt and labels
+    (one answer per recorded value, default the first);
+  - `north-dragon`, which the save records without asking, asks a new
+    question with the two dragons' ledger titles as answers;
+  - a beat asks its ledger title, a quest's flag its quest title, and a
+    cleared dungeon its name. A story guest's flag (and `{ guest }`, which
+    the ledger reads as that flag) asks the guest's dungeon name. Each has
+    two shared answers under `story.playerStories.premise.*`: "Already
+    happened" / "Not yet", "Cleared" / "Not cleared yet", "A guest came
+    along" / "No guest came along". The default is the second.
+  - Anything else throws `CatalogConversionError` naming the subject, so a
+    catalog scene with a new kind of condition fails the spec until it has
+    words.
+- **Cast**: one member per species, name and coat, with an id from the
+  name or species. A proper name ('Nib', 'Chime', '▯▯▯') is inline text in
+  the pack, as the game shows it untranslated. **PS-9's "no template holds
+  `text`" check must allow cast names.** A fixed coat other than shiny (the
+  purple TM Kecleon) has no pack field and is listed in the report.
+- **Titles**: a scene with a beat takes its ledger title. Any other scene
+  (a revisit, an off-story Keeper, the guardian template) takes
+  `story.playerStories.catalog.title`, "Lines from the story".
+- **Params**: a pack line carries no params. The line keeps its key, and
+  the report lists the key with the params the catalog gave it (a guardian's
+  `species`, `way`, `nib`). PS-5's player decides how to show those lines,
+  and PS-9 decides whether to offer such a scene.
+
 ## §2 The player
 
 **What it has to do.** It reads a pack, puts a stage up, stages the cast,
