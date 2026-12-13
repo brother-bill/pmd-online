@@ -1,4 +1,4 @@
-# 87. Player-made stories: a scene editor and story sequencer in the scene ledger
+# 90. Player-made stories: a scene editor and story sequencer in the scene ledger
 
 _Provenance: Written by an automated job as a proposal from the owner's
 2026-12-09 brief (#6274); not an approved design. Fleet job 9274 wrote it on
