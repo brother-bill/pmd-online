@@ -438,9 +438,10 @@ which the service worker's `local-assets` group already caches.
   - the obstacle band joined to the map's border (the edge trees), raised as a
     bank that ramps up over `bankRampTexels`. Interior colliders (a tent, the
     campfire) stay at ground level;
-  - the largest tier's yard square round the `house` point
-    (`campYardSquare`), flat at the door's height and blended out over
-    `yardBlendPx`, so no piece at any tier leans.
+  - the camp's largest yard square round the `house` point
+    (`campYardSquare`, the camp's own limit, §4.1), flat at the door's height
+    and blended out over `yardBlendPx`, so no piece on any yard it sells
+    leans.
 
   It writes the PNG with `node:zlib`, because the workspace has no PNG
   dependency. **It refuses to overwrite an existing PNG without `--force`**,
@@ -452,7 +453,8 @@ which the service worker's `local-assets` group already caches.
   `pnpm run test:dir src/app/features/home/view-3d/camp/camp-heightfield.spec.ts`. It
   decodes the committed PNG (`src/testing/gray-png.ts`) and fails if:
   - the size is not one texel per 8 px;
-  - the yard square is not flat at the door's height;
+  - the yard square is not flat at the door's height on every cell the yard
+    does not refuse to a map collider;
   - spawn, the door, the sign or one of the three friend-plot signs is not
     on finite ground;
   - any cell a walker reaches from the arrival point is steeper than
@@ -466,6 +468,45 @@ which the service worker's `local-assets` group already caches.
   spec with a row for it. The 3D ground only needs the heightmap.
   `CAMP_3D.world.bankMinHeight` (0.64) is the texel height above which the
   forest may grow inside the camp.
+
+### 4.1 Per-camp yard limits (#6142, 2026-12-13)
+
+A yard is sold only as large as its camp's ground holds
+(`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Snow, Cliff and Canyon hold the
+19×19 (`grand`, through the 17×17 `broad`); Forest, Cave Stop, Spring and
+Garden stop at the 15×15 (`full`).
+
+- **Why those three.** From the door, the nearest arrival point, road sign
+  or road home is 236 px off on the Snow, 344 on the Cliff and 200 on the
+  Canyon, and a 19×19 yard reaches 152. On the other four, one of them is
+  inside a 17×17.
+- **The heightmap.** Each camp's flat square is its own limit
+  (`campYardSquare(door, camp)`). The three were re-flattened with
+  `pnpm run author:camp-heightmap <camp> --reflatten-yard`. The re-flatten
+  now keeps every texel under a map collider (the edge bank and its trees,
+  the Canyon's river, the Cliff's drop) unless a cell the yard does not
+  refuse reads it. The yard refuses a cell over a collider anyway.
+  - The Snow's hand-raised pad under the dais was restored on the four
+    rows the blend had sloped, as in #4606.
+  - The bank's trees still stand in the square's top rows on the Cliff and
+    the Canyon, over refused cells.
+- **What moved off the squares.**
+  - Snow: the dais went from 1.55 to 1.34 and from y 218 to 197, with its
+    stone mark, to fit the pad between the bank and the yard. The two
+    pickups went to the strips between the yard and the drift walls.
+  - Cliff: the door's lip rocks went down onto the drop (y 418).
+  - Canyon: the bridge stands 22 px west of the painting's rails, with the
+    water still under its deck. The north-east mesa face and shrub went
+    higher on the mesa, and the Wares stall went 16 px west.
+- **The editor's camera.** It frames the 19×19 at about 18.2 on a desktop
+  beside the palette. That is past the walk's 15, so `CAMP_3D.camera` has a
+  `fitMaxDistance` (19) for the editor's fit alone. The walk's zoom, and the
+  ground and water fades tuned to it, keep their 15.
+- **Raising another camp** is that camp's row, plus its heightmap,
+  scenery, pickups and stall clear of the bigger square. The specs that
+  hold it are `camp-heightfield`, `camp-3d-yard-sizes`, `camp-3d-scenery`,
+  `camp-pickups.config`, `wares-stall-reach` and `terrain-station-reach`,
+  each over the camp's own limit.
 
 ## §5 Prop colliders, and why only some camps have them
 

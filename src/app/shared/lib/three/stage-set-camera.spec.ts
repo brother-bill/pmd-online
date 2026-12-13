@@ -176,6 +176,26 @@ describe('StageSetCamera — zoom', () => {
         expect(cam.goal.dist).toBe(C.minDistance);
     });
 
+    it('lets a fit stand past maxDistance up to fitMaxDistance, the zoom reaching out to it, and the walk\'s clamp back once refitted (#6142)', () => {
+        const far = C.maxDistance + 4;
+        const cam = camera({ reducedMotion: true, config: { ...C, fitMaxDistance: far } });
+        cam.fitTo(far + 10);
+        expect(cam.goal.dist).toBe(far);
+        // The zoom keeps the fit within reach, and nothing past it.
+        cam.zoom(-2);
+        expect(cam.goal.dist).toBe(far - 2);
+        cam.zoom(10);
+        expect(cam.goal.dist).toBe(far);
+        // Back to a fit inside the walk's clamps: the zoom stops at maxDistance again.
+        cam.fitTo(C.startDistance);
+        cam.zoom(100);
+        expect(cam.goal.dist).toBe(C.maxDistance);
+        // Without one, a fit is held to maxDistance as before.
+        const plain = camera({ reducedMotion: true });
+        plain.fitTo(far);
+        expect(plain.goal.dist).toBe(C.maxDistance);
+    });
+
     it('damps as 1 - exp(-damping * dt) and converges on the goal', () => {
         const cam = camera();
         cam.zoomTo(C.maxDistance);

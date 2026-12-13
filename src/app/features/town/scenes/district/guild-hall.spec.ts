@@ -12,17 +12,18 @@ import { LOADING_PLACE_KEYS, loadingTitleFor } from '../../../../shared/config/l
 import { presenceForScene, sceneEscOpensMenu, sceneHasHubMenu, sceneHasTownClock } from '../../../../shared/config/scene-registry';
 import { GUILD_HALL_PLACE_KEY, TOWN_PLACE_LABEL_KEYS } from '../../../multiplayer/lib/location-label';
 import {
+    GUILD_DEX_NOS,
     GUILD_INTERIOR_MARKS,
     GUILD_INTERIOR_ROOM,
     GUILD_INTERIOR_ZONE,
 } from '../hub-world/guild-induction-cutscene';
 import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
 import {
-    AMPHAROS_GREETINGS,
     GUILD_HALL_DESCRIPTOR,
     GUILD_HALL_IMAGE,
     GUILD_HALL_STATIONS,
     GUILD_HALL_ZONE_ID,
+    SENTRET_GREETINGS,
 } from './guild-hall-stations';
 
 /**
@@ -67,15 +68,33 @@ describe('the guild hall is the induction room (R83)', () => {
         }
     });
 
-    it('anchors every station to a point on the map, Ampharos on his induction mark', () => {
+    it('anchors every station to a point on the map, Sentret on its induction mark', () => {
         for (const station of GUILD_HALL_STATIONS) {
             const anchor = hall.anchors.get(station.anchor);
             expect(anchor, station.key).toEqual({ x: station.x, y: station.y });
         }
-        const master = GUILD_HALL_STATIONS.find(station => station.key === 'ampharos')!;
-        expect({ x: master.x, y: master.y }).toEqual(GUILD_INTERIOR_MARKS.master);
-        expect(master.npcName).toBe('Ampharos');
-        expect(Number(master.npcId)).toBe(181);
+        const clerk = GUILD_HALL_STATIONS.find(station => station.key === 'clerk')!;
+        expect({ x: clerk.x, y: clerk.y }).toEqual(GUILD_INTERIOR_MARKS.clerk);
+        expect(clerk.npcName).toBe('Sentret');
+        // The induction's clerk, the same species the scene stages there.
+        expect(Number(clerk.npcId)).toBe(161);
+        expect(GUILD_DEX_NOS).toContain(161);
+    });
+
+    it('keeps the floor for Sentret: Ampharos has no station in the hall (doc 87 §3.2)', () => {
+        // He keeps his desk in the square and comes in only in scenes.
+        expect(GUILD_HALL_STATIONS.map(station => station.key).sort()).toEqual(['clerk', 'guildRoll', 'noticeboard']);
+        expect(GUILD_HALL_STATIONS.some(station => station.npcName === 'Ampharos')).toBe(false);
+        expect(hall.anchors.has('ampharos')).toBe(false);
+    });
+
+    it("Sentret's greetings point out both boards on the back wall", () => {
+        expect(SENTRET_GREETINGS).toHaveLength(3);
+        for (const key of SENTRET_GREETINGS) {
+            const line = packValue('en', key) as string;
+            expect(line, key).toMatch(/left/i);
+            expect(line, key).toMatch(/right/i);
+        }
     });
 
     it('keeps the Guild Roll on the right-hand board, the Team Log board\'s twin (doc 87 §6)', () => {
@@ -92,7 +111,7 @@ describe('the guild hall is the induction room (R83)', () => {
 
     it('greets in all three languages, and names the board and the hall in them', () => {
         const keys = [
-            ...AMPHAROS_GREETINGS,
+            ...SENTRET_GREETINGS,
             ...GUILD_HALL_STATIONS.map(station => station.labelKey!),
             LOADING_PLACE_KEYS[Scenes.GuildHall]!,
             TOWN_PLACE_LABEL_KEYS[GUILD_HALL_PLACE_KEY],

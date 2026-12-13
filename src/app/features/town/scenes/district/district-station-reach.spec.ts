@@ -586,7 +586,7 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
 
     it('the map ships the spawn and every station the scene anchors to', () => {
         const names = new Set((HALL_FIXTURE.stations ?? []).map(station => station.name));
-        expect([...names].sort()).toEqual(['ampharos', 'guildRoll', 'noticeboard', 'spawn']);
+        expect([...names].sort()).toEqual(['clerk', 'guildRoll', 'noticeboard', 'spawn']);
         for (const station of GUILD_HALL_STATIONS) expect(names, station.key).toContain(station.anchor);
         expect(reach.standable(HALL_SPAWN)).toBe(true);
     });
@@ -604,7 +604,7 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         },
     );
 
-    it('both boards are read from the floor in front of them, Ampharos from every side', () => {
+    it('both boards are read from the floor in front of them, Sentret from every side', () => {
         // The Team Log's board on the left, the Guild Roll's on the right (doc 87 §6).
         for (const name of ['noticeboard', 'guildRoll']) {
             const board = reach.approach(hallMarker(name));
@@ -612,7 +612,7 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
             // On the back wall: nothing north of it is floor.
             expect(board.octants, name).not.toContain('N');
         }
-        expect(reach.approach(hallMarker('ampharos')).octants).toHaveLength(OCTANTS.length);
+        expect(reach.approach(hallMarker('clerk')).octants).toHaveLength(OCTANTS.length);
     });
 
     it('offers each station somewhere a player can stand, and they never stack', () => {

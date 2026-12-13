@@ -69,10 +69,10 @@ export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPicku
     ],
     snow: [
         // A snowfield grows no grass: a branch and a pile of twigs blown
-        // down off the drifts' woods, one each side of the field, beside
-        // the yard and below the snow lumps.
-        { id: 'fallen-branch', x: 152, y: 404, itemId: 'wood', qty: 1 },
-        { id: 'twig-pile', x: 444, y: 404, itemId: 'twigs', qty: 2 },
+        // down off the drifts' woods, one each side of the field, in the
+        // strip between the 19×19 yard (#6142) and the drift's wall.
+        { id: 'fallen-branch', x: 130, y: 396, itemId: 'wood', qty: 1 },
+        { id: 'twig-pile', x: 470, y: 396, itemId: 'twigs', qty: 2 },
     ],
     garden: [
         // The path is the yard from the clearing down: the two nodes lie on
