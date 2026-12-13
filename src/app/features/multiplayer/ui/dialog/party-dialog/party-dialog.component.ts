@@ -7,6 +7,7 @@ import {
 } from '../../../services/party-session.service';
 import { DojoSessionService } from '../../../services/dojo-session.service';
 import { TurnCredentialsService } from '../../../services/turn-credentials.service';
+import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { normalizeShareCode } from '../../../../../shared/lib/net/share-code';
@@ -483,6 +484,7 @@ export class PartyDialogComponent {
     private readonly turnCredentials = inject(TurnCredentialsService);
     private readonly auth = inject(PmdAuthService);
     private readonly authFlow = inject(AuthFlowHostService);
+    private readonly consent = inject(OnlineConsentService);
 
     private readonly uid = nextPartyDialogId++;
     /** The one reason line every disabled Trade button is described by. */
@@ -544,6 +546,9 @@ export class PartyDialogComponent {
 
     protected async create(): Promise<void> {
         this.joinedCode.set(null);
+        // The online-play gate (`OnlineConsentService`): declining the notice
+        // stays offline, and says nothing more here.
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) return;
         const code = await this.session.createParty({ retryOnce: true });
         this.notice.set(
             code
@@ -576,6 +581,7 @@ export class PartyDialogComponent {
 
     private async openJoin(code: string): Promise<void> {
         this.joinedCode.set(null);
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) return;
         const joined = await this.session.joinParty(code, 'join', { retryOnce: true });
         this.joinedCode.set(joined ? code : null);
         this.notice.set(joined ? '' : this.t('story.party.dialog.no-signaling'));

@@ -716,6 +716,63 @@ one game-side validator for registries and references, and both
 specified against hostile fixtures (oversized, deep, unknown fields,
 prototype keys, bidi overrides, SVG data URLs in text).
 
+### §7.1 The validator as built (PS-4, 2026-12-13)
+
+`features/player-stories/lib/validate-pack.ts` is steps 5 to 7.
+`validateScenePack(pack, registries)` takes a pack the contract accepted
+and returns findings. `readAndValidateScenePack(text, registries)` is the
+whole import: the contract's reader, then the key-moves renames, then the
+validator. `pack-registries.ts` builds the game's registries over the
+English pack the game has loaded. Its specs are `validate-pack.spec.ts`
+(the hostile fixtures, every finding code, the contract's v1 file) and
+`pack-registries.spec.ts`. Where §7 left a choice open, the build chose:
+
+- **A finding is structured**: `{ path, code, subject, message }`. The path
+  follows the contract (`acts[0].scenes[1].blocks[3].who`, under `pack.`
+  in a file). The editor and the importer render a keyed sentence from
+  `code` and `subject`, and `message` is English for specs and logs only.
+  A refusal leads with one of three headlines beside the contract's:
+  `unknownName` (step 5), `brokenReference` (step 6) or `unsafeText`
+  (step 7).
+- **Animations** are the one-shots the 154 Keeper scenes play (Hop, Hurt,
+  Idle, Nod, Pose, Sleep) and the cutscene walk set. A spec holds the list
+  equal to the Keeper tables. **Emotions** are the sixteen standard faces
+  and the aliases the portrait lookup maps (`Thinking`, `Doubtful`, …),
+  which the Keeper scenes use. **Sounds** are `BATTLE_SFX_KEYS`, which moved
+  from `scripts/audio/` to `shared/config/battle-sfx-keys.ts` so the game
+  can read it. **Species** are spelled as the catalog spells them
+  (`Nidoran-F`, not `Nidoran♀`).
+- **A map stage is refused** until PS-6: `unknownMap` for a map the preview
+  cannot stand up, `mapStageNotYet` for one it can.
+- **Ids**: scene ids are unique across the pack (`{ seen }` names a scene
+  alone), and so are choice ids. Option ids are unique within their choice
+  or premise. A `{ flag }` must be raised by some `{ set }` in the pack. A
+  `{ shade }` must name a silhouette its own scene shows.
+- **The party rule** covers more than §9's sentence. Under a `local`
+  choice, under a branch whose condition reads one, and on a party choice
+  whose `skipWhen` reads one, a `goto`, an `end`, a `set` or a choice is
+  `splitsParty`. Lines and directions are allowed. The Keeper scenes' local
+  choices reply with lines and directions only, so their templates pass.
+- **Unsafe text** is a `data:` URL with a media type, `javascript:` or
+  `vbscript:`, read with format characters and spaces removed and width
+  folded. Markup that would be a document (`<svg`, `<script`, `<img` …)
+  counts too. Ordinary words such as "The data: three stones" and "I <3
+  you" pass.
+- **Key moves**: `applyKeyMoves` rewrites a plain `rename` silently, and
+  the read hands back the rewritten pack's hash. A split, a merge or a
+  removal is a finding (`keySplit`, `keyMerged`, `keyRemoved`) that names
+  the new keys or the last English. Turning a removed line into inline
+  text (§13.4) is left to the importer's UI (PS-10). The map itself is
+  PS-13's (`i18n/key-moves.json`). Until it lands the game passes none.
+- **Templates**: none exist before PS-2 and PS-9. The specs hold the
+  nearest proof: every name the 154 Keeper scenes use resolves in the
+  game's registries, and the contract's v1 file (every block and direction
+  kind) resolves except its one made-up title key, `story.act1.title`.
+  PS-9's template spec runs `validateScenePack` over every row.
+- **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
+  `settings`, which this ticket and PS-7 each needed for their first files.
+  PS-1's shelf token, dialog key and providers are still PS-1's.
+
 ## §8 Storage
 
 Two places a pack could live:
@@ -745,6 +802,60 @@ per-account storage (§10).
 scoped to a save slot, and not in the cloud save or the save file. Export
 is the backup. The service is `PlayerStoryStore`, with a memory backend
 for specs, as `DeviceKeyBackend` has.
+
+### §8.1 The store as built (PS-7, 2026-12-13)
+
+`features/player-stories/services/`: `player-stories-db.ts` (the database,
+its two row backends and the unreadable report), `player-story.store.ts`
+(`PlayerStoryStore`) and `player-image.store.ts` (`PlayerImageStore`).
+`player-stories.testing.ts` holds the specs' fixtures. Where §6 and §8
+left a shape open, the build chose:
+
+- **One database, two stores, out-of-line keys.** `pmd-player-stories`
+  version 1 holds `packs`, keyed by the pack's `id`, and `images`, keyed by
+  the SHA-256 of the PNG bytes. Each has a `bytes` index, so a write totals
+  its store with a key cursor and reads no pack or picture to do it. The
+  database's version moves only when a store or an index is added. A pack's
+  format moves with its own `version`.
+- **A pack row** is `{ json, hash, bytes, savedAt }`: the canonical JSON,
+  `scenePackHash`, its UTF-8 length and the time of the save. A pack the
+  contract refuses (`checkScenePack`) is never written, so the store holds
+  no draft that would read back unreadable.
+- **A picture row** is `{ hash, bytes, png, width, height, savedAt }`. The
+  bytes are an `ArrayBuffer`, not a `Blob`, because every IndexedDB clones a
+  buffer the same way. `get` hands back an `image/png` Blob. The width and
+  height come from the PNG's own IHDR, never from the caller, and a file
+  that is not a PNG by its signature, or is over 640×360, is refused before
+  anything is stored. The same picture is stored once (`alreadyStored`).
+- **Two tabs.** `save` takes `expect`: the hash the editor read, or null for
+  a new pack. The check and the write run in one transaction, and IndexedDB
+  runs two `readwrite` transactions on one store one after the other. So
+  the slower of two tabs saving one pack gets `conflict` with the winner's
+  hash, and two tabs racing for the last room under a limit cannot both
+  fit. `player-stories-db.spec.ts` races two connections over
+  fake-indexeddb, and those tests fail against a check made in a
+  transaction of its own.
+- **Quota** is two things. The store's own limits are
+  `BALANCE.playerStories`: 16 MiB of packs (64 at the contract's ceiling)
+  and §6's 32 MiB of pictures. A save over one is `quota` with the bytes
+  used. The browser refusing for space (`QuotaExceededError`) is
+  `deviceFull`. Neither throws.
+- **An unreadable row** is skipped, kept and reported. `list` and `get`
+  check every row: its shape, its JSON, its hash against its bytes (or a
+  PNG's header and hash against its key), then the contract's reader, which
+  migrates an older pack and refuses a newer one. A skipped row comes back
+  in `unreadable` with one of `shape`, `notJson`, `damaged`, `newer`,
+  `invalid` or `notPng`. It goes to the crash reporter once a session as a
+  warning (`player-stories/unreadable`) tagged with its store and reason,
+  and never its key or text. It is never deleted for being unreadable,
+  because a pack from a newer build reads again once this device runs that
+  build. `delete` removes it by its key when the player asks.
+- **No IndexedDB** (jsdom, or a browser that withholds it):
+  `available` is false, lists are empty and a write answers `unavailable`.
+  Specs give the stores `MemoryRowBackend`.
+- **What PS-11 adds:** the importer's own pictures, bound to a slot by the
+  pack's id (§6), need a third store, so the database's version goes to 2
+  then.
 
 ## §9 Co-op playback
 

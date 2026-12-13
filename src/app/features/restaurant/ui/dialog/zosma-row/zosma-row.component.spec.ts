@@ -11,6 +11,7 @@ import {
 } from '../../../../multiplayer/services/party-session.service';
 import { WorldDirectoryService } from '../../../../multiplayer/services/world-directory.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
 import type { Population } from '../../../../../shared/lib/population/population';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
@@ -61,6 +62,8 @@ async function setup(
         directory?: WorldDirectory | null;
         population?: Population | null;
         before?: (directory: FakeDirectory) => void;
+        /** What the online-play gate answers when it has to ask; left out, nothing is asked. */
+        consent?: boolean;
     } = {},
 ) {
     environment.worldUrl = options.worldUrl ?? 'wss://world.test';
@@ -76,12 +79,14 @@ async function setup(
     );
     options.before?.(directory);
     const load = directory.load;
+    const consent = { allowedNow: () => options.consent === undefined, gate: vi.fn(async () => options.consent ?? true) };
     await TestBed.configureTestingModule({
         imports: [ZosmaRowComponent],
         providers: [
             { provide: PartySessionService, useValue: session },
             { provide: WorldDirectoryService, useValue: directory },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(options.signedIn ?? true) } },
+            { provide: OnlineConsentService, useValue: consent },
             { provide: DialogService, useValue: { open, walkFocus: vi.fn() } },
             { provide: PageOwnerService, useValue: { register: () => () => undefined } },
             { provide: LibSoundFxService, useValue: { play: vi.fn() } },
@@ -108,7 +113,7 @@ async function setup(
     const stats = () => Array.from(root.querySelectorAll('.stats li'), li => li.textContent?.trim());
     /** A world's entry in the list. */
     const entry = (id: string) => root.querySelector<HTMLElement>(`.lobby li[data-world="${id}"]`);
-    return { fixture, root, session, open, load, directory, settle, status, button, population, watch, stopWatching, stats, entry };
+    return { fixture, root, session, open, load, directory, settle, status, button, population, watch, stopWatching, stats, entry, consent };
 }
 
 describe('ZosmaRowComponent', () => {
@@ -196,6 +201,21 @@ describe('ZosmaRowComponent', () => {
         expect(count().querySelector('.sr-only')?.textContent?.trim()).toBe(
             'story.zosma.row.count-aria-full {"count":"50","capacity":"50","world":"Chertan"}',
         );
+    });
+
+    it('opens no world when the online-play notice is declined, and joins once it is accepted', async () => {
+        const declined = await setup({ consent: false });
+        declined.entry('zosma')!.querySelector<HTMLButtonElement>('button.join')!.click();
+        await declined.settle();
+        expect(declined.consent.gate).toHaveBeenCalledTimes(1);
+        expect(declined.session.joinWorld).not.toHaveBeenCalled();
+        TestBed.resetTestingModule();
+
+        const accepted = await setup({ consent: true });
+        accepted.entry('zosma')!.querySelector<HTMLButtonElement>('button.join')!.click();
+        await accepted.settle();
+        expect(accepted.consent.gate).toHaveBeenCalledTimes(1);
+        expect(accepted.session.joinWorld).toHaveBeenCalledWith('zosma');
     });
 
     it('shows "In Zosma: 23 of 50", never a bare fraction nor "online", and joins it by name', async () => {

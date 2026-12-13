@@ -405,7 +405,7 @@ Uproar Forest 2 and Northern Range Peak 1. Each item's row is in the audit's
 | EX-5 | The legend items at their floors (§5.1) | EX-3 |
 | EX-6 | The `adapt` kinds, then the `new` ones, each lowering the ratchet as its items land | EX-1 |
 | EX-7 | Art: an icon per shape (Silk, Dust, Gem, Globe, Claw, Fang, Card, Scarf …), tinted per type; PMDO's `Silk_*` exist on the CDN | in parallel |
-| EX-8 | Eggs that hatch after one day: the plan (§11.1), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
+| EX-8 | Eggs that hatch after one day: the plan (§11.1, [doc 91](91-eggs.md)), which makes the 15 egg items and egg moves on a hatched Pokémon possible | filed 2026-12-12 |
 
 ## §9 The first plan's questions, answered by the rule
 
@@ -447,7 +447,8 @@ Shard and the rest, the audit's "Egg items") stay "not started" in the
 tracking until eggs exist. They are counted in `EXCLUSIVE_ITEMS_NOT_BUILT`
 like every other item, so they cannot be dropped in silence.
 
-**The plan EX-8 designs and builds:**
+**The plan EX-8 designs and builds** (the full plan is
+[doc 91](91-eggs.md), awaiting the owner's approval):
 
 - #6449 **An egg is an item that hatches after one game day.** The game's day is
   the real day, so an egg hatches once a full real day has passed since it

@@ -6,6 +6,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
+import { GuildRollDialogComponent } from '../../ui/dialog/guild-roll-dialog/guild-roll-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import { FeatureGateService } from '../../services/feature-gate.service';
@@ -16,11 +17,12 @@ import {
     type GuildInductionContext,
 } from '../hub-world/guild-induction-cutscene';
 import { readGuildTourHandOff, type GuildTourHandOff } from './guild-tour-handoff';
+import { SentryDutyDialogComponent } from '../../ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component';
 import {
-    AMPHAROS_GREETINGS,
     GUILD_HALL_DESCRIPTOR,
     GUILD_HALL_STATIONS,
     GUILD_HALL_ZONE_ID,
+    SENTRET_GREETINGS,
     type GuildHallStationKey,
 } from './guild-hall-stations';
 
@@ -34,8 +36,11 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  * Everything a map needs (the painting, the colliders, the camera, the
  * walker, the `[E]` prompt, the way out, presence and ghosts, the story host)
  * is `DistrictScene`'s. What is in this file is what the hall IS: the notice
- * board, which opens the Team Log the door used to, and Ampharos at the foot
- * of the ladder with a word for whoever walks up.
+ * board, which opens the Team Log the door used to, the board across from
+ * it, which keeps the Guild Roll (doc 87 §6), and Sentret, the induction's
+ * clerk, on the floor in front of the left board: a word for whoever walks
+ * up, then Sentry Duty (doc 87 §5). Ampharos keeps his desk in the square
+ * and is in the hall only in scenes.
  *
  * Its presence is a `zone` with its own `zoneId`, the region maps' shape
  * (see its `scene-registry.ts` row), so a ghost here is somebody in the hall
@@ -51,7 +56,7 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
 export class GuildHallScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
     private readonly featureGates = inject(FeatureGateService);
-    /** How many times Ampharos has greeted, and in which visit. */
+    /** How many times Sentret has greeted, and in which visit. */
     private greetings = { visit: -1, talks: 0 };
     /** The induction this arrival carries, taken by `onDistrictReady`. */
     private arrivalTour: GuildTourHandOff | null = null;
@@ -151,11 +156,11 @@ export class GuildHallScene extends DistrictScene {
             speciesName: species => this.storyState.speciesName(species),
             say: lines => this.sayStory(lines),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
-            setKeeperVisible: visible => {
-                const keeper = this.stationNpcs.get('ampharos');
-                if (!keeper || !this.scene.isActive()) return;
-                keeper.sprite.setVisible(visible);
-                keeper.shadow.setVisible(visible);
+            setClerkVisible: visible => {
+                const clerk = this.stationNpcs.get('clerk');
+                if (!clerk || !this.scene.isActive()) return;
+                clerk.sprite.setVisible(visible);
+                clerk.shadow.setVisible(visible);
             },
             standPlayer: (at, facing) => {
                 const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
@@ -189,8 +194,13 @@ export class GuildHallScene extends DistrictScene {
             case 'noticeboard':
                 this.openTeamLog();
                 return;
-            case 'ampharos':
-                await this.greet();
+            // The right-hand board: the Guild Roll, where every player guild
+            // is registered (doc 87 §6).
+            case 'guildRoll':
+                this.openGuildRoll();
+                return;
+            case 'clerk':
+                await this.greetAndOfferDuty();
                 return;
         }
     }
@@ -204,14 +214,27 @@ export class GuildHallScene extends DistrictScene {
         });
     }
 
-    /** One greeting, with his face: the next of `AMPHAROS_GREETINGS` this visit. */
-    private async greet(): Promise<void> {
-        const station = GUILD_HALL_STATIONS.find(row => row.key === 'ampharos');
+    private openGuildRoll(): void {
+        if (this.dialogBusy) return;
+        this.dialogBusy = true;
+        const ref = this.dialogService.open(GuildRollDialogComponent);
+        void firstValueFrom(ref.closed).then(() => {
+            this.dialogBusy = false;
+        });
+    }
+
+    /**
+     * Sentret's word (the next of `SENTRET_GREETINGS` this visit, with its
+     * face), then the gate: Sentry Duty, which offers the watch itself and
+     * says whether today's still pays.
+     */
+    private async greetAndOfferDuty(): Promise<void> {
+        const station = GUILD_HALL_STATIONS.find(row => row.key === 'clerk');
         if (!station?.npcId || !station.npcName) return;
         if (this.dialogBusy || this.cutsceneActive) return;
         const visit = this.debugLifecycleVisit;
         if (this.greetings.visit !== visit) this.greetings = { visit, talks: 0 };
-        const lineKey = AMPHAROS_GREETINGS[cycleLineIndex(this.greetings.talks++, AMPHAROS_GREETINGS.length)];
+        const lineKey = SENTRET_GREETINGS[cycleLineIndex(this.greetings.talks++, SENTRET_GREETINGS.length)];
         if (!lineKey) return;
         this.dialogBusy = true;
         try {
@@ -225,6 +248,9 @@ export class GuildHallScene extends DistrictScene {
                     },
                 },
             ]);
+            if (this.debugLifecycleVisit !== visit || !this.scene.isActive()) return;
+            const ref = this.dialogService.open(SentryDutyDialogComponent);
+            await firstValueFrom(ref.closed);
         } finally {
             if (this.debugLifecycleVisit === visit) this.dialogBusy = false;
         }

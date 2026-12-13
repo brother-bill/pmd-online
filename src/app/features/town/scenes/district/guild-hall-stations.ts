@@ -19,7 +19,11 @@ import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
  * `public/maps/guild-hall.json` adds what a walkable map needs: colliders
  * from a hand-drawn floor mask (`author:zone-collision`), the walls, the
  * back wall's hedges, the ladder's alcove, the sign and the stone seat
- * ruled out, and three points on its "Stations" layer.
+ * ruled out, and four points on its "Stations" layer.
+ *
+ * The floor is Sentret's (doc 87 §3.2): the induction's clerk keeps the
+ * hall and runs Sentry Duty, while Ampharos keeps his desk in the square
+ * and comes into the hall only in scenes (the induction's entrance).
  *
  * It is NOT a zone visit: the painting is reused, the zone registry row is
  * not entered, and `ZoneAccessService` stays uncalled as the owner wants.
@@ -29,7 +33,7 @@ import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
  * (`pnpm run emit:map-obstacles guild-hall`).
  */
 
-export type GuildHallStationKey = 'noticeboard' | 'ampharos';
+export type GuildHallStationKey = 'noticeboard' | 'guildRoll' | 'clerk';
 
 /** The presence `zoneId` the hall sends (see its `scene-registry.ts` row). */
 export const GUILD_HALL_ZONE_ID = 'guild-hall';
@@ -51,29 +55,44 @@ export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKe
         y: 178,
         labelKey: 'story.district.guildHall.station.noticeboard',
     },
-    // The Lampkeeper himself, at the foot of the ladder where the induction
-    // has him make his entrance (`GUILD_INTERIOR_MARKS.master`), facing the
-    // room. Open floor, so walking into him trades places.
+    // The right-hand board, the left one's twin across the ladder: the
+    // Guild Roll (doc 87 §6; owner, 2026-12-09: there is no separate guild
+    // hall, this hall is where every player guild is registered). Walking up
+    // opens the roll (`GuildRollDialogComponent`). Mirrored from the left
+    // board about the room's middle, on its foot inside the wall, so it is
+    // read from the floor gap in front of it.
     {
-        key: 'ampharos',
-        anchor: 'ampharos',
-        x: 344,
-        y: 228,
-        labelKey: 'story.district.guildHall.station.ampharos',
-        npcId: '0181',
-        npcName: 'Ampharos',
+        key: 'guildRoll',
+        anchor: 'guildRoll',
+        x: 445,
+        y: 178,
+        labelKey: 'story.district.guildHall.station.guildRoll',
+    },
+    // Sentret, the induction's clerk (`GUILD_INTERIOR_MARKS.clerk`), on the
+    // floor in front of the left board it works, facing the room. Walking up
+    // offers Sentry Duty (doc 87 §5). Open floor, so walking into Sentret
+    // trades places.
+    {
+        key: 'clerk',
+        anchor: 'clerk',
+        x: 272,
+        y: 240,
+        labelKey: 'story.district.guildHall.station.clerk',
+        npcId: '0161',
+        npcName: 'Sentret',
         swappable: true,
     },
 ];
 
 /**
- * Ampharos's greetings, the next one each time he is spoken to in a visit:
- * the induction's voice (too loud, then sorry, and literal about lamps).
+ * Sentret's greetings, the next one each time it is spoken to in a visit,
+ * before Sentry Duty is offered: the induction's clerk (forms, and the pen
+ * that always comes back), pointing out the two boards on the back wall.
  */
-export const AMPHAROS_GREETINGS: readonly string[] = [
-    'story.district.guildHall.ampharos.greeting.1',
-    'story.district.guildHall.ampharos.greeting.2',
-    'story.district.guildHall.ampharos.greeting.3',
+export const SENTRET_GREETINGS: readonly string[] = [
+    'story.district.guildHall.clerk.greeting.1',
+    'story.district.guildHall.clerk.greeting.2',
+    'story.district.guildHall.clerk.greeting.3',
 ];
 
 /**

@@ -192,7 +192,7 @@ describe('playGuildInduction in the hall (R84)', () => {
                 return {};
             }),
             setPlayerVisible: visible => void events.push(`player ${visible}`),
-            setKeeperVisible: visible => void events.push(`keeper ${visible}`),
+            setClerkVisible: visible => void events.push(`clerk ${visible}`),
             standPlayer: (at, facing) => void events.push(`stand ${at.x},${at.y} ${facing}`),
             playSfx: vi.fn(),
             restoreCamera: () => void events.push('restore'),
@@ -208,7 +208,7 @@ describe('playGuildInduction in the hall (R84)', () => {
         // The walker and the hall's Ampharos step aside, the cast is placed,
         // and only then does the hall reveal: nothing pops in after it.
         expect(events.slice(0, 6)).toEqual([
-            'player false', 'keeper false', 'spawn Sentret', 'spawn Pikachu', 'spawn Eevee', 'staged',
+            'player false', 'clerk false', 'spawn Sentret', 'spawn Pikachu', 'spawn Eevee', 'staged',
         ]);
         expect(events[6]).toBe('say story.act1.guild.forms.1');
         // On the hall's floor, in painting px (= world px): posts sorted with the room, not 'air' over it.
@@ -222,7 +222,7 @@ describe('playGuildInduction in the hall (R84)', () => {
         // The badge is the last line, then the hall is the player's again.
         expect(events.slice(-6)).toEqual([
             'destroy', 'staged', `stand ${GUILD_INTERIOR_MARKS.hero.x},${GUILD_INTERIOR_MARKS.hero.y + 1} up`,
-            'player true', 'keeper true', 'restore',
+            'player true', 'clerk true', 'restore',
         ]);
         expect(events).toContain('say story.act1.guild.badge.1');
         expect(camera.zoom).toBe(3);
@@ -233,7 +233,7 @@ describe('playGuildInduction in the hall (R84)', () => {
         const { ctx, events, camera } = context({ failAt: 'story.act1.guild.master.3' });
         await expect(playGuildInduction(ctx)).rejects.toThrow('box gone');
         expect(events).not.toContain('say story.act1.guild.badge.1');
-        expect(events.slice(-5)).toEqual(['staged', `stand ${GUILD_INTERIOR_MARKS.hero.x},${GUILD_INTERIOR_MARKS.hero.y + 1} up`, 'player true', 'keeper true', 'restore']);
+        expect(events.slice(-5)).toEqual(['staged', `stand ${GUILD_INTERIOR_MARKS.hero.x},${GUILD_INTERIOR_MARKS.hero.y + 1} up`, 'player true', 'clerk true', 'restore']);
         expect(camera.useBounds).toBe(true);
     });
 });

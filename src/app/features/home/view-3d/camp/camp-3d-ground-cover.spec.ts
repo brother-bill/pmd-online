@@ -45,13 +45,13 @@ const APP_ROOT = ['.', 'apps/pmd-online']
 const PRESETS = ['software', 'low', 'medium', 'high', 'ultra'] as const satisfies readonly GraphicsPreset[];
 type Preset = (typeof PRESETS)[number];
 
-/** The Forest's ground cover per preset, measured on this spec's build (2026-11-24): plants per draw (low, tall), and per kind. */
+/** The Forest's ground cover per preset, measured on this spec's build (2026-11-24; re-measured 2026-12-13 after the 19×19 re-lay, #6142): plants per draw (low, tall), and per kind. */
 const FOREST: Readonly<Record<Preset, { readonly draws: readonly [number, number]; readonly kinds: Readonly<Record<GroundCoverKind, number>> }>> = {
     software: { draws: [0, 0], kinds: { clover: 0, litter: 0, fern: 0, speck: 0 } },
     low: { draws: [0, 0], kinds: { clover: 0, litter: 0, fern: 0, speck: 0 } },
-    medium: { draws: [6000, 1560], kinds: { clover: 3934, litter: 2066, fern: 1242, speck: 318 } },
-    high: { draws: [8500, 2210], kinds: { clover: 5509, litter: 2991, fern: 1746, speck: 464 } },
-    ultra: { draws: [10000, 2600], kinds: { clover: 6445, litter: 3555, fern: 2072, speck: 528 } },
+    medium: { draws: [6000, 1560], kinds: { clover: 3924, litter: 2076, fern: 1243, speck: 317 } },
+    high: { draws: [8500, 2210], kinds: { clover: 5489, litter: 3011, fern: 1751, speck: 459 } },
+    ultra: { draws: [10000, 2600], kinds: { clover: 6425, litter: 3575, fern: 2076, speck: 524 } },
 };
 
 /** A real camp: its heightmap, its map's ways off and Sudowoodo's stall, a new player's yard. */
@@ -353,7 +353,9 @@ const CAMP_LOOKS: Readonly<Record<Exclude<(typeof COVERED)[number], 'forest'>, {
     cavestop: { ultra: { draws: [7000, 1092], kinds: { clover: 7000, litter: 0, fern: 1092, speck: 0 } } },
     canyon: { ultra: { draws: [3200, 208], kinds: { clover: 0, litter: 3200, fern: 0, speck: 208 } } },
     // The pool's edge is a narrow band: its specks run out of tries at High, so Ultra draws High's.
-    spring: { ultra: { draws: [8500, 274], kinds: { clover: 8500, litter: 0, fern: 0, speck: 274 } } },
+    // 272, not 274, since the 17×17 re-lay (#6142): the band under the pool's wall is the yard's flat
+    // ground now and the arrival point moved, and the edge's specks land on other tries (each shifts it).
+    spring: { ultra: { draws: [8500, 272], kinds: { clover: 8500, litter: 0, fern: 0, speck: 272 } } },
     garden: { ultra: { draws: [10000, 1040], kinds: { clover: 10000, litter: 0, fern: 0, speck: 1040 } } },
 };
 

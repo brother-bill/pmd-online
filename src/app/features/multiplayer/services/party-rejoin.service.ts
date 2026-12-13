@@ -5,6 +5,7 @@ import type { PartyWhereabouts, RunStartPayload } from '../lib/protocol';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { MpEventLogService, type PartyLinkLost } from './mp-event-log.service';
 import { PartySessionService, RELAY_SOCKETS } from './party-session.service';
+import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { TurnCredentialsService } from './turn-credentials.service';
 import type { RememberedParty } from '../../../shared/lib/net/remembered-party';
@@ -81,6 +82,7 @@ export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offlin
 @Injectable({ providedIn: 'root' })
 export class PartyRejoinService {
     private readonly session = inject(PartySessionService);
+    private readonly consent = inject(OnlineConsentService);
     private readonly run = inject(DungeonRunService);
     private readonly document = inject(DOCUMENT);
     private readonly relaySockets = inject(RELAY_SOCKETS);
@@ -217,7 +219,7 @@ export class PartyRejoinService {
         this.attempted = true;
         const remembered = recallParty();
         if (!remembered) return;
-        this.openWindow(remembered);
+        this.openWindow(remembered, 'quiet');
     }
 
     /**
@@ -234,7 +236,7 @@ export class PartyRejoinService {
             this.abandonSupersededAttempt();
             return;
         }
-        this.openWindow(remembered);
+        this.openWindow(remembered, 'ask');
         // The first window's follow already heard "nowhere". This window can
         // still find the party underground, so the caller hears once more.
         if (this.followCallback && !this.following) {
@@ -366,20 +368,42 @@ export class PartyRejoinService {
         this.releaseRelayLockWhileHidden('link lost');
     }
 
-    /** Open ONE room for the remembered code and wait for somebody in it. */
-    private openWindow(remembered: RememberedParty): void {
+    /**
+     * Open ONE room for the remembered code and wait for somebody in it.
+     *
+     * The online-play gate (`OnlineConsentService`) comes first. The rejoin a
+     * reload starts by itself asks nothing (`quiet`): an account whose
+     * notice is not accepted (it changed since), or that is banned, is simply
+     * not rejoined, and the party dialog's Join asks. Try again is the
+     * player's own press, so it asks (`ask`).
+     */
+    private openWindow(remembered: RememberedParty, consent: 'ask' | 'quiet'): void {
         this._code.set(remembered.code);
         this._dismissed.set(false);
         this.setStatus('rejoining');
         this.eventLog.relaySockets(this.relaySockets);
         mplog('host', `rejoining party ${remembered.code}…`);
         const cycle = ++this.cycle;
-        void this.joinForWindow(remembered, cycle);
+        void this.joinForWindow(remembered, cycle, consent);
     }
 
-    private async joinForWindow(remembered: RememberedParty, cycle: number): Promise<void> {
+    private async joinForWindow(remembered: RememberedParty, cycle: number, consent: 'ask' | 'quiet'): Promise<void> {
         this._lostLink.set(false);
         this.opening.set(true);
+        if (!this.consent.allowedNow()) {
+            const allowed = consent === 'ask' ? await this.consent.gate() : await this.consent.allowedWithoutAsking();
+            if (cycle !== this.cycle) {
+                this.opening.set(false);
+                return;
+            }
+            if (!allowed) {
+                // The code is kept: the party dialog can still join it.
+                this.opening.set(false);
+                mplog('host', `rejoin skipped: online play not allowed for party ${remembered.code}`);
+                this.abandonSupersededAttempt();
+                return;
+            }
+        }
         const joined = await this.session.joinParty(remembered.code);
         this.opening.set(false);
         if (cycle !== this.cycle) return;

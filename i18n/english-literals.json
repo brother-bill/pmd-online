@@ -398,6 +398,10 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-stories/lib/validate-pack.ts": {
+            "count": 36,
+            "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
+        },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
             "count": 8,
             "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
@@ -635,8 +639,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 251,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's move names, which stay English (owner)"
+            "count": 347,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,

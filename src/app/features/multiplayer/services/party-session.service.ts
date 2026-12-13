@@ -21,6 +21,7 @@ import { TRADE_ACTIONS } from '../lib/trade-protocol';
 import type { TradeMessage } from '../lib/trade-protocol';
 import { connectTimeMs, joinFailureCategory } from '../lib/connection-diagnostics';
 import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
+import { ONLINE_PLAY_GATE } from '../../../core/services/online/online-play-gate';
 import { clockSettled } from './nostr-clock';
 import { parseAccessoryIds } from '../../../shared/config/accessories.config';
 import { DestroyRef, Injectable, InjectionToken, computed, effect, inject, isDevMode, signal, untracked, type Provider } from '@angular/core';
@@ -183,7 +184,7 @@ export type WorldSessionState =
     | { state: 'refused'; reason: WorldRefuseReason }
     | {
           state: 'lost';
-          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left'> | 'unavailable';
+          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left' | 'declined'> | 'unavailable';
       };
 
 /**
@@ -875,6 +876,8 @@ export class PartySessionService {
     private diagnosticRoomId: string | null = null;
     private readonly joinRoom = inject(JOIN_ROOM);
     private readonly relaySockets = inject(RELAY_SOCKETS);
+    /** May this player go online (a notice to acknowledge, a ban)? Open without the player-notices feature. */
+    private readonly onlineGate = inject(ONLINE_PLAY_GATE);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
     private readonly openWorldRoom = inject(WORLD_ROOM);
     /** The run: told when a party appears or empties, read for the dungeon we are away in. */
@@ -1492,6 +1495,12 @@ export class PartySessionService {
     }
 
     async joinParty(code: string, joinedBy: 'create' | 'join' = 'join', options: JoinPartyOptions = {}): Promise<boolean> {
+        // A notice the player has not acknowledged, or a ban: no room is
+        // opened, and the player is shown why (`ONLINE_PLAY_GATE`).
+        if (this.onlineGate.blocked()) {
+            this.onlineGate.explain();
+            return false;
+        }
         // Armed before anything awaits: a retry opened from it passes no
         // options, so it disarms itself, and so does any other join.
         this.joinRetry = options.retryOnce ? { code, joinedBy } : null;
@@ -2513,6 +2522,11 @@ export class PartySessionService {
      * rejoin that calls it before `joinParty` has the world first (§7a.6).
      */
     joinWorld(world = 'auto'): boolean {
+        // As `joinParty`: closed to a player with a notice to acknowledge or a ban.
+        if (this.onlineGate.blocked()) {
+            this.onlineGate.explain();
+            return false;
+        }
         this.closeWorld();
         this._worldRequested.set(world);
         // The attempts are this room's; the last close code is kept until a new one is heard.
@@ -2852,6 +2866,13 @@ export class PartySessionService {
             case 'closed': {
                 const reason = status.reason;
                 if (reason === 'left') return;
+                // The player declined the online-play notice: they chose to
+                // stay offline, so the world is left and forgotten, as Leave
+                // does, rather than shown as a failure.
+                if (reason === 'declined') {
+                    this.leaveWorld();
+                    return;
+                }
                 this.closeWorld();
                 this.setWorldState(
                     isRefusal(reason) ? { state: 'refused', reason } : { state: 'lost', reason },

@@ -13,11 +13,11 @@ describe('the TM tutor (tm-tutor.ts)', () => {
         const moves = tmMoves();
         const tms = Object.values(ITEM_REGISTRY).filter(item => item.category === 'tm' && !item.retired);
         expect(moves).toHaveLength(tms.length);
-        for (const asked of ['Return', 'Work Up', 'Rest', 'Rain Dance', 'Agility']) {
+        // Heat Wave's TM was retired and came back the same day as a Scarlet
+        // and Violet TM (owner, 2026-12-12), with Thunder Punch beside it.
+        for (const asked of ['Return', 'Work Up', 'Rest', 'Rain Dance', 'Agility', 'Heat Wave', 'Thunder Punch']) {
             expect(moves, asked).toContain(asked);
         }
-        // Heat Wave's TM was retired (owner, 2026-12-12): no Mystery Dungeon game has one.
-        expect(moves).not.toContain('Heat Wave');
         expect([...moves].sort((a, b) => a.localeCompare(b))).toEqual(moves);
     });
 
@@ -34,7 +34,8 @@ describe('the TM tutor (tm-tutor.ts)', () => {
         expect(tmTutorCost('Scald')).toEqual(BALANCE.tmSupply.tutorCost[2]);
         expect(tmTutorCost('Hyper Beam')).toEqual(BALANCE.tmSupply.tutorCost[3]);
         expect(tmTutorCost('Tackle')).toEqual([]);
-        expect(tmTutorCost('Heat Wave'), 'a retired TM teaches nothing here').toEqual([]);
+        expect(tmTutorCost('Heat Wave')).toEqual(BALANCE.tmSupply.tutorCost[2]);
+        expect(tmTutorCost('Close Combat')).toEqual(BALANCE.tmSupply.tutorCost[3]);
     });
 
     it('asks only for CRAFTED materials: each one a material some recipe makes', () => {

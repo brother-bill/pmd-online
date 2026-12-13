@@ -28,8 +28,11 @@ export interface GuildInductionContext {
     speciesName(species: string): string;
     say(lines: (string | StoryLine)[]): Promise<StoryTextResult>;
     setPlayerVisible(visible: boolean): void;
-    /** The hall's own Ampharos at the foot of the ladder: hidden while his entrance is staged there. */
-    setKeeperVisible(visible: boolean): void;
+    /**
+     * The hall's own Sentret, the clerk station on the induction's clerk
+     * mark: hidden while the scene stages its clerk there.
+     */
+    setClerkVisible(visible: boolean): void;
     /** Put the walker where the hero stood, facing the room, before the hall is the player's again. */
     standPlayer(at: StagePoint, facing: 'up'): void;
     playSfx(key: string): void;
@@ -133,12 +136,13 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
     const camera = scene.cameras.main;
 
     // ─── The room, set before the hall fades in ───
-    // The walker steps aside for the staged team, and Ampharos is not at his
-    // post yet: his entrance is the scene's. Nobody walks, so everyone is a
+    // The walker steps aside for the staged team, and the hall's own Sentret
+    // for the staged clerk on the same mark. Ampharos has no post in the
+    // hall: his entrance is the scene's. Nobody walks, so everyone is a
     // `post` on the hall's floor: set down on the mark (each one on the
     // floor's own pixels, by the spec) and sorted by feet with the room.
     ctx.setPlayerVisible(false);
-    ctx.setKeeperVisible(false);
+    ctx.setClerkVisible(false);
     const frame = frameGuildHall(camera);
     const heroSpot = stage.spotFor(GUILD_INTERIOR_MARKS.hero, 'post');
     try {
@@ -195,7 +199,7 @@ export async function playGuildInduction(ctx: GuildInductionContext): Promise<vo
         frame.release();
         ctx.standPlayer(heroSpot, 'up');
         ctx.setPlayerVisible(true);
-        ctx.setKeeperVisible(true);
+        ctx.setClerkVisible(true);
         ctx.restoreCamera();
     }
     camera.fadeIn(400, 0, 0, 0);

@@ -25,6 +25,14 @@ export interface StageSetCameraConfig {
     readonly startDistance: number;
     readonly minDistance: number;
     readonly maxDistance: number;
+    /**
+     * The farthest a view's fit (`fitTo`) may stand, past `maxDistance`: the
+     * camp's yard editor framing a 19×19 yard (#6142). While a fit stands
+     * past `maxDistance`, the player's zoom reaches out to it and no
+     * further. Absent, `maxDistance`. Never below it: the camera does not
+     * check (its chunk is budgeted), the camp's spec holds `CAMP_3D` to it.
+     */
+    readonly fitMaxDistance?: number;
     /** Fraction of the distance one wheel pixel moves the camera. */
     readonly zoomPerWheelPx: number;
     /** One zoom-button press (a key, a pad button), world units. */

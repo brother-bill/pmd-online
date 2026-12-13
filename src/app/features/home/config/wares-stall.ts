@@ -38,13 +38,18 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * `wares-stall-reach.spec.ts` holds every row to those rules.
  *
  * Clear of every yard a base can have on five camps: each tier's own and
- * every bought yard upgrade up to the 15×15 (`YARD_PLOTS`, #4606; the
- * largest any camp sells, `YARD_PLOT_LARGEST`, #6142). Two are
- * exceptions, both decided against the shipped maps on 2026-11-22:
+ * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
+ * limit, `campYardLimit`, #4606 and #6142: 19×19 on Forest, Snow, Cliff,
+ * Canyon and Cave Stop, 17×17 on the Spring, 15×15 on the Garden). Canyon's
+ * stall moved 16 px west for its 19×19, and Cave Stop's from the west wall
+ * to below the yard's south-east corner (2026-12-13); the Forest's already
+ * stood below its 19×19. Two are exceptions, both decided against the
+ * shipped maps on 2026-11-22:
  *
- * - **Spring**: its meadow IS its 13×13 and 15×15 yards (the pond's bank
- *   above, the trees either side, and the arrival strip above the meadow
- *   about 40 px deep and holding the road sign and the friend-plot signs).
+ * - **Spring**: its meadow IS its 13×13, 15×15 and 17×17 yards (the pool's
+ *   wall above, the trees either side; since the 17×17, 2026-12-13, only the
+ *   band under the wall, with the arrival point, the road home and the two
+ *   pickups, stays off the yard, and the road sign stands past the wall).
  *   Its stall stands in the meadow's north-west corner, clear of the default
  *   7×7, the 9×9 and the 13×9 strip, and the yard's cells under it are
  *   refused to the editor at the sizes that reach it
@@ -61,16 +66,18 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     forest: { x: 284, y: 404 },
     // On the grass below the cliff road, where it arrives, beside the way home.
     cliff: { x: 728, y: 240 },
-    // On the stone ring's west side, across the yard from the arrival: the
-    // east side, between the yard and the wall, is the road home's own
-    // ground, and its prompt would name the way out at the counter.
-    cavestop: { x: 76, y: 304 },
+    // On the stone ring below the yard's south-east corner, its box's top
+    // edge on the 19×19 yard's bottom edge (#6142): the east side, between
+    // the yard and the wall, is the road home's own ground, and its prompt
+    // would name the way out at the counter.
+    cavestop: { x: 344, y: 406 },
     // Under the ice spires north of the arrival.
     snow: { x: 424, y: 136 },
-    // On the grass above the sandy path west of the yard, facing it, by the river.
-    canyon: { x: 700, y: 196 },
+    // On the grass above the sandy path west of the yard, facing it, by the river:
+    // its box's east edge on the 19×19 yard's west edge (#6142).
+    canyon: { x: 684, y: 196 },
     // The meadow's north-west corner, under the arrival strip (see above:
-    // inside its 13×13 and 15×15 yards only).
+    // inside its 13×13, 15×15 and 17×17 yards only).
     spring: { x: 216, y: 360 },
     // On the path at the foot of the lawn, just below the yard (see above:
     // its top edge is in the 15×15 yard's last row only).

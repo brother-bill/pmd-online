@@ -916,6 +916,16 @@ export const BALANCE = {
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
+     * The online-play gate (`OnlineConsentService`): `GET /pmd/online/standing`
+     * and `POST /pmd/online/consent` each give up after
+     * `onlineStandingTimeoutMs`. A standing that allowed online play is
+     * trusted for `onlineStandingFreshMs` before the next online mode asks
+     * again; a ban or a missing consent is never kept, so it is read afresh
+     * every time.
+     */
+    onlineStandingTimeoutMs: 8_000,
+    onlineStandingFreshMs: 10 * 60_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -2018,6 +2028,20 @@ export const BALANCE = {
     },
 
     /**
+     * The device-local store of the player's own stories (doc 90 §6, §8),
+     * `pmd-player-stories`. Each pack is already held to
+     * `SCENE_PACK_LIMITS.packBytes` (256 KiB) by the contract; these bound
+     * the stores as a whole, checked inside the write's own transaction so
+     * two tabs cannot both squeeze under them.
+     */
+    playerStories: {
+        /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
+        packStoreBytes: 16 * 1024 * 1024,
+        /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
+        imageStoreBytes: 32 * 1024 * 1024,
+    },
+
+    /**
      * A screen notice (`ScreenNoticeService`, owner 2026-11-30: Auto's
      * step-down line sat under the chat). One at a time, placed clear of
      * everything that wears `data-screen-notice-avoid`.
@@ -2054,6 +2078,19 @@ export const BALANCE = {
          */
         hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },
         /** A heartbeat, an install or a count that has not answered by then has failed. */
+        requestTimeoutMs: 8_000,
+    },
+
+    /**
+     * The player's online standing (`PlayerNoticesService`): what admins told
+     * them, and whether a ban is in force. Read at every account session's
+     * start and then this often while the tab is visible; a hidden tab stops
+     * reading at once and reads again the moment it is shown. A notice is
+     * rare and never urgent to the second, so the poll is slow.
+     */
+    playerNotices: {
+        pollIntervalMs: 5 * 60_000,
+        /** A read or an acknowledgement that has not answered by then has failed. */
         requestTimeoutMs: 8_000,
     },
 
@@ -6282,7 +6319,12 @@ export const BALANCE = {
      *   would cut a route. Coarser than the specs' 2px flood, which only ever
      *   errs toward calling a gap closed (a skipped piece, never a sealed
      *   camp). Measured on Forest at 4 (2026-11-02): ~2ms for a twelve-piece
-     *   yard, ~22ms for 169 crates tried one at a time.
+     *   yard, ~22ms for 169 crates tried one at a time. Re-measured for the
+     *   19×19 yard (#6142, 2026-12-13, fleet box, a crate on every one of the
+     *   361 cells, so the pieces go one at a time): Canyon, the largest map
+     *   (1152×624), ~80ms; Snow ~74ms; Cliff ~47ms; Forest's 169 ~17ms on
+     *   the same box. Kept at 4: only a yard crated wall to wall pays it,
+     *   once each time the yard changes (`PlotScene.refreshPropColliders`).
      * - `houseFitScales`: the sizes a house's 3D model may stand at, largest
      *   first (`fitHouseModel`, owner 2026-11-21). The walker collides with
      *   the ground the model stands on, so on a camp where the full-size
@@ -6962,6 +7004,25 @@ export const BALANCE = {
         tokenTimeoutMs: 5_000,
         requestTimeoutMs: 6_000,
         cacheMs: 30_000,
+    },
+    /**
+     * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
+     * hall (`GuildRollService`, `/pmd/guilds/*`).
+     *
+     *  - `requestTimeoutMs`: every guild route, one hop, like `FRIENDS`; also
+     *    a guild's Report (`POST /pmd/players/report`, reason `guild`).
+     *  - `pageSize`: guilds a page of the roll shows. Under the contract's
+     *    `PAGE_LIMIT_MAX`, and short enough that a page fits the dialog
+     *    without a scroll on a 1080p view.
+     *  - `foundMinRankTier`: the team rank a player needs to found a guild
+     *    (Silver), beside the Charter (`square.charter`). The server's own
+     *    bar is the account's age (`GUILD_TIMERS.foundMinAccountAgeDays`);
+     *    this one is the game's, so the form is never offered before it.
+     */
+    guildRoll: {
+        requestTimeoutMs: 6_000,
+        pageSize: 8,
+        foundMinRankTier: 3,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the

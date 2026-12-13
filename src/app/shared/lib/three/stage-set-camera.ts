@@ -107,7 +107,7 @@ export class StageSetCamera {
         this.reducedMotion = options.reducedMotion;
         this.startStop = this.config.stops.indexOf(this.config.startAzimuth);
         this.playerStop = this.startStop;
-        this.startDistance = this.clampDistance(options.startDistance ?? this.config.startDistance);
+        this.startDistance = clamp(options.startDistance ?? this.config.startDistance, this.config.minDistance, this.config.maxDistance);
         this.playerDist = this.startDistance;
         this.aimedAzimuth = this.config.startAzimuth;
         this.pose = { az: this.config.startAzimuth, polar: this.config.pitch, dist: this.startDistance };
@@ -197,11 +197,12 @@ export class StageSetCamera {
 
     /**
      * The view framed the set at `dist`: go there, and make it where
-     * `recentre` comes back to. Within the clamps.
+     * `recentre` comes back to. Within `minDistance` and `fitMaxDistance`
+     * (`maxDistance` without one).
      */
     fitTo(dist: number): void {
         if (!Number.isFinite(dist)) return;
-        this.startDistance = this.clampDistance(dist);
+        this.startDistance = clamp(dist, this.config.minDistance, this.config.fitMaxDistance ?? this.config.maxDistance);
         this.playerDist = this.startDistance;
     }
 
@@ -341,8 +342,9 @@ export class StageSetCamera {
         return clamp(index, 0, this.config.stops.length - 1);
     }
 
+    /** The zoom's clamps: out to `maxDistance`, or to a fit that stands farther. */
     private clampDistance(dist: number): number {
-        return clamp(dist, this.config.minDistance, this.config.maxDistance);
+        return clamp(dist, this.config.minDistance, Math.max(this.config.maxDistance, this.startDistance));
     }
 }
 

@@ -37,11 +37,20 @@ export function tmTier(item: Pick<ItemDef, 'tmTier'>): TmTier {
     return item.tmTier ?? 1;
 }
 
+/**
+ * `allTms`' list, built once: the registry is fixed when its module loads,
+ * and past 1,020 rows V8 holds it as a dictionary, where each
+ * `Object.values` walk costs about ten times what it did (doc 06 section
+ * 3.11's discs took it to 1,115).
+ */
+let tmsSold: readonly ItemDef[] | undefined;
+
 /** Every TM still sold (none `retired`), sorted by id: the order a stall's shuffle starts from. */
 export function allTms(): ItemDef[] {
-    return Object.values(ITEM_REGISTRY)
+    tmsSold ??= Object.values(ITEM_REGISTRY)
         .filter(item => item.category === 'tm' && !item.retired)
         .sort((a, b) => a.id.localeCompare(b.id));
+    return [...tmsSold];
 }
 
 /** The discs a TM stall at `dungeonLevel` can stock, sorted by id. Empty above every tier's floor. */

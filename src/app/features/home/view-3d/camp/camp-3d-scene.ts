@@ -2010,11 +2010,12 @@ function castShadows(props: Camp3dProps): void {
 }
 
 /**
- * The flat yard square on the plot: the largest yard there can be round the
- * house's door (`campYardSquare`), else the yard the facts hold, else none.
+ * The flat yard square on the plot: the largest yard this camp can hold
+ * round the house's door (`campYardSquare`), else the yard the facts hold,
+ * else none.
  */
 function campYardSquareOf(facts: PlotFacts): Camp3dPlotRect | null {
-    if (facts.house) return campYardSquare(facts.house.door);
+    if (facts.house) return campYardSquare(facts.house.door, facts.terrainId);
     const { yard, yardOrigin } = facts;
     return yard ? { x: yardOrigin.x, y: yardOrigin.y, w: yard.w * CELL_PX, h: yard.h * CELL_PX } : null;
 }
