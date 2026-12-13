@@ -8,19 +8,25 @@ import { allTms, tmStallPool } from './shops/tm-stall.config';
  * A retired item (`ItemDef.retired`, owner 2026-12-12) is sold and found
  * nowhere, but its definition stays: a saved bag that holds one still loads,
  * the player can still use it, and a counter still buys it back. Heat Wave's
- * TM is the first (doc 06 section 3.10). Electivire's list is held in
+ * TM was the first (doc 06 section 3.10), and came back the same day as a
+ * Scarlet and Violet TM (section 3.11), so none is retired today. The
+ * sweeps below hold the next one. Electivire's list is held in
  * `tm-tutor.spec.ts` and the wiki's tables in `wiki.content.spec.ts`.
  */
 describe('retired items', () => {
     const retired = Object.values(ITEM_REGISTRY).filter(item => item.retired);
 
-    it('keeps Heat Wave\'s TM defined, usable and worth something to sell back', () => {
+    it('retires nothing today: Heat Wave\'s TM is back on sale under the id a saved bag holds', () => {
+        expect(retired.map(item => item.id)).toEqual([]);
         const disc = getItemDef('tm_heat_wave');
-        expect(disc?.retired).toBe(true);
+        expect(disc?.retired).toBeUndefined();
         expect(disc?.category).toBe('tm');
         expect(disc?.effect).toEqual({ kind: 'teach-move', move: 'Heat Wave' });
+        expect(disc?.shopWeight).toBe(1);
         expect(SHOP_PRICING['tm_heat_wave']?.sellPrice).toBe(650);
-        expect(retired.map(item => item.id)).toEqual(['tm_heat_wave']);
+        expect(dailyShopCandidates('tms').map(([id]) => id)).toContain('tm_heat_wave');
+        expect(allTms().map(item => item.id)).toContain('tm_heat_wave');
+        expect(tradeRuleFor('tm_heat_wave')?.vaultEligible).toBe(true);
     });
 
     it('rolls a retired item at no counter, stocks it on no stall and drops it on no floor', () => {

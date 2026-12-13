@@ -16506,6 +16506,7 @@
                 "reason": {
                     "chat": "Algo que dijo",
                     "cheating": "Trampas u objetos duplicados",
+                    "guild": "El nombre o el emblema de su gremio",
                     "harassment": "Me sigue o hace spam",
                     "name": "Su nombre",
                     "other": "Otra cosa"

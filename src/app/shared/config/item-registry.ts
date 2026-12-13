@@ -353,8 +353,9 @@ export interface ItemDef {
      */
     vaultEligible?: boolean;
     /**
-     * Retired (owner, 2026-12-12; Heat Wave's TM first): no longer sold or
-     * found anywhere. Its definition stays so a saved bag holding it still
+     * Retired (owner, 2026-12-12; Heat Wave's TM was the first, and was
+     * back on sale the same day, so none is today): no longer sold or found
+     * anywhere. Its definition stays so a saved bag holding it still
      * loads, the player can still use it, and a counter still buys it back at
      * `sellPrice`. A retired row carries `shopWeight: 0` and `stallWeight: 0`
      * (no counter roll, no dungeon stall) and never `floorLoot`; it is left
@@ -523,6 +524,164 @@ const TM_DISC_BY_TYPE: Partial<Record<TmType, string>> = {
     Fairy: 'TM_Disc_Fairy.None',
 };
 /**
+ * The Scarlet and Violet TMs (owner, 2026-12-12: rule A of doc 06 section
+ * 3.11), in `TM_LIST`'s shape and sold at the end of it. A move gets a disc
+ * here when Scarlet and Violet teach it by TM (a `9M` source in the dex), no
+ * Mystery Dungeon table in `TM_LIST` already decides it, the engine performs
+ * it (`isMoveImplemented`, nothing in `WITHHELD_MOVE_REASONS`) and its
+ * doc-83 check reads `same`. Each is 6,500, what Sky asks for every TM past
+ * TM50. Tier is 1 for a status move, 2 under 100 base power, 3 for 100 or
+ * more. Rows run by the generation that introduced the move, then tier,
+ * then how many species learn it. `scripts/tm-rule.spec.ts` derives the
+ * list from the dex and fails on a move the rule admits that has no row
+ * here, and on a row the rule does not admit.
+ */
+const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
+    // Generation 1.
+    ['Confuse Ray', 'stat', 'Ghost', 1, 6500],
+    ['Amnesia', 'stat', 'Psychic', 1, 6500],
+    ['Metronome', 'stat', 'Normal', 1, 6500],
+    ['Haze', 'stat', 'Ice', 1, 6500],
+    ['Take Down', 'phys', 'Normal', 2, 6500],
+    ['Body Slam', 'phys', 'Normal', 2, 6500],
+    ['Swift', 'spec', 'Normal', 2, 6500],
+    ['Low Kick', 'phys', 'Fighting', 2, 6500],
+    ['Mega Punch', 'phys', 'Normal', 2, 6500],
+    ['Thunder Punch', 'phys', 'Electric', 2, 6500],
+    ['Ice Punch', 'phys', 'Ice', 2, 6500],
+    ['Fire Punch', 'phys', 'Fire', 2, 6500],
+    ['Fire Spin', 'spec', 'Fire', 2, 6500],
+    ['Psybeam', 'spec', 'Psychic', 2, 6500],
+    ['Night Shade', 'spec', 'Ghost', 2, 6500],
+    ['Super Fang', 'phys', 'Normal', 2, 6500],
+    ['Double-Edge', 'phys', 'Normal', 3, 6500],
+    ['Hydro Pump', 'spec', 'Water', 3, 6500],
+    // Generation 2.
+    ['Scary Face', 'stat', 'Normal', 1, 6500],
+    ['Curse', 'stat', 'Ghost', 1, 6500],
+    ['Charm', 'stat', 'Fairy', 1, 6500],
+    ['Encore', 'stat', 'Normal', 1, 6500],
+    ['Spite', 'stat', 'Ghost', 1, 6500],
+    ['Pain Split', 'stat', 'Normal', 1, 6500],
+    ['Mud-Slap', 'spec', 'Ground', 2, 6500],
+    ['Icy Wind', 'spec', 'Ice', 2, 6500],
+    ['Crunch', 'phys', 'Dark', 2, 6500],
+    ['Reversal', 'phys', 'Fighting', 2, 6500],
+    ['Whirlpool', 'spec', 'Water', 2, 6500],
+    ['Metal Claw', 'phys', 'Steel', 2, 6500],
+    ['Outrage', 'phys', 'Dragon', 3, 6500],
+    ['Future Sight', 'spec', 'Psychic', 3, 6500],
+    // Generation 3.
+    ['Helping Hand', 'stat', 'Normal', 1, 6500],
+    ['Iron Defense', 'stat', 'Steel', 1, 6500],
+    ['Imprison', 'stat', 'Psychic', 1, 6500],
+    ['Fake Tears', 'stat', 'Dark', 1, 6500],
+    ['Dragon Dance', 'stat', 'Dragon', 1, 6500],
+    ['Charge', 'stat', 'Electric', 1, 6500],
+    ['Metal Sound', 'stat', 'Steel', 1, 6500],
+    ['Feather Dance', 'stat', 'Flying', 1, 6500],
+    ['Uproar', 'spec', 'Normal', 2, 6500],
+    ['Endeavor', 'phys', 'Normal', 2, 6500],
+    ['Knock Off', 'phys', 'Dark', 2, 6500],
+    ['Mud Shot', 'spec', 'Ground', 2, 6500],
+    ['Hyper Voice', 'spec', 'Normal', 2, 6500],
+    ['Weather Ball', 'spec', 'Normal', 2, 6500],
+    ['Magical Leaf', 'spec', 'Grass', 2, 6500],
+    ['Rock Blast', 'phys', 'Rock', 2, 6500],
+    ['Air Cutter', 'spec', 'Flying', 2, 6500],
+    // Heat Wave's disc, retired on 2026-12-12 and back since (owner,
+    // 2026-12-12): Scarlet and Violet sell it. Same id, so a saved bag's
+    // disc is the same item.
+    ['Heat Wave', 'spec', 'Fire', 2, 6500],
+    ['Muddy Water', 'spec', 'Water', 2, 6500],
+    ['Sand Tomb', 'phys', 'Ground', 2, 6500],
+    ['Icicle Spear', 'phys', 'Ice', 2, 6500],
+    ['Poison Tail', 'phys', 'Poison', 2, 6500],
+    ['Frenzy Plant', 'spec', 'Grass', 3, 6500],
+    ['Blast Burn', 'spec', 'Fire', 3, 6500],
+    ['Hydro Cannon', 'spec', 'Water', 3, 6500],
+    // Generation 4.
+    ['Nasty Plot', 'stat', 'Dark', 1, 6500],
+    ['Tailwind', 'stat', 'Flying', 1, 6500],
+    ['Gravity', 'stat', 'Psychic', 1, 6500],
+    ['Zen Headbutt', 'phys', 'Psychic', 2, 6500],
+    ['Iron Head', 'phys', 'Steel', 2, 6500],
+    ['Earth Power', 'spec', 'Ground', 2, 6500],
+    ['Seed Bomb', 'phys', 'Grass', 2, 6500],
+    ['Fire Fang', 'phys', 'Fire', 2, 6500],
+    ['Bug Bite', 'phys', 'Bug', 2, 6500],
+    ['Ice Fang', 'phys', 'Ice', 2, 6500],
+    ['Thunder Fang', 'phys', 'Electric', 2, 6500],
+    ['Power Gem', 'spec', 'Rock', 2, 6500],
+    ['Vacuum Wave', 'spec', 'Fighting', 2, 6500],
+    ['Aura Sphere', 'spec', 'Fighting', 2, 6500],
+    ['Close Combat', 'phys', 'Fighting', 3, 6500],
+    ['Gunk Shot', 'phys', 'Poison', 3, 6500],
+    ['Leaf Storm', 'spec', 'Grass', 3, 6500],
+    ['Flare Blitz', 'phys', 'Fire', 3, 6500],
+    ['Draco Meteor', 'spec', 'Dragon', 3, 6500],
+    ['Brave Bird', 'phys', 'Flying', 3, 6500],
+    // Generation 5.
+    ['Foul Play', 'phys', 'Dark', 2, 6500],
+    ['Heavy Slam', 'phys', 'Steel', 2, 6500],
+    ['Hex', 'spec', 'Ghost', 2, 6500],
+    ['Electroweb', 'spec', 'Electric', 2, 6500],
+    ['Electro Ball', 'spec', 'Electric', 2, 6500],
+    ['Acid Spray', 'spec', 'Poison', 2, 6500],
+    ['Drill Run', 'phys', 'Ground', 2, 6500],
+    ['Heat Crash', 'phys', 'Fire', 2, 6500],
+    // The three Pledges, Flip Turn, Temper Flare and Tera Blast passed
+    // their doc-83 checks on 2026-12-13 (doc 06 section 3.11, build item 2).
+    ['Grass Pledge', 'spec', 'Grass', 2, 6500],
+    ['Fire Pledge', 'spec', 'Fire', 2, 6500],
+    ['Water Pledge', 'spec', 'Water', 2, 6500],
+    ['Hurricane', 'spec', 'Flying', 3, 6500],
+    // Generation 6.
+    ['Grassy Terrain', 'stat', 'Grass', 1, 6500],
+    ['Electric Terrain', 'stat', 'Electric', 1, 6500],
+    ['Eerie Impulse', 'stat', 'Electric', 1, 6500],
+    ['Misty Terrain', 'stat', 'Fairy', 1, 6500],
+    ['Play Rough', 'phys', 'Fairy', 2, 6500],
+    ['Draining Kiss', 'spec', 'Fairy', 2, 6500],
+    ['Disarming Voice', 'spec', 'Fairy', 2, 6500],
+    ['Phantom Force', 'phys', 'Ghost', 2, 6500],
+    ['Petal Blizzard', 'phys', 'Grass', 2, 6500],
+    // Generation 7.
+    ['Psychic Terrain', 'stat', 'Psychic', 1, 6500],
+    ['Stomping Tantrum', 'phys', 'Ground', 2, 6500],
+    ['Liquidation', 'phys', 'Water', 2, 6500],
+    ['High Horsepower', 'phys', 'Ground', 2, 6500],
+    ['Lunge', 'phys', 'Bug', 2, 6500],
+    ['Pollen Puff', 'spec', 'Bug', 2, 6500],
+    ['Solar Blade', 'phys', 'Grass', 3, 6500],
+    // Generation 8.
+    ['Coaching', 'stat', 'Fighting', 1, 6500],
+    ['Body Press', 'phys', 'Fighting', 2, 6500],
+    ['Lash Out', 'phys', 'Dark', 2, 6500],
+    ['Skitter Smack', 'phys', 'Bug', 2, 6500],
+    ['Dual Wingbeat', 'phys', 'Flying', 2, 6500],
+    ['Scale Shot', 'phys', 'Dragon', 2, 6500],
+    ['Scorching Sands', 'spec', 'Ground', 2, 6500],
+    ['Breaking Swipe', 'phys', 'Dragon', 2, 6500],
+    ['Flip Turn', 'phys', 'Water', 2, 6500],
+    ['Triple Axel', 'phys', 'Ice', 2, 6500],
+    ['Meteor Beam', 'spec', 'Rock', 3, 6500],
+    ['Steel Beam', 'spec', 'Steel', 3, 6500],
+    ['Misty Explosion', 'spec', 'Fairy', 3, 6500],
+    // Generation 9.
+    ['Snowscape', 'stat', 'Ice', 1, 6500],
+    ['Tera Blast', 'spec', 'Normal', 2, 6500],
+    ['Trailblaze', 'phys', 'Grass', 2, 6500],
+    ['Chilling Water', 'spec', 'Water', 2, 6500],
+    ['Pounce', 'phys', 'Bug', 2, 6500],
+    ['Temper Flare', 'phys', 'Fire', 2, 6500],
+    ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
+    ['Upper Hand', 'phys', 'Fighting', 2, 6500],
+    ['Hard Press', 'phys', 'Steel', 2, 6500],
+];
+/** The Scarlet and Violet rows' moves, which `scripts/tm-rule.spec.ts` holds to the rule. */
+export const SCARLET_VIOLET_TM_MOVES: readonly string[] = SCARLET_VIOLET_TM_LIST.map(([move]) => move);
+/**
  * `[move, damage class, type, tier, buy]`. Ids are `tm_` + the slugged move
  * name.
  *
@@ -567,6 +726,9 @@ const TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
     ['Dark Pulse', 'spec', 'Dark', 2, 6500],
     ['Dazzling Gleam', 'spec', 'Fairy', 2, 6500],
     ['Flash Cannon', 'spec', 'Steel', 2, 6500],
+    // Air Slash, Bug Buzz and Agility (below) are in no Mystery Dungeon
+    // table. They are Scarlet and Violet TMs, so that list's rule keeps
+    // them on sale (#6499, owner 2026-12-12).
     ['Air Slash', 'spec', 'Flying', 2, 6500],
     ['Bug Buzz', 'spec', 'Bug', 2, 6500],
     ['Blizzard', 'spec', 'Ice', 3, 9000],
@@ -649,8 +811,8 @@ const TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
     ['Waterfall', 'phys', 'Water', 2, 7500],
     ['Rock Climb', 'phys', 'Normal', 2, 7500],
     // Asked for by name in the same thread. Work Up is a Rescue Team DX TM;
-    // Heat Wave, the other, is in no Mystery Dungeon table and is retired
-    // (`RETIRED_TM_LIST` below).
+    // Heat Wave, the other, is in no Mystery Dungeon table and is sold as a
+    // Scarlet and Violet TM (below).
     ['Work Up', 'stat', 'Normal', 1, 6500],
     // The later games (owner, 2026-12-12, doc 06 section 3.10): Sky's Dive,
     // missed by the pass above, and every TM Super Mystery Dungeon or Rescue
@@ -689,15 +851,16 @@ const TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
     ['Brutal Swing', 'phys', 'Dark', 2, 6500],
     ['Leech Life', 'phys', 'Bug', 2, 6500],
     ['Smart Strike', 'phys', 'Steel', 2, 6500],
+    // Scarlet and Violet: `SCARLET_VIOLET_TM_LIST` above.
+    ...SCARLET_VIOLET_TM_LIST,
 ];
 /**
  * TMs no longer sold or found (`ItemDef.retired`), in `TM_LIST`'s shape.
- * Heat Wave (owner, 2026-12-12): asked for by name and sold from 2026-12-10,
- * but no Mystery Dungeon game has a Heat Wave TM (doc 06 section 3.10).
+ * None today. Heat Wave's was the first (owner, 2026-12-12: no Mystery
+ * Dungeon game has a Heat Wave TM), and came back the same day as a
+ * Scarlet and Violet TM (doc 06 sections 3.10 and 3.11).
  */
-const RETIRED_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
-    ['Heat Wave', 'spec', 'Fire', 2, 6500],
-];
+const RETIRED_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
     return `tm_${move.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
