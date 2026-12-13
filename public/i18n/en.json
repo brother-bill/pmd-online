@@ -17441,6 +17441,7 @@
                     "name": "Their name",
                     "harassment": "Following me or spamming",
                     "cheating": "Cheating or duped items",
+                    "guild": "Their guild's name or emblem",
                     "other": "Something else"
                 },
                 "send": "Send report",

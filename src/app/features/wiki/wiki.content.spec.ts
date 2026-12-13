@@ -451,7 +451,8 @@ describe('player wiki derived tables', () => {
         expect(listed).toHaveLength(
             Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && !i.retired).length,
         );
-        expect(listed, 'a retired item is listed nowhere').not.toContain('TM Heat Wave');
+        // Heat Wave's disc was the first retired item, and is sold again.
+        expect(listed).toContain('TM Heat Wave');
         for (const table of catalogue) for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
         expect(KEY_BOX_TABLE.rows.map(row => row[0])).toContain('Link Box');
         expect(TOOL_TABLE.rows.map(row => row[0])).toContain('Watering Can');

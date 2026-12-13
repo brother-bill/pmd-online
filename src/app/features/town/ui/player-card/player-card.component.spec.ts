@@ -902,7 +902,7 @@ describe('PlayerCardComponent', () => {
             // Add friend steps aside while the picker is up.
             expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
             expect(panel.querySelector('legend')!.textContent!.trim()).toBe('story.player-card.report.title Brave Charizard #4821');
-            expect(h.reasons().map(input => input.value)).toEqual(['chat', 'name', 'harassment', 'cheating', 'other']);
+            expect(h.reasons().map(input => input.value)).toEqual(['chat', 'name', 'harassment', 'cheating', 'guild', 'other']);
             expect(new Set(h.reasons().map(input => input.name)).size).toBe(1);
             expect(document.activeElement).toBe(h.reasons()[0]);
 
