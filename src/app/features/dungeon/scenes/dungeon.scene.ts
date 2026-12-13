@@ -411,6 +411,7 @@ import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
+import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
 import {
@@ -3514,6 +3515,10 @@ export class DungeonScene extends BaseScene {
                 await this.carryBagIn();
             }
             this.fillRestedBelly = !resume && (restedBonus > 0 || (meal?.bellyBonus ?? 0) > 0);
+            // The team's move rank points (doc 87 §5), read once a run and
+            // before the first body is built: every roster Pokémon fights
+            // at the team's rank from its first floor.
+            await DungeonScene.loadMoveRanks(this);
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
@@ -3638,6 +3643,8 @@ export class DungeonScene extends BaseScene {
         // The skills switched off at the team desk (owner 2026-12-10) are
         // read from the roster on every floor, so the entry is the one word.
         setIqSkillsOff(adapter.stats, this.leaderEntry?.iqSkillsOff);
+        // The team's move ranks (doc 87 §4), before the engine sizes its PP
+        adapter.moveRanks = DungeonScene.teamMoveRanks(this);
         adapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
@@ -3711,6 +3718,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonState,
         );
         if (continuesFloor) this.turnEngine.continueFloor();
+        // Move ranks (doc 87 §3.4): the run's ledger earns on this engine,
+        // and a floor the party just walked onto earns its per-floor share
+        // afresh (a leader switch is the same floor, so it does not).
+        const moveRanks = DungeonScene.moveRankLedger(this);
+        if (moveRanks && !continuesFloor) moveRanks.startFloor();
+        this.turnEngine.setMoveRankLedger(moveRanks);
 
         // Floor-carried PP into the fresh engine's tracker (run() applies
         // these over its full-PP init — the same hook resumes use)
@@ -9600,6 +9613,8 @@ export class DungeonScene extends BaseScene {
         ally.nickname = entry.nickname;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
+        // A roster Pokémon fights with, and earns, the team's move ranks (doc 87 §4)
+        ally.moveRanks = DungeonScene.teamMoveRanks(this);
         // A carry's stats are the live ones, which already hold the held
         // item's bonus: adding it again stacked a band's +10 on every floor
         // and every leader switch. Only a fresh body gets it here, which is
@@ -11952,6 +11967,9 @@ export class DungeonScene extends BaseScene {
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
+            // Rank points earned since the last bank (doc 87 §5), so a reload
+            // loses none. An SOS freeze carries none: the run's end banked them.
+            ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -13806,8 +13824,12 @@ export class DungeonScene extends BaseScene {
      */
     private async persistLeader(owned?: () => boolean): Promise<void> {
         if (owned && !owned()) return;
+        // Move rank points bank wherever experience does, the Pit's too
+        // (doc 87 §4, §5). Taken before the first await, so the quicksave
+        // that follows a Rest or a floor advance never carries them again.
+        const rankBank = DungeonScene.bankMoveRanks(this);
         // Pit runs never write progression back (level-5 copies, pit-config)
-        if (this.run.isPit()) return;
+        if (this.run.isPit()) return rankBank ?? undefined;
         // Dojo bouts never write progression back either (dojo-config), and
         // for a stronger reason: the entrant IS a discarded copy, so a write
         // here would push a level-capped stat block over the real member.
@@ -13849,6 +13871,54 @@ export class DungeonScene extends BaseScene {
                 ? this.saveService.updateRosterEntry(id, patch, owned)
                 : this.saveService.updateRosterEntry(id, patch));
         }
+        if (rankBank) await rankBank;
+    }
+
+    // Move ranks (doc 87 §4, §5). Static, as `teamItemHolders` is, so the
+    // scene doubles the specs drive `persistLeader` and the ally spawn with
+    // need none of it: a double with no run holds no ledger.
+
+    /** The run's move rank ledger, or null (no run, a dojo bout, a spar). */
+    private static moveRankLedger(scene: DungeonScene): MoveRankLedger | null {
+        return scene.run?.moveRankLedger?.() ?? null;
+    }
+
+    /**
+     * Read the team's banked move rank points into the run's ledger, once a
+     * run. A read that fails is reported, and the run goes on at rank 1
+     * rather than not at all.
+     */
+    private static async loadMoveRanks(scene: DungeonScene): Promise<void> {
+        const ledger = DungeonScene.moveRankLedger(scene);
+        if (!ledger || ledger.loaded) return;
+        try {
+            ledger.loadBanked(await scene.saveService.moveRankPoints());
+        } catch (error) {
+            scene.crashReports.reportRejection('dungeon/load-move-ranks')(error);
+        }
+    }
+
+    /** The team's move ranks for a roster body; undefined in a dojo bout or a spar. */
+    private static teamMoveRanks(scene: DungeonScene): Readonly<Record<string, number>> | undefined {
+        return DungeonScene.moveRankLedger(scene)?.ranks();
+    }
+
+    /**
+     * Fold the run's unbanked move rank points into the profile. The points
+     * leave the ledger at once (`takeUnbanked`); a write that fails puts
+     * them back, unbanked, so the next bank or quicksave carries them, and
+     * is reported. Never rejects. Null, and no promise at all, when there
+     * is nothing to bank, so a run that earned nothing saves on the same
+     * beats as before.
+     */
+    private static bankMoveRanks(scene: DungeonScene): Promise<void> | null {
+        const ledger = DungeonScene.moveRankLedger(scene);
+        const taken = ledger?.takeUnbanked();
+        if (!ledger || !taken) return null;
+        return scene.saveService.bankMoveRankPoints(taken).catch((error: unknown) => {
+            ledger.returnUnbanked(taken);
+            scene.crashReports.reportRejection('dungeon/bank-move-ranks')(error);
+        });
     }
 
     /**

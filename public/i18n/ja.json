@@ -18447,7 +18447,8 @@
                 "disabled": "{{name}}の {{move}}は ふうじられている！",
                 "heal-blocked": "{{name}}は かいふくふうじを うけている！ {{move}}が つかえない！",
                 "tormented": "{{name}}は いちゃもんを つけられている！ {{move}}を 2かい つづけて つかえない！",
-                "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。"
+                "link-moved": "{{second}}は {{first}}の した、{{slot}}ばんめに うごいて れんけつした。",
+                "rank-up": "{{move}}が ランク{{rank}}に なった！"
             },
             "bag": {
                 "full-stepped-over": "バッグが いっぱいだ！ ({{used}}/{{max}}) {{item}}の うえを とおりすぎた。",

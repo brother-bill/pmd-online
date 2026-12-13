@@ -162,6 +162,14 @@ Multitalent's +5, and the two stack.
   farm a rank.
 - **Points stop at 250**, rank 5's threshold, so the stored number stays
   small.
+- **What counts as a use** (**Behavior (decided)** by MR-4): a cast
+  whose strike took HP off a body of the other side, credited once per use
+  at the strike that first did. A weather double strike (Chlorophyll,
+  Swift Swim) repeats the same use and earns nothing more; each move of a
+  linked chain is its own use. Only a body carrying the team's ranks earns:
+  the leader and the player's own roster partners (`earnsMoveRank` in
+  `turn-engine.ts`). The per-floor count starts over on each floor walked
+  onto, not on a leader switch, which rebuilds the same floor.
 - **Pace:** a team's main attack used about four times a floor reaches
   rank 3 in about one 12-floor run and rank 5 in five or six such runs. A
   move used
@@ -255,6 +263,14 @@ with itself.
   experience (floor advance, run end). A failed run keeps the points it
   earned, as DX does. A suspended run's unbanked points ride its quicksave
   (`pmdRunState`, one optional number record), so a reload loses nothing.
+  **Behavior (decided)** by MR-4: the run's points live in a
+  `MoveRankLedger` on `DungeonRunService` (a fresh one each run start, none
+  in a dojo bout or a spar). The bank is `persistLeader`, which a floor
+  advance, a Rest, the run's end and the tutorial's return already call,
+  and it hands the points over before its first await, so the quicksave
+  written after it never carries them twice. An SOS freeze carries none:
+  the run's end banked them first. The Pit banks too, though it writes no
+  roster progress.
 
 ## 6. Multiplayer
 

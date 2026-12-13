@@ -3,6 +3,7 @@ import { getPMDMove } from './pmd-move-adapter';
 import { getMoveMechanics } from './pmd-move-mechanics';
 import { moveDamageRule, type MoveDamageRule } from './pmd-move-power';
 import { pmdGenerations } from './pmd-generations';
+import { isRecord } from '../util/is-record';
 
 /**
  * Move ranks (doc 87 §3): the pure rules. A move's rank follows from the
@@ -10,8 +11,10 @@ import { pmdGenerations } from './pmd-generations';
  * move's power, accuracy and max PP. Every number is `BALANCE.moveRanks`.
  *
  * Combat reads them (MR-3: `pmd-damage.ts` for power, turn-system's
- * `body-move-ranks.ts` for accuracy and max PP). The save (MR-4), the
- * party sheet (MR-5) and the move lists (MR-6) read them next.
+ * `body-move-ranks.ts` for accuracy and max PP). The save holds points
+ * (MR-4: the profile's `moveRanks`, read with `moveRankPointsOf` and added
+ * to with `addMoveRankPoints`); the party sheet (MR-5) and the move lists
+ * (MR-6) read them next.
  */
 
 /** A move's rank, 1 (today's move, unchanged) to 5. */
@@ -53,6 +56,56 @@ export function clampMoveRank(rank: number | undefined): MoveRank {
  */
 export function moveRankKey(moveIdOrName: string): string {
     return toMoveId(moveIdOrName);
+}
+
+/** Rank points by move dex id (`moveRankKey`), as the profile and a run's quicksave hold them. */
+export type MoveRankPoints = Readonly<Record<string, number>>;
+
+/**
+ * Any stored value as rank points (doc 87 §5): a plain object's entries
+ * keyed by `moveRankKey`, each a whole number held to 1..`MOVE_RANK_POINTS_CAP`.
+ * Anything else (absent, an array, a non-number, 0 or less) holds no
+ * points, so a damaged record reads as fewer points, never as a throw. Two
+ * keys that name one move (an id and its display name) add up, still capped.
+ */
+export function moveRankPointsOf(value: unknown): Record<string, number> {
+    const points: Record<string, number> = {};
+    if (!isRecord(value)) return points;
+    for (const [key, raw] of Object.entries(value)) {
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) continue;
+        const whole = Math.floor(raw);
+        if (whole <= 0) continue;
+        const id = moveRankKey(key);
+        if (!id) continue;
+        points[id] = Math.min((points[id] ?? 0) + whole, MOVE_RANK_POINTS_CAP);
+    }
+    return points;
+}
+
+/**
+ * `banked` plus `earned`, move by move, each held to `MOVE_RANK_POINTS_CAP`
+ * (points stop at rank 5's threshold, doc 87 §3.4). Both are read through
+ * `moveRankPointsOf`, and neither is changed.
+ */
+export function addMoveRankPoints(banked: unknown, earned: unknown): Record<string, number> {
+    const sum = moveRankPointsOf(banked);
+    for (const [id, points] of Object.entries(moveRankPointsOf(earned))) {
+        sum[id] = Math.min((sum[id] ?? 0) + points, MOVE_RANK_POINTS_CAP);
+    }
+    return sum;
+}
+
+/**
+ * The rank each move stands at with `points`, for a body's `moveRanks`:
+ * only the moves at rank 2 or above, since an absent move is rank 1.
+ */
+export function moveRanksFromPoints(points: MoveRankPoints): Record<string, number> {
+    const ranks: Record<string, number> = {};
+    for (const [id, count] of Object.entries(points)) {
+        const rank = moveRankOf(count);
+        if (rank > 1) ranks[id] = rank;
+    }
+    return ranks;
 }
 
 /** What one rank does to one move. Rank 1 is always all zeros (a scale of 1). */
