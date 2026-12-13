@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { Subject, concat, defer, map, of } from 'rxjs';
 import { DatabaseService } from '../database/database.service';
-import type { RunStateCleared } from '../database/run-state-cleared';
 import type { PmdProgress } from '../database/database.service';
 
 /**
@@ -84,14 +83,6 @@ export class FakeDatabaseService {
     readonly replaceSave = DatabaseService.prototype.replaceSave;
     readonly saveSettled = DatabaseService.prototype.saveSettled;
     readonly clearRunState = DatabaseService.prototype.clearRunState;
-    /** A server's suspended run put back (#6247), under the real save barrier. */
-    readonly restoreParkedRun = DatabaseService.prototype.restoreParkedRun;
-    /**
-     * Who hears a run cleared by its activity (`clearRunState(id)`). Unset,
-     * nobody does; a spec that wants `SyncService` to hear it sets one and
-     * provides the same instance.
-     */
-    runStateCleared: RunStateCleared | undefined;
     /** The expedition board's read, and the sync prompt's (its parked runs). */
     readonly listRunStates = DatabaseService.prototype.listRunStates;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;

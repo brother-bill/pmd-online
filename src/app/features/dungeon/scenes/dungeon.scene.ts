@@ -478,13 +478,8 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
 import { askRunGrant } from '../lib/run-grant-retry';
-<<<<<<< HEAD
-import { runLoadout } from '../../../shared/lib/registry/run-loadout';
-import type { SuspendedRunUpload } from '../../../core/services/sync/suspended-run-upload';
-=======
 import { runGrantAsk } from '../lib/run-grant-entry';
 import { runItemRows } from '../../../shared/lib/items/run-item-rows';
->>>>>>> origin/main
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -1103,8 +1098,6 @@ export class DungeonScene extends BaseScene {
         runId: string;
         grant: AcquisitionRunGrant | null;
         missed?: AcquisitionAnswer<AcquisitionRunGrant>;
-        /** The bag this entry carried in, as its run grant reported it (#6247); a Rest's loot is what it holds beyond. */
-        loadout?: RunLoadout;
     } | null = null;
     /** Refusal lines already put in this run's log, so a cap says so once. */
     private acquisitionRefusalsSaid = new Set<string>();
@@ -6128,13 +6121,6 @@ export class DungeonScene extends BaseScene {
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             // The one full save upload a Rest adds, and it is this exit's
-<<<<<<< HEAD
-            // push, not a second one: it carries the parked run (floor,
-            // belly, loot, bag, #6247) beside the save, and is retried when
-            // it does not land, while the parked run stays on this device
-            // whatever the cloud does (`SyncService.pushSuspendedRun`).
-            void this.syncService.pushSuspendedRun(parked ? this.suspendedRunUpload() : undefined);
-=======
             // push, not a second one: retried when it does not land, while
             // the parked run stays on this device whatever the cloud does
             // (`SyncService.pushSuspendedRun`, owner 2026-12-09). The parked
@@ -6148,7 +6134,6 @@ export class DungeonScene extends BaseScene {
                     carriedIn: this.carriedInLoadout,
                 }
                 : undefined);
->>>>>>> origin/main
             this.run.endRun();
             // A Rest on a boss arena fades out from the arena, never its
             // tile map: shutdown retires the painting (see `returnToHub`).
@@ -9484,14 +9469,6 @@ export class DungeonScene extends BaseScene {
     private openAcquisitionRun(): void {
         this.acquisitionRefusalsSaid.clear();
         this.acquisitionRun = null;
-<<<<<<< HEAD
-        const dungeonId = this.run.dungeon()?.id;
-        if (!dungeonId || !this.mayAskAcquisition()) return;
-        // The bag this entry carries in (#6247), read after `carryBagIn`: a
-        // resume's is the parked bag plus what it carried on top. It rides
-        // the one request an entry makes, never a request of its own.
-        const loadout = runLoadout(this.dungeonTurnStore.inventory());
-=======
         const bag = this.dungeonTurnStore.inventory();
         this.carriedInLoadout = runItemRows(bag);
         const planned = runGrantAsk({
@@ -9507,24 +9484,11 @@ export class DungeonScene extends BaseScene {
         // (`askRunGrant`): a run that got no answer asks again while it
         // lasts, its loadout with it.
         const ask = planned.ask;
->>>>>>> origin/main
         const open: NonNullable<DungeonScene['acquisitionRun']> = {
             runId: this.run.runInstanceId(),
             grant: null,
-            loadout,
         };
         this.acquisitionRun = open;
-<<<<<<< HEAD
-        const partyRunId =
-            !this.mayFieldLocalAllies() && PARTY_RUN_ID.test(open.runId)
-                ? { partyRunId: open.runId }
-                : {};
-        // One key for the run, and the same request on every retry
-        // (`askRunGrant`): a run that got no answer asks again while it
-        // lasts, with the same loadout.
-        const ask = { dungeonId, ...partyRunId, requestKey: newIdempotencyKey(), loadout };
-=======
->>>>>>> origin/main
         void askRunGrant(() => this.guildRegistry.requestRunGrant(ask), {
             waits: BALANCE.acquisitionRunRetryMs,
             alive: () => this.acquisitionRun === open && this.run.runInstanceId() === open.runId,
@@ -9538,24 +9502,6 @@ export class DungeonScene extends BaseScene {
                 else open.missed = answer;
             })
             .catch(this.crashReports.reportRejection('dungeon/acquisition-run'));
-    }
-
-    /**
-     * What Rest and leave's upload says about the run it parks
-     * (`SuspendedRunUpload`): the row it parked under, the bag this entry
-     * carried in (its loot is what the parked bag holds beyond it) and the
-     * run grant's key, when the run has one. Undefined with no dungeon.
-     */
-    private suspendedRunUpload(): SuspendedRunUpload | undefined {
-        const def = this.run.dungeon();
-        if (!def) return undefined;
-        const open = this.acquisitionRun;
-        const current = open && open.runId === this.run.runInstanceId() ? open : null;
-        return {
-            runId: savedRunIdFor(this.run, def),
-            ...(current?.loadout ? { entry: current.loadout } : {}),
-            ...(current?.grant ? { runKey: current.grant.runKey } : {}),
-        };
     }
 
     /**

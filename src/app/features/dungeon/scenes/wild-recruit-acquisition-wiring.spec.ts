@@ -345,16 +345,10 @@ function scene(
         account?: number;
         /** A party run: this client is one member, the floor host or not. */
         party?: { hosting?: boolean; runId?: string };
-<<<<<<< HEAD
-        /** The run bag after the entry carried the home bag in (#6247). */
-        bag?: { itemKey: string; count: number; sticky?: boolean }[];
-=======
         /** The run bag once the home bag is carried in: what the entry's grant carries (#6247). */
         bag?: { itemKey: string; count: number }[];
->>>>>>> origin/main
     } = {},
 ) {
-    let bag = opts.bag ?? [];
     let cookie: () => number | null = () => null;
     /** Runs `work` in this account's browser, so its requests carry its session. */
     const inBrowser = <T>(work: () => T): T => cookieJar.run(() => cookie(), work);
@@ -376,11 +370,7 @@ function scene(
         dungeonTurnStore: {
             addMessage: (key: string) => log.push(key),
             floorNumber: () => opts.floor ?? 1,
-<<<<<<< HEAD
-            inventory: () => bag,
-=======
             inventory: () => opts.bag ?? [],
->>>>>>> origin/main
         },
         dialogService: {
             confirm: async (data: ConfirmData) => {
@@ -446,10 +436,6 @@ function scene(
             })),
         nextRun: () => {
             runId = 'run-2';
-        },
-        /** The run bag the next entry carries in. */
-        setBag: (next: { itemKey: string; count: number }[]) => {
-            bag = next;
         },
         /** The roster bar the hero: what the run recruited. */
         roster: () => inBrowser(async () => (await save.getRoster()).filter(entry => entry.id !== HERO)),
@@ -802,77 +788,6 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
     });
 });
 
-describe('the run loadout rides the run grant (#6247)', () => {
-    const BAG = [
-        { itemKey: 'oran-berry', count: 99 },
-        { itemKey: 'oran-berry', count: 3 },
-        { itemKey: 'reviver-seed', count: 1, sticky: true },
-    ];
-    const LOADOUT = [
-        { itemId: 'oran-berry', qty: 99 },
-        { itemId: 'oran-berry', qty: 3 },
-        { itemId: 'reviver-seed', qty: 1 },
-    ];
-
-    it('a fresh entry sends the bag it carried in and its save slot, on the one request it already makes', async () => {
-        const server = fakeServer();
-        const s = scene({ bag: BAG });
-        await s.enter();
-
-        expect(server.calls, 'no request of its own').toHaveLength(1);
-        expect(server.runCalls()[0].body).toMatchObject({ dungeonId: DUNGEON, loadout: LOADOUT, saveSlot: 1 });
-        expect(s.runGrant()).not.toBeNull();
-    });
-
-    it('an empty bag is sent as an empty loadout', async () => {
-        const server = fakeServer();
-        await scene({ bag: [] }).enter();
-        expect(server.runCalls()[0].body['loadout']).toEqual([]);
-    });
-
-    it('a resume, a reload mid-run or a rejoin is a new run instance, and sends the bag it holds then', async () => {
-        const server = fakeServer();
-        const s = scene({ bag: BAG });
-        await s.enter();
-        // Rest and leave, then Resume: the parked bag plus what was carried on top.
-        s.nextRun();
-        s.setBag([...BAG, { itemKey: 'apple', count: 2 }]);
-        await s.enter();
-
-        expect(server.runCalls().map(call => call.body['loadout'])).toEqual([
-            LOADOUT,
-            [...LOADOUT, { itemId: 'apple', qty: 2 }],
-        ]);
-    });
-
-    it('an entry asked again after no answer sends the same loadout, and never holds the floor up', async () => {
-        vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-        try {
-            const server = fakeServer();
-            server.state.online = false;
-            const s = scene({ bag: BAG });
-            await s.enter();
-            expect(s.runGrant(), 'the floor builds with no grant').toBeNull();
-
-            server.state.online = true;
-            await vi.advanceTimersByTimeAsync(5_000);
-            await vi.waitFor(() => expect(s.runGrant()).not.toBeNull());
-            expect(server.runCalls().map(call => call.body['loadout'])).toEqual([LOADOUT]);
-        } finally {
-            vi.useRealTimers();
-        }
-    });
-
-    it.each<CapRunKind>(['story', 'tutorial', 'pit', 'raid', 'dojo'])(
-        'a %s run asks for no run grant, so carries no loadout (its id is outside the catalog, or it takes no bag)',
-        async kind => {
-            const server = fakeServer();
-            await scene({ kind, bag: BAG }).enter();
-            expect(server.calls).toEqual([]);
-        },
-    );
-});
-
 describe('wild recruit — party runs, per account under the shared seed (doc 28 §3.1.10)', () => {
     const HOST = 42;
     const MEMBER = 77;
@@ -905,13 +820,7 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: DUNGEON,
                     partyRunId: PARTY_RUN,
-<<<<<<< HEAD
-                    // Each member's own bag (#6247), empty here, and its save slot.
                     loadout: [],
-                    saveSlot: 1,
-=======
-                    loadout: [],
->>>>>>> origin/main
                 },
             ]),
         );

@@ -15,11 +15,7 @@ import {
     saveBlobHash,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
-<<<<<<< HEAD
-import type { PmdSaveBlob, SuspendedRunRecord, SuspendedRunState, WorldTicketRequest } from '@singularity/pmd-contracts';
-=======
 import type { PmdSaveBlob, RunLoadout, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
->>>>>>> origin/main
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
@@ -66,21 +62,6 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { RUN_IN_PLAY } from './run-in-play';
-<<<<<<< HEAD
-import { RunStateCleared } from '../database/run-state-cleared';
-import {
-    heldStateOf,
-    planServerSuspendedRun,
-    readSuspendedRunAnswer,
-    readSuspendedRunLedger,
-    sameSuspendedState,
-    suspendedRunState,
-    writeSuspendedRunLedger,
-    type SuspendedRunLedger,
-    type SuspendedRunUpload,
-} from './suspended-run-upload';
-import { suspendedRunNote, suspendedRunsToKeep, type SuspendedRunNote } from '../save/suspended-runs';
-=======
 import {
     parkedRunOf,
     suspendedRecordKey,
@@ -98,7 +79,6 @@ import {
     writeSuspendedRunLedger,
     type SuspendedRunLedger,
 } from './suspended-run-ledger';
->>>>>>> origin/main
 import {
     adoptedRevisionKey,
     isSuperseded,
@@ -415,20 +395,8 @@ export class SyncService {
     private readonly scenes = inject(SceneService);
     /** Is a dungeon run being played? The background checkpoint waits for its end (`RUN_IN_PLAY`). */
     private readonly runInPlay = inject(RUN_IN_PLAY);
-<<<<<<< HEAD
-    /** A parked run ended or was abandoned here: api-time's copy of it is forgotten (`suspendedRunCleared`). */
-    private readonly runStateCleared = inject(RunStateCleared);
-    /**
-     * What this session's last GET said about the slot's suspended run
-     * (#6247, `SaveResponse.suspendedRun`), for the account it asked as:
-     * applied before any cloud-sync prompt (`resolveAgainst`) and after a
-     * restore (`restoreFromServer`). Undefined record: the answer did not say.
-     */
-    private serverSuspendedRun: { readonly userId: number; readonly record: SuspendedRunRecord | null } | null = null;
-=======
     /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
     private readonly runStateEvents = inject(RunStateEvents);
->>>>>>> origin/main
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
@@ -611,7 +579,6 @@ export class SyncService {
         // shared cookies' session is the same: announced before this page
         // knows whose they are now, which is the point.
         const sessions = this.auth.sessionStarted$.subscribe(() => this.sessionChanged());
-        const clearedRuns = this.runStateCleared.cleared$.subscribe(dungeonId => this.suspendedRunCleared(dungeonId));
         const elsewhere = this.auth.sessionChangedElsewhere$.subscribe(() => this.sessionChanged());
         // Another tab of this device resetting this slot (`resetSlot` there,
         // or its adopting a reset from the server): the save this page plays
@@ -625,7 +592,6 @@ export class SyncService {
         const runStates = this.runStateEvents.listen(dungeonId => this.runStateTouched(dungeonId));
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
-            clearedRuns.unsubscribe();
             elsewhere.unsubscribe();
             runStates();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
@@ -651,7 +617,6 @@ export class SyncService {
      */
     private sessionChanged(): void {
         this.session++;
-        this.serverSuspendedRun = null;
         // What this page agreed with the server on was the last session's.
         this.syncedProgress = null;
         this.serverRun = null;
@@ -1009,20 +974,7 @@ export class SyncService {
      * included. `carriedIn` is the loadout the run's entry sent with its run
      * grant, from which the loot is counted; `runKey` that grant's key.
      */
-<<<<<<< HEAD
-    pushSuspendedRun(upload?: SuspendedRunUpload): Promise<boolean> {
-        // The run itself rides every PUT from here until one lands
-        // (`owedSuspendedRun`, #6247): these retries, a later checkpoint, the
-        // next boot's reconcile. Recorded for the account playing now; a
-        // guest's Rest has nobody to upload for.
-        const userId = this.userId();
-        if (upload && userId !== null) {
-            const ledger = readSuspendedRunLedger(userId, this.slot);
-            writeSuspendedRunLedger(userId, this.slot, { ...ledger, owed: upload });
-        }
-=======
     async pushSuspendedRun(rested?: RestedRun): Promise<boolean> {
->>>>>>> origin/main
         if (this.restRetry) {
             clearTimeout(this.restRetry);
             this.restRetry = null;
@@ -1062,125 +1014,6 @@ export class SyncService {
         return false;
     }
 
-<<<<<<< HEAD
-    // ─── Rest and leave's run, kept by api-time (#6247, `suspended-run-upload.ts`) ───
-
-    /**
-     * The run a Rest still owes api-time, built from its parked row as it is
-     * now, or null: none owed, or the row is gone (resumed and ended, or
-     * abandoned), which settles the debt. A row resumed and parked again by
-     * a floor quicksave since is still this run, and goes as it is now.
-     */
-    private async owedSuspendedRun(userId: number): Promise<{ upload: SuspendedRunUpload; state: SuspendedRunState } | null> {
-        const owed = readSuspendedRunLedger(userId, this.slot).owed;
-        if (!owed) return null;
-        let row;
-        try {
-            row = (await this.db.listRunStates()).find(state => state.dungeonId === owed.runId);
-        } catch {
-            return null;
-        }
-        const state = row ? suspendedRunState(row, owed) : null;
-        if (!state) {
-            this.settleOwedSuspendedRun(userId, owed);
-            return null;
-        }
-        return { upload: owed, state };
-    }
-
-    /** The owed upload `owed` is no longer owed: forgotten unless a newer Rest replaced it meanwhile. */
-    private settleOwedSuspendedRun(userId: number, owed: SuspendedRunUpload, held?: SuspendedRunLedger['held']): void {
-        const ledger = readSuspendedRunLedger(userId, this.slot);
-        writeSuspendedRunLedger(userId, this.slot, {
-            ...ledger,
-            ...(ledger.owed === owed || ledger.owed?.runId === owed.runId ? { owed: undefined } : {}),
-            ...(held ? { held, ...(ledger.clearing === held.dungeonId ? { clearing: undefined } : {}) } : {}),
-        });
-    }
-
-    /**
-     * A PUT that carried the run landed. api-time answers the record it
-     * stored, which is the state it now holds (`held`); one from before the
-     * field answers nothing about it, and the save landing is all there is
-     * to wait for either way.
-     */
-    private suspendedRunStored(
-        userId: number,
-        sent: { upload: SuspendedRunUpload; state: SuspendedRunState },
-        body: unknown,
-    ): void {
-        const answer = readSuspendedRunAnswer(body);
-        const held = answer && sameSuspendedState(answer, sent.state)
-            ? { dungeonId: answer.dungeonId, suspendedAt: answer.suspendedAt }
-            : undefined;
-        this.settleOwedSuspendedRun(userId, sent.upload, held);
-    }
-
-    /**
-     * A Rest's upload is still owed after a reconcile or a restore that
-     * pushed nothing: send it now, through Rest and leave's own retries.
-     * Never during floor play: that run's exit push carries it.
-     */
-    private uploadOwedSuspendedRun(): void {
-        const userId = this.userId();
-        if (userId === null || this.runInPlay.inPlay() || this.offerOpen()) return;
-        if (!readSuspendedRunLedger(userId, this.slot).owed || this.restRetry) return;
-        void this.pushSuspendedRun().catch(this.crashReports.reportRejection('sync/suspended-run-upload'));
-    }
-
-    /**
-     * Apply what this session's last GET said about the slot's suspended run
-     * (`planServerSuspendedRun`) to this device's parked runs: put it back
-     * where there is none, take a newer one over the copy it replaced, drop
-     * a copy of a run that ended on another device, or forget on the server a
-     * run that ended here. Never throws: a failure leaves the device's runs
-     * as they were, and is reported.
-     */
-    private async applyServerSuspendedRun(userId: number): Promise<void> {
-        const said = this.serverSuspendedRun;
-        if (!said || said.userId !== userId) return;
-        try {
-            let ledger = readSuspendedRunLedger(userId, this.slot);
-            // A run that ended here whose server copy is still being forgotten.
-            if (ledger.clearing !== undefined && (await this.clearServerSuspendedRun(userId, ledger.clearing))) {
-                const cleared = ledger.clearing;
-                ledger = readSuspendedRunLedger(userId, this.slot);
-                if (said.record?.dungeonId === cleared) return;
-            }
-            const plan = planServerSuspendedRun(said.record, await this.db.listRunStates(), ledger);
-            const server = said.record ? { dungeonId: said.record.dungeonId, suspendedAt: said.record.suspendedAt } : undefined;
-            const remember = (held: SuspendedRunLedger['held']) =>
-                writeSuspendedRunLedger(userId, this.slot, { ...readSuspendedRunLedger(userId, this.slot), held });
-            switch (plan.kind) {
-                case 'restore':
-                    if (await this.db.restoreParkedRun(plan.row, current => current === null)) remember(server);
-                    return;
-                case 'replace':
-                    if (await this.db.restoreParkedRun(plan.row, current => current !== null && sameSuspendedState(plan.over, heldStateOf(current)))) {
-                        remember(server);
-                    }
-                    return;
-                case 'drop':
-                    // Forgotten first, so the clear below is not read as a run
-                    // ending here that api-time must be told about.
-                    remember(undefined);
-                    await this.db.clearRunState(plan.state.dungeonId);
-                    return;
-                case 'forget':
-                    writeSuspendedRunLedger(userId, this.slot, { ...ledger, held: undefined, clearing: plan.dungeonId });
-                    await this.clearServerSuspendedRun(userId, plan.dungeonId);
-                    return;
-                case 'keep': {
-                    // The server's state is the copy here: remember it; none
-                    // on the server: nothing is held there.
-                    const here = server && (await this.db.listRunStates()).some(row => sameSuspendedState(server, heldStateOf(row)));
-                    if (!server || here) remember(server);
-                    return;
-                }
-            }
-        } catch (error) {
-            this.crashReports.reportRejection('sync/apply-suspended-run')(error);
-=======
     // ─── Rest and leave's server copy (#6247) ───
 
     /**
@@ -1201,32 +1034,10 @@ export class SyncService {
             writeSuspendedRunLedger({ ...ledger, owed: { state, rowKey: suspendedRunKey(row) } }, this.slot);
         } catch (error) {
             this.crashReports.reportRejection('sync/suspended-run-state')(error);
->>>>>>> origin/main
         }
     }
 
     /**
-<<<<<<< HEAD
-     * A parked run was cleared by its activity here (`RunStateCleared`): it
-     * ended or was abandoned. A Rest still owed for it is owed no more, and a
-     * copy api-time holds is forgotten there, so no other device offers it.
-     * At most one DELETE for each run api-time was known to hold.
-     */
-    private suspendedRunCleared(dungeonId: string): void {
-        const userId = this.userId();
-        if (userId === null) return;
-        const ledger = readSuspendedRunLedger(userId, this.slot);
-        const owedHere = ledger.owed?.runId === dungeonId;
-        const heldHere = ledger.held?.dungeonId === dungeonId;
-        if (!owedHere && !heldHere) return;
-        writeSuspendedRunLedger(userId, this.slot, {
-            ...ledger,
-            ...(owedHere ? { owed: undefined } : {}),
-            ...(heldHere ? { held: undefined, clearing: dungeonId } : {}),
-        });
-        if (heldHere) {
-            void this.clearServerSuspendedRun(userId, dungeonId).catch(this.crashReports.reportRejection('sync/clear-suspended-run'));
-=======
      * The state a PUT for `userId` carries, while one is owed and still
      * describes the row on this device. Once that row was rewritten or
      * removed (resumed, ended, returned) it describes nothing, and is dropped
@@ -1353,30 +1164,10 @@ export class SyncService {
             writeSuspendedRunLedger({ ...readSuspendedRunLedger(userId, this.slot), held: mark }, this.slot);
         } catch (error) {
             this.crashReports.reportRejection('sync/adopt-suspended-run')(error);
->>>>>>> origin/main
         }
     }
 
     /**
-<<<<<<< HEAD
-     * `DELETE /pmd/save/suspended-run` for this slot. True once api-time
-     * answered (cleared or not): the `clearing` mark is then taken down. A
-     * request with no answer leaves it, and the next reconcile asks again
-     * before it would put the run back (`applyServerSuspendedRun`).
-     */
-    private async clearServerSuspendedRun(userId: number, dungeonId: string): Promise<boolean> {
-        if (!this.auth.isSignedIn() || this.userId() !== userId) return false;
-        const slot = this.slot === DEFAULT_SAVE_SLOT ? undefined : (String(this.slot) as '1' | '2');
-        const res = await pmdRoute(
-            pmdSave.pmdClearSuspendedRun,
-            { query: { slot } },
-            { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
-        );
-        if (!res.ok) return false;
-        const ledger = readSuspendedRunLedger(userId, this.slot);
-        if (ledger.clearing === dungeonId) writeSuspendedRunLedger(userId, this.slot, { ...ledger, clearing: undefined });
-        return true;
-=======
      * `DELETE /pmd/save/suspended-run` for a run this device ended, while the
      * server may still hold it. Not while a state is owed: the PUT carrying
      * it replaces the server's run anyway, and a DELETE racing that PUT could
@@ -1409,7 +1200,6 @@ export class SyncService {
             }
         })();
         return this.forgettingRun;
->>>>>>> origin/main
     }
 
     /**
@@ -1543,22 +1333,6 @@ export class SyncService {
             // it pushes for.
             const account = this.userId();
             if (account === null) return 'failed';
-<<<<<<< HEAD
-            const base = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0, expectedAccountId: account };
-            // A Rest whose upload has not landed rides this PUT (#6247), and
-            // never costs the save its place: one that would not fit with it
-            // goes without, and the run stays owed.
-            let suspended = await this.owedSuspendedRun(account);
-            let payload: typeof base & { suspendedRun?: SuspendedRunState } = suspended
-                ? { ...base, suspendedRun: suspended.state }
-                : base;
-            let bytes = serializedSaveBytes(payload);
-            if (suspended && bytes > SAVE_LIMITS.maxBodyBytes) {
-                suspended = null;
-                payload = base;
-                bytes = serializedSaveBytes(payload);
-            }
-=======
             // Rest and leave's run state, until a PUT carrying it lands (#6247).
             const owed = await this.owedSuspendedRun(account);
             const payload = {
@@ -1568,7 +1342,6 @@ export class SyncService {
                 ...(owed ? { suspendedRun: owed.state } : {}),
             };
             const bytes = serializedSaveBytes(payload);
->>>>>>> origin/main
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
@@ -1623,7 +1396,6 @@ export class SyncService {
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
                 this.noteSlotEcho(body);
-                if (suspended) this.suspendedRunStored(account, suspended, body);
                 // Pokémon the server left out of what it stored, because
                 // brobot or Minecraft holds them now (brobot migration plan
                 // §4). Dropped BEFORE the stamp, and the stamp describes the
@@ -1986,12 +1758,6 @@ export class SyncService {
                 return null;
             }
             this.noteSlotEcho(body);
-            // The run Rest and leave left on the server (#6247), kept for the
-            // reconcile to apply before it raises any prompt.
-            const suspendedRun = readSuspendedRunAnswer(body);
-            if (askedAs !== null && suspendedRun !== undefined) {
-                this.serverSuspendedRun = { userId: askedAs, record: suspendedRun };
-            }
             // An api-time that does not keep slots answered with slot 1's
             // save, which is not this slot's: as good as unreachable, so this
             // slot neither restores it nor (`put`) pushes over it.
@@ -2428,9 +2194,6 @@ export class SyncService {
                 // the answer decides whose it is, and a reload before then
                 // must ask again rather than find it already claimed.
                 if (!this.offerOpen()) this.claimOwnership();
-                // A Rest whose upload never landed, and a reconcile that had
-                // nothing to push: it goes now (#6247).
-                this.uploadOwedSuspendedRun();
             }
             this.lastOutcome = outcome;
             this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
@@ -2510,18 +2273,6 @@ export class SyncService {
                 if (session !== this.session) return null;
             }
         }
-<<<<<<< HEAD
-        // The run Rest and leave left on the server, put back on a device
-        // that has none, BEFORE any prompt below can be raised (#6247): the
-        // prompt then names it as kept, and the expedition board offers to
-        // rejoin it. Only into this account's own save; a fresh install or a
-        // guest's save gets it after the restore that makes it this
-        // account's (`restoreFromServer`).
-        if (userId !== null && this.keepsLocalOnRestore(userId)) {
-            await this.applyServerSuspendedRun(userId);
-            if (session !== this.session) return null;
-        }
-=======
         // A run this account suspended where this device holds none (#6247):
         // rebuilt BEFORE anything below can raise the prompt, so the prompt
         // names it and either answer keeps it, and the expedition board
@@ -2529,7 +2280,6 @@ export class SyncService {
         // of the account's save brings it in after (`restoreFromServer`).
         await this.adoptServerRun(userId);
         if (session !== this.session) return null;
->>>>>>> origin/main
         const stamp = this.acceptedStamp();
 
         // Replaced behind this device's back (an admin restore, a fix, a
@@ -2884,9 +2634,6 @@ export class SyncService {
             // Cleared only after the import lands: a push racing in between
             // would be pushing a half-replaced save.
             this._conflict.set(null);
-            // The restore kept this device's parked runs; one whose Rest
-            // never uploaded goes up now (#6247).
-            this.uploadOwedSuspendedRun();
         } finally {
             // Answered — another tab may now reconcile against the save this
             // one just accepted.
@@ -2998,9 +2745,6 @@ export class SyncService {
             keepSuspendedRuns: sameAccount,
         });
         if (userId !== null) writeSaveOwner(userId);
-        // The run Rest and leave left beside this save on the server
-        // (#6247): the save is this account's now, so it can come back.
-        if (userId !== null) await this.applyServerSuspendedRun(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
         // rather than the blob as it arrived: `importBlob` normalises a few
         // fields on the way in (a missing `heldItem` becomes null, `progress`

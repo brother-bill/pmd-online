@@ -790,13 +790,6 @@ export class RegistryService {
      * retry through a dropped response returns the run the server already
      * opened instead of opening a second one.
      *
-<<<<<<< HEAD
-     * `loadout` is the bag the run carried in (`runLoadout`, #6247), sent
-     * with the save slot this page plays: the server stores both with the
-     * run, so a bag lost with its run can be read back. Neither is in the
-     * request's idempotency hash, and neither can refuse the grant. A retry
-     * sends the same `ask`, so the same loadout.
-=======
      * `loadout` is the bag the run carried in (#6247, `runItemRows`): it
      * rides this request, the one a dungeon entry already makes, so a bag in
      * no uploaded save once the run starts is on the server all the same.
@@ -805,14 +798,12 @@ export class RegistryService {
      * checks the loadout after the grant is written, and reports a mismatch
      * only. Neither is in the request's idempotency hash, so a retry is the
      * same entry whatever it carries.
->>>>>>> origin/main
      */
     async requestRunGrant(ask: {
         dungeonId: string;
         partyRunId?: string;
         loadout?: RunLoadout;
         requestKey: string;
-        loadout?: RunLoadout;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         // The catalog is the server's too: a dungeon outside it is refused
         // there, so asking would spend a request on a known answer.
@@ -835,11 +826,7 @@ export class RegistryService {
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: ask.dungeonId,
                     ...partyRunId,
-<<<<<<< HEAD
-                    ...(ask.loadout ? { loadout: ask.loadout, saveSlot: activeSaveSlot() } : {}),
-=======
                     ...carried,
->>>>>>> origin/main
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },
