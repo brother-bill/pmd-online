@@ -80,6 +80,24 @@ export function depositBoxPrizesFor(boxId: string): string[] {
 }
 
 /**
+ * Each box's pool, built once per registry. The registry is fixed when its
+ * module loads, and past 1,020 rows (doc 06 section 3.11's TMs took it to
+ * 1,115) V8 keeps it as a dictionary, where every `Object.values` walk costs
+ * about ten times what it did, so a pool is not rebuilt on every open.
+ * Keyed on the registry object rather than held in one module-wide slot,
+ * so a spec's stand-in registry gets pools of its own.
+ */
+const PRIZE_CACHE = new WeakMap<object, Map<string, readonly string[]>>();
+
+function cachedPrizes(boxId: string): readonly string[] {
+    let pools = PRIZE_CACHE.get(ITEM_REGISTRY);
+    if (!pools) PRIZE_CACHE.set(ITEM_REGISTRY, (pools = new Map()));
+    let prizes = pools.get(boxId);
+    if (!prizes) pools.set(boxId, (prizes = Object.freeze(depositBoxPrizesFor(boxId))));
+    return prizes;
+}
+
+/**
  * Open a box: which item comes out, drawn uniformly from that box's own
  * pool (`depositBoxPrizesFor`).
  *
@@ -94,7 +112,7 @@ export function depositBoxPrizesFor(boxId: string): string[] {
  */
 export function openDepositBox(itemId: string, roll: number): string | null {
     if (!depositBox(itemId)) return null;
-    const prizes = depositBoxPrizesFor(itemId);
+    const prizes = cachedPrizes(itemId);
     if (prizes.length === 0) return null;
     // A non-finite roll opens the first prize rather than indexing with NaN
     // and minting `undefined` into somebody's bag. `Math.random()` cannot

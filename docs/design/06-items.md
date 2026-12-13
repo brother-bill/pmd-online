@@ -843,7 +843,12 @@ Open item below.
    pmd-shared's 2026-01-04 golden re-recorded unchanged, since no draw that
    day lands on a disc. Doc 83 now lists 756 moves (738 before), each new
    disc's move reached by `TM`. `i18n/english-literals.json` counts the new
-   move names as known English.
+   move names as known English. The rows took `ITEM_REGISTRY` and
+   `SHOP_PRICING` from 989 keys to 1,115, past the 1,020 at which V8 stops
+   keeping an object's properties fast, so each `Object.values` walk of
+   either costs about ten times what it did (still well under a
+   millisecond). The three derivations a draw repeats (a deposit box's
+   pool, `allTms` and `dailyShopCandidates`) are built once now.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
