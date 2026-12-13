@@ -122,12 +122,22 @@ describe('CAMP_BIOMES', () => {
     });
 });
 
+/**
+ * Camps whose bank inside the painting holds no scattered rock with the
+ * largest yard they sell laid out (the checks below lay out that square), and
+ * why. The scatter is one seeded draw stream over the whole wood
+ * (`CampFoliage`), so a bigger yard's dirt moves every rock after it.
+ */
+const BARE_BANK_AT_LARGEST_YARD: Partial<Record<(typeof CAMP_3D_TERRAINS)[number], string>> = {
+    cliff: 'the 19×19 yard (#6142) reaches the north bank\'s middle, and the scatter leaves 1 to 3 rocks on the rest at 15×15 and 17×17, none at 19×19',
+};
+
 describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
     const biome = campBiome(terrain);
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${terrain}.png`)));
     const map = readDistrictMap(terrainMapJson(terrain));
     const door = map.anchors.get('house')!;
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, terrain);
     const tiles = yardSquare.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
@@ -220,8 +230,10 @@ describe.each(CAMP_3D_TERRAINS)('the %s biome on its real ground', terrain => {
                 }
             }
         }
-        // Every pilot camp has rocks on its bank; a bush or a shrub there is the biome's choice.
-        if (kind === 'rock') expect(inside).toBeGreaterThan(0);
+        // Every pilot camp has rocks on its bank, save one named in `BARE_BANK_AT_LARGEST_YARD`;
+        // a bush or a shrub there is the biome's choice.
+        if (kind === 'rock' && !BARE_BANK_AT_LARGEST_YARD[terrain]) expect(inside).toBeGreaterThan(0);
+        if (kind === 'rock') expect(footprints('rock').length).toBeGreaterThan(0);
         expect([...new Set(bad)]).toEqual([]);
     });
 });
@@ -230,7 +242,7 @@ describe('the Snow\'s own world (doc 67 §14.5)', () => {
     const biome = campBiome('snow');
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/snow.png')));
     const door = readDistrictMap(terrainMapJson('snow')).anchors.get('house')!;
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, 'snow');
     const tiles = yardSquare.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
@@ -284,7 +296,7 @@ describe('the Garden\'s own world (doc 67 §14.6)', () => {
     const biome = campBiome('garden');
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/garden.png')));
     const door = readDistrictMap(terrainMapJson('garden')).anchors.get('house')!;
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, 'garden');
     const tiles = yardSquare.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },
@@ -396,7 +408,7 @@ describe('the Cliff\'s own world (doc 67 §14.7)', () => {
     const biome = campBiome('cliff');
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, 'public/maps/heightmaps/cliff.png')));
     const door = readDistrictMap(terrainMapJson('cliff')).anchors.get('house')!;
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, 'cliff');
     const tiles = yardSquare.w / CELL_PX;
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: tiles, h: tiles, placed: [] },

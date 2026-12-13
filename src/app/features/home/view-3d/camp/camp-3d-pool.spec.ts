@@ -43,7 +43,7 @@ describe.each(WITH_POOLS)('the %s camp\'s pools', terrain => {
     const field = decodeCampHeightfield(readGrayPng(join(APP_ROOT, `public/maps/heightmaps/${terrain}.png`)));
     const map = readDistrictMap(terrainMapJson(terrain));
     const door = map.anchors.get('house')!;
-    const yardSquare = campYardSquare(door);
+    const yardSquare = campYardSquare(door, terrain);
     const world = campWorld(field, {
         yard: { id: EXTERIOR_ID, w: yardSquare.w / 16, h: yardSquare.h / 16, placed: [] },
         yardOrigin: { x: yardSquare.x, y: yardSquare.y },
