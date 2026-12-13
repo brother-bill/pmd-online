@@ -17806,6 +17806,31 @@
                 "below": "The fewest is {{min}}. Set to {{value}}.",
                 "above": "There are only {{max}}. Set to {{value}}."
             }
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "Its footprint is at the gate.",
+                "type_one": "It is a {{type}} type.",
+                "type_two": "It is a {{type}} and {{type2}} type.",
+                "weight": {
+                    "tiny": "It is tiny: you could lift it with one hand.",
+                    "light": "It is light.",
+                    "medium": "It is about as heavy as a person.",
+                    "heavy": "It is heavy.",
+                    "huge": "It is enormous: the gate creaks."
+                },
+                "area": "It lives in {{area}}.",
+                "family_prevo": "It evolves from {{species}}.",
+                "family_evo": "It can evolve into {{species}}."
+            },
+            "board": "Visitor {{visitor}} of {{total}}. Score: {{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}, ruled out"
+            },
+            "end": {
+                "done": "Your watch is over."
+            }
         }
     },
     "species": {

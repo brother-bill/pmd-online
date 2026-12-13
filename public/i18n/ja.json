@@ -16607,6 +16607,31 @@
         },
         "boss-reward": {
             "given": "贈り物は初クリアのときに受け取った。今回は何も光っていない…"
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "門に足あとが残っている。",
+                "type_one": "{{type}}タイプだ。",
+                "type_two": "{{type}}と{{type2}}タイプだ。",
+                "weight": {
+                    "tiny": "とても小さい。片手で持ち上げられそう。",
+                    "light": "軽い。",
+                    "medium": "人と同じくらいの重さだ。",
+                    "heavy": "重い。",
+                    "huge": "とても大きい。門がきしむ。"
+                },
+                "area": "{{area}}に住んでいる。",
+                "family_prevo": "{{species}}から進化する。",
+                "family_evo": "{{species}}に進化できる。"
+            },
+            "board": "訪問者 {{visitor}}/{{total}}。スコア：{{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}（除外）"
+            },
+            "end": {
+                "done": "見張りは終わりだ。"
+            }
         }
     },
     "species": {
