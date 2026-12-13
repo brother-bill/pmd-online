@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -59,6 +59,17 @@ export const pmdProfileSchema = {
         },
         rankPoints: {
             type: 'number',
+        },
+        /**
+         * v7 (2026-12-13): move ranks (doc 87 §5), the team's rank points
+         * per move dex id. Only points are stored; the rank is computed from
+         * `BALANCE.moveRanks.thresholds`, so re-tuning them needs no
+         * migration. Points stop at rank 5's threshold, the bound here and
+         * pmd-contracts' `SAVE_LIMITS.moveRankPointsMax`. Absent = no points.
+         */
+        moveRanks: {
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 0, maximum: 250 },
         },
         storyFlags: {
             type: 'object',
@@ -895,7 +906,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 16,
+    version: 17,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1010,6 +1021,13 @@ export const pmdRunStateSchema = {
             type: 'integer',
             minimum: 0,
             maximum: 1000,
+        },
+        /** Move rank points the run earned and has not banked into the
+         *  profile yet (v17, doc 87 §5), by move dex id, so a reload loses
+         *  none. Absent = none. */
+        moveRankPoints: {
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 1, maximum: 250 },
         },
         /** The Zosma café meal the run took (v14, doc 75 §4.3): its dish and
          *  the buff's floors left on the parked floor. Absent = no meal. */

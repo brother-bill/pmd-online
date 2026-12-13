@@ -66,13 +66,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdProfile": {
-        "version": 6,
-        "fingerprint": "717f1265",
+        "version": 7,
+        "fingerprint": "445f2d82",
         "previous": {
-            "version": 5,
-            "commit": "e8dcac03",
+            "version": 6,
+            "commit": "db9e77d8",
             "schema": {
-                "version": 5,
+                "version": 6,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -102,6 +102,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "number"
                     },
                     "deedPurchase": {
+                        "type": "object"
+                    },
+                    "rescueThanksJournal": {
                         "type": "object"
                     },
                     "rankPoints": {
@@ -574,13 +577,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 16,
-        "fingerprint": "2a8ad974",
+        "version": 17,
+        "fingerprint": "693bda36",
         "previous": {
-            "version": 15,
-            "commit": "fb69daf2",
+            "version": 16,
+            "commit": "e2bfa4c3",
             "schema": {
-                "version": 15,
+                "version": 16,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -676,6 +679,11 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "restedBellyBonus": {
                         "type": "number"
+                    },
+                    "maxBellyRaise": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
                     },
                     "cafeMeal": {
                         "type": "object",
