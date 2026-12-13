@@ -44,7 +44,10 @@
  * leader and partner (default `Mew,Celebi`), WILD_MOVE_SIM_LEVEL_OFFSET the
  * team's level over the dungeon's level (default 6), WILD_MOVE_SIM_SEED the
  * run seed (a)'s floor seeds come from (default 1), and WILD_MOVE_SIM_TOP how
- * many moves and species the lists show (default 12).
+ * many moves and species the lists show (default 12). WILD_MOVE_SIM_RULE
+ * picks how wild Pokémon choose their moves: `eos` (default) is the shipped
+ * rule, `level-kit` the rule before phase 2 (each spawn's last four level-up
+ * moves and the tuned picker), the reference §8's retune is measured against.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -66,6 +69,7 @@ const SEED = Number(env['WILD_MOVE_SIM_SEED'] ?? 1);
 const MIN_TURNS = Number(env['WILD_MOVE_SIM_MIN_TURNS'] ?? 20);
 const TOP = Number(env['WILD_MOVE_SIM_TOP'] ?? 12);
 const OUT = resolve(env['WILD_MOVE_SIM_OUT'] ?? 'node_modules/.cache/wild-move-sim');
+const RULE = env['WILD_MOVE_SIM_RULE'] === 'level-kit' ? 'level-kit' : 'eos';
 
 /** The regular attack's row key (a turn with no move named). */
 const REGULAR = '(regular attack)';
@@ -99,7 +103,7 @@ async function movesetVariety(id: string): Promise<PairStats> {
             const level = spawnLevelFor(def, entry, floor, floorLevel);
             const sets = new Map<string, number>();
             for (let i = 0; i < SPAWNS; i++) {
-                const moves = await spawnMovesetFor(entry.species, level, `enemy-${i}`, { movesetSeed: floorSeed });
+                const moves = await spawnMovesetFor(entry.species, level, `enemy-${i}`, { movesetSeed: RULE === 'eos' ? floorSeed : undefined });
                 bump(sets, [...moves].sort().join(', '));
             }
             out.pairs++;
@@ -135,7 +139,7 @@ async function attackTurns(id: string): Promise<TurnStats> {
         bump(species, key);
     };
     for (let seed = 1; seed <= RUNS; seed++) {
-        const run = await new OpeningRunSim({ dungeonId: id, seed, players: [{ starter: LEADER, partner: PARTNER, level }], onAttack }).run();
+        const run = await new OpeningRunSim({ dungeonId: id, seed, players: [{ starter: LEADER, partner: PARTNER, level }], onAttack, wildRule: RULE }).run();
         out.floorsReached.push(Math.min(run.diedOn ?? def.floors, def.floors));
         if (run.cleared) out.clears++;
     }
@@ -146,7 +150,7 @@ function report(id: string, pairs: PairStats, turns: TurnStats): string {
     const def = getDungeonById(id)!;
     const dl = dungeonLevel(def.index);
     const lines: string[] = [];
-    lines.push(`## ${def.displayName}: DL ${dl}, ${def.floors} floors`);
+    lines.push(`## ${def.displayName}: DL ${dl}, ${def.floors} floors${RULE === 'level-kit' ? ' (wild rule: level kit, tuned picker)' : ''}`);
     lines.push('');
     lines.push(`### (a) Distinct movesets per species and floor (${SPAWNS} spawns each, run seed ${SEED})`);
     lines.push('');
