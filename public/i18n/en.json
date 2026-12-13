@@ -7698,7 +7698,34 @@
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
                 "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Time played: {{minutes}} min"
+                "timePlayedMinutes": "Time played: {{minutes}} min",
+                "name": {
+                    "row": "Display name",
+                    "change": "Change",
+                    "changeLabel": "Change display name",
+                    "title": "Choose your display name",
+                    "body": "Other players see this name in place of your player name and number: on your player card, in Zosma and beside your wiki comments. Your portrait stays the same.",
+                    "label": "Display name",
+                    "count": "{{n}} / {{max}}",
+                    "hint": "Up to {{max}} characters. Once you choose a name, you can choose another after {{days}} days.",
+                    "keyboard": "On-screen keyboard",
+                    "hideKeyboard": "Hide the keyboard",
+                    "save": "Save name",
+                    "cancel": "Cancel",
+                    "usePseudonym": "Use my name and number",
+                    "cooldown": "You chose a name recently. You can choose a new one on {{date}}.",
+                    "cooldownNoDate": "You chose a name recently. You can choose a new one {{days}} days after the last change.",
+                    "rateLimited": "Too many tries. Wait a moment, then try again.",
+                    "signedOut": "Your session has ended. Sign in again to change your name.",
+                    "saveFailed": "The name couldn't be saved. Check your connection and try again.",
+                    "refusal": {
+                        "empty": "Your display name can't be empty.",
+                        "long": "Too long: {{max}} characters at most.",
+                        "control": "A display name can't contain some of those characters.",
+                        "filtered": "The Guild won't register that name. Try another.",
+                        "invalid": "The server refused that name. Try another."
+                    }
+                }
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
@@ -9659,6 +9686,26 @@
                 "self": "The user"
             },
             "empty": "Pick a move to see what it does."
+        },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "Max",
+            "aria": "Rank {{rank}} of {{max}}, {{points}} of {{next}} points",
+            "aria_max": "Rank {{rank}} of {{max}}, Max",
+            "meter_label": "{{move}} rank",
+            "excluded": "Doesn't rank",
+            "detail": {
+                "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": ", ",
+                "power": "Power {{value}}",
+                "power_bonus": "Power {{value}} (+{{bonus}})",
+                "power_percent": "Power +{{percent}}%",
+                "accuracy": "Accuracy {{value}}",
+                "accuracy_bonus": "Accuracy {{value}} (+{{bonus}})",
+                "pp": "PP {{value}}",
+                "pp_bonus": "PP {{value}} (+{{bonus}})"
+            }
         },
         "status": {
             "title": "Status",

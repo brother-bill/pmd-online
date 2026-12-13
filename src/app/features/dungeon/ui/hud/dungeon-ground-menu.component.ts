@@ -89,7 +89,9 @@ import {
     getItemDef,
     isThrowOnlyItem,
 } from '../../../../shared/config/item-registry';
-import { describeMove } from '../../../../shared/lib/pokemon-data';
+import { describeMove, moveRankAria, moveRankDetail, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -251,6 +253,11 @@ interface GroundRow {
     readonly mark?: string;
     /** A room-wide move: listed, or armed (someone is in the blast now). */
     readonly allyWarn?: 'listed' | 'armed';
+    /**
+     * A move's rank chip and exp bar (doc 87 §7, `MoveRankMeterComponent`),
+     * before the fact. Its words are in the row's `ariaLabel` too.
+     */
+    readonly rank?: MoveRankProgress;
 }
 
 type GroundOption = LibGameMenuOption<GroundRow>;
@@ -300,6 +307,7 @@ function groundRow(
         MoveReorderListComponent,
         PokePurseComponent,
         BagSortButtonComponent,
+        MoveRankMeterComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -435,6 +443,11 @@ function groundRow(
                     <span class="item-name">@if (row.value?.mark; as mark) {<span
                         class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}@if (row.value?.allyWarn; as warn) {<span
                         class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.menu.hits-allies') }}</span>}</span>
+                    <!-- A move's rank (doc 87 §7): drawn here, and in words
+                         in the row's aria-label, which names the row. -->
+                    @if (row.value?.rank; as rank) {
+                    <app-move-rank-meter [progress]="rank" />
+                    }
                     @if (row.value?.fact; as fact) {
                     <span
                         [class]="row.value?.factClass ?? 'item-count'"
@@ -799,7 +812,7 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name, (key, params) => this.t(key, params));
+            return this.withRankDetail(slot, describeMove(slot.name, (key, params) => this.t(key, params)));
         }
         if (state === 'link-moves') {
             const row = this.linkRows()[idx];
@@ -853,7 +866,10 @@ export class DungeonGroundMenuComponent {
             if (extra >= 0 && this.allyMoveArrangeRows()[extra] === 'reorder') {
                 return this.t('story.moves.reorder.hint');
             }
-            return this.t('story.party.moves.hint', { name: this.selectedMemberName() });
+            return this.withRankDetail(
+                this.selectedMember()?.moveSlots?.[idx],
+                this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
+            );
         }
         if (state === 'party-member') {
             const action = this.memberActions()[idx]?.id;
@@ -1283,6 +1299,7 @@ export class DungeonGroundMenuComponent {
                 fact: `${slot.currentPp}/${slot.maxPp}`,
                 factClass: 'move-pp',
                 factEmpty: slot.currentPp <= 0,
+                rank: moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined,
             }),
         );
         if (this.canArrangeLinks()) {
@@ -2293,7 +2310,28 @@ export class DungeonGroundMenuComponent {
         if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
+        const rank = this.rankAria(slot);
+        if (rank) parts.push(rank);
         return parts.join(', ');
+    }
+
+    /** A slot's rank in words for its row's name ("Rank 2 of 5, 32 of 50 points"), or '' with no rank shown. */
+    private rankAria(slot: MoveSlotSnapshot | undefined): string {
+        const rank = slot ? moveRankProgressFor(slot.name, slot.rankPoints) : null;
+        if (!rank) return '';
+        const { key, params } = moveRankAria(rank);
+        return this.t(key, params);
+    }
+
+    /**
+     * The info line for a move row: its rank in words with each bonus (doc
+     * 87 §7, "Doesn't rank" for a move that does not), then `rest`. Just
+     * `rest` where the list shows no rank.
+     */
+    private withRankDetail(slot: MoveSlotSnapshot | undefined, rest: string): string {
+        if (!slot) return rest;
+        const detail = moveRankDetail(slot.name, slot.rankPoints, (key, params) => this.t(key, params));
+        return detail ? `${detail} — ${rest}` : rest;
     }
 
     /**
@@ -2708,6 +2746,8 @@ export class DungeonGroundMenuComponent {
             // The partner's own chain bracket (owner 2026-12-06), in words
             // too: a glyph alone is not a name.
             if (mark) aria.push(this.t('story.moves.link.aria.in-chain'));
+            const rankAria = this.rankAria(slot);
+            if (rankAria) aria.push(rankAria);
             return groundRow(move, () => this.toggleAllyMove(move), {
                 // A space, not a dot: the game font has no middle dot.
                 fact: pp ? `${pp.current}/${pp.max} ${state}` : state,
@@ -2715,6 +2755,7 @@ export class DungeonGroundMenuComponent {
                 factEmpty: isOff || pp?.current === 0,
                 mark: mark || undefined,
                 ariaLabel: aria.join(', '),
+                rank: slot ? (moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined) : undefined,
             });
         });
         for (const extra of this.allyMoveArrangeRows()) {

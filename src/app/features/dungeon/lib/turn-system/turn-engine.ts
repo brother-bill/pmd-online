@@ -4704,8 +4704,9 @@ export class TurnEngine implements TurnEngineContext {
             direction: this.playerAdapter.direction,
             stats: { ...this.playerAdapter.stats, hp: player.hp },
             moves: [...this.playerAdapter.moves],
-            moveSlots: this.annotateFriendlyFire(
-                this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
+            moveSlots: this.withRankPoints(
+                this.annotateFriendlyFire(this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id)),
+                this.playerAdapter,
             ),
             isPlayer: true,
             isAlly: false,
@@ -4753,7 +4754,7 @@ export class TurnEngine implements TurnEngineContext {
                 direction: ally.direction,
                 stats: { ...ally.stats, hp: shown.hp },
                 moves: [...ally.moves],
-                moveSlots: this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id),
+                moveSlots: this.withRankPoints(this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id), ally),
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
@@ -7336,6 +7337,19 @@ export class TurnEngine implements TurnEngineContext {
         if (!slots) return slots;
         const links = this.getMoveLinks(entityId);
         return slots.map((slot, index) => (links[index] ? { ...slot, linkedToNext: true } : slot));
+    }
+
+    /**
+     * A team body's move slots with the team's rank points on each
+     * (`MoveSlotSnapshot.rankPoints`, doc 87 §7): the move lists' rank chip
+     * and exp bar. Only a body carrying the team's ranks, on a run with a
+     * ledger, the same bodies `earnsMoveRank` lets earn; every other slot
+     * is returned as it was, and reads as "no rank on this list".
+     */
+    private withRankPoints(slots: MoveSlotSnapshot[] | undefined, body: DungeonEntity): MoveSlotSnapshot[] | undefined {
+        const ledger = this.moveRankLedger;
+        if (!slots || !ledger || !body.moveRanks || body.isRemotePeer || body.isDecoy) return slots;
+        return slots.map(slot => ({ ...slot, rankPoints: ledger.points(slot.name) }));
     }
 
     /**
