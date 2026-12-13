@@ -872,6 +872,8 @@ export class CombatResolver {
         if (rule === 'present') use.presentPower = rollPresent();
         if (moveData?.id === 'psywave') use.psywaveRatio = rollPsywave();
         if (action.damageScale !== undefined) use.damageScale = action.damageScale;
+        // A called move fights at rank 1 (doc 87 §4), whatever the team's rank.
+        if (action.calledMove) use.calledMove = true;
 
         // One target at a time, in RangeResolver's order (doc 07 §3.5): its
         // announce line, then everything the hit does — damage, procs, the
@@ -1662,6 +1664,7 @@ export class CombatResolver {
         const results = this.resolveStrike(attacker, {
             ...action,
             moveName: called,
+            calledMove: true,
             ...(caller === 'meFirst' ? { damageScale: BALANCE.meFirstDamageScale } : {}),
         }, context);
         attacker.stats.lastMoveUsed = moveName;
@@ -2428,7 +2431,7 @@ export class CombatResolver {
         const weather = context.getWeather?.();
         const ownAccuracy = typeless
             ? (move?.accuracy ?? 100)
-            : strikeMoveAccuracy(move, attacker, target, weather);
+            : strikeMoveAccuracy(move, attacker, target, weather, use);
         if (ownAccuracy === null) {
             const refused = noEffect(target);
             context.addMessage(refused);

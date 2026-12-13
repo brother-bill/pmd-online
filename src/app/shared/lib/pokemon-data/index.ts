@@ -114,6 +114,19 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
 
+// Move ranks (doc 87 §3): the rules combat and the move lists read
+export type { MoveRank, MoveRankStep, MoveRankRule, MoveRankExclusion } from './move-ranks';
+export {
+    MOVE_RANK_MAX,
+    MOVE_RANK_POINTS_CAP,
+    clampMoveRank,
+    moveRankKey,
+    moveRankOf,
+    moveRankRule,
+    moveRankStep,
+    rankedPower,
+} from './move-ranks';
+
 // Damage calculator
 export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';
 export type { PMDDamageExplanation, PMDDamageModifierId, PMDDamageTrace } from './pmd-damage';

@@ -112,6 +112,13 @@ changing one number.
 - Variable-power moves (Flail, Low Kick, Trump Card, Eruption…) scale the
   power their rule gives for this use. A multi-hit move scales each hit, so
   Fury Attack 15 → 15, 16, 16, 17.
+- Seven moves get their power from `@smogon/calc` by name and never read
+  the move's base power: Stored Power, Power Trip, Dragon Energy, Tera
+  Blast, Triple Axel, Triple Kick and Water Shuriken (`CALC_OWN_POWER` in
+  `pmd-damage.ts`). For them the rank is the same step applied as a factor
+  on the damage (×1.1 at rank 5), named `move-rank` in the damage trace.
+  **Behavior (decided)** by MR-3. A spec sweeps every rankable move, so a
+  new one of these fails until it is listed.
 - **Why +10% and not more.** For scale, a type advantage in a dungeon is
   ×1.4 (`PMD_SUPER_EFFECTIVE`), STAB ×1.5, and one Multitalent IQ skill
   is +5 PP on every move. A
@@ -178,6 +185,12 @@ data the game already has, not a hand list:
   Horn Drill. DX grows their accuracy; we don't touch it.
 - **Excluded: the counter family** (`resolver`): Counter, Mirror Coat,
   Metal Burst, Bide, Comeuppance, Payback, Revenge, Avalanche.
+- **Excluded: moves that deal a number of their own** (`magnitude`, `iq`):
+  Magnitude (its level table), Return and Frustration (their IQ tiers).
+  They resolve to a damage number, not a power, so a rank would add only
+  PP to a move that ignores the defender's bulk: the fixed family's reason.
+  **Behavior (decided)** by MR-3, which found them while sweeping every
+  rankable move through the damage path.
 - **Not moves:** the regular attack, Struggle, a thrown item or an orb.
 - An excluded move shows no rank and earns nothing. The move list marks it
   in words ("Doesn't rank"), not by a missing icon alone.

@@ -9,7 +9,8 @@ import { pmdGenerations } from './pmd-generations';
  * team's rank points for it, and each rank is a small total bonus to the
  * move's power, accuracy and max PP. Every number is `BALANCE.moveRanks`.
  *
- * Nothing calls these yet (MR-2). Combat (MR-3), the save (MR-4), the
+ * Combat reads them (MR-3: `pmd-damage.ts` for power, turn-system's
+ * `body-move-ranks.ts` for accuracy and max PP). The save (MR-4), the
  * party sheet (MR-5) and the move lists (MR-6) read them next.
  */
 
@@ -36,6 +37,24 @@ export function moveRankOf(points: number): MoveRank {
     return rank;
 }
 
+/**
+ * Any number as a rank: a whole number from 1 to 5, rounded down. Absent,
+ * not a number, or below 1 is rank 1. For a rank that came off a body or
+ * the wire, never trusted to be one already.
+ */
+export function clampMoveRank(rank: number | undefined): MoveRank {
+    if (rank === undefined || !Number.isFinite(rank) || rank < 1) return 1;
+    return Math.min(Math.floor(rank), MOVE_RANK_MAX) as MoveRank;
+}
+
+/**
+ * The key a move's rank is held under (a body's `moveRanks`, the profile's
+ * points): its dex id, from an id or a display name alike.
+ */
+export function moveRankKey(moveIdOrName: string): string {
+    return toMoveId(moveIdOrName);
+}
+
 /** What one rank does to one move. Rank 1 is always all zeros (a scale of 1). */
 export interface MoveRankStep {
     readonly rank: MoveRank;
@@ -53,8 +72,12 @@ export interface MoveRankStep {
 export type MoveRankExclusion =
     /** Category Status after overrides (Beat Up and Fling, EoS's "Other", among them). */
     | 'status'
-    /** A damage rule that never reads a power: fixed damage, one-hit KO, the counter family. */
-    | Extract<MoveDamageRule, 'fixed' | 'ohko' | 'resolver'>
+    /**
+     * A damage rule that never reads a power: fixed damage, one-hit KO, the
+     * counter family, and the two rules that deal a number of their own
+     * (Magnitude's level table, Return and Frustration's IQ tiers).
+     */
+    | PowerlessRule
     /** Struggle, or an id no generation's dex knows: not a move a team ranks. */
     | 'not-a-move';
 
@@ -71,7 +94,16 @@ export interface MoveRankRule {
 }
 
 /** The damage rules whose damage never reads a power (doc 87 §3.5). */
-const POWERLESS_RULES: ReadonlySet<MoveDamageRule> = new Set<MoveDamageRule>(['fixed', 'ohko', 'resolver']);
+type PowerlessRule = Extract<MoveDamageRule, 'fixed' | 'ohko' | 'resolver' | 'magnitude' | 'iq'>;
+
+/**
+ * The damage rules whose damage never reads a power (doc 87 §3.5). Magnitude
+ * and Return / Frustration resolve to a damage number (`fixedDamage`), not a
+ * power, so a rank's power would do nothing for them and its PP would be the
+ * whole buff on a move that ignores the defender's bulk: the doc's reason
+ * for leaving out the fixed family, so they are left out with it (MR-3).
+ */
+const POWERLESS_RULES: ReadonlySet<MoveDamageRule> = new Set<PowerlessRule>(['fixed', 'ohko', 'resolver', 'magnitude', 'iq']);
 
 /**
  * Struggle is the dungeon's fallback when every move is out of PP, never a
@@ -164,7 +196,7 @@ function exclusionOf(moveId: string): MoveRankExclusion | null {
         return 'not-a-move';
     }
     if (category === 'Status') return 'status';
-    if (rule && POWERLESS_RULES.has(rule)) return rule as Extract<MoveDamageRule, 'fixed' | 'ohko' | 'resolver'>;
+    if (rule && POWERLESS_RULES.has(rule)) return rule as PowerlessRule;
     return null;
 }
 

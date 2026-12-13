@@ -192,6 +192,13 @@ export interface EntityAction {
      */
     damageScale?: number;
     /**
+     * This cast was called by another move (Metronome, Assist, Copycat,
+     * Mimic, Me First: `MOVE_CALLERS`), set by the resolver when it calls
+     * one. A called move fights at rank 1 (doc 87 §4), whatever the team's
+     * rank in it. Never sent, for the same reason as `damageScale`.
+     */
+    calledMove?: boolean;
+    /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
      * outcome arrives (doc 55 §4.4).
@@ -423,6 +430,16 @@ export interface DungeonEntity {
     direction: Direction8;
     stats: EntityStats;
     moves: string[];
+    /**
+     * The team's move ranks this body fights with (doc 87 §3, §4), by move
+     * dex id (`moveRankKey`): 2 to 5. A move that is absent is rank 1, and
+     * so is every move of a body with no record, which is every body but a
+     * roster Pokémon on the player's team (a wild body, a boss, a story
+     * guest, an escort, a Colosseum fighter, a dojo spar's seat). Read only
+     * through `body-move-ranks.ts`, which also holds a called move and any
+     * body off the player's team at rank 1, whatever this says.
+     */
+    moveRanks?: Readonly<Record<string, number>>;
     isPlayer: boolean;
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
