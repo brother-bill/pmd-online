@@ -18850,7 +18850,8 @@
                 "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
                 "disabled": "{{name}}'s {{move}} is disabled!",
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
-                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it."
+                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
+                "rank-up": "{{move}} is now Rank {{rank}}!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",

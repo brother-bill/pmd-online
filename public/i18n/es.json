@@ -18447,7 +18447,8 @@
                 "disabled": "¡{{move}} de {{name}} está anulado!",
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
-                "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él."
+                "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
+                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!"
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",

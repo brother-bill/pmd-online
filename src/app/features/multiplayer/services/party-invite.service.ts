@@ -43,9 +43,9 @@ const OUTCOME_OF_REPLY: Record<PartyInviteReply, PartyInviteOutcome> = {
  * or roster.
  *
  * Receiving: an invite from a muted pseudonym is declined without a word,
- * and one that finds us away in a dungeon, at a table, in a spar or on a
- * kitchen shift is answered `busy`; a prompt mid-fight is worse than a
- * retry. Anyone else gets a prompt naming the inviter by pseudonym (§9),
+ * and one that finds us away in a dungeon, at a table, in a spar, on a
+ * kitchen shift or watching a cutscene is answered `busy`; a prompt
+ * mid-fight is worse than a retry. Anyone else gets a prompt naming the inviter by pseudonym (§9),
  * one per inviter: a newer invite from them replaces the open one.
  *
  * Built by `PhaserGameComponent`, not by whoever asks first, because an
@@ -60,7 +60,7 @@ export class PartyInviteService {
     private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
     private readonly turnCredentials = inject(TurnCredentialsService);
-    /** The shared test (`activity-busy.ts`); an invite does not count a cutscene (doc 54 §11.5). */
+    /** The shared test (`activity-busy.ts`); an invite counts a cutscene too (doc 54 §11.5, #6465). */
     private readonly isBusy = injectActivityBusy();
     private readonly injector = inject(Injector);
 
@@ -163,7 +163,7 @@ export class PartyInviteService {
             this.reply(from, 'decline');
             return;
         }
-        if (this.isBusy()) {
+        if (this.isBusy({ cutscene: true })) {
             this.reply(from, 'busy');
             return;
         }

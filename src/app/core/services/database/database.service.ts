@@ -121,6 +121,12 @@ export interface PmdProfile {
      */
     rescueThanksJournal?: RescueThanksJournal;
     /**
+     * Move ranks (profile schema v7, doc 87 §5): the team's rank points per
+     * move dex id, 0 to 250. Read through `moveRankPointsOf`, written only
+     * by `SaveService.bankMoveRankPoints`. Absent = no points.
+     */
+    moveRanks?: Record<string, number>;
+    /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
      * the same constant as an EARN cap — two counters, one number, neither
@@ -635,6 +641,13 @@ export interface PmdRunState {
      */
     maxBellyRaise?: number;
     /**
+     * Move rank points the run earned and has not banked into the profile
+     * yet (v17, doc 87 §5), by move dex id. Banked at the moments the run
+     * banks experience, so this is what a park mid-floor carries. Absent =
+     * none (every older save).
+     */
+    moveRankPoints?: Record<string, number>;
+    /**
      * The Zosma café meal the run took (v14, doc 75 §4.3): the dish and its
      * buff's floors left on the parked floor, so a resume keeps both the
      * bigger belly and the floors. Absent = no meal (every older save).
@@ -878,8 +891,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // optional deedPurchase (absent = no deed loan in flight, which
             // is what every save that predates the receipt means); v6 added
             // optional rescueThanksJournal (absent = no thank-you ever sent
-            // or received) — all optional, so every step is the identity
-            // transform.
+            // or received); v7 added optional moveRanks (doc 87 §5: absent =
+            // no rank points, which no older save had) — all optional, so
+            // every step is the identity transform.
             // (#436 added a `6:` here, meant for pmdTownRecords. Production
             // ignores a strategy past the schema's version; RxDB's dev-mode
             // rejects the whole collection for it (COL12), and so does
@@ -891,6 +905,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 4: (d: unknown) => d,
                 5: (d: unknown) => d,
                 6: (d: unknown) => d,
+                7: (d: unknown) => d,
             },
         },
         pmdRoster: {
@@ -1022,6 +1037,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // floor resumed from those saves has always assumed)
             // v16 added optional maxBellyRaise (the apples' max-belly raise,
             // owner 2026-12-06 — absent means none, which no older run had)
+            // v17 added optional moveRankPoints (unbanked move rank points,
+            // doc 87 §5 — absent means none, which no older run earned)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1039,6 +1056,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 14: (d: unknown) => d,
                 15: (d: unknown) => d,
                 16: (d: unknown) => d,
+                17: (d: unknown) => d,
             },
         },
     };

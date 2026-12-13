@@ -365,9 +365,11 @@ section is a report only: no code or balance value changed with it.
 calculations" and "Damage calculator" sections (`wiki.content.ts`). EoS:
 `CalcDamage` in pret/pmd-sky `src/overlay_29_0230BBAC.c`, with the constants
 pmdsky-debug names (`symbols/overlay29.yml`, `arm9.yml`). EoS's type step,
-`CalcTypeBasedDamageEffects` (type, STAB, pinch, weather), is not decompiled
-yet, so the rows that need it rest on pmdsky-debug's description and its
-matchup constants.
+`CalcTypeBasedDamageEffects` (type, STAB, pinch, weather, burn), was not
+decompiled on 2026-12-06. It is now (`src/type_effectiveness.c`, with
+`GhostImmunityIsActive` in `src/overlay_29_0230AB58.c` and the chart in
+`src/type_matchup_table.c`, pret/pmd-sky at 0952645 of 2026-12-05), and rows
+7c, 7d and 16 were checked against it on 2026-12-13 (below the table).
 
 **EoS's formula**, as decompiled. A and D are the stats after the stage
 table, the stat-side abilities (Guts A ×2, Intimidate A ×0.8, Hustle and
@@ -405,8 +407,8 @@ screens and floor conditions.
 | 6 | STAB | ×1.5 (Adaptability ×2), inside the calc | ×1.5 (×2) | ×1.5 | Match. |
 | 7a | Type: hit and resist | ×1.4, ×0.7 | Table | ×1.4 (raw 0x166), about ×0.7 | Match. |
 | 7b | Type: main-series immunity | ×0.5 delivered: the calc rolls the immune slot neutral and the chart halves it (`isHalvedImmunity`), since 2026-12-06 (#5647, #5657). Before, declared ×0.5 and delivered as a flat 1: the calc returned 0 and no ratio recovered it | "Worked out as if the hit were neutral, then halved", "It had little effect" | ×0.5 (`MATCHUP_IMMUNE_MULTIPLIER`) | Match (was BUG, documented: the wiki said "does exactly 1"). |
-| 7c | Type: the ×0 pairings | Ghost on Normal, Electric on Ground (`TRUE_IMMUNITIES`). Normal and Fighting on Ghost were ×0 too until 2026-12-06 and are halved since (owner, #5647 Option A) | "Only two type pairings do no damage at all" | Ghost is immune to Normal and Fighting unless exposed or Scrappy (`GhostImmunityIsActive`). No other zero found. | Normal/Fighting on Ghost: was a match on this column's reading; the owner's call reads EoS as halving them, so the two readings disagree. Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"). All four to confirm against `CalcTypeBasedDamageEffects` once decompiled (Open items). |
-| 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | Bulbapedia: attacker or defender | Possible mismatch, not confirmed in the decompile. |
+| 7c | Type: the ×0 pairings | Ghost on Normal, Electric on Ground (`TRUE_IMMUNITIES`). Normal and Fighting on Ghost were ×0 too until 2026-12-06 and are halved since (owner, #5647 Option A) | "Only two type pairings do no damage at all" | No type pairing is ×0. Every immune pairing is ×0.5, Normal and Fighting on an unexposed Ghost included (decompiled 2026-12-13, below) | Normal and Fighting on Ghost: match (#5647's reading confirmed; this column's 2026-12-06 reading of `GhostImmunityIsActive` as a zero was wrong). Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"). EoS halves both. |
+| 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | ×1.7 / ×0.5 / ×0.25 when the attacker OR the defender has it, except on the regular attack and a thrown item (decompiled 2026-12-13, below) | Values: match. Side: MISMATCH. A defender with Erratic Player takes ×1.4 / ×0.7 / ×0.5 here, where EoS gives it ×1.7 / ×0.5 / ×0.25. |
 | 8 | Foe factor | ÷ 340/256 (= ×64/85) for an attacker not on the team | Said, "about ×0.75" | ÷ 85/64 | Match. |
 | 9 | Enemy tuning | ×0.9 to Lv 15, ×1.2 to Lv 35, ×1.5 to Lv 50 and ×0.9 again from Lv 51, by the attacker's level (since 2026-12-13, wild-move-variance §8), ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
 | 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
@@ -415,8 +417,46 @@ screens and floor conditions.
 | 13 | Stat items, vitamins | Added to the body's stats, which the formula reads (row 2), since 2026-12-07. Before, `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | Match in placement; the formula they sit in is row 1's DEPARTURE. |
 | 14 | Abilities | The calc's own, in main-series form (Hustle, Rivalry ×1.25, Technician). Here: pinch ×2 under 25%, Guts damage ×2, Marvel Scale ÷1.5, Intimidate ×0.8, Huge/Pure Power ×1.5 on a physical hit when the resolver's 33% roll lands (since 2026-12-07; it was the calc's ×2 on every hit), Iron Fist and Reckless ×1.5, Sniper, Dry Skin's Fire ×1.5 | Each ability's own line says what it does | On A and D: Guts ×2, Intimidate ×0.8, Marvel Scale D ×1.5, Huge/Pure Power ×1.5 on a third of hits, Hustle ×1.5, Rivalry ±1 stage. Iron Fist and Reckless ×1.5 on the move. | Iron Fist, Reckless, Sniper, Huge/Pure Power: match. The rest: DEPARTURE, each said in its line. |
 | 15 | A suppressed ability | A caller that names the body's abilities and has none for the calc hands it the dex's "No Ability" (`calcAbilityFor`), since 2026-12-07. Before, `@smogon/calc` filled in the species' first (`options.ability \|\| species.abilities[0]`) | Gastro Acid: no ability | No ability | Match (was BUG: a suppressed Wooloo kept Fluffy, and a Mega Mawile would have kept the calc's Huge Power once this file applied it). |
-| 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | No burn term in `CalcDamage` (whether a caller passes one in its `damage_mult` was not traced) | To confirm. |
+| 16 | Burn | Physical ×0.75 after the roll, not with Guts | Said | ×204/256 (about ×0.8) on every hit a burned attacker lands, physical or special, Guts or not. It is in the type step, not in `CalcDamage` or its `damage_mult` (decompiled 2026-12-13, below) | MISMATCH in size (×0.75 against ×0.8), in reach (special hits are not weakened here) and for Guts (exempt here, weakened in EoS). |
 | 17 | Weather, screens | Sun, rain and sand through the calc; fog and cloudy here; screens ×0.5 | Said | In the type step; cloudy and fog; screens ×0.5 | Match as far as doc 17 audited; not re-audited here. |
+
+### Rows 7c, 7d and 16 against the decompile (2026-12-13)
+
+pret/pmd-sky decompiled `CalcTypeBasedDamageEffects`, the multiplier
+`CalcDamage` puts on its base before the crit, the screens and the random
+factor. The constants are fixed point over 256
+(`asm/overlay_10_rodata_022C464C.s`). No code or balance value changed with
+this check.
+
+- **The type factor.** For each of the defender's two types the game reads
+  a matchup and multiplies in that matchup's factor: ×0.5 immune (0x80,
+  `MATCHUP_IMMUNE_MULTIPLIER`), ×181/256 resisted, ×1 neutral and ×358/256
+  super effective. An immune matchup has no zero factor, so no pairing does
+  zero. The chart's immune cells are Ghost on Normal, Electric on Ground,
+  Ground on Flying, Psychic on Dark and Poison on Steel. Normal and Fighting
+  read neutral there, and `GhostImmunityIsActive` turns them into the
+  immune matchup on a Ghost, unless it is exposed (Foresight, Odor Sleuth)
+  or the attacker has Scrappy (the ability, or an exclusive item's Scrappy
+  effect). That gives the same ×0.5, and records
+  `ghost_immunity_activated`. Our Scrappy and Exposed substitution
+  (`pmd-damage.ts`) is EoS's rule.
+- **Where EoS does deal zero.** These are not type pairings. Ground into
+  Levitate (unless Mold Breaker) or a Magnet Rise holder, Fire into Flash
+  Fire, and a typed move short of super effective into Wonder Guard all deal
+  zero. The OHKO moves (`DoMoveOhko`, Horn Drill, Fissure) also fail on any
+  immune matchup or Ghost immunity (`ov29_0230D4A4`), but a damaging move
+  does not.
+- **Erratic Player.** The Erratic factors (×435/256 ≈ 1.7, ×0.5, ×0.25,
+  neutral ×1) replace the plain ones when `IqSkillIsEnabled` holds for the
+  attacker or the defender. The skill does nothing on the regular attack or
+  a thrown item (`IsRegularAttackOrProjectile`). This game's regular attack
+  is typeless, so that difference cannot show here.
+- **Burn.** `if (attacker burned) × BURN_DAMAGE_MULTIPLIER` (0xCC = 204/256)
+  sits in the type step with no category test and no Guts test. Guts only
+  doubles the attack stat inside `CalcDamage` (physical moves, any bad
+  status). So a burned Guts holder's physical hit in EoS is ×2 on A and
+  ×0.8 on the damage. `CalcDamage`'s own `damage_mult` carries Me First,
+  Reckless and Iron Fist, and no burn.
 
 ### Stat stages against EoS's formula (row 12, 2026-12-07)
 
@@ -514,11 +554,19 @@ not a match or a recorded departure, each with where it stands.
 - #5647 #5657 done: **a main-series immunity the chart halves deals half**
   (row 7b, a732f4380, 2026-12-06). The calc rolls that slot neutral and the
   chart's ×0.5 applies, where it used to land as a flat 1.
-- #6480 **Rows 7c, 7d and 16 against the decompile.** The ×0 pairings
-  (Ghost on Normal and Electric on Ground, and whether EoS zeroes or halves
-  Normal and Fighting on Ghost, which the owner's #5647 call and this
-  table's `GhostImmunityIsActive` reading answer differently), Erratic
-  Player on the defender's side, and whether a caller of `CalcDamage` passes
-  burn in its `damage_mult`. The type rows wait on pret/pmd-sky decompiling
-  `CalcTypeBasedDamageEffects`; a change any of them leads to is the
-  owner's.
+- #6480 checked 2026-12-13: **rows 7c, 7d and 16 against the decompile**
+  ("Rows 7c, 7d and 16 against the decompile"). Normal and Fighting on Ghost
+  are halved in EoS, as #5647 shipped. Three departures remain, and a change
+  to any of them is the owner's call:
+  - **Ghost on Normal and Electric on Ground deal zero here** and half in
+    EoS. Parity would empty `TRUE_IMMUNITIES`. The wiki's "Only two type
+    pairings do no damage at all" and the "It doesn't affect…" branch would
+    then have no type pairing left to describe. The other option is to keep
+    them and write the reason here.
+  - **Erratic Player helps only its attacker here.** EoS also applies it to
+    every hit its holder takes, so a defender with it takes ×1.7 from a
+    super-effective move.
+  - **Burn is ×0.75 on physical hits, and Guts is exempt.** In EoS it is
+    ×0.8 on every hit, special ones included, and Guts holders are weakened
+    too. The ability's line says the opposite of EoS ("a burn does not
+    weaken their physical hits", `combat-resolver.ts`).

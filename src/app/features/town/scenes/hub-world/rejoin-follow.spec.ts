@@ -210,4 +210,11 @@ describe('ownRunResume', () => {
         expect(ownRunResume(parked({ cafeMeal: meal }), at + 5).cafeMeal).toEqual({ dish: 'steak', floorsLeft: 0 });
         expect(ownRunResume(parked(), at)).not.toHaveProperty('cafeMeal');
     });
+
+    it('keeps the move rank points it had not banked on any floor — they are the team\'s (doc 87 §5)', () => {
+        const points = { tackle: 6, ember: 2 };
+        expect(ownRunResume(parked({ moveRankPoints: points }), 2).moveRankPoints).toEqual(points);
+        expect(ownRunResume(parked({ moveRankPoints: points }), 5).moveRankPoints).toEqual(points);
+        expect(ownRunResume(parked(), 2)).not.toHaveProperty('moveRankPoints');
+    });
 });

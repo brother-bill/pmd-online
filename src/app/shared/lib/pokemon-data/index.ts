@@ -115,15 +115,18 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
 
 // Move ranks (doc 87 §3): the rules combat and the move lists read
-export type { MoveRank, MoveRankStep, MoveRankRule, MoveRankExclusion } from './move-ranks';
+export type { MoveRank, MoveRankPoints, MoveRankStep, MoveRankRule, MoveRankExclusion } from './move-ranks';
 export {
     MOVE_RANK_MAX,
     MOVE_RANK_POINTS_CAP,
+    addMoveRankPoints,
     clampMoveRank,
     moveRankKey,
     moveRankOf,
+    moveRankPointsOf,
     moveRankRule,
     moveRankStep,
+    moveRanksFromPoints,
     rankedPower,
 } from './move-ranks';
 
