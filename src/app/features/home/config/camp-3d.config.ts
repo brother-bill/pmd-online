@@ -160,9 +160,9 @@ export const CAMP_3D = {
      * `camera`'s clamps (its `fitMaxDistance`, past the walk's own 15): a
      * starter's 5 cells come out at the floor, 7, so the house and the
      * yard's edge stay in the frame, the 15×15 yard (#4606) at about 14.3 on
-     * a desktop beside the palette, and the 19×19 (Snow, Cliff and Canyon,
-     * #6142) at about 18.2 there and 17.1 on a phone on its side. Where even
-     * `maxDistance` cannot hold the yard's width (a phone held upright, the
+     * a desktop beside the palette, and the 19×19 (Snow, Cliff, Canyon and
+     * Cave Stop, #6142) at about 18.2 there and 17.1 on a phone on its side.
+     * Where even `maxDistance` cannot hold the yard's width (a phone held upright, the
      * palette below the scene: 17.4 for a 15×15, 22 for a 19×19), the depth
      * still fits and the camera follows the cursor along the width. Recentre
      * comes back to it while the editor is up, a new frame (a resize, the

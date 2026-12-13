@@ -39,10 +39,11 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  *
  * Clear of every yard a base can have on five camps: each tier's own and
  * every bought yard upgrade the camp sells (`YARD_PLOTS` up to its own
- * limit, `campYardLimit`, #4606 and #6142: 19×19 on Snow, Cliff and Canyon,
- * 15×15 elsewhere). Canyon's stall moved 16 px west for its 19×19
- * (2026-12-13). Two are exceptions, both decided against the shipped maps
- * on 2026-11-22:
+ * limit, `campYardLimit`, #4606 and #6142: 19×19 on Snow, Cliff, Canyon and
+ * Cave Stop, 15×15 elsewhere). Canyon's stall moved 16 px west for its
+ * 19×19, and Cave Stop's from the west wall to below the yard's south-east
+ * corner (2026-12-13). Two are exceptions, both decided against the shipped
+ * maps on 2026-11-22:
  *
  * - **Spring**: its meadow IS its 13×13 and 15×15 yards (the pond's bank
  *   above, the trees either side, and the arrival strip above the meadow
@@ -63,10 +64,11 @@ export const WARES_STALLS: Readonly<Record<CampId, MapPoint>> = {
     forest: { x: 284, y: 404 },
     // On the grass below the cliff road, where it arrives, beside the way home.
     cliff: { x: 728, y: 240 },
-    // On the stone ring's west side, across the yard from the arrival: the
-    // east side, between the yard and the wall, is the road home's own
-    // ground, and its prompt would name the way out at the counter.
-    cavestop: { x: 76, y: 304 },
+    // On the stone ring below the yard's south-east corner, its box's top
+    // edge on the 19×19 yard's bottom edge (#6142): the east side, between
+    // the yard and the wall, is the road home's own ground, and its prompt
+    // would name the way out at the counter.
+    cavestop: { x: 344, y: 406 },
     // Under the ice spires north of the arrival.
     snow: { x: 424, y: 136 },
     // On the grass above the sandy path west of the yard, facing it, by the river:
