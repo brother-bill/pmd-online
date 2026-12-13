@@ -45,6 +45,14 @@ export interface LastSyncedStamp {
      * (`SaveConflict.unsentOnDevice`): play time alone is not progress.
      */
     readonly progressHash?: string | null;
+    /**
+     * The parked runs that snapshot carried (`PmdSaveBlob.suspendedRuns`), by
+     * `suspendedRunKey`: the runs the server has been told about. A restore
+     * lets the cloud copy's word win for these (`mergeSuspendedRuns`), and
+     * keeps every other run on the device. Absent on a stamp from before the
+     * field, and when the snapshot carried none.
+     */
+    readonly suspendedRuns?: readonly string[];
     /** The account it was written under, when that was known. */
     readonly userId: number | null;
 }
@@ -59,6 +67,7 @@ export function readLastSynced(): LastSyncedStamp | null {
             savedAt: parsed.savedAt,
             contentHash: typeof parsed.contentHash === 'string' ? parsed.contentHash : null,
             ...(typeof parsed.progressHash === 'string' ? { progressHash: parsed.progressHash } : {}),
+            ...runKeysOf(parsed.suspendedRuns),
             userId: typeof parsed.userId === 'number' ? parsed.userId : null,
         };
     } catch {
@@ -67,6 +76,18 @@ export function readLastSynced(): LastSyncedStamp | null {
         // is the behaviour this whole mechanism is an improvement on.
         return null;
     }
+}
+
+/** A stamp's run keys, when they read as a list of strings; a stamp is never refused for them. */
+function runKeysOf(value: unknown): { suspendedRuns?: readonly string[] } {
+    if (!Array.isArray(value) || value.length === 0) return {};
+    const keys = (value as unknown[]).filter((key): key is string => typeof key === 'string');
+    return keys.length > 0 ? { suspendedRuns: keys } : {};
+}
+
+/** The runs a stamp says the server has been told about (`suspendedRuns`); empty with no stamp. */
+export function acceptedRunKeys(stamp: LastSyncedStamp | null): ReadonlySet<string> {
+    return new Set(stamp?.suspendedRuns ?? []);
 }
 
 export function writeLastSynced(stamp: LastSyncedStamp): void {

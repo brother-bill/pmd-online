@@ -86,6 +86,10 @@ export class FakeDatabaseService {
     /** The expedition board's read, and the sync prompt's (its parked runs). */
     readonly listRunStates = DatabaseService.prototype.listRunStates;
     readonly clearTutorialSkipGrants = DatabaseService.prototype.clearTutorialSkipGrants;
+    /** The sync prompt's write of the cloud copy's parked runs (`SyncService.adoptCloudRuns`). */
+    readonly adoptRunStates = DatabaseService.prototype.adoptRunStates;
+    /** What `adoptRunStates` notes a refused row on. */
+    readonly logger = { warn: (): void => undefined };
     readonly ready = Promise.resolve();
     /** What `SyncService` asks before deciding: this database was never thrown away by the recovery screen. */
     recreated(): boolean {

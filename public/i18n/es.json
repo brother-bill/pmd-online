@@ -20366,6 +20366,7 @@
             "suspended": {
                 "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
                 "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "ended": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}) que ya terminó en otro dispositivo, como muestra tu partida en la nube. Si usas la partida en la nube, también termina aquí. Si conservas la partida de este dispositivo, la expedición se queda.",
                 "pit": "la Sima de las 104 Pruebas",
                 "raid": "la incursión semanal",
                 "unknown": "una mazmorra"

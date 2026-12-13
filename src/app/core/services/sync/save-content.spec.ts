@@ -52,6 +52,13 @@ describe('save content comparison (doc 09 §2)', () => {
         expect(sameSaveContent(blob(), reordered)).toBe(true);
     });
 
+    it('no parked runs is one save whether sent as [] or left out by an older client (job 9023)', () => {
+        expect(sameSaveContent(blob(), blob({ suspendedRuns: [] }))).toBe(true);
+        expect(saveContentHash(blob({ suspendedRuns: [] }))).toBe(saveContentHash(blob()));
+        // A parked run is part of the save, and moves it.
+        expect(sameSaveContent(blob(), blob({ suspendedRuns: [{ dungeonId: 'sky-tower' }] }))).toBe(false);
+    });
+
     it('refuses to claim a match it cannot serialise', () => {
         // `canonicalJson` throws on an undefined property rather than
         // dropping it. A guard that cannot compare must say so, because the

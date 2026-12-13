@@ -13,7 +13,7 @@ import { answerPmdApiAsSent, type PmdApiAnswer } from '../../../../testing/pmd-a
 import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
-const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
 
 /**
  * Save slots, as the sync sees them (owner 2026-11-03). Slot 1 talks to

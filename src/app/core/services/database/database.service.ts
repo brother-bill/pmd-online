@@ -1811,6 +1811,38 @@ export class DatabaseService {
         });
     }
 
+    /**
+     * Write parked runs another device parked, as they were carried in the
+     * cloud save (`SyncService`, before it asks restore-or-keep): each keeps
+     * its own `updatedAt`, so it names the same run here as there
+     * (`suspendedRunKey`), and replaces this device's row of its activity.
+     * No `RunStateEvents`: no run here resumed or ended. A row the store
+     * refuses is skipped; resolves to how many were written.
+     */
+    async adoptRunStates(rows: readonly PmdRunState[]): Promise<number> {
+        if (rows.length === 0) return 0;
+        const written = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            const { pmdRunState } = await this.collections();
+            let count = 0;
+            for (const row of rows) {
+                if (!owned()) break;
+                if (row.dungeonId === TUTORIAL_SKIP_ACTIVITY || row.tutorialSkipSettlement) continue;
+                const docs = await pmdRunState.find().exec();
+                try {
+                    for (const doc of docs) {
+                        if (doc.dungeonId === row.dungeonId && doc.id !== row.dungeonId) await doc.remove();
+                    }
+                    await pmdRunState.upsert({ ...row, id: row.dungeonId });
+                    count++;
+                } catch (error) {
+                    this.logger.warn('save/adopted-run-refused', row.dungeonId, error);
+                }
+            }
+            return count;
+        });
+        return written ?? 0;
+    }
+
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {
         if (state.dungeonId === TUTORIAL_SKIP_ACTIVITY || state.tutorialSkipSettlement) throw new Error('Reserved tutorial recovery row');
         const { pmdRunState } = await this.collections();

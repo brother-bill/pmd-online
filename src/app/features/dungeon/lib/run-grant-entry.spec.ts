@@ -50,10 +50,20 @@ describe('runGrantAsk: the loadout on every entry', () => {
         expect(runGrantAsk(entry({ bag: [] }))).toEqual({ ask: { dungeonId: 'sky-tower', loadout: [], requestKey: 'key-1' } });
     });
 
-    it('the run kinds that take no recruits ask none, each saying why', () => {
-        for (const kind of ['tutorial', 'story', 'pit', 'raid', 'dojo'] as const) {
-            expect(runGrantAsk(entry({ kind })), kind).toEqual({ skip: kind });
+    it('a story descent, the Pit, a raid and a dojo bout ask a loadout-only run, naming their kind', () => {
+        for (const kind of ['story', 'pit', 'raid', 'dojo'] as const) {
+            expect(runGrantAsk(entry({ kind })), kind).toEqual({
+                ask: { dungeonId: 'sky-tower', loadout, entryKind: kind, requestKey: 'key-1' },
+            });
         }
+        // Under the activity's own id (`savedRunIdFor`), with a party's id as an expedition's.
+        expect(runGrantAsk(entry({ kind: 'pit', dungeonId: 'the-pit', partyRun: true, runInstanceId: PARTY }))).toEqual({
+            ask: { dungeonId: 'the-pit', partyRunId: PARTY, loadout, entryKind: 'pit', requestKey: 'key-1' },
+        });
+    });
+
+    it('only the tutorial, whose bag is not the save\'s, and a run with no dungeon ask none', () => {
+        expect(runGrantAsk(entry({ kind: 'tutorial' }))).toEqual({ skip: 'tutorial' });
         expect(runGrantAsk(entry({ dungeonId: undefined }))).toEqual({ skip: 'no-dungeon' });
     });
 });

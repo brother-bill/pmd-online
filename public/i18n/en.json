@@ -20651,6 +20651,7 @@
             "suspended": {
                 "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
                 "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+                "ended": "This device's save has an expedition in {{dungeon}} (B{{floor}}F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
                 "pit": "the Pit of 104 Trials",
                 "raid": "the weekly raid",
                 "unknown": "a dungeon"

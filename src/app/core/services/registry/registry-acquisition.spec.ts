@@ -306,6 +306,32 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
             expect(server.calls[1].body).toMatchObject({ loadout: [], saveSlot: 2 });
         });
 
+        it('a story descent, the Pit, a raid or a dojo bout asks a loadout-only run under its activity id (job 9023)', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const loadout = [{ itemId: 'oran_berry', qty: 6 }];
+
+            // The Pit's id is in no catalog, and still asked: a loadout-only
+            // run is never refused for its id.
+            const pit = await registry.requestRunGrant({ dungeonId: 'the-pit', loadout, entryKind: 'pit', requestKey: 'k1' });
+            expect(pit.ok).toBe(true);
+            expect(server.calls[0].body).toEqual({
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                dungeonId: 'the-pit',
+                loadout,
+                entryKind: 'pit',
+            });
+            for (const entryKind of ['story', 'raid', 'dojo'] as const) {
+                await registry.requestRunGrant({ dungeonId: DUNGEON, loadout, entryKind, requestKey: `k-${entryKind}` });
+            }
+            expect(server.calls.slice(1).map(call => call.body['entryKind'])).toEqual(['story', 'raid', 'dojo']);
+
+            // An expedition names no kind: its request is the one it always was.
+            await registry.requestRunGrant({ dungeonId: DUNGEON, loadout, entryKind: 'expedition', requestKey: 'k2' });
+            expect('entryKind' in server.calls[4].body).toBe(false);
+        });
+
         it('a retry of an unanswered grant is the same request, its loadout included', async () => {
             const server = fakeServer();
             server.state.online = false;
