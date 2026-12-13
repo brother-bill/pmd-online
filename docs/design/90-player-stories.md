@@ -6,7 +6,42 @@ _Provenance: Written by an automated job as a proposal from the owner's
 about the code was read on 2026-12-12: pmd-online at `b6093a37e`, and
 api-time's pmd module on its `origin/main` (`bb363704`). Each section ends
 in a **Recommendation**. They are this job's picks, not decisions. §12
-lists what the owner decides._
+lists what the owner decides. **On 2026-12-12 the owner approved all nine
+§12 answers as recommended** (recorded below and in §12 by fleet job 9307
+on 2026-12-13), and asked for the §11 tickets to be filed. The gate on
+approving this design and phase plan as written stays open on #6275 until
+the owner answers it there._
+
+## Owner decision (2026-12-12)
+
+> **Owner:** approved all nine answers in §12 as recommended, and asked for
+> the PS-0 to PS-14 tickets to be filed.
+
+What that settles:
+
+- **Q1:** pictures stay on the device. Exports and parties carry slots
+  only, and a guest or importer sees a placeholder they can fill (§6).
+- **Q2:** bespoke code scenes are valid at the line level only. Keeper
+  scenes convert in full (§1.6).
+- **Q3:** shared packs, when §10 is built, start friends only, filtered
+  and reportable. A public list comes only with a person reviewing each
+  pack.
+- **Q4:** a player's story reads nothing of the real save in v1. Save
+  conditions become premises (§1.5).
+- **Q5:** packs live in device-local IndexedDB outside the save, with
+  Export as the backup (§8).
+- **Q6:** the code goes in a new `features/player-stories/`, after `town`
+  in `FEATURE_ORDER` (§3).
+- **Q7:** suggestions get a hash and commit anchor and an `outdated`
+  status, are never applied automatically, and key moves go in a map
+  (§13). PS-13 lands before the owner's story pass.
+- **Q8:** each guest opts in to watch a party member's story (§9).
+- **Q9:** the editor opens from a second tab of the Team Log's scene
+  ledger, "Your stories".
+
+What it does not settle: §10's sharing still needs its own approval
+before PS-14 is built, and the gate on #6275 (approve the design and phase
+plan as written) is the owner's to close.
 
 ## §0 In one screen
 
@@ -772,10 +807,12 @@ steps closes it off. Building any of it needs the owner's separate approval.
 
 ## §11 Phases
 
-One row per future build ticket, in dependency order. The contract comes
-first, because the game, the party parser and any future server all read
-it. Nothing here is filed: the brief holds every ticket until the owner
-approves this document (§12).
+One row per build ticket, in dependency order. The contract comes first,
+because the game, the party parser and any future server all read it.
+**Filed on 2026-12-13** at the owner's 2026-12-12 instruction, as children
+of #6274. Each ticket carries its id (PS-0 to PS-14) in its title, so the
+board and this table name the same work. PS-14 is filed so the plan is
+whole, and is not started until the owner approves §10.
 
 | Id | Scope | Files it would touch | Depends on | Acceptance checks |
 |---|---|---|---|---|
@@ -801,50 +838,56 @@ anything else, and the owner's story pass makes it the most urgent (§13).
 
 ## §12 Questions for the owner
 
-Each question has options and this job's recommendation.
+Each question has options and this job's recommendation. **All nine were
+answered on 2026-12-12: the owner approved every recommendation** (see
+"Owner decision" at the top).
 
 1. **Local pictures, co-op and export.** (a) Pictures stay on the device
    and only slots travel, so guests and importers see placeholders they can
    fill (§6). (b) An export may bundle pictures in a zip for the player's
    own backup, never to a party. (c) Pictures travel to a party too.
    **Recommend (a)**, with (b) possible later as a backup-only file. (c)
-   sends arbitrary images to other players with no review.
+   sends arbitrary images to other players with no review. **Answered:
+   (a), as recommended.**
 2. **Do bespoke scenes count as valid only at the line level?** (a) Yes:
    Keeper scenes convert in full, and the bespoke code scenes give
    their lines, choices and branches on a blank stage (§1.6). (b) Port the
    bespoke scenes' staging to data first, a large job across the story
    files. **Recommend (a).** Porting staging is a separate decision about
-   our own scenes, not about this feature.
+   our own scenes, not about this feature. **Answered: (a).**
 3. **Free text in shared packs** (applies when §10 is built). (a) Keys
    only. (b) Free text, friends only, filtered and reportable. (c) Free text
    in a public list, after a person reviews each pack. **Recommend (b)
-   first, (c) only with review**, never public without it.
+   first, (c) only with review**, never public without it. **Answered: as
+   recommended.**
 4. **May a player's story read the real save?** (a) No: conditions are the
    pack's, and our save conditions become premises the player picks (§1.5).
    (b) A small allow-list (dungeons cleared, beats seen), read once, never
    written. **Recommend (a)** for v1. (b) can come later without breaking
-   a v1 pack.
+   a v1 pack. **Answered: (a).**
 5. **Where packs are stored.** (a) Device-local IndexedDB outside the save,
    backed up by Export (§8). (b) A new RxDB collection in the save, synced
    with the cloud save. **Recommend (a).** (b) puts a creative file inside
    the 3 MiB save and its migrations, slots and park and restore.
+   **Answered: (a).**
 6. **Where the feature sits.** (a) A new `features/player-stories/` after
    `town` in `FEATURE_ORDER`. (b) The editor in `town`. **Recommend (a)**
-   (§3).
+   (§3). **Answered: (a).**
 7. **Our story edits against open suggestions** (§13). (a) Anchor each
    suggestion to a hash and the commit it was made against, mark it
    `outdated` with old and new text when its line changes, never
    apply it automatically, keep it for credit, show it to its author, and
    record key moves in a map. (b) Leave it as it is today: the approval
    fails with `key_moved` and a moderator rejects by hand. **Recommend
-   (a)**, as PS-13, and land it before the owner's story pass.
+   (a)**, as PS-13, and land it before the owner's story pass. **Answered:
+   (a), as recommended.**
 8. **Co-op consent.** (a) Each guest opts in to watch (§9). (b) A party
    member's story plays for everyone. **Recommend (a).** It is another
-   player's free text.
+   player's free text. **Answered: (a).**
 9. **Where the editor opens.** (a) A second tab in the Team Log's scene
    ledger, "Your stories" (the brief's "in the scene ledger"). (b) Its own
    station in town. **Recommend (a)**, with (b) possible later as
-   flavor.
+   flavor. **Answered: (a).**
 
 ## §13 Story changes vs open suggestions
 
@@ -1007,5 +1050,5 @@ first rewrite of a line already marks the suggestions it leaves behind.
 
 ## Open items
 
-- none (this document is a proposal awaiting the owner's approval under #6274; no build ticket is filed until it is approved, per the brief)
-- none (PS-0 to PS-13 in §11 become tickets only on the owner's approval of §12; PS-14 needs a separate approval)
+- none (the build work is the PS-0 to PS-14 tickets filed 2026-12-13 under #6274, named by id in §11)
+- none (the design-approval gate stays on #6275 for the owner; PS-14 is not started until the owner approves §10's sharing)
