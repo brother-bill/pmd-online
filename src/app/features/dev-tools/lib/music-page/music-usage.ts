@@ -120,7 +120,7 @@ export function scoreRowTracks(score: StoryScore): { track: string; how: string 
     const out: { track: string; how: string }[] = [];
     if (score.kind === 'track') out.push({ track: score.track, how: 'from the first line' });
     if (score.kind === 'scene') for (const track of score.plays) out.push({ track, how: 'the scene plays it' });
-    if (score.kind === 'silence' && score.ambience) {
+    if (score.ambience) {
         const bed = AMBIENCE_TRACKS.find(row => row.id === score.ambience);
         if (bed?.music) out.push({ track: bed.music, how: `the ambient bed (${bed.id})` });
     }
