@@ -1241,10 +1241,15 @@ on the square or over a painting of the place (`STORY_BACKDROPS`, doc 68
 beats below plays over plain black any more). Owed, for part 2 or an art
 pass:
 
-- **Halfturn map** (item 2): A3-1a plays from the square over the
-  `halfturn` painting. Halfturn has had a walkable region map since the
-  art pass (`HalfturnScene`, doc 68 §3.2); moving the beat's home onto it
-  is still owed.
+- **Halfturn map** (item 2): Halfturn has had a walkable region map since
+  the art pass (`HalfturnScene`, doc 68 §3.2). Since 2026-12-13 A3-1a is
+  told on it: the square, where the beat is still raised, hands it to the
+  village through the R85 hand-off (`region-story-handoff.ts`,
+  `halfturn-region-cutscene.ts`), which plays it at noon, records the beat
+  and sends the player back to where they stood. The pair stand on the
+  jetty with Lapras beside it, then walk up to the sundial, where Hoothoot
+  and Slowpoke turn to them. The square tells it over the `halfturn`
+  painting only while the village's own painting will not load.
 - **Square stutter** (item 3): A3-0a plays a scripted tint flicker and two
   shakes. The two Kecleon keepers swap counters for the brothers' lines
   (2026-11-29: twins on each other's posts, the stations' own keepers
@@ -1328,13 +1333,22 @@ Still owed (everything below is staged on the square or over a painting):
   daytime wells, not the night of lit well mouths the line describes) left
   `STORY_BACKDROPS` on 2026-11-29; the CDN still serves it.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
-- **Observatory map** (item 2): A3-7a plays from the square over the
-  `observatory` painting with a cold flare; A3-7c under a dawn grade on the square. Cubchoo and Deino are
-  narrated. **Since art pass 2 (2026-11-04)** the Observatory is a walkable
-  region map (`ObservatoryScene`, the Northern Reach's Visit;
-  `feature/region/observatory.png`, drawn after the A3-7a backdrop) with
-  Cubchoo at the map wall and Deino at the fire; the beats still play from
-  the square (moving their home onto the map is the next step).
+- **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
+  Observatory is a walkable region map (`ObservatoryScene`, the Northern
+  Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
+  backdrop) with Cubchoo at the map wall and Deino at the fire. Since
+  2026-12-13 A3-7a and A3-7c are told on it through the R85 hand-off
+  (`observatory-region-cutscenes.ts`): the team round the fire, Alakazam
+  and Tyranitar by the telescope and Charizard across from them under the
+  map wall. A3-7a by day, the pair walking in by the west path; A3-7c at
+  dawn (`lightScene`), the pair already at the fire, Charizard rising over
+  it and flying off the top of the map, the pair walking away west on the
+  last line. The square records `north-dragon` before it hands A3-7c over
+  with the dragon. Each plays over the `observatory` painting on the square
+  only while the camp's own painting will not load. The same day the map's
+  fence colliders were trimmed to the drawn fence: they left a gap exactly
+  one walker wide between the fence and the tent, and nobody could get past
+  the west path's pocket into the camp.
 - **The summit** (A3-7d, A3-7e): both scenes draw `SUMMIT_BACKDROP`
   (`summit-staging.ts`) with Alakazam and Tyranitar on its snow. Until
   2026-11-29 that was the `sky-of-wells` painting, wells hanging in gray
@@ -1691,7 +1705,7 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 
 - `act3.refrain.after.1`: On the Dungeon Gate, the Riven Hours light up.
 
-**A3-1a, Halfturn (told over the `halfturn` painting)**
+**A3-1a, Halfturn (told on Halfturn's map since 2026-12-13)**
 
 - `act3.halfturn.open.1`: Lapras carries the team across the river to Halfturn. The ferry reaches the far bank before it has left the near one, and Lapras sighs.
 - `act3.halfturn.board.1`: On Halfturn's notice board, a Bronzor has pinned up its measurements. It is still looking for the second that went missing.
@@ -2165,15 +2179,21 @@ question in doc 68's Open items (#5072).
 - #6490 **Story on the quest board** (item 15, A3-4b): board notices with a
   choice or a payment (Charizard's letter and the charter are square
   scenes), and the return jobs as board missions rather than a montage.
-- #6492 **Beats onto their region maps** (item 2): A3-1a onto
-  `HalfturnScene`, A3-7a and A3-7c onto `ObservatoryScene`, through the R85
-  hand-off (`region-story-handoff.ts`). Both still play from the square
-  over a painting.
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
   and the hideout with its stash panel, Giratina's inverted arena, and the
   sky of wells as a layer with its online pulses.
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
   square's rare repeat stutter until A3-2a.
-- #6495 **Sound** (item 18): none of the act's ElevenLabs sounds exist;
-  the blizzard, wind and backwards roar are text.
+- #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
+  loop is a `shipped: false` row in `ambience-registry.ts` with its brief
+  and prompt, held under its scene's music (ducked, never replacing it):
+  the square skipping, Halfturn and the Observatory through their beats'
+  score rows (`story-score.config.ts`), and Temporal Tower, Spacial Rift
+  (the fabric tearing is in that loop), World Abyss, The Nightmare, Dark
+  Crater and Hidden Land through their Keeper scenes' `ambience`. Every
+  one is silent until its file is generated, uploaded and its row
+  flipped; the blizzard is `summit-wind`, which nothing claims (its row
+  carries the owner's windy track as music, which would replace A3-7e's
+  score), and the town's evening through the door of dusk (A3-2a) has no
+  mid-scene hook yet (Evensong's own beat holds that loop).

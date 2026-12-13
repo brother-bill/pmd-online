@@ -3639,6 +3639,13 @@ export class HubWorldScene extends DistrictScene {
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act3.halfturn':
+                        // A3-1a: Lapras ferries the team across. Told on
+                        // Halfturn's own map: the square hands it off, and the
+                        // village plays it, records the beat and sends the
+                        // player back here (`HalfturnScene`). Over the Halfturn
+                        // painting, here, only when the village's own painting
+                        // will not load.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.halfturn }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playHalfturn(ctx), script, ACT3_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -3715,16 +3722,25 @@ export class HubWorldScene extends DistrictScene {
                         return beat;
                     }
                     case 'act3.the-road-north':
-                        // A3-7a: the Observatory; both dragon doors open.
+                        // A3-7a: the Observatory; both dragon doors open. Told
+                        // on the Observatory's own map: the square hands it
+                        // off, and the camp plays it, records the beat and
+                        // sends the player back here (`ObservatoryScene`). Over
+                        // the Observatory painting, here, only when the camp's
+                        // own painting will not load.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.theRoadNorth }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playObservatory(ctx), script, ACT3_NORTH_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act3.charizard-goes': {
                         // A3-7c: `north-dragon` is the dragon whose beat played
-                        // (only one can: each excludes the other).
+                        // (only one can: each excludes the other). Recorded
+                        // here before the scene, which reads it; told on the
+                        // Observatory's map as A3-7a is.
                         const dragon = await this.northDragon();
                         if (!alive()) return null;
                         await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.charizardGoes, dragon }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -3783,12 +3799,20 @@ export class HubWorldScene extends DistrictScene {
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act4.lastlight':
-                        // A4-2a, over the Lastlight painting: the farthest lamp, Kirlia's board.
+                        // A4-2a: the farthest lamp, Kirlia's board. Told on
+                        // Lastlight's own map: the square hands it off, and the
+                        // outpost plays it, records the beat and sends the
+                        // player back here (`LastlightScene`). Over the
+                        // Lastlight painting, here, only when the outpost's own
+                        // painting will not load.
+                        if (await this.handOffRegionStory({ beat: ACT4_BEATS.lastlight }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playLastlight(ctx), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act4.masks':
-                        // After the third Path: Kirlia sends the team to the ogre's forest.
+                        // After the third Path: Kirlia sends the team to the
+                        // ogre's forest. Told on Lastlight's map as A4-2a is.
+                        if (await this.handOffRegionStory({ beat: ACT4_BEATS.masks }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playMasks(ctx), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;

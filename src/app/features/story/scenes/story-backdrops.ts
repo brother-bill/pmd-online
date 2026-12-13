@@ -28,19 +28,19 @@ export const STORY_BACKDROPS = {
     'saltlight-dusk': 'feature/story/saltlight-dusk.png',
     /** A2-3d, the Clash: the Sealed Coast, storm against sun. */
     'sealed-coast-clash': 'feature/story/sealed-coast-clash.png',
-    /** A3-1a: Halfturn, the ferry village on the river that runs both ways. */
+    /** A3-1a, while Halfturn's own map has no painting to stand on (R85): the ferry village on the river that runs both ways. */
     halfturn: 'feature/story/halfturn.png',
     /** A3-2a: the summit at night and the door of dusk. */
     'door-of-dusk': 'feature/story/door-of-dusk.png',
     /** A3-3b, A3-4a: Team Rascal's stash behind the old mill. */
     hideout: 'feature/story/hideout.png',
-    /** A3-7a: the Observatory, Team Alakazam's camp in the snow. */
+    /** A3-7a and A3-7c, while the Observatory's own map has no painting to stand on (R85): Team Alakazam's camp in the snow. */
     observatory: 'feature/story/observatory.png',
     /** Giratina's world, the inverted graypatch (doc 70 item 11). */
     'inverted-world': 'feature/story/inverted-world.png',
     /** Act 4: Harrowfield, the harvest village (A4-1a, while Harrowfield's own map has no painting to stand on, R85). */
     harrowfield: 'feature/story/harrowfield.png',
-    /** Act 4: Lastlight, the lamp at the end of the road. */
+    /** Act 4: Lastlight, the lamp at the end of the road (A4-2a and the masks, while Lastlight's own map has no painting to stand on, R85). */
     lastlight: 'feature/story/lastlight.png',
     /** Act 4 and the door of dusk's view: the Partner's town and its tower at dusk. */
     'partner-town-dusk': 'feature/story/partner-town-dusk.png',
