@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { TranslateService } from '@ngx-translate/core';
+import { Subject, of } from 'rxjs';
+import { EN_PACK } from '../../../../testing/en-pack';
 import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -8,25 +10,32 @@ import { MemoryRowBackend, type PlayerStoriesRowBackend } from './player-stories
 import { PACK_ID_A as ID_A, PACK_ID_B as ID_B, packRowOf as rowOf, scenePack } from './player-stories.testing';
 import { PlayerStoryShelfService, providePlayerStoryShelf } from './player-story-shelf';
 import { PLAYER_STORY_PACK_BACKEND } from './player-story.store';
+import { ScenePackPlayerService, type ScenePackPlayOutcome } from './scene-pack-player.service';
 
 /**
  * PS-1 (doc 90 §3): the ledger's `PLAYER_STORY_SHELF` seam. Unprovided it
  * is an empty shelf; `providePlayerStoryShelf()` makes it this feature's
- * store and the scene editor's key.
+ * store and the scene editor's key. PS-5: Play holds the stored pack to the
+ * game's validator and hands it to the player.
  */
+
+const PLAYED: ScenePackPlayOutcome = { ok: true, result: { reason: 'finished', blocksPlayed: 1, premises: new Map(), choices: new Map() } };
 
 function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend()) {
     const closed = new Subject<void>();
     const openDialog = vi.fn(() => ({ closed }));
+    const play = vi.fn(async (): Promise<ScenePackPlayOutcome> => PLAYED);
     TestBed.configureTestingModule({
         providers: [
             providePlayerStoryShelf(),
             { provide: PLAYER_STORY_PACK_BACKEND, useValue: backend },
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
             { provide: DialogService, useValue: { openDialog } },
+            { provide: ScenePackPlayerService, useValue: { play } },
+            { provide: TranslateService, useValue: { translations: { en: EN_PACK }, getTranslation: () => of(EN_PACK) } },
         ],
     });
-    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed };
+    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed, play };
 }
 
 describe('PLAYER_STORY_SHELF', () => {
@@ -74,13 +83,40 @@ describe('PLAYER_STORY_SHELF', () => {
         });
     });
 
-    it('answers why a pack does not play: missing, unreadable, or no player in this build yet', async () => {
-        const { shelf, backend } = setup();
-        await backend!.write(ID_A, await rowOf(scenePack(ID_A)), { maxBytes: Infinity });
+    it('answers why a pack does not play: missing, or unreadable', async () => {
+        const { shelf, backend, play } = setup();
         (backend as MemoryRowBackend).rows.set(ID_B, { json: '{', hash: 'x', bytes: 1, savedAt: 1 });
 
         expect(await shelf.play('0d6f3c2a-1b4e-4f5a-8c9d-0e1f2a3b4c5d')).toBe('missing');
         expect(await shelf.play(ID_B)).toBe('unreadable');
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('plays a stored pack that passes the game\'s checks, from its start', async () => {
+        const { shelf, backend, play } = setup();
+        const pack = scenePack(ID_A);
+        await backend!.write(ID_A, await rowOf(pack), { maxBytes: Infinity });
+
+        expect(await shelf.play(ID_A)).toBe('played');
+        expect(play).toHaveBeenCalledExactlyOnceWith(pack);
+    });
+
+    it('refuses, as unreadable, a stored pack naming what this build lacks, and never starts it', async () => {
+        const { shelf, backend, play } = setup();
+        const unknownKey = scenePack(ID_A, 'Hi.', {
+            acts: [{ id: 'a', title: { text: 'Act' }, scenes: [{ id: 's', title: { text: 'S' }, stage: { blank: true }, blocks: [{ kind: 'line', who: 'narrator', say: { key: 'story.not.a.real.key' } }] }] }],
+        });
+        await backend!.write(ID_A, await rowOf(unknownKey), { maxBytes: Infinity });
+
+        expect(await shelf.play(ID_A)).toBe('unreadable');
+        expect(play).not.toHaveBeenCalled();
+    });
+
+    it('answers unavailable when there is no scene or cast to play on', async () => {
+        const { shelf, backend, play } = setup();
+        play.mockResolvedValueOnce({ ok: false, reason: 'noScene' });
+        await backend!.write(ID_A, await rowOf(scenePack(ID_A)), { maxBytes: Infinity });
+
         expect(await shelf.play(ID_A)).toBe('unavailable');
     });
 
