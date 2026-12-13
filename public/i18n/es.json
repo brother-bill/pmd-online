@@ -416,6 +416,7 @@
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw": "Retirar SOS",
+            "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",

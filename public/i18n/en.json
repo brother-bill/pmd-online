@@ -1580,6 +1580,7 @@
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw": "Withdraw SOS",
+            "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",

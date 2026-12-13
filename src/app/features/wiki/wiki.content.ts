@@ -2700,6 +2700,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The board takes only a few SOS calls from you at once, and a few more in a day. Past that, the SOS goes out as a rescue code.',
                 'The item you offered cannot be changed once the SOS is up.',
                 'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
+                'If the guild cannot be reached when a rescuer gets to your team, the rescue still counts. The rescuer’s run goes on as before, and the rescue is confirmed and turned in for them once the guild answers.',
             ] },
             { title: 'Rescue codes', paragraphs: [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',

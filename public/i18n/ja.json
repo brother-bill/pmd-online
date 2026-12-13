@@ -416,6 +416,7 @@
             "withdraw-body": "SOSを取り消すと、倒れた時のペナルティが適用されます。",
             "withdraw-claimed": "{{name}}が向かっています。SOSを取り消すと、倒れた時のペナルティが適用されます。",
             "withdraw": "SOSを取り消す",
+            "withdraw-unavailable": "ギルドに接続できなかったため、SOSを取り消せませんでした。チームは待ったままで、何も失っていません。もう一度お試しください。",
             "keep-waiting": "待ち続ける",
             "unavailable": "救助を確認できませんでした。もう一度お試しください。",
             "rescue-withdrawn": "このSOSは取り消されました。救助報酬は受け取れません。",
