@@ -6579,7 +6579,8 @@
                 "fishing": "Has pescado un",
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un",
-                "gift": "El regalo del Gremio incluye un"
+                "gift": "El regalo del Gremio incluye un",
+                "sentry": "Sentret te entrega un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -7285,13 +7286,13 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Tablón (Diario del equipo)",
-                    "ampharos": "El Farero"
+                    "clerk": "Sentret: Turno de guardia"
                 },
-                "ampharos": {
+                "clerk": {
                     "greeting": {
-                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. De los dos tablones de la pared del fondo, el de la IZQUIERDA guarda vuestro Diario del equipo. Acercaos a leerlo, y luego id a mantener las cosas encendidas.",
-                        "2": "Un farol por cada nombre. Cuando queráis volver a salir, bajad en línea recta por la parte delantera de la sala, pasado el empedrado, y estaréis otra vez en el Recinto del Gremio.",
-                        "3": "Sentret dice que no debo gritar a los miembros bajo techo. No estoy gritando. Esta es mi VOZ DE INTERIOR."
+                        "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, la hoja de guardia de la puerta. La pluma vuelve.",
+                        "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: quién vigila la puerta hoy. Ese es todo el sistema de archivo. La pluma vuelve.",
+                        "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; la guardia, en el derecho. La pluma vuelve."
                     }
                 }
             }
@@ -16631,6 +16632,44 @@
             },
             "end": {
                 "done": "Tu guardia ha terminado."
+            },
+            "title": "Turno de guardia",
+            "ui": {
+                "clerk": "Sentret",
+                "rules": "Diez visitantes, de uno en uno. Nombra a cada uno por las pistas: 3 puntos con la primera pista, 2 con la segunda, 1 con la tercera. Un nombre equivocado queda descartado y aparece la siguiente pista.",
+                "paid": "La guardia de hoy tiene paga. Cuenta desde que la aceptas: si la dejas a medias, la paga de hoy se va contigo.",
+                "practice": "La guardia con paga de hoy ya está hecha. Esta es de práctica: sin paga.",
+                "practice_start": "Guardia de práctica: sin paga.",
+                "start": "Hacer la guardia",
+                "not_now": "Ahora no",
+                "clues": "Pistas",
+                "choose": "¿Quién está en la puerta?",
+                "ruled_out": "Descartado",
+                "leave": "Dejar la guardia",
+                "again": "Guardia de práctica",
+                "done": "Hecho",
+                "visitor": "El visitante {{visitor}} de {{total}} llega a la puerta."
+            },
+            "sentret": {
+                "offer": "¡Guardia en la puerta! Tú nombras a los visitantes, yo los apunto y Loudred los grita. La pluma vuelve.",
+                "practice": "¿Otra guardia? Ahora es de práctica, pero los formularios son de verdad. La pluma vuelve.",
+                "watch": "Hay alguien en la puerta. Primero las pistas, luego el nombre y después los gritos.",
+                "done": "Guardia archivada. Cada nombre, en tinta. …La pluma vuelve."
+            },
+            "loudred": {
+                "shout": "Loudred: «¡¡ES {{species}}!! ¡¡{{species}} EN LA PUERTA!!»"
+            },
+            "result": {
+                "wrong": "No es {{species}}. Siguiente pista:",
+                "points": "+{{points}} por acertarlo.",
+                "none": "Sin puntos: era el último que quedaba.",
+                "score": "Puntos: {{score}} de {{max}}."
+            },
+            "done": {
+                "score": "Guardia terminada. Puntos: {{score}} de {{max}}.",
+                "paid": "La paga de hoy: {{poke}} Poké y {{item}}.",
+                "rank": "Puntos de rango: +{{points}}.",
+                "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
             }
         }
     },
