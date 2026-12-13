@@ -987,8 +987,10 @@ export class HubWorldScene extends DistrictScene {
         this.installGateStepIn();
         // The gate's world map waits for its painting before it shows
         // anything (doc 41), so fetch it now, while the player walks over —
-        // ~64 KB, once a session; every later call is a no-op.
+        // ~64 KB, once a session; every later call is a no-op. The gate's
+        // component is a chunk off the boot path (PMD-04): fetched now too.
         this.worldMapArt.ensureLoaded();
+        this.worldMap.prefetch();
         if (isDevMode()) this.setupDevZoomKeys();
 
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
