@@ -2,7 +2,11 @@ import { TestBed } from '@angular/core/testing';
 import { Subject } from 'rxjs';
 import { SwUpdate, type UnrecoverableStateEvent, type VersionEvent } from '@angular/service-worker';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { APP_UPDATE_RELOAD, AppUpdateService, RELOADED_FROM_KEY, browserLabel, isStaleChunkError, type WorkerFailureReport } from './app-update.service';
+import { NavigationError } from '@angular/router';
+import {
+    APP_UPDATE_RELOAD, AppUpdateService, RELOADED_FROM_KEY, STALE_CHUNK_RELOAD_KEY, browserLabel, isStaleChunkError,
+    staleChunkNavigationError, type WorkerFailureReport,
+} from './app-update.service';
 import { BuildVersionService } from '../build-version/build-version.service';
 import type { BuildIdentity } from '../build-version/build-identity';
 import { WORKER_FAILED_BUILD_KEY } from './worker-registration';
@@ -10,7 +14,9 @@ import { WORKER_FAILED_BUILD_KEY } from './worker-registration';
 /**
  * The offline shell must never strand a player on the build it cached
  * (2026-10-28): a ready deploy is offered, a deploy the worker could not
- * install takes the worker away, and nothing ever reloads by itself.
+ * install takes the worker away, and a deploy never reloads by itself. The
+ * one reload the game starts is an old tab's, over a chunk its build can no
+ * longer load (PMD-ONLINE-7), once per build.
  */
 
 function setup(enabled = true) {
@@ -372,7 +378,7 @@ describe('AppUpdateService', () => {
             expect(isStaleChunkError(undefined)).toBe(false);
         });
 
-        it('with no worker in control, a newer build on the server puts the update prompt up, and never reloads', async () => {
+        it('before the app arms the reload, a newer build on the server puts the update prompt up, and never reloads', async () => {
             const { service, reload } = withBuilds('2026.11.29+1c3040c', '2026.11.30+0000000');
             await service.chunkFailed();
             expect(service.prompting()).toBe(true);
@@ -405,6 +411,161 @@ describe('AppUpdateService', () => {
             expect(servedBuild).toHaveBeenCalledOnce();
             await service.chunkFailed();
             expect(servedBuild).toHaveBeenCalledTimes(2);
+        });
+    });
+
+    describe('an old tab reloads itself once over a missing chunk (PMD-ONLINE-7)', () => {
+        const OLD_MAIN = 'main-OLD00000.js';
+        const NEW_SERVED: BuildIdentity = { version: '2026.12.09+0000000', main: 'main-NEW11111.js' };
+
+        /** A tab on `OLD_MAIN` (unless `running` says otherwise), armed with `save` and `held`, against `served`. */
+        function armed(options: {
+            running?: string | null;
+            booted?: string;
+            served?: BuildIdentity | null;
+            held?: boolean;
+            save?: () => Promise<unknown>;
+        } = {}) {
+            const made = setup(false);
+            const build = TestBed.inject(BuildVersionService);
+            vi.spyOn(build, 'version').mockReturnValue(options.booted ?? '2026.12.08+3261e8f');
+            vi.spyOn(build, 'runningMain').mockReturnValue(options.running === undefined ? OLD_MAIN : options.running);
+            vi.spyOn(build, 'servedBuild').mockResolvedValue(options.served === undefined ? NEW_SERVED : options.served);
+            const save = vi.fn(options.save ?? (async () => undefined));
+            const held = vi.fn(() => options.held ?? false);
+            made.service.reloadForStaleChunksWith({ held, save });
+            return { ...made, save, held };
+        }
+
+        it('saves, then reloads, and notes the build it left; no prompt', async () => {
+            let saved!: () => void;
+            const { service, reload, save } = armed({ save: () => new Promise<void>(resolve => { saved = resolve; }) });
+            const failed = service.chunkFailed();
+            await settle();
+            expect(save).toHaveBeenCalledOnce();
+            expect(reload).not.toHaveBeenCalled();
+            saved();
+            await failed;
+            expect(reload).toHaveBeenCalledOnce();
+            expect(service.prompting()).toBe(false);
+            expect(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)).toBe(OLD_MAIN);
+            // The update prompt's own guard sees it too: a page that comes back on this bundle is not asked again.
+            expect(sessionStorage.getItem(RELOADED_FROM_KEY)).toBe(OLD_MAIN);
+        });
+
+        it('a save that hangs or fails holds the reload up no longer than the bound', async () => {
+            const hanging = armed({ save: () => new Promise<never>(() => undefined) });
+            const failed = hanging.service.chunkFailed();
+            await vi.advanceTimersByTimeAsync(BALANCE.appUpdate.chunkReloadSaveMs - 1);
+            expect(hanging.reload).not.toHaveBeenCalled();
+            await vi.advanceTimersByTimeAsync(1);
+            await failed;
+            expect(hanging.reload).toHaveBeenCalledOnce();
+
+            TestBed.resetTestingModule();
+            sessionStorage.clear();
+            const refused = armed({ save: async () => { throw new Error('save closed'); } });
+            await refused.service.chunkFailed();
+            expect(refused.reload).toHaveBeenCalledOnce();
+        });
+
+        it('never twice from one build: a page that comes back on it and misses again gets the prompt', async () => {
+            sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, OLD_MAIN);
+            const { service, reload, save } = armed();
+            await service.chunkFailed();
+            expect(reload).not.toHaveBeenCalled();
+            expect(save).not.toHaveBeenCalled();
+            expect(service.prompting()).toBe(true);
+        });
+
+        it('a note from an older build does not hold back this one', async () => {
+            sessionStorage.setItem(STALE_CHUNK_RELOAD_KEY, 'main-OLDEST00.js'); // gitleaks:allow (a made-up bundle name)
+            const { service, reload } = armed();
+            await service.chunkFailed();
+            expect(reload).toHaveBeenCalledOnce();
+            expect(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)).toBe(OLD_MAIN);
+        });
+
+        it('a page that cannot name its bundle guards on its version string', async () => {
+            const first = armed({ running: null, served: byVersion('2026.12.09+0000000') });
+            await first.service.chunkFailed();
+            expect(first.reload).toHaveBeenCalledOnce();
+            expect(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)).toBe('2026.12.08+3261e8f');
+
+            TestBed.resetTestingModule();
+            const again = armed({ running: null, served: byVersion('2026.12.09+0000000') });
+            await again.service.chunkFailed();
+            expect(again.reload).not.toHaveBeenCalled();
+            expect(again.service.prompting()).toBe(true);
+        });
+
+        it('with no session storage to guard it, never reloads by itself', async () => {
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new DOMException('denied', 'SecurityError');
+            });
+            const { service, reload } = armed();
+            await service.chunkFailed();
+            expect(reload).not.toHaveBeenCalled();
+            expect(service.prompting()).toBe(true);
+        });
+
+        it('a dungeon floor in play gets the prompt, not a reload', async () => {
+            const { service, reload, save, held } = armed({ held: true });
+            await service.chunkFailed();
+            expect(held).toHaveBeenCalled();
+            expect(save).not.toHaveBeenCalled();
+            expect(reload).not.toHaveBeenCalled();
+            expect(service.prompting()).toBe(true);
+            expect(sessionStorage.getItem(STALE_CHUNK_RELOAD_KEY)).toBeNull();
+        });
+
+        it('the same build served, or none at all, is the network: no save, no reload', async () => {
+            const same = armed({ served: { version: '2026.12.08+3261e8f', main: OLD_MAIN } });
+            await same.service.chunkFailed();
+            expect(same.save).not.toHaveBeenCalled();
+            expect(same.reload).not.toHaveBeenCalled();
+            expect(same.service.prompting()).toBe(false);
+
+            TestBed.resetTestingModule();
+            const offline = armed({ served: null });
+            await offline.service.chunkFailed();
+            expect(offline.reload).not.toHaveBeenCalled();
+            expect(offline.service.prompting()).toBe(false);
+        });
+
+        it('a burst of failed chunks, and one more while it saves, reload once', async () => {
+            let saved!: () => void;
+            const { service, reload, save } = armed({ save: () => new Promise<void>(resolve => { saved = resolve; }) });
+            const burst = Promise.all([service.chunkFailed(), service.chunkFailed()]);
+            await settle();
+            const late = service.chunkFailed();
+            await settle();
+            saved();
+            await Promise.all([burst, late]);
+            expect(save).toHaveBeenCalledOnce();
+            expect(reload).toHaveBeenCalledOnce();
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('a page a pressed Reload did not move off its bundle takes the worker away instead', async () => {
+            sessionStorage.setItem(RELOADED_FROM_KEY, OLD_MAIN);
+            const { service, reload } = armed();
+            await service.chunkFailed();
+            await settle();
+            expect(reload).not.toHaveBeenCalled();
+            expect(unregister).toHaveBeenCalledOnce();
+            expect(service.prompting()).toBe(false);
+        });
+
+        it('a lazy route whose chunk is gone asks at once; any other navigation error does not', () => {
+            setup();
+            const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();
+            const navigation = (error: unknown) => new NavigationError(1, '/wiki', error);
+            TestBed.runInInjectionContext(() => {
+                staleChunkNavigationError(navigation(new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-XYKI4HOH.js')));
+                staleChunkNavigationError(navigation(new Error('NG04002')));
+            });
+            expect(chunkFailed).toHaveBeenCalledOnce();
         });
     });
 

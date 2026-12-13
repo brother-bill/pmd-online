@@ -19,6 +19,7 @@ import { BootNoticeComponent } from './shared/components/overlays/boot-notice/bo
 import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';
 import { AppUpdateService } from './core/services/app-update/app-update.service';
+import { RUN_IN_PLAY } from './core/services/sync/run-in-play';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.config';
@@ -53,11 +54,21 @@ export class AppComponent {
         this.bootWatch.start();
         // The offline shell's update checks, and its way out of a cached
         // build that can no longer be served (app-update.service.ts).
-        inject(AppUpdateService).start();
+        const appUpdate = inject(AppUpdateService);
+        appUpdate.start();
         inject(InputDeviceService).start();
         // Active play time (#5150): counted from the input above, written
         // to the save at a low cadence (playtime.service.ts).
-        inject(PlaytimeService).start();
+        const playtime = inject(PlaytimeService);
+        playtime.start();
+        // An old tab that meets a chunk the deploy removed reloads itself
+        // once (PMD-ONLINE-7), after writing the play time it counted, but
+        // never in the middle of a dungeon floor: that gets the prompt.
+        const runInPlay = inject(RUN_IN_PLAY);
+        appUpdate.reloadForStaleChunksWith({
+            held: () => runInPlay.inPlay(),
+            save: () => playtime.saveNow(),
+        });
         // The language packs are initialised before bootstrap, by
         // provideGameLanguage (app.config.ts), so the first frame is
         // already in the player's language.

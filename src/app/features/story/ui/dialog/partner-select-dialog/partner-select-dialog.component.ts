@@ -20,6 +20,7 @@ import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/l
 import { getPMDSpriteInfo } from '../../../../../shared/lib/pokemon-data';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { PokemonIconComponent } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 
 export interface PartnerSelectData {
     /** The quiz-assigned starter — can't also be the partner. */
@@ -71,6 +72,7 @@ interface PartnerCard {
         GridRow,
         GridCell,
         GridCellWidget,
+        PokemonIconComponent,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -104,11 +106,9 @@ interface PartnerCard {
                             (pointerenter)="grid.hover($event, slot.index)"
                             (focus)="grid.pointTo(slot.index)"
                             (click)="select(slot.item.species)">
-                            @if (slot.item.portraitUrl) {
-                            <img class="card-portrait" [src]="slot.item.portraitUrl" alt="" />
-                            } @else {
-                            <span class="card-portrait placeholder" aria-hidden="true">?</span>
-                            }
+                            <app-pokemon-icon
+                                class="card-portrait"
+                                [portraitUrl]="slot.item.portraitUrl ?? undefined" />
                             <span class="card-name">{{ slot.item.species }}</span>
                         </button>
                     </span>
@@ -226,20 +226,13 @@ interface PartnerCard {
                 background: rgba(255, 213, 79, 0.16);
             }
 
+            /* The face is app-pokemon-icon (doc 29 §6f), sized here: it
+               fills its box, so this rule is the box. No level badge, as
+               no candidate has a level until it joins. */
             .card-portrait {
                 flex: 0 0 auto;
                 width: calc(52px * var(--ui-font-scale, 1));
                 height: calc(52px * var(--ui-font-scale, 1));
-                image-rendering: pixelated;
-                border-radius: 4px;
-            }
-
-            .card-portrait.placeholder {
-                display: grid;
-                place-items: center;
-                background: rgba(255, 255, 255, 0.1);
-                font-size: calc(18px * var(--ui-font-scale, 1));
-                line-height: 1;
             }
 
             .card-name {

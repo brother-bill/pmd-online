@@ -1,6 +1,7 @@
 import { DestroyRef, Injectable, InjectionToken, computed, inject, signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { SwUpdate } from '@angular/service-worker';
+import type { NavigationError } from '@angular/router';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { BuildVersionService, DEV_BUILD_VERSION } from '../build-version/build-version.service';
 import { compareBuilds, type BuildIdentity } from '../build-version/build-identity';
@@ -16,6 +17,17 @@ import { recordWorkerFailedBuild, workerRetiredFor } from './worker-registration
 export function isStaleChunkError(error: unknown): boolean {
     const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
     return /Failed to fetch dynamically imported module|error loading dynamically imported module|Importing a module script failed/i.test(message);
+}
+
+/**
+ * The router's navigation error handler (`withNavigationErrorHandler` in
+ * `app.config.ts`): a route's `loadComponent` whose chunk is gone (the wiki,
+ * a static page's handoff) asks {@link AppUpdateService.chunkFailed} at once,
+ * whoever awaits the navigation. The error itself goes on as before, to the
+ * caller or the crash reporter.
+ */
+export function staleChunkNavigationError(navigation: NavigationError): void {
+    if (isStaleChunkError(navigation.error)) void inject(AppUpdateService).chunkFailed();
 }
 
 /**
@@ -65,6 +77,37 @@ export function browserLabel(userAgent: string): string {
  */
 export const RELOADED_FROM_KEY = 'pmd-update-reloaded-from';
 
+/**
+ * Where a tab notes the build it reloaded itself away from over a missing
+ * chunk (sessionStorage, like {@link RELOADED_FROM_KEY}): the main bundle, or
+ * the version string when the page cannot name its bundle. A page that finds
+ * its own build here already had its one reload for that build, so a second
+ * missing chunk puts the prompt up instead, and the reload can never loop.
+ */
+export const STALE_CHUNK_RELOAD_KEY = 'pmd-stale-chunk-reloaded-from';
+
+/**
+ * What the app tells {@link AppUpdateService} before it may reload by itself
+ * over a missing chunk ({@link AppUpdateService.reloadForStaleChunksWith}).
+ * The composition root fills it (`AppComponent`), since what is unsaved and
+ * what a reload would cost belong to services that already depend on this
+ * one through the crash reporter.
+ */
+export interface StaleChunkReloadHooks {
+    /**
+     * True while a reload would take something from the player that the
+     * save does not hold yet (a dungeon floor in play: the run's quicksave
+     * is at the floor's start). The update prompt goes up instead.
+     */
+    held(): boolean;
+    /**
+     * Writes what is only in memory (the play time counted since the last
+     * write). The reload waits for it, up to
+     * `BALANCE.appUpdate.chunkReloadSaveMs`, and goes ahead if it fails.
+     */
+    save(): Promise<unknown>;
+}
+
 /** How the prompt reloads the page; specs pass their own. */
 export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELOAD', {
     providedIn: 'root',
@@ -89,10 +132,10 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   match its hash) would otherwise leave the tab on the old build forever,
  *   and `unrecoverable` means the cached build cannot be served whole any
  *   more. Either way the worker is unregistered and its caches deleted, so
- *   the next load comes from the network. Nothing here ever reloads by
- *   itself: the player chooses the moment, and is never pulled out of a
- *   dungeon by a deploy (the static page handoff below is the one
- *   exception, off the game).
+ *   the next load comes from the network. A deploy never reloads the page
+ *   by itself: the player chooses the moment, and is never pulled out of a
+ *   dungeon by one. The two exceptions are the static page handoff (off
+ *   the game) and a chunk this build can no longer load (both below).
  * - **The prompt only when a reload changes something** (owner, 2026-12-02:
  *   a player already on the newest build was asked to reload on every
  *   load). A worker that fails in THIS browser fails again after the
@@ -121,7 +164,12 @@ export const APP_UPDATE_RELOAD = new InjectionToken<() => void>('APP_UPDATE_RELO
  *   `StaticPageHandoffComponent` calls {@link activateLatestVersion} and then
  *   reloads ONCE (its own per-path guard), so the navigation reaches the
  *   newest manifest and from there the network. That page is not the game,
- *   so nobody is pulled out of play; it is the one reload not the player's.
+ *   so nobody is pulled out of play.
+ * - **A missing chunk on an old tab** (PMD-ONLINE-7, {@link chunkFailed}):
+ *   whatever the player just tried cannot load on this build any more, so
+ *   the tab saves and reloads itself, once per build
+ *   ({@link STALE_CHUNK_RELOAD_KEY}), unless a dungeon floor is in play,
+ *   where the prompt goes up as before.
  * - **The kill switch** is the worker's own: deploy without `ngsw.json` (a
  *   404, never the SPA fallback, for a `.json`) and every installed worker
  *   deletes its caches and unregisters itself on its next check.
@@ -143,6 +191,10 @@ export class AppUpdateService {
     private readonly controlledAtBoot = !!this.serviceWorkers()?.controller;
     /** Builds reported from this tab when there is no storage to remember them in. */
     private readonly reportedHere = new Set<string>();
+    /** Set by the app at boot; without it a missing chunk only prompts. */
+    private staleChunkHooks: StaleChunkReloadHooks | null = null;
+    /** A reload over a missing chunk is saving and on its way: nothing else is asked. */
+    private chunkReloading = false;
     private reportWorkerFailure: ((report: WorkerFailureReport) => void) | null = null;
     private readonly pendingReports: WorkerFailureReport[] = [];
 
@@ -218,13 +270,24 @@ export class AppUpdateService {
     }
 
     /**
+     * Arms the reload over a missing chunk ({@link chunkFailed}). Called once,
+     * by the app at boot (`AppComponent`); until then a missing chunk only
+     * puts the prompt up, since nothing could be saved first.
+     */
+    reloadForStaleChunksWith(hooks: StaleChunkReloadHooks): void {
+        this.staleChunkHooks = hooks;
+    }
+
+    /**
      * A lazy chunk failed to load (PMD-ONLINE-7). When the server is serving
      * another build than the one this tab booted, this tab is the old one
-     * and the chunk's name is gone for good: Retry can never fetch it, so the
-     * update prompt goes up (the reload is the player's, as for a deploy the
-     * worker found). A worker in control already says so through
-     * `unrecoverable`; this covers a tab with none (the first visit before
-     * the worker took it, a browser without one, a worker dropped). The same
+     * and the chunk's name is gone for good: Retry can never fetch it. So the
+     * tab saves and reloads itself onto the new build, once per build
+     * ({@link reloadForStaleChunk}). A dungeon floor in play, a second miss on
+     * the same build, or no session storage to guard the reload with gets
+     * the update prompt instead (the reload is then the player's, as for a
+     * deploy the worker found). A worker in control may also say so through
+     * `unrecoverable`; this covers every tab, with a worker or none. The same
      * build served means the network failed, not the deploy: nothing
      * changes, and the scene's Retry and the connection banner speak.
      */
@@ -241,7 +304,58 @@ export class AppUpdateService {
         const running = this.build.running();
         if (!running.main && running.version === null) return;
         const served = await this.build.servedBuild();
-        if (compareBuilds(running, served).verdict === 'other') this.offer();
+        if (compareBuilds(running, served).verdict === 'other') await this.reloadForStaleChunk();
+    }
+
+    /**
+     * The tab is an old build and a chunk it needs is gone. Reload, after the
+     * save, unless that is not safe to do by itself:
+     *
+     * - a reload pressed on this bundle already came back on it (the worker
+     *   still serves it): {@link offer} takes the worker away instead;
+     * - the app never armed it, or a dungeon floor is in play
+     *   ({@link StaleChunkReloadHooks.held}): the prompt;
+     * - this tab already reloaded itself away from this build, or cannot
+     *   note that it did ({@link claimStaleChunkReload}): the prompt, so it
+     *   can never loop.
+     */
+    private async reloadForStaleChunk(): Promise<void> {
+        if (this.chunkReloading) return;
+        const hooks = this.staleChunkHooks;
+        if (this.reloadDidNotHelp() || !hooks || hooks.held() || !this.claimStaleChunkReload()) {
+            this.offer();
+            return;
+        }
+        this.chunkReloading = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = setTimeout(resolve, BALANCE.appUpdate.chunkReloadSaveMs);
+        });
+        // A save that fails still reloads: the build cannot load what the player asked for.
+        const save = Promise.resolve().then(() => hooks.save()).then(() => undefined, () => undefined);
+        await Promise.race([save, bound]);
+        clearTimeout(timer);
+        await this.reload();
+    }
+
+    /**
+     * Notes that this tab is reloading itself away from its build
+     * ({@link STALE_CHUNK_RELOAD_KEY}). False when it already did that from
+     * this build, when the page cannot name its build, or when there is no
+     * session storage to note it in: each would let the reload repeat.
+     */
+    private claimStaleChunkReload(): boolean {
+        const running = this.build.running();
+        const build = running.main ?? running.version;
+        if (build === null) return false;
+        try {
+            const session = this.session();
+            if (!session || session.getItem(STALE_CHUNK_RELOAD_KEY) === build) return false;
+            session.setItem(STALE_CHUNK_RELOAD_KEY, build);
+            return session.getItem(STALE_CHUNK_RELOAD_KEY) === build;
+        } catch {
+            return false;
+        }
     }
 
     /**

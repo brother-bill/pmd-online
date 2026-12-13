@@ -638,6 +638,18 @@ describe('CrashReportService (pmd-online)', () => {
         reports.reportRejection('dungeon/turn-loop')(new TypeError('x is undefined'));
         expect(chunkFailed).toHaveBeenCalledOnce();
     });
+
+    it('a missing chunk a call site sends itself asks too: the road out between two maps did not (PMD-ONLINE-7)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();
+        const stale = new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-XYKI4HOH.js');
+
+        reports.captureException(stale, { tags: { where: 'district/road-out' } });
+        expect(chunkFailed).toHaveBeenCalledOnce();
+
+        reports.captureException(new TypeError('x is undefined'), { tags: { where: 'district/road-out' } });
+        expect(chunkFailed).toHaveBeenCalledOnce();
+    });
     describe("an uncaught error that is not the game's (PMD-ONLINE-16, -17)", () => {
         /** A throw whose only frames are another origin's script, as a browser would give it. */
         const foreign = (message: string) =>
