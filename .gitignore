@@ -6,6 +6,10 @@ local-assets
 /docs/faq/*
 !/docs/faq/README.md
 .turbo
+# ESLint's cache. `pnpm run lint` keeps it in node_modules/.cache/eslint/,
+# but a bare `eslint --cache` writes .eslintcache into the working directory,
+# and a committed copy made every PR that lints conflict with main (add/add).
+.eslintcache
 # Compiled output
 /dist
 /tmp
