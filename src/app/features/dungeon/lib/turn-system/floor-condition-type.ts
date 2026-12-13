@@ -32,5 +32,22 @@ export const TERRAIN_TYPES: Readonly<Partial<Record<FloorConditionType, string>>
     psychicTerrain: 'Psychic',
 };
 
+/**
+ * Terrain Pulse's type on each terrain (main series; no Mystery Dungeon
+ * game has the move). Misty Terrain powers up no type, but it still turns
+ * Terrain Pulse Fairy.
+ */
+export const TERRAIN_PULSE_TYPES: Readonly<Partial<Record<FloorConditionType, string>>> = {
+    electricTerrain: 'Electric',
+    grassyTerrain: 'Grass',
+    mistyTerrain: 'Fairy',
+    psychicTerrain: 'Psychic',
+};
+
+/** The moves the terrain changes by name (`floor-conditions.ts`), and the one that ends it. */
+export const TERRAIN_PULSE_MOVE = 'Terrain Pulse';
+export const EXPANDING_FORCE_MOVE = 'Expanding Force';
+export const TERRAIN_ENDING_MOVE = 'Ice Spinner';
+
 /** Grassy Terrain's halved quakes (Super Mystery Dungeon). */
 export const GRASSY_HALVED_MOVES: ReadonlySet<string> = new Set(['Earthquake', 'Bulldoze', 'Magnitude']);

@@ -1020,10 +1020,14 @@ export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = 
     lines.push('');
     lines.push('Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-system or pokemon-data file names. Each plays as plain damage today. A check adds the move to `audit-move-mechanics.reference.ts` with the page it read.');
     lines.push('');
-    lines.push('| Move | EoS | Dex says | Enemies | Starters by Lv 20 |');
-    lines.push('|---|---|---|---|---|');
-    for (const row of unchecked) {
-        lines.push(`| ${cell(row.name)} | ${row.eos ? '✓' : ''} | ${cell(row.unchecked ?? '')} | ${cell(enemiesCell(row.usage))} | ${cell(names(row.usage.starters))} |`);
+    if (unchecked.length === 0) {
+        lines.push('None today.');
+    } else {
+        lines.push('| Move | EoS | Dex says | Enemies | Starters by Lv 20 |');
+        lines.push('|---|---|---|---|---|');
+        for (const row of unchecked) {
+            lines.push(`| ${cell(row.name)} | ${row.eos ? '✓' : ''} | ${cell(row.unchecked ?? '')} | ${cell(enemiesCell(row.usage))} | ${cell(names(row.usage.starters))} |`);
+        }
     }
     lines.push('');
     lines.push(...renderTracking(rows, tracking));

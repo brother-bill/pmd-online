@@ -2329,11 +2329,15 @@ export class CombatResolver {
         /** What this use settled once for all its targets (`resolveStrike`). */
         use: StrikeUse = {},
     ): CombatResult {
-        // Mold Breaker: the target's abilities are off for the whole of this
-        // strike (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit
-        // reactions, a status immunity), and back on the moment it returns.
-        return withAbilitiesSuppressed(attacker, target, () =>
-            this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+        // Mold Breaker, or a move that ignores abilities (Moongeist Beam):
+        // the target's abilities are off for the whole of this strike
+        // (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit reactions, a
+        // status immunity), and back on the moment it returns.
+        return withAbilitiesSuppressed(
+            attacker,
+            target,
+            () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
+            typeless ? undefined : moveName,
         );
     }
 

@@ -90,9 +90,9 @@ test('the Scarlet and Violet rows are exactly the moves the rule admits', async 
     for (const move of MYSTERY_DUNGEON_LEFT_OUT) decided.add(move);
     const expected = [...admitted].filter(move => !decided.has(move));
     assert.deepEqual(sorted(SCARLET_VIOLET_TM_MOVES), sorted(expected));
-    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared
-    // and Heat Wave; more only as a held move's check clears.
-    assert.ok(rows.size >= 127, `at least the 127 built on 2026-12-13; got ${rows.size}`);
+    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared,
+    // Heat Wave, and the two #6320 cleared; more only as a held move's check clears.
+    assert.ok(rows.size >= 129, `at least the 129 on sale after 2026-12-13; got ${rows.size}`);
 });
 
 test('the rule keeps the catalog pass\'s three non-Mystery Dungeon rows and brings Heat Wave back', async () => {
@@ -119,17 +119,15 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     }
     // Held for doc 83: a check that found a difference, or no check yet
     // (doc 06 section 3.11's Open items).
-    const held: Record<string, 'differs' | 'unchecked'> = {
+    const held: Record<string, 'differs'> = {
         'Throat Chop': 'differs',
         'Alluring Voice': 'differs',
         'Burning Jealousy': 'differs',
         'Grassy Glide': 'differs',
         'Supercell Slam': 'differs',
         Poltergeist: 'differs',
-        'Expanding Force': 'unchecked',
-        'Ice Spinner': 'unchecked',
-        'Psychic Fangs': 'unchecked',
-        'Stored Power': 'unchecked',
+        'Expanding Force': 'differs',
+        'Psychic Fangs': 'differs',
     };
     const checks = checkIfReached(Object.keys(held));
     for (const [move, check] of Object.entries(held)) {
@@ -141,6 +139,8 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     for (const move of ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast']) {
         assert.ok(rows.has(move), move);
     }
+    // And the two #6320's check cleared the same day.
+    for (const move of ['Ice Spinner', 'Stored Power']) assert.ok(rows.has(move), move);
 });
 
 test('a Scarlet and Violet disc costs 6,500 and takes its tier from the move', () => {

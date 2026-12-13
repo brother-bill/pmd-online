@@ -33,12 +33,14 @@ export const TRAPPING_VOLATILE = 'partiallytrapped';
 export const INFLICTED_IMMOBILIZE_MOVE_IDS: readonly string[] = ['block', 'meanlook', 'spiderweb', 'fairylock'];
 
 /**
- * Damaging moves whose dex trap lives in a secondary's `onHit` (a "cannot
- * escape" with no volatile the dungeon maps), so the profile names them.
- * Both are moves EoS never had; the hold they lay is a Shadow Hold, because
- * mainline's version only stops the target leaving and nobody squeezes it.
+ * Damaging moves whose dex trap lives in an `onHit` (a "cannot escape" with
+ * no volatile the dungeon maps), so the profile names them. All are moves
+ * EoS never had; the hold they lay is a Shadow Hold, because mainline's
+ * version only stops the target leaving and nobody squeezes it. Jaw Lock's
+ * main-series lock holds its user too; here it holds the target alone, as
+ * this game's Wrap does.
  */
-export const DEX_ONHIT_TRAP_MOVE_IDS: readonly string[] = ['spiritshackle', 'anchorshot'];
+export const DEX_ONHIT_TRAP_MOVE_IDS: readonly string[] = ['spiritshackle', 'anchorshot', 'jawlock'];
 
 /**
  * EoS's turn ranges, read from the ROM (pret's decompilation,
@@ -104,13 +106,14 @@ export const NON_EOS_TRAP_MOVE_IDS: readonly string[] = [
     'thundercage',
     'spiritshackle',
     'anchorshot',
+    'jawlock',
     'fairylock',
 ];
 
 /**
  * The hold for a trapping move EoS never had, in EoS's own shapes (doc 83
  * §3.9): a dex `partiallytrapped` move binds like EoS's Constriction, and
- * Spirit Shackle, Anchor Shot and Fairy Lock lay a Shadow Hold. A damaging
+ * Spirit Shackle, Anchor Shot, Jaw Lock and Fairy Lock lay a Shadow Hold. A damaging
  * move lays it at the dex's chance (100) held to doc 83 §4.1's
  * `BALANCE.nonEosStatusChanceCap`; Fairy Lock is a status move, so its
  * hold is its whole effect and lands whenever the move does.

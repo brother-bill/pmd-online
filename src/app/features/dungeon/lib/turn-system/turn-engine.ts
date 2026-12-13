@@ -179,12 +179,13 @@ import {
     hitsAllySide,
     isHealBlockedMove,
     strikesOnCast,
+    TERRAIN_ENDING_MOVE,
     TERRAINS,
     TOGGLED_CONDITIONS,
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
-import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
+import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
 /** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
@@ -8687,9 +8688,19 @@ export class TurnEngine implements TurnEngineContext {
      * Dungeon moves 2/2: lay the floor condition a move names, on the same
      * paths the weather moves take (every screen on a shared floor runs this
      * for every cast it sees). A room already standing ENDS instead (Gates to
-     * Infinity); a terrain replaces any other terrain.
+     * Infinity); a terrain replaces any other terrain, and Ice Spinner ends it.
      */
     private checkFloorConditionMove(moveName: string): void {
+        // Ice Spinner (main series, in no Mystery Dungeon game) ends the
+        // terrain, on the same cast-level path as the moves that lay one.
+        if (moveName === TERRAIN_ENDING_MOVE) {
+            const terrain = activeTerrain(this.getFloorConditions());
+            if (terrain) {
+                this.store.clearFloorCondition(terrain);
+                this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(terrain) });
+            }
+            return;
+        }
         const condition = FLOOR_CONDITION_MOVES[moveName];
         if (!condition) return;
         if (TOGGLED_CONDITIONS.has(condition) && this.getFloorConditions().includes(condition)) {
