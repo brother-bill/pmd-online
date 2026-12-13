@@ -77,7 +77,9 @@ export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: 
  * Snow, Cliff and Canyon hold the 19×19 (`grand`, 2026-12-13): measured
  * from the door, their nearest arrival point, road sign or road home is
  * 236, 344 and 200 px off, and a 19×19 reaches 152. The other four stop at
- * 15×15 (`full`).
+ * 15×15 (`full`). The Garden stays there on purpose (2026-12-13): its yard
+ * is one path, and a 17×17 or 19×19 adds only 10 or 20 free cells, under
+ * the 64 one ring adds (doc 67 §4.1, `terrain-station-reach.spec.ts`).
  */
 export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
     forest: 'full',
