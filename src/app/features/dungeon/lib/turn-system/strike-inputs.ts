@@ -14,6 +14,7 @@ import {
     getPMDMove,
     hiddenPlaceOf,
     moveDamageRule,
+    moveRankStep,
     ohkoAccuracy,
     ohkoRefusal,
     stageToMultiplier,
@@ -36,6 +37,7 @@ import {
     activeAbility,
 } from './ability-engine';
 import { genderOf } from './gender';
+import { strikeMoveRank } from './body-move-ranks';
 import {
     CHEERLEADER_ATK_STAGES,
     iqAccuracyMultiplier,
@@ -59,6 +61,8 @@ export interface StrikeUse {
     psywaveRatio?: number;
     /** Me First's factor on the called move's damage (`EntityAction.damageScale`). */
     damageScale?: number;
+    /** Another move called this one (`EntityAction.calledMove`): it fights at rank 1 (doc 87 §4). */
+    calledMove?: boolean;
 }
 
 /**
@@ -69,16 +73,26 @@ export interface StrikeUse {
  * No draw is made for a refused target. A weather that makes the move a
  * sure hit (Thunder in rain, Blizzard in hail: `weatherSureHit`) makes it
  * PMD's sure-hit accuracy, 0, so no draw is made for it either.
+ *
+ * The move's own accuracy carries the attacker's rank in it (doc 87 §3.2:
+ * +1 a rank for a 70–95 move, never above 95, `strikeMoveRank`), and the
+ * stages, weather and IQ skills apply after it as before. `use` says
+ * whether another move called this one, which is rank 1.
  */
 export function strikeMoveAccuracy(
     move: Pick<PMDMove, 'id' | 'accuracy'> | null,
     attacker: DungeonEntity,
     target: DungeonEntity,
     weather?: string | null,
+    use?: Pick<StrikeUse, 'calledMove'>,
 ): number | null {
     if (move && weatherSureHit(move.id, weather)) return 0;
     const accuracy = move?.accuracy ?? 100;
-    if (!move || moveDamageRule(move.id) !== 'ohko') return accuracy;
+    if (!move) return accuracy;
+    if (moveDamageRule(move.id) !== 'ohko') {
+        const rank = strikeMoveRank(attacker, move.id, use);
+        return rank === 1 ? accuracy : accuracy + moveRankStep(move.id, rank).accuracyBonus;
+    }
     const user = { level: attacker.stats.level, boss: !!(attacker.isBoss || attacker.isRaidBoss) };
     const foe = { level: target.stats.level, boss: !!(target.isBoss || target.isRaidBoss) };
     if (ohkoRefusal(user, foe)) return null;
@@ -208,7 +222,10 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather }) : undefined;
+    const attackerTypes = attacker.stats.types;
+    const variableType = move
+        ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes })
+        : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
     // attack stays typeless), read where Ion Deluge's floor retype is.
@@ -216,7 +233,7 @@ export function strikeMoveType(
         ? undefined
         : move && abilityNormalizes(attacker)
           ? 'Normal'
-          : floorMoveType(variableType ?? move?.type, conditions);
+          : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
     const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
     return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
 }
@@ -334,6 +351,8 @@ export function strikeDamageContext(
     const rule = move ? moveDamageRule(move.id) : undefined;
     const { dungeonId, naturalGiftItem, conditions, floorType } = strikeMoveType(attacker, move, context, typeless);
     const { hits } = getMoveMechanics(moveName);
+    // The regular attack wears Tackle's stats but is not Tackle: it never ranks.
+    const moveRank = typeless || !move ? 1 : strikeMoveRank(attacker, move.id, use);
     return {
         // Variable-power context (pmd-move-power.ts). Each field is
         // read only by the moves whose rule names it.
@@ -417,5 +436,8 @@ export function strikeDamageContext(
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),
         ...(floorType ? { moveType: floorType } : {}),
+        // The attacker's rank in this move (doc 87 §3.1). Only a rank above
+        // 1 is written, so a rankless strike's context is what it always was.
+        ...(moveRank > 1 ? { moveRank } : {}),
     };
 }

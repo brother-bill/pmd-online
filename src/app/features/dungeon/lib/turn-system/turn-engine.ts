@@ -179,12 +179,13 @@ import {
     hitsAllySide,
     isHealBlockedMove,
     strikesOnCast,
+    TERRAIN_ENDING_MOVE,
     TERRAINS,
     TOGGLED_CONDITIONS,
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
-import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
+import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
 /** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
@@ -202,6 +203,7 @@ import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
+import { moveRankPpBonuses } from './body-move-ranks';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
@@ -1525,14 +1527,16 @@ export class TurnEngine implements TurnEngineContext {
         // enemies need no line here because a new floor spawns new ones.
         this.clearFloorScopedPartyState();
 
-        // Init PP tracking for player + allies (Multitalent IQ raises max PP)
+        // Init PP tracking for player + allies (Multitalent IQ raises max PP,
+        // and so does each move's rank, doc 87 §3.3)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
             this.playerAdapter.moves,
             iqMultitalentBonus(this.playerAdapter),
+            moveRankPpBonuses(this.playerAdapter),
         );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally));
+            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally), moveRankPpBonuses(ally));
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
@@ -8687,9 +8691,19 @@ export class TurnEngine implements TurnEngineContext {
      * Dungeon moves 2/2: lay the floor condition a move names, on the same
      * paths the weather moves take (every screen on a shared floor runs this
      * for every cast it sees). A room already standing ENDS instead (Gates to
-     * Infinity); a terrain replaces any other terrain.
+     * Infinity); a terrain replaces any other terrain, and Ice Spinner ends it.
      */
     private checkFloorConditionMove(moveName: string): void {
+        // Ice Spinner (main series, in no Mystery Dungeon game) ends the
+        // terrain, on the same cast-level path as the moves that lay one.
+        if (moveName === TERRAIN_ENDING_MOVE) {
+            const terrain = activeTerrain(this.getFloorConditions());
+            if (terrain) {
+                this.store.clearFloorCondition(terrain);
+                this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(terrain) });
+            }
+            return;
+        }
         const condition = FLOOR_CONDITION_MOVES[moveName];
         if (!condition) return;
         if (TOGGLED_CONDITIONS.has(condition) && this.getFloorConditions().includes(condition)) {
@@ -9156,6 +9170,7 @@ export class TurnEngine implements TurnEngineContext {
                     recruit.id,
                     recruit.moves,
                     iqMultitalentBonus(recruit),
+                    moveRankPpBonuses(recruit),
                 );
         } else if (placement === 'storage') {
             this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });

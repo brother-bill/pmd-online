@@ -46,6 +46,9 @@ export interface MdReference {
 const BP = 'https://bulbapedia.bulbagarden.net/wiki/';
 const RESOLVER = 'src/app/features/dungeon/lib/turn-system/combat-resolver.ts';
 const MOVE_SUPPORT = 'src/app/features/dungeon/lib/turn-system/move-support.ts';
+const MOVE_POWER = 'src/app/shared/lib/pokemon-data/pmd-move-power.ts';
+const FLOOR_RULES = 'src/app/features/dungeon/lib/turn-system/floor-conditions.ts';
+const ABILITY_ENGINE = 'src/app/features/dungeon/lib/turn-system/ability-engine.ts';
 
 /**
  * Read 2026-12-05 through the wiki's API (`action=parse&prop=wikitext`),
@@ -175,6 +178,266 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Psyshock_(move)`,
     },
 
+    // ─── The audit's 31 unchecked moves (#6320) ───
+    // Read 2026-12-13 off the Wayback Machine's 2026 snapshots of each page
+    // (Bulbapedia's own server answered with a Cloudflare challenge, as it
+    // did for doc 06's TM check). Only Stored Power has a Mystery Dungeon
+    // section; every other move here is in no Mystery Dungeon game, so its
+    // row is the main series' Effect section held to doc 83's rules (§3.4:
+    // the nearest EoS sibling's rule shape; §4.2: a condition on the order
+    // of moves within a turn has no dungeon meaning unless a speed reading
+    // gives it one). Jaw Lock's snapshot did not load (HTTP 403 twice); its
+    // row is the dex's description, which is the page's first sentence. A
+    // move fixed in this pass reads `same` and names the file its rule is in.
+    astralbarrage: {
+        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe and nothing else, which is plain damage at the range the classifier gives a spread.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Astral_Barrage_(move)`,
+    },
+    bloodmoon: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed.',
+        differs: true,
+        gap: 'plain damage: usable every turn, where the main series forbids it twice running, recharge\'s family in §3.8',
+        owner: 'deferred',
+        file: 'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+        source: `${BP}Blood_Moon_(move)`,
+    },
+    boltbeak: {
+        explorers: 'No Mystery Dungeon game. Main series: double power when the user attacks before the target. Here: ×2 when the user\'s travel speed is above the target\'s, Electro Ball\'s dungeon reading of speed (rule `moves-first`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Bolt_Beak_(move)`,
+    },
+    coreenforcer: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Ability is suppressed if it already moved that turn (Gastro Acid\'s state).',
+        differs: true,
+        gap: 'plain damage: no Gastro Acid on the target, whose "already moved this turn" condition needs a dungeon reading',
+        owner: 'status-chance',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
+        source: `${BP}Core_Enforcer_(move)`,
+    },
+    doubleshock: {
+        explorers: 'No Mystery Dungeon game. Main series: fails unless the user is Electric-type; on use the user loses its Electric type (typeless if it was pure Electric).',
+        differs: true,
+        gap: 'plain damage: the user keeps its Electric type and can repeat it, Burn Up\'s price, which no move here pays',
+        owner: 'self-ko',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/self-ko.ts',
+        source: `${BP}Double_Shock_(move)`,
+    },
+    dragonenergy: {
+        explorers: 'No Mystery Dungeon game. Main series: Eruption\'s formula (150 × HP ÷ max HP) on every adjacent foe. Here: Eruption\'s EoS falloff on the user\'s HP (rule `user-hp-falloff`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Dragon_Energy_(move)`,
+    },
+    expandingforce: {
+        explorers: 'No Mystery Dungeon game. Main series: on Psychic Terrain under a grounded user, ×1.5 power (with the terrain\'s own boost) and it hits both foes. Here: the ×1.5 (`floorConditionDamageScale`).',
+        differs: true,
+        gap: 'one target on Psychic Terrain too: the main series spreads it to every foe, and a move\'s range here cannot change with the floor',
+        owner: 'range',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/range.ts',
+        source: `${BP}Expanding_Force_(move)`,
+    },
+    fishiousrend: {
+        explorers: 'No Mystery Dungeon game. Main series: double power when the user attacks before the target. Here: Bolt Beak\'s rule (`moves-first`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Fishious_Rend_(move)`,
+    },
+    gigatonhammer: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the user cannot select it twice in a row unless it failed.',
+        differs: true,
+        gap: 'plain damage: usable every turn, where the main series forbids it twice running, recharge\'s family in §3.8',
+        owner: 'deferred',
+        file: 'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+        source: `${BP}Gigaton_Hammer_(move)`,
+    },
+    glaciallance: {
+        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe and nothing else, which is plain damage at the range the classifier gives a spread.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Glacial_Lance_(move)`,
+    },
+    glaiverush: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, then the user is Wide Open until its next move: every move against it hits and deals double damage.',
+        differs: true,
+        gap: 'plain damage: the user is never left Wide Open, a state no body here has',
+        owner: 'status-chance',
+        file: 'src/app/features/dungeon/lib/turn-system/status-engine.ts',
+        source: `${BP}Glaive_Rush_(move)`,
+    },
+    icespinner: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and any terrain on the field ends. Here: the terrain ends on the cast-level floor path the terrain moves lay it on (`checkFloorConditionMove`), so a miss ends it too.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/features/dungeon/lib/turn-system/turn-engine.ts',
+        source: `${BP}Ice_Spinner_(move)`,
+    },
+    ivycudgel: {
+        explorers: 'No Mystery Dungeon game. Main series: high critical-hit ratio; Grass-type in the Teal Mask, the other masks retype it. Every Ogerpon here is the Teal Mask (the boss spawns as species 1017, and no mask is an item), so plain Grass damage with the ratio the crit roll reads is the move.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Ivy_Cudgel_(move)`,
+    },
+    jawlock: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and neither the user nor the target can switch out or flee. Here: Anchor Shot\'s Shadow Hold on the target at doc 83 §4.1\'s capped chance; the user is not held, as this game\'s Wrap does not hold its user.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/trapping.ts',
+        source: `${BP}Jaw_Lock_(move)`,
+    },
+    moongeistbeam: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, ignoring the target\'s ignorable Abilities. Here: the dungeon\'s Mold Breaker path (`withAbilitiesSuppressed`, `moveIgnoresAbilities`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: ABILITY_ENGINE,
+        source: `${BP}Moongeist_Beam_(move)`,
+    },
+    multiattack: {
+        explorers: 'No Mystery Dungeon game. Main series: Normal-type unless the user holds a Memory. This game has no Memory items, so it is always the plain Normal hit.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Multi-Attack_(move)`,
+    },
+    orderup: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and a stat rise only when a Tatsugiri is in the user\'s mouth through Commander. This game has no Commander, so it is plain damage.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Order_Up_(move)`,
+    },
+    overdrive: {
+        explorers: 'No Mystery Dungeon game. Main series: damage to every foe and nothing else (a sound move), which is plain damage at the range the classifier gives a spread.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Overdrive_(move)`,
+    },
+    photongeyser: {
+        explorers: 'No Mystery Dungeon game. Main series: physical when the user\'s Attack is above its Sp. Atk, and it ignores the target\'s Abilities. Here: the Mold Breaker path for the Abilities, and @smogon/calc\'s own Photon Geyser case picks the category off the user\'s stats (the base Necrozma here, the only holder, is special).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: ABILITY_ENGINE,
+        source: `${BP}Photon_Geyser_(move)`,
+    },
+    plasmafists: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and Normal moves are Electric for the rest of that turn. A dungeon turn has no rest of the turn to carry it (doc 83 §4.2), and the user\'s own hit is already Electric, so plain damage is the move.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Plasma_Fists_(move)`,
+    },
+    powertrip: {
+        explorers: 'No Mystery Dungeon game. Main series: Stored Power\'s rule in Dark, +20 power per raised stage. Here: Stored Power\'s rule (`raised-user`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Power_Trip_(move)`,
+    },
+    psychicfangs: {
+        explorers: 'No Mystery Dungeon game. Main series: Brick Break\'s rule, removing Reflect, Light Screen and Aurora Veil from the target\'s side before the damage. Brick Break\'s Explorers row shatters the target\'s Reflect or Light Screen.',
+        differs: true,
+        gap: 'plain damage: the target\'s Reflect and Light Screen stay, as they do under Brick Break here, an EoS move',
+        owner: 'protection',
+        file: RESOLVER,
+        source: `${BP}Psychic_Fangs_(move)`,
+    },
+    ragingfury: {
+        explorers: 'No Mystery Dungeon game. Main series: Outrage\'s rule (the user rampages 2 to 3 turns, then is confused). Outrage\'s Explorers row is 2 to 5 strikes in one use, then the user is confused.',
+        differs: true,
+        gap: 'plain damage: one strike and no confusion, as the EoS moves Outrage, Thrash and Petal Dance play here too',
+        owner: 'multi-hit',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/multi-hit.ts',
+        source: `${BP}Raging_Fury_(move)`,
+    },
+    revelationdance: {
+        explorers: 'No Mystery Dungeon game. Main series: its type is the user\'s primary type. Here: rule `user-type`, read by the damage and by every type-keyed reaction.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Revelation_Dance_(move)`,
+    },
+    shelltrap: {
+        explorers: 'No Mystery Dungeon game. Main series: the user sets a trap; if a foe\'s physical move hits it that turn, it blasts every adjacent foe, and otherwise it fails.',
+        differs: true,
+        gap: 'plain damage on its own turn: no trap that answers a physical hit, Counter\'s family in §3.15',
+        owner: 'counter',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/counter.ts',
+        source: `${BP}Shell_Trap_(move)`,
+    },
+    spectralthief: {
+        explorers: 'No Mystery Dungeon game. Main series: before the damage, the user takes every raised stage the target has, and the target\'s go to neutral.',
+        differs: true,
+        gap: 'plain damage: no raised stage changes hands',
+        owner: 'stat-stages',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts',
+        source: `${BP}Spectral_Thief_(move)`,
+    },
+    storedpower: {
+        explorers: 'Gates to Infinity and Super Mystery Dungeon: more power for every increased stat stage the user has. Here: the main series\' +20 a raised stage on the dex\'s 20, each stat counted to +6 and travel speed left out (rule `raised-user`). Before this, the calc was built with no stages and it was always 20.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: MOVE_POWER,
+        source: `${BP}Stored_Power_(move)`,
+    },
+    sunsteelstrike: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, ignoring the target\'s ignorable Abilities. Here: the dungeon\'s Mold Breaker path (`withAbilitiesSuppressed`, `moveIgnoresAbilities`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: ABILITY_ENGINE,
+        source: `${BP}Sunsteel_Strike_(move)`,
+    },
+    syrupbomb: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target\'s Speed falls a stage at the end of each of the next three turns. Here: one speed level down on every hit, which wears off on its own timed clock (`DEX_VOLATILE_STAGES`, doc 83 §4.9).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/stat-stages.ts',
+        source: `${BP}Syrup_Bomb_(move)`,
+    },
+    terastarstorm: {
+        explorers: 'No Mystery Dungeon game. Main series: Stellar-type and a spread only for Terastallized Terapagos-Stellar; otherwise a single-target Normal hit. This game has no Terastal and its Terapagos is the Normal Form, so plain damage is the move.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Tera_Starstorm_(move)`,
+    },
+    terrainpulse: {
+        explorers: 'No Mystery Dungeon game. Main series: on any terrain under a grounded user, double power and the terrain\'s type (Electric, Grass, Fairy, Psychic), with the terrain\'s own boost on top. Here: the same, from the floor\'s terrain (`floorMoveType`, `floorConditionDamageScale`).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: FLOOR_RULES,
+        source: `${BP}Terrain_Pulse_(move)`,
+    },
+
     // ─── Doc 06 §3.11's eleven held Scarlet and Violet TMs ───
     // Read 2026-12-13 off the Wayback Machine's December 2026 snapshots of
     // each page (Bulbapedia's own API answered this job's requests with a
@@ -295,7 +558,7 @@ export const UNCHECKED_GROUP = 'unchecked-group';
  * fails, so a new candidate cannot land untracked.
  */
 export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
-    /** #6320: check the unchecked moves against Bulbapedia's Mystery Dungeon pages (#6319 files it as its own ticket). */
+    /** #6320 checked the 31 moves the audit first listed; a move that turns up unchecked later is tracked here again. */
     [UNCHECKED_GROUP]: { ticket: '#6320' },
 };
 

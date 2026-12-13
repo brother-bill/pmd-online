@@ -295,6 +295,14 @@ export interface PMDDamageContext {
     gravity?: boolean;
     wonderRoom?: boolean;
     moveType?: TypeName;
+    /**
+     * The attacker's rank in this move (doc 87 §3.1), 1 to 5: the resolved
+     * power for this use is scaled by the rank's step (`rankedPower`) before
+     * the calc sees it. Absent, 1, or a move that does not rank is exactly
+     * no change. The caller decides who has a rank (turn-system's
+     * `strikeMoveRank`: a called move, a wild body or a guest is rank 1).
+     */
+    moveRank?: number;
 }
 
 /** Result of a PMD damage calculation */

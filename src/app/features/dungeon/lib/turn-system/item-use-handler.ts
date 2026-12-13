@@ -53,6 +53,7 @@ import { ITEM_THROW_LAUNCH_MS, itemThrowFlightMs } from '../item-throw-animation
 import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
 import { wholeFloorTiles } from './whole-floor-tiles';
+import { moveRankPpBonus } from './body-move-ranks';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -1732,7 +1733,7 @@ export class ItemUseHandler {
                 return false;
             }
             target.moves[slot] = move;
-            this.ppTracker?.replaceMove(target.id, forget, move);
+            this.ppTracker?.replaceMove(target.id, forget, move, moveRankPpBonus(target, move));
             context.addMessage('dungeon.log.item.tm-replaced', {
                 name: who(target),
                 forgot: forget,
@@ -1742,7 +1743,7 @@ export class ItemUseHandler {
             return true;
         }
         target.moves.push(move);
-        this.ppTracker?.addMove(target.id, move);
+        this.ppTracker?.addMove(target.id, move, moveRankPpBonus(target, move));
         context.addMessage('dungeon.log.item.tm-learned', {
             name: who(target),
             move,

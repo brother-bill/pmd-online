@@ -16,7 +16,7 @@ import {
     MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
-    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn,
+    WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
     REGIONAL_WILD_COUNT, REGISTER_SECTION_ID, SEAL_TABLE,
@@ -283,7 +283,8 @@ describe('battle calculations', () => {
 
     it('quotes the tuning numbers the engine uses', () => {
         const text = prose('battle');
-        expect(text).toContain(`×${BALANCE.enemyDamageScalar}`);
+        expect(text).toContain(ENEMY_DAMAGE_SCALAR_WORDS);
+        for (const row of BALANCE.enemyDamageScalarByLevel) expect(ENEMY_DAMAGE_SCALAR_WORDS).toContain(`×${row.scalar}`);
         expect(text).toContain(`×${BALANCE.burnPhysicalScalar}`);
         expect(text).toContain(`The chance is ${Math.round(BALANCE.critRate * 1000) / 10}%`);
         expect(text).toContain(`The Super Luck ability adds ${Math.round(BALANCE.abilities.superLuckCritBonus * 100)} points`);
@@ -768,7 +769,7 @@ describe('wild Pokémon moves (#6025)', () => {
         expect(words).toMatch(/draws between the moves it can use and its regular attack/);
         expect(words).toMatch(/The fewer moves it can use, the likelier the regular attack/);
         expect(words).toMatch(/cannot reach you, it uses its regular attack when it stands beside you, and takes a step/);
-        expect(words).toContain('Early enemies never use very strong moves.');
+        expect(words).toContain(`Early enemies never use very strong moves: ${ENEMY_BP_CAP_WORDS}.`);
         expect(words).toMatch(/Bosses keep their own moves/);
         expect(topic().bullets!.some(line => line.includes('traps'))).toBe(true);
         for (const source of ['enemy-ai.ts', 'wild-moveset.ts', 'enemy-spawner.ts']) {
@@ -808,6 +809,11 @@ describe('wild Pokémon moves (#6025)', () => {
             sets.add([...moves].sort().join('/'));
         }
         expect(sets.size).toBeGreaterThan(1);
+    });
+
+    it('quotes the base-power cap and the enemy damage rows from BALANCE', () => {
+        expect(ENEMY_BP_CAP_WORDS).toBe('nothing above 40 power up to dungeon level 10, 60 up to 25 and 80 up to 50');
+        expect(ENEMY_DAMAGE_SCALAR_WORDS).toBe('×0.9 up to level 15, ×1.2 up to level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker’s level');
     });
 
     it('keeps very strong moves from early enemies (enemyMoveBpCapByDL)', () => {

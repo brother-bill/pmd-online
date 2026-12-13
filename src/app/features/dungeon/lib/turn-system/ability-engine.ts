@@ -3,7 +3,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { getPMDAbilityMechanics } from '../../../../shared/lib/pokemon-data';
+import { getPMDAbilityMechanics, moveIgnoresAbilities } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
@@ -52,12 +52,21 @@ function suppressed(entity: DungeonEntity): boolean {
 /**
  * Run `resolve` with `target`'s abilities off when `attacker` holds Mold
  * Breaker (EoS's `DefenderAbilityIsActive`: every ability of the defender is
- * off while a Mold Breaker attacks it). The attacker's own abilities, and
+ * off while a Mold Breaker attacks it), or when the move itself ignores
+ * abilities (`moveIgnoresAbilities`: Moongeist Beam, Sunsteel Strike, Photon
+ * Geyser), which takes the same path. The attacker's own abilities, and
  * every other body's, are untouched. `resolve` must be synchronous: the
  * suppression ends when it returns.
  */
-export function withAbilitiesSuppressed<T>(attacker: DungeonEntity, target: DungeonEntity, resolve: () => T): T {
-    if (attacker === target || moldBroken.has(target) || !held(attacker, 'moldBreaker')) return resolve();
+export function withAbilitiesSuppressed<T>(
+    attacker: DungeonEntity,
+    target: DungeonEntity,
+    resolve: () => T,
+    /** The move being resolved; absent for the typeless regular attack. */
+    moveName?: string,
+): T {
+    const breaks = held(attacker, 'moldBreaker') || (moveName !== undefined && moveIgnoresAbilities(moveName));
+    if (attacker === target || moldBroken.has(target) || !breaks) return resolve();
     moldBroken.add(target);
     try {
         return resolve();

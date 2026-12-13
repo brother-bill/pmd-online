@@ -1,6 +1,6 @@
 /**
  * Every `sound/battle` key the game can ask the CDN for whose MP3 the CDN
- * carries: the list `battle-sfx-keys.ts` holds.
+ * carries: the list `src/app/shared/config/battle-sfx-keys.ts` holds.
  *
  * Which keys the game can ask for:
  *

@@ -33,6 +33,8 @@ const nodeProcess = (globalThis as { process?: { env: Record<string, string | un
 // app root (an IDE's vitest, a script one level up) read — or under
 // UPDATE_GOLDENS, wrote — a path that is not this golden.
 const GOLDEN_PATH = join(import.meta.dirname, '../../../../../testing/goldens/combat-replay.golden.json');
+// The same encounter with the leader's move at rank 5 (doc 87 §3, MR-3).
+const RANK5_GOLDEN_PATH = join(import.meta.dirname, '../../../../../testing/goldens/combat-replay.rank5.golden.json');
 const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
 
 function makeEntity(
@@ -57,12 +59,25 @@ function makeEntity(
     };
 }
 
+/** What a variant of the encounter changes. Absent: the original encounter, exactly. */
+interface EncounterOptions {
+    /** The leader's move; Tackle by default. */
+    playerMove?: string;
+    /** `DungeonEntity.moveRanks` for each side; none by default. */
+    playerRanks?: Record<string, number>;
+    enemyRanks?: Record<string, number>;
+}
+
 describe('combat replay golden (doc 11 §3)', () => {
-    function runEncounter(): string[] {
+    function runEncounter(options: EncounterOptions = {}): string[] {
         seedGameplayRng(0xc0ffee);
         const statusEngine = new StatusEngine();
         const player = makeEntity('player', 'Pikachu', 1, true);
         const enemy = makeEntity('enemy-0', 'Rattata', 2, false);
+        const playerMove = options.playerMove ?? 'Tackle';
+        player.moves = [playerMove];
+        if (options.playerRanks) player.moveRanks = options.playerRanks;
+        if (options.enemyRanks) enemy.moveRanks = options.enemyRanks;
         const log: string[] = [];
 
         const context: TurnEngineContext = {
@@ -89,7 +104,7 @@ describe('combat replay golden (doc 11 §3)', () => {
             if (attacker.stats.hp <= 0 || defender.stats.hp <= 0) break;
             const results = CombatResolver.resolve(
                 attacker,
-                { type: 'attack', moveName: 'Tackle' },
+                { type: 'attack', moveName: attacker === player ? playerMove : 'Tackle' },
                 context,
             );
             log.push(`round=${round} damage=${results[0]?.damage ?? -1}`);
@@ -118,5 +133,38 @@ describe('combat replay golden (doc 11 §3)', () => {
         // review the fixture diff and commit it — that IS the review.
         const golden = JSON.parse(readFileSync(GOLDEN_PATH, 'utf8')) as string[];
         expect(log).toEqual(golden);
+    });
+
+    /**
+     * The leader's Stone Edge at rank 5 (doc 87 §3): 100 power → 110 and
+     * accuracy 80 → 84. The wild Rattata carries a rank-5 record of its own,
+     * which a wild body never reads (§4), so its Tackle is today's. A rank
+     * makes no draw of its own, so a change here is a change in the numbers
+     * a strike reads, never in the stream.
+     */
+    describe('at rank 5 (doc 87 §3)', () => {
+        const RANK5: EncounterOptions = {
+            playerMove: 'Stone Edge',
+            playerRanks: { stoneedge: 5 },
+            enemyRanks: { tackle: 5 },
+        };
+
+        it('differs from the same encounter at rank 1, so the rank is what it pins', () => {
+            const ranked = runEncounter(RANK5);
+            expect(ranked).toEqual(runEncounter(RANK5));
+            expect(ranked).not.toEqual(runEncounter({ playerMove: 'Stone Edge' }));
+            // The wild side's record is read as rank 1.
+            expect(runEncounter({ enemyRanks: { tackle: 5 } })).toEqual(runEncounter());
+        });
+
+        it('pins the golden outcome (regenerate via pnpm test:goldens:update)', () => {
+            const log = runEncounter(RANK5);
+            if (UPDATE_GOLDENS) {
+                writeFileSync(RANK5_GOLDEN_PATH, JSON.stringify(log, null, 2) + '\n');
+                return;
+            }
+            const golden = JSON.parse(readFileSync(RANK5_GOLDEN_PATH, 'utf8')) as string[];
+            expect(log).toEqual(golden);
+        });
     });
 });

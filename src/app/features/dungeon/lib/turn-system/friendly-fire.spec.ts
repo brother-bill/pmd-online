@@ -17,7 +17,7 @@ import { setGameplayRng, resetGameplayRng } from '../../../../shared/lib/util/rn
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import { RemotePeerEntity } from './remote-peer-entity';
 import { areHostile, isEnemy } from './entity-queries';
-import { BALANCE } from '../../../../shared/config/balance.config';
+import { enemyDamageScalarFor } from '../../../../shared/config/balance.config';
 import { pushLog } from '../../../../../testing/log-text';
 
 describe('hitsAllySide (move data)', () => {
@@ -307,7 +307,7 @@ describe('the leader’s move slots say who a room-wide move would catch', () =>
  *
  * `applyEnemyDamageTuning` is a knob for the AI's outgoing damage (doc 01).
  * Running player-vs-player damage through it would silently rescale every
- * spar by `enemyDamageScalar`, and nobody would see it in a number — the
+ * spar by the enemy damage scalar, and nobody would see it in a number — the
  * two spars would just quietly hit for different amounts than the same two
  * Pokémon do anywhere else in the game.
  */
@@ -344,7 +344,7 @@ describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () =
         return results.reduce((total, r) => total + (r.damage ?? 0), 0);
     }
 
-    it('an opposing peer hits HARDER than an identical enemy — it is not scaled', () => {
+    it('an opposing peer hits differently from an identical enemy — it is not scaled', () => {
         const opponent = new RemotePeerEntity('bbb-peer', 'Rattata', 20, { x: 1, y: 1 });
         opponent.setSparringTeams('b', 'a');
         opponent.moves = ['Tackle'];
@@ -368,13 +368,14 @@ describe('sparring damage never takes the enemy tuning layer (doc 25 §5)', () =
         const enemyDamage = hitThePlayer(realEnemy);
 
         expect(peerDamage).toBeGreaterThan(0);
-        // The enemy's swing took enemyDamageScalar; the sparring partner's
-        // identical swing did not — so the untuned number is the tuned one
-        // back-divided by the scalar, give or take the tuning layer's round()
-        expect(enemyDamage).toBeLessThan(peerDamage);
-        expect(Math.abs(peerDamage - enemyDamage / BALANCE.enemyDamageScalar)).toBeLessThanOrEqual(
-            1,
-        );
+        // The enemy's swing took its level's enemy scalar (×1.2 at Lv 20,
+        // `enemyDamageScalarByLevel`); the sparring partner's identical swing
+        // did not — so the untuned number is the tuned one back-divided by
+        // the scalar, give or take the tuning layer's round()
+        const scalar = enemyDamageScalarFor(realEnemy.stats.level);
+        expect(scalar).not.toBe(1);
+        expect(enemyDamage).not.toBe(peerDamage);
+        expect(Math.abs(peerDamage - enemyDamage / scalar)).toBeLessThanOrEqual(1);
     });
 
     it('a CO-OP teammate mirror is unchanged — still an ally, still untuned', () => {

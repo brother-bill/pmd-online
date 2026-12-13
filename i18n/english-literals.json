@@ -218,6 +218,10 @@
             "count": 1,
             "reason": "internal 1: move name passed to the move lookup"
         },
+        "src/app/features/dungeon/lib/turn-system/floor-condition-type.ts": {
+            "count": 3,
+            "reason": "internal 3: move name compared with the move being resolved"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
             "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
@@ -397,6 +401,10 @@
         "src/app/features/multiplayer/ui/dialog/trade-dialog/trade-dialog.component.ts": {
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
+        },
+        "src/app/features/player-stories/lib/validate-pack.ts": {
+            "count": 36,
+            "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
         },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
             "count": 8,
@@ -587,7 +595,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1384,
+            "count": 1388,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
