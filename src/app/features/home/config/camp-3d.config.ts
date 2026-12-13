@@ -1083,7 +1083,11 @@ export const CAMP_3D = {
      * blade lawn (`camp-3d-blade-grass.ts`, 4,417 B gzip alone when it was
      * the Forest's, `Camp3dScene.loadBladeGrass`, asked for by a setting
      * that draws grass on a camp that grows it).
-     * Measured 179,072 B (2026-12-06: the road home's whole mouth and gold
+     * Measured 179,182 B (2026-12-13, #6142: the yard editor's fit past the
+     * walk's zoom, `StageSetCamera`'s `fitMaxDistance`, for the 19×19 yard;
+     * 179,232 B with a runtime check of it, which went to the camp's spec
+     * instead to fit, 18 B under this ceiling);
+     * 179,072 B (2026-12-06: the road home's whole mouth and gold
      * shaft as its click target, and the pointing hand over what a click
      * would use, owner report that day. `main` measured 179,117 B, 83 B
      * under this ceiling, and the branch 180,220 B with both in the camp's
