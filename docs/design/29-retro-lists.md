@@ -1348,11 +1348,19 @@ call (`moveToParty` / `moveToStorage` / `setLeader` / `removeFromRoster`).
 **No schema change** — named boxes would need a field and a migration, and
 this is not that ticket.
 
-**Left after it** (both under Open items). Three older Pokémon faces are
-hand-rolled subsets of `PokemonIconComponent` and should adopt it:
-`home-residents-dialog` (`.icon` + `.level`), `travelling-pokemon-pane` and
-`partner-select-dialog`. `scripts/probe-register-keys.cjs` walks the row
-markup and is stale; its checks live in the unit spec now.
+**Left after it.** Three older Pokémon faces were hand-rolled subsets of
+`PokemonIconComponent`: `home-residents-dialog` (`.icon` + `.level`),
+`travelling-pokemon-pane` and `partner-select-dialog`. They adopted it on
+2026-12-13 (#6474): the residents' cell is the icon with its `Lv` badge
+(the localized `common_units.level_compact` where it drew a bare number),
+the partner card is the icon with no badge (no candidate has a level yet),
+and the traveling row is the icon with its ✨ for a shiny, where a ★ after
+the name used to say it (on the icon ★ is a favorite). That row keeps its
+level as a column of its own, because the level carries the cap ("Lv 100
+(Lv 150 in brobot)"). A large detail-pane portrait (the residents' action
+panel, the register's detail pane) is not an icon and keeps its `<img>`.
+`scripts/probe-register-keys.cjs` walks the row markup and is stale; its
+checks live in the unit spec now.
 
 ---
 
@@ -1847,9 +1855,9 @@ role. It is unverified, not verified-green.
       `sticky-held-items.dialog.spec.ts` rewritten for the box;
       `checkbox-keyboard.spec.ts` follows the one checkbox left (the shiny
       filter); the sweep and scroll-ownership audits know one grid helper
-- [ ] Under Open items: `home-residents-dialog`, `travelling-pokemon-pane`
-      and `partner-select-dialog` adopt `PokemonIconComponent`; the stale
-      `scripts/probe-register-keys.cjs` is not ported
+- [x] `home-residents-dialog`, `travelling-pokemon-pane` and
+      `partner-select-dialog` adopt `PokemonIconComponent` (2026-12-13,
+      #6474); the stale `scripts/probe-register-keys.cjs` is not ported
 
 ### The sweep — twelve surfaces (2026-09-14, §7b)
 
@@ -1952,10 +1960,6 @@ and the four adopters (§6–§6g) are built, and `story-text-dialog` no longer
 listens for arrows on the document (R6). This is what the doc still leaves
 undone.
 
-- #6474 **Three Pokémon faces adopt `PokemonIconComponent`** (§6f).
-  `home-residents-dialog`, `travelling-pokemon-pane` and
-  `partner-select-dialog` still draw their own portrait `<img>` and level;
-  only the register uses the shared icon.
 - none (the probe is stale and its checks moved to
   `team-management-dialog.component.spec.ts`, §6f)
   **Port `scripts/probe-register-keys.cjs` to the register's box.** The

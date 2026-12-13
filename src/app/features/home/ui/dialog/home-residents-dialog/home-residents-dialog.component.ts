@@ -34,6 +34,7 @@ import { entryFormeSpecies, getPMDSpecies } from '../../../../../shared/lib/poke
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
 import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { PokemonIconComponent } from '../../../../../shared/components/pokemon-icon/pokemon-icon.component';
 
 /** Which list a cell came from — the action it offers is the difference. */
 type ResidentSide = 'here' | 'waiting';
@@ -103,6 +104,7 @@ type ResidentSide = 'here' | 'waiting';
         GridCell,
         GridCellWidget,
         PmdTabStripComponent,
+        PokemonIconComponent,
     ],
     template: `
         <app-pmd-dialog-frame
@@ -173,14 +175,9 @@ type ResidentSide = 'here' | 'waiting';
                                     (pointerenter)="hoverCell($event, grid, slot.index)"
                                     (focus)="point(slot.index)"
                                     (click)="openPanel(slot.item, slot.index)">
-                                    @if (portraitUrl(slot.item); as url) {
-                                    <img class="art" [src]="url" alt="" />
-                                    } @else {
-                                    <span class="art placeholder" aria-hidden="true">?</span>
-                                    }
-                                    <span class="level" aria-hidden="true">{{
-                                        slot.item.level
-                                    }}</span>
+                                    <app-pokemon-icon
+                                        [portraitUrl]="portraitUrl(slot.item)"
+                                        [level]="slot.item.level" />
                                 </button>
                             </span>
                             }
@@ -436,34 +433,14 @@ type ResidentSide = 'here' | 'waiting';
                 border-color: rgba(128, 216, 255, 0.65);
             }
 
+            /* The panel's large face. A cell's face is app-pokemon-icon
+               (doc 29 §6f): the portrait, and the level riding it, because
+               the level is the one number that decides between two of the
+               same species and the name is one focus away in the info line. */
             .art {
                 width: 100%;
                 height: 100%;
                 object-fit: contain;
-            }
-
-            .art.placeholder {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                opacity: 0.45;
-                font-size: calc(14px * var(--ui-font-scale, 1));
-                line-height: 1;
-            }
-
-            /* The level rides the icon rather than taking a line of its own:
-               it is the one number that decides between two of the same
-               species, and the name is one focus away in the info line. */
-            .level {
-                position: absolute;
-                right: 1px;
-                bottom: 0;
-                padding: 0 1px;
-                background: rgba(0, 0, 0, 0.65);
-                border-radius: calc(2px * var(--ui-chrome, 1));
-                font-size: max(var(--ui-text-floor, 0px), calc(9px * var(--ui-font-scale, 1)));
-                line-height: 1.1;
-                color: #ffe082;
             }
 
             /* A card over the grid's lower edge, not a page that replaces
