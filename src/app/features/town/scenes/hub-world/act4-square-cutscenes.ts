@@ -17,6 +17,7 @@ import { oldWellMark } from './act2-well-cutscene';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { storySfxKey } from '../../../story/config/story-sound.config';
 import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../dungeon/scenes/keeper-memory';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
@@ -1017,6 +1018,8 @@ export function playLastlight(ctx: Act2SquareContext): Promise<void> {
                           0: () => void cast.emote('lampent', '…'),
                           // "Lampent lights the lamp. Kirlia flinches, then apologizes."
                           1: () => {
+                              const lamp = storySfxKey('lampCatch');
+                              if (lamp) ctx.playSfx(lamp);
                               void held.flare(LASTLIGHT_LAMP, { peak: 0.35, inMs: still ? 0 : 500, holdMs: 400, outMs: still ? 0 : 900 });
                               void cast.hop('kirlia');
                           },
@@ -1772,8 +1775,9 @@ export function namesAnimations(script: StoryScript): CutsceneAnimationDecl {
 /**
  * A4-7a: Nib's name, said by everyone, over the guild hall, with the guild
  * on it (`NAMES_STAGING`). Ampharos reads the last name on his list,
- * everyone turns to Nib for "Nib.", the name rings (a ♪), Nib starts (a hop
- * and a "!"), and Team Rascal have their say.
+ * everyone turns to Nib for "Nib.", the name rings (a ♪ and the "name
+ * returned" stinger, `STORY_SFX`), Nib starts (a hop and a "!"), and Team
+ * Rascal have their say.
  */
 export function playNames(ctx: Act2SquareContext, opts: { hadNickname: boolean }): Promise<void> {
     const L = ACT4_SQUARE_LINES.names;
@@ -1803,7 +1807,12 @@ export function playNames(ctx: Act2SquareContext, opts: { hadNickname: boolean }
                             cast.face('partner', 'left');
                             cast.face('ampharos', 'left');
                         },
-                        2: () => void cast.emote('nib', '♪'),
+                        // The name rings: the "name returned" stinger (doc 71 A4-7a, doc 14 §6).
+                        2: () => {
+                            void cast.emote('nib', '♪');
+                            const stinger = storySfxKey('nameReturned');
+                            if (stinger) ctx.playSfx(stinger);
+                        },
                     };
                 }
                 if (lines === L.nib) {

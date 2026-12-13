@@ -17,7 +17,7 @@ import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-eve
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
-import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { TOWN_BELL_SFX } from '../../../story/config/story-sound.config';
 import { ACT3_SQUARE_CAST, ACT3_SQUARE_LINES } from '../hub-world/act3-square-cutscenes';
 import { poiNpcPoint } from '../district/district-poi';
 import { SKYREACH_MAP } from './region-maps';
@@ -235,7 +235,7 @@ export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkSto
                 move(partner, stopPartner),
             ]));
         }
-        ctx.playSfx(BELL_RING_SFX);
+        ctx.playSfx(TOWN_BELL_SFX);
         hero?.face('up');
         partner?.face('up');
         await bounded(ctx.director.wait(900));
@@ -276,7 +276,7 @@ export async function playLongWalk(ctx: LongWalkContext, story: Pick<LongWalkSto
         }
         if (chime) chime.faceToward(partner?.position ?? chime.position);
         for (let ring = 0; ring < HAND_CHIMES; ring++) {
-            ctx.playSfx(BELL_RING_SFX);
+            ctx.playSfx(TOWN_BELL_SFX);
             if (chime) await bounded(ctx.director.emote(chime.sprite, CHIME_GLYPH));
             else await bounded(ctx.director.wait(550));
         }

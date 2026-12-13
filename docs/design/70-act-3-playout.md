@@ -2185,5 +2185,15 @@ question in doc 68's Open items (#5072).
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
   square's rare repeat stutter until A3-2a.
-- #6495 **Sound** (item 18): none of the act's ElevenLabs sounds exist;
-  the blizzard, wind and backwards roar are text.
+- #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
+  loop is a `shipped: false` row in `ambience-registry.ts` with its brief
+  and prompt, held under its scene's music (ducked, never replacing it):
+  the square skipping, Halfturn and the Observatory through their beats'
+  score rows (`story-score.config.ts`), and Temporal Tower, Spacial Rift
+  (the fabric tearing is in that loop), World Abyss, The Nightmare, Dark
+  Crater and Hidden Land through their Keeper scenes' `ambience`. Every
+  one is silent until its file is generated, uploaded and its row
+  flipped; the blizzard is `summit-wind`, which nothing claims (its row
+  carries the owner's windy track as music, which would replace A3-7e's
+  score), and the town's evening through the door of dusk (A3-2a) has no
+  mid-scene hook yet (Evensong's own beat holds that loop).
