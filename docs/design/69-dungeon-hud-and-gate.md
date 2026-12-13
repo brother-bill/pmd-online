@@ -1120,7 +1120,7 @@ in the Controls dialog):
 |---|---|---|
 | Use move 1–4 | 1–4 | hold LT (move wheel) |
 | Use quick item 1–8 | Shift+1–8 | hold RT (item wheel) |
-| Minimap size | M | View/Back |
+| Minimap size | M | (none: R3 to the map button) |
 | Fold party cards | P | |
 | Fold log | L | |
 | Fold requests | J | |
@@ -1146,6 +1146,31 @@ empty bag opens nothing and is announced. Every pad button already has a
 job on a floor, so it ships with none; one bound in the Controls dialog
 works at once. The Bag button names the key ("Bag (I)"). Every
 on-screen key hint names the bound key and the pad button.
+
+**Pad routes for the direct keys** (#6105). Every row of the table is
+rebindable to a pad button as well as a key, and a bound button answers.
+The overlay registers each move, quick slot, map size and fold action on
+its bound buttons with `LibGamepadService` (one effect per action over
+`InputBindingsService.buttonsFor`, so a remap is live at once, under the
+name `hudPadActionName` gives it), and a down press runs `runAction` under
+the keys' own guard (`hudInputLive`: a live floor, no dialog, no ground
+menu, neither wheel, no scene). A held button is one press, as a held key
+is. HUD focus mode and the map's cursor keep their own routes
+(`HUD_FOCUS_PAD`), Talk is the scene's prompt, and the bag's route is the
+ground menu's, so none of them is registered twice. The pure part is
+`hud-pad-actions.ts`.
+
+The floor's own buttons are refused. A, X, START, Y, LT, RT, LB (the emote
+ring is live on a floor), RB, SELECT and the d-pad do their work outside
+the binding map (`DUNGEON_FLOOR_PAD_BUTTONS`, each with its owner), so a
+`dungeon`-group action bound to one would answer on the floor's own press:
+RT would open the item wheel and use a slot at once. `findBindingConflict`
+refuses them, and the Controls dialog names the floor's use ("RT opens the
+quick-item wheel on a dungeon floor."). B, L3 and R3 stay bindable: their
+owners on a floor are bindings (Sprint, the map's cursor, HUD focus mode),
+so a player who moves Sprint off B may give B to a quick slot. A binding
+saved before the refusal is kept, but it gives way on a floor (the routes
+drop those buttons, `floorFreeButtons`), and its row in the dialog says so.
 
 **Touch.** Every toolbar button, move card, item slot, fold chevron and the
 Bag/Menu buttons are ≥ 44×44 CSS px (the deck's floor). A tap on a move card
