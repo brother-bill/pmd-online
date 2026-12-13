@@ -214,6 +214,7 @@ const REPORT_REASON_KEYS: Readonly<Record<PlayerReportReason, string>> = {
     name: 'story.player-card.report.reason.name',
     harassment: 'story.player-card.report.reason.harassment',
     cheating: 'story.player-card.report.reason.cheating',
+    guild: 'story.player-card.report.reason.guild',
     other: 'story.player-card.report.reason.other',
 };
 

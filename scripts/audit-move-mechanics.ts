@@ -765,8 +765,13 @@ export function uncheckedReason(name: string, mechanics: MoveMechanics, handled:
     return desc;
 }
 
-/** Every row of the table, sorted by move name. */
-export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
+/**
+ * Every row of the table, sorted by move name. `asPriority` classifies every
+ * row as if it were in the priority subset, which a TM disc alone does not
+ * put a move in: that is how a move's Check is read before anything reaches
+ * it (`checkIfReached`).
+ */
+export function classify(usage: Map<string, MoveUsage>, asPriority = false): MoveRow[] {
     const handled = handledNames();
     const rows: MoveRow[] = [];
     for (const [name, use] of usage) {
@@ -774,7 +779,7 @@ export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
         const eos = Object.hasOwn(PMD_MOVE_DATA, mechanics.id);
         const risks = riskFlags(name, mechanics);
         const used = use.enemies.size + use.bosses.size + use.dojo.size + use.starters.size > 0;
-        const priority = used || risks.length > 0;
+        const priority = asPriority || used || risks.length > 0;
         const gaps = priority ? ruleGaps(name, mechanics, eos) : [];
         const reference = MD_REFERENCE[mechanics.id];
         if (priority && reference?.differs) {
@@ -794,6 +799,25 @@ export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
         });
     }
     return rows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+/** A priority row's Check column, without the owners a `differs` names. */
+export type MoveCheck = 'same' | 'differs' | 'unchecked';
+
+/**
+ * The Check each move would read once a route reaches it: `same` when the
+ * audit finds no difference from Bulbapedia's Mystery Dungeon data or the
+ * doc-83 rule, `differs` or `unchecked` otherwise. Doc 06's TM rule (section
+ * 3.11) sells a Scarlet and Violet TM's move only when it reads `same`
+ * (`tm-rule.spec.ts`).
+ */
+export function checkIfReached(moves: readonly string[]): Map<string, MoveCheck> {
+    const usage = new Map(moves.map(move => [move, emptyUsage()]));
+    const checks = new Map<string, MoveCheck>();
+    for (const row of classify(usage, true)) {
+        checks.set(row.name, row.gaps.length > 0 ? 'differs' : row.unchecked ? 'unchecked' : 'same');
+    }
+    return checks;
 }
 
 // ─── Rendering ─────────────────────────────────────────────────────────────

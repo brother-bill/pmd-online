@@ -287,6 +287,14 @@ export function dailyShopStockSizes(kind: RolledShopKind, rankTier: number): num
 }
 
 /**
+ * Each rolled counter's candidates, built once. `SHOP_PRICING` and the
+ * registry are fixed when their modules load, and past 1,020 rows V8 holds
+ * each as a dictionary, where every `Object.entries` walk costs about ten
+ * times what it did (doc 06 section 3.11's discs took both to 1,115).
+ */
+const SHOP_CANDIDATES = new Map<RolledShopKind, readonly [string, ShopPricing][]>();
+
+/**
  * What a rolled counter draws from, with each row's weight, in the order the
  * draw walks them. Each counter carries exactly its own category: green
  * Kecleon consumables + ordinary held items, purple TMs. Furniture is
@@ -299,13 +307,18 @@ export function dailyShopStockSizes(kind: RolledShopKind, rankTier: number): num
  * holds that).
  */
 export function dailyShopCandidates(kind: RolledShopKind): [string, ShopPricing][] {
-    return Object.entries(SHOP_PRICING).filter(([key, p]) => {
-        const item = ITEM_REGISTRY[key];
-        if (!item || p.shopWeight <= 0 || item.megaStone) return false;
-        if (item.category === 'material' || item.category === 'tool') return false;
-        if (item.category === 'furniture') return false;
-        return (item.category === 'tm') === (kind === 'tms');
-    });
+    let candidates = SHOP_CANDIDATES.get(kind);
+    if (!candidates) {
+        candidates = Object.entries(SHOP_PRICING).filter(([key, p]) => {
+            const item = ITEM_REGISTRY[key];
+            if (!item || p.shopWeight <= 0 || item.megaStone) return false;
+            if (item.category === 'material' || item.category === 'tool') return false;
+            if (item.category === 'furniture') return false;
+            return (item.category === 'tm') === (kind === 'tms');
+        });
+        SHOP_CANDIDATES.set(kind, candidates);
+    }
+    return candidates.map(([key, p]) => [key, p]);
 }
 
 /** The staples a rolled counter lists every day: the green counter's, none at the TM counter. */

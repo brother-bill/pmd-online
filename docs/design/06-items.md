@@ -352,7 +352,8 @@ and HM the catalog pass (§3.9) lacked, on the same price ladder (1,200 a
 status disc, 1,500 an attack, 2,500 a 100+ power finisher; replaced by Sky's
 own prices on 2026-12-12, "Sky's prices" below), plus Heat Wave
 and Work Up, which were asked for by name though Sky never sold them (Heat
-Wave's TM was retired on 2026-12-12: "Heat Wave is retired", below). Left
+Wave's TM was retired on 2026-12-12, "Heat Wave is retired" below, and is a
+Scarlet and Violet TM since, §3.11). Left
 out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
 Snatch, Recycle, Stealth Rock and Sleep Talk. Cut and Vacuum-Cut are out
 because the dex carries neither (re-checked 2026-12-12, in the next
@@ -368,8 +369,8 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 129 discs on sale (Heat Wave's is retired) on a 4–6 row shelf, any one
-  disc is there about one day in twenty-six.
+  With 256 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
   TM stalls (`stallShare`, after the evolution stall's own roll): the purple
@@ -424,9 +425,10 @@ again, so the shop keeps them as TMs: that is faithful to the later games.
 **3. Rows that appear in no Mystery Dungeon table:** Agility, Air Slash, Bug
 Buzz and Heat Wave. Heat Wave was asked for by name in the Discord thread and
 owner-approved on 2026-12-10; the other three predate it (the catalog pass,
-§3.9). Heat Wave is retired (below). Agility, Air Slash and Bug Buzz stay on
-sale for now, and are an open item. Work Up and Dazzling Gleam are in the
-Rescue Team DX and Super Mystery Dungeon tables, so they are faithful.
+§3.9). Heat Wave was retired (below). All four are Scarlet and Violet TMs, so
+§3.11's rule sells them: Agility, Air Slash and Bug Buzz stay on sale (#6499),
+and Heat Wave's disc is back. Work Up and Dazzling Gleam are in the Rescue
+Team DX and Super Mystery Dungeon tables, so they are faithful.
 
 **4. Super Mystery Dungeon and Rescue Team DX TMs the shop lacked (30).**
 Twenty-nine are added. Nature Power is the one left out: it stays withheld,
@@ -462,6 +464,14 @@ shops (a few for Gold Bars). Rescue Team DX has them in dungeons, Monster
 Houses, Kecleon shops, the Pokémon Square wares and treasure boxes.
 
 ### Heat Wave is retired (owner, 2026-12-12)
+
+**Reversed the same day.** The owner approved §3.11's rule, which sells every
+Scarlet and Violet TM the Mystery Dungeon tables lack, and Heat Wave is one:
+its row moved from `RETIRED_TM_LIST` back to the end of `TM_LIST` (in
+`SCARLET_VIOLET_TM_LIST`), under the same `tm_heat_wave` id, so a saved bag's
+disc is the item on sale. `RETIRED_TM_LIST` is empty, and the retirement
+rules below stand for the next item retired; `retired-items.spec.ts` keeps
+its sweeps for that one. As written on 2026-12-12:
 
 Heat Wave is not a real Mystery Dungeon TM, so its disc is sold and found
 nowhere now. Its definition is not deleted, because saved bags may hold the
@@ -507,8 +517,8 @@ Sky's order down to our income:
   HMs are 7,500. Sky's shop table prices no disc for its weather TMs (Hail,
   Sunny Day, Rain Dance, Sandstorm), Double Team or Rock Tomb, and the later
   games' discs and Agility, Air Slash and Bug Buzz are not in it at all;
-  each of those 41 rows (Heat Wave's retired one included) takes the 6,500
-  Sky gives every TM past TM50.
+  each of those 41 rows (Heat Wave's, retired then, included) takes the
+  6,500 Sky gives every TM past TM50, as do §3.11's Scarlet and Violet rows.
 - **Sell.** A tenth of buy (`BALANCE.tmSupply.sellShare`, owner): 600 to
   900. Other items sell back at about 30%.
 - **Tier.** Stated per disc, never read off the price (owner): Sky's prices
@@ -549,34 +559,35 @@ Vault's bounds follow the reference price (doc 24 §5): Kecleon Imports asks
 generator's rule was left as it is (owner). Every TM is now unique, so only
 a 5★ notice, which takes a unique item on a quarter of its draws, can pay
 one; before, 115 of the 129 discs were rare and turned up from 3★. Both
-daily-board goldens were re-recorded. The Open item below follows it.
+daily-board goldens were re-recorded. The owner left the band as it is
+(#6508, Open items below).
 
 ### Open items
 
-- #6499 **Agility, Air Slash and Bug Buzz are in no Mystery Dungeon TM
-  table.** They predate the faithfulness pass (the catalog pass, §3.9) and
-  stay on sale until the owner rules on them. Retiring one is
-  `RETIRED_TM_LIST` plus a regenerated market table and daily-board golden,
-  as Heat Wave's was.
-- #6508 **TMs left the board's rare band** (filed 2026-12-12 with the Sky prices
-  change; the ticket's number goes here once the board has it). At 6,000 to
+- #6499 done: **Agility, Air Slash and Bug Buzz stay on sale** (owner,
+  2026-12-12). They are in no Mystery Dungeon TM table, but all three are
+  Scarlet and Violet TMs, so §3.11's rule keeps them, where they were in
+  `TM_LIST`; `scripts/tm-rule.spec.ts` holds them to the rule.
+- #6508 done: **the band stays as it is** (owner, 2026-12-12). At 6,000 to
   9,000 every disc is unique, so a TM is a 5★ notice's reward only (doc 05
   §2, `BOARD_REWARD_TUNING.itemBands`), where 3★ and 4★ notices used to pay
-  one too. The owner kept the band rule; whether TMs should keep a place on
-  the 3★ and 4★ rows (a category rule in `board-rewards.ts`, or a band
-  override in `generate-market-items.ts`) is the ticket's question. Either
-  fix remaps the board, so it moves both daily-board goldens.
+  one too. No category rule in `board-rewards.ts` and no band override in
+  `generate-market-items.ts`; §3.11's discs are unique the same way.
 
-## §3.11 TMs for later-generation moves (proposal, 2026-12-12)
+## §3.11 TMs for later-generation moves (owner-approved, 2026-12-12)
 
 Owner, 2026-12-12: "we might need newer TMs too since we support newer gen
 pokemon too". The three Mystery Dungeon tables §3.10 matched stop at their
 own era's moves: Explorers of Sky's are Generation 4's, and Super Mystery
 Dungeon and Rescue Team DX add about thirty from Generations 5 to 7. The game
-has every species through Generation 9. **This section is a proposal.
-Nothing in it is built until the owner approves the rule and the list size
-(Open items).** It was written after §3.10's list parity and Sky's prices had
-both landed, so the prices and tiers below are the ones those settled.
+has every species through Generation 9. It was written as a proposal after
+§3.10's list parity and Sky's prices had both landed, so the prices and tiers
+below are the ones those settled. **The owner approved it on 2026-12-12:** the
+rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
+Violet TM rather than the rule's one exception. Build item 1 is built
+(`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
+`scripts/tm-rule.spec.ts`), so 256 discs are on sale: §3.10's 129, the 120,
+the six whose checks cleared on 2026-12-13 (build item 2) and Heat Wave.
 
 ### What is missing
 
@@ -670,7 +681,7 @@ plain damage today:
 The rule needs no second owner decision for these: a held move joins the
 list once its doc-83 row reads `same`.
 
-### The rule (proposed)
+### The rule
 
 A move gets a disc when all three hold:
 
@@ -694,10 +705,11 @@ finishers (Frenzy Plant, Blast Burn, Hydro Cannon), 10 species each.
 **What the rule says about rows already on sale.** Agility (238 species),
 Air Slash (110) and Bug Buzz (49), the three rows #6499 asks about, are all
 Scarlet and Violet TMs, so the rule keeps them on sale. Heat Wave (112) is
-one as well, so the rule would bring back the disc retired earlier today
-(§3.10, "Heat Wave is retired"): the row moves from `RETIRED_TM_LIST` back to
-`TM_LIST`, and saved bags are unaffected either way. The alternative is to
-keep Heat Wave as the rule's one stated exception.
+one as well, so the rule brings back the disc retired earlier the same day
+(§3.10, "Heat Wave is retired"): the row moved from `RETIRED_TM_LIST` back to
+`TM_LIST`, under the same id, so saved bags are unaffected. Keeping Heat Wave
+as the rule's one stated exception was the alternative, and the owner did not
+take it.
 
 ### The 120, by generation, tier and species count
 
@@ -796,10 +808,10 @@ off. At most 142 rows ever come from the rule: the 120, the 16 held moves
 as their checks clear, Heat Wave, and the five withheld Scarlet and Violet
 TMs if the engine ever performs them.
 
-### Build (after approval)
+### Build
 
-Filed as tickets once the owner approves; their ids replace the first Open
-item below.
+Filed as tickets on the owner's approval; item 1's id replaced the first
+Open item below.
 
 1. **The rows, in one change.** The 120 rows in `TM_LIST` under a Scarlet and
    Violet comment, with tiers by the rule and a 6,500 price; Heat Wave moved
@@ -816,6 +828,27 @@ item below.
    Doc 83 is regenerated (`pnpm run audit:move-mechanics`), since every new
    disc is a move a TM now reaches. A TM's name is the English move name, so
    no i18n key is added.
+
+   *As built (2026-12-13).* 127 rows are `SCARLET_VIOLET_TM_LIST`, spread
+   at the end of `TM_LIST`: the 120, the six build item 2's checks cleared
+   first (Fire, Grass and Water Pledge, Flip Turn, Temper Flare and Tera
+   Blast, all tier 2), and Heat Wave. `RETIRED_TM_LIST` is empty. The spec
+   is `scripts/tm-rule.spec.ts`, on node's runner because doc 83's audit is
+   a script (`test:tm-rule`, part of `pnpm run test`). It reads doc 83's
+   verdict through `checkIfReached`, which runs `classify` with every move
+   treated as a priority row, since a disc alone does not put a move in that
+   subset. It also pins the tier and the 6,500 price per row against the
+   dex, and the ten held moves' verdicts. The app's daily-board golden moved
+   two rewards (Bug Buzz to Close Combat, Thunder Wave to Tera Blast), and
+   pmd-shared's 2026-01-04 golden re-recorded unchanged, since no draw that
+   day lands on a disc. Doc 83 now lists 756 moves (738 before), each new
+   disc's move reached by `TM`. `i18n/english-literals.json` counts the new
+   move names as known English. The rows took `ITEM_REGISTRY` and
+   `SHOP_PRICING` from 989 keys to 1,115, past the 1,020 at which V8 stops
+   keeping an object's properties fast, so each `Object.values` walk of
+   either costs about ten times what it did (still well under a
+   millisecond). The three derivations a draw repeats (a deposit box's
+   pool, `allTms` and `dailyShopCandidates`) are built once now.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -828,9 +861,12 @@ item below.
 
 ### Open items
 
-- none (owner decision pending, asked 2026-12-12: the rule, list size A, B
-  or C, and Heat Wave. The build tickets above are filed on approval, and
-  their ids replace this line.)
+- #6513 done: **Build item 1** (owner, 2026-12-12: rule A, all 120,
+  6,500 each, and Heat Wave back as a Scarlet and Violet TM), with the six
+  moves build item 2's checks cleared. It answers
+  #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
+  band is left as it is, so every disc here is unique and a 5★ notice's
+  reward only.
 - #6320 Expanding Force, Ice Spinner, Psychic Fangs and Stored Power are held
   until that ticket checks them; each joins the list by the rule when its
   doc-83 row reads `same`.
@@ -843,10 +879,10 @@ item below.
 - none (no category ticket owns it; a ticket is filed when a kit or disc
   first needs the move) Poltergeist is held: it should fail against a
   target with an empty hand, and plays as plain damage.
-- #6499 The rule answers it if approved: Agility, Air Slash and Bug Buzz are
-  Scarlet and Violet TMs and stay on sale.
-- #6508 Every new disc is in the unique band, so the board's answer for TMs
-  covers these rows too.
+- #6499 done: the rule keeps Agility, Air Slash and Bug Buzz on sale, as
+  Scarlet and Violet TMs.
+- #6508 done: the band stays as it is, and every new disc is in its unique
+  band, as every older one is.
 
 ## §4 Effect execution
 

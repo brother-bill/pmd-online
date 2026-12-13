@@ -146,7 +146,7 @@
     "reward": {
       "money": 1620,
       "rp": 162,
-      "item": "tm_bug_buzz"
+      "item": "tm_close_combat"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Togepi"
@@ -178,7 +178,7 @@
     "reward": {
       "money": 1550,
       "rp": 155,
-      "item": "tm_thunder_wave"
+      "item": "tm_tera_blast"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Smoochum"
