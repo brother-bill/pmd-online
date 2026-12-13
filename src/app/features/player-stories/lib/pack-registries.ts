@@ -17,7 +17,7 @@ import type { ScenePackKeyMove, ScenePackRegistries } from './validate-pack';
 
 /**
  * The one-shot animations a Keeper scene plays (`{ anim }`, every one
- * `keeperSceneAnimations` declares across the 154 scenes). A pack plays
+ * `keeperSceneAnimations` declares across the 156 scenes). A pack plays
  * these and the cutscene walk set, and no others: the player declares a
  * scoped sprite set and never loads a full one (doc 90 §2), and these are
  * the names the story's own scenes have proved. `pack-registries.spec.ts`
