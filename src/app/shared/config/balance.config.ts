@@ -2028,6 +2028,20 @@ export const BALANCE = {
     },
 
     /**
+     * The device-local store of the player's own stories (doc 90 §6, §8),
+     * `pmd-player-stories`. Each pack is already held to
+     * `SCENE_PACK_LIMITS.packBytes` (256 KiB) by the contract; these bound
+     * the stores as a whole, checked inside the write's own transaction so
+     * two tabs cannot both squeeze under them.
+     */
+    playerStories: {
+        /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
+        packStoreBytes: 16 * 1024 * 1024,
+        /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
+        imageStoreBytes: 32 * 1024 * 1024,
+    },
+
+    /**
      * A screen notice (`ScreenNoticeService`, owner 2026-11-30: Auto's
      * step-down line sat under the chat). One at a time, placed clear of
      * everything that wears `data-screen-notice-avoid`.
