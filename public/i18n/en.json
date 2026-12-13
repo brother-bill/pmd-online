@@ -9687,6 +9687,26 @@
             },
             "empty": "Pick a move to see what it does."
         },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "Max",
+            "aria": "Rank {{rank}} of {{max}}, {{points}} of {{next}} points",
+            "aria_max": "Rank {{rank}} of {{max}}, Max",
+            "meter_label": "{{move}} rank",
+            "excluded": "Doesn't rank",
+            "detail": {
+                "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": ", ",
+                "power": "Power {{value}}",
+                "power_bonus": "Power {{value}} (+{{bonus}})",
+                "power_percent": "Power +{{percent}}%",
+                "accuracy": "Accuracy {{value}}",
+                "accuracy_bonus": "Accuracy {{value}} (+{{bonus}})",
+                "pp": "PP {{value}}",
+                "pp_bonus": "PP {{value}} (+{{bonus}})"
+            }
+        },
         "status": {
             "title": "Status",
             "open": "Status",

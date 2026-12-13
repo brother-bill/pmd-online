@@ -7931,6 +7931,26 @@
             },
             "empty": "Elige un movimiento para ver qué hace."
         },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "Máx.",
+            "aria": "Rango {{rank}} de {{max}}, {{points}} de {{next}} puntos",
+            "aria_max": "Rango {{rank}} de {{max}}, máximo",
+            "meter_label": "Rango de {{move}}",
+            "excluded": "No sube de rango",
+            "detail": {
+                "line": "Rango {{rank}} ({{standing}}): {{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": ", ",
+                "power": "Potencia {{value}}",
+                "power_bonus": "Potencia {{value}} (+{{bonus}})",
+                "power_percent": "Potencia +{{percent}} %",
+                "accuracy": "Precisión {{value}}",
+                "accuracy_bonus": "Precisión {{value}} (+{{bonus}})",
+                "pp": "PP {{value}}",
+                "pp_bonus": "PP {{value}} (+{{bonus}})"
+            }
+        },
         "status": {
             "title": "Estado",
             "open": "Estado",

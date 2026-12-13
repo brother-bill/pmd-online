@@ -7931,6 +7931,26 @@
             },
             "empty": "わざを選ぶと効果が表示されます。"
         },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "MAX",
+            "aria": "ランク{{rank}}/{{max}}、{{next}}ポイント中{{points}}ポイント",
+            "aria_max": "ランク{{rank}}/{{max}}、最大",
+            "meter_label": "{{move}}のランク",
+            "excluded": "ランクなし",
+            "detail": {
+                "line": "ランク{{rank}}({{standing}}):{{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": "、",
+                "power": "威力{{value}}",
+                "power_bonus": "威力{{value}}(+{{bonus}})",
+                "power_percent": "威力+{{percent}}%",
+                "accuracy": "命中{{value}}",
+                "accuracy_bonus": "命中{{value}}(+{{bonus}})",
+                "pp": "PP{{value}}",
+                "pp_bonus": "PP{{value}}(+{{bonus}})"
+            }
+        },
         "status": {
             "title": "ステータス",
             "open": "ステータス",

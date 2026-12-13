@@ -223,6 +223,29 @@ export const BLOCKED_MOVES: WikiTable = {
         }),
 };
 
+// ─── Move ranks ───
+
+/**
+ * The five ranks (doc 87 §3, MR-6), every cell read from `BALANCE.moveRanks`,
+ * so a retuned number changes the page with it.
+ */
+export const MOVE_RANK_TABLE: WikiTable = {
+    caption: 'Move ranks: the points each rank needs, and what it adds in total',
+    headings: ['Rank', 'Points to reach it', 'Power', 'Accuracy (some moves)', 'Max PP'],
+    rows: BALANCE.moveRanks.thresholds.map((points, i) => {
+        const { powerPercent, accuracyBonus, ppBonus } = BALANCE.moveRanks;
+        return [
+            String(i + 1),
+            String(points),
+            powerPercent[i] > 0 ? `+${powerPercent[i]}%` : 'Base',
+            accuracyBonus[i] > 0 ? `+${accuracyBonus[i]}` : 'Base',
+            ppBonus[i] > 0 ? `+${ppBonus[i]}` : 'Base',
+        ];
+    }),
+};
+
+const MOVE_RANK_CAP = BALANCE.moveRanks.thresholds[BALANCE.moveRanks.thresholds.length - 1];
+
 // ─── Status conditions ───
 
 export const STATUS_TABLE: WikiTable = {
@@ -2379,6 +2402,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/pokemon-data/move-rules/ally-heal.ts',
             'src/app/shared/lib/pokemon-data/move-rules/recoil-drain.ts',
             'src/app/shared/lib/pokemon-data/move-range-tiles.ts',
+            'src/app/shared/lib/pokemon-data/move-ranks.ts',
         ],
         topics: [
             { title: 'Withheld moves', paragraphs: [
@@ -2392,6 +2416,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
                 'At a wall corner, the regular attack and moves aimed at the tile in front cannot hit diagonally past it, unless the move cuts corners, as Ember does. Two-tile moves such as Quick Attack, lines and thrown items always can. Wild Pokémon and partners aim a two-tile move past a corner only when it cuts corners, as Vine Whip does.',
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
+            { title: 'Move ranks', paragraphs: [
+                `Your team’s moves grow with use. Each time a move deals damage to a foe it earns ${BALANCE.moveRanks.pointsPerDamagingUse} point${BALANCE.moveRanks.pointsPerDamagingUse === 1 ? '' : 's'} toward its rank (not your team rank), however many foes or hits it struck, up to ${BALANCE.moveRanks.maxPointsPerMovePerFloor} points per move on one floor. Enough points take the move up a rank, from Rank 1 to Rank ${BALANCE.moveRanks.thresholds.length}, and points stop at ${MOVE_RANK_CAP}.`,
+                'A rank belongs to the move, not to one Pokémon: every Pokémon on your team that knows the move uses it at the team’s rank, and a Pokémon that learns it later gets the rank at once. A rank-up takes effect on the move’s next use.',
+                `The bonuses are small on purpose. Power rises a little at each rank. Accuracy rises only for moves whose accuracy is ${BALANCE.moveRanks.accuracyBase.min} to ${BALANCE.moveRanks.accuracyBase.max}, never above ${BALANCE.moveRanks.accuracyCeiling}, so no move becomes a sure hit. Max PP rises by a flat amount.`,
+                'Status moves, fixed-damage moves, one-hit KOs, the counter family, Magnitude, Return and Frustration do not rank. The move lists show every other move’s rank and how far it is to the next as a bar, and say “Doesn’t rank” for the rest.',
+                'Partners rank the moves they use too. Wild Pokémon, bosses, guests and escorts always use Rank 1, and so does everyone in a dojo spar or the Colosseum. In a co-op party, each player’s team uses its own ranks.',
+            ], table: MOVE_RANK_TABLE },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',

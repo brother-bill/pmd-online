@@ -82,6 +82,8 @@ function harness(options: {
     /** The saved bag rows; one Oran Berry when absent. */
     bag?: { itemId: string; qty: number; stickyQty?: number }[];
     rankPoints?: number;
+    /** The profile's move rank points (doc 87 §5); none when absent. */
+    moveRanks?: Record<string, number>;
     /** The profile's wallet and Persian Bank balance; absent (a save from before the bank) when unset. */
     money?: number;
     bankMoney?: number;
@@ -111,6 +113,7 @@ function harness(options: {
         { provide: SaveService, useValue: {
             getProfile: async () => ({
                 teamName: 'Team', rankPoints: options.rankPoints ?? 0, money: options.money, bankMoney: options.bankMoney,
+                moveRanks: options.moveRanks,
             }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
@@ -2167,5 +2170,65 @@ describe('hub menu — Friends', () => {
             fixture.destroy();
             TestBed.resetTestingModule();
         }
+    });
+});
+
+describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87 §7)', () => {
+    async function openMoves() {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            hubMenu: { onUseMove: vi.fn() },
+            instant: enInstant,
+            moveRanks: { tackle: 32, ember: 250, growl: 99 },
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Team')!.click();
+        fixture.detectChanges();
+        const movesRow = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-moves"]');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(movesRow()?.disabled).toBe(false);
+        });
+        movesRow()!.click();
+        fixture.detectChanges();
+        const row = (name: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('.item-entry')].find(
+                b => b.querySelector('.item-name')?.textContent?.trim() === name,
+            )!;
+        return { fixture, root, row };
+    }
+
+    it('draws the chip and bar from the profile\'s points, and puts the words in the button\'s name', async () => {
+        const { row } = await openMoves();
+        const tackle = row('Tackle').querySelector('app-move-rank-meter')!;
+        expect(tackle.querySelector('.chip')!.textContent!.trim()).toBe('R2');
+        expect((tackle.querySelector('.fill') as HTMLElement).style.width).toBe('48.6%');
+        // The button is named by its content: the move, then the rank in words.
+        expect(row('Tackle').textContent!.replace(/\s+/g, ' ')).toContain('Tackle');
+        expect(tackle.querySelector('.sr-only')!.textContent!.trim()).toBe(', Rank 2 of 5, 32 of 50 points');
+        expect(tackle.querySelector('[role="meter"]')).toBeNull();
+        const ember = row('Ember').querySelector('app-move-rank-meter')!;
+        expect(ember.querySelector('.max-word')!.textContent!.trim()).toBe('Max');
+        // A move the team never used is rank 1, an empty bar.
+        const quick = row('Quick Attack').querySelector('app-move-rank-meter')!;
+        expect(quick.querySelector('.chip')!.textContent!.trim()).toBe('R1');
+        expect((quick.querySelector('.fill') as HTMLElement).style.width).toBe('0%');
+    });
+
+    it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
+        const { root, row, fixture } = await openMoves();
+        expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
+        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        fixture.detectChanges();
+        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith("Doesn't rank — ")).toBe(true);
+    });
+
+    it('lists the rank and each bonus first in the info line', async () => {
+        const { root } = await openMoves();
+        // The cursor starts on Tackle.
+        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith('Rank 2 (32 / 50): Power 41 (+1), PP 30 — ')).toBe(true);
     });
 });
