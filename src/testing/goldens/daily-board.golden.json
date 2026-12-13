@@ -131,7 +131,7 @@
     "reward": {
       "money": 1040,
       "rp": 104,
-      "item": "tm_shadow_claw"
+      "item": "stamina_band"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z"
   },
@@ -146,7 +146,7 @@
     "reward": {
       "money": 1620,
       "rp": 162,
-      "item": "farsight_specs"
+      "item": "tm_close_combat"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Togepi"
@@ -162,7 +162,7 @@
     "reward": {
       "money": 1710,
       "rp": 171,
-      "item": "tm_bulk_up"
+      "item": "persim_band"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "sleep_seed"
@@ -178,7 +178,7 @@
     "reward": {
       "money": 1550,
       "rp": 155,
-      "item": "tm_stone_edge"
+      "item": "tm_tera_blast"
     },
     "expiresAt": "2026-01-15T23:59:59.999Z",
     "target": "Smoochum"

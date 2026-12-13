@@ -737,8 +737,8 @@ As built (`features/dungeon/lib/ghost-step-queue.ts`, drawn per frame by
   - A **new peer** sends `strike` only when the floor says `combat: 'host'`.
     Under an older host it keeps today's outcome reports.
   - So no party has to be all-new, and no presence flag is needed.
-  - The legacy path is deleted later, as a follow-up, not a child of this
-    plan.
+  - The legacy path is deleted later, not by a child of this plan (Open
+    items).
 - **Goldens:**
   - `combat-replay.golden.spec.ts` must stay byte-identical. Solo never
     reaches the new path, and the host's peer resolution uses a scoped
@@ -864,3 +864,15 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
   uncleared. Ticket 4 moves the answer off the scene.
 - doc 02 §3.1 and `first-clear-cap.ts:39-52` describe the per-client rule
   this replaces. Ticket 4 rewrites both.
+
+## Open items
+
+Checked against the code on 2026-12-12. All ten §6 tickets are built (the
+provenance note); this is what the design still leaves undone.
+
+- #6466 **Delete the legacy outcome-report path on co-op floors** (§4.11).
+  It is still in the code: a floor with no `combat` stamp (an older host)
+  puts a peer back on `attack` and its outcome reports
+  (`FloorSyncService.stampHostCombat`, `protocol.ts`'s `strike`), and the
+  floor host still accepts them. A spar keeps its owner-authoritative
+  reports (doc 25), so only the co-op half goes.

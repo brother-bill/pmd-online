@@ -3,6 +3,9 @@ import Phaser from 'phaser';
 vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock')).phaserModuleMock());
 
 import { LibGamepadButton } from '@singularity/ngx-ui';
+import { Subject } from 'rxjs';
+import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
+import { HALFTURN_MAP, HARROWFIELD_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import {
     HalfturnScene,
@@ -98,5 +101,53 @@ describe('region maps: the interact press reaches the walk-up', () => {
         events.emit('update');
         pad.padX = false;
         expect(interact).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A region's own Luminous Spring (Discord 2026-12-10, epic #84): the station
+ * on Saltlight, Skyreach and Harrowfield, and the dialog it opens is told
+ * which region it is in, so that region's forms are on offer there.
+ */
+describe('region maps: the regional Luminous Spring', () => {
+    function springScene(map: RegionMapDef) {
+        const closed = new Subject<void>();
+        const open = vi.fn(() => ({ closed }));
+        const scene = Object.assign(Object.create(HalfturnScene.prototype) as object, {
+            region: map,
+            dialogBusy: false,
+            dialogService: { open },
+        }) as unknown as {
+            districtStations(): readonly { key: string; npcName?: string }[];
+            openStation(key: string): Promise<void>;
+            dialogBusy: boolean;
+        };
+        return { scene, open, closed };
+    }
+
+    it.each([
+        ['Saltlight', SALTLIGHT_MAP, 'Primarina'],
+        ['Skyreach Steps', SKYREACH_MAP, 'Wyrdeer'],
+        ['Harrowfield', HARROWFIELD_MAP, 'Eldegoss'],
+    ] as const)('%s keeps one, and opens the Spring told its region', async (_name, map, keeper) => {
+        const { scene, open, closed } = springScene(map);
+        expect(scene.districtStations().map(station => [station.key, station.npcName])).toEqual([['spring', keeper]]);
+        await scene.openStation('spring');
+        expect(open).toHaveBeenCalledWith(LuminousSpringDialogComponent, { data: { regionId: map.regionId } });
+        // The map holds every other walk-up until the dialog closes.
+        expect(scene.dialogBusy).toBe(true);
+        closed.next();
+        await Promise.resolve();
+        expect(scene.dialogBusy).toBe(false);
+    });
+
+    it('Halfturn keeps none, and opens nothing for a key it does not have', async () => {
+        const halfturn = springScene(HALFTURN_MAP);
+        expect(halfturn.scene.districtStations()).toEqual([]);
+        await halfturn.scene.openStation('spring');
+        expect(halfturn.open).not.toHaveBeenCalled();
+        const saltlight = springScene(SALTLIGHT_MAP);
+        await saltlight.scene.openStation('pond');
+        expect(saltlight.open).not.toHaveBeenCalled();
     });
 });

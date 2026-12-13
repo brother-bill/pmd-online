@@ -16,6 +16,7 @@ import { createEntityStats } from './entity-stats-factory';
 import { TurnEngine } from './turn-engine';
 import { CombatResolver } from './combat-resolver';
 import type { DungeonEntity } from './entity-types';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * A warp lands only where a walker can reach the stairs from (player
@@ -71,7 +72,7 @@ function makeEntity(species: string, pos: GridPoint, isPlayer: boolean): Dungeon
 
 function makeEngine(tiles: Tile[][], spawn: GridPoint, species: string) {
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     const store = {
         floorNumber: () => 1,
         belly: () => 100,

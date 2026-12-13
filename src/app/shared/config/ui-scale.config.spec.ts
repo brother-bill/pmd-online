@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, relative as relativePath } from 'node:path';
 import { appSourceFiles } from '../../../testing/app-sources';
+import { NON_TEXT_INPUT_TYPES } from '../lib/input/typed-text';
 import {
     MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
@@ -32,6 +33,7 @@ import {
     computeUiScaleVars,
     isPhoneLayout,
     uiMagnificationFloor,
+    UI_FIELD_FONT_MIN_PX,
 } from './ui-scale.config';
 import {
     APP_ROOT,
@@ -2161,6 +2163,40 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
         }
         expect(offenders, 'wrap it: max(var(--ui-text-floor, 0px), <size>)').toEqual([]);
         expect(floored, 'the sweep found the floored sizes').toBeGreaterThan(250);
+    });
+});
+
+describe('UI text fields — 16px on a touch screen, so iOS never zooms the page (Discord #bugs, 2026-12-10)', () => {
+    /** styles.scss without its comments, on one line, so a rule reads as one string. */
+    const css = read('src/styles.scss')
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\s+/g, ' ');
+    const MIN = UI_FIELD_FONT_MIN_PX;
+    const FLOOR = `font-size: max(1em, ${MIN}px, calc(${MIN} * var(--ui-real-px, 1px))) !important;`;
+
+    it('floors every text field, textarea and select on any coarse pointer, over a component\'s own size', () => {
+        const notTypes = [...NON_TEXT_INPUT_TYPES].map(type => `[type='${type}']`).join(', ');
+        expect(css).toContain(`@media (any-pointer: coarse) { input:not( ${notTypes} ), textarea, select { ${FLOOR} } }`);
+    });
+
+    it('is never under 16px, drawn or computed, at any pane zoom a phone can have', () => {
+        // In a pane the authored floor is max(16, 16 / zoom) and the pane
+        // draws it at that times the zoom. WebKit's focus check might read
+        // either number; both must be 16 or more, down to a player who set
+        // the text size under 1.
+        for (const width of [320, 360, 390, 393, 430, 768, 1024, 1366]) {
+            for (const preference of [0.5, 0.75, 1, 1.5, 2]) {
+                const zoom = uiMagnificationFloor(width) * preference;
+                const authored = Math.max(MIN, MIN / zoom);
+                expect(authored, `${width}px x${preference}: computed`).toBeGreaterThanOrEqual(MIN);
+                expect(authored * zoom, `${width}px x${preference}: drawn`).toBeGreaterThanOrEqual(MIN - 1e-9);
+            }
+        }
+    });
+
+    it('is declared once, after the touch target floor for the same fields', () => {
+        expect(css.lastIndexOf(`font-size: max(1em, ${MIN}px`)).toBe(css.indexOf(FLOOR));
+        expect(css.indexOf(FLOOR)).toBeGreaterThan(css.indexOf('min-height: max(calc(1.4em + 10px), var(--ui-target-min));'));
     });
 });
 

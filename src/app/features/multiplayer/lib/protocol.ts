@@ -96,11 +96,12 @@ export interface RunStartPayload {
     /** Resume floor — followers must land where the resumer parked (doc 05 §4). */
     floor?: number;
     /**
-     * The starter's contents salt for a rescue run or a resume (owner
-     * 2026-12-06, `features/dungeon/lib/floor-contents.ts`): the floors keep
-     * the seed's layout and Pokémon, and every member rolls the same fresh
-     * items and shiny coats on them. Absent means the run replays them, as
-     * every run did before; a positive int32 otherwise
+     * The starter's contents salt, fresh for every run (owner 2026-12-06
+     * for rescues and resumes, 2026-12-10 for every run;
+     * `features/dungeon/lib/floor-contents.ts`): the floors keep the seed's
+     * layout and Pokémon, and every member rolls the same fresh items and
+     * shiny coats on them. Absent means the run replays them (an authored
+     * run, or a starter on an older build); a positive int32 otherwise
      * (`freshContentsSalt`).
      */
     contentsSalt?: number;
@@ -795,7 +796,16 @@ export type FloorIntent =
           targetPeerId?: string;
       }
     /** A locally satisfied mission objective, ordered once by the host. */
-    | { kind: 'completeMission'; missionId: string };
+    | { kind: 'completeMission'; missionId: string }
+    /**
+     * I answered Leave to a finished request's prompt (owner 2026-12-10):
+     * my run is over and I am on my way out, while the rest of the party
+     * plays on. The host takes me off the floor at once (`peerLeftFloor`,
+     * `reason: 'leftRun'`) instead of holding the round for me until the
+     * presence sweep proves I went home, and everyone says so in the log.
+     * Never a vote: nobody else's run changes.
+     */
+    | { kind: 'leaveRun' };
 
 /**
  * What a trap did when something finished a step on it (doc 30 §1.2).
@@ -1189,7 +1199,12 @@ export type FloorEventBody =
           /** Host-ordered echo/watermark of `stairsWait.transitionId`. */
           transitionId?: number;
       }
-    | { kind: 'peerLeftFloor'; peerId: string }
+    /**
+     * `reason: 'leftRun'`: the peer chose to leave the dungeon after a
+     * finished request (their `leaveRun`). Absent for every other departure
+     * (the presence sweep), and from an older host.
+     */
+    | { kind: 'peerLeftFloor'; peerId: string; reason?: 'leftRun' }
     | { kind: 'hostChanged'; hostId: string }
     /** Objective completion is floor state, so snapshots/replay retain it. */
     | { kind: 'missionCompleted'; missionId: string; byPeerId: string }

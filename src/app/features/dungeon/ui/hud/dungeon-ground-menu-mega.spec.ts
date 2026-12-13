@@ -105,7 +105,7 @@ describe('ground menu: Mega Evolve for a shiny Sceptile holding a Sceptilite', (
     it('the row is on the first page, after Options', async () => {
         const view = await render(leader());
         await view.open();
-        expect(view.labels()).toEqual(['Moves', 'Items', 'Party', 'Co-op', 'Options', 'Mega Evolve']);
+        expect(view.labels()).toEqual(['Moves', 'Items', 'Party', 'Co-op', 'Options', 'Report a bug', 'Mega Evolve']);
     });
 
     it('no row for a Grovyle with the same stone, one already Mega, or one holding nothing', async () => {
@@ -123,7 +123,7 @@ describe('ground menu: Mega Evolve for a shiny Sceptile holding a Sceptilite', (
     it('by pad: Start, down to Mega Evolve, Ⓐ submits the turn action and closes the menu', async () => {
         const view = await render(leader());
         await view.open();
-        await view.press('dungeonGroundMenuDown', 5);
+        await view.press('dungeonGroundMenuDown', 6);
         expect(view.focused()?.textContent?.trim()).toBe('Mega Evolve');
         await view.press('dungeonGroundMenuConfirm');
         expect(view.submitted).toHaveBeenCalledWith({ type: 'megaEvolve' });
@@ -134,7 +134,7 @@ describe('ground menu: Mega Evolve for a shiny Sceptile holding a Sceptilite', (
         it(`by keyboard: ${key === ' ' ? 'Space' : key} on the row`, async () => {
             const view = await render(leader());
             await view.open();
-            await view.press('dungeonGroundMenuDown', 5);
+            await view.press('dungeonGroundMenuDown', 6);
             expect(pressActivationKey(view.focused()!, key)).toBe(true);
             await view.settle();
             expect(view.submitted).toHaveBeenCalledWith({ type: 'megaEvolve' });

@@ -3,6 +3,7 @@ import { PmdRosterEntrySchema, PmdSaveBlobSchema } from '@singularity/pmd-contra
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRxDatabase, type RxJsonSchema, type RxStorage } from 'rxdb';
 import { SaveService } from './save.service';
+import { RosterIdentityService, type RosterIdentityChange } from './roster-identity.service';
 import { SyncService } from '../sync/sync.service';
 import { DatabaseService } from '../database/database.service';
 import { FakeCollection } from '../database/database.testing';
@@ -105,6 +106,25 @@ describe('SaveService.setForme', () => {
     it('says false when the Pokémon is gone', async () => {
         const { save } = setup([]);
         expect(await save.setForme('nobody', 'Pirouette')).toBe(false);
+    });
+
+    // The forme is how it looks in town too, so a switch is announced the
+    // way an evolution is: the walker repaints while the Register is open
+    // (owner playtest 2026-12-10).
+    it('announces a changed forme on RosterIdentityService, and only a change', async () => {
+        const { save } = setup([entry({ id: 'a', partySlot: 0 })]);
+        const changes: RosterIdentityChange[] = [];
+        const sub = TestBed.inject(RosterIdentityService).changes.subscribe(change => changes.push(change));
+        await save.setForme('a', 'Pirouette');
+        expect(changes).toHaveLength(1);
+        expect('forme' in changes[0].before).toBe(false);
+        expect(changes[0].after).toMatchObject({ id: 'a', partySlot: 0, forme: 'Pirouette' });
+        await save.setForme('a', 'Pirouette');
+        expect(changes).toHaveLength(1);
+        await save.setForme('a', null);
+        expect(changes).toHaveLength(2);
+        expect('forme' in changes[1].after).toBe(false);
+        sub.unsubscribe();
     });
 });
 

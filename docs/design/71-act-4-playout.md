@@ -1359,15 +1359,18 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     use the approved formula on revisit; the Loyal Three and Pecharunt are
     not recruitable in the first campaign (§17 Q5).
 20. **Left open by part 1 of the build** (2026-11-03; §21 says why each was
-    deferred):
+    left, and Open items holds what is still undone):
     - **Maps**: Harrowfield and Lastlight (item 2) are told over their
       backdrops from the square; Hold it for me plays in the square at
       night. Since art pass 2 (2026-11-04) both are walkable region maps
       (`HarrowfieldScene`, `LastlightScene`, the Hollow Crown's and the
       World's Edge's Visit), with Miltank, Skwovet and Applin, and Kirlia
       and Spiritomb; Lastlight's lamp is painted unlit and burns from
-      A4-2a. Moving the beats' home onto the maps is the next step. A staged Tyranitar on the
-      crossroads stone (A4-0a plays with portraits only).
+      A4-2a. Since R85 (2026-11-28) Harrowfield's A4-1a is told on its
+      map (`region-story-handoff.ts`); Lastlight's A4-2a and Kirlia's
+      masks talk still play from the square over the painting. A4-0a
+      stages Tyranitar on the crossroads stone since 2026-11-20, Starly
+      perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
       with us" to "Yes. Come."
     - **The palette swap** (item 6): the voice change is in the words. The
@@ -1382,8 +1385,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The little dance emote** (item 9). The crossing's own music cue
       shipped with ticket #5223 (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
-      3 and 4): the Dungeon Gate is the UI lane's. The capped descent says it
-      on the Keeper floor instead, as a dungeon log line.
+      3 and 4): the Dungeon Gate is the UI lane's. The floor count is on
+      the Gate since 2026-11-04 (doc 69 G11), beside the Keeper floor's log
+      line. The Gate map's dotted story route stops at Act 3
+      (`CAMPAIGN_ROUTE`); Act 4's road is drawn only on the cutscene map.
     - **The quest move** (item 16): quests cannot gate on a beat yet, and
       Lastlight has no board; `loyal-three-rumor` and `loyal-three-hunt` are
       unchanged.
@@ -1409,9 +1414,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
       B39F's color, music and footsteps): the Chasm's floors play as
       ordinary floors at the descent's band.
-    - **The hero's bright fade** is the room going white (the Keeper
-      engine's fade), not a sprite effect; the lifting of the hoard and the
-      kitchen's lamp-yellow are narrated.
+    - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
+      Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
+      silhouette under a lamp's glow (§24); the lifting of the hoard is
+      still narrated.
     - **The credits** are a narrated roll over the guild hall painting inside Pecharunt's
       scene, with the three Partner lines; no Team Log stills, no name list.
     - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
@@ -2294,3 +2300,47 @@ es and ja do not carry these scenes yet, so no key moved there.
   never plays again. Its `return-crossing` is unrecorded, so the Team Log's
   replay shows the three answers ("The answers: …"), and a stage replay
   asks it on the throwaway save.
+
+## Open items
+
+Checked against the code on 2026-12-12. Act 4 is built and released;
+§15 item 20 lists what the build approximated, and this is what is still
+undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
+whether to keep it is the owner's question in doc 68's Open items (#5072).
+
+- #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
+  Pecharunt's outro choice; the screen is doc 68 §3.4's.
+- #6488 **A party member before the festival** at Pecharunt (§16.1): there
+  is no per-member scene or template boss for them; they see the starter's
+  scene through the party word.
+- #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
+  beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
+  Lastlight board.
+- #6491 **Evensong as a visitable district and Zosma room** (item 14), with
+  the region maps' world rooms.
+- #6492 **Lastlight's beats onto its map** (item 2): A4-2a and Kirlia's masks
+  talk still play from the square over the painting; Harrowfield's A4-1a
+  moved with R85.
+- #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
+  and the hill, and the Chasm's Stellar-Lamp-lit and graypatch floors
+  (B25F to B39F).
+- #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
+  Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
+  three waves, and the hoard visibly lifting.
+- #6495 **Sound** (items 10, 18): the act's ElevenLabs sounds, a sourced
+  bell ring for the `EVT_Assembly_Bell` stand-in (`BELL_RING_SFX`), and a
+  separate "name returned" stinger at A4-7a.
+- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13, 15, and item 3's
+  road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
+  Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
+  bells as key items; the little dance as a hero emote; the choral oath box
+  and the lantern wall's closed vocabulary; the Return's rising subtitles;
+  credits with Team Log stills and a name list; Act 4's dotted road on the
+  Gate map (`CAMPAIGN_ROUTE` stops at Act 3).
+- #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
+  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
+  bargain and the chalk star.
+- none (a builder's decision, §21 item 10, that the owner may revisit):
+  rescue runs of a story descent are not capped.
+- none (a builder's decision, §21 item 11): the Totodile garnish is left
+  out of Calyrex's table.

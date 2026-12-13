@@ -11,8 +11,13 @@
  * A step's condition is the Explorers of Sky requirement
  * (`PMD_EVOLUTIONS`) when the table has one, and otherwise the rule
  * `evolution.ts` falls back to: the level @pkmn gives, or a Luminous Ribbon.
+ *
+ * A regional form (Raichu-Alola) is a step too, taken only at its region's
+ * Spring (`regionalEvolutionTargets`), so its condition names that Spring:
+ * `with a Thunder Stone at the Luminous Spring in The Sealed Coast`.
  */
-import { evolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { evolutionTargets, regionalEvolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { REGION_NAMES } from './region-names';
 import { PMD_EVOLUTIONS, type EvoReq } from '../../dungeon/lib/progression/pmd-evolution.generated';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { pmdGenerations } from '../../../shared/lib/pokemon-data';
@@ -36,11 +41,16 @@ export interface EvolutionLine {
 
 const dex = () => pmdGenerations.get(9);
 
+/** Every step out of `name`: the usual ones, then the regional ones, each with its region or none. */
+function targetsOf(name: string): { toSpecies: string; regionId?: string }[] {
+    return [...evolutionTargets(name), ...regionalEvolutionTargets(name)];
+}
+
 /** The species `name` evolves from in the game, or null. */
 function gameParent(name: string): string | null {
     const prevo = dex().species.get(name)?.prevo;
     if (!prevo) return null;
-    return evolutionTargets(prevo).some(target => target.toSpecies === name) ? prevo : null;
+    return targetsOf(prevo).some(target => target.toSpecies === name) ? prevo : null;
 }
 
 /** An item's English name, as the bag shows it. */
@@ -70,13 +80,18 @@ export function requirementText(req: EvoReq): string {
     }
 }
 
-/** The condition of the step `from` → `to`, the way `evolution.ts` decides it. */
-function stepCondition(from: string, to: string): string {
+/**
+ * The condition of the step `from` → `to`, the way `evolution.ts` decides
+ * it. A regional form takes its usual form's Explorers of Sky requirement
+ * (`Raichu` for `Raichu-Alola`), at its region's Spring.
+ */
+function stepCondition(from: string, to: string, regionId?: string): string {
     const id = dex().species.get(from)?.id;
-    const req = id ? PMD_EVOLUTIONS[id]?.find(entry => entry.to === to) : undefined;
-    if (req) return requirementText(req);
+    const usual = regionId ? (dex().species.get(to)?.baseSpecies ?? to) : to;
+    const req = id ? PMD_EVOLUTIONS[id]?.find(entry => entry.to === usual) : undefined;
     const level = dex().species.get(to)?.evoLevel;
-    return level ? `at level ${level}` : 'with a Luminous Ribbon';
+    const condition = req ? requirementText(req) : level ? `at level ${level}` : 'with a Luminous Ribbon';
+    return regionId ? `${condition} at the Luminous Spring in ${REGION_NAMES[regionId] ?? regionId}` : condition;
 }
 
 /** The family of `name`, or null when the game has it evolve neither from nor into anything. */
@@ -90,10 +105,10 @@ export function evolutionLine(name: string): EvolutionLine | null {
     const members = [root];
     const steps: EvolutionStep[] = [];
     for (let i = 0; i < members.length; i++) {
-        for (const { toSpecies } of evolutionTargets(members[i])) {
+        for (const { toSpecies, regionId } of targetsOf(members[i])) {
             if (members.includes(toSpecies)) continue;
             members.push(toSpecies);
-            steps.push({ from: members[i], to: toSpecies, condition: stepCondition(members[i], toSpecies) });
+            steps.push({ from: members[i], to: toSpecies, condition: stepCondition(members[i], toSpecies, regionId) });
         }
     }
     return steps.length > 0 ? { root, members, steps } : null;

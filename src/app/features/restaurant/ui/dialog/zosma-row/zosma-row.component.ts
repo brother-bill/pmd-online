@@ -8,6 +8,7 @@ import {
     output,
     signal,
     untracked,
+    viewChild,
 } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldDirectory } from '@singularity/pmd-contracts';
@@ -22,12 +23,17 @@ import { POPULATION_KEYS, populationStats } from '../../../../../shared/lib/popu
 import { NgTemplateOutlet } from '@angular/common';
 import {
     worldCountTone,
-    worldLobby,
+    worldList,
+    worldListHome,
     zosmaRowView,
     type WorldCountTone,
+    type WorldListEntry,
     type ZosmaRowInput,
     type ZosmaRowView,
 } from './zosma-row-view';
+import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
+import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-row.directive';
+import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
@@ -49,7 +55,7 @@ interface WorldCount {
 
 /**
  * The Zosma row (doc 50 §7.3, §12): "Zosma (the shared town where players
- * meet)", then "In Zosma: 23 of 50" with Join or Leave, and a face for every refusal — sign in, full (plus the next world's row), update,
+ * meet)", then "In Zosma: 23 of 50" with Join or Leave, and a face for every refusal — sign in, full (with the list below), update,
  * unavailable — or nothing at all when no world is configured or the beta
  * gate is shut.
  *
@@ -81,18 +87,27 @@ interface WorldCount {
  * most"). The head line's short gloss replaced the "What is Zosma?"
  * disclosure on 2026-11-22, at the owner's call.
  *
- * With two or more worlds listed, a lobby follows (owner 2026-12-06: Zosma
- * filled and some players saw Chertan appear while others did not). Every
- * listed world gets an entry: its count in the same words as the head line,
- * "You're here" on the world the player is in, and Join on a world with
- * room, or Switch to it from inside another world. Switching is
- * `joinWorld(id)`, which drops the world held and opens the named one, and
- * never touches the party (doc 50 §7). A full world's button says it is full
- * and is `aria-disabled`, so a keyboard or pad still lands on it and hears
- * why. It replaces the next world's row a refusal used to show. With one
- * world listed nothing is added. While the row is up the directory is asked
- * again every `BALANCE.worldAvailability.lobbyRefreshMs`, so a world that
- * opens or fills while the dialog is open shows up.
+ * Under it, the list of worlds (owner 2026-12-06, then 2026-12-09): every
+ * world the directory lists, one button each, in the head line's words for
+ * the count. A world with room says Join (Switch from inside another world:
+ * `joinWorld(id)` drops the world held and opens the named one, and never
+ * touches the party, doc 50 §7). The world the player is in says "You're
+ * here", a full one Full, a closed one Closed, and those three are
+ * `aria-disabled`, so a keyboard or pad still lands on them and hears why.
+ * Nothing is left out: a full Zosma used to vanish, because the relay sends
+ * a full world as `open: false` and the list dropped it as closed.
+ *
+ * The world auto would pick is marked Recommended IN the list, and the
+ * head's own Join is there only before the directory answers, so each world
+ * has exactly one Join (it used to have two: the head's and its entry's).
+ *
+ * The list is one tab stop (doc 86 §2.1): an `appPmdCursorList`, Up and
+ * Down (the d-pad) between worlds, Home and End to the ends, Left and Right
+ * on to the dialog's walk, Enter, Space or A on the world. The tab stop
+ * rests on the recommended world, or the one the player is in. While the
+ * row is up the directory is asked again every
+ * `BALANCE.worldAvailability.lobbyRefreshMs`, so a world that opens or fills
+ * while the dialog is open shows up.
  *
  * Which friends are in each world is not shown: the roster carries only
  * pseudonyms and the directory only counts, so nothing on the client ties a
@@ -104,7 +119,13 @@ interface WorldCount {
  * announced without moving focus.
  */
 @Component({
-    imports: [LibGameButtonDirective, NgTemplateOutlet],
+    imports: [
+        LibGameButtonDirective,
+        NgTemplateOutlet,
+        PmdCursorListDirective,
+        PmdCursorRowDirective,
+        PmdCursorRailComponent,
+    ],
     selector: 'app-zosma-row',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
@@ -118,11 +139,11 @@ interface WorldCount {
             <p class="status" role="status">
                 @switch (v.kind) {
                 @case ('join') {
-                @if (v.population !== null) {
+                @if (v.population !== null && !worldList()) {
                 <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity, v.name) }" />
+                }
                 @if (v.stale) {
                 &ngsp;<span class="stale">{{ t('story.zosma.row.stale') }}</span>
-                }
                 }
                 }
                 @case ('in') {
@@ -146,9 +167,13 @@ interface WorldCount {
             <div class="actions">
                 @switch (v.kind) {
                 @case ('join') {
+                <!-- Only until the list is up: then the recommended world's
+                     own entry is its one Join (owner 2026-12-09). -->
+                @if (!worldList()) {
                 <button type="button" libGameBtn variant="secondary" class="join" (click)="join('auto')">
                     {{ t('story.zosma.row.join') }}
                 </button>
+                }
                 }
                 @case ('in') {
                 @if (rosterButton()) {
@@ -182,50 +207,54 @@ interface WorldCount {
                 }
                 }
             </div>
-            @if (lobby(); as worlds) {
-            <!-- Every listed world, once there are two (owner 2026-12-06). -->
+            @if (worldList(); as worlds) {
+            <!-- Every world, full and closed included, one Join each (owner 2026-12-09). -->
             <div class="lobby">
                 <p class="lobby-head" [id]="lobbyHeadId">{{ t('story.zosma.lobby.heading') }}</p>
-                <ul class="worlds" [attr.aria-labelledby]="lobbyHeadId">
-                    @for (w of worlds; track w.id) {
-                    <li class="world" [class.here]="w.action === 'here'" [attr.data-world]="w.id">
-                        <span class="world-count">
-                            <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(w.population, w.capacity, w.name) }" />
-                        </span>
-                        @switch (w.action) {
-                        @case ('here') {
-                        <span class="here-tag">{{ t('story.zosma.lobby.here') }}</span>
-                        }
-                        @case ('join') {
-                        <button type="button" libGameBtn variant="secondary" class="join" (click)="join(w.id)">
-                            {{ t('story.zosma.row.join-world', { world: w.name }) }}
+                <ul
+                    class="worlds"
+                    [appPmdCursorList]="worlds"
+                    [pageSize]="pageSize"
+                    #cursor="appPmdCursorList"
+                    [attr.aria-labelledby]="lobbyHeadId">
+                    @for (slot of cursor.window(); track slot.item.id) { @let w = slot.item;
+                    <li
+                        class="world"
+                        [appPmdCursorRow]="slot"
+                        [class.here]="w.state === 'here'"
+                        [class.recommended]="w.recommended"
+                        [attr.data-world]="w.id">
+                        <!-- One button per world, the list's one tab stop
+                             roving over them. Here, Full and Closed are
+                             aria-disabled, not disabled: a keyboard or pad
+                             still lands on them and hears why. -->
+                        <button
+                            type="button"
+                            libGameBtn
+                            variant="secondary"
+                            class="world-btn"
+                            [class.join]="w.state === 'join'"
+                            [class.switch]="w.state === 'switch'"
+                            [class.full]="w.state === 'full'"
+                            [class.closed]="w.state === 'closed'"
+                            [class.here-btn]="w.state === 'here'"
+                            [attr.aria-disabled]="actionable(w) ? null : 'true'"
+                            [attr.tabindex]="slot.active ? 0 : -1"
+                            (pointerenter)="cursor.pointTo(slot.index)"
+                            (focus)="cursor.pointTo(slot.index)"
+                            (click)="choose(w)">
+                            <span class="world-count">
+                                <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(w.population, w.capacity, w.name) }" />
+                            </span>
+                            @if (w.recommended) {
+                            &ngsp;<span class="tag recommended-tag">{{ t('story.zosma.lobby.recommended') }}</span>
+                            }
+                            &ngsp;<span class="action">{{ actionText(w) }}</span>
                         </button>
-                        }
-                        @case ('switch') {
-                        <button type="button" libGameBtn variant="secondary" class="switch" (click)="join(w.id)">
-                            {{ t('story.zosma.lobby.switch', { world: w.name }) }}
-                        </button>
-                        }
-                        @case ('full') {
-                        <!-- aria-disabled, not disabled: a keyboard or pad still reaches it and hears why. -->
-                        <button type="button" libGameBtn variant="secondary" class="full" aria-disabled="true">
-                            {{ t('story.zosma.row.full', { world: w.name }) }}
-                        </button>
-                        }
-                        }
                     </li>
                     }
                 </ul>
-            </div>
-            } @else if (v.kind === 'full' && v.next; as next) {
-            <!-- The next world's own row: the overflow a full Zosma opens (§4). -->
-            <div class="next">
-                <p class="status">
-                    <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(next.population, next.capacity, next.name) }" />
-                </p>
-                <button type="button" libGameBtn variant="secondary" class="join" (click)="join(next.id)">
-                    {{ t('story.zosma.row.join-world', { world: next.name }) }}
-                </button>
+                <app-pmd-cursor-rail [list]="cursor" />
             </div>
             }
         </section>
@@ -309,15 +338,13 @@ interface WorldCount {
                 color: var(--pmd-warn);
             }
 
-            .actions,
-            .next {
+            .actions {
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 6px;
             }
 
-            .next,
             .lobby {
                 padding-top: 6px;
                 border-top: 1px dashed rgba(255, 255, 255, 0.25);
@@ -340,15 +367,32 @@ interface WorldCount {
             }
 
             .world {
-                display: flex;
-                flex-wrap: wrap;
-                align-items: center;
-                justify-content: space-between;
-                gap: 4px 8px;
                 font-size: 12px;
             }
 
-            .here-tag {
+            /* One line per world: its count, the Recommended tag, then what
+               the button does, pushed to the far end. */
+            .world-btn {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 4px 8px;
+                width: 100%;
+                text-align: start;
+            }
+
+            .world-btn .action {
+                margin-inline-start: auto;
+            }
+
+            .tag {
+                padding: 0 4px;
+                border: 1px solid currentColor;
+                border-radius: 3px;
+            }
+
+            .recommended-tag,
+            .here .action {
                 color: var(--pmd-gold, #ffd76a);
             }
 
@@ -416,9 +460,12 @@ export class ZosmaRowComponent {
 
     protected readonly view = computed<ZosmaRowView>(() => zosmaRowView(this.rowInput()));
 
-    /** Every listed world once there are two or more (`worldLobby`), else null. */
-    protected readonly lobby = computed(() => worldLobby(this.rowInput(), this.view()));
+    /** Every listed world, full and closed included (`worldList`), or null while there is none to show. */
+    protected readonly worldList = computed(() => worldList(this.rowInput(), this.view()));
     protected readonly lobbyHeadId = `zosma-lobby-${++nextLobbyId}`;
+    /** Worlds on one page of the list: every default world at once (`WORLD_NAMES_DEFAULT`), the rail past that. */
+    protected readonly pageSize = BALANCE.worldAvailability.listPageSize;
+    private readonly cursorList = viewChild<PmdCursorListDirective<WorldListEntry>>(PmdCursorListDirective);
 
     /** The line under the counts outside a world: how to meet anyone at all. */
     protected readonly soloHintKey = POPULATION_KEYS.soloHint;
@@ -442,6 +489,18 @@ export class ZosmaRowComponent {
             if (!shown()) return;
             const timer = setInterval(() => this.refresh(), BALANCE.worldAvailability.lobbyRefreshMs);
             onCleanup(() => clearInterval(timer));
+        });
+        // The list's tab stop rests on the recommended world (or the one
+        // the player is in), and follows it when a refresh moves it. Never
+        // while focus is in the list: a refresh must not move the player.
+        effect(() => {
+            const list = this.cursorList();
+            const worlds = this.worldList();
+            if (!list || !worlds) return;
+            const home = worldListHome(worlds);
+            untracked(() => {
+                if (!list.holdsFocus()) list.moveTo(home);
+            });
         });
         // Fresh on open, and again whenever a join lands, is refused or is
         // lost: "full, plus the next world" needs the population as it is
@@ -499,6 +558,31 @@ export class ZosmaRowComponent {
             case 'hidden':
                 return '';
         }
+    }
+
+    /** Join and Switch do something; Here, Full and Closed only say so. */
+    protected actionable(world: WorldListEntry): boolean {
+        return world.state === 'join' || world.state === 'switch';
+    }
+
+    /** What a world's button says: what a press does, or why it does nothing. */
+    protected actionText(world: WorldListEntry): string {
+        switch (world.state) {
+            case 'join':
+                return this.t('story.zosma.row.join-world', { world: world.name });
+            case 'switch':
+                return this.t('story.zosma.lobby.switch', { world: world.name });
+            case 'here':
+                return this.t('story.zosma.lobby.here');
+            case 'full':
+                return this.t('story.zosma.lobby.full');
+            case 'closed':
+                return this.t('story.zosma.lobby.closed');
+        }
+    }
+
+    protected choose(world: WorldListEntry): void {
+        if (this.actionable(world)) this.join(world.id);
     }
 
     protected join(world: string): void {

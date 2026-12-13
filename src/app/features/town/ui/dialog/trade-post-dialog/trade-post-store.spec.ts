@@ -11,6 +11,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { enText } from '../../../../../../testing/en-pack';
 import { emptyVault, transStub, vaultItem } from '../../../../../../testing/trade-post-harness';
+import { portraitOf, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { TradePostStore } from './trade-post-store';
 import type { CounterLoader } from './trade-post-store';
 
@@ -139,19 +140,34 @@ describe('TradePostStore', () => {
     });
 
     describe('the vault', () => {
-        it('flattens items and Pokémon into one pick shape, items first', () => {
+        it("flattens items and Pokémon into one pick shape, items first, each Pokémon with its own face", () => {
             store.applyVault({
                 ...emptyVault,
                 items: [vaultItem(4, 'reviver_seed', 3)],
                 pokemon: [
-                    { id: 'u1', species: 'eevee', mirror: { level: 12 } },
+                    { id: 'u1', species: 'eevee', shiny: true, mirror: { level: 12 } },
                     { id: 'u2', species: 'pichu', mirror: null },
                 ] as unknown as VaultPokemon[],
             });
             expect(store.vaultPicks()).toEqual([
                 { key: 'item:4', kind: 'item', itemId: 'reviver_seed', qty: 3 },
-                { key: 'mon:u1', kind: 'pokemon', pokemonId: 'u1', species: 'eevee', level: 12 },
-                { key: 'mon:u2', kind: 'pokemon', pokemonId: 'u2', species: 'pichu', level: null },
+                {
+                    key: 'mon:u1',
+                    kind: 'pokemon',
+                    pokemonId: 'u1',
+                    species: 'eevee',
+                    level: 12,
+                    // A shiny in the vault is drawn shiny (owner 2026-12-10).
+                    portrait: portraitOf({ species: 'eevee', shiny: true }),
+                },
+                {
+                    key: 'mon:u2',
+                    kind: 'pokemon',
+                    pokemonId: 'u2',
+                    species: 'pichu',
+                    level: null,
+                    portrait: speciesPortrait('pichu'),
+                },
             ]);
         });
 

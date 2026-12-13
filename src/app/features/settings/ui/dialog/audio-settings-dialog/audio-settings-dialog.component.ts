@@ -120,7 +120,7 @@ import type { Provider } from '@angular/core';
              has held audio, chat and the control reference for a while, and
              now interface size too — "Audio settings" named one section.
              scroll="child": the tabs stay put and only the panel scrolls. -->
-        <app-pmd-dialog-frame [title]="t('common_settings')" scroll="child">
+        <app-pmd-dialog-frame [title]="t('common_settings')" scroll="child" [class.settings-wide]="layout() === 'wide'">
 
             <!-- Tabs (owner 2026-12-06): a rail beside the panel where the
                  dialog has the room, a sideways-scrolling strip over it on a
@@ -261,6 +261,30 @@ import type { Provider } from '@angular/core';
                                 (input)="onSfx($event)" />
                             <span class="pct" aria-hidden="true">{{ pct(settings.sfx()) }}%</span>
                         </div>
+
+                        <!-- Background mute (owner 2026-12-10, on by default): silent
+                             while the page is hidden, another tab or a minimized
+                             window (AudioSettingsService.muteInBackground). -->
+                        <label libGameChoice class="toggle-row">
+                            <input
+                                id="mute-in-background-toggle"
+                                type="checkbox"
+                                libGameCheckbox
+                                aria-describedby="mute-in-background-hint"
+                                [checked]="settings.muteInBackground()"
+                                (change)="onMuteInBackgroundToggle($event)" />
+                            <span class="toggle-label">{{ t('story.settings.audio.backgroundLabel') }}</span>
+                            <span class="pct" aria-hidden="true">
+                                {{
+                                    settings.muteInBackground()
+                                        ? t('story.settings.audio.backgroundOn')
+                                        : t('story.settings.audio.backgroundOff')
+                                }}
+                            </span>
+                        </label>
+                        <p id="mute-in-background-hint" class="chat-hint">
+                            {{ t('story.settings.audio.backgroundHint') }}
+                        </p>
 
                         <!-- The Stadium's audio delay (doc 72 §4), per device: a headset
                              or a TV that plays the music late makes every arrow look
@@ -709,6 +733,25 @@ import type { Provider } from '@angular/core';
                and settingsLayoutFor then puts the tabs over the rows. */
             app-pmd-dialog-frame {
                 width: 560px;
+            }
+
+            /* With the rail beside the rows, ONE height for every tab (owner
+               2026-12-10: the dialog grew and shrank on each tab switch, and
+               the rail and the footer moved with it): the tallest tab's,
+               capped to the screen. The tallest is Account, and it is always
+               taller than the cap, so the height IS the cap: the frame's own
+               max-height expression, restated as a height the way
+               size="full" does. Measured in the e2e build (2026-12-10, a
+               guest, pane px): Account's natural height 848 to 1013 against a
+               cap of 331 to 382 at 2560x1440, 1920x1080, 1366x768 and
+               1280x720; 973 against 442 at 1920x1080 with the smallest UI
+               size; 1062 against 345 in Spanish at 1024x600. A tab
+               shorter than that leaves room under its rows; a taller one
+               scrolls inside the panel, the one scroller. Phone fill mode
+               keeps its own height (the frame's column scrolls there), and
+               the strip layout follows its content. */
+            app-pmd-dialog-frame.settings-wide:not(.pmd-frame-fill) {
+                height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             /* The body's one flex child under scroll="child": the tabs and
@@ -1387,6 +1430,11 @@ export class AudioSettingsDialogComponent {
     /** Keyboard and pad remapping, stacked over Settings rather than replacing it. */
     protected openControls(): void {
         this.dialogs.open(ControlsDialogComponent);
+    }
+
+    protected onMuteInBackgroundToggle(event: Event): void {
+        this.settings.setMuteInBackground((event.target as HTMLInputElement).checked);
+        this.blip();
     }
 
     protected onReduceMotionToggle(event: Event): void {

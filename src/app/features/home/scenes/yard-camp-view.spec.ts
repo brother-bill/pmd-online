@@ -98,6 +98,28 @@ describe('yardCampFacts', () => {
         expect(world(facts!.yardOrigin, dressing)).toEqual(world(square.yardOrigin, square.dressing ?? []));
     });
 
+    it.each([17, 19])('lays a %i-a-side yard centred on the door, the editor\'s own yard, the campfire where it stands on the 7×7 (#6142)', side => {
+        const door = point('house');
+        const big: RoomLayout = { id: 'yard', w: side, h: side, placed: [] };
+        const facts = yardCampFacts({ terrain: FOREST, map: MAP, tier: 1, yard: big, house: null });
+        const half = (side - 1) / 2;
+        expect(facts?.yardOrigin).toEqual({ x: door.x - half * CELL_PX - CELL_PX / 2, y: door.y - half * CELL_PX - CELL_PX / 2 });
+        expect(facts?.yard).toBe(big);
+        const world = (origin: { x: number; y: number }, items: readonly PlacedItem[]) =>
+            items.map(item => ({ id: item.instanceId, x: origin.x + item.x * CELL_PX, y: origin.y + item.y * CELL_PX }));
+        const square = yardCampFacts({ terrain: FOREST, map: MAP, tier: 1, yard: null, house: null })!;
+        const dressing = facts?.dressing ?? [];
+        expect(dressing.length).toBeGreaterThan(0);
+        expect(world(facts!.yardOrigin, dressing)).toEqual(world(square.yardOrigin, square.dressing ?? []));
+        // Every piece on the grid.
+        for (const item of dressing) {
+            expect(item.x).toBeGreaterThanOrEqual(0);
+            expect(item.y).toBeGreaterThanOrEqual(0);
+            expect(item.x).toBeLessThan(side);
+            expect(item.y).toBeLessThan(side);
+        }
+    });
+
     it("lets the campfire yield to the owner's piece on its cells, as the outdoor plot does", () => {
         const size = exteriorSize(1);
         const [fire] = campDressingItems('forest', size);

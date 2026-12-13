@@ -6,6 +6,7 @@ import {
     PmdSaveBlobSchema,
     SAVE_LIMITS,
     SaveResponseSchema,
+    SuspendedRunRecordSchema,
     isSaveSizeRefusal,
     parseSaveSlot,
     serializedSaveBytes,
@@ -14,7 +15,7 @@ import {
     saveBlobHash,
     withoutParkedSlots,
 } from '@singularity/pmd-contracts';
-import type { PmdSaveBlob, WorldTicketRequest } from '@singularity/pmd-contracts';
+import type { PmdSaveBlob, RunLoadout, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
 import { DatabaseService } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
@@ -48,7 +49,7 @@ import {
 } from './save-owner';
 import { freshOverMature, hasRealProgress, isFreshOverProgress, readFreshOverProgress } from './save-progress';
 import { CLOUD_SAVE_UNREADABLE_NOTICE, CloudSaveUnreadableError } from './cloud-save-unreadable';
-import { blobPlaytime, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
+import { blobPlaytime, progressHash, sameSaveContent, sameSaveIgnoringPlaytime, saveContentHash } from './save-content';
 import { samePlaytime } from '../../../shared/lib/records/playtime-records';
 import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
@@ -61,7 +62,23 @@ import { CrashReportService } from '../crash-report/crash-report.service';
 import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { RUN_IN_PLAY } from './run-in-play';
-import { suspendedRunNote, suspendedRunsToKeep, type SuspendedRunNote } from '../save/suspended-runs';
+import {
+    parkedRunOf,
+    suspendedRecordKey,
+    suspendedRunKey,
+    suspendedRunNote,
+    suspendedRunState,
+    suspendedRunsToKeep,
+    type SuspendedRunNote,
+} from '../save/suspended-runs';
+import { RunStateEvents } from '../database/run-state-events';
+import {
+    markOf,
+    readSuspendedRunLedger,
+    sameMark,
+    writeSuspendedRunLedger,
+    type SuspendedRunLedger,
+} from './suspended-run-ledger';
 import {
     adoptedRevisionKey,
     isSuperseded,
@@ -82,9 +99,6 @@ import {
     isTooLargeStatus,
     type SaveTooLargeSource,
 } from './save-too-large';
-
-/** Checkpoint pushes coalesce to at most one per this window (doc 09 §2). */
-const PUSH_THROTTLE_MS = 5 * 60 * 1000;
 
 /** The banner lines for Pokémon a PUT reports away in another game, by game. */
 const AWAY_NOTICES = {
@@ -147,9 +161,17 @@ export interface SaveConflict {
      * the server's clock where this device has measured its own against it
      * (`SyncService.onServerClock`): the cloud column is dated by the server
      * copy's `savedAt`, and a slow device clock must not make its own save
-     * look older than it is.
+     * look older than it is. With progress unsent (`unsentOnDevice`), no
+     * earlier than the snapshot this device last synced: it was played since.
      */
     readonly localPlayedAt: string;
+    /**
+     * The device save holds progress made since this device last agreed with
+     * the server, which the cloud copy never received
+     * (`SyncService.unsentSince`). The dialog says so: "Use the cloud save"
+     * would replace it (Discord, owner 2026-12-09).
+     */
+    readonly unsentOnDevice?: true;
     /**
      * Raised by api-time's 409 `save.freshOverProgress` (api-time #773): this
      * device's save is a new game (`hasRealProgress`, the contract's rule)
@@ -253,9 +275,19 @@ export type PlaySaveState = 'guest' | 'ready' | 'asking' | 'unanswered';
 /**
  * How one PUT ended: stored, not stored, refused as superseded and the server
  * copy adopted, or refused for size (`save-too-large.ts`), which the player
- * is told about rather than left to retry in silence.
+ * is told about rather than left to retry in silence. `unanswered` is a PUT
+ * that went out and got no answer worth reading (offline, a timeout, a 5xx):
+ * the one failure a later checkpoint retries (`keepCheckpoint`).
  */
-type PutOutcome = 'pushed' | 'failed' | 'adopted' | 'too-large';
+type PutOutcome = 'pushed' | 'failed' | 'unanswered' | 'adopted' | 'too-large';
+
+/**
+ * How one checkpoint ended (`SyncService.checkpoint`): the save reached the
+ * server (or already matched it), something held it back on purpose (signed
+ * out, a question on screen, a refusal, a preview), or the server gave no
+ * answer, which is retried.
+ */
+type CheckpointResult = 'landed' | 'held' | 'unanswered';
 
 export type SyncOutcome =
     | { action: 'push' | 'restore-silent' | 'in-sync'; done: true }
@@ -333,6 +365,16 @@ export type SyncOutcome =
  * never pushed over. The notice comes down when that session reaches the
  * server.
  */
+/** The run a Rest and leave parked, as the scene names it to `pushSuspendedRun` (#6247). */
+export interface RestedRun {
+    /** The activity it is parked under (`savedRunIdFor`): a dungeon id, the Pit's or a story run's. */
+    readonly dungeonId: string;
+    /** Its acquisition run grant's key, when the entry got one. */
+    readonly runKey?: string | null;
+    /** The loadout its entry sent with that grant (`runItemRows`), when it sent one. */
+    readonly carriedIn?: RunLoadout | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class SyncService {
     private readonly db = inject(DatabaseService);
@@ -353,6 +395,8 @@ export class SyncService {
     private readonly scenes = inject(SceneService);
     /** Is a dungeon run being played? The background checkpoint waits for its end (`RUN_IN_PLAY`). */
     private readonly runInPlay = inject(RUN_IN_PLAY);
+    /** A parked run rewritten or removed: the server's copy of it is over (`runStateTouched`). */
+    private readonly runStateEvents = inject(RunStateEvents);
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
@@ -365,10 +409,44 @@ export class SyncService {
 
     private lastPushAt = 0;
     private pushTimer: ReturnType<typeof setTimeout> | null = null;
+    /** When `pushTimer` fires (`Date.now()` time). */
+    private pushTimerDue = 0;
+    /** Was `pushTimer` armed by a change to progress (`markDirty({ soon: true })`)? */
+    private pushTimerSoon = false;
+    /**
+     * `progressHash` of the save this page last agreed with the server on (a
+     * PUT that landed, a restore, a reconcile that found it in sync): what an
+     * early checkpoint compares against, so that a shop visit with nothing
+     * bought spends no PUT. Null until this page has agreed with the server.
+     */
+    private syncedProgress: string | null = null;
+    /** How this page's last PUT ended, for the checkpoint that waited on a reconcile's push. */
+    private lastPut: PutOutcome | null = null;
+    /** The background flush in flight (`flushOnHide`). */
+    private hideFlush: Promise<unknown> | null = null;
     /** When `markDirty` was last called: a push built after it covers the timer it armed. */
     private lastDirtyAt = 0;
+    /**
+     * Save builds `put` has started, counted: each push's build number.
+     * Rest and leave asks whether a push BUILT after the Rest has landed
+     * (`landedBuild`), never whether one merely ANSWERED after it: a push in
+     * flight at the Rest (the boot reconcile's, a checkpoint's) carries the
+     * save from before it.
+     */
+    private buildsStarted = 0;
+    /** The highest build number a stored push carried; 0 before any landed. */
+    private landedBuild = 0;
     /** Rest and leave's next retry (`pushSuspendedRun`), while one is waiting. */
     private restRetry: ReturnType<typeof setTimeout> | null = null;
+    /**
+     * The slot's suspended run as this session's last GET said
+     * (`SaveResponse.suspendedRun`, #6247), and the account it was asked as:
+     * what `adoptServerRun` rebuilds when this device holds no run of its
+     * activity. Null when the server holds none, or has not said.
+     */
+    private serverRun: { readonly userId: number; readonly record: SuspendedRunRecord } | null = null;
+    /** The DELETE of an ended server run in flight (`forgetEndedRun`). */
+    private forgettingRun: Promise<void> | null = null;
 
     /**
      * The save slot this page plays (`save-slot-pointer.ts`), read once: a
@@ -477,6 +555,16 @@ export class SyncService {
      */
     readonly cloudSavePaused = this._authPaused.asReadonly();
 
+    private readonly _pendingLocal = signal(false);
+    /**
+     * Does this device hold changes the server has not stored yet? True from
+     * `markDirty` (a checkpoint owed, however long a run in play, an offer
+     * or a paused session holds it) until a push stores a save built after
+     * the last of them. For the bug report's diagnostics (#6342); when the
+     * last upload was is `readLastSynced()`'s `savedAt`.
+     */
+    readonly pendingLocalChanges = this._pendingLocal.asReadonly();
+
     /**
      * The session a save answer last said was not ours (`sessionNotOurs`):
      * it has already asked whose the cookies are, so a second such answer
@@ -497,10 +585,17 @@ export class SyncService {
         // was just deleted under it.
         const onStorage = (event: StorageEvent) => this.revisionChangedElsewhere(event);
         if (typeof window !== 'undefined') window.addEventListener('storage', onStorage);
+        // The page going to the background is the last moment it is sure to
+        // run: a phone that switches apps may never wake it again.
+        const onVisibility = () => this.pageVisibilityChanged();
+        if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
+        const runStates = this.runStateEvents.listen(dungeonId => this.runStateTouched(dungeonId));
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
             elsewhere.unsubscribe();
+            runStates();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
+            if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
         });
         // A remembered session means reconciliation is OWED, and it is owed
         // before any push. Starting it here rather than from a caller is what
@@ -522,6 +617,9 @@ export class SyncService {
      */
     private sessionChanged(): void {
         this.session++;
+        // What this page agreed with the server on was the last session's.
+        this.syncedProgress = null;
+        this.serverRun = null;
         // The auth state changed, so a refusal of the session before it no
         // longer stands. The notice stays up until this session reaches the
         // server (`cloudSaveReached`): a change to signed-out resumes nothing.
@@ -717,15 +815,41 @@ export class SyncService {
 
     /**
      * Hub-change checkpoint (doc 09 §2 "max 1/5min timer"): coalesces
-     * bursts of writes into one PUT per window. Use pushSnapshot() for the
-     * immediate checkpoints (run end, logout).
+     * bursts of writes into one PUT per window
+     * (`SAVE_SYNC.checkpointWindowMs`). Use pushSnapshot() for the immediate
+     * checkpoints (run end, a save slot switch).
+     *
+     * `soon` is for a change to what the player owns, at a shop counter or in
+     * storage (Discord, owner 2026-12-09: progress that never reached the
+     * server was lost to an older cloud copy). It goes up
+     * `SAVE_SYNC.progressCheckpointMs` after the last such change, no sooner
+     * than `progressCheckpointGapMs` after the last PUT, and never later than
+     * the window would have sent it. When it fires and the save differs from
+     * the one last stored only in play time (a shop browsed, nothing bought),
+     * it sends nothing and waits for the window instead.
      */
-    markDirty(): void {
-        this.lastDirtyAt = Date.now();
+    markDirty(options: { readonly soon?: boolean } = {}): void {
+        const now = Date.now();
+        this.lastDirtyAt = now;
+        this._pendingLocal.set(true);
         // Paused on a refused session: the session that lifts it reconciles
         // the whole save, so there is nothing to hold a timer for.
-        if (this.pushTimer || this._authPaused()) return;
-        this.armCheckpoint(Math.max(0, this.lastPushAt + PUSH_THROTTLE_MS - Date.now()));
+        if (this._authPaused()) return;
+        const windowDue = this.lastPushAt + SAVE_SYNC.checkpointWindowMs;
+        if (options.soon) {
+            const soonDue = Math.max(
+                now + SAVE_SYNC.progressCheckpointMs,
+                this.lastPushAt + SAVE_SYNC.progressCheckpointGapMs,
+            );
+            // Debounced (a later change moves it on), but never past the
+            // window's own push, nor past a timer already due sooner.
+            if (soonDue < windowDue && (!this.pushTimer || this.pushTimerSoon || soonDue < this.pushTimerDue)) {
+                this.armCheckpoint(soonDue - now, true);
+                return;
+            }
+        }
+        if (this.pushTimer) return;
+        this.armCheckpoint(Math.max(0, windowDue - now));
     }
 
     /**
@@ -734,15 +858,90 @@ export class SyncService {
      * instead of pushing, and the run's own exit push (its end, a Rest)
      * usually covers it first (`coverCheckpoint`).
      */
-    private armCheckpoint(wait: number): void {
+    private armCheckpoint(wait: number, soon = false): void {
+        if (this.pushTimer) clearTimeout(this.pushTimer);
+        this.pushTimerDue = Date.now() + wait;
+        this.pushTimerSoon = soon;
         this.pushTimer = setTimeout(() => {
             this.pushTimer = null;
             if (this.runInPlay.inPlay()) {
-                this.armCheckpoint(PUSH_THROTTLE_MS);
+                this.armCheckpoint(SAVE_SYNC.checkpointWindowMs);
                 return;
             }
-            void this.pushSnapshot();
+            void (soon ? this.sendProgressCheckpoint() : this.pushSnapshot());
         }, wait);
+    }
+
+    /**
+     * A `soon` checkpoint fired: push when the save's progress differs from
+     * what the server was last known to hold, and otherwise leave the rest
+     * (play time, a write with no progress in it) to the window.
+     */
+    private async sendProgressCheckpoint(): Promise<void> {
+        if (await this.progressUnsent()) {
+            await this.pushSnapshot();
+            return;
+        }
+        if (!this.pushTimer && !this._authPaused()) {
+            this.armCheckpoint(Math.max(0, this.lastPushAt + SAVE_SYNC.checkpointWindowMs - Date.now()));
+        }
+    }
+
+    /**
+     * Does the save hold progress the server was not last known to have
+     * (`syncedProgress`)? True when this page has not agreed with the server
+     * yet, or the save cannot be read: a push then says what is wrong.
+     */
+    private async progressUnsent(): Promise<boolean> {
+        if (this.syncedProgress === null) return true;
+        try {
+            return progressHash(await this.buildSaveBlob()) !== this.syncedProgress;
+        } catch {
+            return true;
+        }
+    }
+
+    /**
+     * A checkpoint the server gave no answer to stays owed: armed again for
+     * the next window (unless one is already armed), until a push lands. A
+     * push that lands later covers it (`coverCheckpoint`). Never on a refusal
+     * or a held push: those have their own way back.
+     */
+    private keepCheckpoint(): void {
+        if (this.pushTimer || this._authPaused() || this.offerOpen()) return;
+        this.armCheckpoint(SAVE_SYNC.checkpointWindowMs);
+    }
+
+    /**
+     * The page went to the background (a phone switching apps, a tab
+     * minimized or closed). A page in the background may never run again,
+     * so progress the server does not have goes up now instead of at the
+     * end of its window (Discord, owner 2026-12-09). Not during floor play
+     * (`RUN_IN_PLAY`: the run's exit push sends it), not within
+     * `SAVE_SYNC.hideFlushGapMs` of a PUT that landed, and not when the save
+     * differs from the last one stored only in play time.
+     *
+     * A closed tab may not live long enough for the PUT (the save is built
+     * from the database first): the background is what this is for.
+     */
+    private pageVisibilityChanged(): void {
+        if (typeof document === 'undefined' || document.visibilityState !== 'hidden') return;
+        if (this.hideFlush) return;
+        const flush = (this.hideFlush = this.flushOnHide()
+            .catch(this.crashReports.reportRejection('sync/flush-on-hide'))
+            .finally(() => {
+                if (this.hideFlush === flush) this.hideFlush = null;
+            }));
+    }
+
+    private async flushOnHide(): Promise<void> {
+        if (!this.auth.isSignedIn() || this._authPaused() || this.offerOpen()) return;
+        if (this.runInPlay.inPlay()) return;
+        if (Date.now() - this.lastPushAt < SAVE_SYNC.hideFlushGapMs) return;
+        // Nothing waiting, and nothing known to compare with: nothing to send.
+        if (!this.pushTimer && this.syncedProgress === null) return;
+        if (!(await this.progressUnsent())) return;
+        await this.pushSnapshot();
     }
 
     /**
@@ -767,18 +966,35 @@ export class SyncService {
      * between pushes on its own exit), and stops as soon as any push lands.
      * After the last try the ordinary checkpoint is armed, and the next
      * boot's reconcile sends the save in any case.
+     *
+     * `rested` names the parked run (#6247): its state (floor, belly, loot,
+     * bag and the rest of the row, `suspendedRunState`) rides that same PUT
+     * as `suspendedRun`, so the server keeps it beside the save, and every
+     * PUT carries it until one lands (`owedSuspendedRun`), the next page's
+     * included. `carriedIn` is the loadout the run's entry sent with its run
+     * grant, from which the loot is counted; `runKey` that grant's key.
      */
-    pushSuspendedRun(): Promise<boolean> {
+    async pushSuspendedRun(rested?: RestedRun): Promise<boolean> {
         if (this.restRetry) {
             clearTimeout(this.restRetry);
             this.restRetry = null;
         }
-        return this.pushUntilLanded(Date.now(), 0);
+        if (rested) await this.oweSuspendedRun(rested);
+        // Counted AFTER the state is owed: a push built from here carries it.
+        return this.pushUntilLanded(this.buildsStarted, 0);
     }
 
+    /**
+     * `since` is `buildsStarted` at the Rest: a landed push whose build
+     * number is above it read the save after the Rest, so it carried it.
+     * One answered after the Rest but built before it did not (a 503 on the
+     * Rest's own PUT, with the boot reconcile's push landing meanwhile, once
+     * read as landed and armed no retry: bump gate run 48668847144).
+     */
     private async pushUntilLanded(since: number, attempt: number): Promise<boolean> {
-        if (await this.pushSnapshot()) return true;
-        if (this.lastPushAt >= since) return true;
+        // Its own retries, below, rather than the checkpoint's (`keepCheckpoint`).
+        if ((await this.checkpoint()) === 'landed') return true;
+        if (this.landedBuild > since) return true;
         const waits = SAVE_SYNC.restRetryMs;
         if (attempt >= waits.length) {
             this.markDirty();
@@ -787,7 +1003,7 @@ export class SyncService {
         this.restRetry = setTimeout(() => {
             this.restRetry = null;
             // Another push carried the save since the Rest.
-            if (this.lastPushAt >= since) return;
+            if (this.landedBuild > since) return;
             // Back in a dungeon: that run's exit push carries it.
             if (this.runInPlay.inPlay()) {
                 this.markDirty();
@@ -796,6 +1012,194 @@ export class SyncService {
             void this.pushUntilLanded(since, attempt + 1);
         }, waits[attempt]);
         return false;
+    }
+
+    // ─── Rest and leave's server copy (#6247) ───
+
+    /**
+     * Owe the server the run Rest and leave just parked: read its row back,
+     * build the wire state (`suspendedRunState`) and keep it in the slot's
+     * ledger until a PUT carrying it lands. A run that cannot be read, or
+     * whose state the contract would refuse, owes nothing: the save still
+     * goes up without it.
+     */
+    private async oweSuspendedRun(rested: RestedRun): Promise<void> {
+        const userId = this.userId();
+        if (userId === null) return;
+        try {
+            const row = (await this.db.listRunStates()).find(candidate => candidate.dungeonId === rested.dungeonId);
+            const state = row ? suspendedRunState(row, rested) : null;
+            if (!row || !state) return;
+            const ledger = readSuspendedRunLedger(userId, this.slot);
+            writeSuspendedRunLedger({ ...ledger, owed: { state, rowKey: suspendedRunKey(row) } }, this.slot);
+        } catch (error) {
+            this.crashReports.reportRejection('sync/suspended-run-state')(error);
+        }
+    }
+
+    /**
+     * The state a PUT for `userId` carries, while one is owed and still
+     * describes the row on this device. Once that row was rewritten or
+     * removed (resumed, ended, returned) it describes nothing, and is dropped
+     * unsent. Read at every PUT, so a page reloaded before the upload landed
+     * sends it with its first push.
+     */
+    private async owedSuspendedRun(userId: number): Promise<SuspendedRunLedger['owed'] | null> {
+        const ledger = readSuspendedRunLedger(userId, this.slot);
+        const owed = ledger.owed;
+        if (!owed) return null;
+        let rows;
+        try {
+            rows = await this.db.listRunStates();
+        } catch {
+            return owed;
+        }
+        if (rows.some(row => suspendedRunKey(row) === owed.rowKey)) return owed;
+        writeSuspendedRunLedger({ ...readSuspendedRunLedger(userId, this.slot), owed: undefined }, this.slot);
+        return null;
+    }
+
+    /**
+     * A PUT landed. One that carried the owed state stored it: the server
+     * holds that run now (replacing whatever run it held, an ended one
+     * included), and nothing is owed. Then an ended run the server still
+     * holds is forgotten (`forgetEndedRun`), after the exit push of the run
+     * that ended it rather than during its floors.
+     */
+    private suspendedRunLanded(userId: number, carried: SuspendedRunLedger['owed'] | null): void {
+        if (carried) {
+            const ledger = readSuspendedRunLedger(userId, this.slot);
+            const mark = markOf(carried.state);
+            writeSuspendedRunLedger(
+                {
+                    userId,
+                    ...(ledger.owed && ledger.owed.rowKey !== carried.rowKey ? { owed: ledger.owed } : {}),
+                    held: mark,
+                },
+                this.slot,
+            );
+        }
+        void this.forgetEndedRun(userId);
+    }
+
+    /**
+     * The parked row of `dungeonId` was rewritten or removed on this device
+     * (`RunStateEvents`): the run the server holds a copy of, if it is that
+     * one, has resumed, ended or been handed back here. Its copy is ENDED:
+     * never rebuilt on the next load, and forgotten on the server at the next
+     * landed push or load. An owed state of that row is stale the same way.
+     */
+    private runStateTouched(dungeonId: string): void {
+        const userId = this.userId();
+        if (userId === null) return;
+        const ledger = readSuspendedRunLedger(userId, this.slot);
+        const owedHere = ledger.owed?.state.dungeonId === dungeonId;
+        const heldHere = ledger.held?.dungeonId === dungeonId;
+        if (!owedHere && !heldHere) return;
+        writeSuspendedRunLedger(
+            {
+                userId,
+                ...(ledger.owed && !owedHere ? { owed: ledger.owed } : {}),
+                ...(ledger.held && !heldHere ? { held: ledger.held } : {}),
+                ...(heldHere ? { ended: ledger.held } : ledger.ended ? { ended: ledger.ended } : {}),
+            },
+            this.slot,
+        );
+    }
+
+    /**
+     * What a GET said about the slot's suspended run. Absent (an api-time
+     * from before #6247, or a field this build cannot read) says nothing.
+     * Otherwise the ledger is brought up to date with it: a run the server no
+     * longer holds is neither held nor ended any more; an owed state the
+     * server already holds (a PUT whose answer was lost) is owed no more;
+     * and a run this device ended that the server still holds is forgotten.
+     */
+    private noteServerRun(userId: number, body: unknown): void {
+        if (!isRecord(body) || !('suspendedRun' in body)) return;
+        const parsed = SuspendedRunRecordSchema.nullable().safeParse(body['suspendedRun']);
+        if (!parsed.success) return;
+        const record = parsed.data && parsed.data.slot === this.slot ? parsed.data : null;
+        this.serverRun = record ? { userId, record } : null;
+        const mark = record ? markOf(record) : undefined;
+        const ledger = readSuspendedRunLedger(userId, this.slot);
+        const stored = !!mark && !!ledger.owed && sameMark(markOf(ledger.owed.state), mark);
+        writeSuspendedRunLedger(
+            {
+                userId,
+                ...(ledger.owed && !stored ? { owed: ledger.owed } : {}),
+                ...(stored || sameMark(ledger.held, mark) ? { held: mark } : {}),
+                ...(sameMark(ledger.ended, mark) ? { ended: ledger.ended } : {}),
+            },
+            this.slot,
+        );
+        if (sameMark(ledger.ended, mark)) void this.forgetEndedRun(userId);
+    }
+
+    /**
+     * Rebuild the account's suspended run on this device (#6247, "take the
+     * suspended run from the server copy if the device has none"): only into
+     * `userId`'s own save (`keepsLocalOnRestore`), never a run this device
+     * already held or ended, and never over a run of the same activity this
+     * device has parked itself, which is newer or another run, and wins. A
+     * row whose stamp is the record's is the record (this device's own Rest),
+     * held from now on. Never throws: a run that could not be rebuilt is
+     * still on the server, and the next load tries again.
+     */
+    private async adoptServerRun(userId: number | null): Promise<void> {
+        const run = this.serverRun;
+        if (!run || userId === null || run.userId !== userId || !this.keepsLocalOnRestore(userId)) return;
+        const mark = markOf(run.record);
+        const ledger = readSuspendedRunLedger(userId, this.slot);
+        if (sameMark(ledger.held, mark) || sameMark(ledger.ended, mark)) return;
+        try {
+            const rows = await this.db.listRunStates();
+            const own = rows.some(row => suspendedRunKey(row) === suspendedRecordKey(run.record));
+            if (!own) {
+                if (rows.some(row => row.dungeonId === run.record.dungeonId)) return;
+                const parked = parkedRunOf(run.record);
+                if (!parked) return;
+                await this.db.saveRunState(parked);
+            }
+            writeSuspendedRunLedger({ ...readSuspendedRunLedger(userId, this.slot), held: mark }, this.slot);
+        } catch (error) {
+            this.crashReports.reportRejection('sync/adopt-suspended-run')(error);
+        }
+    }
+
+    /**
+     * `DELETE /pmd/save/suspended-run` for a run this device ended, while the
+     * server may still hold it. Not while a state is owed: the PUT carrying
+     * it replaces the server's run anyway, and a DELETE racing that PUT could
+     * remove the new one. One at a time; an answer clears the mark (a 404 or
+     * 405 too: an api-time without the route holds no run), no answer leaves
+     * it for the next landed push or load.
+     */
+    private forgetEndedRun(userId: number): Promise<void> {
+        if (this.forgettingRun) return this.forgettingRun;
+        const ledger = readSuspendedRunLedger(userId, this.slot);
+        const ended = ledger.ended;
+        if (!ended || ledger.owed || !this.auth.isSignedIn() || this._authPaused()) return Promise.resolve();
+        if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return Promise.resolve();
+        const slot = this.slot === DEFAULT_SAVE_SLOT ? undefined : (String(this.slot) as '1' | '2');
+        this.forgettingRun = (async () => {
+            try {
+                const res = await pmdRoute(
+                    pmdSave.pmdClearSuspendedRun,
+                    { query: { slot } },
+                    { http: this.http, timeoutMs: SAVE_SYNC.pushTimeoutMs, session: this.auth },
+                );
+                if (!res.ok && res.status !== 404 && res.status !== 405) return;
+                const now = readSuspendedRunLedger(userId, this.slot);
+                if (sameMark(now.ended, ended)) writeSuspendedRunLedger({ ...now, ended: undefined }, this.slot);
+                if (this.serverRun && sameMark(markOf(this.serverRun.record), ended)) this.serverRun = null;
+            } catch {
+                /* no answer: the mark stays, and the next landed push or load asks again */
+            } finally {
+                this.forgettingRun = null;
+            }
+        })();
+        return this.forgettingRun;
     }
 
     /**
@@ -810,35 +1214,52 @@ export class SyncService {
      * pushes (fork) or restores immediately.
      */
     async pushSnapshot(): Promise<boolean> {
-        if (this.offerOpen() || this._authPaused()) return false;
+        const result = await this.checkpoint();
+        // No answer from the server: the progress it carried is still only
+        // on this device, so the checkpoint stays owed (Discord, owner
+        // 2026-12-09). A run's exit push that hits a dead link used to be
+        // forgotten until the next change or the next boot.
+        if (result === 'unanswered') this.keepCheckpoint();
+        return result === 'landed';
+    }
+
+    /** `pushSnapshot` without the retry, saying how it ended. */
+    private async checkpoint(): Promise<CheckpointResult> {
+        if (this.offerOpen() || this._authPaused()) return 'held';
         // Never mid-preview (Dev tools → Maps → Map browser): the save
         // on disk may be a previewed map's, and it is put back on Return.
         // The checkpoint is held, not dropped: it runs as the preview ends.
         if (this.mapPreview.active()) {
             this.mapPreview.whenInactive(() => this.markDirty());
-            return false;
+            return 'held';
         }
         // Never from the story browser's dev slot: the save on disk is a
         // throwaway, and the real one is parked until the slot is left.
         if (this.storyDev.active()) {
             this.storyDev.whenInactive(() => this.markDirty());
-            return false;
+            return 'held';
         }
         if (this.reconciling) await this.reconciling;
         // Re-read: the resolution we just waited on may itself have ended in
         // an offer, which is the commonest way to arrive here blocked.
-        if (this.offerOpen()) return false;
+        if (this.offerOpen()) return 'held';
         if (this.auth.isSignedIn() && this.reconcileOwed()) {
             // This session has not been reconciled (the last pull got no
             // answer, or the session is new): reconcile it now, instead of
             // pushing blind. That pass pushes itself when pushing is its
             // answer, so a second PUT here would only spend a history slot.
+            this.lastPut = null;
             await this.reconcileSession();
-            if (this.reconcileOwed() || this.offerOpen()) return false;
+            if (this.offerOpen()) return 'held';
+            // Still owed: the pull got no answer.
+            if (this.reconcileOwed()) return this.auth.isSignedIn() && !this._authPaused() ? 'unanswered' : 'held';
             const outcome = this.lastOutcome?.action;
-            return outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent';
+            if (outcome === 'push' || outcome === 'in-sync' || outcome === 'restore-silent') return 'landed';
+            return this.lastPut === 'unanswered' ? 'unanswered' : 'held';
         }
-        return this.putSnapshot();
+        const outcome = await this.put();
+        if (outcome === 'pushed') return 'landed';
+        return outcome === 'unanswered' ? 'unanswered' : 'held';
     }
 
     /**
@@ -870,7 +1291,14 @@ export class SyncService {
      * (review of #1388, item 3).
      */
     private async put(options: PutOptions = {}): Promise<PutOutcome> {
+        const outcome = await this.putOnce(options);
+        this.lastPut = outcome;
+        return outcome;
+    }
+
+    private async putOnce(options: PutOptions): Promise<PutOutcome> {
         const session = options.session ?? this.session;
+        let sent = false;
         // A session that threw its local save away (the recovery screen) holds
         // an empty database until the restore lands, and reloads straight
         // after it. Nothing it could send is a save anybody played.
@@ -889,6 +1317,7 @@ export class SyncService {
         if (!this.auth.isSignedIn() || this._authPaused()) return 'failed';
         try {
             const builtAt = Date.now();
+            const build = ++this.buildsStarted;
             let blob: PmdSaveBlob;
             try {
                 blob = await this.buildSaveBlob();
@@ -904,12 +1333,20 @@ export class SyncService {
             // it pushes for.
             const account = this.userId();
             if (account === null) return 'failed';
-            const payload = { ...blob, basedOnRevision: this.adoptedRevision() ?? 0, expectedAccountId: account };
+            // Rest and leave's run state, until a PUT carrying it lands (#6247).
+            const owed = await this.owedSuspendedRun(account);
+            const payload = {
+                ...blob,
+                basedOnRevision: this.adoptedRevision() ?? 0,
+                expectedAccountId: account,
+                ...(owed ? { suspendedRun: owed.state } : {}),
+            };
             const bytes = serializedSaveBytes(payload);
             if (bytes > SAVE_LIMITS.maxBodyBytes) return this.refusedTooLarge('body', bytes);
             // The last look before the request leaves: still the session this
             // write was decided in, and still a save this account owns.
             if (session !== this.session || !this.mayPushAs(this.userId())) return 'failed';
+            sent = true;
             const res = await pmdRoute(
                 pmdSave.pmdPutSave,
                 // The blob passed the contract's own schema in `buildSaveBlob`.
@@ -950,7 +1387,11 @@ export class SyncService {
             const stored = res.ok || isSuccessStatus(res.status);
             if (stored) {
                 this.lastPushAt = Date.now();
+                this.landedBuild = Math.max(this.landedBuild, build);
+                this.suspendedRunLanded(account, owed);
                 this.coverCheckpoint(builtAt);
+                // Changes marked after this save was built are still owed.
+                if (this.lastDirtyAt <= builtAt) this._pendingLocal.set(false);
                 this.tooLargeAnnounced = false;
                 this.cloudSaveReached();
                 const body = res.ok ? res.data : null;
@@ -982,9 +1423,12 @@ export class SyncService {
                 this.pushed.emit();
                 this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
             }
-            return stored ? 'pushed' : 'failed';
+            if (stored) return 'pushed';
+            // No answer, or the server's own trouble: worth sending again.
+            // Any other refusal would only be refused again.
+            return isUnanswered(res.status) ? 'unanswered' : 'failed';
         } catch {
-            return 'failed';
+            return sent ? 'unanswered' : 'failed';
         }
     }
 
@@ -1173,13 +1617,33 @@ export class SyncService {
      */
     private raiseConflict(server: PmdSaveBlob, local: PmdSaveBlob, suspendedRuns: readonly SuspendedRunNote[]): void {
         const deviceKept = this.setAsideLocalSave(local, 'chose-cloud');
+        const unsent = this.unsentSince(local);
+        const profilePlayedAt = this.onServerClock(local.profile.updatedAt);
         this._conflict.set({
             server,
             local,
             deviceKept,
-            localPlayedAt: this.onServerClock(local.profile.updatedAt),
+            // Played since that sync, so no earlier than it, whatever the
+            // profile's own stamp says: a storage move or a recruit never
+            // moves it, and an older date there made the cloud copy look like
+            // the newer save (Discord, owner 2026-12-09).
+            localPlayedAt: unsent && Date.parse(unsent.savedAt) > Date.parse(profilePlayedAt) ? unsent.savedAt : profilePlayedAt,
+            ...(unsent ? { unsentOnDevice: true } : {}),
             ...(suspendedRuns.length > 0 ? { suspendedRuns } : {}),
         });
+    }
+
+    /**
+     * The stamp of the snapshot this device last agreed with the server on,
+     * when `local` holds progress made since (its `progressHash` differs from
+     * the stamp's): progress the server never received. Null when there is
+     * none, and when there is no stamp with a progress hash to say so.
+     */
+    private unsentSince(local: PmdSaveBlob): LastSyncedStamp | null {
+        const stamp = this.acceptedStamp();
+        if (!stamp?.progressHash) return null;
+        const hash = progressHash(local);
+        return hash !== null && hash !== stamp.progressHash ? stamp : null;
     }
 
     /**
@@ -1298,6 +1762,7 @@ export class SyncService {
             // save, which is not this slot's: as good as unreachable, so this
             // slot neither restores it nor (`put`) pushes over it.
             if (this.slot !== DEFAULT_SAVE_SLOT && !this.serverKeepsSlots) return null;
+            if (askedAs !== null) this.noteServerRun(askedAs, body);
             let blob: PmdSaveBlob | null = null;
             if (body?.blob) {
                 const parsed = PmdSaveBlobSchema.safeParse(body.blob);
@@ -1808,6 +2273,13 @@ export class SyncService {
                 if (session !== this.session) return null;
             }
         }
+        // A run this account suspended where this device holds none (#6247):
+        // rebuilt BEFORE anything below can raise the prompt, so the prompt
+        // names it and either answer keeps it, and the expedition board
+        // offers to rejoin it. Only into this account's own save; a restore
+        // of the account's save brings it in after (`restoreFromServer`).
+        await this.adoptServerRun(userId);
+        if (session !== this.session) return null;
         const stamp = this.acceptedStamp();
 
         // Replaced behind this device's back (an admin restore, a fix, a
@@ -1859,6 +2331,7 @@ export class SyncService {
             // ask — but there may still be something to SEND, so the local
             // save is weighed against what it looked like when we accepted.
             if (this.unchangedSinceSync(local, stamp, serverBlob)) {
+                this.syncedProgress = progressHash(local);
                 return { action: 'in-sync', done: true };
             }
             // Played since: push, and do not spend a history slot otherwise
@@ -2189,6 +2662,9 @@ export class SyncService {
             // The player chose this save for the account signed in: it is
             // that account's from here, whoever it belonged to before.
             this.claimOwnership();
+            // …and the run the account suspended comes with it (#6247): its
+            // bag left the cloud copy this fork replaces.
+            await this.adoptServerRun(this.userId());
             // The cloud copy being forked away from is this account's, and
             // its play time was really played (#5150): the fork carries its
             // entries rather than drop them. Best-effort — a failed merge
@@ -2280,6 +2756,9 @@ export class SyncService {
         // The stamp just written describes the merged save, so nothing else
         // would see it differs from the cloud's until the next change.
         if (kept.recipesKept > 0 || kept.playtimeRaised) this.markDirty();
+        // The account's suspended run comes with its save (#6247), when this
+        // device has none of its own of that activity.
+        await this.adoptServerRun(userId);
     }
 
     /**
@@ -2322,9 +2801,12 @@ export class SyncService {
 
     /** `userId`: the account whose snapshot it is; by default the one signed in. */
     private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
+        const progress = progressHash(content);
+        this.syncedProgress = progress;
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
+            progressHash: progress,
             userId,
         });
     }
@@ -2392,6 +2874,14 @@ function oneSlot(blob: PmdSaveBlob): PmdSaveBlob {
 
 /** A `GET /pmd/save` answer worth reading: a JSON object. Its fields are checked where they are read. */
 const SAVE_ANSWER = parsedBy(body => (isRecord(body) ? body : null));
+
+/**
+ * A PUT that is worth sending again later: no answer at all (offline, a
+ * timeout), a timeout or rate limit said by the server, or its own 5xx.
+ */
+function isUnanswered(status: number | null): boolean {
+    return status === null || status === 408 || status === 429 || status >= 500;
+}
 
 /** A 2xx: the server did what was asked, whatever its body says. */
 function isSuccessStatus(status: number | null): boolean {

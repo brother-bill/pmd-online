@@ -1,5 +1,7 @@
 # 60 — Character bible: Act 1 and the square
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: written 2026-10-13 by automated job #2851 (docs only, no code), from
 the owner's brief the same day: "make sure other characters have their own
 personality archetypes of quirky traits." Lines were read from

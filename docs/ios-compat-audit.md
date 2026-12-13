@@ -420,6 +420,10 @@ None of these is used, so none can fail.
   - There is no `gesturestart` handler, and iOS ignores `user-scalable=no`.
     A pinch that starts on a dialog rather than the canvas zooms the page
     (cosmetic; a pinch back restores it).
+  - A focused text field under 16px zoomed the page in (2026-12-10, Discord
+    #bugs). Every field is 16px or more on a coarse pointer now, and
+    `provideFocusZoomReset` undoes a zoom a field made anyway
+    (`docs/ui-accessibility.md`, "Text fields on a touch screen").
 - **CSS `zoom`** on dialog panes (`styles.scss:360`): WebKit resolves `cq*`
   units inside a zoom differently from Chromium, which the home editor
   already works around (`home-editor.component.ts:455`).

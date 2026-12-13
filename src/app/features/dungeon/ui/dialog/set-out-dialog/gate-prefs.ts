@@ -1,4 +1,5 @@
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { isPromptSnoozed, readPromptSnoozedUntil, snoozePrompt } from '../../../lib/prompt-snooze';
 
 /**
  * The gate's per-device preferences, remembered on this device like the UI
@@ -8,6 +9,8 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
  * - The rail's "Places with notices" filter (doc 69 §4 [N]).
  * - The carried-Poké warning's "Don't show again for 24 hours" (owner
  *   2026-12-06): until when it stays away.
+ * - The region Free Exploration shows (owner 2026-12-12, #6365 item 3):
+ *   the last one picked on the region strip or the map.
  */
 const NOTICES_ONLY_KEY = 'pmd:gate-notices-only';
 
@@ -27,13 +30,51 @@ export function writeGateNoticesOnly(value: boolean, storage: Pick<Storage, 'set
     }
 }
 
+const REGION_KEY = 'pmd:gate-region';
+
+/** The region last picked on this device, as stored: unchecked, or null when none (or storage is blocked). */
+export function readGateRegion(storage: Pick<Storage, 'getItem'> | null = safeStorage()): string | null {
+    try {
+        const value = storage?.getItem(REGION_KEY);
+        return value ? value : null;
+    } catch {
+        return null;
+    }
+}
+
+export function writeGateRegion(regionId: string, storage: Pick<Storage, 'setItem'> | null = safeStorage()): void {
+    try {
+        storage?.setItem(REGION_KEY, regionId);
+    } catch {
+        /* not remembered; the pick still holds for this open */
+    }
+}
+
+/**
+ * The region Free Exploration opens on: the one remembered on this device
+ * while it is still a region the player has reached, else the most recently
+ * reached (the last arrived in route order), else the first. An unknown id
+ * (a region renamed or removed since) and a shut one both fall back: a pick
+ * read back never opens the gate on a list with nothing to enter.
+ */
+export function gateRegionDefault(
+    stored: string | null,
+    regions: readonly { readonly id: string }[],
+    isArrived: (regionId: string) => boolean,
+): string | null {
+    if (stored && regions.some(region => region.id === stored) && isArrived(stored)) return stored;
+    let latest: string | null = null;
+    for (const region of regions) if (isArrived(region.id)) latest = region.id;
+    return latest ?? regions[0]?.id ?? null;
+}
+
 const MONEY_WARN_SNOOZE_KEY = 'pmd:gate-money-warn-snoozed-until';
 
 /**
  * Whether Set Out should warn about the wallet carried in: above the
- * threshold, and not snoozed on this device. `snoozedUntil` is an epoch ms,
- * 0 for never; a snooze stamped in the future past its own length (a clock
- * set back) counts as expired rather than hiding the warning for good.
+ * threshold, and not snoozed on this device (`isPromptSnoozed`, which also
+ * expires a stamp from a clock set back). `snoozedUntil` is an epoch ms, 0
+ * for never.
  */
 export function shouldWarnCarriedMoney(
     wallet: number,
@@ -43,16 +84,11 @@ export function shouldWarnCarriedMoney(
     snoozeMs = BALANCE.dungeonMoneyWarnSnoozeMs,
 ): boolean {
     if (!(wallet > threshold)) return false;
-    return !(now < snoozedUntil && snoozedUntil - now <= snoozeMs);
+    return !isPromptSnoozed(now, snoozedUntil, snoozeMs);
 }
 
 export function readMoneyWarnSnoozedUntil(storage: Pick<Storage, 'getItem'> | null = safeStorage()): number {
-    try {
-        const until = Number(storage?.getItem(MONEY_WARN_SNOOZE_KEY) ?? 0);
-        return Number.isFinite(until) && until > 0 ? until : 0;
-    } catch {
-        return 0;
-    }
+    return readPromptSnoozedUntil(MONEY_WARN_SNOOZE_KEY, storage);
 }
 
 /** "Don't show again for 24 hours": stamped from `now`. */
@@ -61,11 +97,7 @@ export function snoozeMoneyWarn(
     storage: Pick<Storage, 'setItem'> | null = safeStorage(),
     snoozeMs = BALANCE.dungeonMoneyWarnSnoozeMs,
 ): void {
-    try {
-        storage?.setItem(MONEY_WARN_SNOOZE_KEY, String(now + snoozeMs));
-    } catch {
-        /* not remembered; the warning shows again next time */
-    }
+    snoozePrompt(MONEY_WARN_SNOOZE_KEY, now, snoozeMs, storage);
 }
 
 function safeStorage(): Storage | null {

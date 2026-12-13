@@ -94,7 +94,9 @@ test.describe('hub stations (doc 08)', () => {
         await expect(shop).toHaveCount(0);
 
         // ── the purple brother stocks only TMs ──
-        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(5000));
+        // Enough for any disc on its own: TMs cost Explorers of Sky's 6,000
+        // to 9,000 (doc 06 section 3.10, "Sky's prices").
+        await page.evaluate(() => (window as any).__pmdTestApi.earnMoney(9000));
 
         await page.evaluate(() => (window as any).__pmdTestApi.openHubStation('tmshop'));
         const tmShop = page.getByRole('dialog', { name: 'Kecleon TM Shop' });

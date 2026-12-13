@@ -4,7 +4,7 @@ import { MAX_IQ, clampIq, getPMDSpecies, iqGroupFor, unlockedIqSkills } from '..
  * Feeding Gummis by the handful (owner, 2026-12-06: a player wrote that
  * "having to eat hundreds of gummies… just takes too long"). Pure: the
  * count a feed stops at, the IQ it ends on, and the IQ skills it unlocks,
- * so the town's item use and Chansey's Feed share one rule and one
+ * so the town's item use and Spinda's Café juice bar share one rule and one
  * summary line.
  *
  * A Gummi's gain for a Pokémon is the same every time (its type match, or

@@ -1,5 +1,7 @@
 # 21 — The Progression Web: Story Gates, Regions, Revisits
 
+<!-- doc-followups-baseline: 1 -->
+
 _Provenance: **written by an automated job as a proposal**, not by the owner — PR #9, 2026-09-08, opened by the job runner for automated job #350 / ticket #151. Largely shipped (regions, gates, revisits — #213); the unshipped parts are still proposals_
 
 **Status (2026-11-03): partly stale.** Current and built: gates, regions and

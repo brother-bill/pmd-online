@@ -1,5 +1,7 @@
 # Story consistency report, 2026-11-29
 
+<!-- doc-followups-baseline: 4 -->
+
 For the owner, from the playtest of build 2026.11.29+1c3040c (played with the
 story browser). Scenes are named by chapter id, scene id and title. Point
 numbers are given as **today's / your build's**: since PR #2030 every point

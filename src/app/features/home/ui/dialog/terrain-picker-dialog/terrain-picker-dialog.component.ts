@@ -19,6 +19,9 @@ import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
+import { piecesPastLimit, yardPastLimit } from '../../../../../shared/lib/home-layout/camp-yard-limit';
+import type { RoomLayout } from '../../../../../shared/lib/home-layout/placement';
 
 /**
  * "Which ground?" (design doc 33 §3, W5a).
@@ -50,6 +53,16 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  * It opens with the current ground focused. That card is `aria-disabled`
  * rather than `disabled` so it CAN hold focus — a disabled button cannot,
  * and the row would hand focus to the list box.
+ *
+ * ## A camp that holds a smaller yard (#6142)
+ *
+ * A yard keeps its saved size wherever the base goes, so a 19×19 yard moved
+ * onto a camp that holds 15×15 is refused past the camp's square and the
+ * pieces out there are kept out of sight (`camp-yard-limit.ts`). Such a card
+ * says so before the move, in words: both sizes and how many pieces would
+ * be hidden. The line exists only when some card needs it, and then every
+ * card carries it (a non-breaking space on the rest), for the same stride
+ * reason as the water line.
  *
  * The list is windowed (`pageSize="auto"`, `scroll="none"` on the frame —
  * doc 29 §7a/§7b), and every row is one button, so it is a list and not a
@@ -88,6 +101,8 @@ interface TerrainRow {
     blurb: string;
     /** The pond note; a non-breaking space on ground that has water. */
     water: string;
+    /** The smaller-yard note (#6142); empty when this camp holds the yard. */
+    yard: string;
     current: boolean;
 }
 
@@ -142,6 +157,9 @@ interface TerrainRow {
                                  row stride, and a card a line shorter than
                                  its neighbours breaks it (doc 29 §3.6). -->
                             <span class="card-water">{{ row.water }}</span>
+                            @if (yardLines()) {
+                            <span class="card-yard">{{ row.yard || blankLine }}</span>
+                            }
                         </button>
                     </li>
                     }
@@ -221,7 +239,8 @@ interface TerrainRow {
             }
 
             .card-blurb,
-            .card-water {
+            .card-water,
+            .card-yard {
                 font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
                 line-height: 1.3;
             }
@@ -262,6 +281,11 @@ export class TerrainPickerDialogComponent {
     readonly busy = signal(false);
     private readonly message = signal<string | null>(null);
 
+    /** The saved yard, once read: what the smaller-yard note measures. */
+    private readonly yard = signal<Pick<RoomLayout, 'w' | 'h' | 'placed'> | null>(null);
+
+    readonly blankLine = BLANK_LINE;
+
     private readonly moved = this.data?.moved === true;
     readonly price = this.moved ? 0 : this.data?.price ?? 0;
 
@@ -275,9 +299,13 @@ export class TerrainPickerDialogComponent {
             water: terrain.water
                 ? BLANK_LINE
                 : this.t('story.home.terrain.pond-elsewhere'),
+            yard: terrain.id === here ? '' : this.yardNote(terrain.id as BaseTerrainId),
             current: terrain.id === here,
         }));
     });
+
+    /** Does any card carry the smaller-yard note? Then every card has the line. */
+    readonly yardLines = computed(() => this.rows().some(row => row.yard !== ''));
 
     readonly intro = computed(() => {
         if (this.moved) {
@@ -295,6 +323,11 @@ export class TerrainPickerDialogComponent {
     private readonly parked = signal(false);
 
     constructor() {
+        void this.terrains.savedYard().then(
+            yard => this.yard.set(yard),
+            // No note is the only cost of a save that will not read here.
+            () => undefined,
+        );
         // The cursor on the current ground, and focus on its card. After
         // render, and reading the rows the list is BOUND to: a plain effect
         // runs before the list's inputs exist. Focus parked on the list box
@@ -324,6 +357,21 @@ export class TerrainPickerDialogComponent {
                 });
                 opening.destroy();
             },
+        });
+    }
+
+    /** What moving onto this camp would do to the yard, or '' when it holds the yard whole. */
+    private yardNote(id: BaseTerrainId): string {
+        const yard = this.yard();
+        if (!yard) return '';
+        const limit = campYardLimit(id);
+        if (!yardPastLimit(yard, limit)) return '';
+        return this.t('story.home.terrain.yard-smaller', {
+            lw: String(limit.w),
+            lh: String(limit.h),
+            w: String(yard.w),
+            h: String(yard.h),
+            hidden: String(piecesPastLimit(yard, limit).length),
         });
     }
 

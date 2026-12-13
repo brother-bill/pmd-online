@@ -16,6 +16,7 @@ import { EntityGrid } from '../../lib/turn-system/entity-grid';
 import { TurnEngine } from '../../lib/turn-system/turn-engine';
 import { createEntityStats } from '../../lib/turn-system/entity-stats-factory';
 import { DungeonMinimapComponent, MARKER_COLOURS } from './dungeon-minimap.component';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Items buried in walls on the minimap, and in the Acute Sniffer's count.
@@ -51,7 +52,7 @@ function floorTiles(): Tile[][] {
 function makeEngine(opts: { sniffer?: boolean; floorItem?: boolean } = {}) {
     const tiles = floorTiles();
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     expect(state.buryItems(tiles, 42)).toBe(1);
     if (opts.floorItem) state.setItemAt(FLOOR_ITEM.x, FLOOR_ITEM.y, 'oran_berry');
 

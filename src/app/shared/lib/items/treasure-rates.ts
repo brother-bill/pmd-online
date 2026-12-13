@@ -4,8 +4,8 @@
  * never written down by hand.
  *
  * Every number here is computed from the table the game itself draws from:
- * `BALANCE` for the per-floor chances, `FLOOR_LOOT_POOL`'s weights for floor
- * loot, `CHAMBER_TIER_WEIGHTS` for the chamber's tier, `tier2BoxWeightsAt`
+ * `BALANCE` for the per-floor chances, `TREASURE_SUBPOOL` and the theme ×
+ * band pools (`floor-loot-pool.ts`) for floor loot, `CHAMBER_TIER_WEIGHTS` for the chamber's tier, `tier2BoxWeightsAt`
  * for which tier-2 box it holds at a dungeon level, `depositBoxPrizesFor`
  * for what each box holds, `EVOLUTION_STALL_DUNGEONS` and
  * `BALANCE.evolutionItems` for the evolution stalls, `dailyShopCandidates` /
@@ -30,7 +30,7 @@ import {
 import { BALANCE } from '../../config/balance.config';
 import { DEPOSIT_BOXES, depositBox } from '../../config/deposit-box.config';
 import type { DepositBoxTier } from '../../config/deposit-box.config';
-import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID, floorLootEntries } from '../../config/item-registry';
+import { ITEM_REGISTRY, SEALED_KEY_ITEM_ID } from '../../config/item-registry';
 import { RANK_TIERS } from '../../config/rank.config';
 import { EVOLUTION_STALL_DUNGEONS } from '../../config/shops/evolution-stall.config';
 import type { StallBand } from '../../config/shops/evolution-stall.config';
@@ -42,26 +42,73 @@ import {
 } from '../../config/shops/shop.config';
 import { CHAMBER_TIER_WEIGHTS, depositBoxPrizesFor, tier2BoxWeightsAt } from './deposit-box';
 import { evolutionItemsInBand } from './evolution-bands';
+import { TREASURE_SUBPOOL, floorLootPool, isFloorTreasure } from './floor-loot-pool';
+import type { FloorLootKey, LootBand, LootTheme } from './floor-loot-pool';
 
 // ─── floor loot ───
 
-/** Total entries in the floor loot bag, from each floor-loot row's weight. */
-function floorLootTotal(): number {
-    return Object.values(ITEM_REGISTRY)
-        .filter(item => item.floorLoot)
-        .reduce((sum, item) => sum + floorLootEntries(item), 0);
+/** How many times `itemId` is in `pool`. */
+function entriesIn(pool: readonly string[], itemId: string): number {
+    let n = 0;
+    for (const id of pool) if (id === itemId) n++;
+    return n;
 }
 
 /**
- * The share of a floor's item tiles that hold `itemId`: the tiles that are
- * not Poké piles (`BALANCE.moneyPileChance`), times the item's share of the
- * loot bag. Zero for anything that is not floor loot. Shop wares are not
- * item tiles (Kecleon's stall clears the carpet before it lays them).
+ * The share of a floor's item tiles that hold a treasure row (the Key or an
+ * `onFloors` box): the tiles that are not Poké piles
+ * (`BALANCE.moneyPileChance`), times `treasureShare`, times the row's share
+ * of `TREASURE_SUBPOOL`. ONE number in every dungeon, at every depth (§8: a
+ * Key is not likelier in a cave than in a meadow). Zero for anything else.
  */
-export function floorItemTileOdds(itemId: string): number {
-    const item = ITEM_REGISTRY[itemId];
-    if (!item?.floorLoot) return 0;
-    return ((1 - BALANCE.moneyPileChance) * floorLootEntries(item)) / floorLootTotal();
+export function floorTreasureTileOdds(itemId: string): number {
+    if (!isFloorTreasure(itemId) || TREASURE_SUBPOOL.length === 0) return 0;
+    return (
+        ((1 - BALANCE.moneyPileChance) * BALANCE.floorLoot.treasureShare * entriesIn(TREASURE_SUBPOOL, itemId)) /
+        TREASURE_SUBPOOL.length
+    );
+}
+
+/**
+ * The share of the item tiles of a floor keyed `key` that hold `itemId`,
+ * following `DungeonStateManager.rollFloorItem`'s three steps. A treasure
+ * row is `floorTreasureTileOdds`, whatever the key. Any other row is the
+ * tiles that are neither a pile nor a treasure draw, times its share of
+ * `floorLootPool(key)`. Zero for anything that is not floor loot. Shop wares
+ * are not item tiles (Kecleon's stall clears the carpet before it lays them).
+ */
+export function floorItemTileOdds(itemId: string, key: FloorLootKey): number {
+    if (isFloorTreasure(itemId)) return floorTreasureTileOdds(itemId);
+    if (!ITEM_REGISTRY[itemId]?.floorLoot) return 0;
+    const pool = floorLootPool(key);
+    if (pool.length === 0) return 0;
+    return (
+        ((1 - BALANCE.moneyPileChance) * (1 - BALANCE.floorLoot.treasureShare) * entriesIn(pool, itemId)) /
+        pool.length
+    );
+}
+
+/** Every theme a floor can have, the untagged `neutral` included. */
+const LOOT_THEMES: readonly LootTheme[] = [
+    'neutral',
+    ...(Object.keys(BALANCE.floorLoot.themeMultipliers) as LootTheme[]),
+];
+
+/** Every level band, shallow to deep. */
+const LOOT_BANDS: readonly LootBand[] = BALANCE.floorLoot.bands.map(entry => entry.band);
+
+/**
+ * Whether `itemId` can lie loose on some floor: a treasure row, or a row in
+ * at least one theme × band pool. A signature range only multiplies a row a
+ * pool already holds (a 0, a gated seed, stays 0), so the theme × band pools
+ * are every pool there is, as far as membership goes.
+ */
+function inAnyFloorPool(itemId: string): boolean {
+    if (isFloorTreasure(itemId)) return floorTreasureTileOdds(itemId) > 0;
+    if (!ITEM_REGISTRY[itemId]?.floorLoot) return false;
+    return LOOT_THEMES.some(theme =>
+        LOOT_BANDS.some(band => floorLootPool({ theme, band, dungeonId: null, floor: 1 }).includes(itemId)),
+    );
 }
 
 // ─── the sealed chamber's box ───
@@ -139,7 +186,7 @@ export function chamberPrizeOdds(itemId: string, dungeonLevel: number): number {
  */
 export function floorBoxPrizeOdds(itemId: string): number {
     return DEPOSIT_BOXES.reduce(
-        (sum, box) => sum + floorItemTileOdds(box.id) * boxPrizeOdds(box.id, itemId),
+        (sum, box) => sum + floorTreasureTileOdds(box.id) * boxPrizeOdds(box.id, itemId),
         0,
     );
 }
@@ -311,7 +358,7 @@ export interface ItemSourceBox {
  * 2026-12-04) and the published odds cannot disagree after a retune.
  */
 export interface ItemSources {
-    /** Loose on a dungeon floor. */
+    /** Loose on a dungeon floor: in at least one floor's pool (some theme, some band), or a treasure row. */
     floor: boolean;
     /** The dungeons whose evolution stalls can stock it, in table order. */
     stallDungeons: readonly string[];
@@ -331,12 +378,12 @@ export function itemSources(itemId: string): ItemSources {
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
     const band = stallBandOf(itemId);
     const sources: ItemSources = {
-        floor: floorItemTileOdds(itemId) > 0,
+        floor: inAnyFloorPool(itemId),
         stallDungeons: band && evolutionStallOdds(itemId, band) > 0 ? evolutionStallDungeons(band) : [],
         boxes: DEPOSIT_BOXES.filter(box => boxPrizeOdds(box.id, itemId) > 0).map(box => ({
             boxId: box.id,
             tier: box.tier,
-            onFloors: floorItemTileOdds(box.id) > 0,
+            onFloors: floorTreasureTileOdds(box.id) > 0,
             inChambers:
                 BALANCE.sealedChamberChance > 0 &&
                 (chamberBoxOdds(box.id, shallowLevel) > 0 || chamberBoxOdds(box.id, deepLevel) > 0),
@@ -386,7 +433,7 @@ const DELUXE_BOX_ID = 'box_deluxe';
 
 function computeTreasureRates() {
     const tier1Boxes = DEPOSIT_BOXES.filter(box => box.tier === 1).map(box => box.id);
-    const floorBoxes = DEPOSIT_BOXES.filter(box => floorItemTileOdds(box.id) > 0).map(box => box.id);
+    const floorBoxes = DEPOSIT_BOXES.filter(box => floorTreasureTileOdds(box.id) > 0).map(box => box.id);
     const tier2Boxes = DEPOSIT_BOXES.filter(box => box.tier === 2).map(box => box.id);
     const ribbonTypes = evolutionItemsInBand('treasure');
     const { shallowLevel, deepLevel } = BALANCE.evolutionItems.tier2BoxByDepth;
@@ -404,13 +451,13 @@ function computeTreasureRates() {
             /** An item tile is a Poké pile instead of an item. */
             moneyPileShare: BALANCE.moneyPileChance,
             /** An item tile holds a Key. */
-            keyPerItemTile: floorItemTileOdds(SEALED_KEY_ITEM_ID),
+            keyPerItemTile: floorTreasureTileOdds(SEALED_KEY_ITEM_ID),
             /** An item tile holds this box, for each box a floor can hold (`onFloors`). */
             boxPerItemTile: Object.fromEntries(
-                floorBoxes.map(id => [id, floorItemTileOdds(id)]),
+                floorBoxes.map(id => [id, floorTreasureTileOdds(id)]),
             ) as Readonly<Record<string, number>>,
             /** An item tile holds any box (the floor-loot boxes; the rest are never on a floor). */
-            anyBoxPerItemTile: floorBoxes.reduce((sum, id) => sum + floorItemTileOdds(id), 0),
+            anyBoxPerItemTile: floorBoxes.reduce((sum, id) => sum + floorTreasureTileOdds(id), 0),
         },
         chamberBox: {
             /** The tier, the same at every depth. */

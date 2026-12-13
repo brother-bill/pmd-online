@@ -271,6 +271,14 @@ export interface EntityStats {
      * exactly those. Absent everywhere else, so nothing local changes.
      */
     iqSkills?: string[];
+    /**
+     * Skills the player switched off for this Pokémon (its roster entry's
+     * `iqSkillsOff`, owner 2026-12-10): still learned, but no effect while
+     * named here. Read only with `iq` + `iqGroup`; an explicit `iqSkills`
+     * list above already leaves them out (`combatSheetOf` builds it from
+     * the owner's active skills). Absent = every learned skill on.
+     */
+    iqSkillsOff?: string[];
     types: TypeName[];
     /** The species' first ability (the one a single-ability line names). */
     ability?: string;
@@ -839,6 +847,14 @@ export interface TurnEngineContext {
      * Rock Smash and the Tunnel Wand call it (`wall-dig.ts`).
      */
     breakWallAt?(at: GridPosition, breaker: DungeonEntity, options?: WallBreakOptions): boolean;
+    /**
+     * An explosion's blast (doc 83 §3.16): destroy the ground items in the
+     * square of `radius` around `center`, a shop's priced stock and a
+     * find-item mission's item excepted, through the floor's one
+     * consumed-item path (`FLOOR_ITEMS_CONSUMED`, claimed in a party). The
+     * count destroyed; absent where the floor has no items (the Colosseum).
+     */
+    destroyFloorItemsAround?(center: GridPosition, radius: number): number;
     /** Teleport an entity to a random walkable tile (warp seeds/orbs/traps). */
     warpEntity?(entity: DungeonEntity): boolean;
     /**
@@ -988,6 +1004,12 @@ export interface DungeonEntitySnapshot {
     isShiny?: boolean;
     /** Mega forme suffix when mega-evolved (HUD badge). */
     megaForme?: string;
+    /**
+     * The forme a move switched the body into (`DungeonEntity.formeSpecies`,
+     * Relic Song's 'Meloetta-Pirouette'), absent for its base forme. The
+     * HUD's faces are drawn in it (`currentFormeSpecies`).
+     */
+    formeSpecies?: string;
     statuses?: EntityStatus[];
     heldItem?: string | null;
     /** The held item is stuck (doc 30 §1.4) — the menus mark it and refuse. */

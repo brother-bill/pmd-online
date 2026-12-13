@@ -9,10 +9,15 @@ import {
     renderAudit,
     riskFlags,
     runKits,
+    type AuditTracking,
     type KitRequest,
+    type MoveGap,
+    type MoveRow,
     type MoveSources,
+    type MoveUsage,
     type RunShape,
 } from './audit-move-mechanics.ts';
+import { AUDIT_TRACKING, CATEGORY_TICKETS, UNCHECKED_GROUP } from './audit-move-mechanics.reference.ts';
 import { getMoveMechanics } from '../src/app/shared/lib/pokemon-data/pmd-move-mechanics.ts';
 import { bossLevel, clampSpawnLevel, dungeonEnemyLevel, dungeonLevel, getDungeonById, type DungeonDef } from '../src/app/shared/config/dungeon-registry.ts';
 
@@ -178,6 +183,34 @@ test('classify puts used and risk-flagged moves in the priority subset and names
     assert.match(text, /\| Fake Out \| ✓ \| flinch, range \|/);
 });
 
+test('classify reads doc 06 section 3.11\'s eleven checked Scarlet and Violet TMs as their reference rows say, once a kit reaches them', () => {
+    // A disc reaching each move puts it in the priority subset, which is what
+    // the TM rule's spec asks of doc 83 (doc 06 section 3.11, build item 2).
+    const same = ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast'];
+    const differs: Record<string, string> = {
+        'Alluring Voice': 'status-chance',
+        'Burning Jealousy': 'status-chance',
+        'Grassy Glide': 'range',
+        Poltergeist: 'none',
+        'Supercell Slam': 'recoil-drain',
+    };
+    const usage = new Map<string, MoveUsage>();
+    for (const name of [...same, ...Object.keys(differs)]) {
+        usage.set(name, { learnset: new Set(), egg: new Set(), tm: true, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() });
+    }
+    const rows = classify(usage);
+    for (const row of rows) {
+        assert.equal(row.priority, true, row.name);
+        assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
+        if (same.includes(row.name)) {
+            assert.deepEqual(row.gaps, [], `${row.name} reads same`);
+        } else {
+            assert.deepEqual(row.gaps.map(gap => gap.owner), [differs[row.name]], `${row.name} differs, owned by its category`);
+        }
+    }
+    assert.equal(rows.length, 11);
+});
+
 test('riskFlags flags the counter moves that send back at least the whole hit survived', () => {
     for (const name of ['Counter', 'Payback', 'Mirror Coat', 'Bide', 'Revenge', 'Avalanche', 'Comeuppance']) {
         assert.ok(riskFlags(name, getMoveMechanics(name)).includes('KO reflected'), name);
@@ -185,4 +218,114 @@ test('riskFlags flags the counter moves that send back at least the whole hit su
     // Half the hit: never more than the holder had, so no reflected flag.
     assert.ok(!riskFlags('Metal Burst', getMoveMechanics('Metal Burst')).includes('KO reflected'));
     assert.ok(!riskFlags('Tackle', getMoveMechanics('Tackle')).includes('KO reflected'));
+});
+
+/** A priority row for the tracking sections, with only what they read. */
+function trackedRow(name: string, fields: { gaps?: MoveGap[]; unchecked?: string }): MoveRow {
+    return {
+        name,
+        id: name.toLowerCase().replace(/[^a-z0-9]/g, ''),
+        eos: false,
+        categories: [],
+        sources: [],
+        usage: { learnset: new Set(), egg: new Set(), tm: false, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() },
+        risks: [],
+        priority: true,
+        gaps: fields.gaps ?? [],
+        unchecked: fields.unchecked ?? null,
+    };
+}
+
+const statGap: MoveGap = { gap: 'no stage reset', owner: 'stat-stages', file: 'stat-stages.ts', source: 'https://bulbapedia.bulbagarden.net/wiki/Clear_Smog_(move)' };
+const unownedGap: MoveGap = { gap: 'high crit ratio ignored', owner: 'none', file: 'combat-resolver.ts', source: 'doc 83 §4.1' };
+
+/** The fixture audit: one category-owned difference, one unowned, three unchecked moves and one move with nothing to say. */
+const trackingRows: MoveRow[] = [
+    trackedRow('Clear Smog', { gaps: [statGap] }),
+    trackedRow('Leaf Blade', { gaps: [unownedGap] }),
+    trackedRow('Bolt Beak', { unchecked: 'Power doubles if user moves before the target.' }),
+    trackedRow('Jaw Lock', { unchecked: 'Prevents both user and target from switching out.' }),
+    trackedRow('Stored Power', { unchecked: ' + 20 power for each of the user\'s stat boosts.' }),
+    trackedRow('Tackle', {}),
+];
+
+const tracked: AuditTracking = {
+    candidates: {
+        [UNCHECKED_GROUP]: { ticket: '#7001' },
+        jawlock: { none: 'Rescue Team DX has no switching' },
+        leafblade: { ticket: 'api-time#620' },
+    },
+    categories: { 'stat-stages': { ticket: '#7002' } },
+};
+
+/** The section of `text` under `## heading`, up to the next H2. */
+function section(text: string, heading: string): string {
+    const start = text.indexOf(`## ${heading}\n`);
+    assert.notEqual(start, -1, `no ## ${heading}`);
+    const end = text.indexOf('\n## ', start + 1);
+    return text.slice(start, end === -1 ? undefined : end);
+}
+
+type DocFinding = { line: number; rule: string; message: string };
+async function docFollowups(text: string): Promise<DocFinding[]> {
+    const check = (await import(new URL('./doc-followups/check.mjs', import.meta.url).href)) as {
+        checkDoc: (path: string, text: string) => DocFinding[];
+    };
+    return check.checkDoc('docs/design/83-move-balance-audit.md', text);
+}
+
+test('renderAudit lists each unowned difference and unchecked move under Needs a decision, name first', () => {
+    const needs = section(renderAudit(trackingRows, tracked), 'Needs a decision');
+    const bullets = needs.split('\n').filter(line => line.startsWith('- '));
+    assert.deepEqual(
+        bullets.map(line => /^- \*\*(.+?)\*\*/.exec(line)?.[1]),
+        ['Leaf Blade', 'Bolt Beak', 'Jaw Lock', 'Stored Power'],
+        'the unowned difference, then the unchecked moves; never a category-owned difference or a settled move',
+    );
+    assert.match(bullets[0], /high crit ratio ignored \(`combat-resolver\.ts`, doc 83 §4\.1\)/);
+    assert.match(bullets[3], /the dex says "\+ 20 power/, 'the dex line trimmed');
+});
+
+test('renderAudit tracks every candidate under Open items: own rows, the unchecked group, and category tickets', async () => {
+    const text = renderAudit(trackingRows, tracked);
+    const open = section(text, 'Open items').split('\n').filter(line => line.startsWith('- '));
+    assert.deepEqual(open, [
+        '- api-time#620 **Leaf Blade**: high crit ratio ignored (`combat-resolver.ts`, doc 83 §4.1).',
+        "- none (Rescue Team DX has no switching) **Jaw Lock**: check it against Bulbapedia's Mystery Dungeon data.",
+        '- #7001 Check the 2 moves not yet checked against Bulbapedia: Bolt Beak, Stored Power. Each check adds the move to `MD_REFERENCE`.',
+        "- #7002 The stat moves category's differences: Clear Smog (no stage reset).",
+    ]);
+    assert.deepEqual(await docFollowups(text), [], 'lint:doc-followups passes on a fully tracked audit');
+});
+
+test('renderAudit renders a candidate with no tracking row as a bullet with no ticket, which lint:doc-followups fails', async () => {
+    const text = renderAudit(trackingRows, { candidates: { leafblade: { ticket: '#7003' } }, categories: {} });
+    const open = section(text, 'Open items').split('\n').filter(line => line.startsWith('- '));
+    assert.deepEqual(open.slice(1), [
+        '- **Bolt Beak** (not yet checked against Bulbapedia) has no tracking row: add its ticket id, or none (<reason>), to `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.',
+        '- **Jaw Lock** (not yet checked against Bulbapedia) has no tracking row: add its ticket id, or none (<reason>), to `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.',
+        '- **Stored Power** (not yet checked against Bulbapedia) has no tracking row: add its ticket id, or none (<reason>), to `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.',
+        '- The stat moves category has no ticket in `CATEGORY_TICKETS` (`scripts/audit-move-mechanics.reference.ts`) for: Clear Smog (no stage reset).',
+    ]);
+    const findings = await docFollowups(text);
+    const lines = text.split('\n');
+    assert.deepEqual(
+        findings.map(f => `${f.rule} ${/\*\*(.+?)\*\*|The (.+?) category/.exec(lines[f.line - 1])?.slice(1).find(Boolean)}`),
+        ['a Bolt Beak', 'a Jaw Lock', 'a Stored Power', 'a stat moves'],
+        'each untracked bullet fails rule (a), and every candidate is still named (no rule c)',
+    );
+});
+
+test('renderAudit with no candidates says so in both sections', async () => {
+    const text = renderAudit([trackedRow('Tackle', {})], tracked);
+    assert.match(section(text, 'Needs a decision'), /\nNone today\.\n/);
+    assert.match(section(text, 'Open items'), /\n- none \(the audit finds no difference and no unchecked move\)\n/);
+    assert.deepEqual(await docFollowups(text), []);
+});
+
+test('every shipped tracking row opens with a ticket id or a reason', () => {
+    for (const [key, row] of [...Object.entries(AUDIT_TRACKING), ...Object.entries(CATEGORY_TICKETS)]) {
+        if ('ticket' in row) assert.match(row.ticket, /^(?:[A-Za-z][\w-]*)?#\d+$/, key);
+        else assert.ok(row.none.trim().length > 0, key);
+    }
 });

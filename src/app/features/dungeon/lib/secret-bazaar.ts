@@ -11,6 +11,10 @@
  *    seed (`secret-bazaar.config.ts`), so each peer reads one bazaar without
  *    a single message being sent — bucket 1 of doc 10 §2.1, the same
  *    authority model as the in-dungeon shop;
+ *  - each shelf row is one stack, sold once a floor
+ *    (`DungeonTurnStore.bazaarWaresSold`), as a Kecleon ware is picked up
+ *    once. The ledger is the buyer's own, like the rest of a purchase, so in
+ *    a party each player has their own shelf;
  *  - a purchase is resolved on the BUYER's own client and nowhere else,
  *    because everything a keeper sells acts on the buyer's own party, bag
  *    and carried Poké (run money, then the wallet brought in). That is not
@@ -89,6 +93,8 @@ export interface BazaarPurchase {
 /** `story.bazaar.why.broke`, and the log line for the same refusal. */
 const BROKE_KEY = 'story.bazaar.why.broke';
 const BROKE = logLine('dungeon.log.bazaar.broke');
+/** `story.bazaar.why.soldOut`: Ursaring already sold this shelf row. */
+const SOLD_OUT_KEY = 'story.bazaar.why.soldOut';
 /** The ware left the bag between the menu opening and the answer. */
 const GONE = logLine('dungeon.log.bazaar.gone');
 
@@ -160,14 +166,22 @@ export function bazaarSheet(
             return sheet;
         }
         case 'wares': {
-            sheet.offers = bazaarWares(floorSeed, dungeonLevel).map(ware => ({
-                id: `buy:${ware.itemKey}`,
-                labelKey: ware.count > 1 ? 'story.bazaar.offer.buyMany' : 'story.bazaar.offer.buy',
-                labelParams: { item: ware.name, count: ware.count },
-                price: ware.buyPrice,
-                disabled: money < ware.buyPrice,
-                whyKey: money < ware.buyPrice ? BROKE_KEY : undefined,
-            }));
+            // Each row is one stack, sold once, like a Kecleon ware on its
+            // tile: a sold row stays on the sheet, greyed and saying so,
+            // rather than vanishing from under the cursor.
+            const sold = store.bazaarWaresSold();
+            sheet.offers = bazaarWares(floorSeed, dungeonLevel).map(ware => {
+                const gone = sold.includes(ware.itemKey);
+                const broke = money < ware.buyPrice;
+                return {
+                    id: `buy:${ware.itemKey}`,
+                    labelKey: ware.count > 1 ? 'story.bazaar.offer.buyMany' : 'story.bazaar.offer.buy',
+                    labelParams: { item: ware.name, count: ware.count },
+                    price: ware.buyPrice,
+                    disabled: gone || broke,
+                    whyKey: gone ? SOLD_OUT_KEY : broke ? BROKE_KEY : undefined,
+                };
+            });
             return sheet;
         }
         case 'trade': {
@@ -272,6 +286,9 @@ export function applyBazaarOffer(
         const itemKey = offerId.slice('buy:'.length);
         const ware = bazaarWares(floorSeed, dungeonLevel).find(w => w.itemKey === itemKey);
         if (!ware) return { ok: false, messages: [logLine('dungeon.log.bazaar.no-such-ware')] };
+        if (store.bazaarWaresSold().includes(ware.itemKey)) {
+            return { ok: false, messages: [logLine('dungeon.log.bazaar.sold-out', { item: ware.name })] };
+        }
         if (!afford(ware.buyPrice)) return { ok: false, messages: [BROKE] };
         // Bag first: an item that will not fit must not cost money, and
         // `addToInventory` is the one thing here that can refuse.
@@ -279,6 +296,7 @@ export function applyBazaarOffer(
             return { ok: false, messages: [logLine('dungeon.log.bazaar.bag-full')] };
         }
         store.spendCarriedMoney(ware.buyPrice);
+        store.markBazaarWareSold(ware.itemKey);
         return {
             ok: true,
             messages: [

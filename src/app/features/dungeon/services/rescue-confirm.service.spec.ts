@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { RescueConfirmService } from './rescue-confirm.service';
+import { RescueConfirmService, rescueConfirmBackoffMs } from './rescue-confirm.service';
 import { RescueService } from './rescue.service';
 import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
@@ -91,7 +91,12 @@ describe('RescueConfirmService', () => {
         const confirmer = setup();
         complete.mockResolvedValueOnce(tooSoon).mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValue(success);
         await confirmer.confirm(42);
-        await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.retryMs * 2);
+        await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.retryMs);
+        expect(complete).toHaveBeenCalledTimes(2);
+        // No answer is asked again further apart than a too-soon is.
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(2) - 1);
+        expect(complete).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1);
         expect(complete).toHaveBeenCalledTimes(3);
         expect(await confirmer.confirm(42)).toEqual(success);
     });
@@ -105,12 +110,44 @@ describe('RescueConfirmService', () => {
         expect(confirmer.retrying(42)).toBe(false);
     });
 
-    it('does not retry a first answer of unavailable: the caller says so and the next return to town asks again', async () => {
+    // The marker records a rescue it could not confirm (Discord 2026-12-10,
+    // "The rescue could not be confirmed"), and this retry is what confirms
+    // it and tells the square to turn it in.
+    it('retries a first answer of unavailable in the background and says when it is confirmed', async () => {
+        const confirmer = setup();
+        const heard: number[] = [];
+        confirmer.confirmed$.subscribe(id => heard.push(id));
+        complete.mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValueOnce({ kind: 'unavailable' }).mockResolvedValue(success);
+        expect(await confirmer.confirm(42)).toEqual({ kind: 'unavailable' });
+        expect(confirmer.retrying(42)).toBe(true);
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(1));
+        expect(complete).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(rescueConfirmBackoffMs(2));
+        expect(complete).toHaveBeenCalledTimes(3);
+        expect(heard).toEqual([42]);
+        expect(confirmer.retrying(42)).toBe(false);
+    });
+
+    // A night of rescues (Discord 2026-12-10, nine pages of SOS on the
+    // board) can put a rescuer over api-time's rescue-write throttle, 30
+    // writes an hour, and every try is a 429 until the hour is up. Twelve
+    // tries twenty seconds apart spent twelve more writes in four minutes and
+    // gave up; spread out, the retries reach past the hour.
+    it('spreads its unanswered retries past the rescue-write throttle\'s hour, never further apart than its cap', async () => {
+        const { retryMs, maxRetryMs, attempts } = BALANCE.rescueConfirm;
+        expect(rescueConfirmBackoffMs(1)).toBe(retryMs);
+        expect(rescueConfirmBackoffMs(2)).toBe(retryMs * 2);
+        expect(rescueConfirmBackoffMs(attempts)).toBe(maxRetryMs);
+        let total = 0;
+        for (let tries = 1; tries <= attempts; tries++) total += rescueConfirmBackoffMs(tries);
+        expect(total).toBeGreaterThan(60 * 60 * 1000);
+
         const confirmer = setup();
         complete.mockResolvedValue({ kind: 'unavailable' });
         await confirmer.confirm(42);
-        await vi.advanceTimersByTimeAsync(BALANCE.rescueConfirm.retryMs * 3);
-        expect(complete).toHaveBeenCalledTimes(1);
+        await vi.advanceTimersByTimeAsync(total + maxRetryMs);
+        expect(complete).toHaveBeenCalledTimes(attempts + 1);
+        expect(confirmer.retrying(42)).toBe(false);
     });
 
     it('gives up after its bounded number of tries', async () => {

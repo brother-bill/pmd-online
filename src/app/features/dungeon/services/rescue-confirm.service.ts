@@ -7,6 +7,19 @@ import { RescueService, rescueRewardWon } from './rescue.service';
 import type { RescueCompletionResult, RescueJob } from './rescue.service';
 
 /**
+ * How long the background retry waits after its `tries`-th request got no
+ * answer at all: `retryMs`, doubled each time, never more than `maxRetryMs`.
+ * A rescuer over api-time's `rescue-write` throttle (30 rescue writes an
+ * hour: claims, starts and completions together) gets a 429 on every try
+ * until the hour is up, so retries twenty seconds apart spent twelve more of
+ * that budget in four minutes and gave up long before it came back.
+ */
+export function rescueConfirmBackoffMs(tries: number): number {
+    const { retryMs, maxRetryMs } = BALANCE.rescueConfirm;
+    return Math.min(maxRetryMs, retryMs * 2 ** Math.max(0, tries - 1));
+}
+
+/**
  * Confirms board rescues with api-time, and keeps at it when the board says
  * it is too soon (owner 2026-12-06, dec7 review).
  *
@@ -50,9 +63,9 @@ export class RescueConfirmService implements OnDestroy {
 
     /**
      * Ask api-time to confirm a rescue. Answers at once from a confirmation
-     * already had. A `rescue-too-soon` is returned to the caller AND
-     * retried in the background; every other answer is the caller's to act
-     * on, as `RescueService.complete`'s always were.
+     * already had. A `rescue-too-soon` or an `unavailable` is returned to the
+     * caller AND retried in the background; every other answer is the
+     * caller's to act on, as `RescueService.complete`'s always were.
      */
     confirm(jobId: number): Promise<RescueCompletionResult> {
         this.checkAccount();
@@ -86,19 +99,32 @@ export class RescueConfirmService implements OnDestroy {
                 return result;
             }
             // Too soon is the server keeping the claim for a minute. A
-            // dropped request during the background retry is worth another
-            // try too; a refusal of any other kind is final for this loop.
-            const retryable = (result.kind === 'refused' && result.code === 'rescue-too-soon') ||
-                (tries > 0 && result.kind === 'unavailable');
-            if (retryable) this.scheduleRetry(jobId, tries + 1);
-            else this.cancelRetry(jobId);
+            // dropped request is worth another try too, the first one
+            // included: the marker records a rescue it could not confirm
+            // (Discord 2026-12-10), and this retry is what turns it in
+            // without the rescuer going back to the board. A refusal of any
+            // other kind is final for this loop.
+            //
+            // A too-soon is asked again every `retryMs`: the minute is the
+            // server's, and short. No answer is asked again further apart
+            // each time (`rescueConfirmBackoffMs`): it may be api-time's
+            // `rescue-write` throttle (30 claims, starts and completions an
+            // hour together, retries included), which a retry every twenty
+            // seconds only spends and never outlasts.
+            if (result.kind === 'refused' && result.code === 'rescue-too-soon') {
+                this.scheduleRetry(jobId, tries + 1, BALANCE.rescueConfirm.retryMs);
+            } else if (result.kind === 'unavailable') {
+                this.scheduleRetry(jobId, tries + 1, rescueConfirmBackoffMs(tries + 1));
+            } else {
+                this.cancelRetry(jobId);
+            }
             return result;
         });
         this.inFlight.set(jobId, run);
         return run;
     }
 
-    private scheduleRetry(jobId: number, tries: number): void {
+    private scheduleRetry(jobId: number, tries: number, delayMs: number): void {
         if (this.retries.has(jobId)) return;
         if (tries > BALANCE.rescueConfirm.attempts) return;
         const timer = setTimeout(() => {
@@ -106,7 +132,7 @@ export class RescueConfirmService implements OnDestroy {
             if (this.account !== this.auth.accountVersion) return;
             if (this.confirmedJobs.has(jobId) || this.inFlight.has(jobId)) return;
             void this.attempt(jobId, tries).catch(() => undefined);
-        }, BALANCE.rescueConfirm.retryMs);
+        }, delayMs);
         this.retries.set(jobId, timer);
     }
 

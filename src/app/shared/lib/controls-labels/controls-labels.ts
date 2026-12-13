@@ -1,6 +1,6 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
-import type { InputAction, InputActionGroupId } from '../../config/input-bindings.config';
+import type { FloorPadUse, InputAction, InputActionGroupId } from '../../config/input-bindings.config';
 import type { PadFamily } from '../../../core/services/input/pad-glyphs';
 
 /**
@@ -90,6 +90,24 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
     fishing: 'story.controls.group.fishing',
     colosseum: 'story.controls.group.colosseum',
     global: 'story.controls.group.global',
+};
+
+/**
+ * What a dungeon floor does with one of its fixed pad buttons
+ * (`DUNGEON_FLOOR_PAD_BUTTONS`), as the Controls dialog's refusal names it:
+ * "RT opens the quick-item wheel on a dungeon floor." `{{button}}` is the
+ * button's name in the pad in hand's printing.
+ */
+export const FLOOR_USE_KEYS: Readonly<Record<FloorPadUse, string>> = {
+    attack: 'story.controls.floorUse.attack',
+    menu: 'story.controls.floorUse.menu',
+    aim: 'story.controls.floorUse.aim',
+    moveWheel: 'story.controls.floorUse.moveWheel',
+    itemWheel: 'story.controls.floorUse.itemWheel',
+    emote: 'story.controls.floorUse.emote',
+    quickChat: 'story.controls.floorUse.quickChat',
+    chat: 'story.controls.floorUse.chat',
+    walk: 'story.controls.floorUse.walk',
 };
 
 /**

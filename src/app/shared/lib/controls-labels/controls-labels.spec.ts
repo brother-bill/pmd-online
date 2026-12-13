@@ -1,8 +1,8 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { enInstant } from '../../../../testing/en-pack';
 import { PAD_FAMILIES } from '../../../core/services/input/pad-glyphs';
-import { PAD_STICK } from '../../config/input-bindings.config';
-import { BINDABLE_PAD_BUTTONS, GROUP_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
+import { DUNGEON_FLOOR_PAD_BUTTONS, PAD_STICK } from '../../config/input-bindings.config';
+import { BINDABLE_PAD_BUTTONS, FLOOR_USE_KEYS, GROUP_INTRO_KEYS, padButtonName, padNamesJoined } from './controls-labels';
 
 const B = LibGamepadButton;
 const t = (key: string, params?: object) => enInstant(key, params as Record<string, unknown>);
@@ -81,5 +81,23 @@ describe('GROUP_INTRO_KEYS — the lines above a Controls section', () => {
         for (const keys of Object.values(GROUP_INTRO_KEYS)) {
             for (const key of keys ?? []) expect(t(key)).not.toBe(key);
         }
+    });
+});
+
+describe("FLOOR_USE_KEYS — what a floor does with its own buttons (#6105)", () => {
+    it('says each fixed button\'s use, naming the button', () => {
+        expect(t(FLOOR_USE_KEYS.itemWheel, { button: padButtonName(B.RT, t) })).toBe(
+            `${padButtonName(B.RT, t)} opens the quick-item wheel on a dungeon floor.`,
+        );
+        for (const { button, use } of DUNGEON_FLOOR_PAD_BUTTONS) {
+            const name = padButtonName(button, t);
+            const line = t(FLOOR_USE_KEYS[use], { button: name });
+            expect(line, use).toContain(name);
+            expect(line, use).toContain('on a dungeon floor');
+        }
+    });
+
+    it('lists only bindable buttons, so the dialog could have captured each one', () => {
+        for (const { button } of DUNGEON_FLOOR_PAD_BUTTONS) expect(BINDABLE_PAD_BUTTONS).toContain(button);
     });
 });

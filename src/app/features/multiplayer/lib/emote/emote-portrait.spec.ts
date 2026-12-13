@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EMOTE_PORTRAIT_SOURCE_PX, emotePortraitIcon, emotePortraitTrait, emotePortraitWorldPx } from './emote-portrait';
+import type Phaser from 'phaser';
+import {
+    EMOTE_PORTRAIT_SOURCE_PX,
+    emotePortraitIcon,
+    emotePortraitKey,
+    emotePortraitTrait,
+    emotePortraitWorldPx,
+    loadEmotePortrait,
+} from './emote-portrait';
+import type { PortraitSource } from './emote-portrait';
 
 /**
  * Portrait reactions a little smaller (owner 2026-11-06: "roughly 15–25%
@@ -71,5 +80,30 @@ describe('emotePortraitTrait (the face the bubble and the shop preview both show
 
     it('is null for a species with no faces at all', () => {
         expect(emotePortraitTrait([], 'Happy')).toBeNull();
+    });
+});
+
+describe("loadEmotePortrait (the speaker's own face, owner 2026-12-10)", () => {
+    const traits = ['Normal', 'Happy'];
+    const portraits: PortraitSource = {
+        getManifest: async () => ({
+            id: '0383',
+            default_variant: '0000',
+            variants: {
+                '0000': { id: '0000', path: '0000', traits },
+                '0000/0001': { id: '0000/0001', path: '0000_0001', traits },
+            },
+        }),
+        buildImageUrl: (id, variant, trait) => `portraits/${id}/${variant.path}/${trait}.png`,
+    };
+    // A scene whose texture is already there: the key is the answer, no load.
+    const scene = { textures: { exists: () => true } } as unknown as Phaser.Scene;
+
+    it('bubbles a shiny speaker with its shiny face and a plain one with the plain face, never one texture for both', async () => {
+        const shiny = await loadEmotePortrait(scene, portraits, '0383', 'Happy', { shiny: true });
+        const plain = await loadEmotePortrait(scene, portraits, '0383', 'Happy');
+        expect(shiny).toBe(emotePortraitKey('0383', 'Happy', '0000/0001'));
+        expect(plain).toBe(emotePortraitKey('0383', 'Happy'));
+        expect(shiny).not.toBe(plain);
     });
 });

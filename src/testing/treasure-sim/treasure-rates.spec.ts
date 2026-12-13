@@ -8,7 +8,6 @@ import {
 import { BALANCE } from '../../app/shared/config/balance.config';
 import { DEPOSIT_BOXES, depositBox, isDepositBox } from '../../app/shared/config/deposit-box.config';
 import {
-    FLOOR_LOOT_POOL,
     ITEM_REGISTRY,
     POKE_MONEY_ITEM_ID,
     SEALED_KEY_ITEM_ID,
@@ -42,6 +41,7 @@ import {
     evolutionStallShelfOdds,
     floorBoxPrizeOdds,
     floorItemTileOdds,
+    floorTreasureTileOdds,
     greenCounterOdds,
     importStallOdds,
     tier2BoxOdds,
@@ -51,6 +51,15 @@ import {
 import { Tile, TerrainType } from '../../app/shared/lib/floor-generator';
 import { floorSeedFrom, hash32, seedGameplayRng } from '../../app/shared/lib/util/rng';
 import { DungeonStateManager } from '../../app/features/dungeon/lib/dungeon-state';
+import {
+    NEUTRAL_LOOT_KEY,
+    TREASURE_SUBPOOL,
+    floorLootKey,
+    floorLootPool,
+    isFloorTreasure,
+    lootBandFor,
+} from '../../app/shared/lib/items/floor-loot-pool';
+import type { FloorLootKey, LootBand, LootTheme } from '../../app/shared/lib/items/floor-loot-pool';
 import { layShopWares } from '../../app/features/dungeon/lib/floor-dressing';
 import { simulateChamber, simulateFloor } from './treasure-floor-sim';
 
@@ -125,6 +134,23 @@ function tally<T>(values: Iterable<T>): Map<T, number> {
 
 /** A box that is never floor loot: tiers 2 and 3, less the Pretty Box (`onFloors`). */
 const chamberOnly = (id: string): boolean => depositBox(id)?.onFloors === false;
+
+/** Every id a floor keyed `key` can roll: its pool and the treasure sub-pool. */
+const floorTable = (key: FloorLootKey): Set<string> => new Set([...floorLootPool(key), ...TREASURE_SUBPOOL]);
+
+/**
+ * The expected count of every id over `rolls` item tiles of a floor keyed
+ * `key`, added into `into`: the Poké piles, then each id at its published
+ * `floorItemTileOdds`.
+ */
+function addExpected(into: Map<string, number>, key: FloorLootKey, rolls: number): void {
+    const add = (id: string, n: number) => into.set(id, (into.get(id) ?? 0) + n);
+    add(POKE_MONEY_ITEM_ID, rolls * BALANCE.moneyPileChance);
+    for (const id of floorTable(key)) add(id, rolls * floorItemTileOdds(id, key));
+}
+
+const THEMES: readonly LootTheme[] = ['neutral', 'orchard', 'highland', 'cavern', 'shore', 'heat', 'mystic'];
+const BANDS: readonly LootBand[] = ['beginner', 'middle', 'late', 'deep'];
 
 /**
  * Run `i` of a sample's runs: a random-looking 32-bit run seed, as
@@ -202,12 +228,16 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
         expect(floors().some(f => f.sealed), 'the sample placed no seal at all').toBe(true);
     });
 
-    it('lays only floor-table items, and never a chamber-only box, on a built floor or its stall', () => {
-        const pool = new Set(FLOOR_LOOT_POOL);
+    it("lays only its own pool's items, and never a chamber-only box, on a built floor or its stall", () => {
         const wrong: string[] = [];
         let stalls = 0;
         for (const f of floors()) {
             const where = `${f.id} floor ${f.floor}`;
+            const def = DUNGEON_REGISTRY.find(d => d.id === f.id)!;
+            // The sim keys every floor as its dungeon's first (`simulateFloor`).
+            const pool = floorTable(
+                floorLootKey({ themeTags: def.themeTags, dungeonId: def.id, dungeonLevel: dungeonLevel(def.index), floor: 1 }),
+            );
             for (const item of f.rolled) {
                 if (item.itemKey !== POKE_MONEY_ITEM_ID && !pool.has(item.itemKey)) {
                     wrong.push(`${where}: ${item.itemKey} is not floor loot`);
@@ -230,14 +260,21 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
 
     it('holds one box on its treasure tile, plus BALANCE.sealedChamberItems floor-table items', () => {
         const CHAMBERS = 2000;
-        const pool = new Set(FLOOR_LOOT_POOL);
         const rolled: string[] = [];
+        // A chamber names no dungeon, so its key is the neutral theme at its
+        // band: the strewn items are counted by band, and each band's
+        // published odds read once.
+        const rollsByBand = new Map<LootBand, number>();
         // Offenders are collected and asserted once: an `expect` per item
         // would cost more than the chambers do.
         const wrong: string[] = [];
         for (let i = 0; i < CHAMBERS; i++) {
             const seed = floorSeedFrom(runSeed(0xc4a3b3, i), 1 + (i % 30));
-            const chamber = simulateChamber(seed, 1 + (i % 60));
+            const dl = 1 + (i % 60);
+            const chamber = simulateChamber(seed, dl);
+            const key: FloorLootKey = { ...NEUTRAL_LOOT_KEY, band: lootBandFor(dl) };
+            const pool = floorTable(key);
+            rollsByBand.set(key.band, (rollsByBand.get(key.band) ?? 0) + BALANCE.sealedChamberItems);
             const at = chamber.treasure;
             if (!at) {
                 wrong.push(`seed ${seed}: no treasure tile`);
@@ -260,8 +297,9 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
         }
         expect(wrong).toEqual([]);
         // The strewn items are ordinary floor rolls, every row at its weight…
-        const expected = new Map<string, number>([[POKE_MONEY_ITEM_ID, rolled.length * BALANCE.moneyPileChance]]);
-        for (const id of pool) expected.set(id, rolled.length * floorItemTileOdds(id));
+        expect(rolled).toHaveLength(CHAMBERS * BALANCE.sealedChamberItems);
+        const expected = new Map<string, number>();
+        for (const [band, rolls] of rollsByBand) addExpected(expected, { ...NEUTRAL_LOOT_KEY, band }, rolls);
         expectFit(tally(rolled), expected, 'items strewn in a chamber');
         // …so a chamber can hold a SECOND box, always one a floor holds
         // (tier 1 or the Pretty Box), at the floor-loot rate.
@@ -277,18 +315,43 @@ describe('sealed staircases and chambers (doc 30 §1.3.3)', () => {
 });
 
 describe('floor loot: the Key and the floor boxes', () => {
-    it('puts exactly each row weight in FLOOR_LOOT_POOL, and no chamber-only box', () => {
-        const counts = tally(FLOOR_LOOT_POOL);
-        const nonMoney = 1 - BALANCE.moneyPileChance;
+    it('puts each treasure row in TREASURE_SUBPOOL at its weight, and in no pool; no chamber-only box anywhere', () => {
+        const counts = tally(TREASURE_SUBPOOL);
         for (const [id, n] of counts) {
-            expect(n / FLOOR_LOOT_POOL.length, id).toBeCloseTo(floorItemTileOdds(id) / nonMoney, 12);
+            expect(isFloorTreasure(id), id).toBe(true);
+            const odds = (1 - BALANCE.moneyPileChance) * BALANCE.floorLoot.treasureShare * (n / TREASURE_SUBPOOL.length);
+            expect(floorTreasureTileOdds(id), id).toBeCloseTo(odds, 15);
+            for (const theme of THEMES) {
+                for (const band of BANDS) {
+                    const key: FloorLootKey = { theme, band, dungeonId: null, floor: 1 };
+                    // One number in every dungeon, and in no theme pool.
+                    expect(floorItemTileOdds(id, key), `${id} ${theme} ${band}`).toBe(floorTreasureTileOdds(id));
+                    expect(floorLootPool(key), `${id} ${theme} ${band}`).not.toContain(id);
+                }
+            }
         }
         for (const box of DEPOSIT_BOXES) {
             if (box.onFloors) continue;
             expect(counts.has(box.id), box.id).toBe(false);
-            expect(floorItemTileOdds(box.id), box.id).toBe(0);
+            expect(floorTreasureTileOdds(box.id), box.id).toBe(0);
         }
         for (const id of [...EVOLUTION_ITEMS, ...MEGA_STONES]) expect(counts.has(id), id).toBe(false);
+    });
+
+    it('publishes every pool row at its share of the pool, after the pile and treasure draws', () => {
+        const share = (1 - BALANCE.moneyPileChance) * (1 - BALANCE.floorLoot.treasureShare);
+        for (const theme of THEMES) {
+            for (const band of BANDS) {
+                const key: FloorLootKey = { theme, band, dungeonId: null, floor: 1 };
+                const pool = floorLootPool(key);
+                for (const [id, n] of tally(pool)) {
+                    expect(floorItemTileOdds(id, key), `${id} ${theme} ${band}`).toBeCloseTo((share * n) / pool.length, 15);
+                }
+                for (const id of [...EVOLUTION_ITEMS, ...MEGA_STONES]) {
+                    expect(floorItemTileOdds(id, key), id).toBe(0);
+                }
+            }
+        }
     });
 
     it('finds a vitamin as often as a Golden Seed, and a common evolution item in a Pretty Box as often again (#5821)', () => {
@@ -296,11 +359,16 @@ describe('floor loot: the Key and the floor boxes', () => {
         // boxes for a few stones". Each vitamin is its own floor row at a
         // Golden Seed's weight, and the Pretty Box lies on a floor at the
         // same weight, so some common evolution item turns up per item tile
-        // as often as a Golden Seed does.
-        const golden = floorItemTileOdds('golden_seed');
+        // as often as a Golden Seed does. Since v16 a Golden Seed lies on
+        // floors only from DL 41 (the late band), so the comparison is on a
+        // late floor with no theme, where the seed is at its base weight;
+        // the box's odds are the same everywhere.
+        const late: FloorLootKey = { ...NEUTRAL_LOOT_KEY, band: 'late' };
+        const golden = floorItemTileOdds('golden_seed', late);
         expect(golden).toBeGreaterThan(0);
+        expect(floorItemTileOdds('golden_seed', NEUTRAL_LOOT_KEY)).toBe(0);
         for (const id of ['protein', 'iron', 'calcium', 'zinc']) {
-            expect(floorItemTileOdds(id), id).toBe(golden);
+            expect(floorItemTileOdds(id, late), id).toBe(golden);
         }
         const common = evolutionItemsInBand('common');
         const anyCommon = common.reduce((sum, id) => sum + floorBoxPrizeOdds(id), 0);
@@ -312,10 +380,12 @@ describe('floor loot: the Key and the floor boxes', () => {
         }
     });
 
-    it('rolls each item tile from that bag: 120,000 tiles through the real loot roll', () => {
+    it('rolls each item tile by the published odds: 40,000 tiles a band through the real loot roll', () => {
         // `processGenerationResult` is the roll every built floor, treasure
         // room and chamber goes through; a dense grid of item tiles feeds it
-        // what thousands of floors would, without building them.
+        // what thousands of floors would, without building them. One grid a
+        // band, each on a different theme, so every band's gate and a theme's
+        // multipliers are both under the draw.
         const SIDE = 200;
         const tiles: Tile[][] = [];
         for (let x = 0; x < SIDE; x++) {
@@ -327,20 +397,30 @@ describe('floor loot: the Key and the floor boxes', () => {
                 tiles[x][y] = tile;
             }
         }
-        const observed = new Map<string, number>();
+        const RUNS: readonly { key: FloorLootKey; seed: number }[] = [
+            { key: NEUTRAL_LOOT_KEY, seed: 0x1001 },
+            { key: { theme: 'orchard', band: 'middle', dungeonId: null, floor: 1 }, seed: 0x2002 },
+            { key: { theme: 'highland', band: 'late', dungeonId: null, floor: 1 }, seed: 0x3003 },
+            { key: { theme: 'mystic', band: 'deep', dungeonId: null, floor: 1 }, seed: 0x4004 },
+        ];
+        const all = new Map<string, number>();
         let n = 0;
-        for (const seed of [0x1001, 0x2002, 0x3003]) {
+        for (const { key, seed } of RUNS) {
             seedGameplayRng(seed);
             const state = new DungeonStateManager();
-            state.processGenerationResult(tiles);
-            for (const item of state.getItemLocations()) {
-                observed.set(item.itemKey, (observed.get(item.itemKey) ?? 0) + 1);
-                n++;
-            }
+            state.processGenerationResult(tiles, key);
+            const observed = tally(state.getItemLocations().map(item => item.itemKey));
+            const rolls = SIDE * SIDE;
+            const expected = new Map<string, number>();
+            addExpected(expected, key, rolls);
+            // Every row of this band's pool at its weight, all at once.
+            expectFit(observed, expected, `floor loot, ${key.theme} ${key.band}`);
+            for (const [id, count] of observed) all.set(id, (all.get(id) ?? 0) + count);
+            n += rolls;
         }
-        expect(n).toBe(3 * SIDE * SIDE);
 
-        const at = (id: string) => observed.get(id) ?? 0;
+        // The treasure rows are one number in every band, so they pool.
+        const at = (id: string) => all.get(id) ?? 0;
         expectRate(at(POKE_MONEY_ITEM_ID), n, TREASURE_RATES.floorLoot.moneyPileShare, 'Poké piles');
         expectRate(at(SEALED_KEY_ITEM_ID), n, TREASURE_RATES.floorLoot.keyPerItemTile, 'Key');
         for (const [id, p] of Object.entries(TREASURE_RATES.floorLoot.boxPerItemTile)) {
@@ -348,11 +428,6 @@ describe('floor loot: the Key and the floor boxes', () => {
         }
         const boxes = DEPOSIT_BOXES.reduce((sum, box) => sum + at(box.id), 0);
         expectRate(boxes, n, TREASURE_RATES.floorLoot.anyBoxPerItemTile, 'any box');
-
-        // And every other row at its weight, all at once.
-        const expected = new Map<string, number>([[POKE_MONEY_ITEM_ID, n * BALANCE.moneyPileChance]]);
-        for (const id of new Set(FLOOR_LOOT_POOL)) expected.set(id, n * floorItemTileOdds(id));
-        expectFit(observed, expected, 'floor loot');
     });
 });
 
@@ -499,7 +574,7 @@ describe('what a box holds: openDepositBox', () => {
         // where a Water Stone is found.
         expect(TREASURE_RATES.waterStone.greenCounter).toBe(0);
         expect(TREASURE_RATES.waterStone.importStall).toBe(0);
-        expect(floorItemTileOdds('water_stone')).toBe(0);
+        expect(floorItemTileOdds('water_stone', NEUTRAL_LOOT_KEY)).toBe(0);
     });
 
     it('puts a ribbon-type item in the Deluxe Box only, 3/19 of one: ~0.8% of a tier-2 box shallow, ~4.7% deep', () => {
@@ -533,7 +608,7 @@ describe('what a box holds: openDepositBox', () => {
         expect(TREASURE_RATES.luminousRibbon.perChamber).toBeCloseTo(chamberTierOdds(1) / pool.length, 12);
         // Only the tier-1 boxes among the floor boxes hold one.
         const tier1PerItemTile = DEPOSIT_BOXES.filter(box => box.tier === 1)
-            .reduce((sum, box) => sum + floorItemTileOdds(box.id), 0);
+            .reduce((sum, box) => sum + floorTreasureTileOdds(box.id), 0);
         expect(TREASURE_RATES.luminousRibbon.perFloorItemTile).toBeCloseTo(tier1PerItemTile / pool.length, 12);
     });
 });
@@ -565,7 +640,7 @@ describe('evolution stalls: floorStallStock and layShopWares (#5498)', () => {
             }
         }
         const state = new DungeonStateManager();
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         expect(state.getShopTiles().length).toBeGreaterThanOrEqual(MAX_STOCK);
         return state;
     }

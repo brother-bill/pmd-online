@@ -136,7 +136,14 @@ export class DungeonLoaderService {
 
     load(scene: Phaser.Scene, mapName: string): Promise<LoadedDungeon | undefined> {
         const prev = this.loaded.get(mapName);
-        if (prev?.state === 'loaded') return Promise.resolve(prev);
+        if (prev?.state === 'loaded') {
+            if (this.texturesPresent(scene, prev)) return Promise.resolve(prev);
+            // 'loaded' with its texture gone: freed by something other than
+            // `unload` (a texture sweep, a removal under a live sprite,
+            // Sentry PMD-ONLINE-BJ). Answering 'loaded' built the floor on
+            // nothing; it is fetched again instead, and the build waits.
+            this.loaded.delete(mapName);
+        }
 
         // Phaser does not await preload before creating the scene. Both phases
         // must await the same tileset owner, rather than replace its cache entry.
@@ -179,11 +186,13 @@ export class DungeonLoaderService {
                 publish('error', 'Missing atlas files');
                 return undefined;
             }
-            if (!scene.textures.exists(atlasKey)) {
+            if (!scene.textures.exists(atlasKey) || !scene.textures.exists(imageKey)) {
                 const pngUrl = this.asset.getAssetUrl(`tilesets/${mapName}/dungeon-atlas.png`);
                 const jsonUrl = this.asset.getAssetUrl(`tilesets/${mapName}/dungeon-atlas.json`);
-                scene.load.atlas(atlasKey, pngUrl, jsonUrl);
-                scene.load.image(imageKey, pngUrl);
+                // Only what is missing: a texture freed from under the
+                // cache may have taken one of the two with it.
+                if (!scene.textures.exists(atlasKey)) scene.load.atlas(atlasKey, pngUrl, jsonUrl);
+                if (!scene.textures.exists(imageKey)) scene.load.image(imageKey, pngUrl);
                 // Another file's failure in the shared batch is not this tileset's.
                 scene.load.on('loaderror', onError);
                 await visit.start();
@@ -222,8 +231,17 @@ export class DungeonLoaderService {
      * stays in this cache, so the next unload frees it once nothing does.
      * A scene being shut down is not live, so its own floor's atlas still
      * goes at its shutdown.
+     *
+     * And never the last stand-in (`TILESET_STAND_IN`):
+     * it is what every floor whose own tileset will not load falls back to,
+     * and for a Tiny Woods run it is the floor's own tileset, with nothing
+     * behind it. Freed between runs, a re-entry on a slow link had to fetch
+     * it again, and one that timed out had no stand-in left at all: "Tileset
+     * not found: TinyWoods, and no stand-in loaded" (Sentry PMD-ONLINE-8D).
+     * One atlas, fetched once a session, stays.
      */
     unload(scene: Phaser.Scene, mapName: string) {
+        if (mapName === TILESET_STAND_IN) return;
         const entry = this.loaded.get(mapName);
         if (!entry) return;
         const drawn = texturesLiveScenesDraw(scene);
@@ -244,6 +262,11 @@ export class DungeonLoaderService {
         for (const [name] of this.loaded) {
             if (name !== keep) this.unload(scene, name);
         }
+    }
+
+    /** Both of a tileset's textures are in the (game-wide) texture cache. */
+    private texturesPresent(scene: Phaser.Scene, entry: LoadedDungeon): boolean {
+        return scene.textures.exists(entry.atlasKey) && scene.textures.exists(entry.imageKey);
     }
 
     private update(mapName: string, patch: Partial<LoadedDungeon>) {

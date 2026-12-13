@@ -51,7 +51,7 @@
             "reason": "internal 1: move name -> SFX file key map (lookup key)"
         },
         "src/app/core/services/crash-report/expected-network.ts": {
-            "count": 14,
+            "count": 19,
             "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
@@ -67,11 +67,11 @@
             "reason": "internal 1: Error.message of SaveDatabaseOpenError: thrown/reported; the failure dialog shows code + RxDB detail under …"
         },
         "src/app/core/services/database/save-database-closed.ts": {
-            "count": 5,
+            "count": 6,
             "reason": "internal 5: degradation report message (CrashReportService), never rendered"
         },
         "src/app/core/services/database/save-database-deleted.ts": {
-            "count": 3,
+            "count": 4,
             "reason": "internal 3: browser error text matched to detect a deleted database"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
@@ -214,8 +214,12 @@
             "count": 1,
             "reason": "internal 1: entity id"
         },
+        "src/app/features/dungeon/lib/turn-system/faint-song.ts": {
+            "count": 1,
+            "reason": "internal 1: move name passed to the move lookup"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
-            "count": 40,
+            "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"
         },
         "src/app/features/dungeon/lib/turn-system/move-support.ts": {
@@ -531,15 +535,23 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 6,
+            "count": 7,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
             "count": 1,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
+        "src/app/features/wiki/lib/region-names.ts": {
+            "count": 10,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
+        "src/app/features/wiki/lib/regional-springs.ts": {
+            "count": 1,
+            "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
+        },
         "src/app/features/wiki/lib/spawn-index.ts": {
-            "count": 34,
+            "count": 29,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/spawn-words.ts": {
@@ -563,7 +575,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-patch-notes/patch-note-markdown.ts": {
-            "count": 1,
+            "count": 2,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-shops.content.ts": {
@@ -571,11 +583,11 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 144,
+            "count": 145,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1338,
+            "count": 1384,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -598,6 +610,18 @@
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
+        "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
+            "count": 1219,
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
+            "count": 42,
+            "reason": "internal 42: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
+            "count": 14,
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+        },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
@@ -611,8 +635,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 205,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348"
+            "count": 347,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -686,6 +710,10 @@
             "count": 3,
             "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
         },
+        "src/app/shared/lib/pokemon-data/legendary.ts": {
+            "count": 1,
+            "reason": "internal: the @pkmn/dex tag names a species is matched against, never rendered"
+        },
         "src/app/shared/lib/pokemon-data/move-rules/deferred.ts": {
             "count": 3,
             "reason": "internal 3: move-name keys of the charge-skipping weather table, never rendered"
@@ -735,7 +763,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-overrides.ts": {
-            "count": 8,
+            "count": 9,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-move-power.ts": {
