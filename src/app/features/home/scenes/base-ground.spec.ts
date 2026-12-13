@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getHouse } from '../../../shared/config/home/house-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
@@ -80,10 +81,11 @@ describe('the yard is the ground around the door (doc 33 §3)', () => {
     });
 
     it('never grows past the wire cap a snapshot will carry', () => {
-        // `MAX_ROOM_SIDE` in home-snapshot.ts is 16; a yard wider than that
-        // would be dropped by the sanitiser on arrival, so the owner would
-        // see their yard and every visitor would see a bare camp.
-        expect(Math.max(...BALANCE.yardRadiusByTier) * 2 + 1).toBeLessThanOrEqual(16);
+        // `MAX_ROOM_SIDE` in home-snapshot.ts is the contract's
+        // `HOME_LIMITS.maxRoomSide`; a yard wider than that would be dropped
+        // by the sanitiser on arrival, so the owner would see their yard and
+        // every visitor would see a bare camp.
+        expect(Math.max(...BALANCE.yardRadiusByTier) * 2 + 1).toBeLessThanOrEqual(HOME_LIMITS.maxRoomSide);
     });
 
     it('gives the tier more grid than it gives slots', () => {
@@ -257,6 +259,26 @@ describe('the structure stands on the yard without sealing it (doc 33 §3)', () 
         // and a 112px house covers its top two rows outright, so the cell
         // that proves the bound is the one at the BOTTOM of the first column.
         expect(cramped.has(cellKey(0, size.h - 1))).toBe(false);
+    });
+
+    it('refuses every cell past the camp\'s yard limit, a square centered on the door (#6142)', () => {
+        // A 19×19 yard moved onto a camp that holds 15×15: the yard keeps its
+        // size, and only the 15×15 square round the door is ground.
+        const size = { w: 19, h: 19 };
+        const origin = yardOrigin(DOOR, 1, size);
+        const base = { size, origin, door: DOOR, house: HOUSE, colliders: [], mapWidthPx: 4000, mapHeightPx: 4000 };
+        const open = blockedYardCells(base);
+        const limited = blockedYardCells({ ...base, limit: { w: 15, h: 15 } });
+        // The two-cell ring round the square, and nothing inside it the open yard allowed.
+        for (let y = 0; y < size.h; y++) {
+            for (let x = 0; x < size.w; x++) {
+                const outside = x < 2 || x > 16 || y < 2 || y > 16;
+                const key = cellKey(x, y);
+                expect(limited.has(key), key).toBe(outside || open.has(key));
+            }
+        }
+        // A limit the yard already fits in refuses nothing more.
+        expect(blockedYardCells({ ...base, limit: { w: 19, h: 19 } })).toEqual(open);
     });
 
     it('is the refusal the editor announces, not a silently dead cell', () => {

@@ -1,9 +1,11 @@
 import { Injectable, inject } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
-import { yardPlotPrice } from '../../../shared/config/home/yard-plots.config';
+import { campStopsYard, yardPlotPrice } from '../../../shared/config/home/yard-plots.config';
 import type { YardPlot, YardPlotId } from '../../../shared/config/home/yard-plots.config';
 import { EXTERIOR_ID, nextYardPlot, savedSize, yardShape } from '../../../shared/lib/home-layout/placement';
+import { sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
+import type { BaseTerrainId } from '../../../shared/config/terrain-registry';
 import { HomeService } from './home.service';
 
 /**
@@ -13,6 +15,8 @@ import { HomeService } from './home.service';
  * One row is on sale at a time: the first offered `YARD_PLOTS` row the yard
  * does not already hold (`nextYardPlot`). So a tier-4 owner, whose own yard
  * is already 13×13, is offered 15×15 directly once that row is on sale.
+ * Rows stop at the base's camp's limit (`campYardLimit`, #6142): the save's
+ * `terrain`, through `sanitizeBaseTerrain` as every reader of it does.
  *
  * Only past the cabin deed (tier 1 or more): the tier-0 campsite is a tent
  * on bare ground, with no editable yard to grow.
@@ -46,6 +50,8 @@ const NAME_KEYS: Readonly<Record<YardPlotId, string>> = {
     'farm-strip': 'story.home.yard.plot.farm-strip',
     wide: 'story.home.yard.plot.wide',
     full: 'story.home.yard.plot.full',
+    broad: 'story.home.yard.plot.broad',
+    grand: 'story.home.yard.plot.grand',
 };
 
 export function yardPlotNameKey(id: YardPlotId): string {
@@ -58,6 +64,11 @@ export interface YardPlotStanding {
     current: { w: number; h: number };
     /** The next row on sale, or none when the yard is as big as Persian sells. */
     next?: YardPlotOffer;
+    /**
+     * With no `next`: the camp whose ground stops the yard, when another
+     * camp's would hold more (`campStopsYard`). Persian names it.
+     */
+    stoppedBy?: BaseTerrainId;
 }
 
 export interface YardPlotOffer {
@@ -82,9 +93,10 @@ export class HomeYardPlotsService {
         const tier = home.tier ?? -1;
         if (tier < 1) return null;
         const yard = savedSize((home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID));
+        const terrain = sanitizeBaseTerrain(home.terrain);
         const current = yardShape(tier, yard);
-        const plot = nextYardPlot(tier, yard);
-        if (!plot) return { current };
+        const plot = nextYardPlot(tier, yard, terrain);
+        if (!plot) return campStopsYard(current, terrain) ? { current, stoppedBy: terrain } : { current };
         const price = yardPlotPrice(plot.id);
         return {
             current,
@@ -98,7 +110,7 @@ export class HomeYardPlotsService {
         const tier = home.tier ?? -1;
         if (tier < 1) return { ok: false, reason: 'needs-cabin' };
         const yard = savedSize((home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID));
-        const plot = nextYardPlot(tier, yard);
+        const plot = nextYardPlot(tier, yard, sanitizeBaseTerrain(home.terrain));
         if (plot?.id !== id) return { ok: false, reason: 'no-next-plot' };
         const purchase = await this.save.buyYardPlot(plot.id, yardPlotPrice(plot.id));
         if (purchase === 'stale') return { ok: false, reason: 'no-next-plot' };

@@ -133,13 +133,12 @@ export async function stockRunBag(
 /**
  * Who answers for the bag a run carried in until that run settles (#6007):
  *
- * - `'save'`: an expedition, a raid or a story run, the runs that save at
- *   every floor. The run is saved the moment the bag is in it (the entry
- *   save), so the bag is in the home bag or in a saved run at every step.
- * - `'hold'`: the Pit, which never saves at a floor (its level-5 copies
- *   cannot resume from the roster). The carry is held until the run's own
- *   settlement, a Rest or a save takes it over, and comes home if the scene
- *   shuts down first.
+ * - `'save'`: an expedition, a raid, a story run or the Pit, the runs that
+ *   save at every floor. The run is saved the moment the bag is in it (the
+ *   entry save), so the bag is in the home bag or in a saved run at every
+ *   step. The Pit held its carry in memory until 2026-12-10, because it
+ *   never saved at a floor, and a reload mid-Pit (an update's Reload now)
+ *   lost the whole bag: nothing held it but the page.
  * - `'untracked'`: the tutorial, whose way home carries its own recovery
  *   record (`tutorialSkipSettlement`). The bag moves as it always has.
  * - `'copy'`: no live run to hand the bag back, so it is copied in and
@@ -147,19 +146,18 @@ export async function stockRunBag(
  *
  * A dojo bout never carries (`stockDojoBag`), so it is not asked.
  */
-export type CarryCustody = 'save' | 'hold' | 'untracked' | 'copy';
+export type CarryCustody = 'save' | 'untracked' | 'copy';
 
 /** The run, as the custody rule reads it — `DungeonRunService` satisfies it. */
 export interface CarryRun {
     isActive(): boolean;
-    isPit(): boolean;
     isTutorial?(): boolean;
 }
 
 export function carryCustodyFor(run: CarryRun): CarryCustody {
     if (!run.isActive()) return 'copy';
     if (run.isTutorial?.()) return 'untracked';
-    return run.isPit() ? 'hold' : 'save';
+    return 'save';
 }
 
 /** The run store as the entry save needs it — `DungeonTurnStore` satisfies it. */
@@ -179,8 +177,7 @@ export interface CarriedBagHooks {
 
 /**
  * How a carry ended: `'saved'` (a saved run holds it), `'returned'` (the save
- * failed and the carry went home), `'held'` (custody `'hold'`, or a save that
- * wrote nothing), `'untracked'` (custody `'untracked'`) or `'nothing'` (no
+ * failed and the carry went home), `'held'` (a save that wrote nothing), `'untracked'` (custody `'untracked'`) or `'nothing'` (no
  * row left home, custody `'copy'` included).
  */
 export type CarryOutcome = 'saved' | 'returned' | 'held' | 'untracked' | 'nothing';
@@ -196,8 +193,8 @@ export type CarryOutcome = 'saved' | 'returned' | 'held' | 'untracked' | 'nothin
  * back to back, the save awaited. If the save fails the run bag goes back to
  * what it held before the carry and the carried rows go home, so the run
  * goes on without them and nothing is in two places. What is still held when
- * the scene shuts down (the Pit before its settlement, a carry whose entry
- * save had not landed) goes home then (`returnUnsaved`).
+ * the scene shuts down (a carry whose entry save had not landed, or wrote
+ * nothing) goes home then (`returnUnsaved`).
  *
  * No Phaser here, so the ordering is unit-tested (`carry-bag.spec.ts`).
  */
@@ -218,7 +215,7 @@ export class CarriedBag {
      * Stock the run bag (`stockRunBag`) and, for a floor-saving run, save the
      * run before anything else is awaited. `saveRun` resolves true once a
      * saved run holds the bag, false when it wrote nothing (then the carry is
-     * held, as for the Pit). A carry that throws part-way still answers for
+     * held until a settlement or the shutdown). A carry that throws part-way still answers for
      * the rows that did leave.
      */
     async carryIn(
@@ -240,7 +237,6 @@ export class CarriedBag {
         if (moved.length === 0) return 'nothing';
         if (custody === 'untracked') return 'untracked';
         this.unsaved.push(...moved);
-        if (custody === 'hold') return 'held';
         const entry = this.saveOrReturn(runBag, before, saveRun);
         this.settling = entry.catch(() => undefined);
         return entry;

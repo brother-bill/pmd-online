@@ -394,8 +394,8 @@ screens and floor conditions.
 | 5 | Regular attack | Typeless, wearing Tackle's numbers: power 40, physical, contact | "No type, no STAB, ignores weaknesses and resistances, hits Ghosts" | Typeless | UNDOCUMENTED. The wiki never says it hits as a 40-power physical contact move, so a contact ability (Wooloo's Fluffy) halves it. |
 | 6 | STAB | ×1.5 (Adaptability ×2), inside the calc | ×1.5 (×2) | ×1.5 | Match. |
 | 7a | Type: hit and resist | ×1.4, ×0.7 | Table | ×1.4 (raw 0x166), about ×0.7 | Match. |
-| 7b | Type: main-series immunity | Declared ×0.5, delivered as a flat 1: the calc returns 0 and no ratio recovers it | The note says "does exactly 1" | ×0.5 (`MATCHUP_IMMUNE_MULTIPLIER`) | BUG, documented. The wiki is honest about it; the number is still not the chart's. |
-| 7c | Type: the four ×0 pairings | Normal and Fighting on Ghost, Ghost on Normal, Electric on Ground | Listed | Ghost is immune to Normal and Fighting unless exposed or Scrappy (`GhostImmunityIsActive`). No other zero found. | Normal/Fighting on Ghost: match. Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"); to confirm against `CalcTypeBasedDamageEffects` once decompiled. |
+| 7b | Type: main-series immunity | ×0.5 delivered: the calc rolls the immune slot neutral and the chart halves it (`isHalvedImmunity`), since 2026-12-06 (#5647, #5657). Before, declared ×0.5 and delivered as a flat 1: the calc returned 0 and no ratio recovered it | "Worked out as if the hit were neutral, then halved", "It had little effect" | ×0.5 (`MATCHUP_IMMUNE_MULTIPLIER`) | Match (was BUG, documented: the wiki said "does exactly 1"). |
+| 7c | Type: the ×0 pairings | Ghost on Normal, Electric on Ground (`TRUE_IMMUNITIES`). Normal and Fighting on Ghost were ×0 too until 2026-12-06 and are halved since (owner, #5647 Option A) | "Only two type pairings do no damage at all" | Ghost is immune to Normal and Fighting unless exposed or Scrappy (`GhostImmunityIsActive`). No other zero found. | Normal/Fighting on Ghost: was a match on this column's reading; the owner's call reads EoS as halving them, so the two readings disagree. Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"). All four to confirm against `CalcTypeBasedDamageEffects` once decompiled (Open items). |
 | 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | Bulbapedia: attacker or defender | Possible mismatch, not confirmed in the decompile. |
 | 8 | Foe factor | ÷ 340/256 (= ×64/85) for an attacker not on the team | Said, "about ×0.75" | ÷ 85/64 | Match. |
 | 9 | Enemy tuning | ×0.9, ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
@@ -482,6 +482,33 @@ factor. A Lv 2 foe's Tackle into a Lv 5 starter is 1.1 here, after ×0.9,
 and 2.6 on EoS's formula. That is the owner's "Bidoof did 2".
 
 So the gap is the documented departure in row 1, and nothing in it is a
-miscalculation. The bugs above (rows 2, 3, 7b and 15) are real, but none of
-them moves the Tiny Woods numbers. Wooloo's Fluffy halving the regular
-attack (row 5) is the one a Tiny Woods player can notice.
+miscalculation. The bugs above (rows 2, 3, 7b and 15, all fixed since) were
+real, but none of them moved the Tiny Woods numbers. Wooloo's Fluffy
+halving the regular attack (row 5) is the one a Tiny Woods player can
+notice.
+
+## Open items
+
+Checked against the code on 2026-12-12. The damage audit's rows that are
+not a match or a recorded departure, each with where it stands.
+
+- #6479 **The wiki says what the regular attack hits as** (row 5). It
+  borrows Tackle's numbers (`REGULAR_ATTACK_MOVE`): power 40, physical,
+  contact, cast typeless. The Battle calculations page says only that it has
+  no type, no STAB and hits Ghosts, so nothing tells a player why a contact
+  ability (Wooloo's Fluffy) halves it.
+- #6479 **The wiki says what taking the middle costs** (row 10). It says
+  "the game takes its middle" of the 85-100% range, not that this is 7.5%
+  under the top on paper and about 14% at Tiny Woods' single digits, where
+  the 85% end is floored first.
+- #5647 #5657 done: **a main-series immunity the chart halves deals half**
+  (row 7b, a732f4380, 2026-12-06). The calc rolls that slot neutral and the
+  chart's ×0.5 applies, where it used to land as a flat 1.
+- #6480 **Rows 7c, 7d and 16 against the decompile.** The ×0 pairings
+  (Ghost on Normal and Electric on Ground, and whether EoS zeroes or halves
+  Normal and Fighting on Ghost, which the owner's #5647 call and this
+  table's `GhostImmunityIsActive` reading answer differently), Erratic
+  Player on the defender's side, and whether a caller of `CalcDamage` passes
+  burn in its `damage_mult`. The type rows wait on pret/pmd-sky decompiling
+  `CalcTypeBasedDamageEffects`; a change any of them leads to is the
+  owner's.

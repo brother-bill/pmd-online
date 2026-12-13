@@ -7,6 +7,10 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { rankForRp } from '../../../lib/rank/rank-engine';
 import { DeviceClockNoticeComponent } from '../../device-clock-notice/device-clock-notice.component';
+import type { SuspendedRunNote } from '../../../../core/services/save/suspended-runs';
+import { dungeonNameById } from '../../../config/dungeon-registry';
+import { PIT_ID } from '../../../config/pit-config';
+import { RAID_ID } from '../../../config/raid-config';
 
 /** Which of the two saves the player chose to carry on with. */
 export type SaveConflictChoice = 'server' | 'local';
@@ -56,6 +60,28 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
     };
 }
 
+/** Where a parked run is, in the player's words: the dungeon's name, the Pit, the raid, or "a dungeon". */
+function suspendedRunPlace(dungeonId: string, t: FactText): string {
+    if (dungeonId === PIT_ID) return t('save_recovery.conflict.suspended.pit');
+    if (dungeonId === RAID_ID) return t('save_recovery.conflict.suspended.raid');
+    return dungeonNameById(key => t(key), dungeonId) ?? t('save_recovery.conflict.suspended.unknown');
+}
+
+/**
+ * What becomes of each parked run on the device (`SaveConflict.suspendedRuns`),
+ * one line each: kept whichever save is chosen, or ended with its bag by "Use
+ * the cloud save" (a guest's or another account's save is replaced whole).
+ */
+export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined, t: FactText): string[] {
+    return (notes ?? []).map(note =>
+        t(note.keptOnCloudChoice ? 'save_recovery.conflict.suspended.kept' : 'save_recovery.conflict.suspended.lost', {
+            dungeon: suspendedRunPlace(note.dungeonId, t),
+            floor: note.floor,
+            items: note.items,
+        }),
+    );
+}
+
 /**
  * The restore-or-keep choice, with both saves laid out side by side.
  *
@@ -96,6 +122,19 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
  * refused again), the body says why, and starting over on purpose is named
  * for what it is: Settings → Save slots → Reset this save, then a new game.
  *
+ * A parked run on the device (Rest and leave, a floor quicksave) is never
+ * in the cloud copy, so each gets its own line under the outcomes
+ * (`suspendedRunLines`): it stays whichever save is chosen, or, when the
+ * device holds a guest's or another account's save, "Use the cloud save"
+ * ends it and its bag. Never a bag dropped without saying so (Discord report
+ * 2026-12-09: Rest and leave, the prompt, and an hour of Sky Tower gone).
+ *
+ * A device save with progress made since this device last synced
+ * (`SaveConflict.unsentOnDevice`) says so first, and its Last played is no
+ * earlier than that sync (Discord, owner 2026-12-09: a cloud copy older than
+ * progress that never got sent replaced it). Nothing on screen otherwise
+ * told the player that the device column held play the cloud lacked.
+ *
  * A device whose clock is off gets the clock notice under the table
  * (`DeviceClockNoticeComponent`, owner 2026-12-06): the one screen where
  * that clock still shows, as the device column's Last played.
@@ -121,8 +160,18 @@ export function summarise(blob: PmdSaveBlob, savedAt: string, t: FactText): Save
                     {{ 'save_recovery.conflict.body' | translate }}
                 </p>
                 <ul class="outcomes">
+                    @if (unsentOnDevice) {
+                        <li>{{ 'save_recovery.conflict.unsent_device' | translate }}</li>
+                    }
                     <li>{{ (deviceKept ? 'save_recovery.conflict.kept_device' : 'save_recovery.conflict.not_kept_device') | translate }}</li>
                     <li>{{ 'save_recovery.conflict.kept_cloud' | translate }}</li>
+                </ul>
+            }
+            @if (suspendedRuns.length > 0) {
+                <ul class="outcomes suspended-runs">
+                    @for (line of suspendedRuns; track $index) {
+                        <li>{{ line }}</li>
+                    }
                 </ul>
             }
 
@@ -323,6 +372,10 @@ export class SaveConflictDialogComponent {
     protected readonly local = computed(() => summarise(this.data.local, this.data.localPlayedAt, this.t));
     /** Whether "Use the cloud save" leaves this device's save put aside (`SaveConflict.deviceKept`). */
     protected readonly deviceKept = this.data.deviceKept;
+    /** The device save holds progress the cloud never received (`SaveConflict.unsentOnDevice`). */
+    protected readonly unsentOnDevice = this.data.unsentOnDevice === true;
     /** The cloud save has progress and the device a new game: only the cloud save is offered. */
     protected readonly freshOverProgress = this.data.freshOverProgress === true;
+    /** One line per parked run on the device, in the pack loaded when the question opened. */
+    protected readonly suspendedRuns = suspendedRunLines(this.data.suspendedRuns, this.t);
 }

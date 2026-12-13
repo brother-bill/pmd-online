@@ -234,14 +234,16 @@ describe('ground menu — Use on… (the item target picker)', () => {
         });
     });
 
-    it('arrowing to a thirsty partner uses it on THEM', () => {
+    // #6373 option B: a PP item opens on the member whose emptiest move is
+    // the emptiest, so the thirsty partner is one confirm away.
+    it('a PP item opens on the thirstiest member, and Enter uses it on THEM', () => {
         const thirsty = member({
             id: 'ally-1', speciesName: 'Bulbasaur', isPlayer: false,
             moves: ['Tackle'], moveSlots: [{ name: 'Tackle', currentPp: 1, maxPp: 35 }],
         });
         const view = render('max_elixir', false, { leader: LEADER, allies: [thirsty] });
         view.key('Enter');
-        view.key('ArrowDown');
+        expect(view.rows()[1].matches('.selected, .active')).toBe(true);
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({
             type: 'useItem', itemKey: 'max_elixir', targetId: 'ally-1',
@@ -384,7 +386,9 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         });
     });
 
-    it('arrowing picks the second move', () => {
+    // #6373 option B: the picker opens on the emptiest move (2/25 is a
+    // smaller share than 5/35), not on row 0.
+    it('opens on the emptiest move, so Enter tops up THAT one', () => {
         const view = render('elixir', false, {
             leader: member({
                 moves: ['Scratch', 'Ember'],
@@ -395,6 +399,25 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
             }),
         });
         view.key('Enter');
+        expect(view.rows()[1].matches('.selected, .active')).toBe(true);
+        view.key('Enter');
+        expect(view.submitAction).toHaveBeenCalledWith({
+            type: 'useItem', itemKey: 'elixir', targetMove: 'Ember',
+        });
+    });
+
+    it('arrowing picks the second move', () => {
+        const view = render('elixir', false, {
+            leader: member({
+                moves: ['Scratch', 'Ember'],
+                moveSlots: [
+                    { name: 'Scratch', currentPp: 2, maxPp: 35 },
+                    { name: 'Ember', currentPp: 5, maxPp: 25 },
+                ],
+            }),
+        });
+        view.key('Enter');
+        expect(view.rows()[0].matches('.selected, .active')).toBe(true);
         view.key('ArrowDown');
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({
@@ -455,14 +478,16 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
         });
         const view = render('elixir', false, { leader: LEADER(), allies: [thirsty] });
         view.key('Enter');
-        view.key('ArrowDown');
+        // The partner's 1/25 is the emptiest move in the party: its row
+        // has the cursor, and its picker opens on Vine Whip (option B).
+        expect(view.rows()[1].matches('.selected, .active')).toBe(true);
         view.key('Enter');
         expect(view.labels()).toEqual([
             'Tacklestory.bag.target.pp-full',
             'Vine Whipstory.bag.target.pp',
         ]);
+        expect(view.rows()[1].matches('.selected, .active')).toBe(true);
 
-        view.key('ArrowDown');
         view.key('Enter');
         expect(view.submitAction).toHaveBeenCalledWith({
             type: 'useItem', itemKey: 'elixir', targetId: 'ally-1', targetMove: 'Vine Whip',
@@ -482,8 +507,8 @@ describe('ground menu — Restore which move? (single-move PP items)', () => {
             leader: member({
                 moves: ['Scratch', 'Ember'],
                 moveSlots: [
-                    { name: 'Scratch', currentPp: 5, maxPp: 35 },
-                    { name: 'Ember', currentPp: 2, maxPp: 25 },
+                    { name: 'Scratch', currentPp: 2, maxPp: 35 },
+                    { name: 'Ember', currentPp: 5, maxPp: 25 },
                 ],
             }),
         });

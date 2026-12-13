@@ -1,3 +1,4 @@
+import type { WeatherType } from './weather-type';
 import type { FatalDamage } from './defeat-report';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { computed, inject } from '@angular/core';
@@ -17,6 +18,7 @@ import { toLogLine, type LogLine, type LogParams } from '../../../../shared/lib/
 import { DungeonRunService } from '../../services/dungeon-run.service';
 import { splitCarriedSpend } from '../carried-money';
 import { CARRIED_WALLET } from '../carried-wallet';
+import type { CarriedItemCounts } from '../floor-gains';
 
 /**
  * One bag SLOT, not one item id (doc 30 §1.4). The same `itemKey` may hold
@@ -75,20 +77,7 @@ export interface StatusEffect {
     damagePerTurn: number;
 }
 
-/**
- * The eight EoS skies, minus Clear (which is `weather: null`). Cloudy and
- * Snow joined the union with doc 17: Cloudy weakens every non-Normal move,
- * Snow chips like Hail. They are NOT aliases of anything already here —
- * see `weather-rules.ts` for why Snow is not folded into Hail.
- */
-export type WeatherType =
-    | 'sunny'
-    | 'rain'
-    | 'sandstorm'
-    | 'hail'
-    | 'snow'
-    | 'cloudy'
-    | 'fog';
+export type { WeatherType } from './weather-type';
 
 export type DungeonEndReason = 'defeat' | 'clear' | 'escape';
 
@@ -334,6 +323,15 @@ export interface DungeonTurnState {
     walletMoney: number;
     /** Wares held for purchase from this floor's Kecleon shop (doc 30 §1.3). */
     unpaidItems: UnpaidItem[];
+    /**
+     * Item keys Ursaring has already sold off this floor's Secret Bazaar
+     * shelf (doc 30 §1.3.2). Each shelf row is one stack, sold once, the way
+     * a Kecleon ware on its tile is picked up once (Discord 2026-12-09: a
+     * row that never ran out sold Leppa Berries without end). Floor-scoped,
+     * and this client's own: a bazaar purchase is resolved on the buyer's
+     * client and nowhere else (`secret-bazaar.ts`).
+     */
+    bazaarWaresSold: string[];
     /** The shop brothers have turned on the party (theft, this floor). */
     shopHostile: boolean;
     /** The leader is standing on shop carpet — the ground menu's Sell entry. */
@@ -343,6 +341,13 @@ export interface DungeonTurnState {
      * theft happened on, because the rank penalty is settled at run end.
      */
     shopTheftValue: number;
+    /**
+     * What the team carried (bag and held slots, by item id) when it arrived
+     * on this floor: the baseline a Save & leave measures the floor's gains
+     * against (`floor-gains.ts`, owner ruling 2026-12-09/10). Null until the
+     * floor is built, and again from the stairs until the next one is.
+     */
+    floorArrivalItems: CarriedItemCounts | null;
     /**
      * Transient HUD banner (doc 30 §1.3 wind warnings): the i18n KEY, not
      * prose — the overlay owns the lookup, so the banner speaks the player's
@@ -410,9 +415,11 @@ const initialState: DungeonTurnState = {
     runMoney: 0,
     walletMoney: 0,
     unpaidItems: [],
+    bazaarWaresSold: [],
     shopHostile: false,
     onShopCarpet: false,
     shopTheftValue: 0,
+    floorArrivalItems: null,
     floorBanner: null,
     downedTeammates: [] as DownedTeammate[],
     runDungeonName: null,
@@ -599,9 +606,11 @@ export const DungeonTurnStore = signalStore(
                 runMoney: 0,
                 walletMoney: 0,
                 unpaidItems: [],
+                bazaarWaresSold: [],
                 shopHostile: false,
                 onShopCarpet: false,
                 shopTheftValue: 0,
+                floorArrivalItems: null,
                 // Tactics and switched-off moves start empty and are seeded
                 // from the save (`AllyOrdersSaveService`), which keeps them
                 // between runs.
@@ -687,8 +696,8 @@ export const DungeonTurnStore = signalStore(
             }));
         },
         /**
-         * An apple eaten with the belly full (owner 2026-12-06): the max
-         * grows by `amount`, never past `BALANCE.maxBellyCeiling`, and the
+         * An apple eaten with the belly full (owner 2026-12-06), or a Huge or
+         * Golden Apple eaten at all (#6317): the max grows by `amount`, never past `BALANCE.maxBellyCeiling`, and the
          * belly fills to the new max. Returns the raise actually granted
          * (0 at the ceiling). Remembered in `maxBellyRaise` so the next
          * floor's `setMaxBelly` (through `floorMaxBelly`) keeps it.
@@ -1087,6 +1096,14 @@ export const DungeonTurnStore = signalStore(
         clearUnpaid() {
             patchState(store, { unpaidItems: [] });
         },
+        /** Ursaring sold this shelf row: it is gone for the rest of the floor. */
+        markBazaarWareSold(itemKey: string) {
+            patchState(store, s =>
+                s.bazaarWaresSold.includes(itemKey)
+                    ? {}
+                    : { bazaarWaresSold: [...s.bazaarWaresSold, itemKey] },
+            );
+        },
         /**
          * The theft is committed: the ledger empties, its value is remembered
          * for the run-end rank penalty, and the brothers turn hostile. Idempotent
@@ -1100,6 +1117,21 @@ export const DungeonTurnStore = signalStore(
                 shopTheftValue: s.shopTheftValue + value,
             }));
             return value;
+        },
+        /**
+         * A ware taken off the carpet of a shop already hostile (a struck or
+         * robbed Kecleon): nobody is left to charge for it, but it is still
+         * stolen, so its price joins the run's stolen total and the rank
+         * penalty at run end. Before, beating Kecleon first made every ware
+         * free (Discord 2026-12-09).
+         */
+        bookStolenWare(price: number) {
+            if (!Number.isFinite(price) || price <= 0) return;
+            patchState(store, s => ({ shopTheftValue: s.shopTheftValue + Math.floor(price) }));
+        },
+        /** This floor's arrival baseline (`floorArrivalItems`), counted by the scene. */
+        markFloorArrival(counts: CarriedItemCounts) {
+            patchState(store, { floorArrivalItems: { ...counts } });
         },
         /** Mark the shop hostile without a theft (a peer's theft, a struck shopkeeper). */
         setShopHostile(hostile: boolean) {
@@ -1244,8 +1276,13 @@ export const DungeonTurnStore = signalStore(
                 // A tile picked on the old floor's map means nothing here.
                 mapWalkRequest: null,
                 unpaidItems: [],
+                // A new floor is a new bazaar, or none: a fresh shelf.
+                bazaarWaresSold: [],
                 shopHostile: false,
                 onShopCarpet: false,
+                // The floor left by the stairs is kept whole: the next
+                // floor's arrival is the new baseline (`floor-gains.ts`)
+                floorArrivalItems: null,
                 // The new floor's clock starts at zero, so the old floor's
                 // last wind warning must not still be on screen
                 floorBanner: null,

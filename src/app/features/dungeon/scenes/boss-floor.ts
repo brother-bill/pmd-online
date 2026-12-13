@@ -31,7 +31,7 @@ import { BossArenaBackdrop } from '../lib/boss/boss-arena-backdrop';
 import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdrop';
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
-import { bossAlwaysShiny } from '../lib/boss/boss-variant';
+import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -68,8 +68,8 @@ import type { DungeonObjectManager } from '../lib/dungeon-object-manager/dungeon
 import type { DungeonLoaderService } from '../lib/dungeon-renderer/dungeon-loader.service';
 import { SimpleDungeonRenderer } from '../lib/dungeon-renderer/simple-dungeon-renderer';
 import type { DungeonStateManager } from '../lib/dungeon-state';
+import { runFloorLootKey } from '../lib/run-loot-key';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
-import { floorSeedFrom } from '../../../shared/lib/util/rng';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
 import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf } from './cutscene-assets';
@@ -746,11 +746,16 @@ export class BossFloor {
         if (this.host.bossBackdrop !== backdrop) return; // the floor ended during the art load
         // The arena is the floor after the last regular one (advanceFloor is
         // below), so a pile here is worth that depth; the Pit counts none.
+        // Its loot pool is keyed as that floor too.
+        const arenaFloor = this.host.dungeonTurnStore.floorNumber() + 1;
         this.host.dungeonState.setMoneyLevel(
             this.host.run.isActive() ? this.host.run.dl() : 1,
-            this.host.run.isPit() ? 1 : this.host.dungeonTurnStore.floorNumber() + 1,
+            this.host.run.isPit() ? 1 : arenaFloor,
         );
-        this.host.dungeonState.processGenerationResult(this.host.bossArena.tiles);
+        this.host.dungeonState.processGenerationResult(
+            this.host.bossArena.tiles,
+            runFloorLootKey(this.host.run, arenaFloor),
+        );
         this.host.itemManager?.clear();
         this.host.objectManager?.clear();
 
@@ -853,17 +858,25 @@ export class BossFloor {
             if (carry && !carried && !changing) continue;
 
             // Pit trials guard SHINY legendaries (guaranteed prize); story
-            // bosses roll BALANCE.shinyBossChance from the run seed — a pure
-            // hash, not the shared rng stream, so every party member sees
-            // the same coat no matter when their boss floor builds.
+            // bosses roll BALANCE.shinyBossChance from the run seed under
+            // this visit's contents salt — a pure hash, not the shared rng
+            // stream, so every party member (who all hold the starter's
+            // salt) sees the same coat no matter when their boss floor
+            // builds, while a shared expedition code cannot promise one
+            // (`floor-contents.ts`, owner 2026-12-10).
+            // A legendary story boss rolls the legendary odds instead
+            // (`storyBossShinyChance`, owner 2026-12-12).
             // `bossAlwaysShiny` is also what the Set Out gate states.
             const bossShiny =
                 // The weekly raid legendary IS the shiny — never a roll.
                 bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
                 (this.host.run.isActive() &&
-                    (floorSeedFrom(this.host.run.runSeed(), this.host.dungeonTurnStore.floorNumber() ^ ((i + 1) << 16)) >>> 8) /
-                        0x1000000 <
-                        BALANCE.shinyBossChance);
+                    storyBossShiny(
+                        this.host.run.contentsRunSeed(),
+                        this.host.dungeonTurnStore.floorNumber(),
+                        i,
+                        storyBossShinyChance(speciesAt(i)),
+                    ));
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;

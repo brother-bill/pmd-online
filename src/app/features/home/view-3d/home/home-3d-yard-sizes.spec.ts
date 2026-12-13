@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 
 import { HOME_3D_STAGE } from '../../config/home-3d-stage.config';
 import { HOME_3D } from '../../../../shared/config/home-3d.config';
@@ -14,8 +15,10 @@ import { home3dYardDistance } from './home-3d-view.component';
 
 /**
  * The room scene's 3D yard pane at every yard size (#4606, the 3D yard
- * ticket): the shell `home3dShell` lays for a bought 13×9 strip and the
- * 15×15 top size, and the stage camera framing it in walk mode on a desktop
+ * ticket): the shell `home3dShell` lays for a bought 13×9 strip, the
+ * 15×15 size every camp tops out at today, and the 17×17 and 19×19 rows no
+ * camp sells yet (#6142, `roomy-camps`), so the pane holds them before one
+ * does; and the stage camera framing it in walk mode on a desktop
  * and on a phone either way up, within `HOME_3D_STAGE`'s clamps, so the
  * fitted distance is the one the camera keeps.
  */
@@ -33,11 +36,22 @@ function houseOn(room: Pick<RoomLayout, 'w' | 'h'>) {
     return { w: 112, h: 112, door: { x: (door.x + 0.5) * CELL_PX, y: (door.y + 0.5) * CELL_PX } };
 }
 
-const SIZES = YARD_PLOTS.filter(plot => plot.id === 'farm-strip' || plot.id === 'full');
+const SIZE_IDS: readonly string[] = ['farm-strip', 'full', 'broad', 'grand'];
+const SIZES = YARD_PLOTS.filter(plot => SIZE_IDS.includes(plot.id));
 
-it('names the 13×9 strip and the 15×15 top size, both under the contract\'s 16 a side', () => {
-    expect(SIZES.map(plot => [plot.w, plot.h])).toEqual([[13, 9], [15, 15]]);
-    expect(YARD_PLOT_MAX_SIDE).toBeLessThan(16);
+it('names the 13×9 strip, the 15×15, 17×17 and 19×19 rows, all under the contract\'s room side', () => {
+    expect(SIZES.map(plot => [plot.w, plot.h])).toEqual([[13, 9], [15, 15], [17, 17], [19, 19]]);
+    expect(YARD_PLOT_MAX_SIDE).toBeLessThan(HOME_LIMITS.maxRoomSide);
+});
+
+it('fits the largest square the yard table allows under the clamp, so a camp raised to any row frames it whole (#6142)', () => {
+    const room: RoomLayout = { id: EXTERIOR_ID, w: YARD_PLOT_MAX_SIDE, h: YARD_PLOT_MAX_SIDE, placed: [] };
+    const shell = home3dShell(room);
+    const yard = home3dYardShell(room, null, houseOn(room));
+    for (const frame of FRAMES.filter(entry => entry.landscape)) {
+        // The fit searches under `maxDistance` and returns it when nothing nearer holds: strictly under it is a real fit.
+        expect(home3dYardDistance(shell, yard, frame.aspect), frame.name).toBeLessThan(HOME_3D_STAGE.maxDistance);
+    }
 });
 
 describe.each(SIZES.map(plot => [plot.id, plot] as const))('the %s yard in the room scene', (_id, plot) => {

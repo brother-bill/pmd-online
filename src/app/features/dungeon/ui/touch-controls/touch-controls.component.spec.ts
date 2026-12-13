@@ -270,6 +270,33 @@ describe('TouchControlsComponent floating stick', () => {
         expect(virtualGamepad()!.buttons[LibGamepadButton.START].pressed).toBe(false);
     });
 
+    it('on a floor, L is the move wheel and R the quick item wheel: each says so, and R presses RT (#6105)', () => {
+        const l = root.querySelector<HTMLButtonElement>('button.shoulder-l')!;
+        const r = root.querySelector<HTMLButtonElement>('button.shoulder-r')!;
+        // Off a floor the pills are bare letters
+        expect(r.querySelector('.pill-caption')).toBeNull();
+        onFloor.set(true);
+        fixture.detectChanges();
+        expect(l.querySelector('.pill-caption')?.textContent?.trim()).toBe('touch_controls.l_caption');
+        expect(r.querySelector('.pill-caption')?.textContent?.trim()).toBe('touch_controls.r_caption');
+        expect(l.getAttribute('aria-label')).toBe('touch_controls.l');
+        expect(r.getAttribute('aria-label')).toBe('touch_controls.r');
+        // One wheel each, in words, and the caption inside the name (WCAG 2.5.3)
+        expect(enInstant('touch_controls.l')).toBe('L button: Moves, opens the move wheel');
+        expect(enInstant('touch_controls.r')).toBe('R button: Items, opens the quick item wheel');
+        expect(enInstant('touch_controls.l')).toContain(enInstant('touch_controls.l_caption'));
+        expect(enInstant('touch_controls.r')).toContain(enInstant('touch_controls.r_caption'));
+        // R is the pad's RT, which holds the item wheel; L its LT, the move wheel
+        pointer('pointerdown', r, 360, 200, 5);
+        expect(virtualButtons.get(LibGamepadButton.RT)).toBe(true);
+        expect(virtualGamepad()!.buttons[LibGamepadButton.RT].pressed).toBe(true);
+        pointer('pointerup', r, 360, 200, 5);
+        expect(virtualButtons.get(LibGamepadButton.RT)).toBe(false);
+        pointer('pointerdown', l, 40, 200, 6);
+        expect(virtualButtons.get(LibGamepadButton.LT)).toBe(true);
+        pointer('pointerup', l, 40, 200, 6);
+    });
+
     it('draws a held button pressed, and lets go of the look on release', () => {
         const a = root.querySelector<HTMLButtonElement>('button.face-a')!;
         const l = root.querySelector<HTMLButtonElement>('button.shoulder-l')!;

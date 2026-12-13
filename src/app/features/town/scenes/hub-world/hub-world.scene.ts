@@ -204,6 +204,13 @@ import { playParticleEvent } from '../../../dungeon/lib/particle/play-particle-e
 import { SheetLoaderService } from '../../../../core/services/sheet-loader/sheet-loader.service';
 import { emitColumn, fadeSpriteForColumn } from '../../../dungeon/lib/sheets/column-vfx';
 import { thawedByAllClear } from '../../../dungeon/lib/run-resume/resumed-vitals';
+import {
+    parkedItemCount,
+    returnParkedGoods,
+    unfinishedRunBefore,
+    unresumableReason,
+    type UnresumableReason,
+} from '../../../dungeon/lib/run-resume/parked-run-guard';
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
@@ -323,7 +330,7 @@ import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
@@ -364,6 +371,14 @@ const MISSION_BOARD_KEY = 'Mission_Board.None';
 const MISSION_BOARD_FEET = 54 / 72;
 /** Frame size on screen — a visible board of ~36×28 world px. */
 const MISSION_BOARD_PX = 40;
+
+/** What `claimedRescueSeed` read before a run (see there). */
+interface ClaimedRescueSeed {
+    seed: number;
+    startJobId: number | null;
+    rewardGone: boolean;
+    job: RescueJob | null;
+}
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
@@ -2814,7 +2829,10 @@ export class HubWorldScene extends DistrictScene {
                 this.hubGhosts.has(peerId) ||
                 !this.scene.isActive()
             ) {
-                manager.destroy();
+                // Never `manager.destroy()`: the loader shares this manager
+                // with every caller of the same species and coat here (two
+                // players' Pikachus), and destroying it freed their sheets
+                // under them (Sentry PMD-ONLINE-BF). The cache frees it.
                 return;
             }
             const driver = new PMDAnimationDriver(this, manager);
@@ -4046,6 +4064,7 @@ export class HubWorldScene extends DistrictScene {
      */
     private async launchStoryRunFromGate(id: string): Promise<void> {
         if (this.session.isActive() && this.session.hasCompany()) return;
+        if (await this.offerUnfinishedRunFirst(id)) return;
         await this.launchStoryRun(id);
     }
 
@@ -4399,19 +4418,19 @@ export class HubWorldScene extends DistrictScene {
             const rows: ExpeditionRow[] = [];
             const mine = states.some(state => state.status === 'awaiting-rescue') ? await this.rescue.listMine() : [];
             if (!alive()) return;
+            const retired: string[] = [];
             for (const state of states) {
                 // A parked story run (R73) is kept while its scene is still
-                // to play; one whose beat is already recorded is spent.
-                const story = storyRun(state.dungeonId);
-                const spent = story ? await this.storyState.hasBeat(story.beat) : false;
+                // to play; one whose beat is already recorded is spent. A
+                // dungeon this build no longer has cannot be rebuilt either.
+                // Neither is cleared in silence any more: the row holds the
+                // whole bag the run carried in (Discord 2026-12-09 and
+                // 2026-12-10, `parked-run-guard.ts`).
+                const reason = await this.parkedRunUnresumable(state);
                 if (!alive()) return;
-                // The pit and the raid park under ids no registry dungeon
-                // has. The raid was missing here, so a Rest (or a reload) in
-                // it came home to a board that deleted the park, and with it
-                // the whole bag the run was carrying (dec7, 2026-12-06).
-                const special = state.dungeonId === PIT_ID || state.dungeonId === RAID_ID;
-                if (spent || (!story && !special && !getDungeonById(state.dungeonId))) {
-                    await this.db.clearRunState(state.dungeonId);
+                if (reason) {
+                    retired.push(...(await this.returnUnresumableRun(state, reason)));
+                    if (!alive()) return;
                     continue;
                 }
                 if (state.status === 'awaiting-rescue') {
@@ -4427,6 +4446,10 @@ export class HubWorldScene extends DistrictScene {
                 } else {
                     rows.push({ state });
                 }
+            }
+            if (retired.length > 0) {
+                await this.sayStory(retired);
+                if (!alive()) return;
             }
             if (rows.length === 0) return;
             // The story run the player was in is what they came back for:
@@ -4461,22 +4484,7 @@ export class HubWorldScene extends DistrictScene {
                     }
                     if (!alive()) return;
                 }
-                if (result.state.dungeonId === PIT_ID) {
-                    this.launchFrozenPit(result.state);
-                } else if (result.state.dungeonId === RAID_ID) {
-                    // The week gate decides, as from the gate: a park from
-                    // a past week is banked and retired, never resumed.
-                    void this.launchFrozenRaid(result.state);
-                } else if (storyRun(result.state.dungeonId)) {
-                    // The story run's own path, never the gate's: its def,
-                    // its pool and its boss scene come from its id.
-                    void this.launchStoryRun(result.state.dungeonId, result.state);
-                } else {
-                    const def = getDungeonById(result.state.dungeonId);
-                    // Rescued by another team: the team comes back rested
-                    // (`RunResume.rescued`). SOS runs are only ever these.
-                    if (def) void this.launchFrozenRun(def, result.state, answered?.rescueStatus === 'rescued');
-                }
+                this.resumeParkedRun(result.state, answered?.rescueStatus === 'rescued');
                 return;
             }
             if (result.state.status === 'awaiting-rescue') {
@@ -4490,6 +4498,105 @@ export class HubWorldScene extends DistrictScene {
             // its locked money is finally credited
             await this.retireParkedRun(result.state);
         }
+    }
+
+    /**
+     * Back into a parked run, by the path its kind takes: the Pit's copies,
+     * the raid's week gate (a park from a past week is banked and retired,
+     * never resumed), a story run's own def and boss scene, or an
+     * expedition's dungeon. `rescued`: another team answered its SOS, so the
+     * team comes back rested (`RunResume.rescued`).
+     */
+    private resumeParkedRun(state: PmdRunState, rescued = false): void {
+        if (state.dungeonId === PIT_ID) {
+            this.launchFrozenPit(state);
+        } else if (state.dungeonId === RAID_ID) {
+            void this.launchFrozenRaid(state);
+        } else if (storyRun(state.dungeonId)) {
+            void this.launchStoryRun(state.dungeonId, state);
+        } else {
+            const def = getDungeonById(state.dungeonId);
+            if (def) void this.launchFrozenRun(def, state, rescued);
+        }
+    }
+
+    /** Why a parked run cannot come back (`unresumableReason`), or null when it can. */
+    private async parkedRunUnresumable(state: PmdRunState): Promise<UnresumableReason | null> {
+        const story = storyRun(state.dungeonId);
+        return unresumableReason({
+            story: !!story,
+            storySpent: story ? await this.storyState.hasBeat(story.beat) : false,
+            // The pit and the raid park under ids no registry dungeon has.
+            // The raid was missing here once, so a Rest (or a reload) in it
+            // came home to a board that deleted the park, and with it the
+            // whole bag the run was carrying (dec7, 2026-12-06).
+            special: state.dungeonId === PIT_ID || state.dungeonId === RAID_ID,
+            knownDungeon: !!getDungeonById(state.dungeonId),
+        });
+    }
+
+    /**
+     * A parked run that cannot be resumed ends here, and what it carried
+     * comes home first (`returnParkedGoods`: the bag to the home bag with
+     * overspill to storage, the Poké to the wallet, then the row cleared).
+     * Until 2026-12-09 this cleared the row and said nothing. Returns what
+     * to tell the player (nothing when the run carried nothing).
+     */
+    private async returnUnresumableRun(state: PmdRunState, reason: UnresumableReason): Promise<string[]> {
+        const { items, money } = await returnParkedGoods(state, reason, {
+            returnLootToBag: (rows, runKey) => this.save.returnLootToBag(rows, runKey),
+            earnMoney: amount => this.save.earnMoney(amount),
+            clearRunState: id => this.db.clearRunState(id),
+        });
+        if (items === 0 && money === 0) return [];
+        const dungeon = this.runDisplayName(state.dungeonId);
+        return [
+            this.storyText(reason === 'story-spent' ? 'story.hub.parked.retired.spent' : 'story.hub.parked.retired.unknown', { dungeon }),
+            ...(items > 0 ? [this.storyText('story.hub.parked.retired.items', { count: String(items) })] : []),
+            ...(money > 0 ? [this.storyText('story.hub.parked.retired.money', { money: String(money) })] : []),
+        ];
+    }
+
+    /**
+     * Before a new entry into `targetId`: an unfinished run parked anywhere
+     * else is offered first (`unfinishedRunBefore`). Its bag is in that run,
+     * so setting out without a word sent the player down with whatever the
+     * home bag still held, which reads as a bag lost.
+     *
+     * Three answers: Resume (the parked run, by its own path), Set out (the
+     * new run; the parked one stays on the expedition board with its bag),
+     * or the frame's close and Escape (neither: back in the square). Focus
+     * opens on Resume, the answer that spends nothing. True when the entry
+     * should not go ahead.
+     */
+    private async offerUnfinishedRunFirst(targetId: string): Promise<boolean> {
+        const states = await this.db.listRunStates();
+        // A row that cannot come back is the board's to retire at the next
+        // square entry (`returnUnresumableRun`), not something to offer.
+        const parked = unfinishedRunBefore(states, targetId);
+        if (!parked || (await this.parkedRunUnresumable(parked))) return false;
+        const dungeon = this.runDisplayName(parked.dungeonId);
+        const target = this.runDisplayName(targetId);
+        const { ref } = this.dialogService.ask(
+            {
+                title: this.storyText('story.hub.parked.unfinished.title'),
+                body: this.storyText('story.hub.parked.unfinished.body', {
+                    dungeon,
+                    floor: String(parked.floorNumber),
+                    count: String(parkedItemCount(parked)),
+                }),
+                note: this.storyText('story.hub.parked.unfinished.note', { target }),
+                confirmLabel: this.storyText('story.hub.parked.unfinished.resume', { dungeon }),
+                cancelLabel: this.storyText('story.hub.parked.unfinished.proceed', { target }),
+            },
+            { disableClose: false },
+        );
+        const answer = await firstValueFrom(ref.closed);
+        if (answer === true) {
+            this.resumeParkedRun(parked);
+            return true;
+        }
+        return answer !== false;
     }
 
     /**
@@ -4660,8 +4767,9 @@ export class HubWorldScene extends DistrictScene {
 
     /**
      * The run start's word on this visit's contents salt (`floor-contents.ts`),
-     * for the starts that do not go through `startPartyRun`: nothing when
-     * the run replays its contents.
+     * for the starts that do not go through `startPartyRun`, so every member
+     * rolls the starter's items and shiny coats: nothing when the run
+     * replays its contents.
      */
     private contentsSaltExtra(): Pick<RunStartPayload, 'contentsSalt'> {
         const salt = this.run.contentsSalt();
@@ -4824,12 +4932,18 @@ export class HubWorldScene extends DistrictScene {
         // A parked run in the teammate's dungeon (pit included) would be
         // clobbered by the shared-seed run's first quicksave. Let the
         // player choose: send its loot home and follow, or stay behind.
-        // Unless it is THIS run and we are rejoining it (doc 52 §3.3): the
-        // quicksave is our own place in the party's expedition, so it is
-        // resumed below — bag, belly and team — with nothing asked or banked.
+        // Unless it is THIS run (doc 52 §3.3): the quicksave is our own
+        // place in the party's expedition, so it is resumed below — bag,
+        // belly, team and the Pit's copies — with nothing asked or banked.
+        // That holds whether the party is already down there (a rejoin) or
+        // a teammate is setting off now from the same parked run: when the
+        // whole party reloaded (an update's Reload now, Discord 2026-12-10)
+        // nobody is underground to rejoin, and the run comes back through
+        // one member's Resume. Asking there banked the other member's bag
+        // and sent them in as fresh level-5 Pit copies.
         const plan = classifyRejoinFollow(await this.db.listRunStates(), payload);
-        const ownRun = inProgress && plan.kind === 'own' ? plan : null;
-        const parked = plan.kind === 'none' || ownRun ? null : plan.parked;
+        const ownRun = plan.kind === 'own' ? plan : null;
+        const parked = plan.kind === 'other' ? plan.parked : null;
         if (parked) {
             this.closeGateUi();
             const follow = await this.dialogService.confirm({
@@ -4903,7 +5017,8 @@ export class HubWorldScene extends DistrictScene {
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
         });
         // The starter's contents salt: every member rolls the same items and
-        // shiny coats on the seed's floors. No field: the run replays them.
+        // shiny coats on the seed's floors. No field (a starter that predates
+        // per-run salts): the run replays them, as that starter does.
         this.run.setContentsSalt(payload.contentsSalt ?? null);
         // Legacy starters cannot open reusable votes; all modern peers use the starter identity.
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
@@ -4935,9 +5050,13 @@ export class HubWorldScene extends DistrictScene {
             this.launchFrozenPit(parked);
             return;
         }
+        if (await this.offerUnfinishedRunFirst(PIT_ID)) return;
         this.run.startPitRun();
         if (this.session.isActive()) {
-            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), { runId: this.run.runInstanceId() });
+            this.session.broadcastRunStart(PIT_ID, this.run.runSeed(), {
+                runId: this.run.runInstanceId(),
+                ...this.contentsSaltExtra(),
+            });
         }
         void this.changeScene();
     }
@@ -4964,6 +5083,7 @@ export class HubWorldScene extends DistrictScene {
             await this.launchFrozenRaid(parked);
             return;
         }
+        if (await this.offerUnfinishedRunFirst(RAID_ID)) return;
         // api-time decides which week is live; the local clock is only the
         // offline fallback (RaidScheduleService).
         const week = await this.raidSchedule.resolve();
@@ -4975,6 +5095,7 @@ export class HubWorldScene extends DistrictScene {
             this.session.broadcastRunStart(RAID_ID, this.run.runSeed(), {
                 runId: this.run.runInstanceId(),
                 raidWeekKey: week.weekKey,
+                ...this.contentsSaltExtra(),
             });
         }
         void this.changeScene();
@@ -5003,15 +5124,21 @@ export class HubWorldScene extends DistrictScene {
             void this.launchFrozenRun(def, parked);
             return;
         }
+        // An unfinished run anywhere else holds the bag: offered first.
+        if (await this.offerUnfinishedRunFirst(def.id)) return;
         // A claimed player-rescue replays the fallen team's exact seed
         // (doc 05 §4) so the rescuer walks the identical floors and meets the
         // same Pokémon, with fresh items and shiny coats every visit (owner
         // 2026-12-06): the same seed's items and shinies were farmed by
-        // fainting on purpose.
+        // fainting on purpose. Every run start rolls its own salt, the
+        // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
+        // A shared SOS whose reward item another rescuer took while this
+        // claim was carried: say so before the run, not at the turn-in. The
+        // job read above is the one answer used; nothing new is asked.
+        if (rescue?.rewardGone && rescue.job && !(await this.continueWithoutRescueReward(rescue.job))) return;
         const rescueSeed = rescue?.seed ?? null;
         this.run.startRun(def, rescueSeed ?? undefined);
-        if (rescueSeed !== null) this.run.rerollFloorContents();
         // Setting out on a board rescue we hold the live claim on: the server
         // moves its deadline from the start-by time to the claim's cap, and
         // the poster's board reads "on the way". Once per claim (a claim
@@ -5077,11 +5204,43 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * The reward item of a carried rescue is gone (another rescuer finished
+     * the shared SOS first): Continue or Leave, one line. Leave starts
+     * nothing and keeps the claim. Continue rewrites the accepted mission to
+     * the job as it stands now (rescue points only), so the Accepted tab
+     * drops the item and the next entry does not ask again. A box closed
+     * without an answer (a scene teardown) is Leave: no run nobody chose.
+     */
+    private async continueWithoutRescueReward(job: RescueJob): Promise<boolean> {
+        const result = await this.sayStory([
+            {
+                text: this.storyText('story.hub.rescue.reward-gone.line'),
+                choice: {
+                    id: 'rescue-reward-gone',
+                    options: [
+                        { key: 'continue', label: this.storyText('story.hub.rescue.reward-gone.continue') },
+                        { key: 'leave', label: this.storyText('story.hub.rescue.reward-gone.leave') },
+                    ],
+                },
+            },
+        ]);
+        if (result['rescue-reward-gone'] !== 'continue') return false;
+        await this.save.refreshAcceptedMission(rescueJobToMission(job));
+        return true;
+    }
+
+    /**
      * Seed of my claimed rescue job in this dungeon, if I carry its mission,
      * and the job to signal set-out for (`startJobId`): only a board job
      * whose live claim is mine and has not started yet.
+     *
+     * `rewardGone` says the carried mission still promises a reward item
+     * the job just read has already paid out (`rewardClaimed`, a shared SOS
+     * another rescuer finished), and `job` is that read, for the mission's
+     * rewrite. A code rescue has no server, so it never has a job and its
+     * reward is never gone.
      */
-    private async claimedRescueSeed(dungeonId: string): Promise<{ seed: number; startJobId: number | null } | null> {
+    private async claimedRescueSeed(dungeonId: string): Promise<ClaimedRescueSeed | null> {
         const missions = await this.save.getMissions();
         // A CODE rescue (doc 16 tier 3) carries its own seed in the mission
         // id, so this resolves with no network at all — which is the whole
@@ -5091,14 +5250,18 @@ export class HubWorldScene extends DistrictScene {
             const code = rescueCodeFrom(mission.id);
             if (!code) continue;
             const reading = this.rescueCodes.read(code);
-            if (reading.ok && reading.dungeon.id === dungeonId) return { seed: reading.seed, startJobId: null };
+            if (reading.ok && reading.dungeon.id === dungeonId) {
+                return { seed: reading.seed, startJobId: null, rewardGone: false, job: null };
+            }
         }
-        const carried = new Set(missions
-            .filter(m =>
-                m.status === 'accepted' &&
-                (m.missionJson as unknown as Mission).dungeonId === dungeonId)
-            .map(m => rescueJobIdFrom(m.id))
-            .filter((id): id is number => id !== null));
+        const carriedMissions = new Map<number, Mission>();
+        for (const m of missions) {
+            const mission = m.missionJson as unknown as Mission;
+            if (m.status !== 'accepted' || mission.dungeonId !== dungeonId) continue;
+            const id = rescueJobIdFrom(m.id);
+            if (id !== null) carriedMissions.set(id, mission);
+        }
+        const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
         const mine = await this.rescue.listMine();
         // A claim past its 6 hours drops out of `mine` (api-time clears the
@@ -5111,7 +5274,8 @@ export class HubWorldScene extends DistrictScene {
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        return { seed: seed | 0, startJobId };
+        const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
+        return { seed: seed | 0, startJobId, rewardGone, job };
     }
 
     /**

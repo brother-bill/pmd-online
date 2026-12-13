@@ -9,7 +9,7 @@ import type { MapPoint, MapRect } from '../../../core/scenes/district-kit/distri
 import { BALANCE } from '../../../shared/config/balance.config';
 import { campPickupsFor } from '../../../shared/config/camp/camp-pickups.config';
 import { CAMPS, terrainFor } from '../../../shared/config/terrain-registry';
-import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
+import { YARD_PLOT_LARGEST, yardPlotsUpTo } from '../../../shared/config/home/yard-plots.config';
 import type { CampId } from '../../../shared/config/terrain-registry';
 import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { exteriorSize } from '../../../shared/lib/home-layout/placement';
@@ -66,11 +66,12 @@ function yardRect(id: CampId, size: { readonly w: number; readonly h: number }):
 
 /**
  * Every yard a base can have (#4606): each tier's own and each bought yard
- * upgrade (`YARD_PLOTS`, up to 15×15), by name.
+ * upgrade any camp sells (`YARD_PLOTS` up to `YARD_PLOT_LARGEST`, 15×15 on
+ * every camp today, #6142), by name.
  */
 const YARDS: readonly { readonly name: string; readonly size: { readonly w: number; readonly h: number } }[] = [
     ...BALANCE.yardRadiusByTier.map((_, tier) => ({ name: `tier ${tier}`, size: exteriorSize(tier) })),
-    ...YARD_PLOTS.map(plot => ({ name: `${plot.id} (${plot.w}×${plot.h})`, size: plot })),
+    ...yardPlotsUpTo(YARD_PLOT_LARGEST).map(plot => ({ name: `${plot.id} (${plot.w}×${plot.h})`, size: plot })),
 ];
 const BODIES = [undefined, ...rosterBodies(FRAMES as SpriteFrameSizes).map(body => body.box)];
 

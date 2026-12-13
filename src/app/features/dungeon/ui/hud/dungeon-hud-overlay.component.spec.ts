@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CUSTOM_ELEMENTS_SCHEMA, ChangeDetectionStrategy, Component, ViewEncapsulation } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { FakeMediaMatcher } from '../../../../../testing/fake-media-matcher';
@@ -9,6 +9,11 @@ import { DungeonHudOverlayComponent, hudKeysLive } from './dungeon-hud-overlay.c
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonHudOverlayComponent as Overlay, HUD_FOCUS_PAD } from './dungeon-hud-overlay.component';
+import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
+import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
+import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import { INPUT_ACTIONS } from '../../../../shared/config/input-bindings.config';
 
 /** The overlay speaks through TranslationService (its announcer): keys stand in for words. */
 const TRANSLATE = { provide: TranslationService, useValue: { instant: (key: string) => key } };
@@ -257,6 +262,93 @@ describe('the HUD keys (doc 69 §6.2)', () => {
     });
 });
 
+describe('the HUD actions on a bound pad button (#6105)', () => {
+    afterEach(() => {
+        TestBed.resetTestingModule();
+        localStorage.removeItem('pmd:ui-settings');
+        localStorage.removeItem('pmd:input-bindings');
+    });
+
+    function setup() {
+        TestBed.overrideComponent(DungeonHudOverlayComponent, {
+            set: { imports: [], schemas: [CUSTOM_ELEMENTS_SCHEMA] },
+        });
+        TestBed.configureTestingModule({
+            providers: [new FakeMediaMatcher({ [UI_PHONE_LAYOUT_QUERY]: false }).provider(), TRANSLATE],
+        });
+        const store = TestBed.inject(DungeonTurnStore);
+        const ui = TestBed.inject(UiSettingsService);
+        const bindings = TestBed.inject(InputBindingsService);
+        const gamepad = TestBed.inject(LibGamepadService);
+        // Free L3 and R3 of their shipped owners, so each press below is one action.
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_MAP_WALK, { buttons: [] });
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_HUD_FOCUS, { buttons: [] });
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_MOVE_2, { buttons: [LibGamepadButton.B] });
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_ITEM_5, { buttons: [LibGamepadButton.L3] });
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_MINIMAP, { buttons: [LibGamepadButton.R3] });
+        const fixture = TestBed.createComponent(DungeonHudOverlayComponent);
+        store.startDungeon();
+        fixture.detectChanges();
+        TestBed.tick();
+        const overlay = fixture.componentInstance;
+        const ran = vi.spyOn(overlay, 'runAction');
+        const press = (button: number) => {
+            gamepad.setVirtualButton(button, true);
+            gamepad.setVirtualButton(button, false);
+        };
+        return { store, ui, bindings, overlay, ran, press, fixture };
+    }
+
+    it('casts move 2, uses quick item 5 and cycles the minimap', () => {
+        const { ui, ran, press } = setup();
+        const minimap = ui.dungeonHudPrefs(false).minimap;
+
+        press(LibGamepadButton.B);
+        expect(ran).toHaveBeenLastCalledWith(INPUT_ACTIONS.DUNGEON_MOVE_2);
+        press(LibGamepadButton.L3);
+        expect(ran).toHaveBeenLastCalledWith(INPUT_ACTIONS.DUNGEON_ITEM_5);
+        press(LibGamepadButton.R3);
+        expect(ran).toHaveBeenLastCalledWith(INPUT_ACTIONS.DUNGEON_MINIMAP);
+        expect(ui.dungeonHudPrefs(false).minimap).not.toBe(minimap);
+        expect(ran).toHaveBeenCalledTimes(3);
+    });
+
+    it('does nothing while the ground menu or a wheel is open', () => {
+        const { store, ran, press } = setup();
+
+        store.setGroundMenuOpen(true);
+        press(LibGamepadButton.B);
+        press(LibGamepadButton.L3);
+        store.setGroundMenuOpen(false);
+        // The move wheel and the quick-item wheel share the store's one flag.
+        store.setMoveWheelOpen(true);
+        press(LibGamepadButton.R3);
+        press(LibGamepadButton.B);
+        expect(ran).not.toHaveBeenCalled();
+
+        store.setMoveWheelOpen(false);
+        press(LibGamepadButton.B);
+        expect(ran).toHaveBeenCalledExactlyOnceWith(INPUT_ACTIONS.DUNGEON_MOVE_2);
+    });
+
+    it("follows a remap, and a saved binding on one of the floor's own buttons gives way to it", () => {
+        const { bindings, ran, press, fixture } = setup();
+
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_MOVE_2, { buttons: [LibGamepadButton.L3] });
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_ITEM_5, { buttons: [] });
+        // Saved before the Controls dialog refused it: RT is the item wheel's.
+        bindings.setBinding(INPUT_ACTIONS.DUNGEON_ITEM_1, { buttons: [LibGamepadButton.RT] });
+        fixture.detectChanges();
+        TestBed.tick();
+
+        press(LibGamepadButton.B);
+        press(LibGamepadButton.RT);
+        expect(ran).not.toHaveBeenCalled();
+        press(LibGamepadButton.L3);
+        expect(ran).toHaveBeenCalledExactlyOnceWith(INPUT_ACTIONS.DUNGEON_MOVE_2);
+    });
+});
+
 describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
     afterEach(() => {
         TestBed.resetTestingModule();
@@ -409,6 +501,73 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(document.activeElement).toBe(map);
     });
 
+    /**
+     * Tab into the HUD (owner 2026-12-09: "I can't tab through the HUD
+     * UI"). jsdom has no focus modality, so the overlay's seam stands in for
+     * the browser's `:focus-visible`.
+     */
+    function keyboardFocus(view: ReturnType<typeof setup>, keyboard = true) {
+        vi.spyOn(view.overlay as unknown as { focusIsKeyboard: (el: HTMLElement) => boolean }, 'focusIsKeyboard').mockReturnValue(keyboard);
+    }
+
+    it('keyboard focus arriving in a group enters the mode there, and Tab out of every group leaves it', () => {
+        const view = setup();
+        keyboardFocus(view);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'the walker lets go of the arrows').toBe(true);
+        expect(view.overlay.activeFocusGroup()).toBe('moves');
+        view.map.focus();
+        expect(view.overlay.activeFocusGroup()).toBe('toolbar');
+        view.game.focus();
+        expect(view.store.hudFocusActive()).toBe(false);
+    });
+
+    it('pointer focus, the log, an open menu or a dialog do not enter it', () => {
+        const view = setup();
+        keyboardFocus(view, false);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'a pointer press').toBe(false);
+        view.game.focus();
+
+        keyboardFocus(view);
+        const chat = document.createElement('section');
+        chat.dataset['hudGroup'] = 'log';
+        const fold = document.createElement('button');
+        chat.append(fold);
+        document.body.append(chat);
+        fold.focus();
+        expect(view.store.hudFocusActive(), 'the chat holds the keys itself').toBe(false);
+        view.game.focus();
+
+        view.store.setGroundMenuOpen(true);
+        view.card.focus();
+        expect(view.store.hudFocusActive(), 'the ground menu is up').toBe(false);
+    });
+
+    it('a press on the game ends a Tab-entered mode and lets go of the control', () => {
+        const view = setup();
+        keyboardFocus(view);
+        view.card.focus();
+        expect(view.store.hudFocusActive()).toBe(true);
+        // A press on the HUD itself is not on the game.
+        view.card.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        expect(view.store.hudFocusActive()).toBe(true);
+        view.game.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, composed: true }));
+        expect(view.store.hudFocusActive()).toBe(false);
+        expect(document.activeElement).not.toBe(view.card);
+    });
+
+    it('focus going nowhere in the mode hands the game back once the dispatch is over', async () => {
+        const view = setup();
+        keyboardFocus(view);
+        vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+        view.card.focus();
+        view.card.blur();
+        expect(view.store.hudFocusActive(), 'not inside the dispatch').toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        expect(view.store.hudFocusActive()).toBe(false);
+    });
+
     it('a toolbar press hands focus back first, so a skip warning closes onto the game, not Skip', () => {
         const { store, host, game, f6, fixture } = setup();
         f6();
@@ -556,6 +715,21 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         expect(calls).toEqual([{ bagIndex: 2, returnFocus: undefined }]);
     });
 
+    it('answers a quick slot pressed from the item wheel with the bar’s own press (#6105)', () => {
+        const view = setup();
+        const pressed: number[] = [];
+        // The bar is stubbed here; its own spec drives press() into the ground menu.
+        (view.overlay as unknown as { quickItems: () => unknown }).quickItems = () => ({
+            press: (slot: number) => pressed.push(slot),
+        });
+        TestBed.inject(QuickSlotsService).press(2);
+        TestBed.inject(QuickSlotsService).press(7);
+        expect(pressed).toEqual([2, 7]);
+        view.fixture.destroy();
+        TestBed.inject(QuickSlotsService).press(1);
+        expect(pressed, 'a destroyed overlay stops answering').toEqual([2, 7]);
+    });
+
     /**
      * A party-panel row (owner 2026-12-06): pressed in the mode, the ground
      * menu opens that member's page, and backing out puts the mode back on
@@ -604,6 +778,57 @@ describe('HUD focus mode and the announcer (doc 69 §6.1-6.2, H7)', () => {
         const { calls, press } = withMemberRows(view);
         press('ally-1');
         expect(calls).toEqual([{ memberId: 'ally-1', returnFocus: undefined }]);
+    });
+
+    /**
+     * A move out of PP picked on the move wheel (#6373 part 2): the wheel, a
+     * canvas sibling, leaves the move in `MoveRestoreRequestService` and
+     * holds input until its trigger is released; the overlay opens the
+     * restore page only then. The ground menu is stubbed, so its call is
+     * caught here.
+     */
+    function withRestoreMenu(view: ReturnType<typeof setup>) {
+        const calls: { moveName: string; returnFocus?: () => void }[] = [];
+        const menu = {
+            offerMoveRestore: (moveName: string, opts: { returnFocus?: () => void } = {}) => {
+                calls.push({ moveName, returnFocus: opts.returnFocus });
+                return true;
+            },
+        };
+        (view.overlay as unknown as { groundMenu: () => unknown }).groundMenu = () => menu;
+        return { calls, requests: TestBed.inject(MoveRestoreRequestService) };
+    }
+
+    it('a wheel spoke on a dry move opens the restore page only once the trigger is released', () => {
+        const view = setup();
+        const { calls, requests } = withRestoreMenu(view);
+        // The trigger is down: the wheel holds the flag and has hidden itself.
+        view.store.setMoveWheelOpen(true);
+        requests.request('Ember');
+        TestBed.tick();
+        expect(calls).toEqual([]);
+        expect(requests.requested()).toBe('Ember');
+        // Released: the page opens, once, with nothing to hand focus back to.
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls).toEqual([{ moveName: 'Ember', returnFocus: undefined }]);
+        expect(requests.requested()).toBeNull();
+        view.store.setMoveWheelOpen(true);
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls, 'a wheel closed with no request opens nothing').toHaveLength(1);
+    });
+
+    it('drops a wheel request its floor did not outlive', () => {
+        const view = setup();
+        const { calls, requests } = withRestoreMenu(view);
+        view.store.setMoveWheelOpen(true);
+        requests.request('Ember');
+        view.store.endDungeon();
+        view.store.setMoveWheelOpen(false);
+        TestBed.tick();
+        expect(calls).toEqual([]);
+        expect(requests.requested()).toBeNull();
     });
 
     it('focus leaving every group ends the mode; a floor going down ends it too', () => {

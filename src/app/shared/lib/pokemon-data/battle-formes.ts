@@ -112,6 +112,20 @@ export function battleFormeSpecies(name: unknown): string | undefined {
 }
 
 /**
+ * The forme species a BODY is in now, for whatever draws it: the dungeon
+ * HUD's faces, a team card, a teammate's ghost. `formeSpecies` is the body's
+ * battle state (`DungeonEntity.formeSpecies`, a peer's presence `fm`); it
+ * counts while it is one of `species`' own formes, in the table's spelling
+ * ('meloetta-pirouette' → 'Meloetta-Pirouette'), and anything else, absent
+ * included, is `species` itself. A Pokémon in town has no battle state: the
+ * forme it is drawn in there is the one it is kept in, `entryFormeSpecies`.
+ */
+export function currentFormeSpecies(species: string, formeSpecies?: string | null): string {
+    const forme = battleFormeSpecies(formeSpecies);
+    return forme && isBattleFormeOf(species, forme) ? forme : species;
+}
+
+/**
  * True when `formeSpecies` is one of `species`' toggled formes, the base
  * included. Meloetta: 'Meloetta' and 'Meloetta-Pirouette'. Every other
  * species: false.

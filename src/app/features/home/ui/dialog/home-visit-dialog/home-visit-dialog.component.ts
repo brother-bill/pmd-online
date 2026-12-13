@@ -52,6 +52,7 @@ import { FriendPlotsService } from '../../../services/friend-plots.service';
 import type { MyDeed } from '../../../services/friend-plots.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { SpeciesArtCache } from '../../../../../shared/components/species-art-note/species-art-cache';
+import { speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
@@ -1028,16 +1029,18 @@ export class HomeVisitDialogComponent {
         });
         // The Friends rows' leader portraits. The effect dies with the
         // dialog, so nothing asks after it is closed; `load` never throws (a
-        // failed lookup is no portrait) and asks each species once.
+        // failed lookup is no portrait) and asks each species once. A friend
+        // card names its leader's species and nothing else (no coat travels
+        // with it from api-time), so this is the species' own face.
         effect(() => {
             const species = [...new Set(this.friendRows().flatMap(row => (row.portraitSpecies ? [row.portraitSpecies] : [])))];
-            if (species.length > 0) untracked(() => void this.art.load(species.map(name => ({ species: name }))));
+            if (species.length > 0) untracked(() => void this.art.load(species.map(speciesPortrait)));
         });
     }
 
     /** A Friends row's portrait, or null for no leader and while (or when) there is no art. */
     protected portraitUrl(species: string | null | undefined): string | null {
-        return species ? this.art.url(species) : null;
+        return species ? this.art.url(speciesPortrait(species)) : null;
     }
 
     private async refresh(): Promise<void> {

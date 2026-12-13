@@ -43,12 +43,24 @@ export class MissionPayoutService {
      * turned in from another board, or never completed): then nothing past
      * the reward items is paid, and those are keyed by their grant ids, so
      * a genuine turn-in later cannot double them.
+     *
+     * `pointsOnly` is a shared SOS another rescuer reached first (the
+     * completion's `rewardWon: false`): the reward went to them, so this
+     * pays the rank points alone, with no reward item, offer, treasure or
+     * money. The grant ids stay keyed by the mission id, which carries the
+     * SOS id, so a retry, a second tab or a refresh adds no grant either way.
      */
     async pay(
         doc: Pick<PmdMissionDoc, 'id'>,
         mission: Mission,
-        extras: { bonusItem: string | null; treasure: string | null },
+        extras: { bonusItem: string | null; treasure: string | null; pointsOnly?: boolean },
     ): Promise<MissionPayment | null> {
+        if (extras.pointsOnly) {
+            if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) return null;
+            const { crossed } = await this.save.awardRp(mission.reward.rp);
+            this.sync.markDirty();
+            return { itemNames: [], crossed };
+        }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
         // between it and the credit used to lose the reward outright with

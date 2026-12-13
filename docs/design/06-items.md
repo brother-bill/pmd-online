@@ -342,6 +342,512 @@ moment that file is regenerated, which shifts `daily-board.golden.json`.
 be re-recorded (`pnpm run test:goldens:update`) in the same change that
 regenerates the mirror — not before, or the two disagree.
 
+## §3.10 The Explorers of Sky TMs, and where a TM comes from (2026-12-10)
+
+Discord (jabece5578's thread: Heat Wave, Return, Work Up and Rest asked for;
+"no Rain Dance TM"), owner-approved 2026-12-10, epic #84. Three parts.
+
+**The list.** `TM_LIST` went from 38 rows to 100: every Explorers of Sky TM
+and HM the catalog pass (§3.9) lacked, on the same price ladder (1,200 a
+status disc, 1,500 an attack, 2,500 a 100+ power finisher; replaced by Sky's
+own prices on 2026-12-12, "Sky's prices" below), plus Heat Wave
+and Work Up, which were asked for by name though Sky never sold them (Heat
+Wave's TM was retired on 2026-12-12: "Heat Wave is retired", below). Left
+out, each for the engine's own reason (`WITHHELD_MOVE_REASONS`): Skill Swap,
+Snatch, Recycle, Stealth Rock and Sleep Talk. Cut and Vacuum-Cut are out
+because the dex carries neither (re-checked 2026-12-12, in the next
+subsection). Every row still passes
+`item-registry-effects.spec.ts` (the engine performs it, the id is the slug,
+the disc is the type's). "Ogerpon can't learn Agility" in the same thread is
+the mainline learnset, not a missing TM: the TM exists, and Ogerpon's
+learnset does not list the move.
+
+**Where a disc comes from.** A TM's TIER is 1 for the status discs, 2 for
+the attacks, 3 for the finishers. It was read off the counter price
+(`BALANCE.tmSupply.tierPrice`) until 2026-12-12, and is stated per disc in
+`TM_LIST` since (`tmTier`, "Sky's prices" below).
+
+- *The purple Kecleon's counter*, as before: every TM is in its daily roll.
+  With 129 discs on sale (Heat Wave's is retired) on a 4–6 row shelf, any one
+  disc is there about one day in twenty-six.
+- *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
+  expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
+  TM stalls (`stallShare`, after the evolution stall's own roll): the purple
+  brother, 2–4 discs, priced from the tier's `stallBasePrice` with the depth
+  markup. Tier 1 opens at DL 10, tier 2 at 20, tier 3 at 40
+  (`minDungeonLevel`). Discs are still never floor loot: one lying on a
+  starter floor is a move thirty levels early.
+- *Board rewards.* A TM is vault-eligible, so every new row joins a reward
+  pool the moment `market-items.generated.ts` is regenerated (§3.9, "The one
+  fixture that moves"). That file is in the pinned `pmd-shared` repository,
+  so it moves with the pointer bump, and `daily-board.golden.json` is
+  re-recorded after it.
+- *Electivire's counter* (doc 30 §1.5): any TM's move, without the disc,
+  for crafted materials.
+
+### The later games' tables (2026-12-12)
+
+The owner pasted the Explorers of Sky wiki's TM/HM table and the Super
+Mystery Dungeon and Rescue Team DX TM tables after the 100-row list shipped
+(#6397), and asked for the shop to match them: faithfulness is the bar, and
+newer-game TMs are wanted too. `TM_LIST` was compared with all three and went
+from 100 rows to 130. Prices stayed on the ladder above in that pass; the
+prices were a separate owner decision, settled the same day ("Sky's prices"
+below). Every new row is under 100 base power, so each is tier 1
+(the four status discs: Aurora Veil, Confide, Hone Claws, Quash) or tier 2
+(the rest).
+
+**1. Explorers of Sky TMs and HMs the shop lacked.**
+
+| Move | In the shop? | Why |
+|---|---|---|
+| Dive | Added | The engine performs it; the 2026-12-10 pass missed it. |
+| Recycle | No | Still withheld: EoS repairs Used TMs, an item this game does not have. |
+| Skill Swap | No | Still withheld: a body's ability is not on the co-op wire. |
+| Sleep Talk | No | Still withheld: a sleeping Pokémon gets no turn here. |
+| Stealth Rock | No | Still withheld: a floor's traps come from its seed, and a laid one has no co-op wire field. |
+| Snatch | No | A Wonder Orb in Sky, not a TM; withheld anyway (move stealing is not built). |
+| Cut | No | `@pkmn/dex` carries it, but flagged `Unobtainable` for generation 9, and `pmdExists` (`pmd-generations.ts`) keeps only `Past` among the nonstandard flags, so the game's dex does not have it. |
+| Vacuum-Cut | No | A Mystery Dungeon move: `@pkmn/dex` has no row for it at all. |
+| Wide Slash | No | A Mystery Dungeon move, likewise absent from `@pkmn/dex`. |
+
+Each withheld move was re-checked against `WITHHELD_MOVE_REASONS` and
+`isMoveImplemented` on 2026-12-12: none has gained support since 2026-12-10.
+Cut, Vacuum-Cut and Wide Slash would each need move data of their own (a dex
+row and an engine rule) before a disc could teach them.
+
+**2. Sky's Wonder Orbs that the later games sell as TMs.** Sky replaced the
+Hail, Sunny Day, Rain Dance, Sandstorm, Double Team and Rock Tomb TMs with
+Wonder Orbs. Super Mystery Dungeon and Rescue Team DX sell all six as TMs
+again, so the shop keeps them as TMs: that is faithful to the later games.
+
+**3. Rows that appear in no Mystery Dungeon table:** Agility, Air Slash, Bug
+Buzz and Heat Wave. Heat Wave was asked for by name in the Discord thread and
+owner-approved on 2026-12-10; the other three predate it (the catalog pass,
+§3.9). Heat Wave is retired (below). Agility, Air Slash and Bug Buzz stay on
+sale for now, and are an open item. Work Up and Dazzling Gleam are in the
+Rescue Team DX and Super Mystery Dungeon tables, so they are faithful.
+
+**4. Super Mystery Dungeon and Rescue Team DX TMs the shop lacked (30).**
+Twenty-nine are added. Nature Power is the one left out: it stays withheld,
+because EoS picks the called move from each dungeon's own table, which this
+game does not carry.
+
+- *In both games* (20): Acrobatics, Bulldoze, Confide, Dragon Tail, Echoed
+  Voice, Flame Charge, Frost Breath, Infestation, Low Sweep, Psyshock, Quash,
+  Round, Scald, Sky Drop, Sludge Wave, Smack Down, Snarl, Venoshock, Volt
+  Switch, Wild Charge.
+- *Super Mystery Dungeon only* (5): Hone Claws, Incinerate, Power-Up Punch,
+  Retaliate, Struggle Bug.
+- *Rescue Team DX only* (4): Aurora Veil, Brutal Swing, Leech Life, Smart
+  Strike. (Work Up, the fifth DX-only TM, was already in the shop.)
+
+Power-Up Punch and Sky Drop are `Past` moves in the generation-9 dex, which
+the game keeps. Dragon Tail and Smart Strike wear the damage-class disc until
+the Dragon and Steel type discs land, like the Dragon and Steel rows before
+them. Every row passes `item-registry-effects.spec.ts`.
+
+**What follows from a new row**, with no further work: the purple Kecleon's
+daily roll, the dungeon TM stalls (by tier), Electivire's counter, the wiki's
+"Throwing items and TMs" table, and the board reward pools once
+`market-items.generated.ts` is regenerated in `pmd-shared` (done in the same
+change, with `daily-board.golden.json` re-recorded). A TM's name is the
+English move name (move names stay English, owner), so a row adds no i18n key.
+
+**Where the originals put a TM, for reference.** Sky sells them at the
+Treasure Town Kecleon Wares (some only after Chapter 13 or after graduating),
+in dungeon Kecleon shops, and has them in Monster Houses, as job rewards, at
+hidden stairs and at Spinda's Café. Super Mystery Dungeon sells them at Kecleon
+shops (a few for Gold Bars). Rescue Team DX has them in dungeons, Monster
+Houses, Kecleon shops, the Pokémon Square wares and treasure boxes.
+
+### Heat Wave is retired (owner, 2026-12-12)
+
+Heat Wave is not a real Mystery Dungeon TM, so its disc is sold and found
+nowhere now. Its definition is not deleted, because saved bags may hold the
+disc: it is RETIRED. A retired item (`ItemDef.retired`, the first one; no
+retirement existed before) keeps its row in `ITEM_REGISTRY`
+(`RETIRED_TM_LIST` for a TM), so a saved bag that holds it still loads, the
+player can still teach the move with it, and the purple Kecleon still buys
+it back at its sell price (650 Poké since "Sky's prices" below; 450 before).
+It is out of:
+
+- *the purple Kecleon's daily roll* (`shopWeight: 0`);
+- *the dungeon TM stalls and Electivire's counter* (`allTms` skips a
+  retired row, and `tmTutorCost` prices nothing for one);
+- *every other dungeon stall and floor loot* (`stallWeight: 0`, never
+  `floorLoot`; TMs were never either);
+- *the Vault and board reward pools*: `generate-market-items.ts` derives
+  `vaultEligible: false` for a retired row (doc 24 §4.1's table), so the
+  server never mints one, and `BOARD_REWARD_POOLS` leaves it out. The row
+  stays in the table, so a copy a player holds keeps its reference prices;
+- *the wiki's item tables* (`itemTable` skips a retired row).
+
+`src/app/shared/config/retired-items.spec.ts` holds the registry, shop,
+stall, loot and market parts; `tm-tutor.spec.ts` and `wiki.content.spec.ts`
+hold Electivire's list and the wiki. The admin gift catalog and the rescue
+gift list in `pmd-shared` list every registry id, so an admin can still
+gift the disc and a player can still pass one on as a rescue thank-you;
+neither hands out a new one by itself.
+
+### Sky's prices (owner, 2026-12-12)
+
+The shop's TM prices were the ladder of our own the catalog pass invented
+(1,200 / 1,500 / 2,500, selling for 350 to 750), while every other counter
+item already followed Explorers of Sky (a Reviver Seed is 500). The owner
+chose Sky's own Kecleon prices, per move, over keeping the ladder or scaling
+Sky's order down to our income:
+
+- **Buy.** TM01 to TM50 at Sky's table: 6,000 (Focus Punch, Roar, Toxic,
+  Bullet Seed, Taunt, Protect, Frustration, Psychic, Torment, Facade), 6,500,
+  7,000 (Giga Drain, Solar Beam, Steel Wing), 7,500 (Water Pulse, Shock
+  Wave, Sludge Bomb, Aerial Ace), 8,000 (Dragon Claw, Calm Mind, Bulk Up,
+  Ice Beam, Iron Tail, Thunderbolt, Flamethrower) and 9,000 (Blizzard,
+  Hyper Beam, Thunder, Fire Blast). Every TM from TM51 up is 6,500, and the
+  HMs are 7,500. Sky's shop table prices no disc for its weather TMs (Hail,
+  Sunny Day, Rain Dance, Sandstorm), Double Team or Rock Tomb, and the later
+  games' discs and Agility, Air Slash and Bug Buzz are not in it at all;
+  each of those 41 rows (Heat Wave's retired one included) takes the 6,500
+  Sky gives every TM past TM50.
+- **Sell.** A tenth of buy (`BALANCE.tmSupply.sellShare`, owner): 600 to
+  900. Other items sell back at about 30%.
+- **Tier.** Stated per disc, never read off the price (owner): Sky's prices
+  do not follow power (Earthquake 6,500 against Dragon Claw 8,000). Every
+  disc kept the tier the ladder gave it, so the TM stalls' pools and
+  Electivire's prices did not move: 39 status discs at tier 1 (with Dig and
+  Rock Slide, two launch attacks priced under the ladder), 76 attacks at
+  tier 2 and 14 finishers at tier 3.
+- **Stalls.** Still priced by tier from `stallBasePrice` with the depth
+  markup, far below the counter: run money is only what the run found. Tier
+  1's base went from 600 to 650. At 600 it cost 780 at DL 10, under the
+  800 a Calm Mind or Bulk Up now sells for in town, so a stall's disc
+  would have been a profit there. `tm-stall.config.spec.ts` holds every
+  tier's stall price above its discs' sell price at the tier's first dungeon
+  level.
+
+What a disc costs in play, from the money curve (Poké piles at
+`moneyPileChance` over the floor's item density, plus `clearMoneyPerDL` per
+clear) at the ~2.5 minutes a floor the `dungeonMoneyWarnThreshold` comment
+assumes. Mission pay and sales are left out:
+
+| Where | DL | Poké an hour | A disc, Sky (6,000 to 9,000) | A disc, old ladder |
+|---|---|---|---|---|
+| Dungeons 8 to 10 (tier 1 stalls open) | 10 to 12 | ~1,500 to 1,700 | 3.5 to 6 hours | 45 min to 1.5 h |
+| Magma Cavern (tier 2) | 20 | ~3,000 | 2 to 3 h | ~30 min |
+| Dungeon 40 (tier 3) | 40 | ~7,300 | 50 to 75 min | 10 to 20 min |
+| Dungeon 61 | 60 | ~10,700 | 35 to 50 min | |
+| The last dungeons | 100 | ~18,500 | 20 to 30 min | |
+
+First clears alone pay about 10,000 by dungeon 10, 40,000 by dungeon 20 and
+174,000 by dungeon 40, so the counter is something an early player saves
+for, as Sky's was; the stalls and Electivire stay the early routes. The Post
+Vault's bounds follow the reference price (doc 24 §5): Kecleon Imports asks
+1.5 times buy (9,000 to 13,500) and pays half the sell price.
+
+**Board rewards.** A notice's item band comes from its reference price
+(`market-items.generated.ts`: rare under 2,000, unique from 2,000), and the
+generator's rule was left as it is (owner). Every TM is now unique, so only
+a 5★ notice, which takes a unique item on a quarter of its draws, can pay
+one; before, 115 of the 129 discs were rare and turned up from 3★. Both
+daily-board goldens were re-recorded. The Open item below follows it.
+
+### Open items
+
+- #6499 **Agility, Air Slash and Bug Buzz are in no Mystery Dungeon TM
+  table.** They predate the faithfulness pass (the catalog pass, §3.9) and
+  stay on sale until the owner rules on them. Retiring one is
+  `RETIRED_TM_LIST` plus a regenerated market table and daily-board golden,
+  as Heat Wave's was.
+- #6508 **TMs left the board's rare band** (filed 2026-12-12 with the Sky prices
+  change; the ticket's number goes here once the board has it). At 6,000 to
+  9,000 every disc is unique, so a TM is a 5★ notice's reward only (doc 05
+  §2, `BOARD_REWARD_TUNING.itemBands`), where 3★ and 4★ notices used to pay
+  one too. The owner kept the band rule; whether TMs should keep a place on
+  the 3★ and 4★ rows (a category rule in `board-rewards.ts`, or a band
+  override in `generate-market-items.ts`) is the ticket's question. Either
+  fix remaps the board, so it moves both daily-board goldens.
+
+## §3.11 TMs for later-generation moves (proposal, 2026-12-12)
+
+Owner, 2026-12-12: "we might need newer TMs too since we support newer gen
+pokemon too". The three Mystery Dungeon tables §3.10 matched stop at their
+own era's moves: Explorers of Sky's are Generation 4's, and Super Mystery
+Dungeon and Rescue Team DX add about thirty from Generations 5 to 7. The game
+has every species through Generation 9. **This section is a proposal.
+Nothing in it is built until the owner approves the rule and the list size
+(Open items).** It was written after §3.10's list parity and Sky's prices had
+both landed, so the prices and tiers below are the ones those settled.
+
+### What is missing
+
+**Method.** The scan read every species in the game's dex
+(`pmdGenerations.get(9)`, national dex 1 to 1,025 with their formes) and its
+learnset. A move counted when some species learns it from a machine (`M`) or
+a tutor (`T`) in any generation the data carries, and it is neither in
+`TM_LIST` or `RETIRED_TM_LIST` nor one of the Mystery Dungeon TMs §3.10 left
+out (Cut, Nature Power, Recycle, Skill Swap, Sleep Talk, Snatch, Stealth
+Rock). "Species" below counts national dex numbers that learn the move that
+way (900 of the 1,025 are in a dungeon's spawn table). The engine check is `isMoveImplemented` and
+`WITHHELD_MOVE_REASONS`, and each move that passed was also run through doc
+83's classifier (`classify` in `scripts/audit-move-mechanics.ts`) as if a
+disc reached it. The scan was a one-off script; the build's spec derives the
+same list from the rule (Build, below), so this doc and `TM_LIST` cannot
+drift apart.
+
+**217 moves**, by the generation that introduced them:
+
+| Move from | Missing | Engine cannot perform | Not a Scarlet/Violet TM | SV TM, held for a mechanics check | Proposed | Proposed, by species that learn it: 200+ / 100–199 / 40–99 / under 40 |
+|---|---|---|---|---|---|---|
+| Generation 1 | 35 | 0 | 17 | 0 | 18 | 7 / 6 / 5 / 0 |
+| Generation 2 | 28 | 2 | 12 | 0 | 14 | 6 / 7 / 1 / 0 |
+| Generation 3 | 37 | 3 | 10 | 0 | 24 | 6 / 7 / 7 / 4 |
+| Generation 4 | 34 | 1 | 13 | 0 | 20 | 2 / 10 / 8 / 0 |
+| Generation 5 | 23 | 3 | 7 | 4 | 9 | 0 / 3 / 6 / 0 |
+| Generation 6 | 14 | 0 | 5 | 0 | 9 | 0 / 2 / 6 / 1 |
+| Generation 7 | 13 | 1 | 3 | 2 | 7 | 1 / 2 / 3 / 1 |
+| Generation 8 | 20 | 0 | 3 | 5 | 12 | 0 / 4 / 7 / 1 |
+| Generation 9 | 13 | 1 | 0 | 5 | 7 | 1 / 1 / 5 / 0 |
+| **Total** | **217** | **11** | **70** | **16** | **120** | **23 / 42 / 48 / 7** |
+
+**The engine cannot perform 11**, each for the reason
+`WITHHELD_MOVE_REASONS` gives, and `isMoveImplemented` refuses no other
+candidate:
+
+- Spikes and Toxic Spikes (a floor's traps come from its seed, and a laid one
+  has no co-op wire field);
+- Baton Pass, Ally Switch and After You (no chained swap, swap-places action
+  or battle turn order);
+- Trick and Role Play (held items and abilities are not on the co-op wire);
+- Magic Coat (move reflection is not built);
+- Telekinesis (no state carries its lift, evasion drop and Ground immunity);
+- Speed Swap (speed is a timed travel level per body);
+- Dragon Cheer (the engine has no critical stages).
+
+Baton Pass, Trick, Spikes, Toxic Spikes and Dragon Cheer are Scarlet and
+Violet TMs, so each would join the list by the rule below on the day the
+engine can perform it.
+
+**70 are not Scarlet and Violet TMs.** 40 have no machine source in the data
+(tutor moves: Mimic, Counter, Seismic Toss, Signal Beam, Covet, Laser Focus,
+Aqua Tail, Last Resort and others), and 30 were TMs in an older generation
+that Scarlet and Violet dropped (Headbutt, Mega Kick, Superpower, Assurance,
+Wonder Room and others). Nine are one or two species' own moves (Volt
+Tackle, Extreme Speed, Thunder Shock, Secret Sword, Relic Song, Dragon
+Ascent, Thousand Arrows, Thousand Waves, Core Enforcer). Snore, the most
+widely learned of them (878 species), would be a dud here even though
+`isMoveImplemented` passes it: it works only while its user sleeps, and a
+sleeping Pokémon gets no turn here (Sleep Talk's reason).
+
+**16 Scarlet and Violet TMs are held for a mechanics check.** Doc 83's
+classifier finds a gap or an unchecked effect in each, so each would play as
+plain damage today:
+
+- Throat Chop: doc 83 lists the difference (no Throat Chop status), owned by
+  the status category ticket.
+- Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
+  list of 31 moves to check against Bulbapedia.
+- Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
+  Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
+  Blast: unchecked when this section was written, and in no doc-83 row,
+  because no kit or disc reached them. **Checked 2026-12-13** (build item 2
+  below), each in `MD_REFERENCE` with the page it read:
+  - **Six read `same`.** Fire, Grass and Water Pledge (Super Mystery
+    Dungeon combines two Pledges only in an Alliance, and Rescue Team DX
+    only with an adjacent teammate who knows the partner Pledge; this game
+    has neither, so a lone Pledge is damage, as in the mainline). Tera Blast
+    (no Terastal). Flip Turn, which took Volt Switch's dungeon shape and
+    joined `TEAMMATE_SWAP_MOVE_IDS` (`move-rules/teammate-swap.ts`). Temper
+    Flare, which took Stomping Tantrum's `last-move-failed` rule (×2 after
+    the user's last move failed, the mainline's rule for both).
+  - **Five differ, and stay held until their owner's fix lands.** Alluring
+    Voice and Burning Jealousy (no confusion or burn on a target whose
+    stats rose that turn; status category, #5461). Grassy Glide (no dash on
+    Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
+    category, #5461). Supercell Slam (no crash damage on a miss, #6485).
+    Poltergeist (it hits a target that holds no item, where the mainline
+    fails; no category owns it).
+
+The rule needs no second owner decision for these: a held move joins the
+list once its doc-83 row reads `same`.
+
+### The rule (proposed)
+
+A move gets a disc when all three hold:
+
+1. **Scarlet and Violet teach it by TM**: some species has a `9M` source in
+   the dex, which covers the base game's TMs and both DLCs'. Each Mystery
+   Dungeon game drew its TMs from the mainline list of its own era
+   (Explorers of Sky's are Diamond and Pearl's, less the six it made Wonder
+   Orbs and plus a few moves of its own such as Vacuum-Cut), so the newest
+   mainline list is the faithful source for the moves no Mystery Dungeon
+   game reached.
+2. **No Mystery Dungeon table already decides it** (§3.10): a move the three
+   tables have is sold as their TM, and a move one of them has but this game
+   left out stays out for §3.10's reason.
+3. **The engine performs it as its rule says**: `isMoveImplemented`, nothing
+   in `WITHHELD_MOVE_REASONS`, and its doc-83 row reads `same`.
+
+There is no floor on how many species can learn a move. Scarlet and Violet's
+list has no one-species moves, and its narrowest rows are the three starter
+finishers (Frenzy Plant, Blast Burn, Hydro Cannon), 10 species each.
+
+**What the rule says about rows already on sale.** Agility (238 species),
+Air Slash (110) and Bug Buzz (49), the three rows #6499 asks about, are all
+Scarlet and Violet TMs, so the rule keeps them on sale. Heat Wave (112) is
+one as well, so the rule would bring back the disc retired earlier today
+(§3.10, "Heat Wave is retired"): the row moves from `RETIRED_TM_LIST` back to
+`TM_LIST`, and saved bags are unaffected either way. The alternative is to
+keep Heat Wave as the rule's one stated exception.
+
+### The 120, by generation, tier and species count
+
+Tier follows §3.10's rule, stated per row: 1 for a status move, 2 for an
+attack under 100 base power (variable and fixed-damage moves included, as
+Gyro Ball and Grass Knot are today), 3 for 100 or more. That gives 28 at
+tier 1, 74 at tier 2 and 18 at tier 3. Each name is followed by the number of
+species that can learn it.
+
+- *Generation 1* (18). Tier 1: Confuse Ray (139), Amnesia (137), Metronome
+  (136), Haze (93). Tier 2: Take Down (602), Body Slam (572), Swift (503),
+  Low Kick (214), Mega Punch (207), Thunder Punch (204), Ice Punch (188),
+  Fire Punch (167), Fire Spin (94), Psybeam (94), Night Shade (87), Super
+  Fang (83). Tier 3: Double-Edge (570), Hydro Pump (177).
+- *Generation 2* (14). Tier 1: Scary Face (342), Curse (244), Charm (216),
+  Encore (185), Spite (179), Pain Split (141). Tier 2: Mud-Slap (456), Icy
+  Wind (303), Crunch (219), Reversal (180), Whirlpool (170), Metal Claw (78).
+  Tier 3: Outrage (154), Future Sight (106).
+- *Generation 3* (24). Tier 1: Helping Hand (562), Iron Defense (242),
+  Imprison (149), Fake Tears (132), Dragon Dance (68), Charge (61), Metal
+  Sound (57), Feather Dance (50). Tier 2: Uproar (317), Endeavor (309), Knock
+  Off (305), Mud Shot (240), Hyper Voice (196), Weather Ball (149), Magical
+  Leaf (133), Rock Blast (116), Air Cutter (113), Muddy Water (99), Sand Tomb
+  (88), Icicle Spear (54), Poison Tail (28). Tier 3: Frenzy Plant (10), Blast
+  Burn (10), Hydro Cannon (10).
+- *Generation 4* (20). Tier 1: Nasty Plot (155), Tailwind (141), Gravity
+  (118). Tier 2: Zen Headbutt (314), Iron Head (219), Earth Power (198), Seed
+  Bomb (193), Fire Fang (109), Bug Bite (102), Ice Fang (99), Thunder Fang
+  (99), Power Gem (73), Vacuum Wave (56), Aura Sphere (45). Tier 3: Close
+  Combat (128), Gunk Shot (123), Leaf Storm (102), Flare Blitz (83), Draco
+  Meteor (74), Brave Bird (59).
+- *Generation 5* (9). Tier 2: Foul Play (151), Heavy Slam (125), Hex (122),
+  Electroweb (91), Electro Ball (76), Acid Spray (75), Drill Run (46), Heat
+  Crash (40). Tier 3: Hurricane (73).
+- *Generation 6* (9). Tier 1: Grassy Terrain (113), Electric Terrain (77),
+  Eerie Impulse (64), Misty Terrain (62). Tier 2: Play Rough (160), Draining
+  Kiss (89), Disarming Voice (74), Phantom Force (50), Petal Blizzard (28).
+- *Generation 7* (7). Tier 1: Psychic Terrain (71). Tier 2: Stomping Tantrum
+  (257), Liquidation (148), High Horsepower (109), Lunge (74), Pollen Puff
+  (36). Tier 3: Solar Blade (46).
+- *Generation 8* (12). Tier 1: Coaching (69). Tier 2: Body Press (157), Lash
+  Out (133), Skitter Smack (126), Dual Wingbeat (111), Scale Shot (81),
+  Scorching Sands (81), Breaking Swipe (78), Triple Axel (44). Tier 3: Meteor
+  Beam (88), Steel Beam (79), Misty Explosion (25).
+- *Generation 9* (7). Tier 1: Snowscape (90). Tier 2: Trailblaze (290),
+  Chilling Water (198), Pounce (84), Psychic Noise (68), Upper Hand (59),
+  Hard Press (44).
+
+Tier is power, not risk, as before: Endeavor and Night Shade carry doc 83's
+`KO fixed` flag at tier 2, and no row is moved for it.
+
+### Price and where they are sold
+
+- **Buy 6,500, sell 650.** "Sky's prices" (§3.10) already settles it: a disc
+  Sky's shop does not price takes the 6,500 Sky gives every TM from TM51 up,
+  and sell is `BALANCE.tmSupply.sellShare` of buy. No new scale.
+- **The same four places as every TM, and no new one.** The purple
+  Kecleon's daily roll (`shopWeight: 1`), the dungeon TM stalls by tier (DL
+  10, 20 and 40, `minDungeonLevel`), Electivire's counter (priced by tier),
+  and the board's reward pools once `market-items.generated.ts` is
+  regenerated in `pmd-shared`. At 6,500 every new disc is in the unique band,
+  so only a 5★ notice pays one, the same as every disc today (#6508).
+- **Disc art.** The type discs. The twelve Dragon and Steel rows (Outrage,
+  Dragon Dance, Draco Meteor, Scale Shot, Breaking Swipe; Metal Claw, Iron
+  Defense, Metal Sound, Iron Head, Heavy Slam, Steel Beam, Hard Press) wear
+  the damage-class disc until those type discs land, like today's Dragon and
+  Steel rows.
+- **What a longer list costs.** Every disc on the counter is equally likely,
+  so each extra row makes any one disc rarer. On the 4 to 6 row shelf, a
+  given disc shows up about one day in 26 with 129 discs and about one day
+  in 50 with 249. The stall pools grow the same way: tier 1 from 39 discs to
+  67, tier 2 from 76 to 150, tier 3 from 14 to 32. Electivire's counter, the
+  route for a player who wants one particular move, is not diluted: it lists
+  every TM move the species can learn. The recommendation leaves the
+  counter's shelf size as it is.
+
+### List size: three options
+
+"Can be taught" counts the discs a species could take (`canLearnMove`, every
+source the dex lists), as a median over the species of each group.
+
+| Option | Discs added | TMs on sale | Median a Gen 1–4 / Gen 5–9 species can be taught | Gen 8 / Gen 9 | One disc on the counter |
+|---|---|---|---|---|---|
+| Today | 0 | 129 | 42 / 31 | 22 / 20 | about 1 day in 26 |
+| **A. The whole rule (recommended)** | 120 | 249 | 61 / 47 | 38 / 36 | about 1 day in 50 |
+| B. The rule, moves from Generation 5 on only | 44 | 173 | 46 / 35 | 26 / 25 | about 1 day in 35 |
+| C. The rule, the 60 the most Gen 5–9 species learn | 60 | 189 | 56 / 42 | 34 / 33 | about 1 day in 38 |
+
+**A is recommended.** It is a rule, while B and C are cut-offs we would be
+choosing. B misses the owner's point: a Generation 8 or 9 species lacks
+mostly OLD moves that Scarlet and Violet teach (Thunder Punch, Zen Headbutt,
+Body Slam, Crunch), so B leaves those species near today's numbers. A brings
+the Generation 5 to 9 median above where Generations 1 to 4 stand today.
+Its cost is the dilution above, which Electivire's counter takes the edge
+off. At most 142 rows ever come from the rule: the 120, the 16 held moves
+as their checks clear, Heat Wave, and the five withheld Scarlet and Violet
+TMs if the engine ever performs them.
+
+### Build (after approval)
+
+Filed as tickets once the owner approves; their ids replace the first Open
+item below.
+
+1. **The rows, in one change.** The 120 rows in `TM_LIST` under a Scarlet and
+   Violet comment, with tiers by the rule and a 6,500 price; Heat Wave moved
+   back from `RETIRED_TM_LIST` if that is approved. A spec derives the rule's
+   list from the dex (`9M`, no Mystery Dungeon table, `isMoveImplemented`,
+   and doc 83's verdict through the audit's `classify`) and holds `TM_LIST`
+   to it, so a held move whose check clears fails the spec until its row is
+   added. The TM specs (`item-registry-effects.spec.ts`,
+   `tm-stall.config.spec.ts`, `tm-tutor.spec.ts`, `wiki.content.spec.ts`)
+   run over the new rows; none pins today's count. `market-items.generated.ts` is
+   regenerated in `pmd-shared` (its `--check` is part of
+   `validate:content`, so the rows cannot land without it), with the gift
+   and rescue-gift catalogs, and both daily-board goldens are re-recorded.
+   Doc 83 is regenerated (`pnpm run audit:move-mechanics`), since every new
+   disc is a move a TM now reaches. A TM's name is the English move name, so
+   no i18n key is added.
+2. **The eleven unchecked moves' checks.** Each goes into
+   `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
+   the teammate-swap rule, and each move whose row then reads `same` goes
+   into `TM_LIST` by ticket 1's spec. **Checks done 2026-12-13** (the list
+   above): six read `same` and five differ. The six join `TM_LIST` with
+   ticket 1's rows, since that ticket's spec derives the list from the
+   audit's verdicts and the checks landed first.
+   `scripts/audit-move-mechanics.spec.ts` pins the eleven verdicts as
+   `classify` gives them once a disc reaches each move.
+
+### Open items
+
+- none (owner decision pending, asked 2026-12-12: the rule, list size A, B
+  or C, and Heat Wave. The build tickets above are filed on approval, and
+  their ids replace this line.)
+- #6320 Expanding Force, Ice Spinner, Psychic Fangs and Stored Power are held
+  until that ticket checks them; each joins the list by the rule when its
+  doc-83 row reads `same`.
+- #5461 Throat Chop is held until the status category gives it its status.
+- #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
+  their status and range category fixes land (the checks of 2026-12-13
+  found the difference); each joins the list by the rule when its doc-83
+  row reads `same`.
+- #6485 Supercell Slam is held until crash damage on a miss is built.
+- none (no category ticket owns it; a ticket is filed when a kit or disc
+  first needs the move) Poltergeist is held: it should fail against a
+  target with an empty hand, and plays as plain damage.
+- #6499 The rule answers it if approved: Agility, Air Slash and Bug Buzz are
+  Scarlet and Violet TMs and stay on sale.
+- #6508 Every new disc is in the unique band, so the board's answer for TMs
+  covers these rows too.
+
 ## §4 Effect execution
 
 Refactor `item-use-handler.ts` from a switch into an executor keyed by the
@@ -350,6 +856,54 @@ Refactor `item-use-handler.ts` from a switch into an executor keyed by the
 `room-effect`, `teach-move`, `permanent-stat`). Each executor is a pure-ish
 function over turn-store state + EventBus emissions → unit-testable per
 effect (doc 11).
+
+## §4.1 Restoring PP
+
+#6373 part 1, approved by the owner on 2026-12-12 (options A and B). The goal is fewer
+presses to get PP back. PP is not cheaper: potency, PP values and drop rates are
+unchanged, and the engine's `useItem { itemKey, targetId?, targetMove? }` is the same
+action it always was.
+
+**The rule: nothing spends an item without a press.** Each path below only lists items
+and places the cursor. An item is used when the player confirms a row (Enter, Space, A
+or a click), and every way back out (Escape, Backspace, B, the backdrop) spends nothing.
+
+There are three paths, and all three end in the same action:
+
+1. **The bag.** Items, then the item, then Use. A party with more than one member is asked
+   "Use the ‹item› on…", and a single-move item (Leppa Berry, Elixir) then asks "Restore
+   which move?". The quick slots open this same list.
+2. **The Moves page.** A dry move (0 PP, neither sealed nor locked by a status) is no
+   longer disabled. Choosing it opens "Restore ‹move›'s PP" on top of the Moves page, and
+   Back returns to it. Its accessible name adds "no PP, choose to restore". A sealed or
+   locked move stays refused, because PP would not make it usable.
+3. **The HUD.** `DungeonGroundMenuComponent.offerMoveRestore(move, { returnFocus })`
+   opens the same page for one of the leader's moves. It has the quick slots' guards
+   (no dialog open, move wheel closed, the player's turn), and Back closes to the floor
+   and hands focus back (WCAG 2.4.3).
+
+**The restore page** (`features/dungeon/lib/pp-restore/`). It has one row per PP item in
+the bag with the clean count: "x3, +10 PP" for a single-move item, "x1, every move" for a
+Max Elixir. Single-move items come first, ordered by ascending `sellPrice` and then by
+registry order, so a Leppa Berry comes before an Elixir. Items that restore every move
+come last. The cursor opens on the first single-move item that can be spent, so Max
+Elixir is the default only when it is the only offer. A stack that is only sticky is
+listed and refused with the bag's own line ("stuck to your bag"), and that costs no turn.
+With no PP item in the bag for the move, no page opens. The player hears "No item in your
+bag restores PP." and the same line goes to the log. A move that is already full gets "PP
+already full" in the same way.
+
+**Cursor defaults (option B).** These change where the cursor starts, never what is
+spent:
+
+- "Restore which move?" opens on the emptiest move: the first slot that is not full, with
+  the lowest currentPp / maxPp. The earliest slot wins a tie.
+- For a PP item, "Use the ‹item› on…" opens on the member whose emptiest move is the
+  emptiest. The leader wins a tie.
+- Every other item keeps the leader on row 0.
+
+The fact column uses ASCII `x` and a comma rather than `×` and `·`. Pokemon-MD has
+neither glyph, and the ground menu's rows have one fixed height (see the menu's styles).
 
 ## §5 Asset audit (prereq)
 

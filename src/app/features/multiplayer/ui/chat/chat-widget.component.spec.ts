@@ -28,6 +28,11 @@ import { MediaMatcher } from '@angular/cdk/layout';
 import { PORTRAIT_QUERY } from '../../../dungeon/services/phone-layout/phone-layout.service';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ChatWidgetComponent } from './chat-widget.component';
+import { baseQuickChatIds } from '../../config/quick-chat.config';
+import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
+import { PlayerProfileService, type WorldPeerProfileResult } from '../../services/player-profile.service';
+import { FriendsService, type FriendsActionResult } from '../../services/friends.service';
 import { HudDockComponent } from '../../../../shared/components/overlays/hud-dock/hud-dock.component';
 // The widget imports this dialog lazily (it drags the spar lobby in). Loading
 // it while the file is collected keeps the cold load out of any test's 5 s
@@ -186,6 +191,9 @@ class FakePad {
         this.registered.delete(action);
     }
 
+    /** `lib-game-menu` arms its confirm grace on mount; the fake has no held buttons to wait out. */
+    armConfirmGrace(): void {}
+
     buttonEvents() {
         return this.events.asObservable();
     }
@@ -217,6 +225,33 @@ async function setup(
     let firstOpened!: () => void;
     const dialogOpened = new Promise<void>(resolve => (firstOpened = resolve));
     const modalOpen = signal(false);
+    /** The account session, the world card and the friend request a line's Add friend goes through. */
+    const signedIn = signal(false);
+    const profiles = {
+        result: { ok: false, reason: 'unavailable' } as WorldPeerProfileResult,
+        loads: [] as string[],
+        forgotten: [] as string[],
+        load(worldPeerId: string) {
+            this.loads.push(worldPeerId);
+            return Promise.resolve(this.result);
+        },
+        forget(worldPeerId: string) {
+            this.forgotten.push(worldPeerId);
+        },
+    };
+    const friends = {
+        sent: [] as string[],
+        accepted: [] as number[],
+        answer: { code: 'success', key: 'story.friends.outcome.success' } as FriendsActionResult,
+        sendToWorldPeer(token: string) {
+            this.sent.push(token);
+            return Promise.resolve(this.answer);
+        },
+        accept(id: number) {
+            this.accepted.push(id);
+            return Promise.resolve(this.answer);
+        },
+    };
 
     TestBed.configureTestingModule({
         imports: [ChatWithDockHost],
@@ -226,6 +261,9 @@ async function setup(
             { provide: FeatureGateService, useValue: gates },
             { provide: TranslationService, useValue: fakeTranslate },
             { provide: LibGamepadService, useValue: new FakePad() },
+            { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
+            { provide: PlayerProfileService, useValue: profiles },
+            { provide: FriendsService, useValue: friends },
             {
                 provide: SceneService,
                 useValue: {
@@ -269,6 +307,10 @@ async function setup(
         root,
         canvas,
         modalOpen,
+        signedIn,
+        profiles,
+        friends,
+        hubMenu: TestBed.inject(HubMenuService),
         store: TestBed.inject(DungeonTurnStore),
         chat,
         session,
@@ -631,7 +673,7 @@ describe('ChatWidgetComponent — the input matches who can hear it', () => {
         const ui = await openIn('worldParty');
         const atRest = channelBtn(ui);
         expect(atRest?.tagName).toBe('BUTTON');
-        expect(atRest?.getAttribute('tabindex'), 'resting: read-only, no tab stop').toBe('-1');
+        expect(atRest?.hasAttribute('tabindex'), 'resting: a tab stop too (owner 2026-12-09)').toBe(false);
 
         ui.pill()?.click();
         ui.detect();
@@ -720,7 +762,13 @@ describe('ChatWidgetComponent — an arrival you can hear', () => {
     });
 });
 
-describe('ChatWidgetComponent — reporting a line in Zosma (audit WORLD-03)', () => {
+/**
+ * A press on another player's line opens its actions menu (owner 2026-12-10,
+ * epic #84): View profile, Add friend, Mute and Report, each only where it
+ * can act. It replaced the row that WAS a mute toggle, with Report beside it,
+ * which a thumb on a phone hit by accident.
+ */
+describe('ChatWidgetComponent — a line’s actions menu', () => {
     async function strangerSaid(text: string) {
         worldTalk(true);
         const ui = await setup();
@@ -729,54 +777,171 @@ describe('ChatWidgetComponent — reporting a line in Zosma (audit WORLD-03)', (
         ui.detect();
         ui.session.onChat?.({ k: 't', p: '', t: text, ts: 1000, seq: 0 }, 'w-stranger', 'world');
         ui.detect();
-        const reportButtons = () => Array.from(ui.root.querySelectorAll<HTMLButtonElement>('.report-btn'));
-        return { ...ui, reportButtons };
+        const menu = () => ui.root.querySelector<HTMLElement>('app-chat-line-actions');
+        const items = () =>
+            Array.from(ui.root.querySelectorAll<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item'));
+        const labels = () => items().map(item => item.textContent?.trim());
+        const item = (label: string) => items().find(button => button.textContent?.trim() === label)!;
+        const status = () => ui.root.querySelector('[role="status"]')?.textContent?.trim();
+        /** Compose, then press the stranger's first row. */
+        const openMenu = () => {
+            ui.chat.panelOpen.set(true);
+            ui.detect();
+            ui.rows()[0].click();
+            ui.detect();
+        };
+        return { ...ui, menu, items, labels, item, status, openMenu };
     }
 
-    it('puts Report beside a stranger’s typed line while composing, and only then', async () => {
+    it('opens from the row only while composing, and the row says so', async () => {
         const ui = await strangerSaid('you are bad');
-        expect(ui.rows()).toHaveLength(1);
-        expect(ui.reportButtons()).toEqual([]);
+        expect(ui.rows()[0].disabled).toBe(true);
+        expect(ui.rows()[0].getAttribute('aria-label')).not.toContain('story.chat.actions.open');
 
         ui.chat.panelOpen.set(true);
         ui.detect();
-        const [report] = ui.reportButtons();
-        expect(report.textContent?.trim()).toBe('story.chat.report');
-        expect(report.getAttribute('aria-label')).toBe('story.chat.reportLabel');
-        expect(report.hasAttribute('aria-disabled')).toBe(false);
-        // Beside the row, never inside it: no button nests in another.
-        expect(report.closest('.line')).toBeNull();
-        expect(report.parentElement?.querySelector('.line')).toBe(ui.rows()[0]);
+        expect(ui.rows()[0].getAttribute('aria-label')).toContain('story.chat.actions.open');
+        ui.rows()[0].click();
+        ui.detect();
+        expect(ui.menu()).not.toBeNull();
+        // The menu stands where the transcript was, the line it is about above it.
+        expect(ui.root.querySelector('[role="log"]')).toBeNull();
+        expect(ui.menu()!.textContent).toContain('Brave Lotad');
+        expect(ui.menu()!.textContent).toContain('you are bad');
+        // Nothing happened to anyone just by opening it.
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(false);
+        expect(ui.session.reports).toEqual([]);
     });
 
-    it('sends the report and says Reported locally, since the relay never answers', async () => {
+    it('offers Mute and Report on a stranger’s typed line, and no profile or friend it cannot reach', async () => {
         const ui = await strangerSaid('you are bad');
-        ui.chat.panelOpen.set(true);
+        ui.openMenu();
+        expect(ui.labels()).toEqual(['story.chat.actions.mute', 'story.chat.actions.report']);
+    });
+
+    it('mutes from the menu, says so, and the row turns into Unmute', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        ui.item('story.chat.actions.mute').click();
         ui.detect();
-        ui.reportButtons()[0].click();
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(true);
+        expect(ui.status()).toBe('story.chat.actions.muted');
+        expect(ui.labels()).toContain('story.chat.actions.unmute');
+        ui.item('story.chat.actions.unmute').click();
+        ui.detect();
+        expect(ui.chat.isMuted('Brave Lotad')).toBe(false);
+    });
+
+    it('reports the line and says Reported locally, since the relay never answers', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        ui.item('story.chat.actions.report').click();
         ui.detect();
         expect(ui.session.reports).toEqual([{ peer: 'w-stranger', line: 'you are bad' }]);
-        const [report] = ui.reportButtons();
-        expect(report.textContent?.trim()).toBe('story.chat.reported');
-        expect(report.getAttribute('aria-label')).toBe('story.chat.reportedLabel');
-        // Still a focusable button, so focus has nowhere to fall to.
-        expect(report.getAttribute('aria-disabled')).toBe('true');
-        expect(report.disabled).toBe(false);
-        expect(ui.root.querySelector('[role="status"]')?.textContent?.trim()).toBe('story.chat.reportedAnnounce');
-
-        report.click();
+        expect(ui.status()).toBe('story.chat.reportedAnnounce');
+        const reported = ui.item('story.chat.reported');
+        // Refused, not disabled: still focusable, and a press says why.
+        expect(reported.getAttribute('aria-disabled')).toBe('true');
+        reported.click();
         ui.detect();
         expect(ui.session.reports).toHaveLength(1);
+        expect(ui.status()).toBe('story.chat.reportedLabel');
     });
 
-    it('offers no Report on our own line or on Quick Chat', async () => {
+    it('offers no Report on Quick Chat, and our own line opens nothing', async () => {
         const ui = await strangerSaid('you are bad');
-        ui.session.onChat?.({ k: 'q', p: 'greet.hello', t: '', ts: 1001, seq: 1 }, 'w-stranger', 'world');
+        ui.session.onChat?.({ k: 'q', p: baseQuickChatIds()[0], t: '', ts: 1001, seq: 1 }, 'w-stranger', 'world');
         ui.chat.sendTeamTalk('hello');
         ui.chat.panelOpen.set(true);
         ui.detect();
-        expect(ui.rows().length).toBeGreaterThanOrEqual(2);
-        expect(ui.reportButtons()).toHaveLength(1);
+        expect(ui.rows()).toHaveLength(3);
+        const own = ui.rows().find(row => row.classList.contains('self'))!;
+        expect(own.disabled).toBe(true);
+        const quick = ui.rows().find(row => !row.classList.contains('self') && !row.textContent?.includes('you are bad'))!;
+        quick.click();
+        ui.detect();
+        expect(ui.labels()).toEqual(['story.chat.actions.mute']);
+    });
+
+    it('goes back to the line on Escape or Back, and Escape again closes chat', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        await ui.fixture.whenStable();
+        // The menu takes focus, so Escape reaches it through the panel.
+        expect(ui.menu()!.contains(document.activeElement)).toBe(true);
+        ui.press('Escape');
+        expect(ui.menu()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
+        await ui.fixture.whenStable();
+        expect(document.activeElement).toBe(ui.rows()[0]);
+
+        ui.rows()[0].click();
+        ui.detect();
+        ui.root.querySelector<HTMLButtonElement>('.actions-back')!.click();
+        ui.detect();
+        expect(ui.menu()).toBeNull();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('leaves B to the menu while it is up: the pad’s close does not shut chat under it', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.openMenu();
+        const pad = TestBed.inject(LibGamepadService) as unknown as FakePad;
+        pad.press(LibGamepadButton.B);
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+    });
+
+    it('View profile puts up the card on the map and hands it the player', async () => {
+        const ui = await strangerSaid('you are bad');
+        const opened: string[] = [];
+        ui.hubMenu.setPeerCardOpener({
+            has: peerId => peerId === 'w-stranger',
+            open: peerId => (opened.push(peerId), true),
+        });
+        ui.openMenu();
+        expect(ui.labels()[0]).toBe('story.chat.actions.viewProfile');
+        ui.item('story.chat.actions.viewProfile').click();
+        ui.detect();
+        expect(opened).toEqual(['w-stranger']);
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.menu()).toBeNull();
+    });
+
+    it('Add friend, signed in: asks for the card, then sends the request with its token', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.signedIn.set(true);
+        ui.profiles.result = {
+            ok: true,
+            relation: 'none',
+            requestId: null,
+            token: 'tok-1',
+        } as unknown as WorldPeerProfileResult;
+        ui.openMenu();
+        expect(ui.labels()).toEqual([
+            'story.chat.actions.addFriend',
+            'story.chat.actions.mute',
+            'story.chat.actions.report',
+        ]);
+        ui.item('story.chat.actions.addFriend').click();
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.profiles.loads).toEqual(['w-stranger']);
+        expect(ui.friends.sent).toEqual(['tok-1']);
+        expect(ui.profiles.forgotten).toEqual(['w-stranger']);
+        expect(ui.status()).toBe('story.chat.actions.friendSent');
+    });
+
+    it('Add friend says where we already stand rather than sending again', async () => {
+        const ui = await strangerSaid('you are bad');
+        ui.signedIn.set(true);
+        ui.profiles.result = { ok: true, relation: 'friend', requestId: null, token: 't' } as unknown as WorldPeerProfileResult;
+        ui.openMenu();
+        ui.item('story.chat.actions.addFriend').click();
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.friends.sent).toEqual([]);
+        expect(ui.status()).toBe('story.friends.outcome.already-friends');
     });
 });
 
@@ -1782,9 +1947,9 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
             expect(panel.classList.contains('resting')).toBe(true);
             expect(panel.textContent).toContain('meet at the well');
             // Read-only, exactly like the dungeon's resting log: the footer
-            // field is the way in, and nothing is a tab stop.
+            // field is the way in, and Tab reaches it (owner 2026-12-09).
             expect(ui.input()!.readOnly).toBe(true);
-            expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
+            expect(ui.input()!.hasAttribute('tabindex')).toBe(false);
             for (const row of ui.rows()) expect(row.disabled).toBe(true);
 
             // ...and off a floor it fades to its footer, the way back in.
@@ -1797,26 +1962,29 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         }
     });
 
-    it('rests over the dungeon with history, a read-only footer, and nothing to tab to', async () => {
+    it('rests over the dungeon with history, a read-only footer, and the log as one tab stop', async () => {
         const ui = await onAFloor();
         const panel = ui.panel()!;
 
         expect(panel.classList.contains('resting')).toBe(true);
-        // The footer is the chat input (owner 2026-11-03), but at rest it is
-        // read-only and out of the tab order: Tab still never lands in the
-        // log, and a click or the chat key opens the composer from it.
+        // The footer is the chat input (owner 2026-11-03): read-only at
+        // rest, and a tab stop (owner 2026-12-09), whose focus, like a
+        // click or the chat key, opens the composer from it.
         expect(ui.input()!.readOnly).toBe(true);
-        expect(ui.input()!.getAttribute('tabindex')).toBe('-1');
+        expect(ui.input()!.hasAttribute('tabindex')).toBe(false);
 
         // The history IS there — that is the point of the resting view.
         expect(panel.textContent).toContain('Pikachu used Thunder Shock!');
         expect(panel.textContent).toContain('on my way');
 
-        // Nothing in it is focusable: the log is out of the tab order and
-        // every row is disabled, so there is no focus ring to show.
-        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('-1');
+        // The log is ONE tab stop (a scrollable region the arrows scroll),
+        // and every row is disabled and out of the tab order.
+        expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('0');
         expect(ui.rows()).not.toHaveLength(0);
-        for (const row of ui.rows()) expect(row.disabled).toBe(true);
+        for (const row of ui.rows()) {
+            expect(row.disabled).toBe(true);
+            expect(row.getAttribute('tabindex')).toBe('-1');
+        }
         // ...and a disabled row must not keep offering an action it cannot
         // perform (4.1.2) — the resting name is the line, nothing more.
         //
@@ -1831,7 +1999,7 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         );
     });
 
-    it('turns every row back into a mute toggle once it is composing', async () => {
+    it('turns every row back into a press that opens its actions once it is composing', async () => {
         const ui = await onAFloor();
         ui.press('t');
         ui.detect();
@@ -1840,8 +2008,12 @@ describe('ChatWidgetComponent — resting, composing, and the way between them',
         expect(ui.root.querySelector('[role="log"]')!.getAttribute('tabindex')).toBe('0');
         const peerRow = ui.rows().find(row => row.textContent?.includes('on my way'))!;
         expect(peerRow.disabled).toBe(false);
-        expect(peerRow.getAttribute('aria-label')).toContain('story.chat.mute');
+        expect(peerRow.getAttribute('aria-label')).toContain('story.chat.actions.open');
         peerRow.click();
+        ui.detect();
+        // The press opens the menu; muting is a choice in it, never the press itself.
+        expect(ui.chat.isMuted('Team Ember')).toBe(false);
+        ui.root.querySelector<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item:last-child')!.click();
         ui.detect();
         expect(ui.chat.isMuted('Team Ember')).toBe(true);
     });
@@ -2531,6 +2703,9 @@ describe('ChatWidgetComponent — one history across scene switches', () => {
         ui.press('t');
         ui.detect();
         ui.rows().find(row => row.textContent?.includes('meet at the well'))!.click();
+        ui.detect();
+        ui.root.querySelector<HTMLButtonElement>('app-chat-line-actions .lib-game-menu-item:last-child')!.click();
+        ui.press('Escape');
         ui.press('Escape');
         expect(ui.chat.isMuted('Team Ember')).toBe(true);
 
@@ -2564,11 +2739,11 @@ describe('ChatWidgetComponent — the floor’s log is one panel, bottom-left (o
         const panel = ui.panel()!;
         expect(panel.classList.contains('resting')).toBe(true);
         expect(panel.closest('app-hud-dock')).not.toBeNull();
-        // The footer is there at rest, read-only and out of the tab order.
+        // The footer is there at rest, read-only and a tab stop.
         const input = ui.input()!;
         expect(input).not.toBeNull();
         expect(input.readOnly).toBe(true);
-        expect(input.getAttribute('tabindex')).toBe('-1');
+        expect(input.hasAttribute('tabindex')).toBe(false);
         expect(panel.querySelector('.log-head .log-fold')).not.toBeNull();
         expect(panel.querySelector('.close-btn')).toBeNull();
         // The keyboard and send controls are small icons named in words.
@@ -2674,7 +2849,7 @@ describe('ChatWidgetComponent — the café on a touch screen (#1341’s review)
         expect(icon()).not.toBeNull();
         expect(ui.root.querySelector('.chat-panel')).toBeNull();
         expect(icon()!.getAttribute('aria-label')).toBe('story.chat.openNoParty');
-        expect(icon()!.getAttribute('tabindex')).toBe('-1');
+        expect(icon()!.hasAttribute('tabindex')).toBe(false);
         icon()!.click();
         ui.detect();
         expect(ui.chat.panelOpen()).toBe(true);
@@ -3632,5 +3807,139 @@ describe('ChatWidgetComponent — the log never keeps the keys after a click awa
         pointerDown(ui.canvas);
         ui.detect();
         expect(document.activeElement).toBe(ui.canvas);
+    });
+});
+
+describe('ChatWidgetComponent — the HUD tab order (owner 2026-12-09: "I can\'t tab through the HUD")', () => {
+    /** A hub with three peer lines in the transcript. */
+    async function threeLines() {
+        const ui = await setup(Scenes.HubWorld);
+        ui.session.join('QK7PW3');
+        ui.session.peers.set([{ peerId: 'peer-a', name: 'Team Ember', badge: '🥉' }]);
+        ui.detect();
+        for (const [seq, t] of ['one', 'two', 'three'].entries()) {
+            ui.session.onChat?.({ k: 't', p: '', t, ts: 1000 + seq, seq }, 'peer-a');
+        }
+        ui.detect();
+        return ui;
+    }
+
+    const log = (ui: Awaited<ReturnType<typeof setup>>) => ui.root.querySelector<HTMLElement>('[role="log"]')!;
+
+    it('resting: every control in the panel is a tab stop, and the log is one', async () => {
+        const ui = await threeLines();
+        const panel = ui.panel()!;
+        expect(panel.classList).toContain('resting');
+        const tabbable = Array.from(panel.querySelectorAll<HTMLElement>('button, input, [tabindex]')).filter(
+            el => el.getAttribute('tabindex') !== '-1' && !(el as HTMLButtonElement).disabled,
+        );
+        const names = tabbable.map(el => el.classList[0] === 'lib-game-btn' ? el.className : el.className.split(' ')[0]);
+        expect(names.some(n => n.includes('log-fold'))).toBe(true);
+        expect(tabbable).toContain(log(ui));
+        expect(names.some(n => n.includes('quick-btn'))).toBe(true);
+        expect(tabbable).toContain(ui.input());
+        expect(names.some(n => n.includes('keyboard-toggle'))).toBe(true);
+        expect(names.some(n => n.includes('send-btn'))).toBe(true);
+        // The rows are never stops of their own.
+        for (const row of ui.rows()) expect(row.getAttribute('tabindex')).toBe('-1');
+    });
+
+    it('composing: the rows stay out of the Tab order, and the arrows walk them from the log', async () => {
+        const ui = await threeLines();
+        ui.chat.panelOpen.set(true);
+        ui.detect();
+        const rows = ui.rows();
+        expect(rows).toHaveLength(3);
+        for (const row of rows) {
+            expect(row.disabled).toBe(false);
+            expect(row.getAttribute('tabindex')).toBe('-1');
+        }
+        expect(log(ui).getAttribute('tabindex')).toBe('0');
+
+        log(ui).focus();
+        ui.press('ArrowUp');
+        expect(document.activeElement, 'the first arrow lands on the newest row, the one in view').toBe(rows[2]);
+        ui.press('ArrowUp');
+        expect(document.activeElement).toBe(rows[1]);
+        ui.press('ArrowDown');
+        expect(document.activeElement).toBe(rows[2]);
+        ui.press('Home');
+        expect(document.activeElement).toBe(rows[0]);
+        ui.press('End');
+        expect(document.activeElement).toBe(rows[2]);
+    });
+
+    it('resting: the arrows on the log are the browser\'s scroll, not a row walk', async () => {
+        const ui = await threeLines();
+        log(ui).focus();
+        const event = new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true, cancelable: true });
+        log(ui).dispatchEvent(event);
+        expect(event.defaultPrevented).toBe(false);
+        expect(document.activeElement).toBe(log(ui));
+    });
+
+    it('Tab out of the composer rests it, the draft kept; the window losing focus does not', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(ui.chat.panelOpen()).toBe(true);
+        ui.input()!.value = 'half a line';
+        ui.input()!.dispatchEvent(new Event('input'));
+
+        // The window losing focus: no relatedTarget, and the field is still
+        // the page's focused element.
+        expect(document.activeElement).toBe(ui.input());
+        ui.input()!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+
+        // Tab on to a control after the panel.
+        const after = document.createElement('button');
+        ui.root.append(after);
+        ui.input()!.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: after }));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+        expect(ui.input()!.value).toBe('half a line');
+        expect(ui.chat.inputCaptured()).toBe(true); // the grace window only
+    });
+
+    it('Tab past the page\'s last control (focus going nowhere) rests the composer too', async () => {
+        const ui = await setup();
+        ui.pill()!.click();
+        ui.detect();
+        await new Promise(resolve => setTimeout(resolve));
+        expect(document.activeElement).toBe(ui.input());
+        ui.input()!.blur();
+        expect(ui.chat.panelOpen(), 'read once the dispatch is over').toBe(true);
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(false);
+    });
+
+    it('focus coming into the panel wakes the faded log and holds the fade off until it leaves', async () => {
+        vi.useFakeTimers();
+        try {
+            const ui = await threeLines();
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList).toContain('idle');
+
+            const fold = ui.panel()!.querySelector<HTMLElement>('.log-fold')!;
+            fold.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+            ui.detect();
+            expect(ui.panel()!.classList).not.toContain('idle');
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs * 3);
+            ui.detect();
+            expect(ui.panel()!.classList, 'held while focus is inside').not.toContain('idle');
+
+            fold.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: ui.canvas }));
+            vi.advanceTimersByTime(BALANCE.chatIdleFadeMs + 1);
+            ui.detect();
+            expect(ui.panel()!.classList).toContain('idle');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });

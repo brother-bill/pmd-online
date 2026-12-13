@@ -76,10 +76,6 @@ export const LIB_ALLOWLIST = {
             count: 1,
             reason: 'Rows are lib-game-menu, the bag\'s libGameBtn (2026-11-01); left is the aria-hidden pointer backdrop\'s (click) close, which Escape / B mirror. Goes with the hub menu\'s backdrop.',
         },
-        'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts': {
-            count: 1,
-            reason: 'Raw buttons with component styling (not the shared button class, so not mechanically migrated); move to libGameBtn / a cursor-list row.',
-        },
         'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts': {
             count: 3,
             reason: 'Hand-made controls ((click)/tabindex on a non-control, e.g. a backdrop or a key-capture panel) plus raw buttons; migrate to lib controls.',

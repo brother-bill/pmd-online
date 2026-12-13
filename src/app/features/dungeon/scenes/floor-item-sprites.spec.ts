@@ -91,6 +91,14 @@ function itemScene() {
                 sprites.push(sprite);
                 return sprite;
             },
+            // A handful's count label (`updateStackDisplay`): drawn, but not
+            // an item sprite, so it is kept out of `sprites`. A floor build
+            // that rolls a throwable draws one (the treasure room below does
+            // since generator v16).
+            text: (x: number, y: number) => {
+                const label = fakeObject(x, y);
+                return Object.assign(label, { setText: () => label });
+            },
         },
         // Item icons are loaded; a furniture piece's own art is not, and
         // its request goes nowhere (`floor-item-art.ts`).
@@ -230,6 +238,7 @@ describe('floor item sprites follow the floor state', () => {
             clearBazaarStalls: () => undefined,
             run: {
                 isActive: () => true,
+                dungeon: () => ({ id: 'tiny-woods', themeTags: [] }),
                 isTutorial: () => false,
                 isPit: () => false,
                 dl: () => 3,

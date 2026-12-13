@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { environment } from '../../../../environments/environment';
-import { answerPmdApi } from '../../../../testing/pmd-api-testing';
+import { answerPmdRequest, sentPmdApi } from '../../../../testing/pmd-api-testing';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { SyncService } from '../../../core/services/sync/sync.service';
 import { WorldTicketRefusal } from '../lib/world-room';
 import { WorldConfigService } from './world-config.service';
 import { WorldTicketError, WorldTicketService } from './world-ticket.service';
@@ -16,18 +17,31 @@ import { WorldTicketError, WorldTicketService } from './world-ticket.service';
  * request — and that with it, the request goes out session-less for the
  * suite's stub to answer. Either way it goes with credentials (the cookie
  * session) and never with an Authorization header.
+ *
+ * The body names a save (`WorldTicketRequestSchema`): the one a push just
+ * stored for a real ticket (`SyncService.worldTicketSave`), the device's own
+ * for a test relay's (`localWorldTicketSave`), which pushes nothing.
  */
 
 const TICKET = '/api/pmd/world/ticket';
 
-function build(signedIn: boolean): {
+const PUSHED = { slot: 1, revision: 4, blobHash: 'a'.repeat(64) } as const;
+const LOCAL = { slot: 1, revision: 0, blobHash: 'b'.repeat(64) } as const;
+
+function build(signedIn: boolean, pushed: typeof PUSHED | null = PUSHED): {
     config: WorldConfigService;
     tickets: WorldTicketService;
     http: HttpTestingController;
 } {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
-        providers: [{ provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } }],
+        providers: [
+            { provide: PmdAuthService, useValue: { isSignedIn: () => signedIn, renewSession: async () => false } },
+            {
+                provide: SyncService,
+                useValue: { worldTicketSave: async () => pushed, localWorldTicketSave: async () => LOCAL },
+            },
+        ],
     });
     return {
         config: TestBed.inject(WorldConfigService),
@@ -36,9 +50,17 @@ function build(signedIn: boolean): {
     };
 }
 
-/** api-time mints one: the one `POST /api/pmd/world/ticket`, answered, for a look at what was sent. */
+/**
+ * Answer the one `POST /api/pmd/world/ticket` once it is sent (the save is
+ * named first, so it leaves a tick later), for a look at what was sent.
+ */
+async function answer(http: HttpTestingController, reply: Parameters<typeof answerPmdRequest>[1]) {
+    return answerPmdRequest(await sentPmdApi(http, 'POST', TICKET), reply).request;
+}
+
+/** api-time mints one. */
 function mint(http: HttpTestingController) {
-    return answerPmdApi(http, 'POST', TICKET, { body: { ticket: 'signed.ticket.here', expiresIn: 60 } }).request;
+    return answer(http, { body: { ticket: 'signed.ticket.here', expiresIn: 60 } });
 }
 
 describe('WorldConfigService', () => {
@@ -85,11 +107,19 @@ describe('WorldTicketService', () => {
         const built = build(true);
         http = built.http;
         const ticket = built.tickets.ticket();
-        const request = mint(http);
+        const request = await mint(http);
         await expect(ticket).resolves.toBe('signed.ticket.here');
         expect(request.method).toBe('POST');
         expect(request.withCredentials).toBe(true);
         expect(request.headers.has('Authorization')).toBe(false);
+        expect(request.body).toEqual(PUSHED);
+    });
+
+    it('asks api-time nothing when the save could not be pushed: one failed attempt', async () => {
+        const built = build(true, null);
+        http = built.http;
+        await expect(built.tickets.ticket()).rejects.toBeInstanceOf(WorldTicketError);
+        http.expectNone(TICKET);
     });
 
     it('asks a test relay with credentials too, and no Authorization header', async () => {
@@ -97,21 +127,25 @@ describe('WorldTicketService', () => {
         http = built.http;
         built.config.useTestRelay('ws://localhost:44647');
         const ticket = built.tickets.ticket();
-        const request = mint(http);
+        const request = await mint(http);
         await expect(ticket).resolves.toBe('signed.ticket.here');
         expect(request.method).toBe('POST');
         expect(request.withCredentials).toBe(true);
         expect(request.headers.has('Authorization')).toBe(false);
+        expect(request.body).toEqual(LOCAL);
     });
 
     it('ends the room on 403 world_closed, and is one failed attempt on 503 world_not_configured', async () => {
         const built = build(true);
         http = built.http;
         const closed = built.tickets.ticket();
-        answerPmdApi(http, 'POST', TICKET, { status: 403, body: { code: 'world_closed' } });
+        await answer(http, { status: 403, body: { code: 'world_closed' } });
         await expect(closed).rejects.toMatchObject({ reason: 'closed' });
         const unconfigured = built.tickets.ticket();
-        answerPmdApi(http, 'POST', TICKET, { status: 503, body: { code: 'world_not_configured' } });
+        await answer(http, { status: 503, body: { code: 'world_not_configured' } });
         await expect(unconfigured).rejects.toBeInstanceOf(WorldTicketError);
+        const outOfSync = built.tickets.ticket();
+        await answer(http, { status: 409, body: { code: 'save_out_of_sync' } });
+        await expect(outOfSync).rejects.toBeInstanceOf(WorldTicketError);
     });
 });

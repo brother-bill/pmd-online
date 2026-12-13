@@ -1,4 +1,6 @@
+import { HOME_LIMITS } from '@singularity/pmd-contracts';
 import { BALANCE } from '../balance.config';
+import type { CampId as BaseTerrainId } from '../camp-id';
 
 /**
  * Yard upgrades (#4606): the sizes a base camp's yard can be bought up to,
@@ -12,15 +14,22 @@ import { BALANCE } from '../balance.config';
  *
  * Rules every row keeps (`yard-plots.config.spec.ts`):
  * - both sides odd, so the door keeps a centre cell (`yardDoorCell`);
- * - both sides at most 15, under the contract's 16 per side
- *   (`VisitorSavedRoomSchema`, and `MAX_ROOM_SIDE` in the snapshot);
+ * - both sides at most `YARD_PLOT_MAX_SIDE` (23), one under the contract's
+ *   `HOME_LIMITS.maxRoomSide` (24, `VisitorSavedRoomSchema`, and
+ *   `MAX_ROOM_SIDE` in the snapshot);
  * - each row contains the one before it, so buying the next size only ever
  *   adds ground around the door and never takes any away.
  *
- * `offered: false` keeps a row out of `nextYardPlot`, so nobody is sold it
- * yet; a yard that already holds that size still counts as owning it. Every
- * row is on sale today: `full` was held back until the 3D camp could draw it
- * (#4606).
+ * Where a row is sold is the camp's to say (#6142, owner 2026-12-09): a yard
+ * grows only as far as its camp's ground holds, `YARD_LIMIT_BY_CAMP`. The
+ * rows past 15×15 (`broad`, `grand`) are in the table so a camp can be raised
+ * to them one at a time; until one is, every camp stops at `full` and nobody
+ * is sold them.
+ *
+ * `offered: false` keeps a row out of `nextYardPlot` on every camp; a yard
+ * that already holds that size still counts as owning it. Every row is
+ * offered today: `full` was held back until the 3D camp could draw it
+ * (#4606), and the camp limit is what holds `broad` and `grand` back.
  *
  * Prices and the outdoor slot caps live in `BALANCE.yardPlots`, keyed by id.
  */
@@ -38,26 +47,86 @@ export const YARD_PLOTS = [
     { id: 'wide', w: 13, h: 13, offered: true },
     // On sale since the 3D camp draws it (#4606): flat ground, scenery clear, the camera fits it.
     { id: 'full', w: 15, h: 15, offered: true },
+    // Past 15×15 (#6142): sold only on a camp whose `YARD_LIMIT_BY_CAMP` row reaches them.
+    { id: 'broad', w: 17, h: 17, offered: true },
+    { id: 'grand', w: 19, h: 19, offered: true },
 ] as const satisfies readonly YardPlotDef[];
 
 export type YardPlot = (typeof YARD_PLOTS)[number];
-
-/**
- * The largest yard there can be: the last row, since each row contains the
- * one before it, and at least every tier's own yard
- * (`yard-plots.config.spec.ts`). The 3D camp's flat ground is this size
- * round the door (`campYardSquare`).
- */
-export const YARD_PLOT_LARGEST: YardPlot = YARD_PLOTS[YARD_PLOTS.length - 1];
 export type YardPlotId = YardPlot['id'];
 
-/** The largest side any yard row may have: one under the contract's 16. */
-export const YARD_PLOT_MAX_SIDE = 15;
+/**
+ * The largest side any yard row may have: one under the contract's
+ * `HOME_LIMITS.maxRoomSide`, the side a saved visitor room may claim.
+ */
+export const YARD_PLOT_MAX_SIDE = HOME_LIMITS.maxRoomSide - 1;
 
 /** Does a yard of this size hold all of the row's ground? */
 export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: number }): boolean {
     return yard.w >= plot.w && yard.h >= plot.h;
 }
+
+/**
+ * The largest row each camp's ground holds round its house (#6142, owner
+ * 2026-12-09, option A): a yard on that camp is sold up to this row and no
+ * further. Every camp is at `full` (15×15), the square its heightmap keeps
+ * flat round the door; raising one is a row here AND that camp's heightmap,
+ * scenery and camera holding the bigger square.
+ */
+export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
+    forest: 'full',
+    cliff: 'full',
+    cavestop: 'full',
+    snow: 'full',
+    canyon: 'full',
+    spring: 'full',
+    garden: 'full',
+};
+
+function yardPlotRow(id: YardPlotId): YardPlot {
+    const row = YARD_PLOTS.find(plot => plot.id === id);
+    if (!row) throw new Error(`no yard plot ${id}`);
+    return row;
+}
+
+/** The largest row this camp's ground holds (`YARD_LIMIT_BY_CAMP`). */
+export function campYardLimit(terrain: BaseTerrainId): YardPlot {
+    return yardPlotRow(YARD_LIMIT_BY_CAMP[terrain]);
+}
+
+/**
+ * Is it this camp's ground, and not the table, that stops the yard growing?
+ * True when the yard already holds the camp's limit and some other camp's
+ * limit is larger, so Persian's counter names the ground rather than saying
+ * the yard is as large as the counter sells. Always false while every camp
+ * shares one limit.
+ * `limits` is the table, a parameter so a spec can give camps different rows.
+ */
+export function campStopsYard(
+    yard: { w: number; h: number },
+    terrain: BaseTerrainId,
+    limits: Readonly<Record<BaseTerrainId, YardPlotId>> = YARD_LIMIT_BY_CAMP,
+): boolean {
+    const limit = yardPlotRow(limits[terrain]);
+    if (!yardHolds(yard, limit)) return false;
+    return Object.values(limits).some(other => !yardHolds(limit, yardPlotRow(other)));
+}
+
+/** The rows a yard up to this size can be: each row this one holds, itself included, in order. */
+export function yardPlotsUpTo(limit: { w: number; h: number }): readonly YardPlot[] {
+    return YARD_PLOTS.filter(plot => yardHolds(limit, plot));
+}
+
+/**
+ * The largest yard there can be today: the largest row any camp's limit
+ * reaches (15×15 while every camp is at `full`), and at least every tier's
+ * own yard (`yard-plots.config.spec.ts`). The 3D camp's flat ground is this
+ * size round the door (`campYardSquare`). Rows past it are in the table but
+ * no camp sells them, so no yard can stand at them.
+ */
+export const YARD_PLOT_LARGEST: YardPlot = Object.values(YARD_LIMIT_BY_CAMP)
+    .map(yardPlotRow)
+    .reduce((largest, plot) => (yardHolds(plot, largest) ? plot : largest));
 
 /** What the row costs at the counter, in Poké. */
 export function yardPlotPrice(id: YardPlotId): number {

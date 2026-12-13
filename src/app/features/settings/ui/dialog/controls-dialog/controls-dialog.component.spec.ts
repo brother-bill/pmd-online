@@ -17,12 +17,14 @@ import {
     DUNGEON_ACTIONS,
     DUNGEON_MENU_ACTIONS,
     GLOBAL_ACTIONS,
+    DUNGEON_FLOOR_PAD_BUTTONS,
     findBindingConflict,
 } from '../../../../../shared/config/input-bindings.config';
 import type { InputAction } from '../../../../../shared/config/input-bindings.config';
 import { ControlsDialogComponent } from './controls-dialog.component';
 import { CONTROLS_DIALOG, openControlsDialog } from '../../../../../core/dialogs/controls.dialog';
 import { enText } from '../../../../../../testing/en-pack';
+import { padButtonName } from '../../../../../shared/lib/controls-labels/controls-labels';
 
 /**
  * The Controls dialog is the only way a PLAYER reaches `InputBindingsService`
@@ -45,6 +47,10 @@ const transStub = {
         return text;
     },
 };
+
+/** A pad button's name in the dialog's words (the Xbox printing, the default). */
+const padName = (button: number): string =>
+    padButtonName(button, (key, params) => transStub.instant(key, params as Record<string, string | number> | undefined));
 
 interface Harness {
     fixture: ComponentFixture<ControlsDialogComponent>;
@@ -353,6 +359,67 @@ describe('ControlsDialogComponent', () => {
             });
         });
 
+        it("refuses the floor's own pad buttons to a dungeon action, naming the floor's use (#6105)", () => {
+            h = render();
+            const rt = padName(LibGamepadButton.RT);
+            const a = padName(LibGamepadButton.A);
+            startCapture(h, 'Use quick item 1');
+            h.pad(LibGamepadButton.RT);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_ITEM_1)).toEqual([]);
+            expect(h.notice()).toBe(
+                `${rt} opens the quick-item wheel on a dungeon floor. Press a different button, or Escape or B to cancel.`,
+            );
+            // The capture stays open for the next try.
+            expect(h.change('Use quick item 1').textContent?.trim()).toBe('Cancel');
+            h.pad(LibGamepadButton.A);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_ITEM_1)).toEqual([]);
+            expect(h.notice()).toContain(`${a} attacks and talks on a dungeon floor.`);
+
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.DUNGEON_ITEM_5, { button: LibGamepadButton.RT })).toEqual({
+                floor: 'itemWheel',
+                button: LibGamepadButton.RT,
+            });
+            for (const { button, use } of DUNGEON_FLOOR_PAD_BUTTONS) {
+                for (const action of [...DUNGEON_ACTIONS, ...DUNGEON_MENU_ACTIONS, INPUT_ACTIONS.SPRINT]) {
+                    expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, action, { button }), `${action} ${button}`).toEqual({ floor: use, button });
+                }
+            }
+            // Outside the dungeon group a floor's button is the surface's own business.
+            expect(findBindingConflict(DEFAULT_INPUT_BINDINGS, INPUT_ACTIONS.COLOSSEUM_ITEM, { button: LibGamepadButton.RT })).toBeNull();
+        });
+
+        it('gives B to a quick slot once Sprint is moved off it: B, L3 and R3 are bindings on a floor', () => {
+            h = render();
+            startCapture(h, 'Use quick item 1');
+            h.pad(LibGamepadButton.B);
+            // B is the claim's cancel while a capture is open, so the check is the config's.
+            expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.DUNGEON_ITEM_1, { button: LibGamepadButton.B })).toEqual({
+                action: INPUT_ACTIONS.SPRINT,
+                group: 'dungeon',
+            });
+            h.bindings.setBinding(INPUT_ACTIONS.SPRINT, { buttons: [] });
+            expect(findBindingConflict(h.bindings.bindings(), INPUT_ACTIONS.DUNGEON_ITEM_1, { button: LibGamepadButton.B })).toBeNull();
+            for (const button of [LibGamepadButton.B, LibGamepadButton.L3, LibGamepadButton.R3]) {
+                expect(DUNGEON_FLOOR_PAD_BUTTONS.map(entry => entry.button)).not.toContain(button);
+            }
+        });
+
+        it('keeps a saved binding on a floor button, and says on its row that it gives way there', () => {
+            localStorage.setItem(
+                STORAGE_KEY,
+                JSON.stringify({ v: 1, actions: { [INPUT_ACTIONS.DUNGEON_ITEM_1]: { keys: ['shift+1'], buttons: [LibGamepadButton.RT] } } }),
+            );
+            h = render();
+            const rt = padName(LibGamepadButton.RT);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_ITEM_1)).toEqual([LibGamepadButton.RT]);
+            const note = h.row('Use quick item 1').querySelector('.floor-clash');
+            expect(note?.textContent?.trim()).toBe(
+                `${rt} opens the quick-item wheel on a dungeon floor. This binding gives way to it there.`,
+            );
+            expect(h.change('Use quick item 1').getAttribute('aria-describedby')).toContain(note!.id);
+            expect(h.row('Use quick item 2').querySelector('.floor-clash')).toBeNull();
+        });
+
         it('captures Shift+digit by its physical key, so it reads the same on every layout', () => {
             h = render();
             startCapture(h, 'Use quick item 3');
@@ -384,12 +451,18 @@ describe('ControlsDialogComponent', () => {
 
         it('binds a pad button to the map through the dialog', () => {
             h = render();
-            // L3 is the map's walk-to cursor by default (dhud.map-walk), so
-            // the map size takes the left shoulder here.
+            // L3 is the map's walk-to cursor by default (dhud.map-walk), and
+            // the left shoulder is the emote ring's on a floor (#6105), so the
+            // walk-to cursor gives L3 up first.
+            h.bindings.setBinding(INPUT_ACTIONS.DUNGEON_MAP_WALK, { buttons: [] });
             startCapture(h, 'Map size: small, large or hidden');
             h.pad(LibGamepadButton.LB);
-            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([LibGamepadButton.LB]);
-            expect(h.row('Map size: small, large or hidden').textContent).toContain('Controller: Left bumper (LB)');
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([]);
+            h.pad(LibGamepadButton.L3);
+            expect(h.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MINIMAP)).toEqual([LibGamepadButton.L3]);
+            expect(h.row('Map size: small, large or hidden').textContent).toContain(
+                `Controller: ${padName(LibGamepadButton.L3)}`,
+            );
         });
     });
 
@@ -616,7 +689,7 @@ describe('ControlsDialogComponent', () => {
 
     it('checks the report shortcut against every surface, both ways', () => {
         h = render();
-        const report = h.row('Send a report').textContent ?? '';
+        const report = h.row('Report a bug').textContent ?? '';
         expect(report).toContain('Keyboard: F8');
         expect(report).toContain('Controller: Select');
 

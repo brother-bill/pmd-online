@@ -6,6 +6,7 @@ import { PMD_MOVE_OVERRIDES } from './pmd-move-overrides';
 import { PMD_MOVE_DATA } from './pmd-move-data.generated';
 import { PMD_MOVE_DESCRIPTIONS } from './pmd-move-descriptions';
 import { getCanonMoveRange } from './pmd-canon-ranges';
+import { moveRangeShortKey } from './move-range-tiles';
 import { ruleReach } from './move-rules/range';
 import { eosStatusMoveAccuracy } from './move-rules/status-chance';
 import { pmdGenerations as gens } from './pmd-generations';
@@ -321,18 +322,25 @@ export function moveDetails(moveName: string, genNum = 9): MoveDetails {
     };
 }
 
+/** A screen's translate call, as `describeMove` asks for one. */
+export type MoveTextTranslate = (key: string, params?: Record<string, string>) => string;
+
 /**
  * Human-readable move info (doc 08 Info panels): PMD-adapted numbers plus
- * the mainline short description for the effect. One English line, built
- * from `moveDetails`.
+ * the mainline short description for the effect. One line, built from
+ * `moveDetails`. The range is the move card's own word, tile count and all
+ * ("Range: Line 10 tiles", `story.moveDetails.rangeLine` over
+ * `moveRangeShortKey`), translated through the caller's `t`; the rest is
+ * still registry English.
  */
-export function describeMove(moveName: string, genNum = 9): string {
+export function describeMove(moveName: string, t: MoveTextTranslate, genNum = 9): string {
     const m = moveDetails(moveName, genNum);
     const stats =
         m.category === 'Status'
             ? `${m.type} · Status`
             : `${m.type} · ${m.category} · ${m.basePower} power · ${m.accuracy}% accuracy`;
-    return [`${stats} · range: ${m.range}`, m.description].filter(Boolean).join(' — ');
+    const range = t('story.moveDetails.rangeLine', { range: t(moveRangeShortKey(m.range)) });
+    return [`${stats} · ${range}`, m.description].filter(Boolean).join(' — ');
 }
 
 /** Re-export the Generations instance for use elsewhere */

@@ -48,6 +48,7 @@ import { MARKET } from '../../../../../../shared/config/balance.config';
 import { describeItem } from '../../../../../../shared/config/item-registry';
 import { hasItemIcon } from '../../../../../../shared/lib/items/item-icon';
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
+import { portraitOf } from '../../../../../../shared/lib/portraits/species-portrait';
 import { clamp } from '../../../../../../shared/lib/util/clamp';
 import { TradePostStore } from '../trade-post-store';
 import type { CounterLoader, VaultPick } from '../trade-post-store';
@@ -275,7 +276,8 @@ export class StallCounterState {
                             @if (listing.kind === 'pokemon' && listing.pokemon) {
                             <app-pokemon-icon
                                 class="art"
-                                [portraitUrl]="art.url(listing.pokemon.species) ?? undefined" />
+                                [portraitUrl]="art.url(portraitOf(listing.pokemon)) ?? undefined"
+                                [shiny]="listing.pokemon.shiny" />
                             }
                         </button>
                     </span>
@@ -292,7 +294,7 @@ export class StallCounterState {
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedListing(); as row) {
                 @if (row.kind === 'pokemon' && row.pokemon) {
-                <app-pokemon-icon class="art" [portraitUrl]="art.url(row.pokemon.species) ?? undefined" />
+                <app-pokemon-icon class="art" [portraitUrl]="art.url(portraitOf(row.pokemon)) ?? undefined" [shiny]="row.pokemon.shiny" />
                 } @else if (listingIcon(row); as id) {
                 <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
@@ -348,7 +350,7 @@ export class StallCounterState {
                             (focus)="point(slot.index)"
                             (click)="openPanel(slot.index)">
                             @if (pick.kind === 'pokemon') {
-                            <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.species) ?? undefined" />
+                            <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                             }
                         </button>
                     </span>
@@ -367,7 +369,7 @@ export class StallCounterState {
             <ng-container ngProjectAs="[pmdShelfArt]">
                 @if (selectedPick(); as pick) {
                 @if (pick.kind === 'pokemon') {
-                <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.species) ?? undefined" />
+                <app-pokemon-icon class="art" [portraitUrl]="art.url(pick.portrait) ?? undefined" [shiny]="pick.portrait.shiny" />
                 } @else if (pickIcon(pick); as id) {
                 <app-item-icon class="art" [itemId]="id" (failed)="iconFailed(id)" />
                 } @else {
@@ -665,6 +667,8 @@ export class StallCounterComponent {
 
     /** Portraits for the Pokémon tiles, one lookup per species. */
     protected readonly art = new SpeciesArtCache(inject(PortraitLoaderService));
+    /** For the template: a listed Pokémon's own face (its coat and arrived form). */
+    protected readonly portraitOf = portraitOf;
     /** Item ids whose every icon link failed: they draw the glyph instead. */
     private readonly brokenIcons = signal(new Set<string>());
     /** A write is still landing: a second press waits for it. */
@@ -822,9 +826,9 @@ export class StallCounterComponent {
         effect(() => {
             const species = [
                 ...this.myListings().flatMap(listing =>
-                    listing.kind === 'pokemon' && listing.pokemon ? [{ species: listing.pokemon.species }] : [],
+                    listing.kind === 'pokemon' && listing.pokemon ? [portraitOf(listing.pokemon)] : [],
                 ),
-                ...this.vaultPicks().flatMap(pick => (pick.kind === 'pokemon' ? [{ species: pick.species }] : [])),
+                ...this.vaultPicks().flatMap(pick => (pick.kind === 'pokemon' ? [pick.portrait] : [])),
             ];
             // Never rejects: a lookup that fails resolves to no portrait.
             if (species.length > 0) void this.art.load(species);
@@ -1051,7 +1055,7 @@ export class StallCounterComponent {
             give: [
                 pick.kind === 'item'
                     ? { kind: 'item' as const, itemId: pick.itemId, qty: quote.qty }
-                    : { kind: 'pokemon' as const, species: pick.species, level: pick.level },
+                    : { kind: 'pokemon' as const, species: pick.species, level: pick.level, portrait: pick.portrait },
                 { kind: 'count' as const, label: this.t('story.market.summary.listFee', { fee: quote.fee }) },
             ],
             get: [{ kind: 'count' as const, label: this.t('story.market.summary.whenSold', { net: quote.net }) }],

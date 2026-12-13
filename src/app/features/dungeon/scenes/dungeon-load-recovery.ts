@@ -127,8 +127,9 @@ export class DungeonLoadRecovery {
     async retry(): Promise<void> {
         let saved: PmdRunState | null;
         try {
-            // A held carry (the Pit's) goes home before the next entry
-            // reads the home bag, rather than racing the shutdown's.
+            // A held carry (an entry save that wrote nothing) goes home
+            // before the next entry reads the home bag, rather than racing
+            // the shutdown's.
             await this.host.settleCarry();
             saved = await this.savedRun();
         } catch (error) {

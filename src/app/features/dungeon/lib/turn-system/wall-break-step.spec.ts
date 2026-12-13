@@ -24,13 +24,15 @@ import type { DungeonEntity, EntityAction } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 import { canEnterTile, traversalOf } from './terrain-traversal';
 import { TurnEngine } from './turn-engine';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Absolute Mover breaks walls (it used to phase through them, as a Ghost
  * does). The leader's committed step onto a BREAKABLE wall breaks it before
  * the step resolves: the wall becomes ground in the tiles, the renderer (and
  * so the engine's walkability) and the store, the belly pays
- * `BALANCE.wallBreakBellyCost`, and an item buried in the wall is dug out
+ * `BALANCE.wallBreakBellyCost` (none since #6317, as in Explorers of Sky),
+ * and an item buried in the wall is dug out
  * onto the tile the leader now stands on, so the step's own pickup takes it.
  *
  * Driven through the real run loop over a real renderer, data manager and
@@ -75,7 +77,7 @@ function fixture(opts: FixtureOptions = {}) {
     const dataManager = renderer.getDataManager();
 
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
 
     let turns = 0;
     let belly = 100;
@@ -277,13 +279,14 @@ for (const site of SITES) {
             expect(indexAt(f.tiles, 2, 2)).not.toBe(indexAt(tilesFromRows(MAP), 2, 2));
         });
 
-        it('spends the belly cost, once', async () => {
+        it('costs no belly beyond the step, and no in-wall drain: the wall is floor (EoS, #6317)', async () => {
             const f = fixture({ steps: [{ x: 2, y: 3 }], speed: site.speed });
 
             await f.run();
 
-            expect(f.belly()).toBe(100 - BALANCE.wallBreakBellyCost);
-            expect(f.store.depleteBelly).toHaveBeenCalledWith(BALANCE.wallBreakBellyCost);
+            expect(BALANCE.wallBreakBellyCost).toBe(0);
+            expect(f.belly()).toBe(100);
+            expect(f.store.depleteBelly).not.toHaveBeenCalled();
         });
 
         it('digs out the buried item, which the step then picks up', async () => {

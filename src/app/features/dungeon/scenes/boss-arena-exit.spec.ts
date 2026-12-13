@@ -78,6 +78,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         dungeonTurnStore: {
             endReason: () => endReason, endCause: () => null, inventory: () => [], floorNumber: () => 99,
             shopTheftValue: () => 0, runMoney: () => 0, unpaidItems: () => [], endDungeon: vi.fn(), cleanseStickyItems: () => 0,
+            floorArrivalItems: () => null,
         },
         grants: { grant: vi.fn(async () => undefined) },
         crafting: { load: vi.fn(async () => new Set<string>()), learn: vi.fn(async () => []) },
@@ -88,7 +89,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
             bankToStorage: vi.fn(async () => undefined),
             unstickAll: vi.fn(async () => 0),
         },
-        db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
+        db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn(), pushSuspendedRun: vi.fn() },
         quicksaveRun: vi.fn(async () => undefined),
         dialogService: { open: vi.fn(() => ({ closed })) },
         changeScene: vi.fn(),

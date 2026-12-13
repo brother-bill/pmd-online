@@ -5,6 +5,7 @@ import { FakeCollection } from '../database/database.testing';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 import type { YardPlotId } from '../../../shared/config/home/yard-plots.config';
+import { CAMP_IDS } from '../../../shared/config/terrain-registry';
 
 /**
  * A yard upgrade from Persian's counter (#4606) is a bank debit on the
@@ -25,11 +26,11 @@ function roomsAt(tier: number, yard?: { w: number; h: number }, placed: Row[] = 
         room['id'] === 'yard' ? { ...room, placed } : room);
 }
 
-function setup(seed: { tier?: number; rooms?: Row[]; banked?: number; deedPurchase?: unknown } = {}) {
+function setup(seed: { tier?: number; rooms?: Row[]; banked?: number; deedPurchase?: unknown; terrain?: string } = {}) {
     const tier = seed.tier ?? 1;
     const collections = {
         pmdHome: new FakeCollection<Row>('id', [
-            { id: 'main', tier, rooms: seed.rooms ?? roomsAt(tier), visibility: 'private' },
+            { id: 'main', tier, rooms: seed.rooms ?? roomsAt(tier), visibility: 'private', ...(seed.terrain ? { terrain: seed.terrain } : {}) },
         ]),
         pmdProfile: new FakeCollection<Row>('id', [{
             id: 'main',
@@ -136,6 +137,17 @@ describe('buying a yard upgrade (#4606)', () => {
             expect(await save.buyYardPlot(plot, 1)).toBe('stale');
             expect(banked()).toBe(99_999);
             expect(receipt()).toBeUndefined();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('charges nothing for a row past the camp\'s limit, 15×15 on every camp today (#6142)', async () => {
+        for (const terrain of [undefined, ...CAMP_IDS]) {
+            const { save, banked, receipt, yardSize } = setup({ rooms: roomsAt(1, { w: 15, h: 15 }), terrain, banked: 999_999 });
+            for (const plot of ['broad', 'grand'] as const) expect(await save.buyYardPlot(plot, 1), `${String(terrain)} ${plot}`).toBe('stale');
+            expect(banked()).toBe(999_999);
+            expect(receipt()).toBeUndefined();
+            expect(yardSize()).toEqual({ w: 15, h: 15 });
             TestBed.resetTestingModule();
         }
     });

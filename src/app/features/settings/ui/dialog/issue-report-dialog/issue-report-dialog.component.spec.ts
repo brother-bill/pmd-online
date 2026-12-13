@@ -1,21 +1,32 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
-import { LiveAnnouncer } from '@angular/cdk/a11y';
+import { LibGamepadButton, LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import type { FeedbackOutcome } from '../../../../../core/services/crash-report/crash-report.service';
+import { BUG_REPORT_LIMITS, type BugReportKind } from '@singularity/pmd-contracts';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import {
-    IssueReportService,
-    type IssueReport,
-} from '../../../services/issue-report/issue-report.service';
-import { BALANCE } from '../../../../../shared/config/balance.config';
+    BUG_REPORT_GUEST,
+    BugReportService,
+    type BugReportOutcome,
+    type PreparedBugReport,
+} from '../../../services/bug-report/bug-report.service';
+import {
+    buildBugReportDiagnostics,
+    buildBugReportRequest,
+    type BugReportInput,
+} from '../../../services/bug-report/bug-report-payload';
 import { IssueReportDialogComponent } from './issue-report-dialog.component';
 
 /**
- * The issue report dialog (doc 51 §6), rendered against the REAL English
- * pack: it says "sent" only when the send said so, and a blocked or
- * unavailable send says which, and offers the same report to copy.
+ * "Report a bug" (#6342), rendered against the REAL English pack over a
+ * stand-in `BugReportService` whose reports are built by the real payload
+ * builder: the kind picker, the box, "What gets sent" (exactly the
+ * payload's values), the privacy line and Send, by keyboard and by pad, and
+ * what each outcome says and where it leaves focus.
  */
 
 const PACK_DIR = ['public/i18n', 'apps/pmd-online/public/i18n']
@@ -31,51 +42,67 @@ function lookup(key: string, tree: Record<string, unknown> = PACKS.en): unknown 
     return node;
 }
 
-const transStub = {
-    instant: (key: string, params?: Record<string, unknown>) => {
-        const text = lookup(key);
-        if (typeof text !== 'string') throw new Error(`missing en.json key: ${key}`);
-        return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? ''));
+const en = (key: string, params?: Record<string, unknown>): string => {
+    const text = lookup(key);
+    if (typeof text !== 'string') throw new Error(`missing en.json key: ${key}`);
+    return text.replace(/\{\{(\w+)\}\}/g, (_m, name: string) => String(params?.[name] ?? ''));
+};
+const transStub = { instant: en };
+
+const BASE_INPUT: BugReportInput = {
+    version: '2026.12.12',
+    revision: 'a1b2c3d',
+    sceneKey: 'DungeonScene',
+    location: 'dungeon',
+    run: { dungeonId: 'tiny-woods', floor: 4, runId: 'run-7f3a', itemsCarried: 12, inParty: true },
+    signedIn: true,
+    lastSyncedAt: '2026-12-12T17:00:00.000Z',
+    pendingLocalChanges: true,
+    errors: [
+        { at: '2026-12-12T17:01:00.000Z', where: 'save-sync', message: 'quota exceeded' },
+        { at: '2026-12-12T17:02:00.000Z', where: 'world', message: 'mail me at someone@example.com' },
+    ],
+    device: {
+        userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36',
+        viewport: { w: 1600, h: 900 },
+        dpr: 1.5,
+        touch: false,
+        coarse: false,
+        language: 'en',
     },
 };
 
-const REPORT: IssueReport = {
-    message: 'It froze on B4F',
-    summary: {
-        build: 'dev',
-        reportTag: '3fa9c2e1',
-        party: { active: true, size: 2 },
-        inWorld: false,
-        location: 'dungeon',
-        floor: 4,
-        isHost: false,
-        links: [],
-        hostChanges: 0,
-        desyncs: 1,
-        recoveries: 0,
-        connectivity: { routes: [], localCandidates: [], turn: null, rejoin: null },
-        intentDelivery: { pending: 0, oldestAgeMs: 0, maxTries: 0, resends: 0, giveUps: 0, buffered: 0 },
-        turnClock: { round: 4, waitingOn: 1, waitedMs: 2_000 },
-        health: {
-            rates: [],
-            buffered: [],
-            drops: { graceful: 0, 'ice-disconnected': 0, 'ice-failed': 0, unbound: 0, stalled: 0 },
-            rejoins: { rejoining: 0, rejoined: 0, empty: 0, offline: 0, full: 0 },
-            rejoinHistory: [],
-            degraded: { tripped: [], active: [] },
-        },
-        world: { state: 'off', reason: null, unavailable: null, transitions: [] },
-        attempts: [],
-        log: { entries: 0, dropped: 0, sessionMs: 0, traffic: { party: { send: 0, recv: 0 }, world: { send: 0, recv: 0 } } },
-    },
-    log: [],
-};
-
-function fakeReports(outcome: FeedbackOutcome) {
+/** A report as `BugReportService.prepare` makes one, from the real builder. */
+function prepared(kind: BugReportKind, text: string, input: BugReportInput, userId: number | null): PreparedBugReport {
+    const request = buildBugReportRequest(kind, text, buildBugReportDiagnostics(input));
+    const d = request.diagnostics;
     return {
-        prepare: vi.fn(async (message: string) => ({ ...REPORT, message })),
-        send: vi.fn(async (): Promise<FeedbackOutcome> => outcome),
-        text: vi.fn((report: IssueReport) => `REPORT:${report.message}`),
+        request,
+        owner: { version: 1, userId, signedIn: userId !== null },
+        preview: [
+            { field: 'account', value: userId === null ? BUG_REPORT_GUEST : String(userId) },
+            { field: 'kind', value: request.kind },
+            { field: 'text', value: request.text ?? '' },
+            { field: 'build', value: JSON.stringify(d.build) },
+            { field: 'screen', value: JSON.stringify(d.screen) },
+            { field: 'run', value: JSON.stringify(d.run) },
+            { field: 'sync', value: JSON.stringify(d.sync) },
+            { field: 'errors', value: JSON.stringify(d.errors) },
+            { field: 'device', value: JSON.stringify(d.device) },
+        ],
+    };
+}
+
+interface FakeState {
+    input: BugReportInput;
+    userId: number | null;
+}
+
+function fakeReports(outcome: BugReportOutcome, state: FakeState) {
+    return {
+        state,
+        prepare: vi.fn((kind: BugReportKind, text: string) => prepared(kind, text, state.input, state.userId)),
+        send: vi.fn(async (_report: PreparedBugReport): Promise<BugReportOutcome> => outcome),
     };
 }
 
@@ -91,138 +118,356 @@ function stubClipboard(writeText: (text: string) => Promise<void>): () => void {
 /** A macrotask: every promise the send or the copy chained has settled by then. */
 const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 
-function render(outcome: FeedbackOutcome) {
-    const reports = fakeReports(outcome);
+function configure(outcome: BugReportOutcome, state: Partial<FakeState> = {}, online = true) {
+    const reports = fakeReports(outcome, { input: BASE_INPUT, userId: 42, ...state });
     const close = vi.fn();
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         providers: [
-            { provide: IssueReportService, useValue: reports },
+            { provide: BugReportService, useValue: reports },
             { provide: DialogRef, useValue: { close } },
             { provide: TranslationService, useValue: transStub },
+            { provide: ONLINE_FEATURES, useValue: online },
         ],
     });
+    return { reports, close };
+}
+
+function render(outcome: BugReportOutcome, state: Partial<FakeState> = {}, online = true) {
+    const { reports, close } = configure(outcome, state, online);
     const fixture = TestBed.createComponent(IssueReportDialogComponent);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const button = (cls: string) => root.querySelector<HTMLButtonElement>(`button.${cls}`);
+    const kindButton = (kind: BugReportKind) => root.querySelector<HTMLButtonElement>(`button.kind[data-kind="${kind}"]`)!;
+    const row = (field: string) => root.querySelector<HTMLElement>(`.preview .row[data-field="${field}"]`);
     const type = (text: string) => {
         const box = root.querySelector<HTMLTextAreaElement>('#issue-report-message')!;
         box.value = text;
         box.dispatchEvent(new Event('input'));
         fixture.detectChanges();
     };
-    const sendAndSettle = async () => {
-        button('send-report')!.click();
+    const flush = async () => {
         fixture.detectChanges();
         await settle();
         fixture.detectChanges();
     };
-    return { fixture, root, reports, close, button, type, sendAndSettle };
+    const sendAndSettle = async () => {
+        button('send-report')!.click();
+        await flush();
+    };
+    return { fixture, root, reports, close, button, kindButton, row, type, flush, sendAndSettle };
 }
 
-describe('issue report dialog', () => {
-    it('labels the box, bounds it, and says exactly what goes with the message', () => {
-        const { root, button } = render('sent');
-        const box = root.querySelector<HTMLTextAreaElement>('textarea#issue-report-message')!;
-        expect(root.querySelector('label[for="issue-report-message"]')?.textContent).toContain('What happened?');
-        expect(box.getAttribute('maxlength')).toBe(String(BALANCE.issueReportMaxChars));
-        expect(box.getAttribute('aria-describedby')).toBe('issue-report-count issue-report-what');
-        const what = root.querySelector('#issue-report-what')!.textContent!;
-        expect(what).toContain('multiplayer log');
-        expect(what).toContain('No names, no chat');
-        // A pad cannot type: Send is live with the box empty.
-        expect(button('send-report')!.disabled).toBe(false);
-        expect(button('copy-report')).toBeNull();
-    });
+const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
-    it('sent: sends what was typed, says so, and hands focus to the frame\'s X', async () => {
-        const { root, reports, button, type, sendAndSettle, close } = render('sent');
-        type('It froze on B4F');
-        expect(root.querySelector('#issue-report-count')?.textContent).toContain('15 / 1000');
-        await sendAndSettle();
+describe('report a bug dialog', () => {
+    describe('the form', () => {
+        it('reads top to bottom: title, kind, box, what gets sent, the privacy line, Send', () => {
+            const { root, button } = render({ outcome: 'sent', ticketId: 1 });
+            expect(text(root.querySelector('h2'))).toBe('Report a bug');
 
-        expect(reports.prepare).toHaveBeenCalledWith('It froze on B4F');
-        expect(reports.send).toHaveBeenCalledOnce();
-        const status = root.querySelector('.status[data-phase="sent"]')!;
-        expect(status.getAttribute('role')).toBe('status');
-        expect(status.textContent).toContain('Report sent');
-        expect(button('send-report')).toBeNull();
-        expect(button('copy-report')).toBeNull();
-        // Sent leaves nothing to do but close, and closing is the X's.
-        expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
-        expect(document.activeElement).toBe(button('frame-close'));
+            const group = root.querySelector<HTMLElement>('[role="group"]')!;
+            const labelId = group.getAttribute('aria-labelledby')!;
+            expect(text(root.querySelector(`#${labelId}`))).toBe('What is it?');
+            const kinds = [...group.querySelectorAll<HTMLButtonElement>('button.kind')];
+            expect(kinds.map(k => text(k))).toEqual(['Bug', 'Idea', 'Question']);
+            expect(kinds.map(k => k.getAttribute('aria-pressed'))).toEqual(['true', 'false', 'false']);
+            for (const k of kinds) {
+                expect(k.hasAttribute('libgamebtn')).toBe(true);
+                expect(k.getAttribute('variant')).toBe('card');
+            }
 
-        button('frame-close')!.click();
-        expect(close).toHaveBeenCalledWith();
-    });
+            const box = root.querySelector<HTMLTextAreaElement>('textarea#issue-report-message')!;
+            expect(text(root.querySelector('label[for="issue-report-message"]'))).toContain('(optional)');
+            // It opens on the box (Bug already pressed): the commonest report is typed at once.
+            expect(box.hasAttribute('cdkfocusinitial')).toBe(true);
+            expect(box.getAttribute('maxlength')).toBe(String(BUG_REPORT_LIMITS.textMaxChars));
 
-    it('blocked: says it was not sent, offers a retry and the copy, never "sent"', async () => {
-        const writeText = vi.fn((_text: string) => Promise.resolve());
-        const restore = stubClipboard(writeText);
-        try {
-            const { root, reports, button, type, sendAndSettle, fixture } = render('blocked');
-            type('Desync on B2F');
-            await sendAndSettle();
+            expect(text(root.querySelector('#issue-report-preview-heading'))).toBe('What gets sent');
+            expect(text(root.querySelector('.privacy'))).toBe(en('story.issueReport.privacy'));
 
-            const status = root.querySelector('.status[data-phase="blocked"]')!;
-            expect(status.getAttribute('role')).toBe('alert');
-            expect(status.textContent).toContain('could not be sent');
-            expect(root.textContent).not.toContain('Report sent');
-            expect(button('send-report')!.textContent).toContain('Try again');
+            // A pad cannot type: Send is live with the box empty.
+            expect(button('send-report')!.disabled).toBe(false);
+            expect(text(button('send-report'))).toBe('Send report');
+            expect(button('copy-report')).toBeNull();
 
-            const announce = vi.spyOn(TestBed.inject(LiveAnnouncer), 'announce').mockResolvedValue();
-            button('copy-report')!.click();
-            await settle();
+            // Document order is the reading order and the Tab order.
+            const parts = ['kinds', 'message', 'preview', 'privacy', 'send-report'];
+            const order = [...root.querySelectorAll(parts.map(part => `.${part}`).join(', '))]
+                .map(el => parts.find(part => el.classList.contains(part)));
+            expect(order).toEqual(['kinds', 'message', 'preview', 'privacy', 'send-report']);
+        });
+
+        it('the preview shows exactly the payload\'s values', () => {
+            const { root, row, reports } = render({ outcome: 'sent', ticketId: 1 });
+            const report = reports.prepare.mock.results[0].value as PreparedBugReport;
+            const d = report.request.diagnostics;
+
+            expect([...root.querySelectorAll('.preview .row')].map(r => r.getAttribute('data-field')))
+                .toEqual(['account', 'build', 'screen', 'run', 'sync', 'errors', 'device']);
+            expect(text(row('account')?.querySelector('dt'))).toBe('Account');
+            expect(text(row('account')?.querySelector('dd'))).toBe('#42');
+            expect(text(row('build')?.querySelector('dd'))).toBe(`${d.build.version} (${d.build.revision})`);
+            expect(text(row('screen')?.querySelector('dd'))).toBe(`${d.screen.scene} · ${d.screen.location}`);
+            const run = d.run!;
+            expect(text(row('run')?.querySelector('dd'))).toBe(
+                `${run.dungeonId}, floor ${run.floor}, ${run.itemsCarried} items carried, in a party (run ${run.runId})`,
+            );
+            expect(text(row('sync')?.querySelector('dd'))).toBe(
+                `Last upload: ${d.sync.lastUploadAt}. Changes not uploaded yet: yes.`,
+            );
+            // The errors as filed: scrubbed, one item each.
+            const errors = [...row('errors')!.querySelectorAll('li')].map(li => text(li));
+            expect(errors).toEqual(d.errors.map(e => `${e.where}: ${e.message}`));
+            expect(errors.join(' ')).not.toContain('someone@example.com');
+            expect(errors.join(' ')).toContain('[email]');
+            const dev = d.device;
+            expect(text(row('device')?.querySelector('dd'))).toBe(
+                `${dev.browser} on ${dev.os}, desktop, ${dev.viewport.w}×${dev.viewport.h} at ${dev.dpr}×, touch: no, language: ${dev.language}`,
+            );
+        });
+
+        it('a guest outside a dungeon, never uploaded and with no errors, says so', () => {
+            const { row } = render({ outcome: 'sent', ticketId: 1 }, {
+                userId: null,
+                input: { ...BASE_INPUT, run: null, signedIn: false, lastSyncedAt: null, pendingLocalChanges: false, errors: [] },
+            });
+            expect(text(row('account')?.querySelector('dd'))).toBe('Guest');
+            expect(text(row('run')?.querySelector('dd'))).toBe('Not in a dungeon');
+            expect(text(row('sync')?.querySelector('dd'))).toBe('Last upload: never. Changes not uploaded yet: no.');
+            expect(text(row('errors')?.querySelector('dd'))).toBe('None');
+        });
+
+        it('re-reads the report at Send: what is filed is the game at the press, and the rows follow it', async () => {
+            const { reports, row, kindButton, type, sendAndSettle, fixture } = render({ outcome: 'rate-limited' });
+            expect(reports.prepare).toHaveBeenCalledExactlyOnceWith('bug', '');
+
+            kindButton('idea').click();
             fixture.detectChanges();
-            // The same report that was tried, not a fresh one.
-            expect(reports.prepare).toHaveBeenCalledOnce();
-            expect(writeText).toHaveBeenCalledWith('REPORT:Desync on B2F');
-            const line = root.querySelector('.copy-status')!;
-            expect(line.textContent).toContain('Report copied');
-            // Announced through LiveAnnouncer, so the line is no live region of its own.
-            expect(line.hasAttribute('role')).toBe(false);
-            expect(announce).toHaveBeenCalledExactlyOnceWith(line.textContent!.trim(), 'polite');
-        } finally {
-            restore();
-        }
-    });
-
-    it('unavailable: says this build cannot send, drops Send, and falls back to a box when the clipboard refuses', async () => {
-        const restore = stubClipboard(() => Promise.reject(new Error('denied')));
-        try {
-            const { root, button, sendAndSettle, fixture, close } = render('unavailable');
+            type('More fishing spots');
+            reports.state.input = { ...BASE_INPUT, run: { ...BASE_INPUT.run!, floor: 9 } };
             await sendAndSettle();
 
-            const status = root.querySelector('.status[data-phase="unavailable"]')!;
-            expect(status.getAttribute('role')).toBe('alert');
-            expect(status.textContent).toContain('cannot send reports');
-            expect(root.textContent).not.toContain('Report sent');
+            expect(reports.prepare).toHaveBeenLastCalledWith('idea', 'More fishing spots');
+            const filed = reports.send.mock.calls[0][0];
+            expect(filed).toBe(reports.prepare.mock.results[1].value);
+            expect(filed.request.kind).toBe('idea');
+            expect(filed.request.text).toBe('More fishing spots');
+            expect(text(row('run')?.querySelector('dd'))).toContain('floor 9');
+        });
+
+        it('the community build offers nothing to send', () => {
+            const { root, reports, button } = render({ outcome: 'sent', ticketId: 1 }, {}, false);
+            expect(root.querySelector('app-online-unavailable')).not.toBeNull();
+            expect(reports.prepare).not.toHaveBeenCalled();
             expect(button('send-report')).toBeNull();
-            expect(document.activeElement).toBe(button('copy-report'));
+            expect(root.querySelector('.kinds')).toBeNull();
+        });
+    });
 
-            button('copy-report')!.click();
-            await settle();
+    describe('keyboard', () => {
+        it('Enter and Space press a kind, and the pressed card moves', () => {
+            const { kindButton, fixture } = render({ outcome: 'sent', ticketId: 1 });
+            kindButton('idea').focus();
+            pressActivationKey(kindButton('idea'), 'Enter');
             fixture.detectChanges();
-            const fallback = root.querySelector<HTMLTextAreaElement>('textarea#issue-report-text')!;
-            expect(fallback.readOnly).toBe(true);
-            expect(root.querySelector('.copy-status')?.textContent).toContain("Couldn't copy automatically");
-            expect(fallback.value).toBe('REPORT:');
-            expect(root.querySelector('label[for="issue-report-text"]')).not.toBeNull();
+            expect(kindButton('idea').getAttribute('aria-pressed')).toBe('true');
+            expect(kindButton('bug').getAttribute('aria-pressed')).toBe('false');
 
+            kindButton('question').focus();
+            pressActivationKey(kindButton('question'), ' ');
+            fixture.detectChanges();
+            expect(kindButton('question').getAttribute('aria-pressed')).toBe('true');
+            expect(kindButton('idea').getAttribute('aria-pressed')).toBe('false');
+        });
+
+        it.each([['Enter'], [' ']] as const)('%j on Send sends the chosen kind', async key => {
+            const { reports, kindButton, button, fixture, flush } = render({ outcome: 'sent', ticketId: 9 });
+            pressActivationKey(kindButton('question'), 'Enter');
+            fixture.detectChanges();
+            button('send-report')!.focus();
+            pressActivationKey(button('send-report')!, key);
+            await flush();
+            expect(reports.send).toHaveBeenCalledOnce();
+            expect(reports.send.mock.calls[0][0].request.kind).toBe('question');
+        });
+    });
+
+    describe('controller', () => {
+        let restoreVisibility: () => void;
+
+        beforeEach(() => {
+            // jsdom lays nothing out; the pad walks controls with an offsetParent.
+            const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'offsetParent');
+            Object.defineProperty(HTMLElement.prototype, 'offsetParent', {
+                configurable: true, get(this: HTMLElement) { return this.parentElement; },
+            });
+            restoreVisibility = () => {
+                if (descriptor) Object.defineProperty(HTMLElement.prototype, 'offsetParent', descriptor);
+            };
+        });
+
+        afterEach(() => {
+            TestBed.inject(DialogService).closeAll();
+            document.querySelectorAll('.cdk-overlay-container').forEach(node => node.remove());
+            restoreVisibility();
+        });
+
+        it('the pad walks kind, box, Send, and A presses', async () => {
+            const { reports } = configure({ outcome: 'sent', ticketId: 31 });
+            const dialogs = TestBed.inject(DialogService);
+            const tick = () => TestBed.inject(ApplicationRef).tick();
+            const pad = (b: number) => {
+                const gamepad = TestBed.inject(LibGamepadService);
+                gamepad.setVirtualButton(b, true);
+                gamepad.setVirtualButton(b, false);
+                tick();
+            };
+            dialogs.open(IssueReportDialogComponent);
+            tick();
+            await settle();
+            tick();
+            const pane = document.querySelector<HTMLElement>('cdk-dialog-container')!;
+            const kind = (k: BugReportKind) => pane.querySelector<HTMLButtonElement>(`button.kind[data-kind="${k}"]`)!;
+            const box = pane.querySelector<HTMLTextAreaElement>('#issue-report-message')!;
+            const send = pane.querySelector<HTMLButtonElement>('button.send-report')!;
+
+            // Where it opens (the box) is CDK's, pinned with layout in
+            // issue-report-shortcut.component.spec.ts; start the walk there.
+            box.focus();
+            pad(LibGamepadButton.DPAD_UP);
+            pad(LibGamepadButton.DPAD_UP);
+            pad(LibGamepadButton.DPAD_UP);
+            expect(document.activeElement).toBe(kind('bug'));
+            pad(LibGamepadButton.DPAD_DOWN);
+            expect(document.activeElement).toBe(kind('idea'));
+            pad(LibGamepadButton.A);
+            expect(kind('idea').getAttribute('aria-pressed')).toBe('true');
+            pad(LibGamepadButton.DPAD_DOWN);
+            expect(document.activeElement).toBe(kind('question'));
+            pad(LibGamepadButton.DPAD_DOWN);
+            expect(document.activeElement).toBe(box);
+            pad(LibGamepadButton.DPAD_DOWN);
+            expect(document.activeElement).toBe(send);
+            pad(LibGamepadButton.A);
+            await settle();
+            tick();
+
+            expect(reports.send).toHaveBeenCalledOnce();
+            expect(reports.send.mock.calls[0][0].request.kind).toBe('idea');
+            expect(text(pane.querySelector('.status[data-phase="sent"]'))).toBe('Report #31 sent. Thank you!');
+        });
+    });
+
+    describe('outcomes', () => {
+        it('sent: names the ticket, drops the form and Send, and hands focus to the frame\'s X', async () => {
+            const { root, button, sendAndSettle, close } = render({ outcome: 'sent', ticketId: 6400 });
+            await sendAndSettle();
+            const status = root.querySelector('.status[data-phase="sent"]')!;
+            expect(status.getAttribute('role')).toBe('status');
+            expect(text(status)).toBe('Report #6400 sent. Thank you!');
+            expect(root.querySelector('.kinds')).toBeNull();
+            expect(root.querySelector('#issue-report-message')).toBeNull();
+            // Sent leaves nothing to do but close, and closing is the X's.
+            expect(root.querySelectorAll('button:not([data-pmd-frame-close])')).toHaveLength(0);
+            expect(document.activeElement).toBe(button('frame-close'));
             button('frame-close')!.click();
             expect(close).toHaveBeenCalledWith();
-        } finally {
-            restore();
-        }
-    });
+        });
 
-    it('a send that throws reads as not sent', async () => {
-        const { root, reports, sendAndSettle } = render('sent');
-        reports.send.mockRejectedValueOnce(new Error('boom'));
-        await sendAndSettle();
-        expect(root.querySelector('.status[data-phase="blocked"]')).not.toBeNull();
-        expect(root.textContent).not.toContain('Report sent');
+        it('sent with no ticket number still says sent', async () => {
+            const { root, sendAndSettle } = render({ outcome: 'sent', ticketId: null });
+            await sendAndSettle();
+            expect(text(root.querySelector('.status[data-phase="sent"]'))).toBe('Report sent. Thank you!');
+        });
+
+        it.each([
+            ['report-limit', 'story.issueReport.status.reportLimit'],
+            ['rate-limited', 'story.issueReport.status.rateLimited'],
+            ['offline', 'story.issueReport.status.offline'],
+        ] as const)('%s: says so, keeps Send as Try again, and focus on it', async (outcome, key) => {
+            const { root, button, sendAndSettle } = render({ outcome });
+            button('send-report')!.focus();
+            await sendAndSettle();
+            const status = root.querySelector(`.status[data-phase="${outcome}"]`)!;
+            expect(status.getAttribute('role')).toBe('alert');
+            expect(text(status)).toBe(en(key));
+            expect(root.textContent).not.toContain('sent. Thank you');
+            expect(text(button('send-report'))).toBe('Try again');
+            expect(button('send-report')!.disabled).toBe(false);
+            expect(button('copy-report')).toBeNull();
+            expect(document.activeElement).toBe(button('send-report'));
+        });
+
+        it('fallback-sent: says it went to the developers\' error log, and focus goes to the X', async () => {
+            const { root, button, sendAndSettle } = render({ outcome: 'fallback-sent' });
+            await sendAndSettle();
+            const status = root.querySelector('.status[data-phase="fallback-sent"]')!;
+            expect(status.getAttribute('role')).toBe('status');
+            expect(text(status)).toBe("Report sent to the developers' error log. Thank you!");
+            expect(button('send-report')).toBeNull();
+            expect(document.activeElement).toBe(button('frame-close'));
+        });
+
+        it('fallback-copy: offers the report to copy, with focus on Copy, and a box when the clipboard refuses', async () => {
+            const restore = stubClipboard(() => Promise.reject(new Error('denied')));
+            try {
+                const { root, button, sendAndSettle, fixture } = render({ outcome: 'fallback-copy', text: 'kind: bug\ntext: x' });
+                await sendAndSettle();
+                const status = root.querySelector('.status[data-phase="fallback-copy"]')!;
+                expect(status.getAttribute('role')).toBe('alert');
+                expect(text(status)).toBe(en('story.issueReport.status.fallbackCopy'));
+                expect(text(button('send-report'))).toBe('Try again');
+                expect(document.activeElement).toBe(button('copy-report'));
+
+                button('copy-report')!.click();
+                await settle();
+                fixture.detectChanges();
+                const fallback = root.querySelector<HTMLTextAreaElement>('textarea#issue-report-text')!;
+                expect(fallback.readOnly).toBe(true);
+                expect(fallback.value).toBe('kind: bug\ntext: x');
+                expect(text(root.querySelector('.copy-status'))).toContain("Couldn't copy automatically");
+            } finally {
+                restore();
+            }
+        });
+
+        it('fallback-copy copies the outcome\'s text', async () => {
+            const writeText = vi.fn((_text: string) => Promise.resolve());
+            const restore = stubClipboard(writeText);
+            try {
+                const { root, button, sendAndSettle, fixture } = render({ outcome: 'fallback-copy', text: 'REPORT TEXT' });
+                await sendAndSettle();
+                button('copy-report')!.click();
+                await settle();
+                fixture.detectChanges();
+                expect(writeText).toHaveBeenCalledWith('REPORT TEXT');
+                expect(text(root.querySelector('.copy-status'))).toContain('Report copied');
+            } finally {
+                restore();
+            }
+        });
+
+        it('account-changed: prepares again and shows the new account before a resend', async () => {
+            const { root, reports, row, sendAndSettle, button } = render({ outcome: 'account-changed' });
+            reports.state.userId = 77;
+            await sendAndSettle();
+            expect(reports.prepare).toHaveBeenCalledTimes(3);
+            expect(text(row('account')?.querySelector('dd'))).toBe('#77');
+            expect(text(root.querySelector('.status[data-phase="account-changed"]'))).toBe(en('story.issueReport.status.accountChanged'));
+            expect(text(button('send-report'))).toBe('Try again');
+        });
+
+        it('a prepare that throws reads as not sent, with Send kept', async () => {
+            const { root, reports, sendAndSettle, button } = render({ outcome: 'sent', ticketId: 1 });
+            reports.prepare.mockImplementationOnce(() => { throw new Error('boom'); });
+            await sendAndSettle();
+            expect(reports.send).not.toHaveBeenCalled();
+            expect(root.querySelector('.status[data-phase="failed"]')?.getAttribute('role')).toBe('alert');
+            expect(root.textContent).not.toContain('sent. Thank you');
+            expect(text(button('send-report'))).toBe('Try again');
+        });
     });
 
     it('has every key it uses in en, es and ja', () => {
@@ -230,8 +475,14 @@ describe('issue report dialog', () => {
             join(PACK_DIR, '../../src/app/features/settings/ui/dialog/issue-report-dialog/issue-report-dialog.component.ts'),
             'utf-8',
         );
-        const keys = new Set([...source.matchAll(/'(story\.issueReport\.[A-Za-z.]+)'/g)].map(m => m[1]));
-        expect(keys.size).toBeGreaterThan(12);
+        const literal = [...source.matchAll(/'(story\.issueReport\.[A-Za-z.]+)'/g)].map(m => m[1]);
+        const built = [
+            ...['bug', 'idea', 'question'].map(k => `story.issueReport.kind.${k}`),
+            ...['desktop', 'phone', 'tablet'].map(k => `story.issueReport.formFactor.${k}`),
+            ...['account', 'build', 'screen', 'run', 'sync', 'errors', 'device'].map(k => `story.issueReport.preview.${k}`),
+        ];
+        const keys = new Set([...literal, ...built, 'bugReport.menu.label', 'bugReport.menu.hint']);
+        expect(keys.size).toBeGreaterThan(40);
         for (const [lang, tree] of Object.entries(PACKS)) {
             for (const key of keys) expect(typeof lookup(key, tree), `${lang}: ${key}`).toBe('string');
         }

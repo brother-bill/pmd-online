@@ -69,8 +69,8 @@ minimum target through both supported mounting contexts. The rail retains a
 stable height at page boundaries to avoid a resize/pagination feedback loop.
 
 The historical inventory and measurements below describe the original sweep.
-The storage and trade-post follow-ups still own their panel proportions and
-row content; this foundation changes only the shared behavior and controls.
+The storage and trade-post dialogs keep their own panel proportions and row
+content (§7b); this foundation changes only the shared behavior and controls.
 
 **The owner's words:**
 
@@ -348,10 +348,10 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    written), one page per tap,
    glyph in an `aria-hidden` span. `disabled` + `visibility: hidden` at the
    ends, so the row does not reflow between pages.
-3. **Drag-to-page is designed but not built** (§11). A vertical pointer
-   drag past a threshold turns one page, `touch-action: pan-x`, synthetic
-   click suppressed past the threshold. Deferred because *the threshold is
-   the design* and it cannot be verified without Playwright.
+3. **Drag-to-page was designed and never built** (R2, #6475). A
+   vertical pointer drag past a threshold turns one page, `touch-action:
+   pan-x`, synthetic click suppressed past the threshold. It waited on a
+   browser test because *the threshold is the design*.
 
 ### 3.5 Behavior across the 0.75×–2× player scale range
 
@@ -952,7 +952,7 @@ frame at 85dvh left the body **127 authored px** — eight icons, in one row.
 `size="full"` gives it 96dvw × 92dvh and trims the frame padding, and the
 same body holds three rows of twelve. Unconditionally, and NOT bound per
 state the way `table-dialog` binds it: the action menu is a card OVER the
-grid rather than a second state of the dialog (see the follow-ups below), so
+grid rather than a second state of the dialog (see the playtest fixes below), so
 the dialog only ever has one size and there is no `:not(.size-full)` rule to
 keep in step with the modifier.
 
@@ -960,7 +960,7 @@ The footer went from three stacked blocks to one row (the preview line and
 Close side by side) for the same reason: at zoom 3 every authored pixel of
 chrome is a pixel of grid, and that row alone was worth another row of icons.
 
-### Three follow-ups from the same playtest
+### Three fixes from the same playtest
 
 All three were reported against the first cut of the grid, and each one is a
 rule rather than a tweak.
@@ -1348,11 +1348,11 @@ call (`moveToParty` / `moveToStorage` / `setLeader` / `removeFromRoster`).
 **No schema change** — named boxes would need a field and a migration, and
 this is not that ticket.
 
-**Follow-ups.** Three older Pokémon faces are hand-rolled subsets of
-`PokemonIconComponent` and should adopt it: `home-residents-dialog` (`.icon`
-+ `.level`), `travelling-pokemon-pane` and `partner-select-dialog`.
-`scripts/probe-register-keys.cjs` walks the row markup and needs porting to
-the box before it is run again.
+**Left after it** (both under Open items). Three older Pokémon faces are
+hand-rolled subsets of `PokemonIconComponent` and should adopt it:
+`home-residents-dialog` (`.icon` + `.level`), `travelling-pokemon-pane` and
+`partner-select-dialog`. `scripts/probe-register-keys.cjs` walks the row
+markup and is stale; its checks live in the unit spec now.
 
 ---
 
@@ -1433,7 +1433,7 @@ The remaining migrations in §7 pick their side from the table: `kecleon-shop`
 `trade-post`, `dojo`, `team-log`, `home-residents`, `home-visit`,
 `pokemon-selector` and the `home-editor` palette are grid candidates wherever
 their rows carry more than one control, and `hub-menu` / `rescue-reward` stay
-cursor lists. **Those are a follow-up ticket, not this one.**
+cursor lists. **Those were the sweep's (§7b), not this ticket's.**
 
 ---
 
@@ -1847,9 +1847,9 @@ role. It is unverified, not verified-green.
       `sticky-held-items.dialog.spec.ts` rewritten for the box;
       `checkbox-keyboard.spec.ts` follows the one checkbox left (the shiny
       filter); the sweep and scroll-ownership audits know one grid helper
-- [ ] Follow-ups: `home-residents-dialog`, `travelling-pokemon-pane` and
-      `partner-select-dialog` adopt `PokemonIconComponent`; port
-      `scripts/probe-register-keys.cjs` to the box
+- [ ] Under Open items: `home-residents-dialog`, `travelling-pokemon-pane`
+      and `partner-select-dialog` adopt `PokemonIconComponent`; the stale
+      `scripts/probe-register-keys.cjs` is not ported
 
 ### The sweep — twelve surfaces (2026-09-14, §7b)
 
@@ -1909,10 +1909,9 @@ fractional-pixel clip, and the container that must not be sized by the
 list. It did NOT touch `cursor-list/` only in the end: a consumer has to
 bound the list's container, which is a line of the consumer's CSS.
 
-**R2 — drag-to-page touch gestures.** Vertical pointer drag ≥24px = one
-page, `touch-action: pan-x`, synthetic click suppressed past the threshold.
-Deferred because the threshold *is* the design and it cannot be verified
-without Playwright. Depends on nothing; do it in a session that can run e2e.
+**R2 — drag-to-page touch gestures. Not built** (#6475). Vertical pointer drag ≥24px = one page, `touch-action: pan-x`,
+synthetic click suppressed past the threshold. It waited on a browser test
+because the threshold *is* the design.
 
 **R3 — `semantics="multi"`. ANSWERED 2026-09-14, and not by building it.**
 The plan was to grow grid semantics INTO `PmdCursorListDirective` for rows
@@ -1945,3 +1944,23 @@ document except that reading the seam is what found it.
 Acceptance for each follows the house format (lint, `tsc -p
 tsconfig.app.json`, `pnpm run test`, `validate:story-keys`; Playwright
 where the session can run it; `git status --porcelain` in the handoff).
+
+## Open items
+
+Checked against the code on 2026-12-12. R1, R3, R4 and R5 (the sweep, §7b)
+and the four adopters (§6–§6g) are built, and `story-text-dialog` no longer
+listens for arrows on the document (R6). This is what the doc still leaves
+undone.
+
+- #6474 **Three Pokémon faces adopt `PokemonIconComponent`** (§6f).
+  `home-residents-dialog`, `travelling-pokemon-pane` and
+  `partner-select-dialog` still draw their own portrait `<img>` and level;
+  only the register uses the shared icon.
+- none (the probe is stale and its checks moved to
+  `team-management-dialog.component.spec.ts`, §6f)
+  **Port `scripts/probe-register-keys.cjs` to the register's box.** The
+  probe's own header says every assertion has a unit-spec home; deleting it
+  is the tidy end, porting it buys nothing.
+- #6475 **R2, drag-to-page on touch** (§3.4). Not built: a touch player
+  pages with the rail's ▲/▼ arrows today. An idea ticket; the threshold is
+  the design, so it needs a browser test.

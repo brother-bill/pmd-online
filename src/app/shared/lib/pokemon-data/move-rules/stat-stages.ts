@@ -81,7 +81,7 @@ export const EOS_STAT_STAGES: Readonly<Record<string, EosStageRow>> = {
     sharpen: { boosts: { atk: 1 } },
     howl: { boosts: { atk: 1 } },
     meditate: { boosts: { atk: 1 } },
-    growth: { boosts: { spa: 1 } }, // DoMoveGrowth: Sp. Atk alone (the dex adds Attack, gen 5's)
+    growth: { boosts: { spa: 1 } }, // DoMoveGrowth: Sp. Atk alone. Played as gen 5's +1 Attack and Sp. Atk by its override row (owner 2026-12-10)
     // DoMoveBoostDefense1
     harden: { boosts: { def: 1 } },
     withdraw: { boosts: { def: 1 } },

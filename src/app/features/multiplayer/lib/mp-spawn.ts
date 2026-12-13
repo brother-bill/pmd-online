@@ -77,6 +77,47 @@ export function reservedSpawnTiles(
 }
 
 /**
+ * Where a party's escort client walks in on a floor (doc 05 §1): beside the
+ * party, as a solo escort walks in beside its leader. It is the first tile of
+ * the same fixed-order BFS around the seeded spawn (rank 0 stands on the
+ * seed) that no party member spawns on (`party`, the tiles
+ * `assignSpawnTiles` handed out) and that `free` accepts (no enemy there, no
+ * escort placed before it). A party of one gets the tile right beside its
+ * leader, and a bigger party's escort stands just past its ring: short of the
+ * cap, that is still inside the full party's ring that opening enemies keep
+ * clear of (`reservedSpawnTiles`).
+ *
+ * No RNG draw, and every input is the same on every client, so each teammate
+ * puts the escort on the same tile and the host's copy never has to snap it.
+ * It used to be a random mission tile at least 8 tiles from the spawn, where
+ * the escort started alone and usually fell before anyone reached it
+ * (Discord #bugs, 2026-12-10). Null when nothing reachable is free.
+ */
+export function escortSpawnTile(
+    seed: GridPos,
+    party: Iterable<GridPos>,
+    walkable: (x: number, y: number) => boolean,
+    free: (x: number, y: number) => boolean,
+): GridPos | null {
+    const taken = new Set([...party].map(at => `${at.x},${at.y}`));
+    const seen = new Set<string>([`${seed.x},${seed.y}`]);
+    const queue: GridPos[] = [{ ...seed }];
+    while (queue.length > 0) {
+        const cur = queue.shift()!;
+        for (const n of CARDINAL_FIRST_OFFSETS) {
+            const next = { x: cur.x + n.x, y: cur.y + n.y };
+            const key = `${next.x},${next.y}`;
+            if (seen.has(key)) continue;
+            seen.add(key);
+            if (!walkable(next.x, next.y)) continue;
+            queue.push(next);
+            if (!taken.has(key) && free(next.x, next.y)) return next;
+        }
+    }
+    return null;
+}
+
+/**
  * Spawn tiles from an AUTHORED list instead of a ring: rank k of the party
  * (same sorted-id order as `assignSpawnTiles`) takes `slots[k]`. Boss arenas
  * are hand-shaped rooms whose formation is part of the staging, so the tiles

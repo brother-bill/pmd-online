@@ -15,6 +15,8 @@ import { PopulationService } from '../../../../multiplayer/services/population.s
 import type { Population } from '../../../../../shared/lib/population/population';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { BALANCE } from '../../../../../shared/config/balance.config';
+import { PageOwnerService } from '../../../../../core/services/input/page-owner.service';
+import { LibSoundFxService } from '@singularity/ngx-ui';
 import { ZosmaRowComponent } from './zosma-row.component';
 
 /**
@@ -25,7 +27,8 @@ import { ZosmaRowComponent } from './zosma-row.component';
  * false`), so the URL set here is put back after each test.
  */
 
-const ZOSMA = { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, open: true };
+/** Full, as the relay sends a full world: `open: false` at the cap. */
+const ZOSMA = { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, open: false };
 const CHERTAN = { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, open: true };
 
 class FakeSession {
@@ -69,7 +72,7 @@ async function setup(
     const watch = vi.fn(() => stopWatching);
     const open = vi.fn();
     const directory = new FakeDirectory(() =>
-        options.directory === undefined ? [{ ...ZOSMA, population: 23 }] : options.directory,
+        options.directory === undefined ? [{ ...ZOSMA, population: 23, open: true }] : options.directory,
     );
     options.before?.(directory);
     const load = directory.load;
@@ -79,7 +82,9 @@ async function setup(
             { provide: PartySessionService, useValue: session },
             { provide: WorldDirectoryService, useValue: directory },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(options.signedIn ?? true) } },
-            { provide: DialogService, useValue: { open } },
+            { provide: DialogService, useValue: { open, walkFocus: vi.fn() } },
+            { provide: PageOwnerService, useValue: { register: () => () => undefined } },
+            { provide: LibSoundFxService, useValue: { play: vi.fn() } },
             { provide: PopulationService, useValue: { population, watch } },
             {
                 provide: TranslationService,
@@ -101,7 +106,9 @@ async function setup(
     const status = () => root.querySelector('.status')?.textContent?.trim() ?? '';
     const button = (cls: string) => root.querySelector<HTMLButtonElement>(`button.${cls}`);
     const stats = () => Array.from(root.querySelectorAll('.stats li'), li => li.textContent?.trim());
-    return { fixture, root, session, open, load, directory, settle, status, button, population, watch, stopWatching, stats };
+    /** A world's entry in the list. */
+    const entry = (id: string) => root.querySelector<HTMLElement>(`.lobby li[data-world="${id}"]`);
+    return { fixture, root, session, open, load, directory, settle, status, button, population, watch, stopWatching, stats, entry };
 }
 
 describe('ZosmaRowComponent', () => {
@@ -163,8 +170,8 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('says the count in one phrase to a screen reader, and hides the drawn parts from it', async () => {
-        const { root } = await setup();
-        const count = root.querySelector('.status .count')!;
+        const { entry } = await setup();
+        const count = entry('zosma')!.querySelector('.count')!;
         expect(count.querySelector('.sr-only')?.textContent?.trim()).toBe(
             'story.zosma.row.count-aria.other {"count":"23","capacity":"50","world":"Zosma"}',
         );
@@ -172,10 +179,11 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('mutes an empty world and marks a full one Full', async () => {
-        const { root, session, settle } = await setup({ directory: [{ ...CHERTAN, population: 0 }] });
+        const { root, session, settle, entry } = await setup({ directory: [{ ...CHERTAN, population: 0 }] });
+        const empty = entry('chertan')!.querySelector('.count')!;
+        expect(empty.classList).toContain('empty');
+        expect(empty.querySelector('.number')?.textContent?.trim()).toBe('0');
         const count = () => root.querySelector('.status .count')!;
-        expect(count().classList).toContain('empty');
-        expect(count().querySelector('.number')?.textContent?.trim()).toBe('0');
 
         session.worldState.set({ state: 'in' });
         session.worldId.set('chertan');
@@ -190,19 +198,47 @@ describe('ZosmaRowComponent', () => {
         );
     });
 
-    it('shows "In Zosma: 23 of 50", never a bare fraction nor "online", and joins the world auto would pick', async () => {
-        const { session, settle, status, button, root } = await setup();
-        const shown = root.querySelector('.status .count .shown')!;
+    it('shows "In Zosma: 23 of 50", never a bare fraction nor "online", and joins it by name', async () => {
+        const { session, settle, status, entry } = await setup();
+        const zosma = entry('zosma')!;
+        const shown = zosma.querySelector('.count .shown')!;
         const params = '{"count":"23","capacity":"50","world":"Zosma"}';
         expect(shown.textContent?.replace(/\s+/g, ' ').trim()).toBe(
             `story.zosma.row.in-world ${params} 23 story.zosma.row.capacity ${params}`,
         );
-        expect(root.querySelector('.status .count')!.classList).not.toContain('empty');
-        expect(status()).not.toContain('/');
-        button('join')!.click();
+        expect(zosma.querySelector('.count')!.classList).not.toContain('empty');
+        expect(zosma.textContent).not.toContain('/');
+        zosma.querySelector<HTMLButtonElement>('button.join')!.click();
         await settle();
-        expect(session.joinWorld).toHaveBeenCalledWith('auto');
+        expect(session.joinWorld).toHaveBeenCalledWith('zosma');
         expect(status()).toContain('story.zosma.row.connecting');
+    });
+
+    it('offers the head Join, for the world auto picks, only before the directory answers', async () => {
+        let answer: (worlds: WorldDirectory | null) => void = () => undefined;
+        const { root, settle, session } = await setup({
+            before: fake => {
+                fake.load.mockImplementation(
+                    () =>
+                        new Promise<WorldDirectory | null>(resolve => {
+                            answer = worlds => {
+                                fake.worlds.set(worlds);
+                                resolve(worlds);
+                            };
+                        }),
+                );
+            },
+        });
+        const headJoin = () => root.querySelector<HTMLButtonElement>('.actions button.join');
+        expect(root.querySelector('.lobby')).toBeNull();
+        headJoin()!.click();
+        expect(session.joinWorld).toHaveBeenCalledWith('auto');
+        session.worldState.set({ state: 'off' });
+        await settle();
+        answer([{ ...ZOSMA, population: 23, open: true }]);
+        await settle();
+        expect(headJoin()).toBeNull();
+        expect(root.querySelectorAll('button.join')).toHaveLength(1);
     });
 
     it('offers the roster and Leave once in, and the roster is the host’s to open', async () => {
@@ -246,37 +282,44 @@ describe('ZosmaRowComponent', () => {
         // Refreshed on the refusal: the next world's count is today's.
         expect(load).toHaveBeenCalledTimes(2);
         expect(status()).toBe('story.zosma.row.full {"world":"Zosma"}');
-        // The lobby stands in for the next world's row.
+        // The list stands in for the next world's row, the full one kept and marked.
         expect(root.querySelector('.next')).toBeNull();
+        expect(root.querySelector('.lobby li[data-world="zosma"] button.full')).not.toBeNull();
         const chertan = root.querySelector('.lobby li[data-world="chertan"]')!;
+        expect(chertan.classList).toContain('recommended');
         expect(chertan.querySelector('.count .where')?.textContent).toContain('"world":"Chertan"');
         expect(chertan.querySelector('.count .number')?.textContent?.trim()).toBe('4');
         chertan.querySelector<HTMLButtonElement>('button.join')!.click();
         expect(session.joinWorld).toHaveBeenCalledWith('chertan');
     });
 
-    describe('the lobby (owner 2026-12-06)', () => {
+    describe('the list of worlds (owner 2026-12-09)', () => {
         const DENEBOLA = { id: 'denebola', name: 'Denebola', population: 0, capacity: 50, open: true };
+        const ALGIEBA = { id: 'algieba', name: 'Algieba', population: 3, capacity: 50, open: false };
         const entry = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`.lobby li[data-world="${id}"]`);
+        const worldButtons = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLButtonElement>('.lobby li button'));
 
-        it('is not there with one world listed', async () => {
-            const { root, session, settle } = await setup();
-            expect(root.querySelector('.lobby')).toBeNull();
-            session.worldState.set({ state: 'in' });
-            session.worldId.set('zosma');
-            await settle();
-            expect(root.querySelector('.lobby')).toBeNull();
+        it('lists one world on its own, its entry the one Join', async () => {
+            const { root } = await setup();
+            expect(Array.from(root.querySelectorAll('.lobby li'), li => li.getAttribute('data-world'))).toEqual(['zosma']);
+            expect(root.querySelectorAll('button.join')).toHaveLength(1);
+            expect(entry(root, 'zosma')!.classList).toContain('recommended');
+            expect(entry(root, 'zosma')!.querySelector('.recommended-tag')?.textContent?.trim()).toBe(
+                'story.zosma.lobby.recommended',
+            );
         });
 
-        it('lists every world with its count in the row’s own words, a labeled list', async () => {
-            const { root } = await setup({ directory: [ZOSMA, CHERTAN, DENEBOLA] });
+        it('lists every world, full and closed included, a labeled list in the directory’s order', async () => {
+            const { root } = await setup({ directory: [ZOSMA, CHERTAN, DENEBOLA, ALGIEBA] });
             const list = root.querySelector('.lobby ul')!;
             const head = root.querySelector('.lobby .lobby-head')!;
             expect(head.textContent?.trim()).toBe('story.zosma.lobby.heading');
+            expect(list.getAttribute('role')).toBe('list');
             expect(list.getAttribute('aria-labelledby')).toBe(head.id);
             expect(Array.from(list.querySelectorAll('li'), li => li.getAttribute('data-world'))).toEqual([
-                'zosma', 'chertan', 'denebola',
+                'zosma', 'chertan', 'denebola', 'algieba',
             ]);
+            expect(Array.from(list.querySelectorAll('li'), li => li.getAttribute('aria-posinset'))).toEqual(['1', '2', '3', '4']);
             const zosma = entry(root, 'zosma')!;
             expect(zosma.querySelector('.count')!.classList).toContain('full');
             expect(zosma.querySelector('.count .sr-only')?.textContent?.trim()).toBe(
@@ -288,29 +331,48 @@ describe('ZosmaRowComponent', () => {
             expect(entry(root, 'chertan')!.textContent).not.toContain('/');
         });
 
-        it('says a full world is full on a button that stays reachable and does nothing', async () => {
-            const { root, session } = await setup({ directory: [ZOSMA, CHERTAN] });
+        it('has exactly one Join per world, and only the recommended one marked', async () => {
+            const { root } = await setup({ directory: [{ ...ZOSMA, population: 23, open: true }, CHERTAN] });
+            expect(Array.from(root.querySelectorAll('button.join'), b => b.closest('li')?.getAttribute('data-world'))).toEqual([
+                'zosma', 'chertan',
+            ]);
+            expect(root.querySelectorAll('.recommended')).toHaveLength(1);
+            expect(entry(root, 'zosma')!.classList).toContain('recommended');
+            expect(root.querySelector('.actions button.join')).toBeNull();
+        });
+
+        it('says Full and Closed in words on buttons that stay reachable and do nothing', async () => {
+            const { root, session } = await setup({ directory: [ZOSMA, CHERTAN, ALGIEBA] });
             const full = entry(root, 'zosma')!.querySelector<HTMLButtonElement>('button.full')!;
-            expect(full.textContent?.trim()).toBe('story.zosma.row.full {"world":"Zosma"}');
-            expect(full.getAttribute('aria-disabled')).toBe('true');
-            expect(full.disabled).toBe(false);
-            expect(full.hasAttribute('libgamebtn')).toBe(true);
-            full.click();
+            const closed = entry(root, 'algieba')!.querySelector<HTMLButtonElement>('button.closed')!;
+            expect(full.querySelector('.action')?.textContent?.trim()).toBe('story.zosma.lobby.full');
+            expect(closed.querySelector('.action')?.textContent?.trim()).toBe('story.zosma.lobby.closed');
+            for (const button of [full, closed]) {
+                expect(button.getAttribute('aria-disabled')).toBe('true');
+                expect(button.disabled).toBe(false);
+                expect(button.hasAttribute('libgamebtn')).toBe(true);
+                button.click();
+            }
             expect(session.joinWorld).not.toHaveBeenCalled();
+            expect(entry(root, 'chertan')!.querySelector('button')!.hasAttribute('aria-disabled')).toBe(false);
         });
 
         it('marks the world the player is in, and switches to another without touching the party', async () => {
-            const { root, session, settle, status } = await setup({ directory: [{ ...ZOSMA, population: 23 }, CHERTAN] });
+            const { root, session, settle, status } = await setup({ directory: [{ ...ZOSMA, population: 23, open: true }, CHERTAN] });
             session.worldState.set({ state: 'in' });
             session.worldId.set('zosma');
             session.worldRoster.set(Array.from({ length: 23 }, () => ({})));
             await settle();
             const zosma = entry(root, 'zosma')!;
             expect(zosma.classList).toContain('here');
-            expect(zosma.querySelector('.here-tag')?.textContent?.trim()).toBe('story.zosma.lobby.here');
-            expect(zosma.querySelector('button')).toBeNull();
+            const here = zosma.querySelector<HTMLButtonElement>('button.here-btn')!;
+            expect(here.querySelector('.action')?.textContent?.trim()).toBe('story.zosma.lobby.here');
+            expect(here.getAttribute('aria-disabled')).toBe('true');
+            here.click();
+            expect(session.joinWorld).not.toHaveBeenCalled();
+            expect(root.querySelector('.recommended')).toBeNull();
             const toChertan = entry(root, 'chertan')!.querySelector<HTMLButtonElement>('button.switch')!;
-            expect(toChertan.textContent?.trim()).toBe('story.zosma.lobby.switch {"world":"Chertan"}');
+            expect(toChertan.querySelector('.action')?.textContent?.trim()).toBe('story.zosma.lobby.switch {"world":"Chertan"}');
             toChertan.click();
             await settle();
             // One call: `joinWorld` drops the world held and opens the named one. Never `leaveWorld`, which forgets it.
@@ -319,12 +381,89 @@ describe('ZosmaRowComponent', () => {
             expect(status()).toBe('story.zosma.row.connecting {"world":"Chertan"}');
         });
 
+        describe('by keyboard and pad (doc 86: one tab stop, arrows inside)', () => {
+            const tabStops = (root: HTMLElement) =>
+                worldButtons(root).filter(b => b.tabIndex === 0).map(b => b.closest('li')?.getAttribute('data-world'));
+            const press = (key: string) => {
+                const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+                document.activeElement!.dispatchEvent(event);
+                return event;
+            };
+            const focused = () => document.activeElement?.closest('li')?.getAttribute('data-world');
+
+            it('is one tab stop, resting on the recommended world', async () => {
+                const { root, fixture } = await setup({ directory: [ZOSMA, CHERTAN, DENEBOLA, ALGIEBA] });
+                document.body.appendChild(fixture.nativeElement);
+                onTestFinished(() => fixture.nativeElement.remove());
+                expect(tabStops(root)).toEqual(['chertan']);
+                expect(root.querySelector('.lobby ul')!.getAttribute('data-pmd-arrow-owner')).toBe('');
+            });
+
+            it('walks Up and Down through every world, full and closed too, Home and End to the ends', async () => {
+                const { root, fixture, settle, session } = await setup({ directory: [ZOSMA, CHERTAN, DENEBOLA, ALGIEBA] });
+                document.body.appendChild(fixture.nativeElement);
+                onTestFinished(() => fixture.nativeElement.remove());
+                entry(root, 'chertan')!.querySelector('button')!.focus();
+                const walk: (string | null | undefined)[] = [];
+                for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp', 'Home', 'ArrowUp', 'End']) {
+                    expect(press(key).defaultPrevented).toBe(true);
+                    await settle();
+                    walk.push(focused());
+                    // The tab stop moves with the cursor, so there is always exactly one.
+                    expect(tabStops(root)).toEqual([focused()]);
+                }
+                // Down clamps at Algieba (closed) rather than wrapping; Up at Zosma (full).
+                expect(walk).toEqual(['denebola', 'algieba', 'algieba', 'denebola', 'zosma', 'zosma', 'algieba']);
+                expect(session.joinWorld).not.toHaveBeenCalled();
+            });
+
+            it('hands Left and Right on to the dialog’s walk, so a pad can leave the list', async () => {
+                const { root, fixture } = await setup({ directory: [ZOSMA, CHERTAN] });
+                document.body.appendChild(fixture.nativeElement);
+                onTestFinished(() => fixture.nativeElement.remove());
+                const dialogs = TestBed.inject(DialogService) as unknown as { walkFocus: ReturnType<typeof vi.fn> };
+                entry(root, 'chertan')!.querySelector('button')!.focus();
+                press('ArrowRight');
+                expect(dialogs.walkFocus).toHaveBeenCalledWith(1);
+            });
+
+            it('leaves Enter and Space to the focused button, whose click joins only a world with room', async () => {
+                const { root, fixture, session } = await setup({ directory: [ZOSMA, CHERTAN] });
+                document.body.appendChild(fixture.nativeElement);
+                onTestFinished(() => fixture.nativeElement.remove());
+                entry(root, 'chertan')!.querySelector('button')!.focus();
+                expect(press('Enter').defaultPrevented).toBe(false);
+                expect(press(' ').defaultPrevented).toBe(false);
+                // A browser turns them into a click on the native button.
+                (document.activeElement as HTMLButtonElement).click();
+                expect(session.joinWorld).toHaveBeenCalledWith('chertan');
+            });
+
+            it('does not move the player when a refresh moves the recommendation', async () => {
+                const { root, fixture, settle, directory } = await setup({ directory: [{ ...ZOSMA, population: 23, open: true }, CHERTAN] });
+                document.body.appendChild(fixture.nativeElement);
+                onTestFinished(() => fixture.nativeElement.remove());
+                expect(tabStops(root)).toEqual(['zosma']);
+                entry(root, 'zosma')!.querySelector('button')!.focus();
+                // Zosma fills while the player is on it: the cursor stays.
+                directory.worlds.set([ZOSMA, CHERTAN]);
+                await settle();
+                expect(focused()).toBe('zosma');
+                expect(tabStops(root)).toEqual(['zosma']);
+                // Focus elsewhere, and the next refresh brings the tab stop to the recommended world.
+                (document.activeElement as HTMLElement).blur();
+                directory.worlds.set([ZOSMA, { ...CHERTAN, population: 5 }]);
+                await settle();
+                expect(tabStops(root)).toEqual(['chertan']);
+            });
+        });
+
         it('asks the directory again while the row is up, and stops when it goes', async () => {
             vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
             onTestFinished(() => {
                 vi.useRealTimers();
             });
-            let directory: WorldDirectory = [{ ...ZOSMA, population: 49 }];
+            let directory: WorldDirectory = [{ ...ZOSMA, population: 49, open: true }];
             const { root, load, settle, fixture } = await setup({ before: fake => {
                 fake.load.mockImplementation(async () => {
                     fake.worlds.set(directory);
@@ -332,13 +471,14 @@ describe('ZosmaRowComponent', () => {
                 });
             } });
             const calls = load.mock.calls.length;
-            expect(root.querySelector('.lobby')).toBeNull();
+            expect(entry(root, 'chertan')).toBeNull();
             // Zosma fills and Chertan opens while the dialog is open.
             directory = [ZOSMA, CHERTAN];
             vi.advanceTimersByTime(BALANCE.worldAvailability.lobbyRefreshMs);
             await settle();
             expect(load).toHaveBeenCalledTimes(calls + 1);
             expect(entry(root, 'chertan')).not.toBeNull();
+            expect(entry(root, 'zosma')!.querySelector('button.full')).not.toBeNull();
             fixture.destroy();
             vi.advanceTimersByTime(BALANCE.worldAvailability.lobbyRefreshMs * 3);
             expect(load).toHaveBeenCalledTimes(calls + 1);
@@ -374,11 +514,11 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('keeps the count through a failed load, marked as maybe out of date', async () => {
-        const { directory, settle, root, button } = await setup();
+        const { directory, settle, root, button, entry } = await setup();
         expect(root.querySelector('.stale')).toBeNull();
         directory.stale.set(true);
         await settle();
-        expect(root.querySelector('.status .count .number')?.textContent?.trim()).toBe('23');
+        expect(entry('zosma')!.querySelector('.count .number')?.textContent?.trim()).toBe('23');
         expect(root.querySelector('.status .stale')?.textContent?.trim()).toBe('story.zosma.row.stale');
         expect(button('join')).not.toBeNull();
     });
@@ -408,10 +548,10 @@ describe('ZosmaRowComponent', () => {
     });
 
     it('comes back by itself when the service re-checks and the directory answers', async () => {
-        const { status, directory, settle, root } = await setup({ directory: null });
+        const { status, directory, settle, entry } = await setup({ directory: null });
         expect(status()).toContain('story.zosma.row.unavailable');
-        directory.worlds.set([{ ...ZOSMA, population: 7 }]);
+        directory.worlds.set([{ ...ZOSMA, population: 7, open: true }]);
         await settle();
-        expect(root.querySelector('.status .count .number')?.textContent?.trim()).toBe('7');
+        expect(entry('zosma')!.querySelector('.count .number')?.textContent?.trim()).toBe('7');
     });
 });

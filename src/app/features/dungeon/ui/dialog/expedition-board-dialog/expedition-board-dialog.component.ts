@@ -487,7 +487,7 @@ export class ExpeditionBoardDialogComponent {
                     this.busy.set(false);
                     // Rescued in the meantime: the offer is theirs and the
                     // run goes on, so say that rather than "try again".
-                    this.notice.set(this.t(job?.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.unavailable'));
+                    this.notice.set(this.t(job?.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.withdraw-unavailable'));
                     return;
                 }
             }

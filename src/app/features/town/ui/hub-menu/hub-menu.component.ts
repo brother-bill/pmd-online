@@ -25,12 +25,13 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
-import { TeamLogDialogComponent } from '../../../story/ui/dialog/team-log-dialog/team-log-dialog.component';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { openWorldRoster } from '../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
@@ -105,10 +106,13 @@ type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
  * The Team page's rows after the party, in order (owner 2026-12-06): the
- * leader's Moves (a browse page whose Back lands here), the Team Log (which
- * opens the last expedition's log from its footer) and the rename.
+ * leader's Moves (a browse page whose Back lands here) and the rename. The
+ * Team Log is not one of them since 2026-12-10 (owner: "remove the team log
+ * from the settings menu and just make it the guild"): it is the Guild's,
+ * the left notice board in the Guild Hall, and its footer is where the last
+ * expedition's log opens.
  */
-const TEAM_ROWS = ['moves', 'teamLog', 'rename'] as const;
+const TEAM_ROWS = ['moves', 'rename'] as const;
 type TeamRow = (typeof TEAM_ROWS)[number];
 
 /**
@@ -124,9 +128,11 @@ type FriendsRow = (typeof FRIENDS_ROWS)[number];
 /**
  * The Reports & Connection page's rows, in order (keyed `online` inside:
  * the row's old name). Zosma is there only while a world is configured and
- * the beta gate has not shut it (`zosmaShown`).
+ * the beta gate has not shut it (`zosmaShown`), and Report a bug (the issue
+ * report, `ISSUE_REPORT_DIALOG`) only in a build with a server
+ * (`ONLINE_FEATURES`), since a report is sent to api-time.
  */
-const ONLINE_ROWS = ['coop', 'zosma'] as const;
+const ONLINE_ROWS = ['coop', 'zosma', 'bug'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /**
@@ -155,20 +161,25 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * a move in the square three (Team, Moves, the move).
  * Team is a page of its own, like the dungeon ground menu's party page: the
  * leader and the party, each opening the same Status panel the dungeon
- * shows, then the leader's Moves, the Team Log (whose footer opens the last
- * expedition's combat log) and a last row that renames the team. It is a
- * READ page. Editing the party happens only at the team desk (doc 08 §5),
+ * shows, then the leader's Moves and a last row that renames the team. The
+ * Team Log is not here: it is the Guild's (the Guild Hall's notice board,
+ * owner 2026-12-10), and the last expedition's log opens from its footer.
+ * The Team page is a READ page. Editing the party happens only at the team desk (doc 08 §5),
  * and the Register is Chansey's (doc 28 §1), so this menu never opens
  * `TeamManagementDialogComponent` — Chansey's station is its one door.
  * Reports & Connection (keyed `online`, and called Multiplayer until the
  * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
  * is the party status screen, whose Connection diagnostics and Send a report
- * work in a party or not) is that screen and, while the world is shown,
- * Zosma; with Zosma hidden it is one action, so the row opens the screen
- * itself rather than a page of one row. The screen's title, its accessible
- * name and every row that opens it carry the same name, in en, es and ja.
+ * work in a party or not) is that screen, then Zosma while the world is
+ * shown, then Report a bug (the one issue report dialog, the same one the
+ * Options dialog and Party Status open) in a build with a server. Report a
+ * bug is a row of this page, not a seventh main row, so the main page stays
+ * six and the report is still two steps away. In a build with no server and
+ * no world the page would be one row, so the main row opens the screen
+ * itself. The screen's title, its accessible name and every row that opens
+ * it carry the same name, in en, es and ja.
  *
- * ## Friends, and the red count
+ * ## Friends, and the count badge
  *
  * Friends is a page of Your card (the player card other players see of you,
  * with its Edit look, #4561; on the Team page until 2026-12-06) and the
@@ -180,7 +191,8 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Sign in, rather than hiding (owner 2026-12-02: "some players might not
  * see it").
  *
- * Requests waiting on me are a red count (`app-count-badge`) on the row,
+ * Requests waiting on me are the game's count badge (`app-count-badge`,
+ * gold since 2026-12-10, capped at 99+) on the row,
  * and, while the menu is shut, on what opens it: the touch deck's START
  * (through `HubMenuService.friendRequests`) and a Friends button in the HUD
  * dock, the one thing a mouse or keyboard player sees before pressing
@@ -238,7 +250,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus three and Online and Friends are two each,
+ * Skip), Team is the party plus two, Online up to three and Friends two,
  * and all four are left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -446,9 +458,9 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 <span class="item-count">{{ t('story.hub_menu.level', { level: member.level }) }}</span>
             </button>
             }
-            <!-- Under the party: the leader's moves, the Team Log (its footer
-                 opens the last expedition's log), then the rename, on the
-                 page titled by what they belong to. -->
+            <!-- Under the party: the leader's moves, then the rename, on the
+                 page titled by what they belong to. The Team Log is the
+                 Guild's (the Guild Hall's notice board), not a row here. -->
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
                 data-testid="hub-menu-moves"
@@ -457,13 +469,6 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openMoves()"
                 [disabled]="!canUseMoves()">
                 {{ t('story.hub_menu.moves') }}
-            </button>
-            <button type="button" libGameBtn variant="ghost"
-                class="menu-item"
-                [class.selected]="selectedIndex() === teamRow('teamLog')"
-                (mouseenter)="selectIndex(teamRow('teamLog'))"
-                (click)="openTeamLog()">
-                {{ t('story.hub_menu.team_log') }}
             </button>
             <button type="button" libGameBtn variant="ghost"
                 class="menu-item"
@@ -495,6 +500,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(onlineRow('zosma'))"
                 (click)="openWorldRoster()">
                 {{ t('story.zosma.menu') }}
+            </button>
+            }
+            <!-- Report a bug: the one issue report dialog. Last, and only
+                 in a build with a server, where a report can be sent. -->
+            @if (online) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-bug-report"
+                [class.selected]="selectedIndex() === onlineRow('bug')"
+                (mouseenter)="selectIndex(onlineRow('bug'))"
+                (click)="openIssueReport()">
+                {{ t('bugReport.menu.label') }}
             </button>
             }
             } @case ('friends') {
@@ -743,17 +760,16 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 font-size: calc(14px * var(--ui-font-scale, 1));
             }
 
-            /* The dock's Friends button: the dock's font, lengths in em, and
-               a finger's 44 real px on a touch screen (hud-dock-item). */
+            /* The dock's Friends button. Its box (corners, padding, edge) and
+               fills are the dock's, as every docked button's are (styles.scss,
+               app-hud-dock), so it matches the chat and Decorate beside it;
+               here only its row of label and count, and the 44 real px its
+               neighbors stand at (a finger's target on a touch screen). */
             .dock-friends {
                 display: inline-flex;
                 align-items: center;
                 gap: 0.4em;
-            }
-            @media (hover: none) and (pointer: coarse) {
-                .dock-friends {
-                    min-height: 44px;
-                }
+                min-height: 44px;
             }
 
             .friends-account {
@@ -782,6 +798,8 @@ export class HubMenuComponent {
     private readonly partySession = inject(PartySessionService);
     private readonly friends = inject(FriendsService);
     protected readonly signedIn = inject(PmdAuthService).isSignedIn;
+    /** A build with a server: the Report a bug row (a report goes to api-time). */
+    protected readonly online = inject(ONLINE_FEATURES);
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -842,7 +860,9 @@ export class HubMenuComponent {
         ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
-        ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
+        ONLINE_ROWS.filter(
+            key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'bug' || this.online),
+        ),
     );
     protected readonly friendsRows = computed<readonly FriendsRow[]>(() =>
         FRIENDS_ROWS.filter(key => key !== 'card' || this.hubMenu.canOpenOwnCard()),
@@ -969,7 +989,7 @@ export class HubMenuComponent {
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        if (state === 'moves') return describeMove(entry.key);
+        if (state === 'moves') return describeMove(entry.key, (key, params) => this.t(key, params));
         // A usable item says so FIRST, so the 4-line box never clips the cue.
         if (!isTownUsable(entry.key)) return describeItem(entry.key);
         const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
@@ -1283,7 +1303,7 @@ export class HubMenuComponent {
         this.playSound('menuConfirm');
     }
 
-    /** The Team page: the party, Moves, the Team Log, Rename. */
+    /** The Team page: the party, Moves, Rename. */
     protected openTeamPage(): void {
         this.menuState.set('team');
         this.selectedIndex.set(0);
@@ -1291,9 +1311,9 @@ export class HubMenuComponent {
     }
 
     /**
-     * The Reports & Connection page: the party status screen, then Zosma.
-     * Without Zosma it would be a page of one row, so the row opens the
-     * screen itself instead.
+     * The Reports & Connection page: the party status screen, then Zosma,
+     * then Report a bug. Without either it would be a page of one row, so
+     * the row opens the screen itself instead.
      */
     protected openOnline(): void {
         if (this.onlineRows().length === 1) return this.openPartyStatus();
@@ -1339,6 +1359,12 @@ export class HubMenuComponent {
         openWorldRoster(this.dialogService);
     }
 
+    /** Report a bug: the menu closes first, so the dialog has the keys and the pad. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
+    }
+
     /**
      * Rename the team (`TeamNameDialogComponent`), the Team page's last row.
      * The main page's title is a snapshot like the rest of this panel, so
@@ -1366,12 +1392,6 @@ export class HubMenuComponent {
         this.closeMenu();
         this.hubMenu.setOpen(false);
         this.hubMenu.openOwnCard();
-    }
-
-    /** The Team Log (doc 19): the Charter page of town features. */
-    protected openTeamLog(): void {
-        this.closeMenu();
-        this.dialogService.open(TeamLogDialogComponent);
     }
 
     /**
@@ -1526,7 +1546,6 @@ export class HubMenuComponent {
             if (member) return this.openMemberStatus(member);
             switch (TEAM_ROWS[this.selectedIndex() - this.party().length]) {
                 case 'moves': return this.openMoves();
-                case 'teamLog': return this.openTeamLog();
                 case 'rename': return this.openTeamName();
             }
             return;
@@ -1542,6 +1561,7 @@ export class HubMenuComponent {
             switch (this.onlineRows()[this.selectedIndex()]) {
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
+                case 'bug': return this.openIssueReport();
             }
             return;
         }

@@ -518,8 +518,8 @@ export class PeerGhostLayer {
                 animations: this.opts.animations ?? HUB_NPC_ANIMATIONS,
             });
             // The player may have walked out or evolved while the sprite
-            // loaded. In the latter case a newer spawn owns the slot; release
-            // this manager's scoped atlas claim before it can mount the old body.
+            // loaded. In the latter case a newer spawn owns the slot, and this
+            // load mounts no body.
             const latest = this.wanted.get(peerId);
             if (!manager) return;
             failed = false;
@@ -530,7 +530,11 @@ export class PeerGhostLayer {
                 this.ghosts.has(peerId) ||
                 !this.opts.isActive()
             ) {
-                manager.destroy();
+                // Never `manager.destroy()`: the loader shares this manager
+                // with every caller of the same species, coat and set here,
+                // a station keeper included, and destroying it freed their
+                // sheets under them (Sentry PMD-ONLINE-BG). The cache frees
+                // it, at the scene's shutdown or the next `unloadAllExcept`.
                 return;
             }
             const driver = new PMDAnimationDriver(this.scene, manager, spriteInfo.spriteId, this.opts.readinessPolicy);

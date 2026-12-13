@@ -103,6 +103,29 @@ describe('PokemonLoaderService animation-set cache keys', () => {
         expect(second).toBe(first);
     });
 
+    // Sentry PMD-ONLINE-BF / -BG (2026-12-08): a ghost layer destroyed the
+    // manager its load came back with when the peer had moved on, and that
+    // manager was the one every other caller of the key in the scene drew
+    // with. The sheets went under them, and the cache kept the dead manager.
+    it('a caller cannot free a manager it shares: only the cache does, at the scene\'s shutdown', async () => {
+        const { scene, events } = makeFakeScene(makeManifest(['Walk', 'Idle']));
+        const keeper = await service.loadPokemon(scene, '0352', 'Kecleon', { animations: ['Idle', 'Walk'] });
+        const ghost = await service.loadPokemon(scene, '0352', 'Kecleon', { animations: ['Idle', 'Walk'] });
+        expect(ghost).toBe(keeper);
+        expect(scene.textures.exists('Idle_Anim_0352_0000')).toBe(true);
+
+        ghost!.destroy();
+
+        expect(scene.textures.exists('Idle_Anim_0352_0000')).toBe(true);
+        expect(keeper!.fault()).toBeUndefined();
+        expect(await service.loadPokemon(scene, '0352', 'Kecleon', { animations: ['Idle', 'Walk'] })).toBe(keeper);
+
+        events.emit('shutdown');
+
+        expect(scene.textures.exists('Idle_Anim_0352_0000')).toBe(false);
+        expect(keeper!.fault()).toBe('destroyed-manager');
+    });
+
     it('does not hand a narrow manager to a request without a set', async () => {
         const { scene, atlas } = makeFakeScene(makeManifest(['Walk', 'Idle', 'QuickStrike']));
         const narrow = await service.loadPokemon(scene, '0352', 'Kecleon', {

@@ -6,9 +6,11 @@ import {
     WATERING_CAN_ID,
     canZoomDungeon,
     describeItem,
+    floorLootEntries,
     getItemDef,
     minimapRevealsFor,
 } from './item-registry';
+import { NEUTRAL_LOOT_KEY, floorLootPool } from '../lib/items/floor-loot-pool';
 import { BALANCE } from './balance.config';
 import {
     COMPOST_ITEM_ID,
@@ -67,12 +69,12 @@ describe('item registry (doc 06)', () => {
         expect(seed.lootWeight).toBe(1.5);
         const share = (pool: readonly string[]) => pool.filter(id => id === 'reviver_seed').length / pool.length;
         // The share it had at weight 3, every row at one entry per unit.
-        const others = FLOOR_LOOT_POOL.filter(id => id !== 'reviver_seed').length / BALANCE.reviverSeedSupply.floorLootPoolResolution;
+        const others = FLOOR_LOOT_POOL.filter(id => id !== 'reviver_seed').length / BALANCE.floorLoot.poolResolution;
         const before = 3 / (others + 3);
         expect(share(FLOOR_LOOT_POOL) / before).toBeCloseTo(0.5, 2);
         // Every other row keeps its weight relative to the rest.
         const oran = FLOOR_LOOT_POOL.filter(id => id === 'oran_berry').length;
-        expect(oran).toBe(ITEM_REGISTRY['oran_berry'].shopWeight * BALANCE.reviverSeedSupply.floorLootPoolResolution);
+        expect(oran).toBe(ITEM_REGISTRY['oran_berry'].shopWeight * BALANCE.floorLoot.poolResolution);
     });
 
     it('floor loot only contains registry items', () => {
@@ -114,15 +116,23 @@ describe('item registry (doc 06)', () => {
         for (const [id, count] of counts) {
             const item = ITEM_REGISTRY[id];
             expect(item.floorLoot, `${id} is in the pool without floorLoot`).toBe(true);
-            const entries = Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.reviverSeedSupply.floorLootPoolResolution;
+            // The neutral beginner pool: base weight x resolution, the
+            // beginner band's multipliers (which only gate the Golden and
+            // Joy Seeds out) taking nothing else away.
+            const entries = Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.floorLoot.poolResolution;
             expect(Number.isInteger(entries), `${id}: weight × resolution must be whole`).toBe(true);
             expect(count, `${id} weight`).toBe(entries);
+            expect(floorLootEntries(item), id).toBe(entries);
             expect(item.category, `${id}: a TM on the floor is a move 30 levels early`).not.toBe('tm');
         }
-        // The catalogue pass is genuinely findable, not shop-gated.
-        for (const id of ['leppa_berry', 'totter_seed', 'quick_seed', 'golden_seed', 'slumber_orb']) {
+        // The catalogue pass is genuinely findable, not shop-gated. The
+        // Golden Seed lies on floors from DL 41 (the late band) only, so it
+        // is in a late pool and not in this beginner one.
+        for (const id of ['leppa_berry', 'totter_seed', 'quick_seed', 'slumber_orb']) {
             expect(FLOOR_LOOT_POOL, id).toContain(id);
         }
+        expect(FLOOR_LOOT_POOL).not.toContain('golden_seed');
+        expect(floorLootPool({ ...NEUTRAL_LOOT_KEY, band: 'late' })).toContain('golden_seed');
     });
 
     it('the Specs are on the shelf and OFF the floor-loot pool', () => {
@@ -167,7 +177,7 @@ describe('item registry (doc 06)', () => {
         expect(box.floorLoot).toBe(true);
         expect(
             FLOOR_LOOT_POOL.filter(id => id === LINK_BOX_ITEM_ID).length,
-        ).toBe(box.shopWeight * BALANCE.reviverSeedSupply.floorLootPoolResolution);
+        ).toBe(box.shopWeight * BALANCE.floorLoot.poolResolution);
         // The info pane says what it is for, and that it is gone afterwards.
         expect(describeItem(LINK_BOX_ITEM_ID)).toContain('Moves menu');
     });

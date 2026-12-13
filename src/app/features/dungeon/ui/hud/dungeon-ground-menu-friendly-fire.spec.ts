@@ -4,7 +4,7 @@ vi.mock('phaser', async () =>
 );
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../testing/fakes/translation';
@@ -50,7 +50,11 @@ function leader(inBlast: number) {
 function render(inBlast: number, answer: boolean) {
     const pad = new Subject<{ type: string; action: string }>();
     const submitAction = vi.fn();
-    const confirm = vi.fn(async (_options: { body: string }) => answer);
+    // The prompt (`FriendlyFireDialogComponent`), answered at once; its own
+    // spec renders it, and the guard's pins the 24-hour snooze.
+    const ask = vi.fn((_component: unknown, _config: { data: { move: string; alliesInBlast: number } }) => ({
+        closed: of({ go: answer, snooze: false }),
+    }));
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
@@ -71,7 +75,7 @@ function render(inBlast: number, answer: boolean) {
             } },
             { provide: DungeonActionService, useValue: { submitAction, cancelBuffered: () => false, stairsHere: () => false } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false, confirm } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, open: ask } },
             { provide: DungeonRunService, useValue: { isActive: () => false, runInstanceId: () => 'run-1' } },
             { provide: TranslationService, useValue: enTranslation() },
             { provide: LibGamepadService, useValue: fakeGamepadService({ buttonEvents: pad }) },
@@ -95,10 +99,10 @@ function render(inBlast: number, answer: boolean) {
         click('Moves');
     }
     openMoves();
-    return { click, button, submitAction, confirm, openMoves };
+    return { click, button, submitAction, ask, openMoves };
 }
 
-/** Let the confirm's promise settle. */
+/** Let the prompt's promise settle. */
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 describe('the ground menu warns before a room-wide move catches the team', () => {
@@ -113,8 +117,8 @@ describe('the ground menu warns before a room-wide move catches the team', () =>
         view.click('Surf');
         await settle();
 
-        expect(view.confirm).toHaveBeenCalledOnce();
-        expect(view.confirm.mock.calls[0][0].body).toMatch(/would be caught in it/i);
+        expect(view.ask).toHaveBeenCalledOnce();
+        expect(view.ask.mock.calls[0][1].data).toEqual({ move: 'Surf', alliesInBlast: 1 });
         expect(view.submitAction).not.toHaveBeenCalled();
     });
 
@@ -133,11 +137,11 @@ describe('the ground menu warns before a room-wide move catches the team', () =>
         const view = render(1, true);
         view.click('Surf');
         await settle();
-        expect(view.confirm).toHaveBeenCalledOnce();
+        expect(view.ask).toHaveBeenCalledOnce();
 
         view.openMoves();
         view.click('Surf');
-        expect(view.confirm).toHaveBeenCalledOnce();
+        expect(view.ask).toHaveBeenCalledOnce();
         expect(view.submitAction).toHaveBeenCalledTimes(2);
     });
 
@@ -146,7 +150,7 @@ describe('the ground menu warns before a room-wide move catches the team', () =>
         try {
             const view = render(2, false);
             view.click('Surf');
-            expect(view.confirm).not.toHaveBeenCalled();
+            expect(view.ask).not.toHaveBeenCalled();
             expect(view.submitAction).toHaveBeenCalledExactlyOnceWith({ type: 'attack', moveName: 'Surf' });
         } finally {
             localStorage.removeItem('pmd:ui-settings');
@@ -157,7 +161,7 @@ describe('the ground menu warns before a room-wide move catches the team', () =>
         const view = render(0, false);
         view.click('Surf');
 
-        expect(view.confirm).not.toHaveBeenCalled();
+        expect(view.ask).not.toHaveBeenCalled();
         expect(view.submitAction).toHaveBeenCalledExactlyOnceWith({
             type: 'attack',
             moveName: 'Surf',

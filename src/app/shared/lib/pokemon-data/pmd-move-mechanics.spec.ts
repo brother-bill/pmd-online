@@ -48,6 +48,10 @@ function stageSteps(
     boosts: MoveBoosts | undefined,
     onUser: boolean,
 ): MoveBoosts | null {
+    // A hand override row wins over EoS (Growth's +1 Attack and Sp. Atk,
+    // owner 2026-12-10).
+    const pinned = PMD_MOVE_OVERRIDES[id]?.mechanics?.[field];
+    if (pinned !== undefined) return pinned;
     const row = EOS_STAT_STAGES[id]?.[field];
     if (row) return row;
     // Shell Smash holds each raise to the single-stat cap (doc 83 §4.9).

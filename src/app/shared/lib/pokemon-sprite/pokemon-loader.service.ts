@@ -137,6 +137,9 @@ export class PokemonLoaderService {
             resolveUrl: rel => this.assetService.getAssetUrl(rel),
             animations: opts?.animations,
         });
+        // The cache owns it: callers in this scene share it, so none of them
+        // may free it (`lockToOwner`). Only this entry's cancel and failure do.
+        const release = manager.lockToOwner();
         const cancellation = new AbortController();
         let settle!: (manager: PokemonSpriteManager | undefined) => void;
         const pending = new Promise<PokemonSpriteManager | undefined>(resolve => { settle = resolve; });
@@ -155,7 +158,7 @@ export class PokemonLoaderService {
                 cancellation.abort();
                 scene.events?.off('shutdown', entry.cancel);
                 scene.events?.off('destroy', entry.cancel);
-                manager.destroy();
+                release();
                 if (this.loadedPokemon.get(cacheKey) === entry) this.loadedPokemon.delete(cacheKey);
                 settle(undefined);
             },
@@ -181,7 +184,7 @@ export class PokemonLoaderService {
             } catch (error) {
                 if (cancellation.signal.aborted || this.loadedPokemon.get(cacheKey) !== entry) return;
                 console.error(`Failed to load Pokemon ${cacheKey}:`, error);
-                manager.destroy();
+                release();
                 scene.events?.off('shutdown', entry.cancel);
                 scene.events?.off('destroy', entry.cancel);
                 entry.phase = 'error';

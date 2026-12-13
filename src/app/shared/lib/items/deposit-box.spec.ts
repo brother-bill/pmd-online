@@ -21,6 +21,7 @@ import {
     VAULT_KEY_ITEM_IDS,
     getItemDef,
 } from '../../config/item-registry';
+import { TREASURE_SUBPOOL } from './floor-loot-pool';
 import { stackCapFor } from './item-stacking';
 
 /**
@@ -76,22 +77,24 @@ describe('the eight boxes are real items (doc 30 §1.3.4)', () => {
             // floor holds (#5821).
             expect(item.floorLoot ?? false, box.id).toBe(box.onFloors);
             expect(item.shopWeight, box.id).toBe(0);
+            // A floor box is a treasure row: in the treasure sub-pool at
+            // weight 1, never in a theme pool (generator v16).
             expect(
-                FLOOR_LOOT_POOL.filter(id => id === box.id),
+                TREASURE_SUBPOOL.filter(id => id === box.id),
                 box.id,
-            ).toHaveLength(box.onFloors ? BALANCE.reviverSeedSupply.floorLootPoolResolution : 0);
+            ).toHaveLength(box.onFloors ? BALANCE.floorLoot.poolResolution : 0);
+            expect(FLOOR_LOOT_POOL, box.id).not.toContain(box.id);
             // One box, one appraisal: a stacked "×3 Nifty Box" would have to
             // be opened three times anyway.
             expect(item.stackable ?? false, box.id).toBe(false);
             expect(stackCapFor(box.id), box.id).toBe(1);
         }
-        // What IS in the pool is still a rare tile.
-        const boxTiles = FLOOR_LOOT_POOL.filter(id => isDepositBox(id)).length;
-        // Weight 1 each, at `floorLootPoolResolution` entries per unit.
-        expect(boxTiles).toBe(
-            DEPOSIT_BOXES.filter(b => b.onFloors).length * BALANCE.reviverSeedSupply.floorLootPoolResolution,
-        );
-        expect(boxTiles / FLOOR_LOOT_POOL.length).toBeLessThan(0.02);
+        // What IS on a floor is still a rare tile.
+        const boxEntries = TREASURE_SUBPOOL.filter(id => isDepositBox(id)).length;
+        // Weight 1 each, at `poolResolution` entries per unit.
+        expect(boxEntries).toBe(DEPOSIT_BOXES.filter(b => b.onFloors).length * BALANCE.floorLoot.poolResolution);
+        const boxShare = BALANCE.floorLoot.treasureShare * (boxEntries / TREASURE_SUBPOOL.length);
+        expect(boxShare).toBeLessThan(0.02);
     });
 
     it('is worth more to buy than to sell, and worth more the higher the tier', () => {

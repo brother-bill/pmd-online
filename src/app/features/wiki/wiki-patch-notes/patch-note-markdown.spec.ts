@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { renderPatchNoteMarkdown } from './patch-note-markdown';
+import { PATCH_NOTE_ANCHOR_CLASS, patchNoteAnchorPrefix, renderPatchNoteMarkdown } from './patch-note-markdown';
 
 /**
  * The patch note renderer: markdown in, an allowlist of tags out.
@@ -163,5 +163,42 @@ describe('renderPatchNoteMarkdown', () => {
         it('leaves underscores inside words alone', () => {
             expect(render('snake_case_name stays').querySelector('em')).toBeNull();
         });
+    });
+});
+
+describe('anchors on a numbered note', () => {
+    const NUMBERED = '## A. New\n\n- **A1.** **Huge Apple**: new.\n  - **A9.** nested, not an item\n- **A2.** **Stamina Band**: new.\n\n### B. not a section\n\n## B. Fixes\n\n- **B1.** **Café**: fixed.';
+
+    function anchored(markdown: string, anchorPrefix?: string): HTMLElement {
+        const host = document.createElement('div');
+        host.innerHTML = renderPatchNoteMarkdown(markdown, { ...OPTIONS, anchorPrefix });
+        return host;
+    }
+
+    it('marks each lettered section and each numbered top-level item with the id it should have', () => {
+        const host = anchored(NUMBERED, patchNoteAnchorPrefix('2026.12.08+3261e8f'));
+        const marked = [...host.querySelectorAll(`.${PATCH_NOTE_ANCHOR_CLASS}`)].map(node => [
+            node.tagName.toLowerCase(),
+            [...node.classList].find(name => name.startsWith(`${PATCH_NOTE_ANCHOR_CLASS}-`)),
+        ]);
+        expect(marked).toEqual([
+            ['h4', 'pn-anchor-pn-2026-12-08-3261e8f-a'],
+            ['li', 'pn-anchor-pn-2026-12-08-3261e8f-a1'],
+            ['li', 'pn-anchor-pn-2026-12-08-3261e8f-a2'],
+            ['h4', 'pn-anchor-pn-2026-12-08-3261e8f-b'],
+            ['li', 'pn-anchor-pn-2026-12-08-3261e8f-b1'],
+        ]);
+        // No id: the sanitiser would drop it; the component sets it.
+        expect(host.querySelector('[id]')).toBeNull();
+    });
+
+    it('marks nothing without a prefix, or in a note that is not numbered', () => {
+        expect(anchored(NUMBERED).querySelector(`.${PATCH_NOTE_ANCHOR_CLASS}`)).toBeNull();
+        const legacy = anchored('## New\n- **Stamina Band**: new.', patchNoteAnchorPrefix('v1'));
+        expect(legacy.querySelector(`.${PATCH_NOTE_ANCHOR_CLASS}`)).toBeNull();
+    });
+
+    it("keeps a tag's dots and plus out of the prefix", () => {
+        expect(patchNoteAnchorPrefix('2026.12.08+3261e8f')).toBe('pn-2026-12-08-3261e8f');
     });
 });

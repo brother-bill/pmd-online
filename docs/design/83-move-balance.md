@@ -390,6 +390,9 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
   attack and a charge turn leave the record alone. On a shared floor the
   owner's combat sheet carries it to the host, and the strike's `self`
   carries the new value back.
+- **Temper Flare** (in no Mystery Dungeon game) takes the same rule: the
+  main series doubles its 75 after a failed move, as it does Stomping
+  Tantrum's (doc 06 §3.11's check, 2026-12-13).
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the
@@ -459,14 +462,14 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     `resolveRecoilMaxHp` record this. Combat does not read them yet,
     because the recoil block needs a max-HP basis, and that block is in
     `combat-resolver.ts`, which the MR-3 recoil/drain ticket left alone.
-    Until a follow-up switches the block (and the ally scorer's recoil
-    estimate in `ally-move-scoring.ts`, which reads the dex directly),
-    recoil stays the dex's share of the damage.
+    Until that block is switched (and the ally scorer's recoil estimate in
+    `ally-move-scoring.ts`, which reads the dex directly), recoil stays the
+    dex's share of the damage. The switch is under Open items.
   - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
     `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
     would have dealt and hurt the user by **half** of it, at least 1. This
     game has no crash damage at all yet, so a miss costs nothing. Adding it
-    is resolver work, left to a follow-up ticket.
+    is resolver work, under Open items.
 
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
@@ -839,10 +842,23 @@ it is §6(g).
     nobody is hurt, the user included. Before this, Damp only spared the
     user and the hits still landed.
   - The blast also breaks the breakable walls and destroys the ground
-    items in its square. This game does not do that yet: a wall broken by
-    a move needs the floor host's `breakWall` intent and the scene's retile
-    for every body in range, which is its own ticket. The two move
-    descriptions no longer promise it.
+    items in its square. **As built (2026-12-10, owner-approved Discord
+    sync, epic #84):** both now happen, through the paths a party floor
+    already shares: each wall through `breakWallAt` (Rock Smash's, the
+    `breakWall` intent), the items through the consumed-item claim
+    (`FLOOR_ITEMS_CONSUMED`, cause `blast`). Items go first, so an item
+    buried in a broken wall is dug out onto the new ground, as every
+    teammate's copy of the break has it. Two kinds of item are spared, by
+    this game's rule: a Kecleon shop's priced stock and a find-item
+    mission's item (`TurnEngine.destroyFloorItemsAround`).
+  - **AI and drawing (2026-12-10).** The blast is drawn once on its user
+    (`vfxAnchor: 'user'`), with nobody in range too, never on each body it
+    catches: a playtest read the old per-target bursts as a move aimed at
+    its target. No AI casts an explosion that Damp or rain would stop
+    (`explosionFizzles`, `explosion-blast.ts`), which had left a wild
+    Pokémon trying one into the rain turn after turn, and a wild one casts
+    it only when its target stands in the square. `explosion-blast.spec.ts`
+    pins all of it.
   - Memento sets its user's HP to 1 and warps it once the move is done,
     when it reached a target. Healing Wish and Lunar Dance leave the user
     at 1 HP after the move whatever it reached (the user is in its own
@@ -963,8 +979,10 @@ always wins, so no EoS move changes. Every number below lives in
 The dungeon has no in-turn order to move up, so priority becomes reach.
 Every damaging move with `priority > 0` and no canon range is `front-2`,
 the dash (the user closes one empty tile and strikes). This applies to
-physical and special moves alike, and does not cut corners, as the EoS
-dash group in `pmd-canon-ranges.ts` does not. Default: **+1 and +2 both
+physical and special moves alike, and its row does not cut corners, as
+the EoS dash group's in `pmd-canon-ranges.ts` does not. Used, a dash still
+passes a wall corner (every 2-tile move does in EoS, doc 07 §3.5); the row
+only keeps the AI from aiming it past one. Default: **+1 and +2 both
 map to `front-2`** (§6(d)), and +3 or more maps the same way. A mainline
 "first turn only" condition (First Impression) becomes "the user's first
 use on this floor". A negative priority means nothing and is dropped.
@@ -1212,3 +1230,21 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
   not every hostile body on the floor through walls
   (`resolvePerishSong`'s `getAllCombatants()`), and a second song does not
   restart a count.
+
+## Open items
+
+Checked against the code on 2026-12-12. Only the combat work §3.7 records
+as unbuilt is listed here.
+
+- #6484 **Recoil on the user's max HP** (§3.7, §4.8). Combat still
+  charges the dex's share of the damage dealt. `resolveRecoilMaxHp`
+  (`EOS_RECOIL_MAX_HP_SHARE`, then `BALANCE.nonEosRecoilMaxHpShare`
+  for a move EoS never had) is built, and no combat code reads it: the recoil block
+  in `combat-resolver.ts` and the ally scorer's estimate in
+  `ally-move-scoring.ts` switch to it, keeping Rock Head and no recoil when
+  no damage was dealt.
+- #6485 **Crash damage on a miss** (§3.7). Jump Kick and High Jump Kick
+  cost nothing when they miss. EoS hurts the user by half the damage the
+  strike would have dealt, at least 1 (`DoMoveJumpKick`,
+  `DoMoveHiJumpKick`). Reckless already counts these moves
+  (`hasCrashDamage` in `pmd-damage.ts`).

@@ -27,6 +27,16 @@ export interface Home3dStageConfig {
     /** A floor: the view pulls back to fit the room, within min/max. */
     readonly startDistance: number;
     readonly minDistance: number;
+    /**
+     * The farthest the camera stands, and the ceiling walk mode's yard fit
+     * (`home3dYardDistance`) searches under. Sized to the yard table's
+     * largest square, `YARD_PLOT_MAX_SIDE` (23 a side, fit 17.3 on a
+     * desktop or a phone on its side), not to the largest yard a camp sells:
+     * it was 14 until #6142, which held the 15×15 (12.4) and the 17×17 (13.6)
+     * but clamped the 19×19 (14.8), cropping its far corners. A larger
+     * square in that table moves this too (`home-3d-yard-sizes.spec.ts`
+     * fails until it does).
+     */
     readonly maxDistance: number;
     /** Fraction of the distance one wheel pixel moves the camera. */
     readonly zoomPerWheelPx: number;
@@ -57,7 +67,7 @@ export const HOME_3D_STAGE: Home3dStageConfig = {
     pitch: STAGE_POLAR,
     startDistance: 5,
     minDistance: 2.5,
-    maxDistance: 14,
+    maxDistance: 18,
     zoomPerWheelPx: 0.001,
     damping: 10,
     trackDeadZone: 0.25,

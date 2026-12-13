@@ -65,6 +65,9 @@ const KNOWN: Readonly<Record<string, readonly string[]>> = {
     Miraidon: ['stand-in 0001 for 0000'],
     'Necrozma-Dawn-Wings': ['stand-in 0000 for 0002'],
     'Necrozma-Dusk-Mane': ['stand-in 0000 for 0001'],
+    // Upstream has every style since 2026-10-11 (Baile 09-14, Pa'u 08-15,
+    // Sensu 10-11); the CDN's SpriteCollab pin is 2026-07-16, so all three
+    // walk as Pom-Pom until the sprites are re-ingested (report 2026-12-08).
     Oricorio: ['stand-in 0001 for 0000'],
     'Oricorio-Pa\'u': ['stand-in 0001 for 0002'],
     'Oricorio-Sensu': ['stand-in 0001 for 0003'],

@@ -2,14 +2,16 @@ import { getMoveMechanics, moveRuleInput } from '../pmd-move-mechanics';
 import { resolveSwapsBehind, TEAMMATE_SWAP_MOVE_IDS } from './teammate-swap';
 
 describe('move rules: the trade with the teammate behind', () => {
-    it('holds Volt Switch, by this file’s table', () => {
-        expect(TEAMMATE_SWAP_MOVE_IDS).toEqual(['voltswitch']);
-        expect(resolveSwapsBehind(moveRuleInput('Volt Switch'))).toEqual({ value: true, source: 'rule' });
-        expect(getMoveMechanics('Volt Switch').swapsBehind).toBe(true);
+    it('holds Volt Switch and its Water twin Flip Turn, by this file’s table', () => {
+        expect(TEAMMATE_SWAP_MOVE_IDS).toEqual(['voltswitch', 'flipturn']);
+        for (const name of ['Volt Switch', 'Flip Turn']) {
+            expect(resolveSwapsBehind(moveRuleInput(name)), name).toEqual({ value: true, source: 'rule' });
+            expect(getMoveMechanics(name).swapsBehind, name).toBe(true);
+        }
     });
 
     it('leaves U-turn as plain damage, as Explorers of Sky plays it, and the dex’s other self-switchers out', () => {
-        for (const name of ['U-turn', 'Flip Turn', 'Baton Pass', 'Parting Shot', 'Tackle']) {
+        for (const name of ['U-turn', 'Baton Pass', 'Parting Shot', 'Tackle']) {
             expect(resolveSwapsBehind(moveRuleInput(name)), name).toEqual({ value: false, source: 'dex' });
         }
     });

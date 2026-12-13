@@ -79,6 +79,7 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Pierce Hurler': 'Items it throws fly through everything in their path.',
     'Nature Gifter':
         'When it leads, a helpful berry or seed it eats also works on every ally on the floor that needs it.',
-    'Time Tripper': 'It moves faster.',
+    'Time Tripper':
+        'It moves one speed level faster on every floor of a run. The stairs and a Wonder Tile never take it away.',
     'Absolute Mover': 'It can break through walls.',
 };

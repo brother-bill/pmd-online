@@ -655,7 +655,9 @@ describe('wiki search', () => {
         expect(status.textContent?.trim()).toBe('');
         expect(links()).toHaveLength(0);
 
-        type(fixture, field, 'Gluttony');
+        // A word only the abilities table holds (Gluttony is in the Belly's
+        // line too since #6317).
+        type(fixture, field, 'Sheer Force');
         expect(status.textContent?.trim()).toBe('story.wiki.search.status.one');
         expect(links().map(link => link.getAttribute('href'))).toEqual(['/wiki#abilities']);
 
@@ -680,7 +682,7 @@ describe('wiki search', () => {
         expect(links()).toHaveLength(0);
 
         // A result is a page link: it moves the hash and lands on its section.
-        type(fixture, field, 'Gluttony');
+        type(fixture, field, 'Sheer Force');
         const click = new MouseEvent('click', { bubbles: true, cancelable: true });
         links()[0].dispatchEvent(click);
         expect(click.defaultPrevented).toBe(true);

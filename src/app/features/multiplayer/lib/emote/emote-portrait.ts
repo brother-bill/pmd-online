@@ -1,6 +1,9 @@
 import type Phaser from 'phaser';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emote-registry';
+import { pickCoatVariant } from '../../../../shared/lib/portraits/portrait-face';
+import type { PortraitCoat } from '../../../../shared/lib/portraits/portrait-face';
+import type { PortraitManifest } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
  * Getting a SpriteCollab portrait into a Phaser texture (doc 23 §11.1).
@@ -19,10 +22,7 @@ import { PORTRAIT_FALLBACK_EMOTION } from '../../../../shared/config/emotes/emot
 
 /** The slice of `PortraitLoaderService` this needs. */
 export interface PortraitSource {
-    getTraitsForVariant(
-        pokemonId: string,
-        variantId?: string,
-    ): Promise<{ variantId: string; variant: { path: string; traits: string[] } | null }>;
+    getManifest(pokemonId: string): Promise<PortraitManifest | null>;
     buildImageUrl(
         pokemonId: string,
         variant: { path: string; traits: string[] },
@@ -65,9 +65,14 @@ export function emotePortraitIcon(key: string): { key: string; sizeWorldPx: (dev
     return { key, sizeWorldPx: emotePortraitWorldPx };
 }
 
-/** Texture key for one portrait — namespaced so nothing else can collide. */
-export function emotePortraitKey(spriteId: string, emotion: string): string {
-    return `emote-portrait-${spriteId}-${emotion}`;
+/**
+ * Texture key for one portrait — namespaced so nothing else can collide, and
+ * keyed on the coat's variant as well, so a shiny's face and the plain
+ * one's never share a texture.
+ */
+export function emotePortraitKey(spriteId: string, emotion: string, variantId = '0000'): string {
+    const coat = variantId === '0000' ? '' : `-${variantId.split('/').join('_')}`;
+    return `emote-portrait-${spriteId}${coat}-${emotion}`;
 }
 
 /**
@@ -84,7 +89,14 @@ export function emotePortraitTrait(traits: readonly string[], emotion: string): 
 }
 
 /**
- * Load `emotion` for `spriteId` into the scene, returning its texture key.
+ * Load `emotion` for `spriteId` in the speaker's own `coat` into the scene,
+ * returning its texture key.
+ *
+ * The coat is the one the speaker's sprite is drawn in (`portraitCoatOf`):
+ * a shiny leader's bubble is its shiny face, the same face the Wares
+ * counter's preview showed (owner 2026-12-10: no plain face for a shiny).
+ * Only a species with no such recolor falls back to the base coat
+ * (`pickCoatVariant`).
  *
  * Degrades to `Normal` when the variant does not list the emotion — the
  * sixteen standard ones are 53-55/55 in the sample, but "near-universal" is
@@ -95,14 +107,17 @@ export async function loadEmotePortrait(
     portraits: PortraitSource,
     spriteId: string,
     emotion: string,
+    coat?: PortraitCoat,
 ): Promise<string | null> {
     try {
-        const { variant } = await portraits.getTraitsForVariant(spriteId);
-        if (!variant) return null;
+        const manifest = await portraits.getManifest(spriteId);
+        const picked = manifest ? pickCoatVariant(manifest, coat) : null;
+        if (!picked) return null;
+        const { variant, variantId } = picked;
         const trait = emotePortraitTrait(variant.traits ?? [], emotion);
         if (!trait) return null;
 
-        const key = emotePortraitKey(spriteId, trait);
+        const key = emotePortraitKey(spriteId, trait, variantId);
         if (scene.textures?.exists(key)) return key;
         const url = portraits.buildImageUrl(spriteId, variant, trait);
         if (!url) return null;

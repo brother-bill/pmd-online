@@ -28,7 +28,9 @@ export function isPmdApiUrl(url: string, base: string = apiBase()): boolean {
 /**
  * Puts the device report (`X-PMD-Device`, `DeviceReportService`) on a
  * signed-in `/pmd` request the game is already sending, when one is due:
- * the boot cloud sync's `GET /pmd/save` at session start, then the next
+ * the first one at session start (the boot cloud sync's `GET /pmd/save` or
+ * the Helper badge's `GET /pmd/players/me`, whichever goes first; a 5xx
+ * leaves it due, so the next one carries it again), then the next
  * such request at least 30 minutes after the last report landed. No request
  * is made for it, and nothing else about the request changes.
  *

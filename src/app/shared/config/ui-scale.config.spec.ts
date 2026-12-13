@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { join, relative, relative as relativePath } from 'node:path';
 import { appSourceFiles } from '../../../testing/app-sources';
+import { NON_TEXT_INPUT_TYPES } from '../lib/input/typed-text';
 import {
     MAX_UI_MAGNIFICATION,
     MIN_UI_MAGNIFICATION,
@@ -32,6 +33,7 @@ import {
     computeUiScaleVars,
     isPhoneLayout,
     uiMagnificationFloor,
+    UI_FIELD_FONT_MIN_PX,
 } from './ui-scale.config';
 import {
     APP_ROOT,
@@ -823,7 +825,7 @@ describe('UI magnification — the CSS reads the model rather than restating it'
             // The parse is what the rest leans on: a regex that found nothing
             // would pass every check below.
             expect(siblings.length).toBeGreaterThanOrEqual(18);
-            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-boot-notice', 'app-pond-overlay']) {
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-dungeon-item-wheel', 'app-boot-notice', 'app-pond-overlay']) {
                 expect(siblings.map(sibling => sibling.selector)).toContain(name);
             }
         });
@@ -873,8 +875,20 @@ describe('UI magnification — the CSS reads the model rather than restating it'
                 .filter(sibling => /(?<![-\w])zoom:/.test(stripComments(sibling.css)))
                 .map(sibling => sibling.selector);
             expect(both).toEqual([]);
-            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel']) {
+            for (const name of ['app-chat-widget', 'app-dungeon-move-wheel', 'app-dungeon-item-wheel']) {
                 expect(siblings.find(sibling => sibling.selector === name)?.css).toMatch(/env\(safe-area-inset/);
+            }
+        });
+
+        it('draws the two quick wheels from one layout, magnified the same way (#6105)', () => {
+            // The item wheel looks, sits, sizes and magnifies exactly like
+            // the move wheel because both take quick-wheel.scss whole: the
+            // one magnified length, the safe-area gutter and the fade.
+            const layout = stripComments(read('src/app/features/dungeon/ui/hud/quick-wheel.scss'));
+            expect(layout).toMatch(/\.wheel\s*\{[^}]*font-size:\s*calc\(14px \* var\(--ui-magnification, 3\)\);/);
+            for (const name of ['app-dungeon-move-wheel', 'app-dungeon-item-wheel']) {
+                const wheel = siblings.find(sibling => sibling.selector === name)!;
+                expect(read(wheel.file), name).toMatch(/styleUrls:\s*\['\.\/quick-wheel\.scss'\]/);
             }
         });
 
@@ -2152,6 +2166,40 @@ describe('UI phone floors — a finger\'s target and the smallest text, in a pan
     });
 });
 
+describe('UI text fields — 16px on a touch screen, so iOS never zooms the page (Discord #bugs, 2026-12-10)', () => {
+    /** styles.scss without its comments, on one line, so a rule reads as one string. */
+    const css = read('src/styles.scss')
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\s+/g, ' ');
+    const MIN = UI_FIELD_FONT_MIN_PX;
+    const FLOOR = `font-size: max(1em, ${MIN}px, calc(${MIN} * var(--ui-real-px, 1px))) !important;`;
+
+    it('floors every text field, textarea and select on any coarse pointer, over a component\'s own size', () => {
+        const notTypes = [...NON_TEXT_INPUT_TYPES].map(type => `[type='${type}']`).join(', ');
+        expect(css).toContain(`@media (any-pointer: coarse) { input:not( ${notTypes} ), textarea, select { ${FLOOR} } }`);
+    });
+
+    it('is never under 16px, drawn or computed, at any pane zoom a phone can have', () => {
+        // In a pane the authored floor is max(16, 16 / zoom) and the pane
+        // draws it at that times the zoom. WebKit's focus check might read
+        // either number; both must be 16 or more, down to a player who set
+        // the text size under 1.
+        for (const width of [320, 360, 390, 393, 430, 768, 1024, 1366]) {
+            for (const preference of [0.5, 0.75, 1, 1.5, 2]) {
+                const zoom = uiMagnificationFloor(width) * preference;
+                const authored = Math.max(MIN, MIN / zoom);
+                expect(authored, `${width}px x${preference}: computed`).toBeGreaterThanOrEqual(MIN);
+                expect(authored * zoom, `${width}px x${preference}: drawn`).toBeGreaterThanOrEqual(MIN - 1e-9);
+            }
+        }
+    });
+
+    it('is declared once, after the touch target floor for the same fields', () => {
+        expect(css.lastIndexOf(`font-size: max(1em, ${MIN}px`)).toBe(css.indexOf(FLOOR));
+        expect(css.indexOf(FLOOR)).toBeGreaterThan(css.indexOf('min-height: max(calc(1.4em + 10px), var(--ui-target-min));'));
+    });
+});
+
 describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over a character\'s line)', () => {
     const styles = read('src/styles.scss');
     const scale = new Map<string, number>(
@@ -2228,7 +2276,8 @@ describe('UI layout — the stacking scale (owner 2026-11-06: the hub clock over
             'src/app/features/multiplayer/ui/chat/chat-widget.component.ts',
             'src/app/features/dungeon/ui/touch-controls/touch-controls.component.ts',
             'src/app/features/multiplayer/ui/emote-wheel/emote-wheel.component.ts',
-            'src/app/features/dungeon/ui/hud/dungeon-move-wheel.component.ts',
+            // Both quick wheels' layer (#6105): their shared stylesheet.
+            'src/app/features/dungeon/ui/hud/quick-wheel.scss',
             'src/app/features/town/ui/gift-prompt/gift-prompt.component.ts',
             'src/app/features/multiplayer/ui/party-rejoin/party-rejoin-banner.component.ts',
             'src/app/features/dev-tools/ui/story-dev/story-dev-banner.component.ts',

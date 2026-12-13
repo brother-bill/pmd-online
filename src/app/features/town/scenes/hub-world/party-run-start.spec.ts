@@ -77,13 +77,20 @@ describe('startPartyRun — one first-clear cap per run', () => {
         expect(run.describeForParty(1)?.partyVoteVersion).toBe(1);
     });
 
-    it('carries the starter\'s contents salt, so every member rolls the same rescued floors', async () => {
+    it('carries the starter\'s contents salt on every run, so every member rolls the same items and coats', async () => {
+        // A fresh run has its own salt (owner 2026-12-10): it rides the start.
         await startPartyRun(deps(true, {}), DEF.id);
-        expect(sent[0].extras.contentsSalt).toBeUndefined();
+        expect(sent[0].extras.contentsSalt).toBe(run.contentsSalt());
+        expect(sent[0].extras.contentsSalt).toBeGreaterThan(0);
+        // A resume rolls again, and the start carries the new one.
         run.rerollFloorContents();
         await startPartyRun(deps(true, {}), DEF.id, { floor: 3 });
         expect(sent[1].extras.contentsSalt).toBe(run.contentsSalt());
         expect(sent[1].extras.contentsSalt).toBeGreaterThan(0);
+        // An authored run has none, and the start says nothing.
+        run.setContentsSalt(null);
+        await startPartyRun(deps(true, {}), DEF.id);
+        expect(sent[2].extras.contentsSalt).toBeUndefined();
     });
 
     it('a veteran starter with an uncleared member caps everyone, the starter included', async () => {

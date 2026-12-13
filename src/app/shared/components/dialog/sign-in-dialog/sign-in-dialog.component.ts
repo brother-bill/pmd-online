@@ -18,7 +18,7 @@ import type { SignInDialogData } from '../../../../core/services/auth/sign-in-di
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
-import { loadSpeciesPortraitUrl } from '../../../lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../lib/portraits/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../lib/http/online-features';
@@ -339,8 +339,9 @@ export class SignInDialogComponent {
      * the loader, and a missing variant just leaves the byline unillustrated.
      */
     private async loadPortrait(species: string): Promise<void> {
-        // No portrait: the name still reads.
-        const url = await loadSpeciesPortraitUrl(this.portraits, species);
+        // No portrait: the name still reads. The pseudonym's avatar is a
+        // species the player picked, not a Pokémon they have: no coat.
+        const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(species));
         if (url) this.portraitUrl.set(url);
     }
 

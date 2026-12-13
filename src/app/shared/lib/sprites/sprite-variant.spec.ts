@@ -3,6 +3,7 @@ import type { PokemonVariant } from '../../types/sprite-manifest';
 import {
     baseVariantId,
     drawnVariantId,
+    inBodyForme,
     peerSpriteIdentity,
     peerSpriteVariant,
     pickSpriteVariant,
@@ -249,6 +250,48 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
     });
 });
 
+/**
+ * The forme a Pokémon is kept in (the Register's switch, roster `forme`) is
+ * how it looks outside a dungeon (owner playtest 2026-12-10: a Meloetta
+ * switched to Pirouette still walked the town as Aria). In a dungeon the
+ * body's own forme wins (`inBodyForme`).
+ */
+describe('spriteVariantFor — the forme a Pokémon is kept in', () => {
+    const meloetta = { species: 'Meloetta', moves: ['Relic Song', 'Psychic'] };
+    const PIROUETTE = speciesFormVariant('Meloetta-Pirouette')!;
+
+    it('draws a Meloetta kept in Pirouette as Pirouette, shiny included, under any town rule', () => {
+        expect(PIROUETTE).toBe('0001');
+        expect(spriteVariantFor({ ...meloetta, forme: 'Pirouette' })).toEqual({ form: PIROUETTE });
+        expect(spriteVariantFor({ ...meloetta, forme: 'Pirouette', shiny: true }, 'held-stone')).toEqual({
+            shiny: true,
+            form: PIROUETTE,
+        });
+    });
+
+    it('draws Aria with no forme kept, and when Relic Song is forgotten (it would enter as Aria)', () => {
+        expect(spriteVariantFor(meloetta)).toEqual({});
+        expect(spriteVariantFor({ species: 'Meloetta', moves: ['Psychic'], forme: 'Pirouette' })).toEqual({});
+        expect(spriteVariantFor({ species: 'Meloetta', forme: 'Pirouette' })).toEqual({});
+    });
+
+    it('a different coat key for each forme, so the walker repaints on a switch', () => {
+        expect(spriteVariantKey(spriteVariantFor({ ...meloetta, forme: 'Pirouette' }))).not.toBe(
+            spriteVariantKey(spriteVariantFor(meloetta)),
+        );
+    });
+
+    it('a dungeon body draws the forme it is IN, never the one it is kept in', () => {
+        const kept = { ...meloetta, forme: 'Pirouette', shiny: true };
+        // Sang Relic Song back to Aria: no forme on the body.
+        expect(inBodyForme(kept, undefined)).not.toHaveProperty('forme');
+        expect(spriteVariantFor(inBodyForme(kept, undefined))).toEqual({ shiny: true });
+        expect(spriteVariantFor(inBodyForme(kept, 'Meloetta-Pirouette'))).toEqual({ shiny: true, form: PIROUETTE });
+        // An Aria-kept Meloetta that sang into Pirouette.
+        expect(spriteVariantFor(inBodyForme(meloetta, 'Meloetta-Pirouette'))).toEqual({ form: PIROUETTE });
+    });
+});
+
 describe('a peer coat, from presence', () => {
     it('shiny everywhere; the fought forme in a dungeon, the held-stone forme in town', () => {
         const peer = { species: 'Charizard', shiny: 1, mega: 'Mega-X' };
@@ -345,5 +388,50 @@ describe('the variant a manifest draws (player report 2026-12-03: Gimmighoul)', 
         expect(drawnVariantId(PIKACHU, { shiny: true })).toBe('0000/0001');
         expect(drawnVariantId(PIKACHU, { form: '0013' })).toBe('0000');
         expect(drawnVariantId(GIMMIGHOUL, { form: '0001', shiny: true })).toBe('0001/0001');
+    });
+});
+
+describe('Oricorio draws each style as its own form (player report 2026-12-08: Baile drew Pom-Pom)', () => {
+    const coat = (id: string, name: string) => ({ animations: {}, metadata: { id, name, path: id.replace(/\//g, '_') } });
+    /** 0741 as SpriteCollab lays it out: Baile at the root, the other styles as forms 0001-0003. */
+    const UPSTREAM = {
+        default_variant: '0000',
+        variants: {
+            '0000': coat('0000', '0000'),
+            '0000/0001': coat('0000/0001', 'Shiny'),
+            '0001': coat('0001', 'Pom_Pom'),
+            '0001/0001': coat('0001/0001', 'Pom_Pom_Shiny'),
+            '0002': coat('0002', 'Pa_U'),
+            '0002/0001': coat('0002/0001', 'Pa_U_Shiny'),
+            '0003': coat('0003', 'Sensu'),
+            '0003/0001': coat('0003/0001', 'Sensu_Shiny'),
+        },
+    };
+    /** 0741 on the live CDN (2026-12-08): ingested from a SpriteCollab pin older than three of the styles. */
+    const CDN_TODAY = {
+        default_variant: '0000',
+        variants: { '0001': coat('0001', 'Pom_Pom'), '0001/0001': coat('0001/0001', 'Pom_Pom_Shiny') },
+    };
+    const STYLES = [
+        ['Oricorio', null, '0000'],
+        ['Oricorio-Pom-Pom', '0001', '0001'],
+        ["Oricorio-Pa'u", '0002', '0002'],
+        ['Oricorio-Sensu', '0003', '0003'],
+    ] as const;
+
+    it.each(STYLES)('%s asks for form %s', (species, form) => {
+        expect(speciesFormVariant(species)).toBe(form);
+    });
+
+    it.each(STYLES)('%s draws its own style, plain and shiny, once the manifest carries it', (species, _form, drawn) => {
+        const want = spriteVariantFor({ species });
+        expect(drawnVariantId(UPSTREAM, want)).toBe(drawn);
+        expect(drawnVariantId(UPSTREAM, spriteVariantFor({ species, shiny: true }))).toBe(`${drawn}/0001`);
+    });
+
+    it('with only Pom-Pom on the CDN every style stands in as Pom-Pom (the art gap, not the mapping)', () => {
+        for (const [species] of STYLES) {
+            expect(drawnVariantId(CDN_TODAY, spriteVariantFor({ species }))).toBe('0001');
+        }
     });
 });

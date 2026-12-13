@@ -2,7 +2,7 @@ import { Injectable, computed, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslationService } from '@singularity/ngx-utils';
 import { PartySessionService } from './party-session.service';
-import type { ArrivedVia, PeerPresence } from './party-session.service';
+import type { ArrivedVia, PeerPresence, WorldRecentChatLine } from './party-session.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
@@ -196,11 +196,18 @@ export class ChatService {
      */
     private readonly worldLines = new WeakSet<ChatEntry>();
     /**
-     * The WORLD peer id each free-text line the world room carried to us came
-     * from (its `msg.from`), which is what a report names (audit WORLD-03).
+     * The WORLD peer id each line the world room carried to us came from (its
+     * `msg.from`, or a replayed line's `from`), which is what a report names
+     * (audit WORLD-03) and what a friend request is asked through (#4541).
      * Not the log's key: a party-mate's line is logged under their party id.
      */
     private readonly worldSenders = new WeakMap<ChatEntry, string>();
+    /**
+     * Lines the relay replayed as the room's recent chat (owner 2026-12-10):
+     * said before we came in, so they float no bubble, count as no unread
+     * line and are not announced as new.
+     */
+    private readonly earlier = new WeakSet<ChatEntry>();
     /** Each line's channel (doc 84), fixed when it lands — see `channelOf`. */
     private readonly channels = new WeakMap<ChatEntry, ChatChannel>();
     /** Lines reported this session — the local "Reported" (the relay never answers). */
@@ -297,6 +304,7 @@ export class ChatService {
             .catch(() => undefined);
         this.session.onChat = (payload, fromPeerId, via) =>
             this.receive(payload, fromPeerId, via ?? 'party');
+        this.session.onWorldRecentChat = lines => this.receiveRecent(lines);
         // Evaluates the Charter, which is what `chatEnabled` follows. Total:
         // an unreadable save leaves chat shut, never throws.
         void this.gates.isRemembered('chat');
@@ -652,7 +660,7 @@ export class ChatService {
             // and this one is the duplicate the log just refused.
             const line = entry ?? this.log.find(sender.id, payload.seq);
             if (line) this.worldLines.add(line);
-            if (line?.kind === 't') this.worldSenders.set(line, fromPeerId);
+            if (line) this.worldSenders.set(line, fromPeerId);
             // The party's copy was read as Team (its sender's `wid` had not
             // landed yet); the world's copy settles it as Town.
             if (!entry && line && this.channels.get(line) !== 'town') {
@@ -661,6 +669,49 @@ export class ChatService {
             }
         }
         if (entry) this.onEntryAdded(entry, sender.id);
+    }
+
+    /**
+     * The world room's recent chat, replayed by the relay as we came into the
+     * room (owner 2026-12-10): earlier lines, put into the log in their place
+     * by the wire's own order, with no bubble, no unread count and no
+     * announcement. Every receive rule a live line meets applies (the world's
+     * kinds, the Team Talk switch, mutes, the filter), and a line the log
+     * already holds (the same sender and `seq`, after a reconnect) is not
+     * shown twice. A sender who has left since goes by the pseudonym the
+     * relay knew them by.
+     */
+    private receiveRecent(lines: readonly WorldRecentChatLine[]): void {
+        if (!this.chatEnabled()) return;
+        this.applyScope();
+        let added = false;
+        for (const { payload, fromPeerId, alias } of lines) {
+            const chat = payload as ChatPayload;
+            if (!this.worldCarries(chat) || chat.c === 'p') continue;
+            const sender = this.resolveSender(fromPeerId, 'world') ?? {
+                id: fromPeerId,
+                info: { name: alias, badge: '', rankTier: 0 },
+            };
+            const entry = this.log.addRemote(payload, sender.id, sender.info);
+            // An emote is a performance, never a line (`ChatLog`): nothing to replay.
+            if (!entry || entry.kind === 'e') continue;
+            this.earlier.add(entry);
+            this.worldLines.add(entry);
+            this.worldSenders.set(entry, fromPeerId);
+            this.channels.set(entry, 'town');
+            added = true;
+        }
+        if (added) this._entries.set([...this.log.list()]);
+    }
+
+    /** Was this line replayed as the room's recent chat, said before we came in? */
+    isEarlier(entry: ChatEntry): boolean {
+        return this.earlier.has(entry);
+    }
+
+    /** The world peer id a line the world room carried came from, or null for any other line. */
+    worldSenderOf(entry: ChatEntry): string | null {
+        return this.worldSenders.get(entry) ?? null;
     }
 
     /**

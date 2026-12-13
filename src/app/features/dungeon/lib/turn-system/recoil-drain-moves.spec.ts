@@ -76,12 +76,14 @@ interface Strike {
 /** One strike of `moveName` by a Meowth at 500/999 HP on a Snorlax at 500/999 HP. */
 function strike(
     moveName: string,
-    opts: { attackerAbility?: string; targetAbility?: string } = {},
+    opts: { attackerAbility?: string; targetAbility?: string; targetHp?: number } = {},
 ): Strike {
     const attacker = body('attacker', 'Meowth', 1, { isPlayer: true });
     const target = body('target', 'Snorlax', 2);
     if (opts.attackerAbility) attacker.stats.ability = opts.attackerAbility;
     if (opts.targetAbility) target.stats.ability = opts.targetAbility;
+    if (opts.targetHp !== undefined) target.stats.hp = opts.targetHp;
+    const targetHpBefore = target.stats.hp;
     const entities = [attacker, target];
     const messages: string[] = [];
     const context: TurnEngineContext = {
@@ -98,7 +100,7 @@ function strike(
     setGameplayRng(() => PINNED);
     const [result] = CombatResolver.resolve(attacker, { type: 'attack', moveName }, context);
     expect(result?.hit, `${moveName} hits`).toBe(true);
-    const dealt = START_HP - target.stats.hp;
+    const dealt = targetHpBefore - Math.max(0, target.stats.hp);
     expect(dealt, `${moveName} deals damage`).toBeGreaterThan(0);
     return { dealt, userDelta: attacker.stats.hp - START_HP, messages };
 }
@@ -173,4 +175,59 @@ describe('recoil through the resolver', () => {
         const hit = strike('Take Down', { attackerAbility: 'Rock Head' });
         expect(hit.userDelta).toBe(0);
     });
+});
+
+/**
+ * Discord 2026-12-09 (phearow, owner 2026-12-10): a Brave Bird that rolled
+ * far more than the foe had left charged its user 600. Recoil is the move's
+ * share of the HP the target actually LOST, so an overkill costs no more
+ * than the same move finishing a foe with exactly that much HP. Every dex
+ * recoil move the dungeon can cast, on a 10 HP target.
+ */
+describe('recoil is a share of the HP actually dealt, never the overkill', () => {
+    const LAST_HP = 10;
+    const recoilMoves = dexMoves('recoil')
+        .map(id => pmdGenerations.get(9).moves.get(id)!)
+        .filter(move => move.category !== 'Status' && !move.isZ && !move.isMax);
+
+    it('Brave Bird into a 10 HP foe costs a third of 10, not a third of the roll', () => {
+        const hit = strike('Brave Bird', { targetHp: LAST_HP });
+        expect(hit.dealt).toBe(LAST_HP);
+        expect(hit.userDelta).toBe(-shareOf(LAST_HP, getMoveMechanics('bravebird').recoil!));
+        expect(-hit.userDelta).toBeLessThanOrEqual(LAST_HP);
+    });
+
+    it.each(recoilMoves.map(move => [move.name, move.id] as const))(
+        '%s: recoil is its share of the 10 HP the foe had, at most',
+        (name, id) => {
+            const share = getMoveMechanics(id).recoil;
+            expect(share, name).not.toBeNull();
+            const attacker = body('attacker', 'Meowth', 1, { isPlayer: true });
+            const target = body('target', 'Snorlax', 2);
+            target.stats.hp = LAST_HP;
+            const entities = [attacker, target];
+            const context: TurnEngineContext = {
+                getEntityAt: pos => entities.find(e => e.position.x === pos.x && e.position.y === pos.y),
+                canMoveTo: () => true,
+                isWalkable: () => true,
+                getTurnNumber: () => 1,
+                getPhase: () => 'player',
+                getEntitiesById: id2 => entities.find(e => e.id === id2),
+                addMessage: () => undefined,
+                removeEntity: () => undefined,
+                applyStatusToEntity: () => false,
+            };
+            setGameplayRng(() => PINNED);
+            CombatResolver.resolve(attacker, { type: 'attack', moveName: name }, context);
+            const dealt = LAST_HP - Math.max(0, target.stats.hp);
+            const recoil = START_HP - attacker.stats.hp;
+            if (dealt === 0) {
+                // A miss, a charge turn or an immunity: nothing dealt, nothing charged.
+                expect(recoil, name).toBe(0);
+                return;
+            }
+            expect(recoil, name).toBe(shareOf(dealt, share!));
+            expect(recoil, name).toBeLessThanOrEqual(shareOf(LAST_HP, share!));
+        },
+    );
 });

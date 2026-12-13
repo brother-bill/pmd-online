@@ -1,9 +1,15 @@
-import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
 import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MoveSlotSnapshot } from '../../lib/turn-system';
-import { moveDetails, type MoveDetails, type PMDMoveRange } from '../../../../shared/lib/pokemon-data';
+import {
+    moveDetails,
+    moveRangeShortKey,
+    MOVE_RANGE_SHORT_KEYS,
+    type MoveDetails,
+    type PMDMoveRange,
+} from '../../../../shared/lib/pokemon-data';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { FriendlyFireGuardService } from '../../services/friendly-fire-guard.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -27,21 +33,8 @@ import {
     type MoveCastRefusal,
 } from './move-cast';
 
-/** The card's short range word, by range (the long one is the Moves page's). */
-export const MOVE_CARD_RANGE_KEYS: Readonly<Record<PMDMoveRange, string>> = {
-    'front-1': 'dungeon.hud.moves.range.front-1',
-    'front-1-wide': 'dungeon.hud.moves.range.front-1-wide',
-    'front-2': 'dungeon.hud.moves.range.front-2',
-    'front-area': 'dungeon.hud.moves.range.front-area',
-    'front-10': 'dungeon.hud.moves.range.front-10',
-    'front-10-piercing': 'dungeon.hud.moves.range.front-10-piercing',
-    'front-endlessly': 'dungeon.hud.moves.range.front-endlessly',
-    'around-1': 'dungeon.hud.moves.range.around-1',
-    'around-2': 'dungeon.hud.moves.range.around-2',
-    room: 'dungeon.hud.moves.range.room',
-    floor: 'dungeon.hud.moves.range.floor',
-    self: 'dungeon.hud.moves.range.self',
-};
+/** The card's short range word, by range (the long one is the details panel's). */
+export const MOVE_CARD_RANGE_KEYS = MOVE_RANGE_SHORT_KEYS;
 
 /** How many pips a card's PP row draws: a share of the bar, not one per PP. */
 export const MOVE_CARD_PIPS = 10;
@@ -50,6 +43,13 @@ export const MOVE_CARD_PIPS = 10;
 export function ppPips(current: number, max: number, pips = MOVE_CARD_PIPS): number {
     if (max <= 0 || current <= 0) return 0;
     return Math.max(1, Math.min(pips, Math.round((current / max) * pips)));
+}
+
+/** A dry card pressed: the overlay opens its move's restore page (#6373). */
+export interface MoveRestorePress {
+    /** The card's slot, 0-based. */
+    readonly index: number;
+    readonly moveName: string;
 }
 
 /** One card's model: the slot and the facts the card prints. */
@@ -73,14 +73,19 @@ interface MoveCard {
  * Click, tap or the slot's key (1-4 by default, `dhud.move-*`, handled by
  * the overlay) casts it through `castMoveSlot`, the one guard the move
  * wheel shares, so a sealed or empty slot is refused by the same rule and
- * a room-wide move asks the same friendly-fire question. The wheel stays:
+ * a room-wide move asks the same friendly-fire question. A card out of PP
+ * (and only that: sealed, locked and empty still refuse) casts nothing and
+ * emits `restore` instead, which the overlay answers with the ground menu's
+ * "Restore ‹move›'s PP" page (#6373 part 2, option A). The wheel stays:
  * it is the pad's path and the phone's (the cards fold away on a phone
  * until the phone bar variant, H10).
  *
  * Each card is a `libGameBtn` in a `libRovingToolbar` named "Moves"; its
  * accessible name is the whole card in order ("1, Tackle, Normal, Front,
  * Physical · 35, 35 of 35 PP"). A refused card stays focusable and says why
- * in its name, `aria-disabled`, so a screen reader can still read it. A
+ * in its name, `aria-disabled`, so a screen reader can still read it. A dry
+ * card is not disabled, because pressing it does something: its state word
+ * stays "No PP", and its name adds "press to restore". A
  * pointer press never takes focus (mousedown is cancelled), so Space after
  * a click is still the walker's attack and not this card again.
  */
@@ -108,7 +113,8 @@ interface MoveCard {
                 [style.--tint-body]="card.tint?.body"
                 [style.--tint-hover]="card.tint?.hover"
                 [style.--tint-accent]="card.tint?.accent"
-                [attr.aria-disabled]="card.refusal !== null ? 'true' : null"
+                [attr.aria-disabled]="card.refusal !== null && card.refusal !== 'no-pp' ? 'true' : null"
+                [attr.data-restore]="card.refusal === 'no-pp' ? '' : null"
                 [attr.aria-label]="cardLabel(card)"
                 (mousedown)="$event.preventDefault()"
                 (click)="cast(card.index)">
@@ -472,6 +478,14 @@ export class DungeonMoveCardsComponent {
 
     private readonly layout = inject(PhoneLayoutService);
 
+    /**
+     * A card out of PP was pressed (a click, a tap, or its slot key through
+     * the overlay): nothing was cast, and the overlay opens the ground
+     * menu's restore page for its move (`offerMoveRestore`), which makes its
+     * own sound, the confirm or, with nothing to offer, the cancel.
+     */
+    readonly restore = output<MoveRestorePress>();
+
     /** A phone's bar: two cards and a More card (doc 69 §7). */
     protected readonly compact = computed(() => this.layout.phone());
 
@@ -511,7 +525,7 @@ export class DungeonMoveCardsComponent {
     });
 
     protected rangeKey(range: PMDMoveRange): string {
-        return MOVE_CARD_RANGE_KEYS[range] ?? MOVE_CARD_RANGE_KEYS['front-1'];
+        return moveRangeShortKey(range);
     }
 
     /** The bound key for slot `index`, as the Controls dialog names it. */
@@ -546,7 +560,7 @@ export class DungeonMoveCardsComponent {
         ];
         if (card.refusal === 'sealed') parts.push(this.t('dungeon.hud.moves.sealed'));
         else if (card.refusal === 'locked' && slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
-        else if (card.refusal === 'no-pp') parts.push(this.t('dungeon.hud.moves.no_pp'));
+        else if (card.refusal === 'no-pp') parts.push(this.t('dungeon.hud.moves.no_pp'), this.t('dungeon.hud.moves.restore_aria'));
         if (card.alliesInBlast > 0) parts.push(this.t('dungeon.hud.moves.allies'));
         if (slot.linkedToNext) parts.push(this.t('dungeon.hud.moves.linked'));
         return parts.join(', ');
@@ -554,7 +568,7 @@ export class DungeonMoveCardsComponent {
 
     /**
      * Cast slot `index` (a click, a tap, or its key through the overlay).
-     * 'blocked' when something else owns input right now: the ground menu,
+     * 'restore' for a slot out of PP, emitted as `restore`. 'blocked' when something else owns input right now: the ground menu,
      * the wheel, a dialog, a scripted scene, or no floor at all.
      */
     cast(index: number): MoveCastOutcome | 'blocked' {
@@ -569,6 +583,10 @@ export class DungeonMoveCardsComponent {
         }
         const slot = this.store.playerEntity()?.moveSlots?.[index];
         const outcome = castMoveSlot(slot, { friendlyFire: this.friendlyFire, actions: this.actions });
+        if (outcome === 'restore') {
+            if (slot) this.restore.emit({ index, moveName: slot.name });
+            return outcome;
+        }
         this.playSound(outcome === 'refused' ? 'menuCancel' : 'menuConfirm');
         return outcome;
     }

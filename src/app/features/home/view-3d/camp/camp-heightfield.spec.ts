@@ -10,7 +10,7 @@ import { readGrayPng } from '../../../../../testing/gray-png';
 import { terrainMapJson, terrainObstacles } from '../../../../../testing/home-zone-maps';
 import { reachGrid } from '../../../../../testing/station-reach';
 import { campYardSquare, decodeCampHeightfield, type GrayImage } from './camp-heightfield';
-import { YARD_PLOTS, YARD_PLOT_LARGEST } from '../../../../shared/config/home/yard-plots.config';
+import { YARD_PLOT_LARGEST, campYardLimit, yardPlotsUpTo } from '../../../../shared/config/home/yard-plots.config';
 import { exteriorSize } from '../../../../shared/lib/home-layout/placement';
 import { yardOrigin } from '../../scenes/base-ground';
 
@@ -114,11 +114,12 @@ describe('campYardSquare', () => {
         expect(square.y + side / 2).toBe(204);
     });
 
-    it('holds every yard there can be: each YARD_PLOTS row and each tier\'s own, laid out round the same door', () => {
+    it('holds every yard there can be: each YARD_PLOTS row any camp sells and each tier\'s own, laid out round the same door', () => {
         const door = { x: 228, y: 204 };
         const square = campYardSquare(door);
         const radii: readonly number[] = BALANCE.yardRadiusByTier;
-        const sizes = [...YARD_PLOTS, ...radii.map((_, tier) => exteriorSize(tier))];
+        // Rows past `YARD_PLOT_LARGEST` are in the table, but no camp sells them yet (#6142).
+        const sizes = [...yardPlotsUpTo(YARD_PLOT_LARGEST), ...radii.map((_, tier) => exteriorSize(tier))];
         for (const size of sizes) {
             const origin = yardOrigin(door, 0, size);
             const label = `${size.w}×${size.h}`;
@@ -190,7 +191,8 @@ describe.each(Object.entries(PILOT_MAPS))('the committed %s heightmap', (terrain
         }
     });
 
-    it.each(YARD_PLOTS.map(plot => [plot.id, plot] as const))('stands the %s yard level: every cell corner at the door height, no slope to lean on', (_id, plot) => {
+    // Each row this camp sells (`campYardLimit`, #6142), none past it.
+    it.each(yardPlotsUpTo(campYardLimit(camp)).map(plot => [plot.id, plot] as const))('stands the %s yard level: every cell corner at the door height, no slope to lean on', (_id, plot) => {
         const door = point('house');
         const origin = yardOrigin(door, 0, plot);
         const doorHeight = hf.heightAt(door.x, door.y);

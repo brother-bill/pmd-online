@@ -191,7 +191,7 @@ describe('the quick mute (owner 2026-12-06)', () => {
     it('follows a mute pressed in another tab of the game, without saying it here', () => {
         settings.start();
         const record = (muted: boolean) =>
-            JSON.stringify({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted, muteInBackground: false });
+            JSON.stringify({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted, muteInBackground: true });
         window.dispatchEvent(new StorageEvent('storage', { key: 'pmd:audio-settings', newValue: record(true) }));
         fixture.detectChanges();
         expect(settings.muted()).toBe(true);

@@ -117,6 +117,15 @@ describe('Stomping Tantrum: more power after the user\'s last move failed', () =
         expect(boosted).toBeLessThanOrEqual(plain * 2 + 1);
     });
 
+    it('gives Temper Flare the same rule: the main series doubles it after a failed move too', () => {
+        const move = getPMDMove('Temper Flare');
+        expect(resolveMovePower(move, { attackerLastMoveFailed: false }, 10)).toEqual({ power: move.basePower, scalar: 1 });
+        expect(resolveMovePower(move, { attackerLastMoveFailed: true }, 10)).toEqual({
+            power: move.basePower,
+            scalar: BALANCE.stompingTantrumFailedScalar,
+        });
+    });
+
     it('does not boost itself: a Stomping Tantrum that missed boosts only the next one', () => {
         const { user, cast } = duel();
         user.stats.statStages.accuracy = 0;

@@ -67,6 +67,21 @@ describe('MissionPayoutService', () => {
         expect(order).toEqual([`grant mission:${mission.id}:reward`, 'claimed']);
     });
 
+    it('pays a points-only rescue its RP alone: no reward item, offer, treasure or money', async () => {
+        const payout = setup();
+        const payment = await payout.pay({ id: mission.id }, mission, { bonusItem: 'oran_berry', treasure: 'max_elixir', pointsOnly: true });
+        expect(order).toEqual(['claimed', 'rp 30', 'dirty']);
+        expect(order.some(step => step.startsWith('grant'))).toBe(false);
+        expect(payment).toEqual({ itemNames: [], crossed: [RANK_TIERS[1]] });
+    });
+
+    it('pays a points-only rescue nothing at all once the ledger has it', async () => {
+        const payout = setup();
+        statusTaken = false;
+        expect(await payout.pay({ id: mission.id }, mission, { bonusItem: null, treasure: null, pointsOnly: true })).toBeNull();
+        expect(order).toEqual(['claimed']);
+    });
+
     it('opens one rank-up box per tier crossed and resolves when they close', async () => {
         const payout = setup();
         await payout.showRankUps([RANK_TIERS[1], RANK_TIERS[2]]);

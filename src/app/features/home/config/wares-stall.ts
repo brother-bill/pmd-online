@@ -38,7 +38,8 @@ import type { CampId, TerrainId } from '../../../shared/config/terrain-registry'
  * `wares-stall-reach.spec.ts` holds every row to those rules.
  *
  * Clear of every yard a base can have on five camps: each tier's own and
- * every bought yard upgrade up to the 15×15 (`YARD_PLOTS`, #4606). Two are
+ * every bought yard upgrade up to the 15×15 (`YARD_PLOTS`, #4606; the
+ * largest any camp sells, `YARD_PLOT_LARGEST`, #6142). Two are
  * exceptions, both decided against the shipped maps on 2026-11-22:
  *
  * - **Spring**: its meadow IS its 13×13 and 15×15 yards (the pond's bank
