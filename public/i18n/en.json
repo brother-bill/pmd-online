@@ -19657,7 +19657,8 @@
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
             "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
-            "restoredReload": "Your cloud save was loaded, so the game restarted to open it."
+            "restoredReload": "Your cloud save was loaded, so the game restarted to open it.",
+            "correctedReload": "Some values in your save were corrected, so the game restarted to open it."
         }
     },
     "minecraftLink": {
@@ -20659,6 +20660,55 @@
         "menu": {
             "label": "Report a bug",
             "hint": "Tell the developers about a bug, an idea or a question"
+        }
+    },
+    "player_notices": {
+        "notice": {
+            "heading": {
+                "note": "A note from the Guild",
+                "warning": "A warning from the Guild",
+                "rollback": "Your save was rolled back",
+                "reset": "Your save was reset",
+                "ban": "Online play suspended"
+            },
+            "sent": "Sent {{date}}",
+            "changes_caption": "What changed in your save",
+            "acknowledge": "I understand",
+            "retry": "Try again",
+            "later": "Close for now",
+            "close": "OK",
+            "ack_failed": "Your acknowledgment could not be recorded, and online play stays closed until it is. Check your connection and try again."
+        },
+        "changes": {
+            "what": "What",
+            "before": "Before",
+            "after": "After"
+        },
+        "ban": {
+            "until": "You cannot play online until {{date}}.",
+            "permanent": "You cannot play online. This ban is permanent.",
+            "ended": "This ban has ended, and you can play online again."
+        },
+        "appeal": {
+            "hint": "If you think this is a mistake, you can appeal on the Discord server.",
+            "link": "Appeal on Discord"
+        },
+        "correction": {
+            "title": "Your save was corrected",
+            "body": "Some values in your save were outside what the game allows. The Guild's server corrected them, and your game now uses the corrected save.",
+            "caption": "Corrected values",
+            "close": "OK",
+            "field": {
+                "money": "Money",
+                "bank_money": "Money in the bank",
+                "dungeons_unlocked": "Dungeons unlocked",
+                "level": "{{name}}'s level",
+                "dex_no": "{{name}}'s Pokédex number",
+                "moves": "{{name}}'s moves",
+                "pp": "{{name}}'s PP slots",
+                "bag_qty": "{{name}} in the bag",
+                "storage_qty": "{{name}} in storage"
+            }
         }
     },
     "online_consent": {

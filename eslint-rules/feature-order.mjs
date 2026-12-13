@@ -23,6 +23,7 @@ export const FEATURE_ORDER = [
     // The online-play gate: every online mode (multiplayer, the café) asks it first.
     'online-consent',
     'multiplayer',
+    'player-notices',
     'story',
     'dungeon',
     'home',

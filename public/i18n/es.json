@@ -19360,7 +19360,8 @@
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
             "freshSetAside": "Tu partida en la nube ha vuelto a este dispositivo. La partida nueva que empezaste aquí se ha apartado: Ajustes → Ranuras de guardado → Descargar partida apartada la guarda como archivo.",
             "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí.",
-            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla."
+            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla.",
+            "correctedReload": "Se corrigieron algunos valores de tu partida, así que el juego se reinició para abrirla."
         }
     },
     "minecraftLink": {
@@ -20624,6 +20625,55 @@
         "menu": {
             "label": "Informar de un error",
             "hint": "Cuéntales a los desarrolladores un error, una idea o una pregunta"
+        }
+    },
+    "player_notices": {
+        "notice": {
+            "heading": {
+                "note": "Una nota del Gremio",
+                "warning": "Una advertencia del Gremio",
+                "rollback": "Tu partida se ha revertido",
+                "reset": "Tu partida se ha reiniciado",
+                "ban": "Juego en línea suspendido"
+            },
+            "sent": "Enviado el {{date}}",
+            "changes_caption": "Qué cambió en tu partida",
+            "acknowledge": "Entendido",
+            "retry": "Reintentar",
+            "later": "Cerrar por ahora",
+            "close": "Aceptar",
+            "ack_failed": "No se pudo registrar tu confirmación, y el juego en línea seguirá cerrado hasta que se registre. Revisa tu conexión e inténtalo de nuevo."
+        },
+        "changes": {
+            "what": "Qué",
+            "before": "Antes",
+            "after": "Después"
+        },
+        "ban": {
+            "until": "No puedes jugar en línea hasta el {{date}}.",
+            "permanent": "No puedes jugar en línea. Esta suspensión es permanente.",
+            "ended": "Esta suspensión ha terminado y ya puedes volver a jugar en línea."
+        },
+        "appeal": {
+            "hint": "Si crees que es un error, puedes apelar en el servidor de Discord.",
+            "link": "Apelar en Discord"
+        },
+        "correction": {
+            "title": "Tu partida se ha corregido",
+            "body": "Algunos valores de tu partida estaban fuera de lo que permite el juego. El servidor del Gremio los ha corregido y tu juego usa ahora la partida corregida.",
+            "caption": "Valores corregidos",
+            "close": "Aceptar",
+            "field": {
+                "money": "Dinero",
+                "bank_money": "Dinero en el banco",
+                "dungeons_unlocked": "Mazmorras desbloqueadas",
+                "level": "Nivel de {{name}}",
+                "dex_no": "Número de Pokédex de {{name}}",
+                "moves": "Movimientos de {{name}}",
+                "pp": "Casillas de PP de {{name}}",
+                "bag_qty": "{{name}} en la bolsa",
+                "storage_qty": "{{name}} en el almacén"
+            }
         }
     },
     "online_consent": {
