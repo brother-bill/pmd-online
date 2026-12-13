@@ -251,6 +251,11 @@
             "name": "clerk",
             "x": 272,
             "y": 240
+        },
+        {
+            "name": "guildRoll",
+            "x": 445,
+            "y": 178
         }
     ],
     "exits": [

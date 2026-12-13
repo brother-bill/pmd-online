@@ -1,0 +1,475 @@
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    computed,
+    effect,
+    inject,
+    input,
+    output,
+    signal,
+    viewChild,
+} from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import { LIB_GAME_CHOICE, LibGameButtonDirective } from '@singularity/ngx-ui';
+import { TranslationService } from '@singularity/ngx-utils';
+import {
+    GUILD_LIMITS,
+    type FoundGuildRequest,
+    type GuildEmblem,
+    type GuildEmblemColor,
+    type GuildEmblemShape,
+    type GuildEmblemSymbol,
+} from '@singularity/pmd-contracts';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { ChatKeyboardComponent } from '../../../../multiplayer/ui/chat/chat-keyboard.component';
+import { GuildEmblemComponent } from '../../guild-emblem/guild-emblem.component';
+import {
+    DEFAULT_GUILD_EMBLEM,
+    EMBLEM_COLOR_KEYS,
+    EMBLEM_PARTS,
+    EMBLEM_SHAPE_KEYS,
+    EMBLEM_SYMBOL_KEYS,
+    GUILD_FIELD_REFUSAL_KEYS,
+    checkGuildName,
+    checkGuildTag,
+} from '../../../services/guild-roll/guild-roll.model';
+import { emblemLabel } from '../../guild-emblem/guild-emblem-text';
+
+/** Which field the on-screen keyboard is typing into. */
+type KeyboardField = 'name' | 'tag';
+
+/** One emblem part's picker: a radio group of tiles, each with its own picture and words. */
+interface PartPicker {
+    readonly part: 'shape' | 'symbol' | 'primary' | 'secondary';
+    readonly legendKey: string;
+    readonly options: readonly { readonly id: string; readonly key: string; readonly emblem: GuildEmblem }[];
+}
+
+/**
+ * Founding a guild (doc 87 §6): a name, a tag, an emblem built from parts,
+ * and whether new players are welcome. The dialog shows this only to a
+ * player who may found one (`foundBlock`); api-time checks it all again.
+ *
+ * - **Keyboard:** a native form. Each field is labelled, Enter submits, and
+ *   a refusal is printed under its field and tied to it (`aria-describedby`,
+ *   `aria-invalid`), never color alone. Found is never disabled: pressing it
+ *   with a bad field says why and puts focus in that field. Each emblem part
+ *   is a radio group (arrows move the choice, as native radios do).
+ * - **Pad:** A on a field (or its Keyboard button) opens Team Talk's
+ *   on-screen keyboard under it, held under an input claim so B closes the
+ *   keys rather than the form, as the team name's dialog does.
+ * - **Touch:** the fields are ordinary inputs; every part tile is a 44px row.
+ *
+ * Every tile shows its part on a picture AND names it in words: a color is
+ * never told by its swatch alone.
+ */
+@Component({
+    selector: 'app-guild-found-form',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibGameButtonDirective, LIB_GAME_CHOICE, ChatKeyboardComponent, GuildEmblemComponent],
+    template: `
+        <form class="form" novalidate (submit)="onSubmit($event)">
+            <div class="preview">
+                <app-guild-emblem class="preview-emblem" [emblem]="emblem()" [label]="previewLabel()" />
+                <p class="preview-name">{{ previewName() }}</p>
+            </div>
+
+            <label class="label" [for]="ids.name">{{ t('story.guild_roll.found.name') }}</label>
+            <input
+                #nameField
+                class="field"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [id]="ids.name"
+                [attr.maxlength]="limits.nameMaxChars"
+                [value]="name()"
+                [readOnly]="keyboard() !== null || busy()"
+                [attr.aria-invalid]="!!nameRefusal() || null"
+                [attr.aria-describedby]="ids.nameHint + ' ' + ids.nameError"
+                (input)="onInput('name', $event)"
+                (click)="onFieldClick('name')" />
+            <p class="note" [id]="ids.nameHint">{{ t('story.guild_roll.found.name-hint', { min: limits.nameMinChars, max: limits.nameMaxChars }) }}</p>
+            <p class="error" [id]="ids.nameError" aria-live="polite">
+                @if (nameRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
+            </p>
+
+            <label class="label" [for]="ids.tag">{{ t('story.guild_roll.found.tag') }}</label>
+            <input
+                #tagField
+                class="field tag"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                [id]="ids.tag"
+                [attr.maxlength]="limits.tagMaxChars"
+                [value]="tag()"
+                [readOnly]="keyboard() !== null || busy()"
+                [attr.aria-invalid]="!!tagRefusal() || null"
+                [attr.aria-describedby]="ids.tagHint + ' ' + ids.tagError"
+                (input)="onInput('tag', $event)"
+                (click)="onFieldClick('tag')" />
+            <p class="note" [id]="ids.tagHint">{{ t('story.guild_roll.found.tag-hint', { min: limits.tagMinChars, max: limits.tagMaxChars }) }}</p>
+            <p class="error" [id]="ids.tagError" aria-live="polite">
+                @if (tagRefusal(); as why) {<span aria-hidden="true">✖</span> {{ why }}}
+            </p>
+
+            <div class="keyboard-toggles">
+                <button type="button" libGameBtn variant="secondary" class="small"
+                    [attr.aria-expanded]="keyboard() === 'name'" (click)="toggleKeyboard('name')">
+                    {{ t(keyboard() === 'name' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-name') }}
+                </button>
+                <button type="button" libGameBtn variant="secondary" class="small"
+                    [attr.aria-expanded]="keyboard() === 'tag'" (click)="toggleKeyboard('tag')">
+                    {{ t(keyboard() === 'tag' ? 'story.guild_roll.found.hide-keyboard' : 'story.guild_roll.found.keyboard-tag') }}
+                </button>
+            </div>
+            @if (keyboard(); as field) {
+            <div #keys class="keys">
+                <app-chat-keyboard
+                    [text]="field === 'name' ? name() : tag()"
+                    (textChange)="setField(field, $event)"
+                    [maxChars]="field === 'name' ? limits.nameMaxChars : limits.tagMaxChars"
+                    [padNav]="false"
+                    [sendLabel]="t('story.guild_roll.found.keyboard-done')"
+                    (send)="closeKeyboard()" />
+            </div>
+            }
+
+            @for (picker of pickers(); track picker.part) {
+            <fieldset class="part">
+                <legend class="part-name">{{ t(picker.legendKey) }}</legend>
+                <div class="tiles" role="radiogroup" [attr.aria-label]="t(picker.legendKey)">
+                    @for (option of picker.options; track option.id) {
+                    <label libGameChoice class="tile">
+                        <input type="radio" libGameRadio
+                            [name]="ids.group + picker.part"
+                            [value]="option.id"
+                            [checked]="isPicked(picker.part, option.id)"
+                            (change)="pick(picker.part, option.id)" />
+                        <app-guild-emblem class="tile-emblem" [emblem]="option.emblem" />
+                        <span class="tile-name">{{ t(option.key) }}</span>
+                    </label>
+                    }
+                </div>
+            </fieldset>
+            }
+
+            <label libGameChoice class="open-row">
+                <input type="checkbox" libGameCheckbox [checked]="openToNew()" (change)="toggleOpen($event)" />
+                <span>{{ t('story.guild_roll.found.open') }}</span>
+            </label>
+            <p class="note">{{ t('story.guild_roll.found.open-hint') }}</p>
+
+            <!-- Inside the form rather than a footer slot: projection reaches
+                 only the frame's direct children, and Found has to be this
+                 form's submit button. -->
+            <div class="actions">
+                <button type="submit" libGameBtn class="submit" [attr.aria-busy]="busy() || null">
+                    {{ t(busy() ? 'story.guild_roll.found.submitting' : 'story.guild_roll.found.submit') }}
+                </button>
+                <button type="button" libGameBtn variant="secondary" (click)="cancelled.emit()">
+                    {{ t('story.guild_roll.back') }}
+                </button>
+            </div>
+        </form>
+    `,
+    styles: [
+        `
+            .form {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+            }
+
+            .preview {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                margin-bottom: 6px;
+            }
+
+            .preview-emblem {
+                font-size: calc(64px * var(--ui-font-scale, 1));
+            }
+
+            .preview-name {
+                margin: 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+                overflow-wrap: anywhere;
+            }
+
+            .label,
+            .part-name {
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .field {
+                min-height: 32px;
+                padding: 6px 8px;
+                /* A color, not --pmd-menu-border (a border-IMAGE value): white
+                   at 0.5 holds 4.6:1 on the frame's navy (WCAG 1.4.11). */
+                border: 1px solid rgba(255, 255, 255, 0.5);
+                background: rgba(0, 0, 0, 0.35);
+                color: inherit;
+                font: inherit;
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+
+            .field.tag {
+                max-width: 8em;
+                text-transform: none;
+            }
+
+            .field[aria-invalid='true'] {
+                border-color: #ff9b8f;
+            }
+
+            .note,
+            .error {
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+            }
+
+            .error {
+                min-height: 1.35em;
+                color: #ff9b8f;
+            }
+
+            .keyboard-toggles,
+            .actions {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+
+            .actions {
+                justify-content: flex-end;
+                margin-top: 6px;
+            }
+
+            .lib-game-btn.small {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                padding: 6px 10px;
+            }
+
+            .keys {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+            }
+
+            .part {
+                margin: 4px 0 0;
+                padding: 0;
+                border: 0;
+                min-width: 0;
+            }
+
+            .tiles {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+                gap: 4px;
+                margin-top: 4px;
+            }
+
+            .tile {
+                gap: 6px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.25;
+            }
+
+            .tile-emblem {
+                font-size: calc(26px * var(--ui-font-scale, 1));
+            }
+
+            .open-row {
+                margin-top: 6px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.3;
+            }
+        `,
+    ],
+})
+export class GuildFoundFormComponent {
+    private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
+    private readonly inputDevice = inject(InputDeviceService);
+
+    /** A found request is out: the fields are read-only and Found says so. */
+    readonly busy = input(false);
+    /** The player pressed Found with every field allowed. */
+    readonly submitted = output<FoundGuildRequest>();
+    readonly cancelled = output<void>();
+
+    private static nextId = 0;
+    private readonly instance = GuildFoundFormComponent.nextId++;
+    protected readonly ids = {
+        name: `pmd-guild-found-name-${this.instance}`,
+        nameHint: `pmd-guild-found-name-hint-${this.instance}`,
+        nameError: `pmd-guild-found-name-error-${this.instance}`,
+        tag: `pmd-guild-found-tag-${this.instance}`,
+        tagHint: `pmd-guild-found-tag-hint-${this.instance}`,
+        tagError: `pmd-guild-found-tag-error-${this.instance}`,
+        group: `pmd-guild-found-${this.instance}-`,
+    };
+    protected readonly limits = GUILD_LIMITS;
+
+    protected readonly name = signal('');
+    protected readonly tag = signal('');
+    protected readonly emblem = signal<GuildEmblem>(DEFAULT_GUILD_EMBLEM);
+    protected readonly openToNew = signal(true);
+    protected readonly keyboard = signal<KeyboardField | null>(null);
+    /** A field the player has typed in or tried to send: from then on its refusal shows. */
+    private readonly touched = signal<ReadonlySet<KeyboardField>>(new Set());
+
+    private readonly nameField = viewChild<ElementRef<HTMLInputElement>>('nameField');
+    private readonly tagField = viewChild<ElementRef<HTMLInputElement>>('tagField');
+    private readonly keys = viewChild<ElementRef<HTMLElement>>('keys');
+    private releaseClaim: (() => void) | null = null;
+
+    private readonly nameCheck = computed(() => checkGuildName(this.name()));
+    private readonly tagCheck = computed(() => checkGuildTag(this.tag()));
+    protected readonly nameRefusal = computed(() => {
+        const check = this.nameCheck();
+        if (check.ok || !this.touched().has('name')) return '';
+        return this.t(GUILD_FIELD_REFUSAL_KEYS[check.reason], { min: GUILD_LIMITS.nameMinChars, max: GUILD_LIMITS.nameMaxChars });
+    });
+    protected readonly tagRefusal = computed(() => {
+        const check = this.tagCheck();
+        if (check.ok || !this.touched().has('tag')) return '';
+        return this.t(GUILD_FIELD_REFUSAL_KEYS[check.reason], { min: GUILD_LIMITS.tagMinChars, max: GUILD_LIMITS.tagMaxChars });
+    });
+
+    protected readonly previewName = computed(() => {
+        const name = this.name().trim() || this.t('story.guild_roll.found.preview-name');
+        const tag = this.tag().trim() || '?';
+        return this.t('story.guild_roll.guild-label', { name, tag });
+    });
+    protected readonly previewLabel = computed(() => emblemLabel(this.trans, this.emblem()));
+
+    /** The four pickers, each tile drawn as the emblem would be with that part. */
+    protected readonly pickers = computed<PartPicker[]>(() => {
+        const current = this.emblem();
+        return [
+            {
+                part: 'shape',
+                legendKey: 'story.guild_roll.found.part.shape',
+                options: EMBLEM_PARTS.shapes.map(shape => ({ id: shape, key: EMBLEM_SHAPE_KEYS[shape], emblem: { ...current, shape } })),
+            },
+            {
+                part: 'symbol',
+                legendKey: 'story.guild_roll.found.part.symbol',
+                options: EMBLEM_PARTS.symbols.map(symbol => ({ id: symbol, key: EMBLEM_SYMBOL_KEYS[symbol], emblem: { ...current, symbol } })),
+            },
+            {
+                part: 'primary',
+                legendKey: 'story.guild_roll.found.part.primary',
+                options: EMBLEM_PARTS.colors.map(primary => ({ id: primary, key: EMBLEM_COLOR_KEYS[primary], emblem: { ...current, primary } })),
+            },
+            {
+                part: 'secondary',
+                legendKey: 'story.guild_roll.found.part.secondary',
+                options: EMBLEM_PARTS.colors.map(secondary => ({ id: secondary, key: EMBLEM_COLOR_KEYS[secondary], emblem: { ...current, secondary } })),
+            },
+        ];
+    });
+
+    constructor() {
+        // B closes the on-screen keyboard, not the form; the pad's walk stays on its keys.
+        effect(() => {
+            const keys = this.keys()?.nativeElement;
+            if (keys && !this.releaseClaim) {
+                this.releaseClaim = this.dialogs.claimInput({ element: keys, cancel: () => this.closeKeyboard() });
+            } else if (!keys && this.releaseClaim) {
+                this.releaseKeyboardClaim();
+            }
+        });
+        inject(DestroyRef).onDestroy(() => this.releaseKeyboardClaim());
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    protected isPicked(part: PartPicker['part'], id: string): boolean {
+        return this.emblem()[part] === id;
+    }
+
+    protected pick(part: PartPicker['part'], id: string): void {
+        this.emblem.update(emblem => {
+            switch (part) {
+                case 'shape':
+                    return { ...emblem, shape: id as GuildEmblemShape };
+                case 'symbol':
+                    return { ...emblem, symbol: id as GuildEmblemSymbol };
+                case 'primary':
+                    return { ...emblem, primary: id as GuildEmblemColor };
+                case 'secondary':
+                    return { ...emblem, secondary: id as GuildEmblemColor };
+            }
+        });
+    }
+
+    protected toggleOpen(event: Event): void {
+        this.openToNew.set((event.target as HTMLInputElement).checked);
+    }
+
+    setField(field: KeyboardField, value: string): void {
+        if (field === 'name') this.name.set(value);
+        else this.tag.set(value);
+        this.touched.update(set => new Set(set).add(field));
+    }
+
+    protected onInput(field: KeyboardField, event: Event): void {
+        this.setField(field, (event.target as HTMLInputElement).value);
+    }
+
+    /** A on a field (the pad's click) brings up the keys; a mouse or a finger types as usual. */
+    protected onFieldClick(field: KeyboardField): void {
+        if (this.inputDevice.device() === 'gamepad') this.keyboard.set(field);
+    }
+
+    protected toggleKeyboard(field: KeyboardField): void {
+        if (this.keyboard() === field) this.closeKeyboard();
+        else this.keyboard.set(field);
+    }
+
+    protected onSubmit(event?: Event): void {
+        event?.preventDefault();
+        this.submit();
+    }
+
+    /** Send the form, or say why not and put focus in the first field that is refused. */
+    submit(): void {
+        if (this.busy()) return;
+        this.touched.set(new Set<KeyboardField>(['name', 'tag']));
+        const name = this.nameCheck();
+        const tag = this.tagCheck();
+        if (!name.ok || !tag.ok) {
+            this.closeKeyboard(false);
+            (name.ok ? this.tagField() : this.nameField())?.nativeElement.focus();
+            return;
+        }
+        this.submitted.emit({ name: name.value, tag: tag.value, emblem: this.emblem(), openToNewPlayers: this.openToNew() });
+    }
+
+    closeKeyboard(refocus = true): void {
+        const field = this.keyboard();
+        if (field === null) return;
+        this.keyboard.set(null);
+        this.releaseKeyboardClaim();
+        if (refocus) queueMicrotask(() => (field === 'name' ? this.nameField() : this.tagField())?.nativeElement.focus());
+    }
+
+    private releaseKeyboardClaim(): void {
+        this.releaseClaim?.();
+        this.releaseClaim = null;
+    }
+}
