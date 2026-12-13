@@ -111,6 +111,7 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     venoshock: { damageRule: 'poisoned-target' }, // the dex's 65, ×2 on a poisoned or badly poisoned target (GtI, SMD)
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
     stompingtantrum: { damageRule: 'last-move-failed' }, // ×BALANCE.stompingTantrumFailedScalar after the user's last move failed (RTDX); its own power otherwise
+    temperflare: { damageRule: 'last-move-failed' }, // Stomping Tantrum's rule (no Mystery Dungeon row; the main series doubles it the same way)
     lashout: { damageRule: 'lowered-user' }, // Gyro Ball's ×2, on a lowered stage; 75 when none is
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's

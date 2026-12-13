@@ -1298,9 +1298,15 @@ export const BALANCE = {
      * team is home without the rescuer doing anything (owner 2026-12-06).
      * Twelve tries twenty seconds apart outlast the minute with room for a
      * dropped request or two; after that the next return to town asks again.
+     *
+     * A request with no answer at all (offline, a 5xx, api-time's
+     * `rescue-write` throttle) is asked again from `retryMs`, doubling up to
+     * `maxRetryMs` (`rescueConfirmBackoffMs`): twelve of those span about
+     * eighty minutes, past the throttle's hour.
      */
     rescueConfirm: {
         retryMs: 20_000,
+        maxRetryMs: 600_000,
         attempts: 12,
     },
     /** Regular-floor level range above the dungeon's recommended level. */

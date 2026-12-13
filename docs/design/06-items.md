@@ -648,12 +648,24 @@ plain damage today:
   list of 31 moves to check against Bulbapedia.
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
-  Blast: unchecked too, and in no doc-83 row today, because no learnset, kit
-  or disc reaches them yet. Expected outcomes, for the check to confirm: Tera
-  Blast and a lone Pledge are plain damage in the mainline as well (no
-  Terastal, no partner's Pledge that turn), so their rows should read
-  `same`; Flip Turn is Volt Switch's Water twin and would join
-  `TEAMMATE_SWAP_MOVE_IDS` (`move-rules/teammate-swap.ts`).
+  Blast: unchecked when this section was written, and in no doc-83 row,
+  because no kit or disc reached them. **Checked 2026-12-13** (build item 2
+  below), each in `MD_REFERENCE` with the page it read:
+  - **Six read `same`.** Fire, Grass and Water Pledge (Super Mystery
+    Dungeon combines two Pledges only in an Alliance, and Rescue Team DX
+    only with an adjacent teammate who knows the partner Pledge; this game
+    has neither, so a lone Pledge is damage, as in the mainline). Tera Blast
+    (no Terastal). Flip Turn, which took Volt Switch's dungeon shape and
+    joined `TEAMMATE_SWAP_MOVE_IDS` (`move-rules/teammate-swap.ts`). Temper
+    Flare, which took Stomping Tantrum's `last-move-failed` rule (×2 after
+    the user's last move failed, the mainline's rule for both).
+  - **Five differ, and stay held until their owner's fix lands.** Alluring
+    Voice and Burning Jealousy (no confusion or burn on a target whose
+    stats rose that turn; status category, #5461). Grassy Glide (no dash on
+    Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
+    category, #5461). Supercell Slam (no crash damage on a miss, #6485).
+    Poltergeist (it hits a target that holds no item, where the mainline
+    fails; no category owns it).
 
 The rule needs no second owner decision for these: a held move joins the
 list once its doc-83 row reads `same`.
@@ -807,7 +819,12 @@ item below.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
-   into `TM_LIST` by ticket 1's spec.
+   into `TM_LIST` by ticket 1's spec. **Checks done 2026-12-13** (the list
+   above): six read `same` and five differ. The six join `TM_LIST` with
+   ticket 1's rows, since that ticket's spec derives the list from the
+   audit's verdicts and the checks landed first.
+   `scripts/audit-move-mechanics.spec.ts` pins the eleven verdicts as
+   `classify` gives them once a disc reaches each move.
 
 ### Open items
 
@@ -818,10 +835,14 @@ item below.
   until that ticket checks them; each joins the list by the rule when its
   doc-83 row reads `same`.
 - #5461 Throat Chop is held until the status category gives it its status.
-- none (part of build ticket 2, filed on approval) Alluring Voice, Burning
-  Jealousy, Fire Pledge, Grass Pledge, Water Pledge, Flip Turn, Grassy Glide,
-  Poltergeist, Supercell Slam, Temper Flare and Tera Blast need a doc-83
-  check before they can be sold.
+- #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
+  their status and range category fixes land (the checks of 2026-12-13
+  found the difference); each joins the list by the rule when its doc-83
+  row reads `same`.
+- #6485 Supercell Slam is held until crash damage on a miss is built.
+- none (no category ticket owns it; a ticket is filed when a kit or disc
+  first needs the move) Poltergeist is held: it should fail against a
+  target with an empty hand, and plays as plain damage.
 - #6499 The rule answers it if approved: Agility, Air Slash and Bug Buzz are
   Scarlet and Violet TMs and stay on sale.
 - #6508 Every new disc is in the unique band, so the board's answer for TMs
