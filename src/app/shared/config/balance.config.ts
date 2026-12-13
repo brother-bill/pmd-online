@@ -2077,6 +2077,15 @@ export const BALANCE = {
         musicFadeMs: 900,
         /** A cameo's glide when its direction names no length. */
         cameoGlideMs: 4000,
+        /**
+         * A whole tile on a map stage, in world px (doc 90 §1.4, PS-6,
+         * `map-anchors.ts`): how far a `step` moves a body there. The town's
+         * maps are authored on 1, 8, 16 and 24 px grids, so the step is the
+         * walker's own body (16 px wide, `walker-body.ts`), the same on all.
+         */
+        mapTilePx: 16,
+        /** A cast member stepping on or off a map stage: its fade (Reduce motion: a cut). */
+        mapEnterMs: 300,
     },
 
     /**
