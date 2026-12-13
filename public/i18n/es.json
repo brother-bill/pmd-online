@@ -16950,6 +16950,9 @@
             },
             "catalog": {
                 "title": "Diálogos de la historia"
+            },
+            "player": {
+                "pictureMissing": "Aquí va una imagen, pero no está en este dispositivo. Su descripción:"
             }
         }
     },

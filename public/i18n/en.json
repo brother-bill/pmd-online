@@ -18149,6 +18149,9 @@
             },
             "catalog": {
                 "title": "Lines from the story"
+            },
+            "player": {
+                "pictureMissing": "A picture belongs here, but it is not on this device. Its words:"
             }
         }
     },

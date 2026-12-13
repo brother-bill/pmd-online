@@ -1,8 +1,21 @@
 import Phaser from 'phaser';
-import type { CutsceneActor } from './floor-staging';
-import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
-import { setPokemonBaseTint } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
-import type { Direction8, GridPosition } from '../../../shared/types/grid';
+import { stageDirection } from './cutscene-stage';
+import { setPokemonBaseTint } from '../pokemon-sprite/pmd-animation-driver';
+import type { Direction8, GridPosition } from '../../types/grid';
+
+/**
+ * A body the shades borrow, structurally: a dungeon's `CutsceneActor`
+ * (`floor-staging.ts`) and a stage's `StageActor` both are one. Moved here
+ * from the Keeper scene's folder (doc 90 §2, PS-5) so a player's own story
+ * can stand shapes on its memory black too; the Keeper scene imports it
+ * from here, and nothing it does changed.
+ */
+export interface ShadeActor {
+    readonly sprite: Phaser.GameObjects.Sprite;
+    readonly shadow?: Phaser.GameObjects.Sprite;
+    readonly driver?: { playWalk(direction: Direction8): void; setIdle(direction: Direction8): void };
+    destroy(): void;
+}
 
 /** A point on the held black's 320 by 180 stage (`BackdropPoint`). */
 export interface BackdropPoint {
@@ -24,7 +37,7 @@ export interface ShadeStage {
 
 /** How a figure is pinned to the stage and how deep its light sits: the Keeper scene's `placeStoryActor` and `BACKDROP_UNDER_CAST_DEPTH`. */
 export interface ShadeStaging<H extends ShadeStage> {
-    place(held: H, actor: CutsceneActor, at: BackdropPoint, opts: { scale?: number; inMs?: number }): Promise<boolean>;
+    place(held: H, actor: ShadeActor, at: BackdropPoint, opts: { scale?: number; inMs?: number }): Promise<boolean>;
     lightDepth: number;
 }
 
@@ -93,7 +106,7 @@ export const SILHOUETTE_LOOK = {
 } as const;
 
 interface StagedShade {
-    readonly actor: CutsceneActor;
+    readonly actor: ShadeActor;
     readonly glow: Phaser.GameObjects.Graphics | null;
     at: BackdropPoint;
     readonly scale: number;
@@ -153,7 +166,7 @@ export interface MemoryShadesHost {
     scene: Phaser.Scene;
     script: { cast: { hero: { species: string }; partner: { species: string } } };
     bossTile: GridPosition;
-    spawn(species: string, pos: GridPosition): Promise<CutsceneActor | null>;
+    spawn(species: string, pos: GridPosition): Promise<ShadeActor | null>;
     isActive?: () => boolean;
 }
 

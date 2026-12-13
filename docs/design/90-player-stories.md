@@ -529,6 +529,98 @@ and the `StagingHost` executor. Move Keeper-only Phaser helpers to
 `shared/` one at a time, with no behavior change. It never injects a save
 writer.
 
+**As built (PS-5, 2026-12-13).** Four layers, each with its spec:
+
+- **The stepper**, `player-stories/lib/pack-runtime.ts` (`PackRuntime`,
+  `packConditionHolds`, `resolvePremises`). Pure: a pack in, one step out
+  (a scene to stage, a line, a direction, a choice, or the end), with
+  premises, flags, choices and scenes seen held for the sitting.
+- **The words**, `lib/pack-speech.ts` (`PackSpeech`). Our keys resolve
+  through `StoryScript` in the reader's language, with the Partner's
+  species line first. The player's own words show as written, with their
+  language set as the line's `lang`. `StoryLine.lang` and
+  `StoryChoiceOption.lang` are new, and the story box sets them on the line
+  and the option button (WCAG 3.1.2). The three placeholders are filled
+  from the reader's save.
+- **The player**, `scenes/scene-pack-player.ts` (`ScenePackPlayer`, with
+  no Phaser and no Angular in it). It drives the stepper, batches
+  consecutive lines into one box batch as `sayBeats` does, asks choices,
+  `{ prompt }`s and (on request) the premises in the box, and strikes its
+  stage in a `finally`. It holds only a box, a stage (`PackStage`) and
+  the words.
+- **The painted stage**, `scenes/painted-pack-stage.ts`
+  (`PaintedPackStage`), over `overBlack` on the scene the player stands
+  in. Its anchors are `lib/painted-anchors.ts`: the five named points,
+  `keeper` and the eight edges on the 320 by 180 frame, with a step of
+  `BALANCE.playerStories.paintedTilePx`. Walk, emote, anim, shake, flash
+  and rings go through `floor-staging.ts`'s executor over a `StagingHost`
+  built there. `CutsceneDirector.emote` took an optional layer (depth and
+  scroll factor) so a glyph can sit over a painting. Bodies come from
+  `CutsceneStage`, declared up front (`lib/pack-assets.ts`,
+  `packAnimationNeeds`: the walk set plus each `{ anim }` on its body),
+  and `TalkStaging` turns listeners toward the speaker.
+- **The service**, `services/scene-pack-player.service.ts`
+  (`ScenePackPlayerService`). It builds all of that on
+  `SceneService.getCurrentScene()`. Its reads are `peekCast`,
+  `storyParams`, `speciesName` and the profile's team name. A picture
+  comes from `PlayerImageStore` by its hash and is announced by its words
+  through `LiveAnnouncer`. `PlayerStoryShelfService.play` now validates the
+  stored pack over the loaded English pack (a finding is `'unreadable'`)
+  and plays it. `__pmdTestApi.playScenePack(text, premises?)` does the
+  same from a pack's JSON for a probe or PS-8's e2e journey. A save with
+  no Partner yet has no cast to speak, and answers `noCast`.
+- **The first move to `shared/`**: `keeper-memory.ts` is now
+  `shared/lib/cutscene-stage/memory-shades.ts`, with a structural
+  `ShadeActor` in place of the dungeon's `CutsceneActor` (moved with
+  `scripts/restructure/move.mjs`). The Keeper scene and the Act 4 square
+  import it from there, and its spec moved unchanged.
+
+Where §2 left a choice open, the build chose:
+
+- **Order**: when a scene runs out of blocks, the next scene plays (the
+  next in its act, then the next act's first). After the last scene the
+  sitting is over. `goto` jumps and `end` stops, so `end` is what keeps a
+  branch scene from falling into the one after it.
+- **The cap** counts every block taken, nested blocks, `goto`s, `set`s
+  and skipped choices included. The block that would be the 10,001st is
+  not played, and the sitting ends as `cap`.
+- **A choice's answer** that is not one of its options reads as the first
+  option, as a box closed unanswered does in a Keeper scene. Asked again
+  in a loop, the newer answer wins. A choice whose `skipWhen` holds records
+  nothing.
+- **Premises** are asked in the box before the first scene when the
+  player plays from the shelf. One closed unanswered keeps its default. A
+  caller can pass answers instead (a party host, the editor's preview).
+- **A painted stage's effects last for the scene**: a `{ black }`, a
+  `{ white }`, a prop or a cameo lasts until undone or until the next
+  scene, because a pack has no Keeper blocks to end them.
+- **The hero and the Partner** stand on a painted stage only in a scene
+  whose directions stage them (`scenesStaging`), in front of the `keeper`
+  spot. Their lines need no body.
+- **Not drawn on a painting yet**: `{ pan }` (a painting fills the view),
+  and `{ fire }` and `{ chains }`, which draw in the room's world space,
+  under a painting. They are skipped, as a host that cannot draw rings
+  skips rings, and the lines play on. Moving `keeper-fire.ts` and
+  `keeper-chains.ts` to `shared/` with a screen-space layer is the next
+  step. `{ ascend }` is the hero fading where they stand, the Reduce motion
+  form of the climb.
+- **Arrival** plays its mood's reveal sound (`KEEPER_REVEAL_CUES`) and a
+  "!" over the `keeper` cast member.
+- **A picture this device lacks** is the blank stage with an empty
+  painting frame drawn on it. The box says
+  `story.playerStories.player.pictureMissing`, then the slot's `alt`.
+- **The music** a scene or a direction changes is put back to the room's
+  track when the stage comes down.
+
+`pack-player.no-save-writes.spec.ts` (in the feature's folder) plays every
+converted Keeper scene, every built catalog scene, the contract's v1 file
+and a hand-written sequencer pack through the real service and the real
+`StoryStateService`. It runs them over a save and an unlock ledger that
+throw on any write, twice (first answers, then last). It also holds the
+folder's source to the rule: only the service touches the save side, and
+only through those four reads. PS-9's template rows join it when
+`templates.ts` lands.
+
 ## §3 Where the code lives
 
 `pmd/feature-order` (`eslint-rules/feature-order.mjs`) lists `multiplayer`,
@@ -566,8 +658,8 @@ pack's `Text`, scene count and `savedAt`, newest first, plus a count of
 unreadable packs), `play(id)` and `edit(id | null)`. Its default,
 `NO_PLAYER_STORY_SHELF`, keeps nothing. `PlayerStoryShelfService`
 (`player-stories/services/player-story-shelf.ts`) fills it over
-`PlayerStoryStore`. Until `ScenePackPlayer` (PS-5) exists, its Play answers
-`missing`, `unreadable` or `unavailable`. `SCENE_EDITOR_DIALOG` takes
+`PlayerStoryStore`. Since PS-5 its Play validates the pack and plays it
+(`played`), or answers `missing`, `unreadable` or `unavailable`. `SCENE_EDITOR_DIALOG` takes
 `{ packId? }` (no id is a new story) and closes with nothing.
 `SceneEditorDialogComponent` is only the frame and one keyed line saying
 the editor is not built. Nothing opens it before PS-8.

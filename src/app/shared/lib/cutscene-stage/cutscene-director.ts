@@ -310,12 +310,18 @@ export class CutsceneDirector {
      * Resolves when it fades. A decoration, so it never rejects: asked of a
      * scene that has shut down, or over a body already gone, it draws
      * nothing and resolves, and one up when its scene goes resolves then.
+     *
+     * `layer` puts it over a body drawn somewhere other than the room: a
+     * cast pinned over a painting (a player's story on a painted stage, doc
+     * 90 §2) is at scroll factor 0 and above the painting, so its glyph is
+     * too. Absent: in the room, at the props' depth, as always.
      */
     async emote(
         target: { x: number; y: number; displayHeight?: number },
         glyph: string,
         holdMs = 550,
         color = '#fff23c',
+        layer: { readonly depth?: number; readonly scrollFactor?: 0 | 1 } = {},
     ): Promise<void> {
         // A body already gone has no head to pop over: its frame is gone with
         // its texture, and reading its height threw (PMD-ONLINE-S).
@@ -337,7 +343,8 @@ export class CutsceneDirector {
         // Pokemon-MD '!' sits on it. For the game face the two are the same.
         mark.setOrigin(0.5, inkOriginY(mark, 'bottom'))
             .setScale(0)
-            .setDepth(8000);
+            .setDepth(layer.depth ?? 8000);
+        if (layer.scrollFactor !== undefined) mark.setScrollFactor(layer.scrollFactor);
         const live: LiveEmote = { target, glyph, color, mark };
         this.emotes.add(live);
         mark.once(Phaser.GameObjects.Events.DESTROY, () => this.emotes.delete(live));
