@@ -6,9 +6,9 @@ import { TableSessionService } from './table-session.service';
 
 export interface ActivityBusyOptions {
     /**
-     * Also count a cutscene (our own `inCutscene` presence). A trade asks
-     * for this one and the party invite does not (doc 54 §1.3, §11.5): the
-     * trade dialog is modal, and a cutscene would open on top of it.
+     * Also count a cutscene (our own `inCutscene` presence). The trade and
+     * the party invite both ask for it (doc 54 §1.3, §11.5, #6465): their
+     * dialogs are modal, and a cutscene would open on top of them.
      */
     cutscene?: boolean;
 }
@@ -20,7 +20,7 @@ export type ActivityBusyTest = (options?: ActivityBusyOptions) => boolean;
  * THE "busy" test for anything that asks this player to stop and answer
  * (doc 50 §7a.2, doc 54 §1.3): away in a dungeon (a run, or the world's
  * away pin on our own roster row), in a spar, at a Play Yard table or on a
- * café shift. One function, so the party invite and the trade cannot
+ * café shift, and with `{ cutscene: true }` watching a cutscene. One function, so the party invite and the trade cannot
  * disagree about whether we are free. Read only.
  *
  * Call it in an injection context (a service's field initialiser); the
