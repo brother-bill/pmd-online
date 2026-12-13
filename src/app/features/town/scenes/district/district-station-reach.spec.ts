@@ -586,7 +586,7 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
 
     it('the map ships the spawn and every station the scene anchors to', () => {
         const names = new Set((HALL_FIXTURE.stations ?? []).map(station => station.name));
-        expect([...names].sort()).toEqual(['clerk', 'noticeboard', 'spawn']);
+        expect([...names].sort()).toEqual(['clerk', 'guildRoll', 'noticeboard', 'spawn']);
         for (const station of GUILD_HALL_STATIONS) expect(names, station.key).toContain(station.anchor);
         expect(reach.standable(HALL_SPAWN)).toBe(true);
     });
@@ -604,11 +604,14 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         },
     );
 
-    it('the board is read from the floor in front of it, Sentret from every side', () => {
-        const board = reach.approach(hallMarker('noticeboard'));
-        expect(board.octants).toContain('S');
-        // On the back wall: nothing north of it is floor.
-        expect(board.octants).not.toContain('N');
+    it('both boards are read from the floor in front of them, Sentret from every side', () => {
+        // The Team Log's board on the left, the Guild Roll's on the right (doc 87 §6).
+        for (const name of ['noticeboard', 'guildRoll']) {
+            const board = reach.approach(hallMarker(name));
+            expect(board.octants, name).toContain('S');
+            // On the back wall: nothing north of it is floor.
+            expect(board.octants, name).not.toContain('N');
+        }
         expect(reach.approach(hallMarker('clerk')).octants).toHaveLength(OCTANTS.length);
     });
 
@@ -620,9 +623,12 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         for (const target of targets) {
             expect(reach.promptSpot(target.key, targets), target.key).not.toBeNull();
         }
-        const [a, b] = targets;
-        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThanOrEqual(64);
-        // The spawn is clear of both prompts: arriving opens nothing.
+        for (const [i, a] of targets.entries()) {
+            for (const b of targets.slice(i + 1)) {
+                expect(Math.hypot(a.x - b.x, a.y - b.y), `${a.key}/${b.key}`).toBeGreaterThanOrEqual(64);
+            }
+        }
+        // The spawn is clear of every prompt: arriving opens nothing.
         expect(reach.promptAt(HALL_SPAWN, targets)).toBeNull();
     });
 

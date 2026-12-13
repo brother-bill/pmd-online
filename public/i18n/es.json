@@ -7286,13 +7286,14 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Tablón (Diario del equipo)",
-                    "clerk": "Sentret: Turno de guardia"
+                    "clerk": "Sentret: Turno de guardia",
+                    "guildRoll": "Registro de Gremios"
                 },
                 "clerk": {
                     "greeting": {
-                        "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, la hoja de guardia de la puerta. La pluma vuelve.",
-                        "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: quién vigila la puerta hoy. Ese es todo el sistema de archivo. La pluma vuelve.",
-                        "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; la guardia, en el derecho. La pluma vuelve."
+                        "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, el Registro de Gremios, donde se inscribe cada Gremio. La pluma vuelve.",
+                        "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: el Registro de Gremios. Ese es todo el sistema de archivo. ¿La guardia de la puerta? Pregúntame. La pluma vuelve.",
+                        "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; los Gremios, en el derecho. La pluma vuelve."
                     }
                 }
             }
@@ -16491,22 +16492,22 @@
             },
             "report": {
                 "cancel": "Cancelar",
-                "hint": "Solo los operadores del gremio leen las denuncias, y a {{name}} no se le avisa.",
+                "hint": "Solo los operadores del Gremio de los Fareros leen las denuncias, y a {{name}} no se le avisa.",
                 "open": "Denunciar",
                 "outcome": {
                     "already-reported": "Ya denunciaste a {{name}} hoy.",
-                    "offline": "No se pudo contactar con el gremio. Revisa tu conexión e inténtalo de nuevo.",
+                    "offline": "No se pudo contactar con el Gremio de los Fareros. Revisa tu conexión e inténtalo de nuevo.",
                     "player-gone": "No se pudo denunciar a {{name}}: ya no está aquí.",
                     "rate-limited": "Demasiadas denuncias seguidas. Inténtalo de nuevo en un momento.",
                     "report-limit": "Ya has enviado todas las denuncias que puedes hoy. Inténtalo de nuevo mañana.",
-                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al gremio.",
+                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al Gremio de los Fareros.",
                     "signed-out": "Inicia sesión para denunciar a un jugador.",
                     "unavailable": "No se pudo enviar la denuncia ahora. Inténtalo de nuevo."
                 },
                 "reason": {
                     "chat": "Algo que dijo",
                     "cheating": "Trampas u objetos duplicados",
-                    "guild": "El nombre o el emblema de su gremio",
+                    "guild": "El nombre, la sigla o el emblema de su Gremio",
                     "harassment": "Me sigue o hace spam",
                     "name": "Su nombre",
                     "other": "Otra cosa"
@@ -16539,7 +16540,8 @@
                     "name": "Probador",
                     "about": "Prueba partes nuevas del juego antes de que salgan."
                 }
-            }
+            },
+            "guild": "Gremio: {{guild}}"
         },
         "tradeSummary": {
             "empty": {
@@ -16671,6 +16673,228 @@
                 "paid": "La paga de hoy: {{poke}} Poké y {{item}}.",
                 "rank": "Puntos de rango: +{{points}}.",
                 "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
+            }
+        },
+        "guild_roll": {
+            "title": "Registro de Gremios",
+            "intro": "Aquí, en la sala del Gremio de los Fareros, se registran todos los Gremios de jugadores. Lee el registro, pide entrar en un Gremio o funda el tuyo.",
+            "sign-in": "El Registro de Gremios es para jugadores con sesión iniciada. Inicia sesión para leerlo, unirte a un Gremio o fundar uno.",
+            "sign-in-button": "Iniciar sesión",
+            "guild-label": "{{name}} [{{tag}}]",
+            "members": "{{count}}/{{max}} miembros",
+            "open-to-new": "Abierto a jugadores nuevos",
+            "yours": "Tu Gremio: {{guild}} ({{role}})",
+            "open-yours": "Abrir",
+            "view": "Ver",
+            "back": "Volver",
+            "cancel": "Cancelar",
+            "retry": "Reintentar",
+            "decline": "Rechazar",
+            "decline-for-good": "No volver a preguntar",
+            "declined": "Rechazado.",
+            "never": {
+                "title": "¿No volver a preguntar?",
+                "invite": "Rechazar, y {{guild}} no podrá volver a invitarte.",
+                "application": "Rechazar, y {{player}} no podrá volver a pedir entrar en este Gremio."
+            },
+            "roll": {
+                "heading": "Ante el tablón",
+                "list": "Gremios registrados",
+                "loading": "Leyendo el registro…",
+                "empty": "Todavía no hay ningún Gremio en el registro. ¡Funda el primero!",
+                "end": "No hay más Gremios en el registro.",
+                "prev": "Página anterior",
+                "next": "Página siguiente",
+                "page": "Página {{n}}"
+            },
+            "invites": {
+                "heading": "Invitaciones para ti",
+                "from": "{{guild}} te invitó a unirte.",
+                "join": "Unirme",
+                "joined": "¡Te uniste a {{guild}}!"
+            },
+            "applied": {
+                "heading": "Tus solicitudes",
+                "waiting": "Pediste entrar en {{guild}}. Esperando respuesta."
+            },
+            "role": {
+                "leader": "Líder",
+                "officer": "Oficial",
+                "member": "Miembro"
+            },
+            "found": {
+                "open-form": "Fundar un Gremio",
+                "heading": "Fundar un Gremio",
+                "intro": "Elige un nombre, una sigla corta y un emblema. Serás el líder del Gremio.",
+                "blocked": {
+                    "charter": "Podrás fundar un Gremio cuando aparezca la Carta del Gremio de los Fareros.",
+                    "rank": "Podrás fundar un Gremio al llegar al rango Plata.",
+                    "in-guild": "Ya perteneces a un Gremio.",
+                    "rejoin-wait": "Dejaste un Gremio hace menos de un día. Podrás fundar o unirte a otro cuando pase."
+                },
+                "name": "Nombre del Gremio",
+                "name-hint": "De {{min}} a {{max}} letras, números, espacios y ' - . &",
+                "tag": "Sigla",
+                "tag-hint": "De {{min}} a {{max}} letras o números, junto al nombre",
+                "keyboard-name": "Teclado para el nombre",
+                "keyboard-tag": "Teclado para la sigla",
+                "hide-keyboard": "Ocultar teclado",
+                "keyboard-done": "Listo",
+                "part": {
+                    "shape": "Forma",
+                    "symbol": "Símbolo",
+                    "primary": "Color de la forma",
+                    "secondary": "Color del símbolo"
+                },
+                "open": "Abierto a jugadores nuevos",
+                "open-hint": "Los jugadores nuevos ven primero en el registro los Gremios abiertos a ellos.",
+                "submit": "Fundar el Gremio",
+                "submitting": "Fundando…",
+                "done": "¡{{guild}} ya está en el registro!",
+                "preview-name": "Tu Gremio",
+                "refusal": {
+                    "name-short": "El nombre necesita al menos {{min}} caracteres.",
+                    "name-long": "El nombre puede tener como mucho {{max}} caracteres.",
+                    "name-not-allowed": "Ese nombre no se puede usar. Usa letras, números, espacios y ' - . &, y empieza y termina con una letra o un número.",
+                    "tag-not-allowed": "La sigla tiene de {{min}} a {{max}} letras o números."
+                }
+            },
+            "card": {
+                "loading": "Leyendo la ficha del Gremio…",
+                "founded": "Fundado en {{date}}",
+                "facts": "Registros",
+                "rescues": "Rescates confirmados",
+                "raids": "Recompensas de incursión",
+                "roster": "Miembros",
+                "team": "Equipo {{team}}",
+                "make-leader": "Hacer líder",
+                "make-officer": "Hacer oficial",
+                "make-member": "Hacer miembro",
+                "remove": "Expulsar",
+                "leave": "Dejar el Gremio",
+                "apply": "Pedir entrar",
+                "applied": "Pediste entrar. El líder o un oficial del Gremio responderá.",
+                "applied-now": "Pediste entrar en {{guild}}."
+            },
+            "applications": {
+                "heading": "Piden entrar",
+                "from": "{{player}} quiere unirse.",
+                "accept": "Aceptar",
+                "accepted": "{{player}} se unió al Gremio.",
+                "none": "Nadie espera para unirse."
+            },
+            "invite": {
+                "open": "Invitar a un amigo",
+                "heading": "Invitar a un amigo",
+                "intro": "Solo se puede invitar a amigos. Verán la invitación aquí, en el Registro de Gremios.",
+                "send": "Invitar",
+                "sent": "Invitaste a {{player}}.",
+                "none": "No hay amigos a quienes invitar. Los amigos que ya están en el Gremio no aparecen.",
+                "loading": "Leyendo tus amigos…"
+            },
+            "leave": {
+                "body": "¿Dejar {{guild}}? No podrás unirte a otro Gremio ni fundarlo durante un día.",
+                "body-last": "Eres el último miembro de {{guild}}, así que al irte desaparecerá del registro para siempre. No podrás unirte a otro Gremio ni fundarlo durante un día.",
+                "done": "Dejaste {{guild}}."
+            },
+            "remove": {
+                "body": "¿Expulsar a {{player}} del Gremio? No podrá unirse a otro Gremio durante un día.",
+                "done": "{{player}} ya no está en el Gremio."
+            },
+            "promote": {
+                "leader-body": "¿Hacer líder a {{player}}? Tú pasarás a ser oficial.",
+                "leader-done": "{{player}} lidera ahora el Gremio.",
+                "officer-done": "{{player}} ahora es oficial."
+            },
+            "demote": {
+                "done": "{{player}} ahora es miembro."
+            },
+            "report": {
+                "open": "Denunciar",
+                "title": "Denunciar a {{guild}}",
+                "body": "¿Denunciar el nombre, la sigla o el emblema de este Gremio? Solo los operadores del Gremio de los Fareros leen las denuncias, y nadie del Gremio recibe aviso.",
+                "send": "Enviar denuncia",
+                "outcome": {
+                    "sent": "Gracias. Se envió tu denuncia sobre {{guild}}.",
+                    "already-reported": "Ya denunciaste hoy al líder de este Gremio.",
+                    "report-limit": "Ya enviaste todas las denuncias que puedes hoy. Vuelve a intentarlo mañana.",
+                    "rate-limited": "Demasiadas denuncias a la vez. Vuelve a intentarlo en un momento.",
+                    "player-gone": "No se pudo denunciar a {{guild}}: ahora mismo no tiene líder.",
+                    "signed-out": "Inicia sesión para denunciar a un Gremio.",
+                    "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+                    "unavailable": "No se pudo enviar la denuncia ahora. Vuelve a intentarlo más tarde."
+                }
+            },
+            "emblem": {
+                "label": "Emblema: {{shape}} en {{primary}}, {{symbol}} en {{secondary}}",
+                "shape": {
+                    "shield": "Escudo",
+                    "circle": "Círculo",
+                    "diamond": "Rombo",
+                    "hexagon": "Hexágono",
+                    "star": "Estrella",
+                    "pennant": "Banderín",
+                    "crest": "Blasón",
+                    "lantern": "Farol"
+                },
+                "symbol": {
+                    "beacon": "Faro",
+                    "flame": "Llama",
+                    "leaf": "Hoja",
+                    "drop": "Gota",
+                    "bolt": "Rayo",
+                    "star": "Estrella",
+                    "moon": "Luna",
+                    "sun": "Sol",
+                    "wing": "Ala",
+                    "paw": "Huella",
+                    "gem": "Gema",
+                    "compass": "Brújula"
+                },
+                "color": {
+                    "gold": "Dorado",
+                    "amber": "Ámbar",
+                    "ember": "Brasa",
+                    "crimson": "Carmesí",
+                    "rose": "Rosa",
+                    "violet": "Violeta",
+                    "navy": "Marino",
+                    "sky": "Celeste",
+                    "teal": "Turquesa",
+                    "meadow": "Pradera",
+                    "slate": "Pizarra",
+                    "ivory": "Marfil"
+                }
+            },
+            "outcome": {
+                "ok": "Hecho.",
+                "guild-gone": "Ese Gremio ya no está en el registro.",
+                "player-gone": "Ese jugador ya no está en el Gremio.",
+                "request-gone": "Esa invitación o solicitud ya tiene respuesta.",
+                "not-in-guild": "No perteneces a ningún Gremio.",
+                "name-not-allowed": "Ese nombre no se puede usar. Elige otro.",
+                "tag-not-allowed": "Esa sigla no se puede usar. Elige otra.",
+                "self-target": "No puedes hacerte eso a ti mismo.",
+                "account-too-young": "Tu cuenta necesita una semana de antigüedad para fundar un Gremio.",
+                "not-permitted": "Tu rol en el Gremio no permite hacer eso.",
+                "not-friends": "Solo se puede invitar a amigos.",
+                "not-request-recipient": "No te toca responder a esa invitación o solicitud.",
+                "already-in-guild": "Ya pertenece a un Gremio. Cada jugador pertenece a un solo Gremio.",
+                "name-taken": "Otro Gremio ya tiene ese nombre.",
+                "guild-full": "Ese Gremio está lleno.",
+                "officer-limit": "El Gremio ya tiene todos los oficiales que puede tener.",
+                "request-pending": "Ya hay una invitación o solicitud esperando.",
+                "request-limit": "Hay demasiadas invitaciones o solicitudes esperando. Espera a que respondan algunas.",
+                "declined-for-good": "Pidieron que no se les vuelva a preguntar.",
+                "rejoin-wait": "Dejaste un Gremio hace menos de un día. Vuelve a intentarlo más tarde.",
+                "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
+                "role-unchanged": "Ya tiene ese rol.",
+                "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
+                "signed-out": "Inicia sesión para usar el Registro de Gremios.",
+                "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+                "invalid-response": "No se pudo leer la respuesta del servidor. Actualiza el juego.",
+                "unavailable": "El Registro de Gremios no está disponible ahora. Vuelve a intentarlo más tarde."
             }
         }
     },
