@@ -666,8 +666,9 @@ or Team Talk needs.
     prompt says so ("You'll leave your party"), because `joinParty` leaves
     the current party first.
 - **Answered without asking the invitee** (**Decided (#1114)**):
-  - `busy` when the invitee is away in a dungeon, or at a table, a spar or a
-    kitchen shift. A prompt mid-fight is worse than a retry.
+  - `busy` when the invitee is away in a dungeon, or at a table, a spar, a
+    kitchen shift or a cutscene (doc 54 §11.5, #6465). A prompt mid-fight is
+    worse than a retry.
   - `decline`, silently, when the inviter's pseudonym is muted. Mute is the
     block list; no second list exists.
   - Repeats: one open prompt per inviter; a second invite from the same
