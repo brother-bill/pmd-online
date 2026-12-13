@@ -119,6 +119,20 @@ describe('the story score (owner R20)', () => {
         expect(AMBIENCE_TRACKS.find(track => track.id === 'summit-wind')?.music).toBe(AMBIENCE_BGM.summitWind);
     });
 
+    it('a bed under any music is a pure loop, so it ducks under the row\'s track and never replaces it (ticket #6495)', () => {
+        for (const [beat, score] of Object.entries(STORY_SCORE)) {
+            if (score.kind === 'silence' || !score.ambience) continue;
+            const bed = AMBIENCE_TRACKS.find(track => track.id === score.ambience);
+            expect(bed, beat).toBeDefined();
+            expect(bed?.music, beat).toBeUndefined();
+        }
+        // Doc 70 §11 and doc 71 §12: the places the Acts 3 and 4 scenes are told in.
+        expect(storyScore('act3.halfturn')?.ambience).toBe('halfturn-river');
+        expect(storyScore('act3.the-road-north')?.ambience).toBe('observatory-snow');
+        expect(storyScore('act4.return')?.ambience).toBe('well-voices');
+        expect(storyScore('epilogue.evensong')?.ambience).toBe('evensong-evening');
+    });
+
     it('a scene\'s cue resolves through its row: the cue, else the opening, else nothing; no row, the evening theme', () => {
         expect(storyScoreCue('act3.offer')).toBe(storyScore('act3.offer')?.cue);
         expect(storyScoreCue('act2.rascal-heist')).toBe(STORY_SCORE_BGM.teamSkull);

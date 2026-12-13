@@ -1421,8 +1421,9 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The credits** are a narrated roll over the guild hall painting inside Pecharunt's
       scene, with the three Partner lines; no Team Log stills, no name list.
     - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
-      (`BELL_RING_SFX`) until the sourced ring lands. The "name returned"
-      stinger at A4-7a is not separate.
+      (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
+      The "name returned" stinger at A4-7a is its own row since 2026-12-13
+      (`STORY_SFX.nameReturned`), on a stand-in until it is made.
     - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
       counts "One, two." (the without-Tyranitar line), and the walk's
       "Tyranitar walks with the team" is not staged.
@@ -2327,9 +2328,18 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 - #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
   Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
   three waves, and the hoard visibly lifting.
-- #6495 **Sound** (items 10, 18): the act's ElevenLabs sounds, a sourced
-  bell ring for the `EVT_Assembly_Bell` stand-in (`BELL_RING_SFX`), and a
-  separate "name returned" stinger at A4-7a.
+- #6495 **Sound** (items 10, 18): wired since 2026-12-13, not generated.
+  The loops are `shipped: false` rows in `ambience-registry.ts` (Harrowfield,
+  Lastlight, the walk, the Return and Evensong through their score rows;
+  Apple Woods, the Paths, Uproar Forest and the Chasm through their Keeper
+  scenes), and the one-shots are `STORY_SFX` (`story-sound.config.ts`): the
+  crossing's kitchen, the lamp catching, the mask's clack, the rising rush,
+  THE bell and the "name returned" stinger, each with its brief. Until a
+  file ships, THE bell plays the `EVT_Assembly_Bell` stand-in (the town's
+  other bells keep it for good, `TOWN_BELL_SFX`), the stinger plays
+  `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
+  generating (the bell sourced) and uploading the files, and flipping each
+  row.
 - #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13, 15, and item 3's
   road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
   Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two

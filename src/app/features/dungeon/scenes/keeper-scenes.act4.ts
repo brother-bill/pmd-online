@@ -4,6 +4,7 @@ import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes
 import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
 import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
 import type { StoryProp } from '../../story/scenes/story-backdrops';
+import { storySfxCue, storySfxKey, TOWN_BELL_SFX } from '../../story/config/story-sound.config';
 
 /**
  * Act 4's Keeper scenes (doc 71 §4 to §6), Movements 1 to 3: Calyrex at the
@@ -117,6 +118,7 @@ const yveltal = (is: string): KeeperCondition => ({ choice: YVELTAL_QUESTION_CHO
 
 export const CALYREX_FIRST: KeeperSceneSpec = {
     mood: 'calm',
+    ambience: 'orchard-hooves',
     cast: [
         { id: 'glastrier', species: 'Glastrier', dexNo: 896, offset: { x: -2, y: 0 }, present: true },
         { id: 'spectrier', species: 'Spectrier', dexNo: 897, offset: { x: 2, y: 0 }, present: true },
@@ -182,6 +184,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         // 2026-11-29; `CROSSING_SHAPES`): never a face, never a name.
         { music: KEEPER_CUE_BGM.crossing },
         { black: true, memory: true },
+        // Doc 71 §12: a kettle, a chair creak, a laugh, then nothing.
+        ...storySfxCue('crossingKitchen'),
         { silhouette: CROSSING_SHAPES.you },
         narrator(`${C}.crossing.1`),
         { silhouette: CROSSING_SHAPES.them },
@@ -332,6 +336,8 @@ function loyalOne(
     const base = `story.act4.${who}.first`;
     return {
         mood,
+        // Doc 71 §12: chain links, a toll gate's creak.
+        ambience: 'loyal-chains',
         intro: [NECK_CHAIN_HELD, ...intro],
         challenge: [k(`${base}.challenge.1`, 'Angry')],
         // Chained again as the room comes back; the snap's first line is the break.
@@ -340,7 +346,7 @@ function loyalOne(
         reward: { key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.
         // R60: the Partner says what the snap showed, after the mask.
-        after: [{ prop: LOYAL_MASK[who] }, narrator(`${base}.mask`), partner(`${base}.after.1`, 'Sad')],
+        after: [{ prop: LOYAL_MASK[who] }, ...storySfxCue('maskClack'), narrator(`${base}.mask`), partner(`${base}.after.1`, 'Sad')],
     };
 }
 
@@ -433,9 +439,10 @@ const OG = firstScene('ogerpon');
  */
 export const OGERPON_FIRST: KeeperSceneSpec = {
     mood: 'unseen',
+    ambience: 'hiding-forest',
     // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
     // First sight (doc 71 §23): the Partner, caught with the masks.
-    intro: [{ prop: 'maskBush' }, narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
+    intro: [{ prop: 'maskBush' }, ...storySfxCue('maskClack'), narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
     challenge: [k(`${OG}.challenge.1`, 'Worried')],
     outro: [
         hero(`${OG}.outro.1`),
@@ -498,8 +505,13 @@ export const TERAPAGOS_REVISIT = revisitOf('terapagos', 'calm');
 export const THIRD_VOW_CHOICE_ID = 'vow-3';
 export const THIRD_VOW_OPTIONS = ['remember', 'thanks', 'count'] as const;
 
-/** The bell (doc 14 §6): the one ring of the campaign. A stand-in until the sourced SFX lands (doc 71 §15 item 20). */
-export const BELL_RING_SFX = 'EVT_Assembly_Bell';
+/**
+ * THE bell (doc 14 §6): the one ring of the campaign, here and at the
+ * Return (A4-6c). Its row in `story-sound.config.ts` plays the guild's
+ * assembly bell as a stand-in until the sourced ring is on the CDN; every
+ * other bell in town keeps that one (`TOWN_BELL_SFX`).
+ */
+export const BELL_RING_SFX = storySfxKey('bell') ?? TOWN_BELL_SFX;
 
 /** The Act 3 refusal (doc 70 A3-2a) and the Act 2 well reply it carries. */
 const REFUSAL_CHOICE_ID = 'refusal';
@@ -569,6 +581,7 @@ const THIRD_VOW: KeeperChoice = {
  */
 export const PECHARUNT_FIRST: KeeperSceneSpec = {
     mood: 'playful',
+    ambience: 'silent-chimes',
     cast: [
         { id: 'okidogi', species: 'Okidogi', dexNo: 1014, offset: { x: -2, y: 0 } },
         { id: 'munkidori', species: 'Munkidori', dexNo: 1015, offset: { x: 2, y: 0 } },
@@ -688,8 +701,10 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { chains: 'all', state: 'slack' },
         narrator(`${P}.unbind.1`),
         narrator(`${P}.unbind.2`),
-        // The friends fall out of their chains, and the Partner's let go.
+        // The friends fall out of their chains, and the Partner's let go:
+        // everything lifting (doc 71 §12, a rising rush of air).
         { chains: 'all', state: 'release' },
+        ...storySfxCue('risingRush'),
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
         // R34: the messages each of them gave the team on its Path (Munkidori's

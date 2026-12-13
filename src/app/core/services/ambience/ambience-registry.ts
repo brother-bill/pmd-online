@@ -63,6 +63,102 @@ import { AMBIENCE_BGM } from '../../../shared/config/music-registry';
  *   blizzard high on a mountain, a steady roar with gusts rising and
  *   falling, snow hissing past, no voices, no music.
  *
+ * - **Acts 3 and 4** (doc 70 §11 and §14 item 18, doc 71 §12 and §15 item
+ *   18, ticket #6495): the rows below `summit-wind`, each a PURE loop (no
+ *   `music`), so a story beat can hold one under its own track
+ *   (`story-score.config.ts`) or a Keeper's talk (`KeeperSceneSpec.ambience`)
+ *   and the bed ducks under that music instead of replacing it. The same
+ *   format as the sea and the lake: 25-30 s, seamless, stereo 44.1 kHz,
+ *   160 kbps LAME mp3 with the gapless header, mastered near -25 LUFS (the
+ *   sea's), no music, no words anyone could make out. The prompt each
+ *   starts from is the brief's last sentence. Doc 70's blizzard loop is
+ *   `summit-wind` above.
+ *   - `clocks-out-of-step` (`sound/ambience/clocks-out-of-step.mp3`): the
+ *     square skipping (A3-0b) and Temporal Tower (A3-1b). Many clocks
+ *     ticking, none in time with another, one of them ticking out of step
+ *     with itself, and now and then a gear catching. "dozens of old clocks
+ *     ticking out of sync, irregular ticks, occasional gear catching, dry
+ *     room, no music".
+ *   - `halfturn-river` (`sound/ambience/halfturn-river.mp3`): Halfturn
+ *     (A3-1a). A river running both ways: two water loops panned against
+ *     each other, one flowing left to right and one right to left, and a
+ *     small ferry bell far off once in the loop. "gentle river flowing,
+ *     second stream flowing the opposite way, wide stereo, distant small
+ *     ferry bell once, daytime".
+ *   - `spacial-rift` (`sound/ambience/spacial-rift.mp3`): Palkia's Spacial
+ *     Rift (A3-1c). A hollow room tone that stretches, as if the room were
+ *     getting longer, and far away now and then a long slow tear of fabric.
+ *     "hollow empty room tone slowly stretching, low airy drone, distant
+ *     fabric tearing slowly, eerie, sparse".
+ *   - `abyss-backwards-wind` (`sound/ambience/abyss-backwards-wind.mp3`):
+ *     Giratina's World Abyss (A3-4d). A wind blowing backwards: a reversed
+ *     wind loop, gusts that swell in and cut off. "reversed wind, gusts
+ *     swelling backwards and stopping abruptly, hollow void, unsettling".
+ *   - `nightmare-sleepers` (`sound/ambience/nightmare-sleepers.mp3`):
+ *     Cresselia in The Nightmare (A3-5a). Slow sleeping breath in many
+ *     rooms: a dozen sleepers breathing out of time, near and far, one
+ *     murmuring wordlessly in a dream. "many people sleeping, slow deep
+ *     breathing out of sync from several rooms, soft wordless dream murmur,
+ *     night, quiet".
+ *   - `crater-rumble` (`sound/ambience/crater-rumble.mp3`): Darkrai's Dark
+ *     Crater (A3-5b). A deep crater rumble under a heartbeat-slow drum of
+ *     heat, embers ticking. "deep volcanic crater rumble, slow heavy
+ *     heartbeat-like thud of heat, faint ember crackle, night".
+ *   - `plateau-wind` (`sound/ambience/plateau-wind.mp3`): Arceus's Hidden
+ *     Land (A3-6a). Wind over a high plateau at night, almost nothing: a
+ *     thin steady air with a rare soft gust. "very quiet high plateau wind
+ *     at night, thin steady air, rare soft gust, vast and empty".
+ *   - `observatory-snow` (`sound/ambience/observatory-snow.mp3`): the
+ *     Observatory at dawn (A3-7a, A3-7c). Snow ticking on a canvas roof, a
+ *     kettle on a small stove coming up to a low simmer (never a whistle),
+ *     a stove's tick. "light snow falling on a canvas tent, kettle simmering
+ *     on a small stove, cozy, quiet dawn".
+ *   - `evensong-evening` (`sound/ambience/evensong-evening.mp3`): the
+ *     Partner's town at dusk (A4-7c; the same town heard through the door of
+ *     dusk in A3-2a). Swifts screaming high overhead, a bakery shutter
+ *     rolled down once, distant voices calling good night (no words), a
+ *     door closing. "small town street at dusk, swifts calling overhead,
+ *     a shop shutter rolled down, distant indistinct voices, warm evening".
+ *   - `barley-wind` (`sound/ambience/barley-wind.mp3`): Harrowfield
+ *     (A4-1a). Wind through ripe barley, a wooden cart creaking by far off,
+ *     cows in the distance. "wind through a barley field, dry rustling
+ *     stalks, distant cart creaking, faraway cows lowing, sunny day".
+ *   - `orchard-hooves` (`sound/ambience/orchard-hooves.mp3`): Calyrex's
+ *     Apple Woods (A4-1b, the steeds). Apple leaves in a light wind, two big
+ *     horses' hooves stepping on moss, a soft snort. "apple orchard leaves
+ *     rustling in a light breeze, heavy hooves stepping softly on moss,
+ *     a horse's gentle snort".
+ *   - `lastlight-cliff` (`sound/ambience/lastlight-cliff.mp3`): Lastlight
+ *     (A4-2a). Cliff-top wind at dusk, the sea far below, a lamp's flame
+ *     fluttering in its glass (the lamp catching is a one-shot,
+ *     `STORY_SFX.lampCatch`). "cliff top wind at dusk, distant waves far
+ *     below, gentle lantern flame flutter".
+ *   - `loyal-chains` (`sound/ambience/loyal-chains.mp3`): the Loyal Three's
+ *     Paths (A4-2b to A4-2d). Heavy chain links shifting and dragging a
+ *     little, a toll gate's slow wooden creak once in the loop. "heavy
+ *     chain links shifting and clinking slowly, old wooden toll gate
+ *     creaking open once, still air, ominous".
+ *   - `hiding-forest` (`sound/ambience/hiding-forest.mp3`): Ogerpon's
+ *     Uproar Forest (A4-3a). A forest full of hiding things: leaves
+ *     rustling where there is no wind, a twig snapping, something
+ *     scurrying, a stifled giggle-like chirp. "dense forest, rustling
+ *     undergrowth, things scurrying and hiding, twig snaps, playful and
+ *     tense, daytime".
+ *   - `crowd-cobbles` (`sound/ambience/crowd-cobbles.mp3`): the whole town
+ *     walking to the Chasm's gate (A4-5a). Many feet on cobbles, unhurried,
+ *     close and far, no talking. "crowd of many people walking slowly on
+ *     cobblestones, footsteps only, no talking, morning".
+ *   - `silent-chimes` (`sound/ambience/silent-chimes.mp3`): Pecharunt's
+ *     hoard (A4-5c). Chains swaying, and wind chimes swaying that do NOT
+ *     ring: the creak of their strings and the air moving through them,
+ *     the absence of their ring. "chains swaying and creaking softly, wind
+ *     chimes swaying without ringing, string creaks, empty cavern air".
+ *   - `well-voices` (`sound/ambience/well-voices.mp3`): the Old Well at
+ *     the Return (A4-6c). Many faint voices far down a well, a murmur bed
+ *     under the subtitles (never words), a drip far below. "many faint
+ *     distant voices murmuring deep inside a stone well, unintelligible,
+ *     echoing, single water drip far below".
+ *
  * A new loop: upload it, add its row with `shipped: true`, and run
  * `pnpm run audit:asset-refs -- --base https://assets.tahatime.com --write`,
  * which records each key once it answers 200.
@@ -81,7 +177,27 @@ export interface AmbienceTrack {
     readonly music?: string;
 }
 
-export type AmbienceId = 'landing-sea' | 'pond-lake' | 'summit-wind';
+export type AmbienceId =
+    | 'landing-sea'
+    | 'pond-lake'
+    | 'summit-wind'
+    | 'clocks-out-of-step'
+    | 'halfturn-river'
+    | 'spacial-rift'
+    | 'abyss-backwards-wind'
+    | 'nightmare-sleepers'
+    | 'crater-rumble'
+    | 'plateau-wind'
+    | 'observatory-snow'
+    | 'evensong-evening'
+    | 'barley-wind'
+    | 'orchard-hooves'
+    | 'lastlight-cliff'
+    | 'loyal-chains'
+    | 'hiding-forest'
+    | 'crowd-cobbles'
+    | 'silent-chimes'
+    | 'well-voices';
 
 export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
     {
@@ -115,6 +231,25 @@ export const AMBIENCE_TRACKS: readonly AmbienceTrack[] = [
         level: 1,
         music: AMBIENCE_BGM.summitWind,
     },
+    // Acts 3 and 4 (ticket #6495): pure loops, briefed above, held under a
+    // beat's own track or a Keeper's talk; none is generated yet.
+    { id: 'clocks-out-of-step', kind: 'plain', file: 'sound/ambience/clocks-out-of-step.mp3', shipped: false, level: 1 },
+    { id: 'halfturn-river', kind: 'river', file: 'sound/ambience/halfturn-river.mp3', shipped: false, level: 1 },
+    { id: 'spacial-rift', kind: 'plain', file: 'sound/ambience/spacial-rift.mp3', shipped: false, level: 1 },
+    { id: 'abyss-backwards-wind', kind: 'wind', file: 'sound/ambience/abyss-backwards-wind.mp3', shipped: false, level: 1 },
+    { id: 'nightmare-sleepers', kind: 'plain', file: 'sound/ambience/nightmare-sleepers.mp3', shipped: false, level: 1 },
+    { id: 'crater-rumble', kind: 'fire', file: 'sound/ambience/crater-rumble.mp3', shipped: false, level: 1 },
+    { id: 'plateau-wind', kind: 'wind', file: 'sound/ambience/plateau-wind.mp3', shipped: false, level: 1 },
+    { id: 'observatory-snow', kind: 'wind', file: 'sound/ambience/observatory-snow.mp3', shipped: false, level: 1 },
+    { id: 'evensong-evening', kind: 'plain', file: 'sound/ambience/evensong-evening.mp3', shipped: false, level: 1 },
+    { id: 'barley-wind', kind: 'wind', file: 'sound/ambience/barley-wind.mp3', shipped: false, level: 1 },
+    { id: 'orchard-hooves', kind: 'plain', file: 'sound/ambience/orchard-hooves.mp3', shipped: false, level: 1 },
+    { id: 'lastlight-cliff', kind: 'wind', file: 'sound/ambience/lastlight-cliff.mp3', shipped: false, level: 1 },
+    { id: 'loyal-chains', kind: 'plain', file: 'sound/ambience/loyal-chains.mp3', shipped: false, level: 1 },
+    { id: 'hiding-forest', kind: 'plain', file: 'sound/ambience/hiding-forest.mp3', shipped: false, level: 1 },
+    { id: 'crowd-cobbles', kind: 'plain', file: 'sound/ambience/crowd-cobbles.mp3', shipped: false, level: 1 },
+    { id: 'silent-chimes', kind: 'wind', file: 'sound/ambience/silent-chimes.mp3', shipped: false, level: 1 },
+    { id: 'well-voices', kind: 'plain', file: 'sound/ambience/well-voices.mp3', shipped: false, level: 1 },
 ];
 
 /** The table `AmbienceService` reads; a spec swaps in its own rows. */

@@ -6,7 +6,7 @@ import { bounded, fadeCameraOut } from '../../../../core/scenes/base/camera-fade
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { castLines, lightScene, type SceneLine } from '../../../story/scenes/story-staging';
-import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { TOWN_BELL_SFX } from '../../../story/config/story-sound.config';
 import { ACT2_LANDING_CAST, ACT2_LANDING_LINES, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../district/act2-saltlight-epilogue';
 import { SALTLIGHT_LAMP_POINT, SALTLIGHT_MAP } from './region-maps';
@@ -288,7 +288,7 @@ export async function playSaltlightEpilogueOnMap(ctx: RegionStoryContext): Promi
         await tell(L.lit);
 
         // The second bell, where it always went out: a dip, and this time the light holds.
-        ctx.playSfx(BELL_RING_SFX);
+        ctx.playSfx(TOWN_BELL_SFX);
         await lamp.dip();
         await tell(L.bell);
         await tell(L.watch);
