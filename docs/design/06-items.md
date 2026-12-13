@@ -823,6 +823,8 @@ item below.
    above): six read `same` and five differ. The six join `TM_LIST` with
    ticket 1's rows, since that ticket's spec derives the list from the
    audit's verdicts and the checks landed first.
+   `scripts/audit-move-mechanics.spec.ts` pins the eleven verdicts as
+   `classify` gives them once a disc reaches each move.
 
 ### Open items
 
