@@ -175,7 +175,8 @@ export function sealPresence<P extends PeerMirrorPresence>(
  * Species is pinned (always present, so the fold cannot keep a lie the
  * mirror held), the forme pinned when the sheet names one, and level, moves
  * (with their links and PP, slot for slot), flat bonuses, raw stats and max
- * HP are each at most the declared value.
+ * HP are each at most the declared value. Move ranks are dropped: every
+ * seat fights at rank 1 (doc 87 §4).
  */
 export function sealCombatSheet(sheet: CombatSheet, decl: SealDeclaration, cap?: number): CombatSheet {
     const level = sealedLevel(decl, cap);
@@ -222,5 +223,8 @@ export function sealCombatSheet(sheet: CombatSheet, decl: SealDeclaration, cap?:
             else delete sealed.pp;
         }
     }
+    // A bout on the mat is fought at rank 1 (doc 87 §4): the seal attests the
+    // Pokémon, not the save behind it, so no seat brings its move ranks.
+    delete sealed.moveRanks;
     return sealed;
 }

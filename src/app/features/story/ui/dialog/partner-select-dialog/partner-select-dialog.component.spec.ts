@@ -274,5 +274,16 @@ describe('PartnerSelectDialogComponent', () => {
             tick();
             expect(first.classList.contains('pmd-cursor-active')).toBe(true);
         });
+
+        it('draws each face with the shared icon, hidden from the card’s name', () => {
+            open();
+            // doc 29 §6f: every Pokémon face is app-pokemon-icon. With no
+            // art it draws its own "?", and no level, since none is given.
+            const face = cards()[0].querySelector('app-pokemon-icon')!;
+            expect(face).not.toBeNull();
+            expect(face.getAttribute('aria-hidden')).toBe('true');
+            expect(face.querySelector('.placeholder')?.textContent?.trim()).toBe('?');
+            expect(face.querySelector('.level')).toBeNull();
+        });
     });
 });

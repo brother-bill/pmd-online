@@ -607,6 +607,27 @@ const clampedInt = (value: unknown, min: number, max: number): number | null => 
 };
 
 const sheetStat = (value: unknown): number | null => clampedInt(value, 0, MAX_SHEET_STAT);
+
+/** The highest move rank (doc 87 §3): one per threshold in `BALANCE.moveRanks`. */
+const MAX_MOVE_RANK = BALANCE.moveRanks.thresholds.length;
+
+/**
+ * One slot of a sheet's `moveRanks`, held to 1..5 the way `clampMoveRank`
+ * holds a rank off a body (rounded down), never refused: anything that is
+ * not a finite number is rank 1.
+ */
+const sheetMoveRank = (value: unknown): number => {
+    const n = clamped(value, 1, MAX_MOVE_RANK);
+    return n === null ? 1 : Math.floor(n);
+};
+
+/**
+ * A sheet's `moveRanks` (doc 87 §6), clamped and never refused: a list
+ * longer than a moveset keeps its first `MAX_MOVES` slots, and anything
+ * that is not a list at all is no ranks (every move at rank 1).
+ */
+const sheetMoveRanks = (value: unknown): number[] | undefined =>
+    Array.isArray(value) ? value.slice(0, MAX_MOVES).map(sheetMoveRank) : undefined;
 const stockpileCount = (value: unknown): number | null =>
     clampedInt(value, 0, PMD_VARIABLE_DAMAGE.maxStockpile);
 
@@ -678,6 +699,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
             return max === null || current === null ? null : { current: Math.min(current, max), max };
         }),
     );
+    const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
     if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(pp)) return null;
     const sheet: CombatSheet = {};
@@ -707,6 +729,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
     if (pp !== undefined) sheet.pp = pp;
+    if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
     return sheet;
 }
 
@@ -1660,6 +1683,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const animMs = optional(raw['animMs'], strikeMs);
             const followUp = optional(raw['followUp'], v => (v === true ? true : null));
             const regular = optional(raw['regular'], v => (v === true ? true : null));
+            // Only the attacker reads it, to earn its own rank points, and
+            // no shared state does: a malformed list costs the points, never
+            // the floor's outcome.
+            const foeHurtBy = optional(raw['foeHurtBy'], v => list(v, MAX_MOVES, entry => id(entry))) ?? undefined;
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
             if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp) || bad(regular)) return null;
             groupHitLogs(strikes.flatMap(strike => strike.hits), log.length);
@@ -1678,6 +1705,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
                 ...(animMs !== undefined ? { animMs } : {}),
                 ...(followUp ? { followUp } : {}),
+                ...(foeHurtBy && foeHurtBy.length > 0 ? { foeHurtBy } : {}),
             };
         }
         case 'strikeRefused': {

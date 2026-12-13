@@ -1,0 +1,796 @@
+[
+  {
+    "fold": {
+      "level": 10,
+      "sentLevel": 12,
+      "cap": 10,
+      "clamped": true
+    }
+  },
+  {
+    "seq": 1,
+    "intent": {
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Hit_Neutral",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 2,
+                "y": 2
+              },
+              "target": {
+                "x": 3,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 6,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-0",
+              "hpAfter": 21
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.combat.attacked",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "targetLevel": 10,
+            "target": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Rattata",
+            "damage": 6,
+            "hp": 21,
+            "maxHp": 27
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [],
+    "mirrorHp": 28,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 21
+      },
+      {
+        "id": "enemy-1",
+        "hp": 29
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 2,
+    "intent": {
+      "moveName": "Thunder Shock",
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Thunder_Shock",
+              "fallbackKey": "Spark.None",
+              "animationType": "projectile",
+              "beamFallbackKey": "Lightning",
+              "attacker": {
+                "x": 2,
+                "y": 2
+              },
+              "target": {
+                "x": 3,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit",
+            "impactMs": 109
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 11,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-0",
+              "hpAfter": 10
+            }
+          ]
+        },
+        {
+          "vfx": [
+            {
+              "particleKey": "Swift_Star",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 2,
+                "y": 2
+              },
+              "target": {
+                "x": 3,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 7,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-0",
+              "hpAfter": 3
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.move.linked-chain",
+          "params": {
+            "name": "Pikachu",
+            "chain": "Thunder Shock → Quick Attack"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.used-move-on",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Thunder Shock",
+            "targetLevel": 10,
+            "target": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Rattata",
+            "damage": 11,
+            "hp": 10,
+            "maxHp": 27
+          }
+        },
+        {
+          "key": "dungeon.log.status.terrified.applied",
+          "params": {
+            "name": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.ability.terrified",
+          "params": {
+            "name": "Rattata",
+            "ability": "Run Away"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.used-move-on",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Quick Attack",
+            "targetLevel": 10,
+            "target": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Rattata",
+            "damage": 7,
+            "hp": 3,
+            "maxHp": 27
+          }
+        },
+        {
+          "key": "story.dungeon.status.unaffected",
+          "params": {
+            "name": "Rattata"
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [
+      "Thunder Shock",
+      "Quick Attack"
+    ],
+    "mirrorHp": 28,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 3
+      },
+      {
+        "id": "enemy-1",
+        "hp": 29
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 3,
+    "intent": {
+      "moveName": "Double Kick",
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Close_Combat",
+              "fallbackKey": "Force_Palm.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 2,
+                "y": 2
+              },
+              "target": {
+                "x": 3,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit",
+            "eff": 1.4
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 15,
+              "crit": false,
+              "eff": 1.4,
+              "targetEnemyId": "enemy-0",
+              "hpAfter": 0,
+              "fainted": true
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.combat.used-move-on",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Double Kick",
+            "targetLevel": 10,
+            "target": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.super-effective",
+          "params": {
+            "target": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Rattata",
+            "damage": 15,
+            "hp": 0,
+            "maxHp": 27
+          }
+        },
+        {
+          "key": "dungeon.log.combat.fainted",
+          "params": {
+            "name": "Rattata"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.multihit",
+          "params": {
+            "count": 1
+          }
+        }
+      ],
+      "defeats": [
+        "enemy-0"
+      ],
+      "extraPp": []
+    },
+    "foeHurtBy": [
+      "Double Kick"
+    ],
+    "mirrorHp": 28,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 29
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 4,
+    "intent": {
+      "moveName": "Swords Dance",
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Swords_Dance",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "status",
+              "attacker": {
+                "x": 2,
+                "y": 2
+              },
+              "target": {
+                "x": 2,
+                "y": 2
+              }
+            }
+          ],
+          "hits": []
+        }
+      ],
+      "self": {
+        "boosts": {
+          "atk": 2
+        }
+      },
+      "log": [
+        {
+          "key": "dungeon.log.combat.used-move",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Swords Dance"
+          }
+        },
+        {
+          "key": "dungeon.log.stat.rose",
+          "params": {
+            "name": "Pikachu",
+            "stat": {
+              "key": "dungeon.log.stat.name.atk"
+            }
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [],
+    "mirrorHp": 28,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 29
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 5,
+    "intent": {
+      "moveName": "Take Down",
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Hit_Super_Effective",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 3,
+                "y": 2
+              },
+              "target": {
+                "x": 4,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 20,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-1",
+              "hpAfter": 9
+            }
+          ]
+        }
+      ],
+      "self": {
+        "damage": 5
+      },
+      "log": [
+        {
+          "key": "dungeon.log.combat.used-move-on",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Take Down",
+            "targetLevel": 10,
+            "target": "Pidgey"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Pidgey",
+            "damage": 20,
+            "hp": 9,
+            "maxHp": 29
+          }
+        },
+        {
+          "key": "dungeon.log.combat.recoil",
+          "params": {
+            "name": "Pikachu"
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [
+      "Take Down"
+    ],
+    "mirrorHp": 23,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 9
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 6,
+    "intent": {
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Hit_Neutral",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 3,
+                "y": 2
+              },
+              "target": {
+                "x": 4,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 7,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-1",
+              "hpAfter": 2
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.combat.attacked",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "targetLevel": 10,
+            "target": "Pidgey"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Pidgey",
+            "damage": 7,
+            "hp": 2,
+            "maxHp": 29
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [],
+    "mirrorHp": 23,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 2
+      },
+      {
+        "id": "enemy-2",
+        "hp": 29
+      }
+    ]
+  },
+  {
+    "seq": 7,
+    "intent": {
+      "moveName": "Quick Attack",
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "up",
+      "confused": true,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Swift_Star",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 3,
+                "y": 2
+              },
+              "target": {
+                "x": 3,
+                "y": 1
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit",
+            "eff": 0.7
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 4,
+              "crit": false,
+              "eff": 0.7,
+              "targetEnemyId": "enemy-2",
+              "hpAfter": 25
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.status.confusion.flailed",
+          "params": {
+            "name": "Pikachu"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.used-move-on",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "move": "Quick Attack",
+            "targetLevel": 10,
+            "target": "Geodude"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.not-very-effective",
+          "params": {
+            "target": "Geodude"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Geodude",
+            "damage": 4,
+            "hp": 25,
+            "maxHp": 29
+          }
+        }
+      ],
+      "defeats": [],
+      "extraPp": []
+    },
+    "foeHurtBy": [
+      "Quick Attack"
+    ],
+    "mirrorHp": 23,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 2
+      },
+      {
+        "id": "enemy-2",
+        "hp": 25
+      }
+    ]
+  },
+  {
+    "seq": 8,
+    "intent": {
+      "direction": "right"
+    },
+    "outcome": {
+      "direction": "right",
+      "confused": false,
+      "strikes": [
+        {
+          "vfx": [
+            {
+              "particleKey": "Hit_Neutral",
+              "fallbackKey": "Hit_Neutral.None",
+              "animationType": "melee",
+              "attacker": {
+                "x": 3,
+                "y": 2
+              },
+              "target": {
+                "x": 4,
+                "y": 2
+              }
+            }
+          ],
+          "sfx": {
+            "outcome": "hit"
+          },
+          "hits": [
+            {
+              "miss": false,
+              "damage": 7,
+              "crit": false,
+              "eff": 1,
+              "targetEnemyId": "enemy-1",
+              "hpAfter": 0,
+              "fainted": true
+            }
+          ]
+        }
+      ],
+      "self": {},
+      "log": [
+        {
+          "key": "dungeon.log.combat.attacked",
+          "params": {
+            "level": 10,
+            "name": "Pikachu",
+            "targetLevel": 10,
+            "target": "Pidgey"
+          }
+        },
+        {
+          "key": "dungeon.log.combat.took-damage",
+          "params": {
+            "name": "Pidgey",
+            "damage": 7,
+            "hp": 0,
+            "maxHp": 29
+          }
+        },
+        {
+          "key": "dungeon.log.combat.fainted",
+          "params": {
+            "name": "Pidgey"
+          }
+        }
+      ],
+      "defeats": [
+        "enemy-1"
+      ],
+      "extraPp": []
+    },
+    "foeHurtBy": [],
+    "mirrorHp": 23,
+    "enemies": [
+      {
+        "id": "enemy-0",
+        "hp": 0
+      },
+      {
+        "id": "enemy-1",
+        "hp": 0
+      },
+      {
+        "id": "enemy-2",
+        "hp": 25
+      }
+    ]
+  }
+]
