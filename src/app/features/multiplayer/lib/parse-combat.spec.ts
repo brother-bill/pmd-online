@@ -226,6 +226,63 @@ describe('the CombatSheet validator clamps numbers and refuses shapes', () => {
     });
 });
 
+describe('CombatSheet.moveRanks: clamped slot by slot, never refused (doc 87 §6)', () => {
+    it('passes an honest rank list through, parallel to the moves', () => {
+        const sheet = { moves: ['Ember', 'Tackle', 'Smokescreen'], moveRanks: [3, 1, 1] };
+        expect(parseCombatSheet(wire(sheet))).toEqual(sheet);
+    });
+
+    it('clamps each entry to 1..5 rather than refusing the sheet', () => {
+        expect(
+            parseCombatSheet({ moves: ['A', 'B', 'C', 'D'], moveRanks: [9, 0, -3, 2.7] }),
+        ).toEqual({ moves: ['A', 'B', 'C', 'D'], moveRanks: [5, 1, 1, 2] });
+    });
+
+    it('reads an entry that is not a finite number as rank 1', () => {
+        expect(parseCombatSheet(wire({ moveRanks: ['5', null, NaN, true] }))).toEqual({ moveRanks: [1, 1, 1, 1] });
+        expect(parseCombatSheet({ moveRanks: [Infinity, 4] })).toEqual({ moveRanks: [1, 4] });
+    });
+
+    it('leaves a sheet without the field without it: every move at rank 1, as an older build sends', () => {
+        const sheet = parseCombatSheet(wire({ ...SHEET }));
+        expect(sheet).toEqual(SHEET);
+        expect(sheet).not.toHaveProperty('moveRanks');
+    });
+
+    it('keeps the first four slots of an extra-long list, and the rest of the sheet', () => {
+        expect(parseCombatSheet(wire({ ...SHEET, moveRanks: [2, 3, 4, 5, 5, 5, 5, 5, 5] }))).toEqual({
+            ...SHEET,
+            moveRanks: [2, 3, 4, 5],
+        });
+        expect(parseCombatSheet({ moveRanks: Array.from({ length: 10_000 }, () => 5) })?.moveRanks).toHaveLength(4);
+    });
+
+    it('drops a field that is not a list, rather than refuse the strike it rides', () => {
+        expect(parseCombatSheet({ species: 'Cyndaquil', moveRanks: 5 })).toEqual({ species: 'Cyndaquil' });
+        expect(parseCombatSheet({ species: 'Cyndaquil', moveRanks: { Ember: 5 } })).toEqual({ species: 'Cyndaquil' });
+    });
+});
+
+describe('strikeResolved.foeHurtBy: the moves the attacker earns its own rank points from (doc 87 §6)', () => {
+    it('round-trips a linked chain’s list, in cast order', () => {
+        const body = { ...STRIKE_RESOLVED, foeHurtBy: ['Ember', 'Tackle'] };
+        expect(event(body)?.body).toEqual(body);
+    });
+
+    it('leaves an older host’s event without it', () => {
+        expect(event(STRIKE_RESOLVED)?.body).not.toHaveProperty('foeHurtBy');
+    });
+
+    it.each([
+        ['a list that is not a list', 'Ember'],
+        ['a move that is not a label', [7]],
+        ['a list longer than a moveset', ['A', 'B', 'C', 'D', 'E']],
+        ['an empty list', []],
+    ])('drops %s and keeps the outcome', (_why, foeHurtBy) => {
+        expect(event({ ...STRIKE_RESOLVED, foeHurtBy })?.body).toEqual(STRIKE_RESOLVED);
+    });
+});
+
 describe('host-authoritative combat: events (doc 55 §4.2)', () => {
     const bodies: FloorEventBody[] = [
         STRIKE_RESOLVED,

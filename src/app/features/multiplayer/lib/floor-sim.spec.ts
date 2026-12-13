@@ -2978,6 +2978,19 @@ describe('FloorHost: host-resolved strikes (doc 55 ticket 6)', () => {
         expect(after.defeatedEnemies).toContain('enemy-9');
     });
 
+    it('carries the moves that hurt a foe to the attacker, which earns its own rank points from them (doc 87 §6)', () => {
+        const host = new FloorHost(2);
+        const state = seedCombat(seedState());
+        const events = host.validate(state, PEER, STRIKE, { seq: 7, resolve: () => outcome({ foeHurtBy: ['Ember'] }) });
+        expect(events[0].body).toMatchObject({ kind: 'strikeResolved', foeHurtBy: ['Ember'] });
+        roundTrips(events);
+        // No move hurt a foe: no list, as an older host sends.
+        const quiet = new FloorHost(2).validate(seedCombat(seedState()), PEER, STRIKE, { seq: 7, resolve: () => outcome({ foeHurtBy: [] }) });
+        expect(quiet[0].body).not.toHaveProperty('foeHurtBy');
+        // Nothing in the shared state reads it.
+        expect(replay(events, state)).toEqual(replay(new FloorHost(2).validate(state, PEER, STRIKE, { seq: 7, resolve: () => outcome() }), state));
+    });
+
     it.each([
         ['downed', (state: FloorSimState) => applyEvent(state, at(1, { kind: 'peerFainted', peerId: PEER }))],
         ['atStairs', (state: FloorSimState) => applyEvent(state, at(1, { kind: 'peerAtStairs', peerId: PEER, waiting: true }))],

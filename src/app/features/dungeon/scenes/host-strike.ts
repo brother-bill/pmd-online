@@ -13,7 +13,7 @@ import type {
     EntityStatus,
     TurnEngineContext,
 } from '../lib/turn-system/entity-types';
-import { resolvePartyStrike } from '../lib/turn-system/party-strike-resolver';
+import { foeHurtByWatcher, resolvePartyStrike } from '../lib/turn-system/party-strike-resolver';
 import {
     applyCombatSheet,
     type RemotePeerEntity,
@@ -93,6 +93,9 @@ export function resolveHostedStrike(
         );
     }
     const restore = holdBodies(world.bystanders(peerId).filter(body => body !== mirror));
+    // Which of its moves hurt a foe, for the attacker to earn its own rank
+    // points from (doc 87 §6). Nobody's points are earned here.
+    const foeHurtBy = foeHurtByWatcher();
     let resolution: ReturnType<typeof resolvePartyStrike>;
     try {
         resolution = resolvePartyStrike(
@@ -100,7 +103,7 @@ export function resolveHostedStrike(
             mirror,
             intent,
             { floorSeed: world.floorSeed, seq },
-            { localPeerId: world.localPeerId },
+            { localPeerId: world.localPeerId, onSwing: foeHurtBy.watch },
         );
     } finally {
         restore();
@@ -123,6 +126,7 @@ export function resolveHostedStrike(
         hitDelayMs: intent.hitDelayMs,
         animMs: intent.animMs,
         ...(resolution.swapWith !== undefined ? { swapWith: resolution.swapWith } : {}),
+        ...(foeHurtBy.moves.length > 0 ? { foeHurtBy: [...foeHurtBy.moves] } : {}),
     };
 }
 

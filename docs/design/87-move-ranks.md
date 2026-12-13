@@ -299,6 +299,27 @@ with itself.
   same trust the sheet already gives its stats and its level, at most +10%
   power and +4 accuracy, so it adds no new kind of cheat. The dojo uses
   rank 1, so the one surface with a verified seat never reads it.
+- **How the sheet carries them** (**Behavior (decided)** by MR-5). The
+  owner sends `moveRanks` only when a slot stands above rank 1, and the
+  field is whole, like `formeSpecies`: a sheet without it is every move at
+  rank 1, never "keep the mirror's". `parseCombatSheet` reads an entry that
+  is not a finite number as rank 1, keeps the first four slots of a longer
+  list, and drops a field that is not a list, so a rank never costs the
+  strike it rides. `sealCombatSheet` drops the field, so a seat on the mat
+  fights at rank 1 whatever it sends.
+- **How the owner knows what to earn** (**Behavior (decided)** by MR-5). A
+  linked chain's swings do not say which move each one was, so the host
+  adds `foeHurtBy` to `strikeResolved`: the moves whose own swing took HP
+  off an enemy-side body, once each, in cast order. It reports what
+  happened and earns nothing. The owner earns one point for each listed
+  move that its action cast (the move, or the chain it heads), through the
+  same ledger, per-floor cap and rank-up as a strike it resolved itself,
+  when the strike's log has printed. A host from before the field sends no
+  list, so a teammate under it earns no points that run. A strike answered
+  after the owner stopped waiting earns nothing, as it applies no self
+  effects either. The host gathers the list through a swing observer, not
+  a field of the resolution, so `party-strike.golden.json` is unchanged; the
+  ranked script is its own fixture, `party-strike.ranked.golden.json`.
 
 ## 7. What the player sees
 
