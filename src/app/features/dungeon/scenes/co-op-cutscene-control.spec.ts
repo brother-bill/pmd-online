@@ -109,6 +109,10 @@ function harness(dungeonId = 'tiny-woods') {
         seedFloorSyncEnemies: vi.fn(),
         cutsceneStage: { destroyAll: () => liveActors.clear() },
         floorSync: sceneFloorSync(),
+        // A story row (Western Cave's since Mewtwo's pay-off, #6489) asks
+        // whether its beat has played before choosing a scene.
+        storyState: { hasBeat: vi.fn(async () => false), getChoice: vi.fn(async () => null), setChoice: vi.fn() },
+        saveService: { getStoryFlag: vi.fn(async () => false), setStoryFlag: vi.fn(async () => undefined) },
     });
     const boss = Object.assign(bossFloorOf(scene), {
         bossVisit: Promise.resolve('first'),

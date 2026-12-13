@@ -585,13 +585,22 @@ export const BALANCE = {
      */
     storyGuestCreditShare: 0.75,
     /**
-     * `loyal-mercy` (doc 71 §13, the campaign's one mechanical ripple): a
-     * Loyal Three member the team told "It wasn't your fault." comes into
-     * the Chasm's finale with this share of its HP, so its wave breaks
-     * sooner (`crewHpScales`, `story-descents.config.ts`). Solo only: a
-     * party's clients must agree on every boss's HP.
+     * `loyal-mercy` (doc 71 §13, one of the campaign's two mechanical
+     * ripples): a Loyal Three member the team told "It wasn't your fault."
+     * comes into the Chasm's finale with this share of its HP, so its wave
+     * breaks sooner (`crewHpScales`, `story-descents.config.ts`). Solo only:
+     * a party's clients must agree on every boss's HP.
      */
     loyalMercyHpScale: 0.7,
+    /**
+     * `latias-home` (doc 68 §2.4, #6489, the other ripple): Latios's HP on
+     * the Act 2 summit, by what the team told Latias at Pitfall Valley.
+     * `stay` leaves him holding the mountain alone, and the rescue costs
+     * more; `come` brings her to him first, and his grip is already
+     * loosening when the fight starts. Only the beat's own fight
+     * (`BossEncounter.story.hpByChoice`), and solo only, as `loyalMercyHpScale`.
+     */
+    latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the

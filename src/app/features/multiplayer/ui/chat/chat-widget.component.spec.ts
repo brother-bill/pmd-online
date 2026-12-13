@@ -2480,6 +2480,8 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
             expect(inDock(panel), scene).toBe(true);
             expect(panel.classList, scene).toContain('in-dock');
             expect(panel.classList, scene).toContain('dock-start');
+            // The desktop head (name tab and control strip on the top edge).
+            expect(panel.classList, scene).toContain('tabbed');
             // The live region is the widget's, not the dock's: it must
             // outlive the panel leaving the dock on a touch composer.
             expect(inWidget(ui.root.querySelector('[role="status"]'))).toBe(true);
@@ -2511,6 +2513,7 @@ describe('ChatWidgetComponent — the HUD dock is where it lives', () => {
         ui.detect();
         expect(inDock(ui.panel())).toBe(true);
         expect(ui.panel()?.classList).not.toContain('dock-start');
+        expect(ui.panel()?.classList).not.toContain('tabbed');
 
         ui.pill()!.click();
         ui.detect();
@@ -2805,12 +2808,18 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
         join(appRoot, 'src/app/features/multiplayer/ui/chat/chat-widget.component.ts'),
         'utf8',
     ).replace(/\/\*[\s\S]*?\*\//g, '');
-    /** The body of the one top-level rule whose selector list holds exactly `selector`. */
+    /**
+     * Every top-level rule whose selector list holds exactly `selector`: its
+     * own rule and the ones it shares with others, concatenated.
+     */
     const rule = (selector: string): string => {
-        const own = source.indexOf(`\n            ${selector} {`);
-        const start = own > -1 ? own : source.indexOf(`\n            ${selector},`);
-        expect(start, `${selector} rule`).toBeGreaterThan(-1);
-        return source.slice(start, source.indexOf('\n            }', start));
+        const bodies: string[] = [];
+        for (const anchor of [`\n            ${selector} {`, `\n            ${selector},`]) {
+            const start = source.indexOf(anchor);
+            if (start > -1) bodies.push(source.slice(start, source.indexOf('\n            }', start)));
+        }
+        expect(bodies.length, `${selector} rule`).toBeGreaterThan(0);
+        return bodies.join('\n');
     };
 
     it('grows past its floor up to where the bar starts, in em, never under the floor', () => {
@@ -2830,12 +2839,13 @@ describe('ChatWidgetComponent — the floor log takes what the bar leaves (owner
     });
 
     it('keeps the fold arrow out of the transcript, on the panel top edge', () => {
-        const fold = rule('.chat-panel.dock-start .log-fold');
+        // .tabbed: docked in the corner (.dock-start) or moved (.floating).
+        const fold = rule('.chat-panel.tabbed .log-fold');
         expect(fold).toMatch(/top:\s*calc\(max\(24px, 1\.1em\) \/ -2\);/);
         // Not a transform: the button press offset is one, and would undo it.
         expect(fold).not.toMatch(/transform:/);
         expect(fold).toMatch(/pointer-events:\s*auto;/);
-        const log = rule('.chat-panel.dock-start .chat-log');
+        const log = rule('.chat-panel.tabbed .chat-log');
         expect(log).toMatch(/scrollbar-gutter:\s*stable;/);
         // No arrow-sized hole beside the text any more.
         expect(log).not.toMatch(/padding-inline-end:\s*max\(24px/);

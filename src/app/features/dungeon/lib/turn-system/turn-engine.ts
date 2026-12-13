@@ -682,6 +682,13 @@ export class TurnEngine implements TurnEngineContext {
      */
     onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
     /**
+     * One enemy strike resolved on THIS client (never a puppet's replay):
+     * what it did to each target. The boss floor reads it for a story
+     * crew's tells (doc 68 §2.4: Zangoose apologizes after every hit it
+     * lands, Sableye brags). Words only: it must never change an outcome.
+     */
+    onEnemyStruck?: (enemy: DungeonEntity, results: readonly CombatResult[]) => void;
+    /**
      * A party ally traded places with the calm shopkeeper (owner 2026-10-05):
      * he stood on `from` and stands on `to` now. MP reports it so the host
      * orders his half (`shopkeeperSwap`); the leader's own trade rides its
@@ -2155,6 +2162,7 @@ export class TurnEngine implements TurnEngineContext {
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            this.onEnemyStruck?.(enemy, struggleResults);
             await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
             // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
@@ -4368,6 +4376,9 @@ export class TurnEngine implements TurnEngineContext {
                 action.direction ?? attacker.direction,
             );
             await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+            // After its lines and flashes, before anyone it felled leaves the
+            // board: a story crew's tell follows the hit it is about.
+            if (isEnemy(attacker)) this.onEnemyStruck?.(attacker, results);
             // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
             // for the particles above: spacebar is not a move and has no PP
             // slot, so a Grudge must not name Tackle and drain it.

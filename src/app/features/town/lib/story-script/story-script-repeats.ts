@@ -60,6 +60,12 @@ export const ALLOWED_REPEATS: readonly AllowedRepeat[] = [
             "The reward chest's note, not dialogue: every Keeper revisit announces its Poké the same way, and Mewtwo's first win uses the same words.",
     },
     {
+        keys: ['story.keeper.mewtwo.revisit.intro.1', 'story.keeper.mewtwo.revisit.challenge.1'],
+        reason:
+            "Mewtwo's greeting and challenge open every Western Cave revisit: the plain revisit, the epilogue's pay-off (A2-5e) " +
+            'and every visit after it. A visit plays one of the three.',
+    },
+    {
         keys: ['story.keeper.deoxys.forme.*'],
         reason: "Deoxys's call on each forme change, a combat line said whenever it changes, in the first fight and every revisit alike.",
     },

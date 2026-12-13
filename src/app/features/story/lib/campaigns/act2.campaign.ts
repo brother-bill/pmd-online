@@ -385,8 +385,7 @@ export const ACT2_CAMPAIGN = defineCampaign({
         // campaign hands out nothing more, so an epilogue beat in Act 2 could
         // never be due (the story timeline proves it). It is its own small
         // campaign gated on `act2.complete` (`act2-epilogue.campaign.ts`):
-        // the Kecleon dinner and Saltlight. The Mewtwo scene still needs a
-        // revisit home, since Western Cave is long cleared by then; the
-        // Script tab lists it as planned.
+        // the Kecleon dinner, Saltlight, and Mewtwo's pay-off on the next
+        // Western Cave visit (#6489).
     ],
 });

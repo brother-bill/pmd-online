@@ -276,6 +276,11 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
         title: 'Ampharos goes to Saltlight',
         scene: "Landing arrival after the act card: handed to Saltlight's own map, which tells it and sends the player back. Over the Saltlight dusk painting only when Saltlight's painting will not load.",
     },
+    'act2.epilogue.mewtwo': {
+        chapter: 'A2-5e',
+        title: 'Mewtwo pays off',
+        scene: "Western Cave's boss floor, the next visit after the act card: Mewtwo hears who called the hero (MEWTWO_PAYOFF), then every visit after says MEWTWO_HEARD.",
+    },
     'act3.square-skips': {
         chapter: 'A3-0a',
         title: 'The square skips',
