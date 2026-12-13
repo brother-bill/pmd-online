@@ -574,7 +574,7 @@ describe('party status dialog', () => {
             expect(root.querySelector('.link-hint')).toBeNull();
         });
 
-        it('names a firewall or VPN for a link relayed over TCP, with Send a report beside it', () => {
+        it('names a firewall or VPN for a link relayed over TCP, with Report a bug beside it', () => {
             const eventLog = new FakeEventLog();
             eventLog.hint = { kinds: ['ping'], relayedOverTcp: true };
             const { root } = render(new FakeSession(), undefined, undefined, undefined, eventLog);
@@ -584,7 +584,7 @@ describe('party status dialog', () => {
             );
             const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
             const button = hint.querySelector<HTMLButtonElement>('button.hint-report')!;
-            expect(button.textContent).toContain('Experiencing issues? Send a report');
+            expect(button.textContent).toContain('Report a bug');
             button.click();
             expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
         });
@@ -621,7 +621,7 @@ describe('party status dialog', () => {
             const { root } = render(session);
             const open = vi.spyOn(TestBed.inject(DialogService), 'openDialog').mockReturnValue({} as never);
             const button = root.querySelector<HTMLButtonElement>('.actions .issue-report')!;
-            expect(button.textContent).toContain('Experiencing issues? Send a report');
+            expect(button.textContent).toContain('Report a bug');
             button.click();
             expect(open).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
         }

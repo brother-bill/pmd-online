@@ -20,6 +20,7 @@ import { FakeCollection } from '../database/database.testing';
 import { DEVICE_KEY_BACKEND, MemoryDeviceKeyBackend } from './device-key.store';
 import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../database/database.service';
 import type { QueuedAcquisition } from '../../../shared/lib/registry/registry-types';
+import { SAVE_SLOT_POINTER_KEY } from '../save-slots/save-slot-pointer';
 
 /**
  * The wild-recruit acquisition client (doc 28 §3.1, ticket 6). The server is
@@ -280,6 +281,43 @@ describe('RegistryService — wild-recruit acquisition (doc 28 §3.1)', () => {
                 code: 'acquisition.run-day-cap',
             });
             expect(registry.failure()).toBeNull();
+        });
+
+        it('carries the bag the run took in, and the save slot it was entered from (#6247)', async () => {
+            const server = fakeServer();
+            const { registry } = setup();
+            const loadout = [{ itemId: 'oran_berry', qty: 6 }, { itemId: 'power_band', qty: 1 }];
+
+            await registry.requestRunGrant({ dungeonId: DUNGEON, loadout, requestKey: 'k1' });
+            expect(server.calls[0].body).toEqual({
+                protocolVersion: 1,
+                catalogVersion: ACQUISITION_CATALOG_VERSION,
+                dungeonId: DUNGEON,
+                loadout,
+            });
+
+            // Slot 2: named, so api-time compares the loadout with that slot's save.
+            localStorage.setItem(SAVE_SLOT_POINTER_KEY, JSON.stringify({ active: 2 }));
+            try {
+                await registry.requestRunGrant({ dungeonId: DUNGEON, loadout: [], requestKey: 'k2' });
+            } finally {
+                localStorage.removeItem(SAVE_SLOT_POINTER_KEY);
+            }
+            expect(server.calls[1].body).toMatchObject({ loadout: [], saveSlot: 2 });
+        });
+
+        it('a retry of an unanswered grant is the same request, its loadout included', async () => {
+            const server = fakeServer();
+            server.state.online = false;
+            const { registry } = setup();
+            const ask = { dungeonId: DUNGEON, loadout: [{ itemId: 'oran_berry', qty: 6 }], requestKey: 'k' };
+
+            expect((await registry.requestRunGrant(ask)).ok).toBe(false);
+            server.state.online = true;
+            expect((await registry.requestRunGrant(ask)).ok).toBe(true);
+
+            expect(server.calls).toHaveLength(1);
+            expect(server.calls[0]).toMatchObject({ idempotencyKey: 'k', body: { loadout: ask.loadout } });
         });
 
         it('offline is a missed run, never a throw', async () => {

@@ -15,6 +15,9 @@ import type { BaseTerrainId, TerrainDef, TerrainId } from '../../../shared/confi
 import { homeStructureFor, sanitizeHouseId } from '../../../shared/config/home/house-registry';
 import type { HouseDef, HouseId, StarterTentId } from '../../../shared/config/home/house-registry';
 import type { StarterHomeTheme } from '../../../shared/config/home/starter-home.config';
+import { EXTERIOR_ID, savedSize, yardShape } from '../../../shared/lib/home-layout/placement';
+import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
+import { isRecord } from '../../../shared/lib/util/is-record';
 
 /**
  * Which ground the base stands on (design doc 33 §3, W5a).
@@ -134,6 +137,10 @@ export class HomeTerrainService {
      * grid of cells around the door, so it is the same grid on every terrain
      * — what changes is which of those cells the new ground allows, and the
      * editor says so cell by cell (`not-your-ground`). Nothing is deleted.
+     * A yard bigger than the new camp holds keeps its size too (#6142): the
+     * cells past the camp's limit are refused, and the pieces standing there
+     * stay saved but out of sight until the base moves to a camp that holds
+     * them (`camp-yard-limit.ts`; the picker says so before the move).
      *
      * Publishing is marked dirty rather than done here: a visitor has to
      * arrive at the camp the owner is standing in (doc 22 §6.2's throttle
@@ -148,6 +155,25 @@ export class HomeTerrainService {
         this.sync.markDirty();
         this.homes.markDirty();
         return terrain;
+    }
+
+    /**
+     * The yard as saved, for the picker's "this camp holds less" line
+     * (#6142): its size as it stands (`yardShape`, the tier's own yard at
+     * least) and its pieces. A row without a furniture id or a position is
+     * left out; nothing here writes.
+     */
+    async savedYard(): Promise<Pick<RoomLayout, 'w' | 'h' | 'placed'>> {
+        const home = await this.save.getHome();
+        const raw = (home.rooms ?? []).find(room => room['id'] === EXTERIOR_ID);
+        const size = yardShape(home.tier ?? 0, savedSize(raw));
+        const rows: unknown[] = Array.isArray(raw?.['placed']) ? (raw['placed'] as unknown[]) : [];
+        const placed = rows.filter(
+            (row): row is PlacedItem =>
+                isRecord(row) && typeof row['furnitureId'] === 'string' &&
+                typeof row['x'] === 'number' && typeof row['y'] === 'number',
+        );
+        return { w: size.w, h: size.h, placed };
     }
 
     /**

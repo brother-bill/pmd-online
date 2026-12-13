@@ -416,6 +416,7 @@
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw": "Retirar SOS",
+            "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
@@ -4734,6 +4735,7 @@
                 "pond-elsewhere": "Aquí no hay agua. Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal. Tu base sigue exactamente donde estaba.",
+                "yard-smaller": "Admite un jardín de {{lw}} por {{lh}} casillas; el tuyo mide {{w}} por {{h}}. Piezas que aquí quedarían ocultas: {{hidden}}. Siguen guardadas y vuelven en un campamento que las admita.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
@@ -6215,11 +6217,10 @@
             }
         },
         "issueReport": {
-            "open": "¿Tienes problemas? Envía un informe",
-            "title": "Enviar un informe",
-            "messageLabel": "¿Qué ha pasado? (opcional)",
+            "open": "Informar de un error",
+            "title": "Informar de un error",
+            "messageLabel": "Cuéntanoslo (opcional)",
             "count": "{{count}} / {{max}} caracteres",
-            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización), tus intentos recientes de conexión de equipo (estados de conexión y tipos de candidato, nunca el código del equipo) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
             "send": "Enviar informe",
             "retry": "Reintentar",
             "sending": "Enviando…",
@@ -6231,10 +6232,50 @@
             "select": "Seleccionar todo",
             "status": {
                 "sending": "Enviando tu informe…",
-                "sent": "Informe enviado. ¡Gracias!",
-                "blocked": "No se pudo enviar el informe. Puede que un bloqueador de anuncios o la red lo hayan impedido. Vuelve a intentarlo o cópialo.",
-                "unavailable": "Esta versión del juego no puede enviar informes. Puedes copiarlo."
-            }
+                "sent": "Informe n.º {{ticketId}} enviado. ¡Gracias!",
+                "sentNoTicket": "Informe enviado. ¡Gracias!",
+                "reportLimit": "Has enviado todos los informes que podemos recibir por ahora. Vuelve a intentarlo más tarde.",
+                "rateLimited": "Están llegando demasiados informes ahora mismo. Espera un momento y vuelve a intentarlo.",
+                "offline": "El informe no llegó al servidor. Comprueba tu conexión y vuelve a intentarlo.",
+                "accountChanged": "Tu cuenta cambió mientras se enviaba el informe. Revisa qué se envía arriba y vuelve a enviarlo.",
+                "fallbackSent": "Informe enviado al registro de errores de los desarrolladores. ¡Gracias!",
+                "fallbackCopy": "No se pudo enviar el informe. Cópialo y compártelo con nosotros.",
+                "failed": "Algo falló al preparar el informe. Vuelve a intentarlo."
+            },
+            "kindLabel": "¿Qué es?",
+            "kind": {
+                "bug": "Error",
+                "idea": "Idea",
+                "question": "Pregunta"
+            },
+            "previewHeading": "Qué se envía",
+            "preview": {
+                "account": "Cuenta",
+                "build": "Versión del juego",
+                "screen": "Dónde estás",
+                "run": "Exploración",
+                "sync": "Guardado en la nube",
+                "errors": "Errores recientes",
+                "device": "Dispositivo y navegador",
+                "accountId": "n.º {{id}}",
+                "guest": "Invitado",
+                "noRun": "No estás en una mazmorra",
+                "runValue": "{{dungeon}}, piso {{floor}}, {{items}} objetos en la bolsa, {{party}} (exploración {{run}})",
+                "party": "en equipo",
+                "solo": "en solitario",
+                "syncValue": "Última subida: {{last}}. Cambios sin subir: {{pending}}.",
+                "never": "nunca",
+                "yes": "sí",
+                "no": "no",
+                "noErrors": "Ninguno",
+                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "ordenador",
+                "phone": "teléfono",
+                "tablet": "tableta"
+            },
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
         },
         "cast": {
             "shop": {
@@ -9331,7 +9372,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú, encontrará los mismos Pokémon y los mismos tipos de botín en los mismos lugares: un montón de Poké, un tesoro o un objeto corriente. Qué objeto es cada uno, y qué Pokémon son variocolor, se sortea de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9345,7 +9386,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos, tus Pokémon y los tipos de botín que hay en ellos serán los mismos que los suyos. Qué objeto es cada uno, y los Pokémon variocolor, son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -9491,7 +9532,7 @@
                 "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
                 "fishingLeave": "Salir del lago",
-                "issueReport": "Enviar un informe",
+                "issueReport": "Informar de un error",
                 "sprint": "Correr (mantener)",
                 "homeView3d": "Cambiar entre la vista 2D y la 3D",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
@@ -18406,7 +18447,8 @@
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
                 "quick_choose": "Elegir para la ranura rápida {{slot}}",
                 "quick_mark": "Ranura {{slot}}",
-                "quick_mark_aria": "en la ranura rápida {{slot}}"
+                "quick_mark_aria": "en la ranura rápida {{slot}}",
+                "share_seed": "Compartir semilla"
             },
             "rest": {
                 "title": "¿Guardar y salir?",
@@ -18627,6 +18669,16 @@
                     "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
                     "touch": "Toca un objeto · toca fuera para cancelar"
                 }
+            },
+            "shareSeed": {
+                "title": "Compartir esta semilla",
+                "body": "Envíasela a un amigo o publícala para otros jugadores. Quien escriba el código de expedición en el tablón de anuncios del pueblo recorrerá estos pisos y se cruzará con estos Pokémon, con los mismos tipos de botín en los mismos lugares. Qué objeto es cada uno, y qué Pokémon son variocolor, se decide de nuevo en cada partida.",
+                "label": "Semilla para compartir",
+                "line": "{{dungeon}}, semilla {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
+                "copy": "Copiar",
+                "copied": "Copiado. Pégalo donde lo quieras compartir.",
+                "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
+                "close": "Cerrar"
             }
         },
         "swap": {
@@ -20265,5 +20317,11 @@
     },
     "menu_overlay": {
         "label": "Menú principal"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Informar de un error",
+            "hint": "Cuéntales a los desarrolladores un error, una idea o una pregunta"
+        }
     }
 }

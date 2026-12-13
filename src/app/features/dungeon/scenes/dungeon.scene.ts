@@ -43,7 +43,7 @@ import { cutsceneActorBody, facingMemory, heroBody, liveEntityBody } from './flo
 import type { FloorStage } from './floor-staging';
 import Phaser from 'phaser';
 import type { GameObjects } from 'phaser';
-import type { AcquisitionRunGrant, AcquisitionSlotGrant } from '@singularity/pmd-contracts';
+import type { AcquisitionRunGrant, AcquisitionSlotGrant, RunLoadout } from '@singularity/pmd-contracts';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
@@ -478,6 +478,8 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { RegistryService } from '../../../core/services/registry/registry.service';
 import type { AcquisitionAnswer } from '../../../core/services/registry/registry.service';
 import { askRunGrant } from '../lib/run-grant-retry';
+import { runGrantAsk } from '../lib/run-grant-entry';
+import { runItemRows } from '../../../shared/lib/items/run-item-rows';
 import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run-guard';
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
@@ -516,13 +518,6 @@ import { FloorWeather, teamWeatherAbilities, type FloorWeatherHost } from './flo
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 import { DungeonPointerWalk, pickupTally, pinchingOnCanvas, type PointerWalkHost } from './dungeon-pointer-walk';
 import { BufferedActionCancel, bufferedCancelLine } from '../lib/turn-system/buffered-action-cancel';
-
-/**
- * A party run id the acquisition run may carry (`openAcquisitionRun`): the
- * starter's `crypto.randomUUID()`. Its `legacy-<runSeed>` fallback is not
- * one, and stays home.
- */
-const PARTY_RUN_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
  * Gold wash over the ordinary Stairs_Down sprite for a revealed hidden
@@ -1106,6 +1101,13 @@ export class DungeonScene extends BaseScene {
     } | null = null;
     /** Refusal lines already put in this run's log, so a cap says so once. */
     private acquisitionRefusalsSaid = new Set<string>();
+    /**
+     * The bag this run instance carried in, as its run grant sends it
+     * (`runGrantAsk`, #6247): what a Rest and leave counts its loot from.
+     * Kept for a run that asks no grant too (the Pit, a raid, a story run),
+     * whose Rest uploads its bag all the same. Null before the first floor.
+     */
+    private carriedInLoadout: RunLoadout | null = null;
     /** The bazaar's keepers while one is the detour (doc 30 §1.3.2). */
     private bazaarStalls: BazaarStallPlacement[] = [];
     /** Stall keeper sprites, torn down with the floor. */
@@ -6115,14 +6117,23 @@ export class DungeonScene extends BaseScene {
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
             }
-            await this.quicksaveRun();
+            const parked = await this.quicksaveRun();
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
             // The one full save upload a Rest adds, and it is this exit's
             // push, not a second one: retried when it does not land, while
             // the parked run stays on this device whatever the cloud does
-            // (`SyncService.pushSuspendedRun`, owner 2026-12-09).
-            void this.syncService.pushSuspendedRun();
+            // (`SyncService.pushSuspendedRun`, owner 2026-12-09). The parked
+            // run rides it (#6247): floor, belly, loot and bag, kept by the
+            // server so the next load anywhere can offer to rejoin it.
+            const restedDef = this.run.dungeon();
+            void this.syncService.pushSuspendedRun(parked && restedDef
+                ? {
+                    dungeonId: savedRunIdFor(this.run, restedDef),
+                    runKey: this.acquisitionRun?.grant?.runKey ?? null,
+                    carriedIn: this.carriedInLoadout,
+                }
+                : undefined);
             this.run.endRun();
             // A Rest on a boss arena fades out from the arena, never its
             // tile map: shutdown retires the painting (see `returnToHub`).
@@ -9440,8 +9451,13 @@ export class DungeonScene extends BaseScene {
 
     /**
      * Ask for this run's acquisition run (§3.1.5 call 1) in the background,
-     * on the run's fresh entry. Its Idempotency-Key is minted once, here, for
-     * this run instance. A miss is kept so the first recruit can say why.
+     * on the run's fresh entry (a resume and a party join included), after
+     * the home bag is carried in. Its Idempotency-Key is minted once, here,
+     * for this run instance. A miss is kept so the first recruit can say why.
+     *
+     * The ask carries the bag the run carried in (#6247, `runGrantAsk`, whose
+     * header lists the entries that ask none and why), so the bag is on the
+     * server from the entry on, with no request of its own.
      *
      * A party run (§3.1.10) sends its shared run id as `partyRunId`, the
      * audit link between the members' own runs and nothing more. Late
@@ -9453,20 +9469,26 @@ export class DungeonScene extends BaseScene {
     private openAcquisitionRun(): void {
         this.acquisitionRefusalsSaid.clear();
         this.acquisitionRun = null;
-        const dungeonId = this.run.dungeon()?.id;
-        if (!dungeonId || !this.mayAskAcquisition()) return;
+        const bag = this.dungeonTurnStore.inventory();
+        this.carriedInLoadout = runItemRows(bag);
+        const planned = runGrantAsk({
+            dungeonId: this.run.isActive() ? this.run.dungeon()?.id : undefined,
+            kind: this.run.capRunKind(),
+            runInstanceId: this.run.runInstanceId(),
+            partyRun: !this.mayFieldLocalAllies(),
+            bag,
+            requestKey: newIdempotencyKey(),
+        });
+        if ('skip' in planned) return;
+        // One key for the run, and the same request on every retry
+        // (`askRunGrant`): a run that got no answer asks again while it
+        // lasts, its loadout with it.
+        const ask = planned.ask;
         const open: NonNullable<DungeonScene['acquisitionRun']> = {
             runId: this.run.runInstanceId(),
             grant: null,
         };
         this.acquisitionRun = open;
-        const partyRunId =
-            !this.mayFieldLocalAllies() && PARTY_RUN_ID.test(open.runId)
-                ? { partyRunId: open.runId }
-                : {};
-        // One key for the run, and the same request on every retry
-        // (`askRunGrant`): a run that got no answer asks again while it lasts.
-        const ask = { dungeonId, ...partyRunId, requestKey: newIdempotencyKey() };
         void askRunGrant(() => this.guildRegistry.requestRunGrant(ask), {
             waits: BALANCE.acquisitionRunRetryMs,
             alive: () => this.acquisitionRun === open && this.run.runInstanceId() === open.runId,

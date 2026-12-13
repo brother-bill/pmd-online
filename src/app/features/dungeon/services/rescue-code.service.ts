@@ -2,11 +2,10 @@ import { rescueCodeClient } from '../lib/rescue-code/rescue-code-client';
 import { Injectable, inject } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import {
     decodeRescueCode,
-    encodeRescueCode,
     formatRescueCode,
     normalizeRescueCode,
     seedFor,
@@ -34,6 +33,7 @@ import {
 } from './rescue.service';
 import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
 import { freshSeed } from '../../../shared/lib/util/rng';
+import { mintMissionCode, mintRescueCode } from '../lib/rescue-code/mint';
 
 /**
  * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).
@@ -229,7 +229,7 @@ export class RescueCodeService {
      * a mission is not about anybody.
      */
     missionCodeFor(dungeonId: string, seed: number): string | null {
-        return this.mint('mission', dungeonId, 1, seed);
+        return mintMissionCode(dungeonId, seed);
     }
 
     /**
@@ -249,17 +249,7 @@ export class RescueCodeService {
         seed: number,
         speciesName?: string | null,
     ): string | null {
-        const dungeon = dungeonId ? getDungeonById(dungeonId) : undefined;
-        if (!dungeon) return null;
-        return encodeRescueCode({
-            kind,
-            dungeonIndex: dungeon.index,
-            // A run frozen on the boss floor reports floor 6 of a 5-floor
-            // dungeon; the code is about a PLACE, so clamp it to one.
-            floor: Math.max(1, Math.min(dungeon.floors + 1, Math.floor(floor) || 1)),
-            seed,
-            species: dexNoForSpecies(speciesName),
-        });
+        return mintRescueCode(kind, dungeonId, floor, seed, dexNoForSpecies(speciesName));
     }
 
     // ─── reading ────────────────────────────────────────────────────────

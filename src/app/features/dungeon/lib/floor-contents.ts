@@ -13,7 +13,11 @@
  * players read the seeds that gave a shiny or a vitamin on floor 1 and
  * passed the codes around (Discord, 2026-12-09). The owner's rule
  * (2026-12-07): a shared seed guarantees the layout and the Pokémon, and
- * nothing else.
+ * nothing else. Widened on 2026-12-12 (the Discord thread on sharing seeds):
+ * a seed also fixes which POOL each item tile draws from (a Poké pile, a
+ * treasure row, the floor's own pool), so a seed shared for its rare drops
+ * still has them, but the item inside each pool is always rolled again,
+ * as a shiny coat is, so a seed can never be used to farm or copy an item.
  *
  * So every run start rolls a CONTENTS SALT of its own
  * (`DungeonRunService.seedForNewRun`), which no code carries and nothing
@@ -25,7 +29,10 @@
  *
  * - what lies on each item tile, floor and Monster House alike
  *   (`DungeonStateManager.rerollFloorItems`), on a stream of its own after
- *   the seed's items have spent the gameplay stream as always;
+ *   the seed's items have spent the gameplay stream as always. The tile's
+ *   pool stays the seed's: a pile is still a pile (its amount rerolled),
+ *   a treasure still a Key or a box, a floor item still one of the floor's
+ *   theme × band pool;
  * - the buried items (`buryItems`), the Kecleon stall's wares, a sealed
  *   chamber's box and the Secret Bazaar's shelves;
  * - each wild Pokémon's shiny coat (`contentsShinyRoll`): the spawner still

@@ -14,6 +14,7 @@ import {
     type MoveGap,
     type MoveRow,
     type MoveSources,
+    type MoveUsage,
     type RunShape,
 } from './audit-move-mechanics.ts';
 import { AUDIT_TRACKING, CATEGORY_TICKETS, UNCHECKED_GROUP } from './audit-move-mechanics.reference.ts';
@@ -180,6 +181,34 @@ test('classify puts used and risk-flagged moves in the priority subset and names
     const text = renderAudit(rows);
     assert.match(text, /^# 83a\. Move balance audit/);
     assert.match(text, /\| Fake Out \| ✓ \| flinch, range \|/);
+});
+
+test('classify reads doc 06 section 3.11\'s eleven checked Scarlet and Violet TMs as their reference rows say, once a kit reaches them', () => {
+    // A disc reaching each move puts it in the priority subset, which is what
+    // the TM rule's spec asks of doc 83 (doc 06 section 3.11, build item 2).
+    const same = ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast'];
+    const differs: Record<string, string> = {
+        'Alluring Voice': 'status-chance',
+        'Burning Jealousy': 'status-chance',
+        'Grassy Glide': 'range',
+        Poltergeist: 'none',
+        'Supercell Slam': 'recoil-drain',
+    };
+    const usage = new Map<string, MoveUsage>();
+    for (const name of [...same, ...Object.keys(differs)]) {
+        usage.set(name, { learnset: new Set(), egg: new Set(), tm: true, enemies: new Set(['Alpha']), bosses: new Set(), dojo: new Set(), starters: new Set() });
+    }
+    const rows = classify(usage);
+    for (const row of rows) {
+        assert.equal(row.priority, true, row.name);
+        assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
+        if (same.includes(row.name)) {
+            assert.deepEqual(row.gaps, [], `${row.name} reads same`);
+        } else {
+            assert.deepEqual(row.gaps.map(gap => gap.owner), [differs[row.name]], `${row.name} differs, owned by its category`);
+        }
+    }
+    assert.equal(rows.length, 11);
 });
 
 test('riskFlags flags the counter moves that send back at least the whole hit survived', () => {

@@ -10,6 +10,7 @@ import { SaveService } from '../../../../../core/services/save/save.service';
 import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
 import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
+import type { PlacedItem, RoomLayout } from '../../../../../shared/lib/home-layout/placement';
 import EN from '../../../../../../../public/i18n/en.json';
 import ES from '../../../../../../../public/i18n/es.json';
 import JA from '../../../../../../../public/i18n/ja.json';
@@ -32,9 +33,19 @@ interface Options {
     locale?: object;
     current?: BaseTerrainId;
     choose?: (id: string) => Promise<unknown>;
+    /** The saved yard `savedYard()` answers; a bare 15×15 by default. */
+    yard?: Pick<RoomLayout, 'w' | 'h' | 'placed'>;
 }
 
-function configure({ price = 0, moved, canPay = true, locale, current = 'forest', choose: chooseImpl }: Options = {}) {
+function configure({
+    price = 0,
+    moved,
+    canPay = true,
+    locale,
+    current = 'forest',
+    choose: chooseImpl,
+    yard = { w: 15, h: 15, placed: [] },
+}: Options = {}) {
     const choose = vi.fn().mockImplementation(chooseImpl ?? (async (id: string) => id));
     const spendMoney = vi.fn().mockResolvedValue(canPay);
     const close = vi.fn();
@@ -52,7 +63,12 @@ function configure({ price = 0, moved, canPay = true, locale, current = 'forest'
             // The service's real list: `options()` reads no state.
             {
                 provide: HomeTerrainService,
-                useValue: { terrain: () => current, options: () => HomeTerrainService.prototype.options(), choose },
+                useValue: {
+                    terrain: () => current,
+                    options: () => HomeTerrainService.prototype.options(),
+                    choose,
+                    savedYard: () => Promise.resolve(yard),
+                },
             },
             { provide: SaveService, useValue: { spendMoney } },
             // Only the rendered cases reach these: the frame and the lists.
@@ -143,6 +159,53 @@ describe('the terrain picker offers the seven camps (owner 2026-11-05)', () => {
         expect(spendMoney).not.toHaveBeenCalled();
         expect(choose).toHaveBeenCalledExactlyOnceWith('garden');
         expect(close).toHaveBeenCalledExactlyOnceWith('garden');
+    });
+});
+
+function pot(instanceId: string, x: number, y: number): PlacedItem {
+    return { instanceId, furnitureId: 'pot', x, y, rot: 0, layer: 'object' };
+}
+
+describe('a camp that holds a smaller yard (#6142)', () => {
+    // Every camp holds 15×15 today, so a 19×19 yard is past every limit:
+    // the case a camp raised to 19×19 and a move off it would make.
+    const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
+
+    it('says so on every other camp, with both sizes and the pieces it would hide', async () => {
+        const { component } = setup({ yard: grand });
+        await Promise.resolve();
+        const forest = component.rows().find(row => row.id === 'forest')!;
+        // The camp the base stands on is not a move: it says nothing.
+        expect(forest.yard).toBe('');
+        for (const row of component.rows().filter(candidate => candidate.id !== 'forest')) {
+            expect(row.yard).toBe(
+                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: '15', lh: '15', w: '19', h: '19', hidden: '2' })}`,
+            );
+        }
+        expect(component.yardLines()).toBe(true);
+    });
+
+    it('says nothing, and draws no line, where every camp holds the yard', async () => {
+        const { host } = await render();
+        expect(host.querySelector('.card-yard')).toBeNull();
+        expect(host.textContent).not.toContain('story.home.terrain.yard-smaller');
+    });
+
+    it('puts the note in the card, as words in its accessible name, and the line on every card', async () => {
+        const { host } = await render({ yard: grand });
+        const cards = Array.from(groundList(host).querySelectorAll<HTMLButtonElement>('button.card'));
+        expect(cards.length).toBeGreaterThan(1);
+        for (const card of cards) {
+            const line = card.querySelector('.card-yard');
+            expect(line).not.toBeNull();
+            if (card.getAttribute('aria-current') === 'true') expect(line!.textContent).toBe('\u00a0');
+            else expect(card.textContent).toContain('story.home.terrain.yard-smaller');
+        }
+    });
+
+    it.each([['en', EN], ['es', ES], ['ja', JA]] as const)('%s carries every size and the count', (_language, locale) => {
+        const line = translated(locale, 'story.home.terrain.yard-smaller');
+        for (const hole of ['{{lw}}', '{{lh}}', '{{w}}', '{{h}}', '{{hidden}}']) expect(line, hole).toContain(hole);
     });
 });
 

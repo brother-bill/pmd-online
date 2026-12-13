@@ -390,6 +390,9 @@ Reversal, Crush Grip and Wring Out tiers. Changed:
   attack and a charge turn leave the record alone. On a shared floor the
   owner's combat sheet carries it to the host, and the strike's `self`
   carries the new value back.
+- **Temper Flare** (in no Mystery Dungeon game) takes the same rule: the
+  main series doubles its 75 after a failed move, as it does Stomping
+  Tantrum's (doc 06 §3.11's check, 2026-12-13).
 
 The audit's one-shot flags after this: `KO one-hit` stays on the four OHKO
 moves (bounded now by the gate and the 50% cap), `KO fixed` stays on the

@@ -1580,6 +1580,7 @@
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw": "Withdraw SOS",
+            "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
@@ -6480,6 +6481,7 @@
                 "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
+                "yard-smaller": "Holds a yard of {{lw}} by {{lh}} cells; yours is {{w}} by {{h}}. Pieces kept out of sight here: {{hidden}}. They stay saved and come back on a camp that holds them.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
@@ -7961,11 +7963,10 @@
             }
         },
         "issueReport": {
-            "open": "Experiencing issues? Send a report",
-            "title": "Send a report",
-            "messageLabel": "What happened? (optional)",
+            "open": "Report a bug",
+            "title": "Report a bug",
+            "messageLabel": "Tell us about it (optional)",
             "count": "{{count}} / {{max}} characters",
-            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems), your recent party connection attempts (connection states and candidate types, never the party code) and the recent multiplayer log. No names, no chat and no account details.",
             "send": "Send report",
             "retry": "Try again",
             "sending": "Sending…",
@@ -7977,10 +7978,50 @@
             "select": "Select all",
             "status": {
                 "sending": "Sending your report…",
-                "sent": "Report sent. Thank you!",
-                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
-                "unavailable": "This version of the game cannot send reports. You can copy it instead."
-            }
+                "sent": "Report #{{ticketId}} sent. Thank you!",
+                "sentNoTicket": "Report sent. Thank you!",
+                "reportLimit": "You've sent as many reports as we can take for now. Please try again later.",
+                "rateLimited": "Too many reports are arriving right now. Wait a moment and try again.",
+                "offline": "The report couldn't reach the server. Check your connection and try again.",
+                "accountChanged": "Your account changed while the report was on its way. Check what gets sent above, then send it again.",
+                "fallbackSent": "Report sent to the developers' error log. Thank you!",
+                "fallbackCopy": "The report couldn't be sent. Copy it and share it with us instead.",
+                "failed": "Something went wrong preparing the report. Try again."
+            },
+            "kindLabel": "What is it?",
+            "kind": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "question": "Question"
+            },
+            "previewHeading": "What gets sent",
+            "preview": {
+                "account": "Account",
+                "build": "Game version",
+                "screen": "Where you are",
+                "run": "Dungeon run",
+                "sync": "Cloud save",
+                "errors": "Recent errors",
+                "device": "Device and browser",
+                "accountId": "#{{id}}",
+                "guest": "Guest",
+                "noRun": "Not in a dungeon",
+                "runValue": "{{dungeon}}, floor {{floor}}, {{items}} items carried, {{party}} (run {{run}})",
+                "party": "in a party",
+                "solo": "solo",
+                "syncValue": "Last upload: {{last}}. Changes not uploaded yet: {{pending}}.",
+                "never": "never",
+                "yes": "yes",
+                "no": "no",
+                "noErrors": "None",
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "desktop",
+                "phone": "phone",
+                "tablet": "tablet"
+            },
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
         },
         "cast": {
             "shop": {
@@ -11135,7 +11176,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will and meets the same Pokémon. The items on the floors, and which Pokémon are shiny, are rolled fresh for every run.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will, meets the same Pokémon, and finds the same kinds of loot in the same places: a pile of Poké, a treasure, or an everyday item. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11149,7 +11190,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors and Pokémon will match theirs. The items and the shiny Pokémon are your run's own.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors, your Pokémon and the kinds of loot lying on them will match theirs. What each item turns out to be, and the shiny Pokémon, are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
@@ -11269,7 +11310,7 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
-                "issueReport": "Send a report",
+                "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
                 "homeCameraZoomIn": "3D camera: zoom in",
@@ -18809,7 +18850,8 @@
                 "quick_removed": "{{item}} is out of quick slot {{slot}}.",
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
-                "quick_mark_aria": "in quick slot {{slot}}"
+                "quick_mark_aria": "in quick slot {{slot}}",
+                "share_seed": "Share seed"
             },
             "rest": {
                 "title": "Save & leave?",
@@ -19030,6 +19072,16 @@
                     "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
                     "touch": "Tap an item · tap outside to cancel"
                 }
+            },
+            "shareSeed": {
+                "title": "Share this seed",
+                "body": "Send this to a friend, or post it for other players. Anyone who types the expedition code in at the town's bulletin board walks these floors and meets these Pokémon, with the same kinds of loot in the same places. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
+                "label": "Seed to share",
+                "line": "{{dungeon}}, seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "copy": "Copy",
+                "copied": "Copied. Paste it wherever you're sharing it.",
+                "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
+                "close": "Close"
             }
         },
         "swap": {
@@ -20300,5 +20352,11 @@
     },
     "menu_overlay": {
         "label": "Main menu"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Report a bug",
+            "hint": "Tell the developers about a bug, an idea or a question"
+        }
     }
 }

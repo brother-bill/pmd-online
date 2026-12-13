@@ -3,7 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { LibGamepadButton, LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
-import { IssueReportService } from '../../services/issue-report/issue-report.service';
+import { BugReportService } from '../../services/bug-report/bug-report.service';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import { activeGamepad, padButtonPressed } from '../../../../shared/lib/input/gamepad-poll';
@@ -33,7 +33,8 @@ describe('issue report inputs', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
-                { provide: IssueReportService, useValue: {} },
+                // The dialog prepares its preview on open; these specs read only focus.
+                { provide: BugReportService, useValue: { prepare: () => { throw new Error('not in this spec'); } } },
                 { provide: LibSoundFxService, useValue: { play: () => undefined } },
                 provideIssueReportDialog(),
             ],
