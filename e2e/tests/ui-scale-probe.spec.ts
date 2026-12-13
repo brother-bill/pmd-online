@@ -1469,8 +1469,9 @@ test.describe('portrait phone, 390x844', () => {
         const options = page.getByRole('option');
         const optionCount = await options.count();
         // Play, Player Wiki, Settings (owner 2026-11-28: the Account row went
-        // into Settings); Dev tools only behind the developer gate.
-        expect(optionCount).toBe(3);
+        // into Settings), Report a bug (#6342: this build has api-time, the
+        // community build has no row); Dev tools only behind the developer gate.
+        expect(optionCount).toBe(4);
         await options.first().focus();
         for (let index = 0; index < optionCount; index++) {
             const option = options.nth(index);

@@ -25,6 +25,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
@@ -126,9 +128,11 @@ type FriendsRow = (typeof FRIENDS_ROWS)[number];
 /**
  * The Reports & Connection page's rows, in order (keyed `online` inside:
  * the row's old name). Zosma is there only while a world is configured and
- * the beta gate has not shut it (`zosmaShown`).
+ * the beta gate has not shut it (`zosmaShown`), and Report a bug (the issue
+ * report, `ISSUE_REPORT_DIALOG`) only in a build with a server
+ * (`ONLINE_FEATURES`), since a report is sent to api-time.
  */
-const ONLINE_ROWS = ['coop', 'zosma'] as const;
+const ONLINE_ROWS = ['coop', 'zosma', 'bug'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /**
@@ -166,10 +170,14 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Reports & Connection (keyed `online`, and called Multiplayer until the
  * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
  * is the party status screen, whose Connection diagnostics and Send a report
- * work in a party or not) is that screen and, while the world is shown,
- * Zosma; with Zosma hidden it is one action, so the row opens the screen
- * itself rather than a page of one row. The screen's title, its accessible
- * name and every row that opens it carry the same name, in en, es and ja.
+ * work in a party or not) is that screen, then Zosma while the world is
+ * shown, then Report a bug (the one issue report dialog, the same one the
+ * Options dialog and Party Status open) in a build with a server. Report a
+ * bug is a row of this page, not a seventh main row, so the main page stays
+ * six and the report is still two steps away. In a build with no server and
+ * no world the page would be one row, so the main row opens the screen
+ * itself. The screen's title, its accessible name and every row that opens
+ * it carry the same name, in en, es and ja.
  *
  * ## Friends, and the count badge
  *
@@ -242,7 +250,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus two and Online and Friends are two each,
+ * Skip), Team is the party plus two, Online up to three and Friends two,
  * and all four are left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -492,6 +500,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(onlineRow('zosma'))"
                 (click)="openWorldRoster()">
                 {{ t('story.zosma.menu') }}
+            </button>
+            }
+            <!-- Report a bug: the one issue report dialog. Last, and only
+                 in a build with a server, where a report can be sent. -->
+            @if (online) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-bug-report"
+                [class.selected]="selectedIndex() === onlineRow('bug')"
+                (mouseenter)="selectIndex(onlineRow('bug'))"
+                (click)="openIssueReport()">
+                {{ t('bugReport.menu.label') }}
             </button>
             }
             } @case ('friends') {
@@ -778,6 +798,8 @@ export class HubMenuComponent {
     private readonly partySession = inject(PartySessionService);
     private readonly friends = inject(FriendsService);
     protected readonly signedIn = inject(PmdAuthService).isSignedIn;
+    /** A build with a server: the Report a bug row (a report goes to api-time). */
+    protected readonly online = inject(ONLINE_FEATURES);
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -838,7 +860,9 @@ export class HubMenuComponent {
         ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
-        ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
+        ONLINE_ROWS.filter(
+            key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'bug' || this.online),
+        ),
     );
     protected readonly friendsRows = computed<readonly FriendsRow[]>(() =>
         FRIENDS_ROWS.filter(key => key !== 'card' || this.hubMenu.canOpenOwnCard()),
@@ -1287,9 +1311,9 @@ export class HubMenuComponent {
     }
 
     /**
-     * The Reports & Connection page: the party status screen, then Zosma.
-     * Without Zosma it would be a page of one row, so the row opens the
-     * screen itself instead.
+     * The Reports & Connection page: the party status screen, then Zosma,
+     * then Report a bug. Without either it would be a page of one row, so
+     * the row opens the screen itself instead.
      */
     protected openOnline(): void {
         if (this.onlineRows().length === 1) return this.openPartyStatus();
@@ -1333,6 +1357,12 @@ export class HubMenuComponent {
     protected openWorldRoster(): void {
         this.closeMenu();
         openWorldRoster(this.dialogService);
+    }
+
+    /** Report a bug: the menu closes first, so the dialog has the keys and the pad. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
     }
 
     /**
@@ -1531,6 +1561,7 @@ export class HubMenuComponent {
             switch (this.onlineRows()[this.selectedIndex()]) {
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
+                case 'bug': return this.openIssueReport();
             }
             return;
         }
