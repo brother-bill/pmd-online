@@ -28,7 +28,7 @@ import {
 import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
-const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
 
 /**
  * The reconciliation guard, on the path it is actually reached by (#458

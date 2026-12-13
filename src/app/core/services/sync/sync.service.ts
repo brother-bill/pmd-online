@@ -17,7 +17,7 @@ import {
 } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob, RunLoadout, SuspendedRunRecord, WorldTicketRequest } from '@singularity/pmd-contracts';
 import { activeSaveSlot } from '../save-slots/save-slot-pointer';
-import { DatabaseService } from '../database/database.service';
+import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { repairedAny } from '../database/level-cap-repair';
 import { ServerClock } from '../clock/server-clock.service';
 import { SaveService } from '../save/save.service';
@@ -31,7 +31,7 @@ import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
 import { BOARD, SAVE_SYNC } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
-import { readLastSynced, stampForUser, writeLastSynced } from './last-synced';
+import { acceptedRunKeys, readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import {
     readParkedSave,
@@ -70,11 +70,16 @@ import {
     type SaveCorrection,
 } from './save-correction';
 import {
+    blobSuspendedRunKeys,
+    blobSuspendedRuns,
+    cloudRunsToAdopt,
     parkedRunOf,
     suspendedRecordKey,
+    suspendedRunFate,
     suspendedRunKey,
     suspendedRunNote,
     suspendedRunState,
+    suspendedRunsForBlob,
     suspendedRunsToKeep,
     type SuspendedRunNote,
 } from '../save/suspended-runs';
@@ -782,9 +787,17 @@ export class SyncService {
      * and `bankMoney`, so the parse below no longer strips them (doc 21 §3.6).
      * `home`/`townRecords` are omitted entirely when their collections do not
      * exist in this build — an absent key restores as "leave it alone".
+     *
+     * `suspendedRuns` (job 9023) is the device's parked runs, each with the
+     * bag it carries (`suspendedRunsForBlob`), so a run parked here comes
+     * back with the save on another device, or after a restore. Sent `[]`
+     * with none: an absent field is a client from before it, which says
+     * nothing about runs (`blobSuspendedRuns`), and so is a save whose runs
+     * could not be read (`parkedRunsForBlob`), rather than one that says it
+     * has none.
      */
     async buildSaveBlob(): Promise<PmdSaveBlob> {
-        const [profile, roster, bag, storage, missions, progress, home, townRecords] =
+        const [profile, roster, bag, storage, missions, progress, home, townRecords, runs] =
             await Promise.all([
                 this.save.getProfile(),
                 this.save.getRoster(),
@@ -794,6 +807,7 @@ export class SyncService {
                 this.db.getProgress(),
                 this.save.getSyncExtra('home'),
                 this.save.getSyncExtra('townRecords'),
+                this.parkedRunsForBlob(),
             ]);
 
         // `townRecords` is the contract's opaque field (`z.unknown()`, capped
@@ -809,6 +823,7 @@ export class SyncService {
             missions,
             ...(home === undefined ? {} : { home }),
             ...(townRecords === undefined ? {} : { townRecords }),
+            ...(runs === null ? {} : { suspendedRuns: runs }),
             // The server's clock where this device has measured it, so a
             // device clock that is off does not stamp its save older or
             // newer than it is against every other device's.
@@ -819,6 +834,15 @@ export class SyncService {
         };
         // Validate locally with the exact schema the server enforces
         return PmdSaveBlobSchema.parse(blob);
+    }
+
+    /** The parked runs a save carries (`suspendedRunsForBlob`), or null when they cannot be read. */
+    private async parkedRunsForBlob(): Promise<PmdRunState[] | null> {
+        try {
+            return suspendedRunsForBlob(await this.db.listRunStates());
+        } catch {
+            return null;
+        }
     }
 
     /**
@@ -1593,7 +1617,7 @@ export class SyncService {
     private async raiseConflictFrom(body: unknown, local: PmdSaveBlob): Promise<void> {
         const parsed = PmdSaveBlobSchema.safeParse((body as { blob?: unknown } | null)?.blob);
         const server = parsed.success ? oneSlot(parsed.data) : await this.pullSnapshot();
-        if (server) this.raiseConflict(server, local, await this.suspendedRunNotes());
+        if (server) this.raiseConflict(server, local, await this.suspendedRunNotes(server));
     }
 
     /**
@@ -1673,18 +1697,48 @@ export class SyncService {
     }
 
     /**
-     * This device's parked runs, as the prompt names them, and whether "Use
-     * the cloud save" keeps them: it does exactly when that restore is of
-     * this account's own save (`keepsLocalOnRestore`, the condition
-     * `restoreFromServer` applies). Empty when the rows cannot be read: the
-     * prompt then says what it said before.
+     * Just before the restore-or-keep question about `server`: the cloud
+     * copy's parked runs are written into this device first
+     * (`adoptCloudRuns`), and then this device's parked runs are named as the
+     * prompt names them, each with what "Use the cloud save" does to it
+     * (`suspendedRunFate`, the rules `restoreFromServer` applies). Empty when
+     * the rows cannot be read: the prompt then says what it said before.
      */
-    private async suspendedRunNotes(): Promise<SuspendedRunNote[]> {
+    private async suspendedRunNotes(server: PmdSaveBlob): Promise<SuspendedRunNote[]> {
         try {
-            const kept = this.keepsLocalOnRestore(this.userId());
-            return suspendedRunsToKeep(await this.db.listRunStates()).map(row => suspendedRunNote(row, kept));
+            const userId = this.userId();
+            const sameAccount = this.keepsLocalOnRestore(userId);
+            const serverRuns = blobSuspendedRuns(server);
+            const accepted = acceptedRunKeys(stampForUser(readLastSynced(), userId));
+            if (sameAccount) await this.adoptCloudRuns(serverRuns, accepted);
+            const context = { sameAccount, server: serverRuns, accepted };
+            return suspendedRunsToKeep(await this.db.listRunStates()).map(row => {
+                const fate = suspendedRunFate(row, context);
+                return suspendedRunNote(row, fate === 'kept', fate === 'ended');
+            });
         } catch {
             return [];
+        }
+    }
+
+    /**
+     * Write the cloud copy's parked runs into this device before the player
+     * is asked restore-or-keep (owner direction 2026-12-09), so that neither
+     * answer can lose them: "Keep this device's save" pushes them with it,
+     * "Use the cloud save" brings them anyway, and the expedition board
+     * offers the rejoin while the question is up (`cloudRunsToAdopt` says
+     * which). Only into this account's own save (the caller checks
+     * `keepsLocalOnRestore`): a guest's or another account's save gets the
+     * cloud runs only with the cloud save. Never throws: a run not written is
+     * still in the cloud copy, and the restore brings it.
+     */
+    private async adoptCloudRuns(serverRuns: readonly PmdRunState[] | null, accepted: ReadonlySet<string>): Promise<void> {
+        if (!serverRuns || serverRuns.length === 0) return;
+        try {
+            const adopt = cloudRunsToAdopt(await this.db.listRunStates(), serverRuns, accepted);
+            if ((await this.db.adoptRunStates(adopt)) > 0) this.markDirty();
+        } catch (error) {
+            this.crashReports.reportRejection('sync/adopt-cloud-runs')(error);
         }
     }
 
@@ -2442,7 +2496,7 @@ export class SyncService {
             if (sameSaveIgnoringPlaytime(local, serverBlob)) {
                 return this.mergePlaytimeDuringResolve(serverBlob, userId, session);
             }
-            const suspendedRuns = await this.suspendedRunNotes();
+            const suspendedRuns = await this.suspendedRunNotes(serverBlob);
             if (session !== this.session) return null;
             this.raiseConflict(serverBlob, local, suspendedRuns);
             return { action: 'offer-restore', done: false, serverBlob };
@@ -2548,7 +2602,7 @@ export class SyncService {
             // the import (`PendingRestore`). A browser that refuses it is as
             // full as one that refused the park: ask, never replace.
             if (!kept || !this.beginRestore(userId)) {
-                const suspendedRuns = await this.suspendedRunNotes();
+                const suspendedRuns = await this.suspendedRunNotes(pulled.blob);
                 if (session !== this.session) return null;
                 this.raiseConflict(pulled.blob, local, suspendedRuns);
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
@@ -2819,10 +2873,13 @@ export class SyncService {
         const kept = await this.save.importBlob(blob, {
             keepKnownRecipes: sameAccount,
             keepPlaytime: sameAccount,
-            // The cloud copy never holds a parked run, so a restore of this
-            // account's own save leaves this device's in place, with its bag
-            // (`suspended-runs.ts`; Discord report 2026-12-09).
+            // A restore of this account's own save merges this device's parked
+            // runs with the cloud copy's (`mergeSuspendedRuns`): a run the
+            // server was never told about stays, with its bag, and the cloud
+            // copy's word wins for one it was (`suspended-runs.ts`; Discord
+            // report 2026-12-09). Any other restore brings the cloud copy's.
             keepSuspendedRuns: sameAccount,
+            acceptedRuns: sameAccount ? acceptedRunKeys(stampForUser(readLastSynced(), userId)) : new Set(),
         });
         if (userId !== null) writeSaveOwner(userId);
         // Stamp AFTER the import, and stamp the save as it now reads locally
@@ -2832,10 +2889,12 @@ export class SyncService {
         // next boot see a local save that "differs" and spend a PUT saying
         // nothing. `savedAt` is still the server's — it is the server's
         // snapshot we are recognising.
-        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId);
+        // The runs it names as the server's are the cloud copy's, not the
+        // merged save's: a device run kept beside them is still unsent.
+        this.rememberSynced(blob.savedAt, await this.localBlobOr(blob), userId, blob);
         // The stamp just written describes the merged save, so nothing else
         // would see it differs from the cloud's until the next change.
-        if (kept.recipesKept > 0 || kept.playtimeRaised) this.markDirty();
+        if (kept.recipesKept > 0 || kept.playtimeRaised || kept.runsKept > 0) this.markDirty();
         // The account's suspended run comes with its save (#6247), when this
         // device has none of its own of that activity.
         await this.adoptServerRun(userId);
@@ -2879,14 +2938,26 @@ export class SyncService {
         return stampForUser(readLastSynced(), this.auth.user?.()?.id ?? null);
     }
 
-    /** `userId`: the account whose snapshot it is; by default the one signed in. */
-    private rememberSynced(savedAt: string, content: PmdSaveBlob, userId: number | null = this.userId()): void {
+    /**
+     * `userId`: the account whose snapshot it is; by default the one signed in.
+     * `stored`: the save the server holds, whose parked runs the stamp names
+     * as the ones it was told about (`LastSyncedStamp.suspendedRuns`); by
+     * default `content`, which is that save everywhere but a merging restore.
+     */
+    private rememberSynced(
+        savedAt: string,
+        content: PmdSaveBlob,
+        userId: number | null = this.userId(),
+        stored: PmdSaveBlob = content,
+    ): void {
         const progress = progressHash(content);
         this.syncedProgress = progress;
+        const runs = blobSuspendedRunKeys(stored);
         writeLastSynced({
             savedAt,
             contentHash: saveContentHash(content),
             progressHash: progress,
+            ...(runs.length > 0 ? { suspendedRuns: runs } : {}),
             userId,
         });
     }

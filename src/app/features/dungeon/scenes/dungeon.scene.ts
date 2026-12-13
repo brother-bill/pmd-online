@@ -9474,7 +9474,11 @@ export class DungeonScene extends BaseScene {
      *
      * The ask carries the bag the run carried in (#6247, `runGrantAsk`, whose
      * header lists the entries that ask none and why), so the bag is on the
-     * server from the entry on, with no request of its own.
+     * server from the entry on, with no request of its own. Every kind asks
+     * (job 9023): a story descent, the Pit, a raid or a dojo bout opens a
+     * loadout-only run, whose grant only links a Rest's upload to its entry
+     * (`runKey`); recruit slots stay an expedition's (`mayAskAcquisition`),
+     * and a refusal of such a run is never said in the log.
      *
      * A party run (§3.1.10) sends its shared run id as `partyRunId`, the
      * audit link between the members' own runs and nothing more. Late
@@ -9488,8 +9492,11 @@ export class DungeonScene extends BaseScene {
         this.acquisitionRun = null;
         const bag = this.dungeonTurnStore.inventory();
         this.carriedInLoadout = runItemRows(bag);
+        const def = this.run.isActive() ? this.run.dungeon() : null;
         const planned = runGrantAsk({
-            dungeonId: this.run.isActive() ? this.run.dungeon()?.id : undefined,
+            // The activity the run parks under: the Pit's and a raid's own
+            // id for their loadout-only runs, the dungeon's otherwise.
+            dungeonId: def ? savedRunIdFor(this.run, def) : undefined,
             kind: this.run.capRunKind(),
             runInstanceId: this.run.runInstanceId(),
             partyRun: !this.mayFieldLocalAllies(),

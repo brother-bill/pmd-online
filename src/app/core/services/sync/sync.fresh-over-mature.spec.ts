@@ -229,7 +229,7 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                         mergeTownPlaytime: () => Promise.resolve(),
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             state = structuredClone(next);
-                            return Promise.resolve({ recipesKept: 0, playtimeRaised: false });
+                            return Promise.resolve({ recipesKept: 0, playtimeRaised: false, runsKept: 0 });
                         },
                     },
                 },

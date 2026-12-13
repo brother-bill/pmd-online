@@ -21,6 +21,7 @@ import {
     ReleaseResponseSchema,
     pmdRegister,
     type PrizeSource,
+    type RunEntryKind,
     type RunLoadout,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
@@ -798,16 +799,27 @@ export class RegistryService {
      * checks the loadout after the grant is written, and reports a mismatch
      * only. Neither is in the request's idempotency hash, so a retry is the
      * same entry whatever it carries.
+     *
+     * `entryKind` (job 9023) is which way in; absent is an expedition, the
+     * only kind that takes wild recruits. Any other kind (a story descent, the
+     * Pit, a raid, a dojo bout) opens a LOADOUT-ONLY run, asked only to carry
+     * its bag to the server: `dungeonId` is then the activity's id
+     * (`savedRunIdFor`), which need not be in the catalog, and its grant opens
+     * no recruit slots. Sent only for those kinds, so an expedition's request
+     * is the one it always was.
      */
     async requestRunGrant(ask: {
         dungeonId: string;
         partyRunId?: string;
         loadout?: RunLoadout;
+        entryKind?: RunEntryKind;
         requestKey: string;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
+        const expedition = (ask.entryKind ?? 'expedition') === 'expedition';
         // The catalog is the server's too: a dungeon outside it is refused
-        // there, so asking would spend a request on a known answer.
-        if (!acquisitionDungeon(ask.dungeonId)) {
+        // there, so asking would spend a request on a known answer. Only an
+        // expedition's: a loadout-only run is never refused for its id.
+        if (expedition && !acquisitionDungeon(ask.dungeonId)) {
             return { ok: false, reason: 'ineligible', code: ACQUISITION_ERRORS.dungeonUnknown };
         }
         const partyRunId =
@@ -816,6 +828,7 @@ export class RegistryService {
         const carried = {
             ...(ask.loadout ? { loadout: ask.loadout } : {}),
             ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
+            ...(expedition ? {} : { entryKind: ask.entryKind }),
         };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
@@ -833,10 +846,12 @@ export class RegistryService {
         ));
         if ('miss' in res) return res.miss;
         const parsed = AcquisitionRunGrantSchema.safeParse(res.data);
+        // A loadout-only run's catalog version is not checked by the server,
+        // and its grant names no recruit floor, so neither is it here.
         if (
             !parsed.success ||
             parsed.data.dungeonId !== ask.dungeonId ||
-            parsed.data.catalogVersion !== ACQUISITION_CATALOG_VERSION
+            (expedition && parsed.data.catalogVersion !== ACQUISITION_CATALOG_VERSION)
         ) {
             return { ok: false, reason: 'invalid', code: null };
         }

@@ -31,6 +31,8 @@ import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service
 import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../../../core/services/database/database.service';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CapRunKind } from '../lib/progression';
+import { PIT_ID } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { enNode } from '../../../../testing/en-pack';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 
@@ -382,6 +384,9 @@ function scene(
         run: {
             isActive: () => true,
             capRunKind: () => opts.kind ?? 'expedition',
+            // What the run parks under (`savedRunIdFor`): the Pit's and a raid's own ids.
+            isPit: () => opts.kind === 'pit',
+            raidWeekKey: () => (opts.kind === 'raid' ? '2026-W50' : null),
             runInstanceId: () => runId,
             dungeon: () => ({ id: DUNGEON }),
             // The run's latch: it holds through a link blip (coop-allies.ts).
@@ -682,9 +687,30 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(s.log).toEqual(['story.register.cap.wild']);
     });
 
-    it.each(['raid', 'pit', 'dojo', 'tutorial'] as const)('a %s run asks for no run grant', async kind => {
+    it.each([
+        ['story', DUNGEON],
+        ['pit', PIT_ID],
+        ['raid', RAID_ID],
+        ['dojo', DUNGEON],
+    ] as const)('a %s run asks a loadout-only run grant under its activity id, and never a recruit slot (job 9023)', async (kind, activity) => {
         const server = fakeServer();
-        const s = scene({ kind });
+        const s = scene({ kind, bag: [{ itemKey: 'oran_berry', count: 6 }] });
+        await s.enter();
+
+        expect(server.runCalls()).toHaveLength(1);
+        expect(server.runCalls()[0].body).toMatchObject({
+            dungeonId: activity,
+            entryKind: kind,
+            loadout: [{ itemId: 'oran_berry', qty: 6 }],
+        });
+        await s.offer();
+        expect(server.slotCalls()).toEqual([]);
+        expect((await s.roster())[0].acquisitionKey).toBeUndefined();
+    });
+
+    it('a tutorial run asks for no run grant: its bag is not the save\'s', async () => {
+        const server = fakeServer();
+        const s = scene({ kind: 'tutorial' });
         await s.enter();
 
         expect(server.runCalls()).toEqual([]);

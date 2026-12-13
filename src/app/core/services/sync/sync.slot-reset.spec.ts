@@ -21,7 +21,7 @@ import { answerPmdApiAsSent, type PmdApiReply } from '../../../../testing/pmd-ap
 import { sentJson } from '../../../../testing/fake-pmd-save';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
-const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
 
 /**
  * Settings → Reset this save for a signed-in player (owner 2026-12-02, ticket

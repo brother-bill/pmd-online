@@ -26,10 +26,14 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * (dropping is how two sides come to hash the same object differently), and
  * every caller here is a guard whose failure mode must be "do not claim a
  * match" — so an unserialisable blob reads as "not comparable", never as
- * "equal".
+ * "equal". An empty `suspendedRuns` is left out, as an absent one is.
  */
 export function saveContentJson(blob: PmdSaveBlob): string | null {
     const { savedAt: _savedAt, ...content } = blob;
+    // No parked runs says the same about the save whether a client sent `[]`
+    // (job 9023's) or left the field out (one from before it), so the two
+    // compare equal and an identical save is never put to the player.
+    if (Array.isArray(content.suspendedRuns) && content.suspendedRuns.length === 0) delete content.suspendedRuns;
     try {
         return canonicalJson(content);
     } catch {

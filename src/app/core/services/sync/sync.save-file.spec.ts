@@ -67,7 +67,7 @@ describe('SyncService.importSaveFile', () => {
         duringImport = null;
         importBlob = vi.fn((_blob: PmdSaveBlob) => {
             duringImport = { pending: readPendingRestore(), owner: readSaveOwner() };
-            return Promise.resolve({ recipesKept: 0, playtimeRaised: false });
+            return Promise.resolve({ recipesKept: 0, playtimeRaised: false, runsKept: 0 });
         });
     });
 

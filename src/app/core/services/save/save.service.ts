@@ -117,7 +117,8 @@ import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
 import { DEFAULT_TEAM_NAME } from '../../../shared/lib/team/team-name';
 import { checkNickname, type NicknameCheck } from '../../../shared/lib/team/pokemon-nickname';
 import { storedDocOnConflict } from '../database/stored-doc-on-conflict';
-import { suspendedRunsToKeep } from './suspended-runs';
+import { blobSuspendedRuns, mergeSuspendedRuns, suspendedRunKey } from './suspended-runs';
+import { LoggerService } from '../logger/logger.service';
 
 const PROFILE_ID = 'main';
 const TOWN_RECORDS_ID = 'main';
@@ -143,13 +144,21 @@ export interface ImportBlobOptions {
     readonly keepPlaytime?: boolean;
     /**
      * Keep this device's parked runs (`suspended-runs.ts`): a Rest-and-leave
-     * run, a floor quicksave, each with the bag it carries. The blob has no
-     * field for them, so without this a restore throws the run and its bag
-     * away (Discord report 2026-12-09). The same condition again: only the
-     * same account's snapshot. Runs frozen awaiting rescue and the
-     * tutorial's recovery row are replaced as before.
+     * run, a floor quicksave, each with the bag it carries, merged with the
+     * runs the blob carries (`mergeSuspendedRuns`). Without it the blob's
+     * runs replace the device's whole, and a blob from before the field
+     * (which carries none) threw the run and its bag away (Discord report
+     * 2026-12-09). The same condition again: only the same account's
+     * snapshot. Runs frozen awaiting rescue and the tutorial's recovery row
+     * are replaced as before.
      */
     readonly keepSuspendedRuns?: boolean;
+    /**
+     * With `keepSuspendedRuns`: the runs the server has been told about
+     * (`LastSyncedStamp.suspendedRuns`), whose fate is the blob's word. Empty
+     * by default: every keepable device run stays.
+     */
+    readonly acceptedRuns?: ReadonlySet<string>;
 }
 
 /** What `SaveService.importBlob` kept of the local save it replaced. */
@@ -158,6 +167,8 @@ export interface ImportBlobResult {
     readonly recipesKept: number;
     /** True when the local play time raised the restored record (never without `keepPlaytime`). */
     readonly playtimeRaised: boolean;
+    /** Device runs the import kept that the blob did not carry (0 without `keepSuspendedRuns`). */
+    readonly runsKept: number;
 }
 
 /** Older docs predate a queue: read every list as present-and-empty. */
@@ -296,6 +307,8 @@ export class SaveService {
     private readonly unlockLedger = inject(UnlockLedgerStore);
     /** Tells already-mounted sprite adapters to re-read a changed roster row. */
     private readonly rosterIdentity = inject(RosterIdentityService);
+    /** Where a parked run the import could not write is noted (`writeCarriedRuns`). */
+    private readonly logger = inject(LoggerService);
 
     // ─── profile (doc 09 §1) — THE owner of pmdProfile ───
     //
@@ -3557,9 +3570,17 @@ export class SaveService {
         // This does not make the whole multi-collection import rollback-atomic.
         // A same-account restore keeps the plain parked runs, by leaving their
         // rows where they are (never a clear and a re-insert, which a closed
-        // tab in between would turn into the very loss this prevents).
-        if (options.keepSuspendedRuns) await this.clearRunStatesExceptSuspended(collections);
-        else await this.db.clearRunState(undefined, true);
+        // tab in between would turn into the very loss this prevents), and
+        // writes the blob's beside them (`mergeSuspendedRuns`). Any other
+        // import replaces them with the blob's.
+        const blobRuns = blobSuspendedRuns(blob);
+        let runsKept = 0;
+        if (options.keepSuspendedRuns) {
+            runsKept = await this.mergeRunStates(collections, blobRuns, options.acceptedRuns ?? new Set());
+        } else {
+            await this.db.clearRunState(undefined, true);
+            await this.writeCarriedRuns(collections, blobRuns ?? []);
+        }
         await this.db.clearTutorialSkipGrants();
         await this.queueProfileWrite(async () => {
             await wipe(collections.pmdProfile);
@@ -3631,19 +3652,47 @@ export class SaveService {
         // (taken before doc 57, or at a higher rank or home tier), and its
         // rows are balanced like any other save's.
         await this.normalizeStorageOverflowOwned();
-        return { recipesKept, playtimeRaised };
+        return { recipesKept, playtimeRaised, runsKept };
     }
 
     /**
-     * Every run-state row but the plain parked runs (`suspendedRunsToKeep`),
-     * removed. Direct, like the rest of the import: `replaceSave` holds every
-     * save write off.
+     * A same-account import's runs (`mergeSuspendedRuns`): every row it does
+     * not keep removed, and the blob's runs written beside the kept ones.
+     * Resolves to how many kept rows the blob did not carry. Direct, like the
+     * rest of the import: `replaceSave` holds every save write off.
      */
-    private async clearRunStatesExceptSuspended(collections: Awaited<ReturnType<DatabaseService['collections']>>): Promise<void> {
+    private async mergeRunStates(
+        collections: Awaited<ReturnType<DatabaseService['collections']>>,
+        blobRuns: readonly PmdRunState[] | null,
+        accepted: ReadonlySet<string>,
+    ): Promise<number> {
         const docs = await collections.pmdRunState.find().exec();
-        const kept = new Set(suspendedRunsToKeep(docs.map(doc => doc.toJSON() as PmdRunState)).map(row => row.id));
+        const { keep, adopt } = mergeSuspendedRuns(docs.map(doc => doc.toJSON() as PmdRunState), blobRuns, accepted);
+        const kept = new Set(keep.map(row => row.id));
         for (const doc of docs) {
             if (!kept.has(doc.id)) await doc.remove();
+        }
+        await this.writeCarriedRuns(collections, adopt);
+        const carried = new Set((blobRuns ?? []).map(suspendedRunKey));
+        return keep.filter(row => !carried.has(suspendedRunKey(row))).length;
+    }
+
+    /**
+     * The blob's parked runs, written as they were carried (`carriedRunOf`
+     * read them): `updatedAt` kept, so each names the same run here as on the
+     * device that parked it. One the store refuses is left out rather than
+     * failing the import: the save is worth more than one parked run.
+     */
+    private async writeCarriedRuns(
+        collections: Awaited<ReturnType<DatabaseService['collections']>>,
+        rows: readonly PmdRunState[],
+    ): Promise<void> {
+        for (const row of rows) {
+            try {
+                await collections.pmdRunState.upsert({ ...row, id: row.dungeonId });
+            } catch (error) {
+                this.logger.warn('save/carried-run-refused', row.dungeonId, error);
+            }
         }
     }
 
