@@ -259,7 +259,7 @@ export const SENTRY_DUTY_GRANT_SOURCE = 'sentry';
                 filter: brightness(0) opacity(0.85);
             }
             .silhouette-blank {
-                background: var(--hud-panel-bg, transparent);
+                background: var(--pmd-panel-bg, transparent);
                 border-radius: 50%;
                 opacity: 0.4;
             }
