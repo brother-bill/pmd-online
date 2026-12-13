@@ -935,6 +935,11 @@ export const BALANCE = {
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
     /**
+     * Settings → Account → Display name (`PlayerAliasService.setName`):
+     * `PUT /pmd/players/me/name` gives up after this long, renewal included.
+     */
+    playerNameTimeoutMs: 10_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,

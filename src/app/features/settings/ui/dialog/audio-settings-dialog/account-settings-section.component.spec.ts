@@ -15,6 +15,7 @@ import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features'
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
 import type { LocalTeamCard } from '../../../services/local-team-card';
+import { DisplayNameDialogComponent } from '../display-name-dialog/display-name-dialog.component';
 import { AccountSettingsSectionComponent } from './account-settings-section.component';
 
 const en = JSON.parse(readFileSync('public/i18n/en.json', 'utf8')) as Record<string, unknown>;
@@ -297,8 +298,10 @@ describe('Settings → Account section', () => {
             await vi.waitFor(() => expect(portrait()).not.toBeNull());
             expect(portrait()!.getAttribute('alt')).toBe('');
             expect(card().querySelector('.card-portrait')!.getAttribute('aria-hidden')).toBe('true');
-            const focusable = host.querySelectorAll('button, a[href], input, select, textarea, [tabindex]');
-            expect([...focusable]).toEqual([action()]);
+            const focusable = 'button, a[href], input, select, textarea, [tabindex]';
+            expect(card().querySelectorAll(focusable)).toHaveLength(0);
+            // The account button first; the Display name row's Change comes after it.
+            expect(host.querySelector(focusable)).toBe(action());
         });
 
         it('signed in before the pseudonym answers: no name yet, and the account line still reads', () => {
@@ -415,6 +418,63 @@ describe('Settings → Account section', () => {
                 expect(node.getAttribute('role')).toBeNull();
                 expect(node.getAttribute('aria-live')).toBeNull();
             }
+        });
+    });
+
+    describe('the Display name row (signed in only)', () => {
+        const ME: PlayerAlias = { name: 'Brave Charizard #4821', avatar: 'Charizard' };
+        const row = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-testid="settings-display-name"]');
+        const change = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[data-testid="settings-display-name-change"]')!;
+
+        it('shows the name other players see, with a Change button named for what it changes', async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: ME });
+            await vi.waitFor(() => expect(row()).not.toBeNull());
+            expect(text(row()!)).toContain(english('story.settings.account.name.row'));
+            expect(text(host.querySelector('[data-testid="settings-display-name-value"]')!)).toBe(ME.name);
+            expect(text(change())).toBe(english('story.settings.account.name.change'));
+            // Label in name (WCAG 2.5.3): the accessible name starts with the visible word.
+            expect(change().getAttribute('aria-label')).toBe(english('story.settings.account.name.changeLabel'));
+            expect(change().getAttribute('aria-label')!.startsWith(text(change()))).toBe(true);
+            expect(change().classList).toContain('lib-game-btn');
+            // The account button stays the first focusable element in the section.
+            expect(host.querySelector('button')).toBe(action());
+        });
+
+        it('opens the display name form over Settings, starting from the name now', async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: ME });
+            await vi.waitFor(() => expect(row()).not.toBeNull());
+            change().click();
+            expect(dialogs.open).toHaveBeenCalledWith(DisplayNameDialogComponent, { data: { current: ME.name } });
+        });
+
+        it("follows the card: a stored name moves the row and the card's headline together", async () => {
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: ME });
+            await vi.waitFor(() => expect(row()).not.toBeNull());
+            // As the real service: a load answers the card it holds (the stub's
+            // first answer would otherwise be set again).
+            alias.load.mockImplementation(async () => alias.alias());
+            alias.alias.set({ name: 'Blaze', avatar: 'Charizard' });
+            TestBed.tick();
+            expect(text(host.querySelector('[data-testid="settings-display-name-value"]')!)).toBe('Blaze');
+            expect(text(cardName()!)).toBe('Blaze');
+        });
+
+        it('is not drawn signed out, before the card is fetched, or while a sign-out is pending', async () => {
+            render({ signedIn: false });
+            await Promise.resolve();
+            expect(row()).toBeNull();
+            host.remove();
+            TestBed.resetTestingModule();
+
+            render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me: null });
+            await Promise.resolve();
+            expect(row()).toBeNull();
+            alias.alias.set(ME);
+            TestBed.tick();
+            expect(row()).not.toBeNull();
+            auth.logoutState.set('signing-out');
+            TestBed.tick();
+            expect(row()).toBeNull();
         });
     });
 });

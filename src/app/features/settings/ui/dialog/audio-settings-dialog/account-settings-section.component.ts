@@ -15,6 +15,7 @@ import { loadSpeciesPortraitUrl, portraitOf, speciesPortrait } from '../../../..
 import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
 import type { LocalTeamCard } from '../../../services/local-team-card';
+import { openDisplayNameDialog } from '../display-name-dialog/display-name-dialog.component';
 
 /**
  * What the section says about this device's account.
@@ -85,6 +86,14 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * the game to the Home Screen keeps the save
  * (`HOME_SCREEN_SAVE_HINT`).
  *
+ * Signed in, a Display name row sits under the card: the name other
+ * players see, and Change, which opens `DisplayNameDialogComponent` over
+ * Settings (`PUT /pmd/players/me/name`). The dialog's answer is the new card,
+ * stored by `PlayerAliasService`, so the card's headline and the row both
+ * move with it. The row needs the card fetched (the dialog starts from the
+ * name now) and is not drawn while a sign-out is pending. It comes after the
+ * account button, which stays the first focusable element.
+ *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
 @Component({
@@ -142,6 +151,24 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                     {{ actionLabel() }}
                 </button>
             </div>
+            @if (displayName(); as name) {
+            <div class="account-row name-row" data-testid="settings-display-name">
+                <p class="name-text">
+                    <span class="name-label">{{ t('story.settings.account.name.row') }}</span>
+                    <span class="name-value" data-testid="settings-display-name-value">{{ name }}</span>
+                </p>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="name-change"
+                    data-testid="settings-display-name-change"
+                    [attr.aria-label]="t('story.settings.account.name.changeLabel')"
+                    (click)="changeName(name)">
+                    {{ t('story.settings.account.name.change') }}
+                </button>
+            </div>
+            }
             }
         </section>
     `,
@@ -222,6 +249,29 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
             }
 
             .account-action {
+                flex: none;
+            }
+
+            /* The label above the name, both in the card's text size. */
+            .name-text {
+                flex: 1 1 16em;
+                min-width: 0;
+                margin: 0;
+                display: flex;
+                flex-direction: column;
+                overflow-wrap: anywhere;
+            }
+
+            .name-label {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                opacity: 0.8;
+            }
+
+            .name-value {
+                font-weight: bold;
+            }
+
+            .name-change {
                 flex: none;
             }
 
@@ -313,6 +363,15 @@ export class AccountSettingsSectionComponent {
         return this.guestCard()?.teamName || this.t('story.settings.account.guest');
     }
 
+    /**
+     * The Display name row's name: the card's `alias` (a chosen name or the
+     * pseudonym), signed in with the card fetched; null hides the row.
+     */
+    protected readonly displayName = computed(() => {
+        if (this.state() !== 'signed-in') return null;
+        return this.aliases.alias()?.name ?? null;
+    });
+
     readonly state = computed<AccountSectionState>(() => {
         if (!this.auth.isSignedIn()) return 'signed-out';
         const logout = this.auth.logoutState();
@@ -383,6 +442,11 @@ export class AccountSettingsSectionComponent {
             default:
                 void this.signOut();
         }
+    }
+
+    /** Change: the display name form, over Settings; its answer updates the card here. */
+    protected changeName(current: string): void {
+        openDisplayNameDialog(this.dialogs, { current });
     }
 
     /** The existing sign-in dialog, over Settings, so closing it lands back here. */
