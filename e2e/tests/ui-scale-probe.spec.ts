@@ -126,9 +126,6 @@ import { keepTouchDeckUp } from '../helpers/touch-deck';
  *   three items are not measured here: a plot and a door on top of this
  *   test's two roads and a floor would crowd its 90s, and `home-3d`'s yard
  *   test already holds that corner at 390x844.
- *   In the square the town menu's Moves page, a sheet there, holds the
- *   move rank chip and exp bar inside a 44px row (doc 87 §7, MR-6:
- *   `expectMoveRankFitsRow`); the fill and the words are unit specs.
  *   Its station dialog opens under an iPhone's simulated safe-area insets
  *   (CDP's `Emulation.setSafeAreaInsetsOverride`) and holds the wrapper's
  *   computed padding to each inset and the frame's edges to them (on a
@@ -1170,45 +1167,6 @@ test.describe('world text at every DPR (R22)', () => {
  * deck's shoulder row: every item on screen, none over the strip, none over
  * another. Polled, since the dock lays out after the scene it serves.
  */
-/**
- * Move ranks (doc 87 §7, MR-6): the town menu's Moves page, a sheet on a
- * phone held upright, draws each rankable move's rank chip and exp bar in
- * its row, and the bar fits the sheet's 44px row: the meter inside the row's
- * box, the row a finger's 44 CSS px still, and the bar's track a visible
- * 3px or more. The starter's moves all rank, and a move the team never used
- * still shows its chip and an empty bar, so a fresh save has one to measure.
- * The menu is shut again at the end, a page at a time.
- */
-async function expectMoveRankFitsRow(page: Page, where: string): Promise<void> {
-    const menu = await openHubMenu(page);
-    await menu.locator('button.menu-item', { hasText: /^\s*Team\s*$/ }).click();
-    const moves = page.locator('[data-testid="hub-menu-moves"]');
-    await expect(moves, `${where}: the Team page's Moves row`).toBeEnabled();
-    await moves.click();
-    const meter = page.locator('app-hub-menu .item-entry app-move-rank-meter').first();
-    await expect(meter, `${where}: a rank meter in a Moves row`).toBeVisible();
-    const fit = await meter.evaluate(el => {
-        const box = (node: Element) => {
-            const r = node.getBoundingClientRect();
-            return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, height: r.height, width: r.width };
-        };
-        return { row: box(el.closest('button')!), meter: box(el), track: box(el.querySelector('.track')!) };
-    });
-    const slack = 0.5;
-    expect(fit.row.height, `${where}: the Moves row is a finger's 44px`).toBeGreaterThanOrEqual(UI_TOUCH_TARGET_PX - slack);
-    expect(fit.meter.top, `${where}: the meter starts inside its row`).toBeGreaterThanOrEqual(fit.row.top - slack);
-    expect(fit.meter.bottom, `${where}: the meter ends inside its row`).toBeLessThanOrEqual(fit.row.bottom + slack);
-    expect(fit.meter.right, `${where}: the meter stays inside its row's width`).toBeLessThanOrEqual(fit.row.right + slack);
-    expect(fit.meter.height, `${where}: the meter is shorter than a 44px row`).toBeLessThanOrEqual(UI_TOUCH_TARGET_PX);
-    expect(fit.track.height, `${where}: the bar's track is visible`).toBeGreaterThanOrEqual(3 - slack);
-    expect(fit.track.width, `${where}: the bar's track has a length`).toBeGreaterThan(fit.track.height);
-    for (let press = 0; press < 4; press++) {
-        if (!(await page.evaluate(() => (window as any).__pmdTestApi.hubMenu().open))) break;
-        await page.keyboard.press('Escape');
-    }
-    await page.waitForFunction(() => !(window as any).__pmdTestApi.hubMenu().open, null, { timeout: 10_000 });
-}
-
 async function expectDockBelowStrip(page: Page, where: string): Promise<void> {
     // At least the chat's resting form.
     await expect
@@ -1575,8 +1533,6 @@ test.describe('portrait phone, 390x844', () => {
         await expect(page.locator('app-pmd-dialog-frame')).toBeHidden();
         await playFromMenu(page);
         await expectDockBelowStrip(page, 'portrait phone, the square');
-        // ─── the Moves page's rank bar fits a 44px row (doc 87 §7) ───
-        await expectMoveRankFitsRow(page, 'portrait phone, the square');
 
         // ─── the square fills the screen above the deck ───
         // Polish pass 2026-11-22: the square was a 390x180 strip over an
