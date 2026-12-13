@@ -402,6 +402,10 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-stories/lib/keeper-to-pack.ts": {
+            "count": 4,
+            "reason": "internal 4: a converted Keeper scene's premise wording, a working description nothing shows a player yet; PS-9 keys it before a template ships, since no template may hold inline text (doc 90 §1.6, as built by PS-2)"
+        },
         "src/app/features/player-stories/lib/validate-pack.ts": {
             "count": 36,
             "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"

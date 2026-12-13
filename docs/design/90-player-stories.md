@@ -54,7 +54,7 @@ plan as written) is the owner's to close.
   then scenes, then blocks), defined as a zod schema in `pmd-contracts`. It
   is a superset of a Keeper scene's blocks (`KeeperSceneSpec`) and of the
   ledger's entries (`LedgerEntry`). A line holds either one of our i18n keys
-  or the player's own text with a language tag. All 154 Keeper scenes
+  or the player's own text with a language tag. All 156 Keeper scenes
   convert in full. A spec converting every `ACT*_KEEPER_SCENES` entry
   and validating the result is the proof. The bespoke code scenes convert
   only at the line level, through the screenplay catalog.
@@ -94,8 +94,8 @@ Three shapes already describe a scene as data:
   `skipWhen` and `local`. `local` means the question is asked on each client
   alone and never put to a party vote. A cast member has `id`, `species`,
   `dexNo`, `name`, `offset` (tiles from the Keeper), `present`, `guest`,
-  `offstage` and `silhouette`. Act 1 has 14 specs, Act 2 has 53, Act 3 has
-  53 and Act 4 has 34: **154 scenes**.
+  `offstage` and `silhouette`. Act 1 has 16 specs, Act 2 has 53, Act 3 has
+  53 and Act 4 has 34: **156 scenes** (counted 2026-12-13; it was 154 when this was written).
 - **`LedgerEntry`** (`features/story/lib/scene-ledger.ts`): a tagged union
   of `line`, `choice` and `branch`. A line names a speaker (`hero`,
   `partner`, `narrator`, a `LedgerCast` with species and dex number, or a
@@ -273,6 +273,7 @@ someone has played. Two shapes are possible:
   | `keeperName`, the boss | A `keeper` cast member placed at the `keeper` anchor |
   | `wash: 'graypatch'` | A scene field of the same name: a gray tint over a painted stage, and the Lugia treatment (`setGraypatch` / `healGraypatch`) on a map stage |
   | `reward`, `results` | Dropped and listed in the conversion report: a pack pays nothing and has no results screen |
+  | `ambience` | Dropped and listed in the conversion report: it is the floor's sound bed under the arrival, a floor hook with no place in a pack (added by PS-2, which found the field this table missed) |
   | `guest` members and `{ guest }` conditions | An ordinary cast member, and a premise ("Is Chime with the team?") |
   | `pass` | Nothing to do: there is no fight to skip |
   | conditions on the save | Premises (§1.5) |
@@ -307,6 +308,46 @@ without code, or the first spec fails and names it.
 `features/player-stories/lib/`. They are the only code that reads our
 scene formats, so a later change to a Keeper field breaks one spec, not
 the editor.
+
+**As built (PS-2, 2026-12-13).** `keeperSceneToPack`
+(`player-stories/lib/keeper-to-pack.ts`) takes a scene with its table
+name, its Keeper's species (`keeperSpeciesOf` reads it off the name, and
+a small table covers Team Rascal and Chime) and a pack id the caller
+mints. It returns a one-act, one-scene pack on the blank stage and the
+dropped fields with the keys each held. `keeper-to-pack.spec.ts` runs over
+the live tables (156 scenes on 2026-12-13), with no pinned count. Each pack
+also passes the game's validator (PS-4). Where the table above left a choice
+open, the build chose:
+
+- **Play order**: an `entranceSfx` first, then each story guest's entrance,
+  then `intro`, `choice`, `challenge`, a `{ pause }`
+  (`BALANCE.playerStories.keeperFightCutMs`), the forme changes, one
+  `{ flash }`, `outro`, `outroChoice`, `parting` and `after`. A `pass`
+  scene has no `challenge` and no cut. A forme change's Keeper lines stay
+  the Keeper's: the forme's own face is not carried.
+- **The keys check** is exact as a multiset. The pack's keys plus the
+  reward line the report drops equal `keeperSceneKeys(spec)`.
+  `keeperSceneKeys` now counts forme changes' lines, which it had left out
+  although they are spoken. `results` keys are reported but were never
+  counted, because a banner is not a spoken line.
+- **Premises.** Each save fact is one premise. A flag, a beat, a clear and
+  a guest are Yes or No. A save choice is one premise whose answers are
+  the ones the scene reads, plus "None of these". The default is always
+  what a save that remembers nothing hears, which is how the Keeper reads a
+  memory with no reader. A condition on the scene's own `choice`, read
+  after it is asked (the outro reads the save again once the intro's
+  answer is recorded), is the pack's own `{ choice }` condition. If that
+  choice has a `skipWhen`, it reads "asked and answered so, or skipped and
+  the premise says so".
+- **Premise wording is a working description**, not player copy. It is
+  inline English built from the story-script site's `describeKeeperCondition`
+  ("In this telling, play it as if you have already cleared Lightning
+  Field?"), and a quest flag still shows its title key. PS-9 has to key it
+  before a template ships, because no template may hold `text`.
+- **Inline names**: `keeperName` and a cast member's `name` (Chime, Nib)
+  are `{ text }` in the pack's `en`, because no key holds them. A cast
+  member's `dexNo` and an `offstage` reason are not carried: the species
+  names the first, and the second is an author's note.
 
 ### §1.7 The contract as built (PS-0, 2026-12-13)
 
@@ -746,7 +787,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   A refusal leads with one of three headlines beside the contract's:
   `unknownName` (step 5), `brokenReference` (step 6) or `unsafeText`
   (step 7).
-- **Animations** are the one-shots the 154 Keeper scenes play (Hop, Hurt,
+- **Animations** are the one-shots the 156 Keeper scenes play (Hop, Hurt,
   Idle, Nod, Pose, Sleep) and the cutscene walk set. A spec holds the list
   equal to the Keeper tables. **Emotions** are the sixteen standard faces
   and the aliases the portrait lookup maps (`Thinking`, `Doubtful`, …),
@@ -777,7 +818,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   text (§13.4) is left to the importer's UI (PS-10). The map itself is
   PS-13's (`i18n/key-moves.json`). Until it lands the game passes none.
 - **Templates**: none exist before PS-2 and PS-9. The specs hold the
-  nearest proof: every name the 154 Keeper scenes use resolves in the
+  nearest proof: every name the 156 Keeper scenes use resolves in the
   game's registries, and the contract's v1 file (every block and direction
   kind) resolves except its one made-up title key, `story.act1.title`.
   PS-9's template spec runs `validateScenePack` over every row.
@@ -982,7 +1023,7 @@ whole, and is not started until the owner approves §10.
 |---|---|---|---|---|
 | **PS-0** | The scene-pack contract: schema, limits, `readScenePack`, `migrateScenePack` (v1, no steps yet), `scenePackHash` | `libs/pmd-shared/pmd-contracts/src/scene-pack.ts`, its export in `index.ts`, `pmd-contracts/test/scene-pack.spec.ts` | none | Strict-schema specs: unknown field, prototype key, each limit, newer version, bidi overrides, placeholders other than the three; a v1 fixture committed |
 | **PS-1** | The feature folder and its seams: `FEATURE_ORDER` entry, `PLAYER_STORY_SHELF` token, `SCENE_EDITOR_DIALOG` key, providers | `eslint-rules/feature-order.mjs`, `features/story/services/scene-ledger.service.ts`, `core/dialogs/scene-editor.dialog.ts`, `app.config.ts` | PS-0 | `feature-order.test.mjs` and `app-seams.spec.ts` green; a whole-app `pnpm run lint` (a new `FEATURE_ORDER` entry is lint config) |
-| **PS-2** | The Keeper converter and **the proof** | `features/player-stories/lib/keeper-to-pack.ts`, `keeper-to-pack.spec.ts` | PS-0, PS-1 | All 154 `ACT*_KEEPER_SCENES` entries convert, pass the schema, and match `keeperSceneKeys` exactly; the report lists only the §1.6 drops |
+| **PS-2** | The Keeper converter and **the proof** | `features/player-stories/lib/keeper-to-pack.ts`, `keeper-to-pack.spec.ts` | PS-0, PS-1 | Every `ACT*_KEEPER_SCENES` entry (156 on 2026-12-13) convert, pass the schema, and match `keeperSceneKeys` exactly; the report lists only the §1.6 drops |
 | **PS-3** | The catalog converter (line level) | `features/player-stories/lib/catalog-to-pack.ts` and spec | PS-0, PS-1 | Every built catalog scene converts; its keys equal the ledger conversion's (`sceneLedgerScripts`); stage is blank |
 | **PS-4** | The game-side validator: registries, references, keys | `features/player-stories/lib/validate-pack.ts` and spec | PS-0 | Hostile fixtures refused with a located reason each; every template valid |
 | **PS-5** | The pure stepper and the player on painted stages | `features/player-stories/lib/pack-runtime.ts`, `scenes/scene-pack-player.ts`, moves out of `dungeon/scenes/` into `shared/lib/cutscene-stage/` as needed | PS-2, PS-4 | Stepper specs (`goto` loops end at the play cap, premises, flags); `pack-player.no-save-writes.spec.ts` plays every template with a save that throws on write; Keeper and boss-floor specs and the replay golden unchanged |

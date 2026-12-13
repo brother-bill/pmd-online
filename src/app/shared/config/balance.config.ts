@@ -2048,6 +2048,12 @@ export const BALANCE = {
         packStoreBytes: 16 * 1024 * 1024,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
+        /**
+         * The silence a converted Keeper scene holds where its fight was,
+         * before the flash that cuts to "after the battle" (doc 90 §1.6,
+         * `keeper-to-pack.ts`).
+         */
+        keeperFightCutMs: 1200,
     },
 
     /**

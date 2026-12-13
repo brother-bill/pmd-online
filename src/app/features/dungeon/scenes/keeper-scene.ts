@@ -591,7 +591,11 @@ export function keeperSceneBeats(spec: KeeperSceneSpec): KeeperBeat[] {
     ];
 }
 
-/** Every i18n key a spec can speak (for the key validator and specs). */
+/**
+ * Every i18n key a spec can speak (for the key validator and specs): its
+ * blocks, its choices, its forme changes' lines (said mid-fight) and its
+ * reward line.
+ */
 export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     const keys: string[] = [];
     const beats = (list: readonly KeeperBeat[]) => {
@@ -613,6 +617,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
             beats(choice.replies[option] ?? []);
         }
     }
+    for (const change of spec.formeChanges ?? []) beats(everyBeat(change.beats));
     if (spec.reward) keys.push(spec.reward.key);
     return keys;
 }
