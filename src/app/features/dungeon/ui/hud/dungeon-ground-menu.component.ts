@@ -71,6 +71,8 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -610,6 +612,8 @@ export class DungeonGroundMenuComponent {
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
+    /** Whether this build has api-time; offline, Report a bug is not listed. */
+    private readonly online = inject(ONLINE_FEATURES);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
@@ -1207,6 +1211,12 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
+        // Report a bug (#6342): the floor and the run are what a report
+        // attaches, so the pause menu on a floor is where it matters most.
+        // A build with no api-time has nowhere to send one.
+        if (this.online) {
+            rows.push(groundRow(this.t('bugReport.menu.label'), () => this.openIssueReport()));
+        }
         // The staircase under the leader asks again from here (#5511 part 2,
         // EoS's own route, and the pad's: Start, then Stairs). Only while
         // the leader stands on one that would ask.
@@ -2796,6 +2806,12 @@ export class DungeonGroundMenuComponent {
     protected openAudioSettings(): void {
         this.closeMenu();
         this.dialogService.openDialog(AUDIO_SETTINGS_DIALOG);
+    }
+
+    /** Report a bug: by key, since the dialog is the settings feature's. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
     }
 
     /**
