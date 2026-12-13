@@ -8194,7 +8194,8 @@
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",
                         "attack-stage": "こうげきの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "defense-stage": "ぼうぎょの のうりょくの だんかい：×{{factor}} = {{value}}。",
-                        "move-rule": "わざ じしんの ルール：×{{factor}} = {{value}}。"
+                        "move-rule": "わざ じしんの ルール：×{{factor}} = {{value}}。",
+                        "move-rank": "わざの ランク：×{{factor}} = {{value}}。"
                     },
                     "spread": "らんすうの はば：{{base}} × 87.5%〜112.5% で {{low}}〜{{high}}。きりすてて さいてい1、16とおりの ダメージは {{min}}〜{{max}}で、その なかから ひとつ えらばれる。",
                     "burn": "やけど：ぶつりわざは ×{{factor}}、きりすて：{{min}}〜{{max}}。",

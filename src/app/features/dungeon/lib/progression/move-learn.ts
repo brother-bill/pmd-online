@@ -1,6 +1,7 @@
 import { pmdGenerations, pmdLevelUpMoves, pmdMovesLearnedAt } from '../../../../shared/lib/pokemon-data';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from '../turn-system/entity-types';
+import { moveRankPpBonus } from '../turn-system/body-move-ranks';
 import { who } from '../turn-system/log-ref';
 import { filterImplementedMoves } from '../turn-system/move-support';
 import type { PPTracker } from '../turn-system/pp-tracker';
@@ -300,7 +301,7 @@ export async function learnLevelUpMoves(
             if (entity.moves.includes(moveName)) continue;
             if (entity.moves.length < 4) {
                 entity.moves.push(moveName);
-                deps.ppTracker?.addMove(entity.id, moveName);
+                deps.ppTracker?.addMove(entity.id, moveName, moveRankPpBonus(entity, moveName));
                 deps.onMoveAppended?.(entity);
                 deps.addMessage('dungeon.log.move.learned', {
                     name: who(entity),
@@ -311,7 +312,7 @@ export async function learnLevelUpMoves(
             const forget = await deps.promptMoveReplace(entity, moveName);
             if (forget && entity.moves.includes(forget)) {
                 entity.moves[entity.moves.indexOf(forget)] = moveName;
-                deps.ppTracker?.replaceMove(entity.id, forget, moveName);
+                deps.ppTracker?.replaceMove(entity.id, forget, moveName, moveRankPpBonus(entity, moveName));
                 if (entity.isPlayer && 'defaultMoveName' in entity) {
                     // keep the quick-attack binding valid
                     (entity as { defaultMoveName?: string }).defaultMoveName = entity.moves[0];

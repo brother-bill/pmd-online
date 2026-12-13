@@ -62,6 +62,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
+    'move-rank': 'story.wiki.calculator.step.mod.move-rank',
 };
 
 const NO_DAMAGE_KEYS: Readonly<Record<NoDamageReason, string>> = {
