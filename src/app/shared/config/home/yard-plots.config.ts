@@ -80,10 +80,14 @@ export function yardHolds(yard: { w: number; h: number }, plot: { w: number; h: 
  *
  * The Spring holds the 17×17 (`broad`, 2026-12-13), which reaches 136 px
  * north of the door to the band under the pool's wall and 136 px south,
- * 8 px short of the map's bottom edge. Its walkable meadow is 288 px from that wall to the
- * edge, and a 19×19 is 304, so it would run off the map or put the arrival
- * point and the road home past the wall, by the water. The other three stop
- * at 15×15 (`full`).
+ * 8 px short of the map's bottom edge. Its walkable meadow is 288 px from
+ * that wall to the edge, and a 19×19 is 304, so it would run off the map
+ * or put the arrival point and the road home past the wall, by the water.
+ *
+ * The other three stop at 15×15 (`full`). The Garden stays there on
+ * purpose (2026-12-13): its yard is one path, and a 17×17 or 19×19 adds
+ * only 10 or 20 free cells, under the 64 one ring adds (doc 67 §4.1,
+ * `terrain-station-reach.spec.ts`).
  */
 export const YARD_LIMIT_BY_CAMP: Readonly<Record<BaseTerrainId, YardPlotId>> = {
     forest: 'full',

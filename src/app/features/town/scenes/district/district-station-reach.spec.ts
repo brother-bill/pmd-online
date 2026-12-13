@@ -586,7 +586,7 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
 
     it('the map ships the spawn and every station the scene anchors to', () => {
         const names = new Set((HALL_FIXTURE.stations ?? []).map(station => station.name));
-        expect([...names].sort()).toEqual(['ampharos', 'noticeboard', 'spawn']);
+        expect([...names].sort()).toEqual(['clerk', 'noticeboard', 'spawn']);
         for (const station of GUILD_HALL_STATIONS) expect(names, station.key).toContain(station.anchor);
         expect(reach.standable(HALL_SPAWN)).toBe(true);
     });
@@ -604,12 +604,12 @@ describe('the guild hall stations are reachable on foot (R83)', () => {
         },
     );
 
-    it('the board is read from the floor in front of it, Ampharos from every side', () => {
+    it('the board is read from the floor in front of it, Sentret from every side', () => {
         const board = reach.approach(hallMarker('noticeboard'));
         expect(board.octants).toContain('S');
         // On the back wall: nothing north of it is floor.
         expect(board.octants).not.toContain('N');
-        expect(reach.approach(hallMarker('ampharos')).octants).toHaveLength(OCTANTS.length);
+        expect(reach.approach(hallMarker('clerk')).octants).toHaveLength(OCTANTS.length);
     });
 
     it('offers each station somewhere a player can stand, and they never stack', () => {

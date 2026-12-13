@@ -8325,7 +8325,8 @@
                 "fishing": "You reeled in a",
                 "restaurant": "Spinda hands you a",
                 "yard": "Munchlax is handing you a",
-                "gift": "The Guild's gift includes a"
+                "gift": "The Guild's gift includes a",
+                "sentry": "Sentret hands you a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -9031,13 +9032,13 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Notice Board (Team Log)",
-                    "ampharos": "The Lampkeeper"
+                    "clerk": "Sentret: Sentry Duty"
                 },
-                "ampharos": {
+                "clerk": {
                     "greeting": {
-                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. Of the two boards on the back wall, the one on the LEFT keeps your Team Log. Walk up to it and read it, then go and keep things lit.",
-                        "2": "A lamp for every name. When you are ready to go back out, walk straight down off the front of the hall, past the cobbles, and you are on the Guild Grounds again.",
-                        "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
+                        "1": "Welcome back! Two boards on the back wall: the LEFT one keeps your Team Log, the right one is the gate's watch sheet. The pen comes back.",
+                        "2": "Left board: your Team Log. Right board: who's on the gate today. That's the whole filing system. The pen comes back.",
+                        "3": "Loudred shouted the answer before I wrote it down. Again. Your log is on the left board, the watch on the right. The pen comes back."
                     }
                 }
             }
@@ -17831,6 +17832,44 @@
             },
             "end": {
                 "done": "Your watch is over."
+            },
+            "title": "Sentry Duty",
+            "ui": {
+                "clerk": "Sentret",
+                "rules": "Ten visitors, one at a time. Name each one from the clues: 3 points on the first clue, 2 on the second, 1 on the third. A wrong name is ruled out and the next clue shows.",
+                "paid": "Today's watch pays. It counts from the moment you take it: leave partway and today's pay goes with you.",
+                "practice": "Today's paid watch is done. This one is practice: no pay.",
+                "practice_start": "Practice watch: no pay.",
+                "start": "Take the watch",
+                "not_now": "Not now",
+                "clues": "Clues",
+                "choose": "Who is at the gate?",
+                "ruled_out": "Ruled out",
+                "leave": "Leave the watch",
+                "again": "Practice watch",
+                "done": "Done",
+                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate."
+            },
+            "sentret": {
+                "offer": "Gate watch! You name the visitors, I write them down, Loudred shouts them. The pen comes back.",
+                "practice": "Another watch? It's practice now, but the forms are real. The pen comes back.",
+                "watch": "Someone's at the gate. Clues first, names second, shouting third.",
+                "done": "Watch filed. Every name, in ink. …The pen comes back."
+            },
+            "loudred": {
+                "shout": "Loudred: “IT'S {{species}}!! {{species}} AT THE GATE!!”"
+            },
+            "result": {
+                "wrong": "Not {{species}}. Next clue:",
+                "points": "+{{points}} for naming it.",
+                "none": "No points: it was the last one standing.",
+                "score": "Score: {{score}} of {{max}}."
+            },
+            "done": {
+                "score": "Watch over. Score: {{score}} of {{max}}.",
+                "paid": "Today's pay: {{poke}} Poké and {{item}}.",
+                "rank": "Rank points: +{{points}}.",
+                "practice": "Practice watch: no pay. Today's paid watch is already done."
             }
         }
     },

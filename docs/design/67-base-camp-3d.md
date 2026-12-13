@@ -479,7 +479,30 @@ A yard is sold only as large as its camp's ground holds
 - **Why those three.** From the door, the nearest arrival point, road sign
   or road home is 236 px off on the Snow, 344 on the Cliff and 200 on the
   Canyon, and a 19×19 yard reaches 152. On the other four, one of them is
-  inside a 17×17 as the maps were laid (the Spring's re-lay is below).
+  inside a 17×17 as the maps were laid (the Spring's re-lay is §14.4).
+- **The Garden stays at 15×15** (#6142 follow-up C, 2026-12-13). Its yard
+  is the one path past the house (§14.6), three to five cells wide, and the
+  15×15 already spans that path from hedge to hedge. A bigger square only
+  adds rows at the top and bottom, and almost all of it is refused cells:
+
+  | yard | free cells | gain over 15×15 | reached from the arrival |
+  |---|---|---|---|
+  | 15×15 | 53 | — | 29 |
+  | 17×17 | 63 | 10 | 34 |
+  | 19×19 | 73 | 20 | 41 |
+
+  One ring (15×15 to 17×17) is 64 cells, so neither size earns its place.
+  The gain would also cost the arrival clearing: from the door (220,384)
+  the road sign and the near edge of the road home are both 128 px off
+  (inside a 17×17, which reaches 136), and the arrival point is 144. A
+  17×17's new top row is the clearing the player arrives in, 8 px under
+  the arrival point.
+  `terrain-station-reach.spec.ts` holds the measurement ("keeps the Garden
+  at 15×15") and fails if the path ever widens enough to be worth it.
+  - The map's `cutscene_trigger` rect (168,288 72×8) is a PMDO leftover.
+    Nothing reads it (the tutorial's thanks scene is staged round the
+    arriving hero, `tutorial-thanks-cutscene.ts`), and it already lies
+    inside the 15×15.
 - **The heightmap.** Each camp's flat square is its own limit
   (`campYardSquare(door, camp)`). The three were re-flattened with
   `pnpm run author:camp-heightmap <camp> --reflatten-yard`. The re-flatten
