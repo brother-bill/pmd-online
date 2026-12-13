@@ -8,6 +8,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { HomeTerrainService } from '../../../services/home-terrain.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { CAMPS, CAMP_IDS } from '../../../../../shared/config/terrain-registry';
+import { campYardLimit } from '../../../../../shared/config/home/yard-plots.config';
 import { FRIEND_AREA_SLUGS } from '../../../../../shared/lib/camp-housing/camps.config';
 import type { BaseTerrainId } from '../../../../../shared/config/terrain-registry';
 import type { PlacedItem, RoomLayout } from '../../../../../shared/lib/home-layout/placement';
@@ -167,9 +168,11 @@ function pot(instanceId: string, x: number, y: number): PlacedItem {
 }
 
 describe('a camp that holds a smaller yard (#6142)', () => {
-    // Every camp holds 15×15 today, so a 19×19 yard is past every limit:
-    // the case a camp raised to 19×19 and a move off it would make.
+    // A 19×19 yard on the Forest, which holds 15×15: Snow, Cliff and Canyon
+    // hold it, the Spring holds 17×17 and the rest 15×15 (#6142). Either
+    // smaller square hides the two corner pots and keeps the middle one.
     const grand = { w: 19, h: 19, placed: [pot('pot-1', 0, 0), pot('pot-2', 9, 10), pot('pot-3', 18, 18)] };
+    const holdsGrand = (id: BaseTerrainId) => campYardLimit(id).id === 'grand';
 
     it('says so on every other camp, with both sizes and the pieces it would hide', async () => {
         const { component } = setup({ yard: grand });
@@ -178,10 +181,11 @@ describe('a camp that holds a smaller yard (#6142)', () => {
         // The camp the base stands on is not a move: it says nothing.
         expect(forest.yard).toBe('');
         for (const row of component.rows().filter(candidate => candidate.id !== 'forest')) {
-            expect(row.yard).toBe(
-                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: '15', lh: '15', w: '19', h: '19', hidden: '2' })}`,
-            );
+            const side = String(campYardLimit(row.id).w);
+            expect(row.yard, row.id).toBe(holdsGrand(row.id) ? '' :
+                `story.home.terrain.yard-smaller ${JSON.stringify({ lw: side, lh: side, w: '19', h: '19', hidden: '2' })}`);
         }
+        expect(component.rows().find(row => row.id === 'spring')!.yard).toContain('"lw":"17"');
         expect(component.yardLines()).toBe(true);
     });
 
@@ -198,8 +202,9 @@ describe('a camp that holds a smaller yard (#6142)', () => {
         for (const card of cards) {
             const line = card.querySelector('.card-yard');
             expect(line).not.toBeNull();
-            if (card.getAttribute('aria-current') === 'true') expect(line!.textContent).toBe('\u00a0');
-            else expect(card.textContent).toContain('story.home.terrain.yard-smaller');
+            const id = CAMPS.find(camp => card.textContent?.includes(camp.nameKey))!.id;
+            if (card.getAttribute('aria-current') === 'true' || holdsGrand(id)) expect(line!.textContent, id).toBe('\u00a0');
+            else expect(card.textContent, id).toContain('story.home.terrain.yard-smaller');
         }
     });
 

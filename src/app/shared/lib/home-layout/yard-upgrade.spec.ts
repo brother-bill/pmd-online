@@ -75,8 +75,8 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
         expect(ownedYardPlot(1, { w: 13, h: 13 })?.id).toBe('wide');
         // `full` is on sale since the 3D camp draws it (#4606), so a `wide` yard is offered it…
         expect(nextYardPlot(1, { w: 13, h: 13 }, 'forest')?.id).toBe('full');
-        // …and a yard that holds it owns it, with nothing past it: every
-        // camp's limit is `full` today (#6142).
+        // …and a yard that holds it owns it, with nothing past it on the
+        // Forest, whose limit is `full` (#6142).
         expect(ownedYardPlot(1, { w: 15, h: 15 })?.id).toBe('full');
         expect(nextYardPlot(1, { w: 15, h: 15 }, 'forest')).toBeUndefined();
     });
@@ -106,10 +106,12 @@ describe('ownedYardPlot and nextYardPlot (#4606)', () => {
         }
     });
 
-    it('never offers a row past the camp\'s limit, which is 15×15 on every camp today (#6142)', () => {
+    it('never offers a row past the camp\'s limit: 19×19 on Snow, Cliff and Canyon, 17×17 on the Spring, 15×15 elsewhere (#6142)', () => {
+        const limits = { snow: 'grand', cliff: 'grand', canyon: 'grand', spring: 'broad', forest: 'full', cavestop: 'full', garden: 'full' };
         for (const terrain of CAMP_IDS) {
-            expect(campYardLimit(terrain).id, terrain).toBe('full');
-            expect(nextYardPlot(1, { w: 15, h: 15 }, terrain), terrain).toBeUndefined();
+            const limit = campYardLimit(terrain);
+            expect(limit.id, terrain).toBe(limits[terrain]);
+            expect(nextYardPlot(1, { w: limit.w, h: limit.h }, terrain), terrain).toBeUndefined();
             for (const tier of tiers) {
                 for (const yard of [exteriorSize(tier), ...YARD_PLOTS]) {
                     const next = nextYardPlot(tier, yard, terrain);

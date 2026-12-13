@@ -5,8 +5,8 @@ import { HomeService } from './home.service';
 import { SaveService } from '../../../core/services/save/save.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { YARD_PLOTS } from '../../../shared/config/home/yard-plots.config';
-import { CAMP_IDS } from '../../../shared/config/terrain-registry';
+import { YARD_PLOTS, campYardLimit, yardHolds } from '../../../shared/config/home/yard-plots.config';
+import { CAMP_IDS, sanitizeBaseTerrain } from '../../../shared/config/terrain-registry';
 import { growHomeRooms } from '../../../shared/lib/home-layout/home-growth';
 
 type Purchase = 'bought' | 'stale' | 'short';
@@ -77,11 +77,16 @@ describe('HomeYardPlotsService (#4606)', () => {
         expect(standing?.next?.plot.id).toBe(offered.includes('full') ? 'full' : undefined);
     });
 
-    it('stops at the camp\'s limit: 15×15 on every camp today, and the ground goes unnamed while they share it (#6142)', async () => {
+    it('stops at the camp\'s limit, and names the ground on every camp below the largest (#6142)', async () => {
+        // 19×19 on Snow, Cliff and Canyon, 17×17 on the Spring, 15×15 on the
+        // rest; a stored value that is no camp reads as the camp it resolves to.
         for (const terrain of [undefined, ...CAMP_IDS, 'tiny-woods-not-a-camp']) {
-            const { service, buyYardPlot } = setup({ tier: 1, yard: { w: 15, h: 15 }, terrain, banked: 1_000_000 });
-            expect(await service.standing(), String(terrain)).toEqual({ current: { w: 15, h: 15 } });
-            for (const id of ['broad', 'grand'] as const) {
+            const camp = sanitizeBaseTerrain(terrain);
+            const limit = campYardLimit(camp);
+            const current = { w: limit.w, h: limit.h };
+            const { service, buyYardPlot } = setup({ tier: 1, yard: current, terrain, banked: 1_000_000 });
+            expect(await service.standing(), String(terrain)).toEqual(limit.id === 'grand' ? { current } : { current, stoppedBy: camp });
+            for (const id of YARD_PLOTS.filter(plot => !yardHolds(limit, plot)).map(plot => plot.id)) {
                 expect(await service.buy(id), `${String(terrain)} ${id}`).toEqual({ ok: false, reason: 'no-next-plot' });
             }
             expect(buyYardPlot).not.toHaveBeenCalled();

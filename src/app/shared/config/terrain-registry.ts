@@ -202,7 +202,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.spring.name',
         blurbKey: 'story.home.terrain.spring.blurb',
         water: true,
-        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 320 }),
+        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 316 }),
     },
     {
         id: 'garden',

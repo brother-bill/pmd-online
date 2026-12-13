@@ -70,11 +70,13 @@ describe('YARD_PLOTS (#4606)', () => {
 });
 
 describe('YARD_LIMIT_BY_CAMP (#6142)', () => {
-    it('has one row per camp and no other: Snow, Cliff and Canyon at 19×19, the other four at 15×15', () => {
+    it('has one row per camp and no other: Snow, Cliff and Canyon at 19×19, the Spring at 17×17, the other three at 15×15', () => {
         expect(Object.keys(YARD_LIMIT_BY_CAMP).sort()).toEqual([...CAMP_IDS].sort());
         const grand: readonly BaseTerrainId[] = ['snow', 'cliff', 'canyon'];
         for (const id of CAMP_IDS) {
-            const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true } : { id: 'full', w: 15, h: 15, offered: true };
+            const row = grand.includes(id) ? { id: 'grand', w: 19, h: 19, offered: true }
+                : id === 'spring' ? { id: 'broad', w: 17, h: 17, offered: true }
+                    : { id: 'full', w: 15, h: 15, offered: true };
             expect(YARD_LIMIT_BY_CAMP[id], id).toBe(row.id);
             expect(campYardLimit(id), id).toEqual(row);
         }
@@ -105,13 +107,17 @@ describe('campStopsYard (#6142)', () => {
         }
     });
 
-    it('names the ground on the four 15×15 camps at their limit, and never on the three 19×19 ones (the shipped table)', () => {
+    it('names the ground on the three 15×15 camps and the 17×17 Spring at their limit, and never on the three 19×19 ones (the shipped table)', () => {
         for (const id of CAMP_IDS) {
-            const grand = campYardLimit(id).id === 'grand';
-            expect(campStopsYard({ w: 15, h: 15 }, id), id).toBe(!grand);
+            const limit = campYardLimit(id);
+            const grand = limit.id === 'grand';
+            expect(campStopsYard({ w: 15, h: 15 }, id), id).toBe(limit.id === 'full');
+            expect(campStopsYard({ w: 17, h: 17 }, id), id).toBe(!grand);
             expect(campStopsYard({ w: 13, h: 13 }, id), id).toBe(false);
             expect(campStopsYard({ w: 19, h: 19 }, id), id).toBe(!grand);
         }
+        // The Spring sells the 17×17, so its 15×15 is not where its ground stops it.
+        expect(campYardLimit('spring').id).toBe('broad');
     });
 
     it('is true at a camp\'s limit once another camp holds more, and only there', () => {

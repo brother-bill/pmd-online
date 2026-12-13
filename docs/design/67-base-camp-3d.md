@@ -473,13 +473,13 @@ which the service worker's `local-assets` group already caches.
 
 A yard is sold only as large as its camp's ground holds
 (`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Snow, Cliff and Canyon hold the
-19×19 (`grand`, through the 17×17 `broad`); Forest, Cave Stop, Spring and
-Garden stop at the 15×15 (`full`).
+19×19 (`grand`, through the 17×17 `broad`); the Spring holds the 17×17
+(`broad`); Forest, Cave Stop and Garden stop at the 15×15 (`full`).
 
 - **Why those three.** From the door, the nearest arrival point, road sign
   or road home is 236 px off on the Snow, 344 on the Cliff and 200 on the
   Canyon, and a 19×19 yard reaches 152. On the other four, one of them is
-  inside a 17×17.
+  inside a 17×17 as the maps were laid (the Spring's re-lay is below).
 - **The heightmap.** Each camp's flat square is its own limit
   (`campYardSquare(door, camp)`). The three were re-flattened with
   `pnpm run author:camp-heightmap <camp> --reflatten-yard`. The re-flatten
@@ -490,6 +490,12 @@ Garden stop at the 15×15 (`full`).
     rows the blend had sloped, as in #4606.
   - The bank's trees still stand in the square's top rows on the Cliff and
     the Canyon, over refused cells.
+  - Since the Spring, the re-flatten also keeps every texel no walker
+    reaches from the `spawn` point (a texel flood that stops at colliders),
+    on the same terms. The Spring's pool, its shore and the woods beside it
+    lie behind the wall along the shore with no collider of their own, and
+    the 17×17's blend had dug up the pool's floor, dropped shore texels
+    under the water's level (104) and lowered the bank under the woods.
 - **What moved off the squares.**
   - Snow: the dais went from 1.55 to 1.34 and from y 218 to 197, with its
     stone mark, to fit the pad between the bank and the yard. The two
@@ -498,6 +504,7 @@ Garden stop at the 15×15 (`full`).
   - Canyon: the bridge stands 22 px west of the painting's rails, with the
     water still under its deck. The north-east mesa face and shrub went
     higher on the mesa, and the Wares stall went 16 px west.
+  - Spring: see §14.4, "The 17×17".
 - **The editor's camera.** It frames the 19×19 at about 18.2 on a desktop
   beside the palette. That is past the walk's 15, so `CAMP_3D.camera` has a
   `fitMaxDistance` (19) for the editor's fit alone. The walk's zoom, and the
@@ -764,9 +771,9 @@ half B3D-8, #1248).
   keyed by terrain, authored on the Forest and the Cave Stop, the same three
   on each: `fallen-branch` (1 wood), `twig-pile` (2 twigs) and `tall-grass`
   (2 plant fiber). The Spring has two (`fallen-branch`, `tall-grass`): its
-  yard fills the strip wall to wall and its north band holds the signs, the
-  arrival point and the pool's walk-up, so only the green's south tongue,
-  below the yard, has room for nodes a radius apart. Each is held by
+  17×17 yard fills the meadow wall to wall and down the green's south
+  tongue, so the only ground off it is the band under the pool's wall,
+  where the nodes lie west of the arrival point (§14.4). Each is held by
   `camp-pickups.config.spec.ts` to these rules: standable and walk-up-able from
   spawn (for the default, largest and smallest walker, with every structure
   standing on the door), outside the largest yard square, and at least
@@ -1602,7 +1609,8 @@ The third camp in the pilot, and the first with water inside the camp. The
    strip is 232 px at the house). No campfire dressing: the painting has
    none.
 5. **Pickups.** Two (`fallen-branch` 270,578; `tall-grass` 330,578) on the
-   green's south tongue below the yard (§6 says why two).
+   green's south tongue below the yard (§6 says why two). Moved to the band
+   under the pool's wall for the 17×17 (below).
 6. **Pilot.** Added to `CAMP_3D_TERRAINS`.
 7. **The pool's spec** (`camp-3d-pool.spec.ts`, every pilot camp with a
    pool): it holds water (deeper than 0.3 in the middle); dry ground on
@@ -1637,6 +1645,42 @@ The third camp in the pilot, and the first with water inside the camp. The
     white rim. Second: the south shore was a straight line (one texel row),
     and trees could stand on the ledge. Third: at Low the shore's sand band
     was a jagged brown halo. Each is fixed above.
+
+**The 17×17** (#6142, 2026-12-13). The Spring sells yards up to the 17×17
+(`broad`), not the 19×19 the Snow, the Cliff and the Canyon took.
+
+- **Why not the 19×19.** The walkable meadow runs from the wall along the
+  pool's shore (y 312) to the map's bottom edge (y 600): 288 px, and a
+  19×19 is 304. Round the door (300,456) it is y 304..608, past the map's
+  edge, with the arrival point and the road home inside it. Moving the door
+  does not help: the square's top would have to clear the arrival band,
+  which puts its bottom 32 px off the map. Moving the arrival and the road
+  home north of the wall puts them on the pool's shore, which takes a new
+  wall around the shore and the woods. That is a re-cut of the map, not a
+  re-lay, so the Spring stopped at the fallback.
+- **The re-lay.** The 17×17 is y 320..592 round the unmoved door, so no
+  saved yard moves. Only the 8 px band under the wall stays off it.
+  - The arrival point went from (374,320) to (374,316), in `spring.json`
+    and the descriptor's `spawnDefault`. A walker stands there: its body
+    hangs below its feet, and the wall ends at 312.
+  - The road home's trigger went from (407,312) 8×16 to 8×8, its half on
+    the band. The half it lost was inside the 17×17's first row. A walker
+    on the band walking east still meets it, and it keeps its prompt and
+    click target.
+  - The road sign (396,276) stands past the wall already.
+  - Then `pnpm run emit:map-obstacles spring`.
+- **What moved off the square.** The two pickups went from the green's
+  south tongue (y 578, inside the 17×17) to the band: `fallen-branch`
+  (260,316) and `tall-grass` (320,316), a radius apart and west of the
+  arrival point and the pool's walk-up. The Wares stall stays in the
+  meadow's north-west corner: like the 13×13's and the 15×15's, the
+  17×17's cells under it are refused. The scenery and the pool are all
+  north of the wall.
+- **The heightmap.** `pnpm run author:camp-heightmap spring --reflatten-yard`:
+  66 texels changed (the band to the door's 101, and the tongue's last
+  row), 690 kept. The pool, its shore, the wall and the woods kept their
+  bytes (the behind-a-wall rule in §4.1). The walked ground is now all yard,
+  so `camp-heightfield.spec.ts` finds it level throughout.
 
 **Still owed on the Spring:** the spray motes. Its three models
 (`scenery_spring_ledge` with the falls, `scenery_spring_boulder`,
