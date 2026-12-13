@@ -1,6 +1,7 @@
 import {
     BALANCE,
     applyEnemyDamageTuning,
+    enemyDamageScalarFor,
     getEnemyBpCap,
     isMeleeRange,
     isMoveBpAllowedForEnemy,
@@ -124,25 +125,25 @@ describe('balance.config', () => {
     describe('applyEnemyDamageTuning', () => {
         it('scales melee enemy damage by the enemy scalar only', () => {
             expect(applyEnemyDamageTuning(100, { range: 'front-1' })).toBe(
-                Math.floor(100 * BALANCE.enemyDamageScalar),
+                Math.floor(100 * enemyDamageScalarFor(1)),
             );
         });
 
         it('compounds the ranged penalty for non-melee ranges', () => {
             expect(applyEnemyDamageTuning(100, { range: 'front-10' })).toBe(
-                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * enemyDamageScalarFor(1) * BALANCE.enemyRangedPenalty),
             );
             expect(applyEnemyDamageTuning(100, { range: 'front-10-piercing' })).toBe(
-                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * enemyDamageScalarFor(1) * BALANCE.enemyRangedPenalty),
             );
             expect(applyEnemyDamageTuning(100, { range: 'room' })).toBe(
-                Math.round(100 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(100 * enemyDamageScalarFor(1) * BALANCE.enemyRangedPenalty),
             );
         });
 
         it('treats around-1 and self as melee (no ranged penalty)', () => {
             expect(applyEnemyDamageTuning(100, { range: 'around-1' })).toBe(
-                Math.floor(100 * BALANCE.enemyDamageScalar),
+                Math.floor(100 * enemyDamageScalarFor(1)),
             );
             expect(isMeleeRange('self')).toBe(true);
             expect(isMeleeRange('front-2')).toBe(false);
@@ -151,7 +152,33 @@ describe('balance.config', () => {
         it('never reduces a real hit below enemyMinDamage (over-leveled chip)', () => {
             expect(applyEnemyDamageTuning(1, { range: 'front-10' })).toBe(BALANCE.enemyMinDamage);
             expect(applyEnemyDamageTuning(2, { range: 'room' })).toBe(
-                Math.round(2 * BALANCE.enemyDamageScalar * BALANCE.enemyRangedPenalty),
+                Math.round(2 * enemyDamageScalarFor(1) * BALANCE.enemyRangedPenalty),
+            );
+        });
+
+        it('reads the regular enemy scalar off the attacker level (enemyDamageScalarByLevel)', () => {
+            const rows = BALANCE.enemyDamageScalarByLevel;
+            // Absent level reads as the first row, the opening dungeons' one.
+            expect(applyEnemyDamageTuning(100, { range: 'front-1' })).toBe(Math.round(100 * rows[0]!.scalar));
+            for (const row of rows.filter(r => Number.isFinite(r.maxLevel))) {
+                expect(enemyDamageScalarFor(row.maxLevel)).toBe(row.scalar);
+                expect(applyEnemyDamageTuning(100, { range: 'front-1', attackerLevel: row.maxLevel })).toBe(
+                    Math.round(100 * row.scalar),
+                );
+            }
+            // Past the last finite row, the last row; the rows are in level order.
+            expect(enemyDamageScalarFor(100)).toBe(rows[rows.length - 1]!.scalar);
+            for (let i = 1; i < rows.length; i++) {
+                expect(rows[i]!.maxLevel).toBeGreaterThan(rows[i - 1]!.maxLevel);
+            }
+        });
+
+        it('leaves boss and raid scalars off the level rows', () => {
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', isBoss: true, attackerLevel: 100 })).toBe(
+                Math.round(100 * BALANCE.bossDamageScalar),
+            );
+            expect(applyEnemyDamageTuning(100, { range: 'front-1', isRaidBoss: true, attackerLevel: 100 })).toBe(
+                Math.round(100 * BALANCE.raidBossDamageScalar),
             );
         });
 
@@ -217,7 +244,7 @@ describe('balance.config', () => {
                     Math.floor(100 * BALANCE.bossDamageScalar),
                 );
                 expect(applyEnemyDamageTuning(100, ctx)).toBe(
-                    Math.round(100 * BALANCE.enemyDamageScalar),
+                    Math.round(100 * enemyDamageScalarFor(1)),
                 );
             });
         });

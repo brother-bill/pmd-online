@@ -1,6 +1,6 @@
 import type { TypeName } from '@pkmn/data';
 
-import { BALANCE, isMeleeRange } from '../../../shared/config/balance.config';
+import { BALANCE, enemyDamageScalarFor, isMeleeRange } from '../../../shared/config/balance.config';
 import { TYPE_LABEL_KEYS } from '../../../shared/config/type-labels.config';
 import { getPMDMove, type PMDDamageModifierId } from '../../../shared/lib/pokemon-data';
 import type { CalcWeather, MatchupResult, NoDamageReason } from './damage-calculator';
@@ -150,9 +150,9 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
             } else if (tuning.isBoss) {
                 step('story.wiki.calculator.step.tuning.boss', { factor: BALANCE.bossDamageScalar, ...after });
             } else if (!isMeleeRange(getPMDMove(move).range)) {
-                step('story.wiki.calculator.step.tuning.ranged', { factor: BALANCE.enemyDamageScalar, ranged: BALANCE.enemyRangedPenalty, ...after });
+                step('story.wiki.calculator.step.tuning.ranged', { factor: enemyDamageScalarFor(inputs.attacker.level), ranged: BALANCE.enemyRangedPenalty, ...after });
             } else {
-                step('story.wiki.calculator.step.tuning.wild', { factor: BALANCE.enemyDamageScalar, ...after });
+                step('story.wiki.calculator.step.tuning.wild', { factor: enemyDamageScalarFor(inputs.attacker.level), ...after });
             }
         }
         if (layers.screenScalar !== 1) {

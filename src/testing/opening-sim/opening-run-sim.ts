@@ -151,6 +151,15 @@ export interface SimOptions {
      * floor). Absent changes nothing.
      */
     onAttack?: (attacker: DungeonEntity, move: string | null, floor: number) => void;
+    /**
+     * How wild Pokémon pick their moves. `'eos'` (default) is the shipped rule:
+     * Explorers of Sky's moveset roll and move draw (docs/audit/wild-move-variance.md
+     * §7). `'level-kit'` is the rule before it, the reference the retune's
+     * target is measured against (§8): every spawn knows its last four
+     * level-up moves, and the tuned picker (`enemyMovePicker: 'tuned'`)
+     * chooses among them.
+     */
+    wildRule?: 'eos' | 'level-kit';
 }
 
 export interface SimRun {
@@ -423,7 +432,7 @@ export class OpeningRunSim {
                     'wild',
                     false,
                     undefined,
-                    floorSeedFrom(this.options.seed | 0, floor),
+                    this.options.wildRule === 'level-kit' ? undefined : floorSeedFrom(this.options.seed | 0, floor),
                 ),
             );
         }
@@ -721,6 +730,7 @@ export class OpeningRunSim {
             getEntitiesById: id => byId(id),
             getRoomIndex: pos => (this.inRoom(pos) ? 0 : 0xff),
             getDungeonLevel: () => this.dl,
+            enemyMovePicker: this.options.wildRule === 'level-kit' ? 'tuned' : undefined,
             getWeather: () => null,
             getAllEnemies: () => this.living('wild'),
             getAllAllies: () => this.living('team').filter(e => !e.isPlayer),

@@ -716,6 +716,63 @@ one game-side validator for registries and references, and both
 specified against hostile fixtures (oversized, deep, unknown fields,
 prototype keys, bidi overrides, SVG data URLs in text).
 
+### §7.1 The validator as built (PS-4, 2026-12-13)
+
+`features/player-stories/lib/validate-pack.ts` is steps 5 to 7.
+`validateScenePack(pack, registries)` takes a pack the contract accepted
+and returns findings. `readAndValidateScenePack(text, registries)` is the
+whole import: the contract's reader, then the key-moves renames, then the
+validator. `pack-registries.ts` builds the game's registries over the
+English pack the game has loaded. Its specs are `validate-pack.spec.ts`
+(the hostile fixtures, every finding code, the contract's v1 file) and
+`pack-registries.spec.ts`. Where §7 left a choice open, the build chose:
+
+- **A finding is structured**: `{ path, code, subject, message }`. The path
+  follows the contract (`acts[0].scenes[1].blocks[3].who`, under `pack.`
+  in a file). The editor and the importer render a keyed sentence from
+  `code` and `subject`, and `message` is English for specs and logs only.
+  A refusal leads with one of three headlines beside the contract's:
+  `unknownName` (step 5), `brokenReference` (step 6) or `unsafeText`
+  (step 7).
+- **Animations** are the one-shots the 154 Keeper scenes play (Hop, Hurt,
+  Idle, Nod, Pose, Sleep) and the cutscene walk set. A spec holds the list
+  equal to the Keeper tables. **Emotions** are the sixteen standard faces
+  and the aliases the portrait lookup maps (`Thinking`, `Doubtful`, …),
+  which the Keeper scenes use. **Sounds** are `BATTLE_SFX_KEYS`, which moved
+  from `scripts/audio/` to `shared/config/battle-sfx-keys.ts` so the game
+  can read it. **Species** are spelled as the catalog spells them
+  (`Nidoran-F`, not `Nidoran♀`).
+- **A map stage is refused** until PS-6: `unknownMap` for a map the preview
+  cannot stand up, `mapStageNotYet` for one it can.
+- **Ids**: scene ids are unique across the pack (`{ seen }` names a scene
+  alone), and so are choice ids. Option ids are unique within their choice
+  or premise. A `{ flag }` must be raised by some `{ set }` in the pack. A
+  `{ shade }` must name a silhouette its own scene shows.
+- **The party rule** covers more than §9's sentence. Under a `local`
+  choice, under a branch whose condition reads one, and on a party choice
+  whose `skipWhen` reads one, a `goto`, an `end`, a `set` or a choice is
+  `splitsParty`. Lines and directions are allowed. The Keeper scenes' local
+  choices reply with lines and directions only, so their templates pass.
+- **Unsafe text** is a `data:` URL with a media type, `javascript:` or
+  `vbscript:`, read with format characters and spaces removed and width
+  folded. Markup that would be a document (`<svg`, `<script`, `<img` …)
+  counts too. Ordinary words such as "The data: three stones" and "I <3
+  you" pass.
+- **Key moves**: `applyKeyMoves` rewrites a plain `rename` silently, and
+  the read hands back the rewritten pack's hash. A split, a merge or a
+  removal is a finding (`keySplit`, `keyMerged`, `keyRemoved`) that names
+  the new keys or the last English. Turning a removed line into inline
+  text (§13.4) is left to the importer's UI (PS-10). The map itself is
+  PS-13's (`i18n/key-moves.json`). Until it lands the game passes none.
+- **Templates**: none exist before PS-2 and PS-9. The specs hold the
+  nearest proof: every name the 154 Keeper scenes use resolves in the
+  game's registries, and the contract's v1 file (every block and direction
+  kind) resolves except its one made-up title key, `story.act1.title`.
+  PS-9's template spec runs `validateScenePack` over every row.
+- **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
+  `settings`, which this ticket and PS-7 each needed for their first files.
+  PS-1's shelf token, dialog key and providers are still PS-1's.
+
 ## §8 Storage
 
 Two places a pack could live:
