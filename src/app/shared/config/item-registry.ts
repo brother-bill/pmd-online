@@ -630,9 +630,6 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Acid Spray', 'spec', 'Poison', 2, 6500],
     ['Drill Run', 'phys', 'Ground', 2, 6500],
     ['Heat Crash', 'phys', 'Fire', 2, 6500],
-    // Stored Power passed its doc-83 check on 2026-12-13 (#6320: +20 power a
-    // raised stage, `raised-user`); Ice Spinner below, the same day.
-    ['Stored Power', 'spec', 'Psychic', 2, 6500],
     // The three Pledges, Flip Turn, Temper Flare and Tera Blast passed
     // their doc-83 checks on 2026-12-13 (doc 06 section 3.11, build item 2).
     ['Grass Pledge', 'spec', 'Grass', 2, 6500],
@@ -681,7 +678,6 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
-    ['Ice Spinner', 'phys', 'Ice', 2, 6500],
 ];
 /** The Scarlet and Violet rows' moves, which `scripts/tm-rule.spec.ts` holds to the rule. */
 export const SCARLET_VIOLET_TM_MOVES: readonly string[] = SCARLET_VIOLET_TM_LIST.map(([move]) => move);

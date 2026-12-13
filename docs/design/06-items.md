@@ -656,7 +656,14 @@ plain damage today:
 - Throat Chop: doc 83 lists the difference (no Throat Chop status), owned by
   the status category ticket.
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
-  list of 31 moves to check against Bulbapedia.
+  list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
+  (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
+  the terrain) were given their rules and now read `same`. Their discs wait
+  on pmd-contracts' Trade Post tables, which a new disc changes
+  (`AWAITING_CONTRACTS` in `scripts/tm-rule.spec.ts`). Expanding Force stays
+  held, because it does not spread on Psychic Terrain (the range category).
+  Psychic Fangs stays held too, because it does not break screens (the
+  protection category, with Brick Break).
 - Alluring Voice, Burning Jealousy, Fire Pledge, Grass Pledge, Water Pledge,
   Flip Turn, Grassy Glide, Poltergeist, Supercell Slam, Temper Flare and Tera
   Blast: unchecked when this section was written, and in no doc-83 row,
@@ -867,9 +874,14 @@ Open item below.
   #6499, Agility, Air Slash and Bug Buzz stay on sale, and #6508, the board's
   band is left as it is, so every disc here is unique and a 5★ notice's
   reward only.
-- #6320 Expanding Force, Ice Spinner, Psychic Fangs and Stored Power are held
-  until that ticket checks them; each joins the list by the rule when its
-  doc-83 row reads `same`.
+- #5461 Expanding Force and Psychic Fangs are held until their range and
+  protection category fixes land (#6320's check of 2026-12-13 found the
+  difference); each joins the list by the rule when its doc-83 row reads
+  `same`.
+- #6320 (its follow-up, proposed as a ticket of its own) Stored Power and Ice
+  Spinner read `same` since #6320 and wait for their Scarlet and Violet rows:
+  the rows, `pnpm run generate:market-items` into pmd-shared and the pointer
+  bump land together, and the two names come out of `AWAITING_CONTRACTS`.
 - #5461 Throat Chop is held until the status category gives it its status.
 - #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
   their status and range category fixes land (the checks of 2026-12-13

@@ -218,6 +218,10 @@
             "count": 1,
             "reason": "internal 1: move name passed to the move lookup"
         },
+        "src/app/features/dungeon/lib/turn-system/floor-condition-type.ts": {
+            "count": 3,
+            "reason": "internal 3: move name compared with the move being resolved"
+        },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
             "count": 41,
             "reason": "internal 40: IQ skill id passed to the skill lookup"

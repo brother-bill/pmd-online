@@ -42,6 +42,15 @@ const MYSTERY_DUNGEON_LEFT_OUT: readonly string[] = ['Cut', 'Nature Power', 'Rec
  */
 const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz'];
 
+/**
+ * Moves the rule admits whose disc waits on @singularity/pmd-contracts: a
+ * new disc changes the Trade Post's generated tables
+ * (`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`, from
+ * `pnpm run generate:market-items`), which ship from pmd-shared, so the row
+ * lands with that regeneration. #6320's check cleared both on 2026-12-13.
+ */
+const AWAITING_CONTRACTS: readonly string[] = ['Ice Spinner', 'Stored Power'];
+
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
 
@@ -88,11 +97,15 @@ test('the Scarlet and Violet rows are exactly the moves the rule admits', async 
     // by the rule), so the rule does not add it again.
     const decided = new Set([...soldTmMoves()].filter(move => !rows.has(move)));
     for (const move of MYSTERY_DUNGEON_LEFT_OUT) decided.add(move);
+    for (const move of AWAITING_CONTRACTS) {
+        assert.ok(admitted.has(move), `${move} is waiting on its disc but the rule no longer admits it`);
+        if (!rows.has(move)) decided.add(move);
+    }
     const expected = [...admitted].filter(move => !decided.has(move));
     assert.deepEqual(sorted(SCARLET_VIOLET_TM_MOVES), sorted(expected));
-    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared,
-    // Heat Wave, and the two #6320 cleared; more only as a held move's check clears.
-    assert.ok(rows.size >= 129, `at least the 129 on sale after 2026-12-13; got ${rows.size}`);
+    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared
+    // and Heat Wave; more only as a held move's check clears.
+    assert.ok(rows.size >= 127, `at least the 127 built on 2026-12-13; got ${rows.size}`);
 });
 
 test('the rule keeps the catalog pass\'s three non-Mystery Dungeon rows and brings Heat Wave back', async () => {
@@ -139,8 +152,10 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     for (const move of ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast']) {
         assert.ok(rows.has(move), move);
     }
-    // And the two #6320's check cleared the same day.
-    for (const move of ['Ice Spinner', 'Stored Power']) assert.ok(rows.has(move), move);
+    // The two #6320's check cleared the same day read `same`, and wait on
+    // the contract regeneration for their discs (`AWAITING_CONTRACTS`).
+    const cleared = checkIfReached([...AWAITING_CONTRACTS]);
+    for (const move of AWAITING_CONTRACTS) assert.equal(cleared.get(move), 'same', move);
 });
 
 test('a Scarlet and Violet disc costs 6,500 and takes its tier from the move', () => {
