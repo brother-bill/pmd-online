@@ -12,6 +12,8 @@ import {
     SaveNotWrittenError,
     closedSaveGuard,
     isDatabaseClosedError,
+    isReopenableClosedError,
+    markRetried,
     saveCollectionOf,
     watchSaveConnection,
     type SaveClosedDetail,
@@ -136,6 +138,76 @@ describe('save database closed under the tab', () => {
         expect(isDatabaseClosedError({ name: 'BulkError', failures: [new Error('QuotaExceededError')] })).toBe(false);
         expect(isDatabaseClosedError(new Error('QuotaExceededError'))).toBe(false);
         expect(isDatabaseClosedError('Database has been closed')).toBe(false);
+    });
+
+    it('reopens only from a connection Dexie lost, and only once a call (PMD-ONLINE-G)', () => {
+        expect(isReopenableClosedError(dexieClosedError())).toBe(true);
+        expect(isReopenableClosedError(closedError())).toBe(true);
+        expect(isReopenableClosedError({ name: 'BulkError', failures: [dexieClosedError()] })).toBe(true);
+        // This tab's own refusal, RxDB closing a collection or its instance: nothing to reopen.
+        expect(isReopenableClosedError(new SaveNotWrittenError())).toBe(false);
+        expect(isReopenableClosedError(Object.assign(new Error('RxError (COL21)'), { code: 'COL21' }))).toBe(false);
+        expect(isReopenableClosedError(new Error('RxStorageInstanceDexie is closed pmd_online_db-pmdProfile'))).toBe(false);
+        expect(isReopenableClosedError(new Error('QuotaExceededError'))).toBe(false);
+        // Met again on the retry after a reopen, however it was wrapped on the way up.
+        const again = dexieClosedError();
+        markRetried(again);
+        expect(isReopenableClosedError(again)).toBe(false);
+        expect(isReopenableClosedError(Object.assign(new Error('RxError (SNH)'), { parameters: { error: again } }))).toBe(false);
+    });
+
+    it('a call that met a lost connection is made once more after the reopen; one the reopen could not mend gets its error', async () => {
+        const reopens: SaveClosedDetail[] = [];
+        let gate: boolean | Promise<boolean> = true;
+        const failures = [dexieClosedError()];
+        const base = saveTestStorage();
+        const storage: RxStorage<unknown, unknown> = {
+            ...base,
+            async createStorageInstance(params) {
+                const instance = await base.createStorageInstance(params);
+                const count = instance.count.bind(instance);
+                instance.count = query => {
+                    const failure = failures.shift();
+                    return failure ? Promise.reject(failure) : count(query);
+                };
+                return instance;
+            },
+        };
+        let release!: (open: boolean) => void;
+        const guarded = closedSaveGuard(storage, () => gate, undefined, detail => {
+            reopens.push(detail);
+            gate = new Promise<boolean>(resolve => (release = resolve));
+            return true;
+        });
+        const db = await createRxDatabase({ name: uniqueDbName('save-retry'), storage: guarded, multiInstance: false });
+        const { notes } = await db.addCollections({
+            notes: {
+                schema: {
+                    version: 0,
+                    primaryKey: 'id',
+                    type: 'object',
+                    properties: { id: { type: 'string', maxLength: 40 } },
+                    required: ['id'],
+                },
+            },
+        });
+        vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        await notes.insert({ id: 'a' });
+
+        const counted = notes.count().exec();
+        await vi.waitFor(() => expect(reopens).toEqual([{ collection: 'notes', at: 'storage/count' }]));
+        release(true);
+        await expect(counted).resolves.toBe(1);
+
+        const lost = dexieClosedError();
+        failures.push(lost);
+        gate = true;
+        // Another query: RxDB answers a repeat of the last one from its cache.
+        const refused = notes.count({ selector: { id: 'a' } }).exec();
+        await vi.waitFor(() => expect(reopens).toHaveLength(2));
+        release(false);
+        await expect(refused).rejects.toBe(lost);
+        await db.close();
     });
 
     it('a storage closed mid-session: the prompt, one degradation report, and no write reaches the storage after', async () => {
