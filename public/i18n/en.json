@@ -20710,5 +20710,27 @@
                 "storage_qty": "{{name}} in storage"
             }
         }
+    },
+    "online_consent": {
+        "label": "Online play notice",
+        "title": "Before you play online",
+        "notice": "Online saves are scanned for unusual activity; a failed scan can lead to items/progress being rolled back or the account reset.",
+        "offline_note": "Staying offline changes nothing about your game. You will be asked again the next time you choose to play online.",
+        "accept": "Accept and play online",
+        "decline": "Stay offline",
+        "sending": "Saving your answer",
+        "failed": "Your answer could not be saved. Check your connection and try again.",
+        "outdated": "This notice has changed since this version of the game. Reload the game to read the new one.",
+        "ban": {
+            "label": "Online play closed",
+            "title": "Online play is closed for this account",
+            "until": "This lasts until {{when}}.",
+            "permanent": "This does not end on its own.",
+            "unknown": "The details could not be loaded right now.",
+            "offline": "You can still play offline.",
+            "appeal": "Appeal this decision",
+            "new_tab": "(opens in a new tab)",
+            "close": "Close"
+        }
     }
 }

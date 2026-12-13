@@ -2,6 +2,7 @@ import type { Browser, Page, Route } from '@playwright/test';
 import { expect } from '../helpers/fixtures';
 import { DUNGEON_ASSETS, assetsReachable, openApp, playFromMenu, waitForFloor } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
+import { routeOnlineStanding } from '../helpers/online-standing';
 import { localSignalling } from '../helpers/nostr-relay';
 import { recordPeerConnections, selectedPairs, test, useTurnRelay, type TurnRelay } from '../helpers/turn-relay';
 import { advanceReadyLine } from '../helpers/tutorial-story';
@@ -142,6 +143,7 @@ async function bootPlayer(
     await context.route('**/api/**', route => json(route, 503, {}));
     await context.route('**/api/auth/current-user', route =>
         json(route, 200, { id: spec.user, email: `${spec.user}@example.test` }));
+    await routeOnlineStanding(context);
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));

@@ -17,6 +17,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { injectActivityBusy } from './activity-busy';
 import { PartySessionService } from './party-session.service';
+import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 import { TurnCredentialsService } from './turn-credentials.service';
 
 /**
@@ -53,6 +54,7 @@ const OUTCOME_OF_REPLY: Record<PartyInviteReply, PartyInviteOutcome> = {
 @Injectable({ providedIn: 'root' })
 export class PartyInviteService {
     private readonly session = inject(PartySessionService);
+    private readonly consent = inject(OnlineConsentService);
     private readonly chat = inject(ChatService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
@@ -97,7 +99,10 @@ export class PartyInviteService {
         if (!this.session.inWorld() || worldPeerId === this.session.worldSelfId()) return;
         if (this._outcomes().get(worldPeerId) === 'pending') return;
         this.setOutcome(worldPeerId, 'pending');
-        if (!this.session.isActive() && (await this.session.createParty()) === null) {
+        // A new party is a P2P room: the online-play gate first. Zosma's own
+        // ticket was minted only after the notice was accepted, so this is
+        // normally the cached answer.
+        if (!this.session.isActive() && ((!this.consent.allowedNow() && !(await this.consent.gate())) || (await this.session.createParty()) === null)) {
             this.clearOutcome(worldPeerId);
             return;
         }
@@ -210,6 +215,11 @@ export class PartyInviteService {
      */
     private async accept(code: string, from: string): Promise<void> {
         this.stopJoinWatch();
+        // Declining the online-play notice is declining the invite.
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) {
+            this.reply(from, 'decline');
+            return;
+        }
         const joined = await this.session.joinParty(code);
         if (!joined) {
             if (this.session.refusedFull() === code) this.refusedFull(code, from);

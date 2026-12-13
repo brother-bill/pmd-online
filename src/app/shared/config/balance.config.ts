@@ -916,6 +916,16 @@ export const BALANCE = {
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
     /**
+     * The online-play gate (`OnlineConsentService`): `GET /pmd/online/standing`
+     * and `POST /pmd/online/consent` each give up after
+     * `onlineStandingTimeoutMs`. A standing that allowed online play is
+     * trusted for `onlineStandingFreshMs` before the next online mode asks
+     * again; a ban or a missing consent is never kept, so it is read afresh
+     * every time.
+     */
+    onlineStandingTimeoutMs: 8_000,
+    onlineStandingFreshMs: 10 * 60_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
