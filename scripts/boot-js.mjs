@@ -15,7 +15,14 @@
 // is a chunk of its own, which the preloader starts fetching once loading is
 // done and the main menu awaits before it leaves for the game
 // (`loadPmdDex`, src/app/shared/lib/pokemon-data/pmd-generations.ts).
-// That brought it to 316 files and 10,283,267 bytes.
+// That brought it to 316 files and 10,283,267 bytes. A week of ordinary
+// growth took it over the cap again on 2026-12-13 (10,478 KB on main, from
+// 10,225 KB at release 2026.12.12+644e99c, spread over ~300 modules with no
+// single new import). Three things the title screen never shows came off the
+// path then: the dungeon HUD (`@defer` in base-ui-overlay, prefetched on
+// idle), Set Out Exploring (`WorldMapService`'s lazy loader, prefetched when
+// the square loads) and the Dev tools hub (`@defer` behind its gate), which
+// brought it to 10,023 KB.
 //
 // What is left of the large inputs, for the next cut: Phaser (1.4 MB, the
 // title screen IS Phaser), the pmd-contracts catalogs (0.9 MB, held by the

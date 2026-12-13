@@ -4,12 +4,21 @@
         <app-main-menu-overlay *ngSwitchCase="Scenes.MainMenu"></app-main-menu-overlay>
         <app-personality-quiz-overlay
             *ngSwitchCase="Scenes.PersonalityQuiz"></app-personality-quiz-overlay>
-        <app-dungeon-hud-overlay *ngSwitchCase="Scenes.Dungeon"></app-dungeon-hud-overlay>
         <!-- The home placement editor's palette half (doc 22 §5.4); it
              renders nothing until the plot scene opens the editor -->
         <app-home-editor *ngSwitchCase="Scenes.Plot"></app-home-editor>
         <app-home-editor *ngSwitchCase="Scenes.HomeRoom"></app-home-editor>
     </ng-container>
+    <!-- The dungeon HUD (PMD-04, 2026-12-13): deferred, so it is
+         not on the boot path the title screen downloads. It is prefetched
+         once the browser is idle after boot, so a floor never waits on it,
+         and the @if mounts it on each floor and takes it down after, as the
+         scene switch above did. -->
+    @defer (when inDungeon(); prefetch on idle) {
+        @if (inDungeon()) {
+            <app-dungeon-hud-overlay></app-dungeon-hud-overlay>
+        }
+    }
     <!-- The Tab / START menu (doc 08). Mounted ONCE for every town-side
          scene, like the two below: the component is where Tab and START are
          bound, so a switch case mounted it in the square and nowhere else —
