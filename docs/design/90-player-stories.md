@@ -461,6 +461,18 @@ ledger, in `story`, cannot import it, so the seam is the existing pattern:
   `core/dialogs/scene-editor.dialog.ts`, registered by
   `provideSceneEditorDialog()`.
 
+**As built (PS-1, 2026-12-13).** `PLAYER_STORY_SHELF` is a
+`PlayerStoryShelf`: `available()`, `list()` (entries of id, title as the
+pack's `Text`, scene count and `savedAt`, newest first, plus a count of
+unreadable packs), `play(id)` and `edit(id | null)`. Its default,
+`NO_PLAYER_STORY_SHELF`, keeps nothing. `PlayerStoryShelfService`
+(`player-stories/services/player-story-shelf.ts`) fills it over
+`PlayerStoryStore`. Until `ScenePackPlayer` (PS-5) exists, its Play answers
+`missing`, `unreadable` or `unavailable`. `SCENE_EDITOR_DIALOG` takes
+`{ packId? }` (no id is a new story) and closes with nothing.
+`SceneEditorDialogComponent` is only the frame and one keyed line saying
+the editor is not built. Nothing opens it before PS-8.
+
 **Option B: put the editor in `town`.** No new `FEATURE_ORDER` entry, and
 `town` already holds the catalog. But `town` is the busiest folder in the
 app, and the player-story code shares nothing with walking the square. A
@@ -771,7 +783,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   PS-9's template spec runs `validateScenePack` over every row.
 - **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
   `settings`, which this ticket and PS-7 each needed for their first files.
-  PS-1's shelf token, dialog key and providers are still PS-1's.
+  PS-1's shelf token, dialog key and providers landed with PS-1 (§3).
 
 ## §8 Storage
 

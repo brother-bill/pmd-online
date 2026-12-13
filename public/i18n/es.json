@@ -16913,6 +16913,12 @@
                 "invalid-response": "No se pudo leer la respuesta del servidor. Actualiza el juego.",
                 "unavailable": "El Registro de Gremios no está disponible ahora. Vuelve a intentarlo más tarde."
             }
+        },
+        "playerStories": {
+            "editor": {
+                "title": "Editor de escenas",
+                "notBuilt": "El editor de escenas aún está en construcción. Aquí escribirás tus historias."
+            }
         }
     },
     "species": {

@@ -18112,6 +18112,12 @@
                 "invalid-response": "The server's answer could not be read. Please update the game.",
                 "unavailable": "The Guild Roll is not available right now. Please try again later."
             }
+        },
+        "playerStories": {
+            "editor": {
+                "title": "Scene editor",
+                "notBuilt": "The scene editor is still being built. Your stories will be written here."
+            }
         }
     },
     "species": {
