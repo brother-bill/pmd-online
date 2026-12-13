@@ -207,3 +207,36 @@ describe('a rank-up mid-run (doc 87 §4)', () => {
         expect(h.player.moveRanks).toEqual({ peck: 2 });
     });
 });
+
+describe('the move lists read the points off the snapshot (doc 87 §7, MR-6)', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        setGameplayRng(() => 0.5);
+    });
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    type Slots = { id: string; moveSlots?: { name: string; rankPoints?: number }[] }[];
+    const snapshots = (engine: TurnEngine): Slots =>
+        (engine as unknown as { snapshotEntities(): Slots }).snapshotEntities();
+    const pointsOf = (engine: TurnEngine, id: string) =>
+        snapshots(engine).find(snap => snap.id === id)?.moveSlots?.map(slot => slot.rankPoints);
+
+    it('puts the team\'s points, banked and earned this run, on the leader\'s and the partner\'s slots', async () => {
+        const h = harness({ ledger: new MoveRankLedger({ peck: 31, rockthrow: 250 }) });
+        expect(pointsOf(h.engine, 'player')).toEqual([31, 0, 250]);
+        await h.strike('Peck');
+        expect(pointsOf(h.engine, 'player')).toEqual([32, 0, 250]);
+        expect(pointsOf(h.engine, 'ally-1')).toEqual([32]);
+    });
+
+    it('puts none on a foe\'s slots, a body that carries no team ranks, or a run with no ledger', () => {
+        const h = harness({ ledger: new MoveRankLedger({ peck: 31 }) });
+        expect(pointsOf(h.engine, 'enemy-0')).toEqual([undefined]);
+        expect(pointsOf(harness({ teamRanks: false }).engine, 'player')).toEqual([undefined, undefined, undefined]);
+        expect(pointsOf(harness({ ledger: null }).engine, 'player')).toEqual([undefined, undefined, undefined]);
+    });
+});
