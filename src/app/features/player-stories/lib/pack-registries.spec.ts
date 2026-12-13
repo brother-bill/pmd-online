@@ -31,8 +31,8 @@ function everyBeat(spec: KeeperSceneSpec): KeeperBeat[] {
 }
 
 describe('gameScenePackRegistries', () => {
-    it('has the 154 Keeper scenes to read', () => {
-        expect(Object.keys(KEEPER_SCENES)).toHaveLength(154);
+    it('has the 156 Keeper scenes to read', () => {
+        expect(Object.keys(KEEPER_SCENES)).toHaveLength(156);
     });
 
     it('holds the one-shot list equal to what the Keeper scenes play', () => {
