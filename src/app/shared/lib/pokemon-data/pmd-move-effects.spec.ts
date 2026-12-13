@@ -62,6 +62,7 @@ const EFFECTS: readonly EffectRow[] = [
     ['Venoshock', 'projectile', 'Venoshock'],
     ['Hard Press', 'melee', 'Hard_Press'],
     ['Stomping Tantrum', 'melee', 'Stomping_Tantrum'],
+    ['Temper Flare', 'melee', 'Temper_Flare'],
     ['Acrobatics', 'melee', 'Acrobatics'],
     ['Lash Out', 'melee', 'Lash_Out'],
     ['Sonic Boom', 'projectile', 'Sonic_Boom'],

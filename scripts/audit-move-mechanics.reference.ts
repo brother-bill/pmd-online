@@ -4,7 +4,9 @@
  * doc-83 category whose mainline effect no turn-system file names, so the
  * dungeon plays them as plain damage. Each row was read off the move's
  * Bulbapedia page ("In the Mystery Dungeon series", the Explorers row) and
- * cites it. Keyed by dex id.
+ * cites it. A move no Mystery Dungeon game has is read off the same page's
+ * main-series Effect section, which is what doc 83 gives a move EoS never had
+ * with no later Mystery Dungeon reading. Keyed by dex id.
  *
  * Below it, the tracking the audit's `## Open items` is written from
  * (`AUDIT_TRACKING`, `CATEGORY_TICKETS`): the ticket, or the reason for none,
@@ -171,6 +173,103 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
         source: `${BP}Psyshock_(move)`,
+    },
+
+    // ─── Doc 06 §3.11's eleven held Scarlet and Violet TMs ───
+    // Read 2026-12-13 off the Wayback Machine's December 2026 snapshots of
+    // each page (Bulbapedia's own API answered this job's requests with a
+    // Cloudflare challenge). Only the Pledges have a Mystery Dungeon section;
+    // the other eight are in no Mystery Dungeon game, so each row is the
+    // main series' Effect section held to doc 83's rules. A row that reads
+    // `same` is a move doc 06 §3.11's rule sells; a `differs` row stays off
+    // `TM_LIST` until its owner's fix lands.
+    alluringvoice: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, and the target is confused if its stats rose earlier that turn.',
+        differs: true,
+        gap: 'plain damage: no confusion on a target whose stats rose',
+        owner: 'status-chance',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
+        source: `${BP}Alluring_Voice_(move)`,
+    },
+    burningjealousy: {
+        explorers: 'No Mystery Dungeon game. Main series: damage to every adjacent foe, and a foe whose stats rose earlier that turn is burned.',
+        differs: true,
+        gap: 'plain damage: no burn on a target whose stats rose',
+        owner: 'status-chance',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/status-chance.ts',
+        source: `${BP}Burning_Jealousy_(move)`,
+    },
+    firepledge: {
+        explorers: 'Super Mystery Dungeon: damage; with Water or Grass Pledge in an Alliance, a rainbow or a sea of fire. Rescue Team DX: the combination fires with an adjacent teammate who knows the partner Pledge. This game has neither Alliances nor that combination, so a lone Pledge is damage, as in the main series.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Fire_Pledge_(move)`,
+    },
+    grasspledge: {
+        explorers: 'Super Mystery Dungeon: damage; with Water or Fire Pledge in an Alliance, a swamp or a sea of fire. Rescue Team DX: the combination fires with an adjacent teammate who knows the partner Pledge. This game has neither Alliances nor that combination, so a lone Pledge is damage, as in the main series.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Grass_Pledge_(move)`,
+    },
+    waterpledge: {
+        explorers: 'Super Mystery Dungeon: damage; with Fire or Grass Pledge in an Alliance, a rainbow or a swamp. Rescue Team DX: the combination fires with an adjacent teammate who knows the partner Pledge. This game has neither Alliances nor that combination, so a lone Pledge is damage, as in the main series.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Water_Pledge_(move)`,
+    },
+    flipturn: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, then the user switches out, as Volt Switch does; here it takes Volt Switch\'s dungeon shape (trade places with the teammate right behind).',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/teammate-swap.ts',
+        source: `${BP}Flip_Turn_(move)`,
+    },
+    grassyglide: {
+        explorers: 'No Mystery Dungeon game. Main series: damage, with +1 priority while a grounded user stands on Grassy Terrain.',
+        differs: true,
+        gap: 'plain front-1 hit: no front-2 dash on Grassy Terrain (§4.2 makes +1 priority the dash)',
+        owner: 'range',
+        file: 'src/app/shared/lib/pokemon-data/move-rules/range.ts',
+        source: `${BP}Grassy_Glide_(move)`,
+    },
+    poltergeist: {
+        explorers: 'No Mystery Dungeon game. Main series: damage only when the target holds an item; against an empty hand it fails.',
+        differs: true,
+        gap: 'plain damage: hits a target that holds no item',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Poltergeist_(move)`,
+    },
+    supercellslam: {
+        explorers: 'No Mystery Dungeon game. Main series: damage; a miss hurts the user by half its max HP.',
+        differs: true,
+        gap: 'plain damage: a miss costs the user nothing (no crash damage, #6485)',
+        owner: 'recoil-drain',
+        file: RESOLVER,
+        source: `${BP}Supercell_Slam_(move)`,
+    },
+    temperflare: {
+        explorers: 'No Mystery Dungeon game. Main series: double power when the user\'s last move failed, Stomping Tantrum\'s rule, which it takes here.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: 'src/app/features/dungeon/lib/turn-system/move-outcome.ts',
+        source: `${BP}Temper_Flare_(move)`,
+    },
+    terablast: {
+        explorers: 'No Mystery Dungeon game. Main series: damage; only a Terastallized user changes its type or category, and this game has no Terastal.',
+        differs: false,
+        gap: '',
+        owner: 'none',
+        file: RESOLVER,
+        source: `${BP}Tera_Blast_(move)`,
     },
 };
 
