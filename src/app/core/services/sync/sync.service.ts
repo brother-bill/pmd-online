@@ -63,6 +63,13 @@ import { MapPreviewStateService } from '../dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../dev-state/story-dev-state.service';
 import { RUN_IN_PLAY } from './run-in-play';
 import {
+    correctionEntries,
+    mergeSaveCorrection,
+    readSaveCorrection,
+    writeSaveCorrection,
+    type SaveCorrection,
+} from './save-correction';
+import {
     parkedRunOf,
     suspendedRecordKey,
     suspendedRunKey,
@@ -245,6 +252,12 @@ export const CLOUD_SAVE_PAUSED_NOTICE = 'transfer.sync.paused';
  * of its own.
  */
 export const RESTORED_RELOAD_NOTICE = 'transfer.sync.restoredReload';
+/**
+ * The banner line after a reload into a save the server stored clamped
+ * (`adoptAdjusted`); the corrections themselves are listed by the
+ * player-notices feature once the game is back.
+ */
+export const SAVE_CORRECTED_RELOAD_NOTICE = 'transfer.sync.correctedReload';
 
 /**
  * The scenes before the game proper: nothing in them reads the save as it
@@ -543,6 +556,16 @@ export class SyncService {
      * `SaveConflictHostService`, and it blocks every push the same way.
      */
     readonly foreignSave = this._foreign.asReadonly();
+
+    private readonly _saveCorrection = signal<SaveCorrection | null>(readSaveCorrection());
+    /**
+     * Values the server clamped in a save this device pushed, and this
+     * device then adopted (`adoptAdjusted`), until the player has been told
+     * (`dismissSaveCorrection`). Read back from storage at construction, so
+     * a correction that reloaded the page is still told after the reload.
+     * The player-notices feature shows it.
+     */
+    readonly saveCorrection = this._saveCorrection.asReadonly();
 
     /** Has this page already told the player its cloud save cannot be read? */
     private unreadableAnnounced = false;
@@ -1422,6 +1445,9 @@ export class SyncService {
                 // it holds, which this PUT just replaced (doc 62 §10.6 lane 3).
                 this.pushed.emit();
                 this.storedSave = await storedSaveOf(kept, body, account, this.slot, responseRevision(body));
+                // Stored clamped: the server's copy is the save from now on.
+                // The clamps' paths index the save as pushed, before any drop.
+                await this.adoptAdjusted(blob, body, account);
             }
             if (stored) return 'pushed';
             // No answer, or the server's own trouble: worth sending again.
@@ -1916,6 +1942,60 @@ export class SyncService {
         if (adopted !== null) return server.revision > adopted;
         if (stamp && server.blob && stamp.savedAt === server.blob.savedAt) return false;
         return server.revision > 0;
+    }
+
+    /**
+     * A PUT was stored clamped (`SaveResponse.adjusted`): impossible values
+     * in it (a level above 100, negative money) were pulled into range, and
+     * the answer's `blob` is the save as stored. The contract says the
+     * client MUST adopt it, or the next push carries the same values and is
+     * clamped again, so it replaces the local save here, holding the push
+     * gate while it lands, as a superseded save does (`adoptSuperseded`):
+     * past the title the page reloads into it.
+     *
+     * The clamps are parked BEFORE the import (`save-correction.ts`), so
+     * the player is told after a reload too. A clamped answer with no blob
+     * this build can read is reported and adopted not at all: the next push
+     * is clamped again and tries again.
+     *
+     * Nothing clamps play time or known recipes, so the restore's merges of
+     * those (`restoreFromServer`, same account) cannot carry a clamped value
+     * back.
+     */
+    private async adoptAdjusted(sent: PmdSaveBlob, body: unknown, account: number): Promise<void> {
+        const parsed = SaveResponseSchema.pick({ adjusted: true, blob: true }).safeParse(body);
+        if (!parsed.success) {
+            if (isRecord(body) && body['adjusted'] !== undefined) {
+                this.crashReports.reportRejection('sync/adjusted-unreadable')(parsed.error);
+            }
+            return;
+        }
+        const { adjusted, blob } = parsed.data;
+        if (!adjusted) return;
+        if (!blob) {
+            this.crashReports.reportRejection('sync/adjusted-without-blob')(new Error('adjusted answer without a blob'));
+            return;
+        }
+        const correction = mergeSaveCorrection(this._saveCorrection(), account, correctionEntries(adjusted.clamps, sent));
+        writeSaveCorrection(correction);
+        this._saveCorrection.set(correction);
+        await this.hold(
+            (async () => {
+                const importsBefore = this.imports;
+                const noticeBefore = this.notices.notice();
+                await this.restoreFromServer(blob, account);
+                // The line the reload parks (at the title nothing reloads,
+                // and the list itself is told at once).
+                if (this.playingPastFrontDoor()) this.notices.show(SAVE_CORRECTED_RELOAD_NOTICE);
+                this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
+            })(),
+        );
+    }
+
+    /** The player has read the corrections (`saveCorrection`): forget them, here and in storage. */
+    dismissSaveCorrection(): void {
+        writeSaveCorrection(null);
+        this._saveCorrection.set(null);
     }
 
     /**

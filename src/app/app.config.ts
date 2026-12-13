@@ -59,6 +59,7 @@ import { provideRunMeal } from './features/restaurant/services/restaurant-record
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
+import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideHelperBadge } from './features/multiplayer/services/helper-badge.service';
@@ -199,6 +200,8 @@ export const appConfig: ApplicationConfig = {
         provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).
         provideWorldRoom(),
+        // Online play closes for a notice to acknowledge or a ban (`ONLINE_PLAY_GATE`).
+        providePlayerNotices(),
         // The owner-granted Helper badge follows the account session (`/pmd/players/me`'s `helper`).
         provideHelperBadge(),
         // Shared Stadium runs play over the party and the world (`RHYTHM_ROOMS`).
