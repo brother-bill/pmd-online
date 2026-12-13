@@ -14,7 +14,7 @@ import {
     EOS_STATUS_PERCENT,
     RANDOM_STATUS_EFFECTS,
 } from './move-rules/status-chance';
-import { DEX_ONHIT_BOOSTS, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
+import { DEX_ONHIT_BOOSTS, DEX_VOLATILE_STAGES, EOS_STAT_STAGES, nonEosStageSteps } from './move-rules/stat-stages';
 import type { MoveBoosts } from './move-rules/mechanics-types';
 import { MOVE_MECHANIC_CATEGORIES, type MoveMechanicCategory } from './move-rules/move-rule';
 
@@ -106,7 +106,11 @@ function todaysValues(name: string) {
         // two-turn move in Explorers of Sky, which the dex does not flag.
         charge: !!dex?.flags.charge || dex?.id === 'focuspunch',
         recharge: dex?.self?.volatileStatus === 'mustrecharge',
-        effects: (dex?.secondaries ?? []).map(secondary => {
+        // A volatile that is a stage change in all but name (Syrup Bomb's
+        // syrup) is read as those stages (the unchecked-moves pass, #6320).
+        effects: (dex?.secondaries ?? []).map(dexSecondary => {
+            const volatileStages = dexSecondary.volatileStatus ? DEX_VOLATILE_STAGES[String(dexSecondary.volatileStatus)] : undefined;
+            const secondary = volatileStages ? { chance: dexSecondary.chance, boosts: volatileStages } as typeof dexSecondary : dexSecondary;
             const lays = secondary.volatileStatus ?? secondary.status;
             const laid = lays ? mapDexStatus(String(lays)) : null;
             const dexPercent = secondary.chance ?? 100;

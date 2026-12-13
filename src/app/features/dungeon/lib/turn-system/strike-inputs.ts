@@ -222,7 +222,10 @@ export function strikeMoveType(
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;
-    const variableType = move ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather }) : undefined;
+    const attackerTypes = attacker.stats.types;
+    const variableType = move
+        ? variableMoveType(move.id, { dungeonId, naturalGiftItem, weather, attackerTypes })
+        : undefined;
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
     // attack stays typeless), read where Ion Deluge's floor retype is.
@@ -230,7 +233,7 @@ export function strikeMoveType(
         ? undefined
         : move && abilityNormalizes(attacker)
           ? 'Normal'
-          : floorMoveType(variableType ?? move?.type, conditions);
+          : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
     const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
     return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
 }

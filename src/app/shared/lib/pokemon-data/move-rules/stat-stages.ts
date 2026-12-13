@@ -198,6 +198,22 @@ export const DEX_ONHIT_BOOSTS: Readonly<Record<string, MoveBoosts>> = {
     tidyup: { atk: 1, spe: 1 },
 };
 
+/**
+ * A damaging move's secondary whose dex volatile is a stage change in all
+ * but name, read as those stages (mainline stages, as the dex would have
+ * written them). Syrup Bomb's syrup lowers the target's Speed a stage at the
+ * end of each of three turns; here that is one speed level, which wears off
+ * on its own timed clock as every speed change does (doc 83 §4.9).
+ */
+export const DEX_VOLATILE_STAGES: Readonly<Record<string, MoveBoosts>> = {
+    syrupbomb: { spe: -1 },
+};
+
+/** The stages a dex secondary's volatile stands for, or null (`DEX_VOLATILE_STAGES`). */
+export function dexVolatileStages(volatileStatus: string | undefined): MoveBoosts | null {
+    return volatileStatus ? (byId(DEX_VOLATILE_STAGES, volatileStatus) ?? null) : null;
+}
+
 /** The dex's own stages for a status move: its `boosts`, or its `onHit`'s. */
 function dexBoosts(input: MoveRuleInput): MoveBoosts | null {
     return copyBoosts(input.dex?.boosts) ?? (input.dex ? (byId(DEX_ONHIT_BOOSTS, input.id) ?? null) : null);

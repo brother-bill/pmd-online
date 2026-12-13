@@ -533,7 +533,7 @@ export const TYPE_GATED_BOOSTS: Readonly<Record<string, { type: string; grounded
  *  - ionDeluge (Super): Normal moves become Electric.
  */
 export type { FloorConditionType } from './floor-condition-type';
-export { GRASSY_HALVED_MOVES, TERRAIN_TYPES, TERRAINS } from './floor-condition-type';
+export { GRASSY_HALVED_MOVES, TERRAIN_ENDING_MOVE, TERRAIN_TYPES, TERRAINS } from './floor-condition-type';
 import type { FloorConditionType } from './floor-condition-type';
 
 export const FLOOR_CONDITION_MOVES: Readonly<Record<string, FloorConditionType>> = {

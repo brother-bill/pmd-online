@@ -149,7 +149,7 @@ export { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 
 // Move mechanics: the one record combat reads instead of the dex (doc 83 §2)
 export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
-export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
+export { getMoveMechanics, MOVE_CATEGORY_RULES, moveIgnoresAbilities } from './pmd-move-mechanics';
 export type {
     DamageFraction,
     GuardPunishment,

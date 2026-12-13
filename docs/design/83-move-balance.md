@@ -200,6 +200,46 @@ fails when a change to a move, a kit or a spawn table has left it stale. A
 Bulbapedia verdict for a move is added to
 `scripts/audit-move-mechanics.reference.ts`, with the page read.
 
+**As built (the unchecked moves, #6320, 2026-12-13).** The audit's 31
+"unchecked" moves each have an `MD_REFERENCE` row now, read off Bulbapedia
+(only Stored Power has a Mystery Dungeon section; the rest are in no Mystery
+Dungeon game, so each row holds the main series' effect to this doc's rules).
+The audit's unchecked count is 0.
+
+- **Plain damage is the move** for eight: Astral Barrage, Glacial Lance and
+  Overdrive (no effect beyond their spread), Multi-Attack (no Memory items),
+  Order Up (no Commander), Tera Starstorm (no Terastal, and Terapagos is the
+  Normal Form here), Ivy Cudgel (every Ogerpon is the Teal Mask) and Plasma
+  Fists (its Ion Deluge lasts the rest of a turn, which a dungeon turn does
+  not have, §4.2).
+- **Given a rule** (thirteen): Dragon Energy takes Eruption's
+  falloff (`user-hp-falloff`). Bolt Beak and Fishious Rend double when the
+  user's travel speed is above the target's (`moves-first`, Electro Ball's
+  reading of moving first). Until now the calc's own case doubled them off
+  the species' Speed. Stored Power and Power Trip add 20 power a raised stage
+  (`raised-user`, each stat to +6, travel speed left out). Until now the calc,
+  built with no stages, held them at 20. Revelation Dance takes the user's
+  primary type (`user-type`). Jaw Lock lays Anchor Shot's Shadow Hold. Syrup
+  Bomb lowers one speed level (`DEX_VOLATILE_STAGES`). Moongeist Beam,
+  Sunsteel Strike and Photon Geyser take the Mold Breaker path
+  (`moveIgnoresAbilities`). Terrain Pulse takes the terrain's type and ×2 under
+  a grounded user, and Expanding Force ×1.5 on Psychic Terrain
+  (`floor-conditions.ts`, `BALANCE.terrainPulseScale`,
+  `BALANCE.expandingForceScale`). Ice Spinner ends the terrain on the
+  cast-level floor path, so a miss ends it too.
+- **Recorded as differences**, each owned by a category under #5461: Blood
+  Moon and Gigaton Hammer (usable every turn), Core Enforcer (no Gastro Acid),
+  Double Shock (keeps its Electric type), Expanding Force (no spread on
+  Psychic Terrain), Glaive Rush (no Wide Open state), Psychic Fangs (does not
+  break screens), Raging Fury (one strike, no confusion), Shell Trap (no trap)
+  and Spectral Thief (steals no stages).
+
+The check also found two EoS moves that play plain damage against their
+Explorers rows, which the audit cannot flag because their names appear in
+the range table: Brick Break shatters the target's Reflect and Light Screen
+in EoS, and Outrage, Thrash and Petal Dance strike 2 to 5 times and then
+confuse their user. Open items tracks both.
+
 ## 3. The categories
 
 Each move has **one damage path** and **zero or more riders**. The damage
@@ -1233,8 +1273,16 @@ commit or branch in this checkout on 2026-12-03, so both are **in flight**:
 
 ## Open items
 
-Checked against the code on 2026-12-12. Only the combat work §3.7 records
-as unbuilt is listed here.
+Checked against the code on 2026-12-12. The combat work §3.7 records as
+unbuilt is listed here, and (2026-12-13) the two EoS gaps the unchecked-moves
+check found.
+
+- #5461 **Brick Break's screen break** (§3.14). EoS's Explorers row: it
+  shatters the target's Reflect or Light Screen. Here it is plain damage, and
+  Psychic Fangs (doc 83a) takes the same rule once it lands.
+- #5461 **Outrage, Thrash and Petal Dance** (§3.1). EoS's rows: 2 to 5
+  strikes in one use, then the user is confused. Here each is one plain
+  strike, and Raging Fury (doc 83a) takes the same rule once it lands.
 
 - #6484 **Recoil on the user's max HP** (§3.7, §4.8). Combat still
   charges the dex's share of the damage dealt. `resolveRecoilMaxHp`

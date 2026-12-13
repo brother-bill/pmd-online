@@ -28,6 +28,7 @@ import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
 import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
 import {
+    dexVolatileStages,
     resolveBoosts,
     resolveSelfBoosts,
     resolveStageEffect,
@@ -110,6 +111,16 @@ export function getMoveMechanics(moveIdOrName: string): MoveMechanics {
 }
 
 /**
+ * The move switches off its target's abilities for its own hit, as a Mold
+ * Breaker holder's every move does (the dex's `ignoreAbility`: Moongeist
+ * Beam, Sunsteel Strike, Photon Geyser). No Mystery Dungeon game has these
+ * moves, so the main series' rule takes the dungeon's Mold Breaker path.
+ */
+export function moveIgnoresAbilities(moveIdOrName: string): boolean {
+    return pmdGenerations.get(9).moves.get(moveIdOrName)?.ignoreAbility === true;
+}
+
+/**
  * The adapter's accuracy and range, as combat reads them through
  * `getPMDMove`. An adapter that throws (a damaging move with no power and no
  * rule, which `assertMovePower` refuses) leaves combat on its own fallbacks:
@@ -136,6 +147,12 @@ function accuracySource(id: string): MechanicSource {
 
 /** One dex secondary with the dungeon's chance, from the rule file that owns what it lays. */
 function effectOf(input: MoveRuleInput, secondary: SecondaryEffect): MoveEffect {
+    // A volatile that is a stage change in all but name (Syrup Bomb's syrup)
+    // is read as those stages and lays nothing.
+    const volatileStages = dexVolatileStages(secondary.volatileStatus ? String(secondary.volatileStatus) : undefined);
+    if (volatileStages) {
+        return effectOf(input, { chance: secondary.chance, boosts: volatileStages } as SecondaryEffect);
+    }
     const lays = secondary.volatileStatus ?? secondary.status;
     const laid = lays ? mapDexStatus(String(lays)) : null;
     const dexChance = secondary.chance ?? 100;
