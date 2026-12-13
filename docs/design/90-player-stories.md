@@ -308,6 +308,47 @@ without code, or the first spec fails and names it.
 scene formats, so a later change to a Keeper field breaks one spec, not
 the editor.
 
+### §1.7 The contract as built (PS-0, 2026-12-13)
+
+`libs/pmd-shared/pmd-contracts/src/scene-pack.ts` holds the schema,
+`SCENE_PACK_LIMITS`, `checkScenePack`, `readScenePack`,
+`migrateScenePack` and `scenePackHash`. Its spec is
+`test/scene-pack.spec.ts`, and the committed v1 file is
+`test/fixtures/scene-pack-v1.pmdstory.json`, which holds every block kind
+and every direction kind. Where §1.2 to §1.5 left a shape open, the build
+chose:
+
+- **A direction block is tagged twice**: `kind: 'direction'` and
+  `do: '<kind>'` (`{ kind: 'direction', do: 'walk', who: 'nib', to: { at:
+  'center' } }`). Each field is named, never keyed by its kind
+  (`{ do: 'black', on: true }`, `{ do: 'flash', times: 2 }`), so every
+  direction has a discriminator too. `set` is the 24th kind.
+- **Bodies stand at anchors; art sits at painting points.** `walk.to`,
+  `fire.at` and a cast member's `place` are `{ at, step? }` with a step in
+  whole tiles. A cameo, a silhouette, a shade's walk and a prop on a
+  painting take `{ x, y }` in the painting's own pixels, as Keeper's
+  `BackdropPoint` does. A painting is the same picture wherever it is shown,
+  so those are not world pixels.
+- **Cast ids are not reserved words.** `hero`, `partner`, `narrator`, `all`
+  and the eight facings are refused as cast ids, so a `{ face }` or a
+  chain's `from` reads one string as a body or a direction without
+  ambiguity. The Keeper is the cast member `keeper`.
+- **Text limits**: `lineChars` (400) for a line, a prompt, a premise's
+  question and a picture's `alt`; `nameChars` (64) for a title, a name, a
+  voice and an option's label. Lengths are UTF-16 code units. Inline text
+  also refuses a lone surrogate, because two encoders hash it differently.
+- **The file** is `{ format: 'pmd-online-scene-pack-file', version: 1,
+  exportedAt, hash, pack }`. Its `version` is the envelope's, and the pack
+  carries its own. `fileBytes` is `packBytes` plus 1 KiB for the envelope.
+  `hash` is checked against the pack as written, before migration. A
+  mismatch is refused as `hashMismatch`.
+- **Refusals** are `tooLarge`, `notJson`, `notAPack`, `newer`, `invalid`
+  and `hashMismatch`, each with issues led by their path. The reader is
+  async (the hash is WebCrypto's), and `checkScenePack` is the synchronous
+  check for a pack already in memory (the editor's Check).
+- **Map stages are in v1's shape** (`{ map }`). The game refuses them until
+  PS-6, so adding them later needs no version bump.
+
 ## §2 The player
 
 **What it has to do.** It reads a pack, puts a stage up, stages the cast,
