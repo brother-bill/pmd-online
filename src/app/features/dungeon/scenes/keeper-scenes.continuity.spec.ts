@@ -9,7 +9,7 @@ import {
     type KeeperCondition,
     type KeeperSceneSpec,
 } from './keeper-scene';
-import { MEWTWO_REVISIT } from './keeper-scenes.act1';
+import { MEWTWO_PAYOFF, MEWTWO_REVISIT } from './keeper-scenes.act1';
 import { GIRATINA_REVISIT } from './keeper-scenes.act3';
 import { PECHARUNT_FIRST } from './keeper-scenes.act4';
 
@@ -29,12 +29,15 @@ async function holdsFor(spec: KeeperSceneSpec, beats: string[]): Promise<(condit
 }
 
 describe('Keeper lines that pay off a setup (R34)', () => {
-    it('Mewtwo hears who called the hero once the well has said it, and still asks before', async () => {
+    it('Mewtwo hears who called the hero in its own pay-off, and the revisit still asks before the well', async () => {
         const before = keysOf(resolveKeeperBlock(MEWTWO_REVISIT.intro, await holdsFor(MEWTWO_REVISIT, ['act1.mewtwo'])));
         expect(before).toContain('story.keeper.mewtwo.revisit.intro.2');
         expect(before).not.toContain('story.keeper.mewtwo.revisit.called.1');
+        // After the well the pay-off (A2-5e, #6489) says it, once; the plain
+        // revisit only greets, and no longer says Mewtwo is still looking.
         const after = keysOf(resolveKeeperBlock(MEWTWO_REVISIT.intro, await holdsFor(MEWTWO_REVISIT, ['act2.old-well'])));
-        expect(after).toEqual([
+        expect(after).toEqual(['story.keeper.mewtwo.revisit.intro.1']);
+        expect(keysOf(resolveKeeperBlock(MEWTWO_PAYOFF.intro, () => false))).toEqual([
             'story.keeper.mewtwo.revisit.intro.1',
             'story.keeper.mewtwo.revisit.called.1',
             'story.keeper.mewtwo.revisit.called.2',

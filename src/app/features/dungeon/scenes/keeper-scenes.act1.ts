@@ -311,20 +311,48 @@ export const MEWTWO_REVISIT: KeeperSceneSpec = {
     intro: [
         k('story.keeper.mewtwo.revisit.intro.1'),
         // R34: Mewtwo asked to hear who called the hero (`story.act1.mewtwo.outro.4`).
-        // Once the well (A2-5d) has said it, he hears it, instead of still
-        // finding a question.
+        // Once the well (A2-5d) has said it, he hears it in the epilogue's own
+        // scene (`MEWTWO_PAYOFF`, #6489), so this revisit no longer says he is
+        // still looking at a question. It plays after the well only on a
+        // visit the pay-off was not handed (a guest in someone else's party).
         {
             when: { beat: 'act2.old-well' },
-            lines: [
-                k('story.keeper.mewtwo.revisit.called.1'),
-                hero('story.keeper.mewtwo.revisit.called.2'),
-                k('story.keeper.mewtwo.revisit.called.3'),
-            ],
+            lines: [],
             otherwise: [k('story.keeper.mewtwo.revisit.intro.2')],
         },
     ],
     challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
     outro: [k('story.keeper.mewtwo.revisit.outro.1')],
+    reward: REVISIT_REWARD,
+};
+
+/**
+ * A2-5e, Mewtwo pays off (doc 68 §2.7, #6489): the next Western Cave visit
+ * after Act 2's card, when the epilogue's director hands the boss floor
+ * `act2.epilogue.mewtwo`. The recognition R34 wrote for the revisit, as a
+ * scene of its own, and an outro that no longer sends the team looking.
+ * `calm`, not the revisit's `solemn`: it has been waiting to hear this, and
+ * its arrival track plays from the walk-in (the Acts 2-4 music rule, #5223).
+ */
+export const MEWTWO_PAYOFF: KeeperSceneSpec = {
+    mood: 'calm',
+    intro: [
+        k('story.keeper.mewtwo.revisit.intro.1'),
+        k('story.keeper.mewtwo.revisit.called.1'),
+        hero('story.keeper.mewtwo.revisit.called.2'),
+        k('story.keeper.mewtwo.revisit.called.3'),
+    ],
+    challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
+    outro: [k('story.keeper.mewtwo.payoff.outro.1'), k('story.keeper.mewtwo.payoff.outro.2')],
+    reward: REVISIT_REWARD,
+};
+
+/** Every Western Cave visit after the pay-off: Mewtwo has its answer, and says so in one line. */
+export const MEWTWO_HEARD: KeeperSceneSpec = {
+    mood: 'solemn',
+    intro: [k('story.keeper.mewtwo.revisit.intro.1'), k('story.keeper.mewtwo.heard.intro.1')],
+    challenge: [k('story.keeper.mewtwo.revisit.challenge.1')],
+    outro: [k('story.keeper.mewtwo.heard.outro.1')],
     reward: REVISIT_REWARD,
 };
 
@@ -355,5 +383,7 @@ export const ACT1_KEEPER_SCENES: Readonly<Record<string, KeeperSceneSpec>> = {
     ARTICUNO_REVISIT,
     MOLTRES_REVISIT,
     MEWTWO_REVISIT,
+    MEWTWO_PAYOFF,
+    MEWTWO_HEARD,
     LUGIA_REVISIT,
 };

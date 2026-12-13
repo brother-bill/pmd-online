@@ -4,7 +4,7 @@ import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
-import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
@@ -32,6 +32,9 @@ import type { BossArenaBackdropObservation } from '../lib/boss/boss-arena-backdr
 import { arenaFloorRect, arenaSlotsAround, buildBossArena } from '../lib/boss/boss-arena-builder';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { bossAlwaysShiny, storyBossShiny, storyBossShinyChance } from '../lib/boss/boss-variant';
+import { CrewTells, crewSpares } from '../lib/boss/crew-tells';
+import type { CrewTell } from '../../story/config/story-runs.config';
+import { isEnemy } from '../lib/turn-system/entity-queries';
 import {
     bossCutsceneCenter,
     bossCutsceneFlanks,
@@ -811,7 +814,8 @@ export class BossFloor {
         // A crew (a story run's gang, doc 68 §1.2): one species per spawn
         // slot, each with its own kit. Everyone else: the def's one species.
         const descentCrew = this.host.run.descent?.()?.crew;
-        const crew = this.host.run.storyRun?.()?.crew ?? descentCrew;
+        const storyCrew = this.host.run.storyRun?.()?.crew;
+        const crew = storyCrew ?? descentCrew;
         // A `phases` boss (owner R82) stands as the forme the fight is on:
         // the first on a fresh arena, the carried one after a rebuild.
         const phases = bossFloorPhases(def.boss, !!crew);
@@ -825,6 +829,11 @@ export class BossFloor {
         // `loyal-mercy` (doc 71 A4-5c): a friend the team was kind to comes
         // in weaker. Solo only: every client of a party must build the same HP.
         const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
+        // `latias-home` (doc 68 §2.4): the story fight answers a choice the
+        // save made earlier, on every boss of the arena. Solo only, as above.
+        const choiceScale = this.host.session.isActive()
+            ? 1
+            : await storyChoiceHpScale(def.id, await this.sceneStoryBeat(), id => this.host.storyState.getChoice(id));
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
         // would end a fresh starter — and so does a guardian held to its EoS
         // kit (`bossUsesLevelKit`: Frosty Forest's Articuno); other lone
@@ -846,6 +855,8 @@ export class BossFloor {
 
         if (!active()) return [];
         const bosses: EnemyEntity[] = [];
+        /** Each spawned crew member's tell, by body id (`listenForCrewTells`). */
+        const crewTells = new Map<string, CrewTell>();
         const discard = () => {
             for (const boss of bosses) { grid.remove(boss); boss.destroy(); }
             return [];
@@ -889,7 +900,7 @@ export class BossFloor {
             // this whole narrowing has to not cause.
             const species = speciesAt(i);
             const moves = kits.get(species) ?? [];
-            const hpScale = hpMultiplier * (hpScales[i] ?? 1);
+            const hpScale = hpMultiplier * (hpScales[i] ?? 1) * choiceScale;
             const boss = await this.buildBossBody({
                 id,
                 species,
@@ -905,6 +916,11 @@ export class BossFloor {
             });
             if (!active()) { boss?.destroy(); return discard(); }
             if (!boss) continue;
+            // Nib never targets the Partner (doc 68 §2.4, `crew-tells.ts`).
+            const tell = storyCrew?.[i]?.tell;
+            const spares = crewSpares(tell, this.partnerAlly()?.id ?? null);
+            if (spares) boss.spares = spares;
+            if (tell) crewTells.set(boss.id, tell);
             if (phases && i === 0) {
                 this.formeHpScale = hpScale;
                 this.formeShiny = bossShiny;
@@ -914,7 +930,25 @@ export class BossFloor {
             grid.add(boss);
             bosses.push(boss);
         }
+        if (engine && crewTells.size > 0) this.listenForCrewTells(engine, crewTells);
         return bosses;
+    }
+
+    /**
+     * A story crew's `after-hit` tells (doc 68 §2.4): Zangoose's apology and
+     * Sableye's brag, in the log after each hit that member lands on the
+     * team. The engine is this floor's own, so the hook ends with the floor.
+     */
+    private listenForCrewTells(engine: TurnEngine, byBody: ReadonlyMap<string, CrewTell>): void {
+        const tells = new CrewTells(byBody);
+        if (!tells.speaks) return;
+        engine.onEnemyStruck = (enemy, results) => {
+            const key = tells.afterStrike(enemy.id, results, id => {
+                const target = engine.getEntitiesById(id);
+                return target !== undefined && !isEnemy(target);
+            });
+            if (key) engine.addMessage(key, { name: enemy.speciesName });
+        };
     }
 
     /**

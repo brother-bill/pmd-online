@@ -279,6 +279,25 @@ describe('PlaytimeService', () => {
         expect(mutate).toHaveBeenCalledTimes(2);
     });
 
+    it('saveNow writes the counted seconds and resolves once they are written, a failed write included (PMD-ONLINE-7)', async () => {
+        const counter = TestBed.inject(PlaytimeService);
+        counter.start();
+        input();
+        await play(9);
+        await counter.saveNow();
+        expect(mutate).toHaveBeenCalledTimes(1);
+        expect(written()).toBe(9);
+        // Nothing unsaved: resolves with no write.
+        await counter.saveNow();
+        expect(mutate).toHaveBeenCalledTimes(1);
+
+        mutate.mockRejectedValueOnce(new Error('save closed'));
+        input();
+        await play(3);
+        await expect(counter.saveNow()).resolves.toBeUndefined();
+        expect(reported).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps the device id it minted, across services', async () => {
         localStorage.setItem(PLAYTIME_DEVICE_KEY, 'kept-device');
         const counter = TestBed.inject(PlaytimeService);
