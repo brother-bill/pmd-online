@@ -146,24 +146,26 @@ export type CampSceneryList = { readonly [C in CampId]?: readonly CampSceneryPie
 export const CAMP_SCENERY: CampSceneryList = {
     forest: [
         // The north bank, facing the camera across the clearing: the
-        // backdrop. Two hero conifers frame it, the log lies along the lip
+        // backdrop. Two hero conifers frame it, the log lies under the trees
         // with mushrooms at its end, and two torches mark the trail north.
+        // Every piece stands north of the 19×19 yard's top edge (y 52, #6142),
+        // and the west bank's past its west edge (x 76).
         { id: 'north-spruce', kind: 'conifer_a', x: 150, y: 10, yaw: 0, rank: 'hero' },
         { id: 'north-oak', kind: 'conifer_c', x: 440, y: 10, yaw: 0, rank: 'hero' },
-        { id: 'north-log', kind: 'log_fallen', x: 340, y: 56, yaw: 8, rank: 'hero' },
-        { id: 'north-log-shrooms', kind: 'mushroom_cluster', x: 386, y: 70, yaw: 30, rank: 'detail' },
-        { id: 'north-boulder', kind: 'boulder', x: 80, y: 70, yaw: 0, rank: 'hero' },
-        { id: 'north-boulder-fern', kind: 'fern', x: 121, y: 68, yaw: -10, rank: 'detail' },
-        { id: 'north-rock', kind: 'rock_mossy_a', x: 180, y: 66, yaw: 40, scale: 0.8, rank: 'dressing' },
-        { id: 'north-torch-west', kind: 'torch_post', x: 206, y: 50, yaw: 0, rank: 'hero' },
-        { id: 'north-torch-east', kind: 'torch_post', x: 294, y: 46, yaw: 0, rank: 'hero' },
-        { id: 'north-flowers', kind: 'flower_bush', x: 318, y: 18, yaw: 0, rank: 'dressing' },
+        { id: 'north-log', kind: 'log_fallen', x: 346, y: 24, yaw: 8, rank: 'hero' },
+        { id: 'north-log-shrooms', kind: 'mushroom_cluster', x: 296, y: 22, yaw: 30, rank: 'detail' },
+        { id: 'north-boulder', kind: 'boulder', x: 44, y: 66, yaw: 0, rank: 'hero' },
+        { id: 'north-boulder-fern', kind: 'fern', x: 58, y: 110, yaw: -10, rank: 'detail' },
+        { id: 'north-rock', kind: 'rock_mossy_a', x: 214, y: 20, yaw: 40, scale: 0.8, rank: 'dressing' },
+        { id: 'north-torch-west', kind: 'torch_post', x: 206, y: 44, yaw: 0, rank: 'hero' },
+        { id: 'north-torch-east', kind: 'torch_post', x: 294, y: 44, yaw: 0, rank: 'hero' },
+        { id: 'north-flowers', kind: 'flower_bush', x: 262, y: 20, yaw: 0, rank: 'dressing' },
         // The west bank: a stump and a slab under the trees, a flower bush,
         // a second oak, and small things at its foot.
-        { id: 'west-stump', kind: 'stump_small', x: 62, y: 168, yaw: 15, rank: 'hero' },
-        { id: 'west-flowers', kind: 'flower_bush', x: 72, y: 206, yaw: 0, rank: 'dressing' },
+        { id: 'west-stump', kind: 'stump_small', x: 56, y: 168, yaw: 15, rank: 'hero' },
+        { id: 'west-flowers', kind: 'flower_bush', x: 56, y: 210, yaw: 0, rank: 'dressing' },
         { id: 'west-slab', kind: 'rock_mossy_b', x: 56, y: 252, yaw: 75, rank: 'hero' },
-        { id: 'west-shrooms', kind: 'mushroom_cluster', x: 78, y: 292, yaw: -20, rank: 'detail' },
+        { id: 'west-shrooms', kind: 'mushroom_cluster', x: 60, y: 292, yaw: -20, rank: 'detail' },
         { id: 'west-oak', kind: 'conifer_c', x: 30, y: 350, yaw: 0, scale: 0.9, rank: 'hero' },
         { id: 'west-grass', kind: 'grass_clump', x: 80, y: 380, yaw: 0, rank: 'detail' },
         { id: 'west-bush', kind: 'bush_round', x: 62, y: 420, yaw: 10, rank: 'dressing' },
@@ -180,7 +182,7 @@ export const CAMP_SCENERY: CampSceneryList = {
         { id: 'south-torch-west', kind: 'torch_post', x: 214, y: 500, yaw: 0, rank: 'hero' },
         { id: 'south-torch-east', kind: 'torch_post', x: 292, y: 500, yaw: 0, rank: 'hero' },
         { id: 'south-slab', kind: 'rock_mossy_b', x: 170, y: 496, yaw: 20, scale: 0.8, rank: 'dressing' },
-        { id: 'south-stump', kind: 'stump_small', x: 340, y: 494, yaw: -40, rank: 'dressing' },
+        { id: 'south-stump', kind: 'stump_small', x: 334, y: 502, yaw: -40, rank: 'dressing' },
         { id: 'south-shrooms', kind: 'mushroom_cluster', x: 362, y: 506, yaw: 0, rank: 'detail' },
         { id: 'south-grass-west', kind: 'grass_clump', x: 198, y: 512, yaw: 0, rank: 'detail' },
         { id: 'south-grass-east', kind: 'grass_clump', x: 306, y: 512, yaw: 40, rank: 'detail' },

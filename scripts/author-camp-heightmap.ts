@@ -23,7 +23,7 @@
  *
  * `--reflatten-yard` is the second mode, for a PNG that exists and may be
  * hand-edited (#4606, when the largest yard grew from 13×13 to 15×15; #6142,
- * when Snow, Cliff and Canyon grew to 19×19). It reads the committed PNG,
+ * when Snow, Cliff, Canyon and then Forest grew to 19×19). It reads the committed PNG,
  * flattens ONLY the yard square (and the one texel ring that interpolates
  * into it) at the door texel's own value, blends the texels within
  * `yardBlendPx` of the square towards it, and leaves every other texel

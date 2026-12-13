@@ -47,8 +47,8 @@ export const CAMP_PICKUP_ITEMS: readonly string[] = ['wood', 'twigs', 'plant_fib
 /** Each terrain's nodes, by terrain. A missing terrain has none. */
 export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPickupNode[]>>> = {
     forest: [
-        // The east pocket under the tree line, past the yard's top corner.
-        { id: 'fallen-branch', x: 352, y: 152, itemId: 'wood', qty: 1 },
+        // The south-west corner under the tree line, below the 19×19 yard (#6142).
+        { id: 'fallen-branch', x: 144, y: 416, itemId: 'wood', qty: 1 },
         // The south-west clearing below the yard, two spots apart.
         { id: 'twig-pile', x: 160, y: 360, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },

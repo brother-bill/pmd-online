@@ -472,14 +472,15 @@ which the service worker's `local-assets` group already caches.
 ### 4.1 Per-camp yard limits (#6142, 2026-12-13)
 
 A yard is sold only as large as its camp's ground holds
-(`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Snow, Cliff and Canyon hold the
-19×19 (`grand`, through the 17×17 `broad`); Forest, Cave Stop, Spring and
+(`YARD_LIMIT_BY_CAMP`, owner 2026-12-09). Forest, Snow, Cliff and Canyon
+hold the 19×19 (`grand`, through the 17×17 `broad`); Cave Stop, Spring and
 Garden stop at the 15×15 (`full`).
 
-- **Why those three.** From the door, the nearest arrival point, road sign
+- **Why those four.** From the door, the nearest arrival point, road sign
   or road home is 236 px off on the Snow, 344 on the Cliff and 200 on the
-  Canyon, and a 19×19 yard reaches 152. On the other four, one of them is
-  inside a 17×17.
+  Canyon, and a 19×19 yard reaches 152. The Forest got there by a re-lay
+  (#6142 follow-up C, §14.13): its nearest is now the road home, 155 px
+  off. On the other three, one of them is inside a 17×17.
 - **The Garden stays at 15×15** (#6142 follow-up C, 2026-12-13). Its yard
   is the one path past the house (§14.6), three to five cells wide, and the
   15×15 already spans that path from hedge to hedge. A bigger square only
@@ -504,7 +505,7 @@ Garden stop at the 15×15 (`full`).
     arriving hero, `tutorial-thanks-cutscene.ts`), and it already lies
     inside the 15×15.
 - **The heightmap.** Each camp's flat square is its own limit
-  (`campYardSquare(door, camp)`). The three were re-flattened with
+  (`campYardSquare(door, camp)`). The four were re-flattened with
   `pnpm run author:camp-heightmap <camp> --reflatten-yard`. The re-flatten
   now keeps every texel under a map collider (the edge bank and its trees,
   the Canyon's river, the Cliff's drop) unless a cell the yard does not
@@ -521,6 +522,8 @@ Garden stop at the 15×15 (`full`).
   - Canyon: the bridge stands 22 px west of the painting's rails, with the
     water still under its deck. The north-east mesa face and shrub went
     higher on the mesa, and the Wares stall went 16 px west.
+  - Forest: the arrival, the road home and the road sign went 80 px south,
+    and the north and west banks' scenery and one pickup moved (§14.13).
 - **The editor's camera.** It frames the 19×19 at about 18.2 on a desktop
   beside the palette. That is past the walk's 15, so `CAMP_3D.camera` has a
   `fitMaxDistance` (19) for the editor's fit alone. The walk's zoom, and the
@@ -2288,3 +2291,66 @@ the night's floor model (mid-gray roof and darkest wall, 60–90).
 - `camp-3d-look-recorded.json` was re-recorded: the Forest is bit for bit
   the same, and in each other camp only the keys its rows set moved, with
   `meanLight`, which follows them.
+
+### 14.13 The Forest, re-laid for the 19×19 yard (#6142 follow-up C, 2026-12-13)
+
+The Forest is the default camp and the 3D pilot. Its 15×15 yard reached
+120 px from the door (228,204), and its arrival point (350,304) was 122 px
+off, the road sign (340,344) 140. A 19×19 reaches 152, so both stood inside
+it. The road home (383,304, 8×16) was already 155 px off. (The ticket also
+named a "north road home" about 124 px off. That is PMDO's `north_exit`
+rect. No descriptor wires it, and the map's `North_Exit` collider walls the
+north trail off at y 76–80. The plot has one way off, the east `hub` rect.)
+
+**What moved: the arrival, not the door.** Moving the door would move every
+saved yard with it (yards are door-relative), and the clearing is only 15
+to 17 cells wide between the banks. West of 188, where the arrival and the
+sign would clear a 19×19, a door would push a saved 15×15's west columns
+onto the bank, where the yard refuses a cell. So the door stays, and no
+saved piece moves or loses its cell.
+
+The east tree line is painted as three equal alcoves, 80 px apart (the
+colliders repeat with that period: x 392 is open at y 224–240, 304–320 and
+384–400). The road home stood in the middle one. It now stands in the
+lower one, and the arrival and the sign moved with it, 80 px south each:
+
+| point | before | after |
+|---|---|---|
+| `hub` exit | (383,304) 8×16 | (383,384) 8×16 |
+| `spawn` (and the descriptor's `spawnDefault`) | (350,304) | (350,384) |
+| `sign` | (340,344) | (340,424) |
+
+Nothing was repainted. The fixture was re-emitted
+(`pnpm run emit:map-obstacles forest`).
+
+- **The square.** The 19×19 round the door is x 76–380, y 52–356. It spans
+  the clearing from bank to bank and reaches the north trail's mouth. Its
+  cells over the banks are refused, as on the Cliff and the Canyon. Free
+  cells: 163 at 15×15, 190 at 17×17, 210 at 19×19. The gain is smaller
+  than a ring (64, then 72) because the clearing's width holds about 15
+  cells; the new ground is mostly rows at the top and bottom.
+- **The heightmap** was re-flattened
+  (`pnpm run author:camp-heightmap forest --reflatten-yard`): 336 texels
+  changed, flat at 91, and 923 texels under the banks kept their bytes.
+- **Scenery** (`CAMP_SCENERY.forest`). The north bank's log, its
+  mushrooms, the mossy rock, the trail's two torches and the flower bush
+  now stand north of y 52, under the trees behind the lip. The torches
+  moved 2 to 6 px; the log went from y 56 to 24 and the mushrooms to its
+  west end. The north-west boulder and its fern, and the west bank's
+  stump, flowers and mushrooms, moved west of x 76 (the boulder from x 80
+  to 44). The south stump moved 6 px west and 8 south, a walk-up radius
+  off the new sign.
+- **Pickups.** `fallen-branch` moved from the east pocket under the tree
+  line (352,152), which is inside the square now, to the south-west corner
+  (144,416). The other two already lay below the square.
+- **The Wares stall** (284,404) already stood below the square, and still
+  passes `wares-stall-reach.spec.ts` beside the new arrival and sign.
+- **The campfire** is dressing on the yard's own grid (`CAMP_DRESSING`,
+  two cells right and three down from the door). It is in every yard by
+  design, and its cells are refused to new pieces. It did not move.
+- **The ground cover's counts** on the Forest moved by a few plants a kind
+  with the road home's trail (`camp-3d-ground-cover.spec.ts`); the draws
+  are the same.
+- **e2e.** The smoke tier's home journeys stand on the Forest
+  (`home-arrival`, `plot-round-trip`) and read the arrival and road home
+  off the map, so they follow the move.

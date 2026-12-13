@@ -208,7 +208,7 @@ describe('the Forest\'s wild flowers, full size', () => {
         const { stationClear } = CAMP_3D.wildFlowers;
         const k = camp.field.worldPerPx;
         // The facts carry the map's walk-up points and the walker's arrival spot.
-        expect(camp.facts.stations).toContainEqual({ x: 350, y: 304 });
+        expect(camp.facts.stations).toContainEqual({ x: 350, y: 384 });
         const points = [...camp.facts.stations!, camp.facts.sign!, camp.facts.wares!];
         for (const plant of plants) {
             for (const point of points) {

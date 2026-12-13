@@ -8,8 +8,8 @@ vi.mock('phaser', async () => (await import('../../../../testing/phaser.mock')).
 /**
  * A yard bigger than its camp holds, on the plot (#6142).
  *
- * Every camp holds 15×15 today, so the 19×19 yard is built here: the yard a
- * camp raised to 19×19 would sell, after a Change of Ground onto Forest. What
+ * The 19×19 yard is built here (Forest, Snow, Cliff and Canyon sell it),
+ * after a Change of Ground onto the Cave Stop, which holds 15×15. What
  * the scene draws, collides and hands the 3D frame is `yardRoom()`; what it
  * writes back is the save's own room, every piece in it.
  */
@@ -30,7 +30,7 @@ function scene(options: { snapshot?: { terrain: string; rooms: RoomLayout[] } | 
     const plot = Object.assign(Object.create(PlotScene.prototype) as PlotScene, {
         visits: { snapshot: () => options.snapshot ?? null, readOnly: () => !!options.snapshot },
         editor: { rooms: () => options.rooms ?? [grandYard()], tier: () => 2, blockedGround: () => new Set<string>(), applyRooms },
-        terrains: { def: () => terrainFor('forest') },
+        terrains: { def: () => terrainFor('cavestop') },
         scene: { isActive: () => true },
         garden: { today: async () => '2026-12-13' },
         gardenDay: '2026-12-13',
@@ -52,7 +52,7 @@ describe('the plot on a camp that holds a smaller yard (#6142)', () => {
     });
 
     it('hides them from a visitor too, on the OWNER\'s camp from the snapshot', () => {
-        const { call } = scene({ snapshot: { terrain: 'forest', rooms: [grandYard()] }, rooms: [] });
+        const { call } = scene({ snapshot: { terrain: 'cavestop', rooms: [grandYard()] }, rooms: [] });
         expect(call<RoomLayout>('yardRoom').placed).toEqual([INSIDE]);
     });
 
