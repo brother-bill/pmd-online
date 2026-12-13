@@ -3,6 +3,10 @@ import { cameraShade } from '../../features/home/scenes/camera-shade';
 import { WorldMapService } from '../../features/town/services/world-map.service';
 import { StoryDevStateService } from '../../core/services/dev-state/story-dev-state.service';
 import { SceneLedgerStageService } from '../../features/town/services/story-stage/scene-ledger-stage.service';
+import { TranslateService } from '@ngx-translate/core';
+import { gameScenePackRegistries } from '../../features/player-stories/lib/pack-registries';
+import { readAndValidateScenePack } from '../../features/player-stories/lib/validate-pack';
+import { ScenePackPlayerService } from '../../features/player-stories/services/scene-pack-player.service';
 import { StoryDevService } from '../../features/dev-tools/services/story-dev/story-dev.service';
 import { dungeonStageSnapshot } from './dungeon-stage-diagnostics';
 import { liveWalker, type SceneWalker } from './live-walker';
@@ -2223,6 +2227,22 @@ export class TestApiService implements TestApiHookSink {
                     scene: scene?.scene.key ?? null,
                     actors: (stage?.actorFrames?.() ?? []).map(frame => frame.species),
                 };
+            },
+            /**
+             * Play a player's scene pack (doc 90 §2, PS-5) on the scene the
+             * player stands in, as the shelf's Play does: the pack (or a
+             * pack file) as JSON text, read and held to the game's validator
+             * first. `premises` answers the pack's premises (absent: each is
+             * asked in the box). Resolves when the sitting is over.
+             *   await __pmdTestApi.playScenePack(JSON.stringify(pack), {})
+             */
+            playScenePack: async (text: string, premises?: Record<string, string>) => {
+                const english: unknown = this.injector.get(TranslateService).translations['en'];
+                const read = await readAndValidateScenePack(text, gameScenePackRegistries({ english }));
+                if (!read.ok) return { ok: false as const, reason: read.reason, issues: [...read.issues] };
+                const played = await this.injector.get(ScenePackPlayerService).play(read.pack, premises ? { premises } : { premises: 'ask' });
+                if (!played.ok) return { ok: false as const, reason: played.reason, issues: [] };
+                return { ok: true as const, reason: played.result.reason, blocksPlayed: played.result.blocksPlayed, choices: Object.fromEntries(played.result.choices) };
             },
             /**
              * Put up a story box reading `lines`, opened as incidental flavour

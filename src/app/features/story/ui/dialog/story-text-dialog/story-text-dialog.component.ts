@@ -84,6 +84,12 @@ export interface StoryChoiceOption {
     key: string;
     /** Already-resolved display label. */
     label: string;
+    /**
+     * The label's language when it is not the game's (a player's own words
+     * in a story they made, doc 90 §1.3): set as the button's `lang`, WCAG
+     * 3.1.2. Absent for our own text, which is the page's language.
+     */
+    lang?: string;
 }
 
 /**
@@ -132,6 +138,14 @@ export interface StoryLine {
      * `SceneLine.thought`; doc 14 §4a.
      */
     thought?: boolean;
+    /**
+     * The line's language when it is not the game's: a player's own words in
+     * a story they made (doc 90 §1.3), never translated. Set as the line's
+     * `lang` (WCAG 3.1.2, Language of Parts), which a screen reader voices
+     * by and the fallback-face line height keys on. Absent for our own
+     * lines, which are the page's language.
+     */
+    lang?: string;
     /** Attach a choice: the line is the prompt, options render below it. */
     choice?: StoryChoice;
     /**
@@ -359,7 +373,7 @@ export type StoryTextResult = Record<string, string>;
                     <!-- A thought (StoryLine.thought) is drawn apart from
                          speech on the slot, so the typed line and its sizer
                          share the slant and the rule. -->
-                    <div class="line-slot" [class.thought]="thought()">
+                    <div class="line-slot" [class.thought]="thought()" [attr.lang]="lineLang()">
                         <p class="story-line">
                             @for (part of parts(); track $index) {
                                 @if (part.mark === 'item') {
@@ -398,6 +412,7 @@ export type StoryTextResult = Record<string, string>;
                                     class="choice-option"
                                     [class.focused]="focusedOption() === i"
                                     [disabled]="partyPicked()"
+                                    [attr.lang]="opt.lang ?? null"
                                     (focus)="focusedOption.set(i)"
                                     (click)="pickAt(i); $event.stopPropagation()">
                                     <span class="choice-cursor" aria-hidden="true">{{
@@ -995,6 +1010,9 @@ export class StoryTextDialogComponent {
 
     /** The line is thought, not said (`StoryLine.thought`). */
     protected readonly thought = computed(() => this.currentLine().thought === true);
+
+    /** The line's own language (`StoryLine.lang`), or null for the page's. */
+    protected readonly lineLang = computed(() => this.currentLine().lang ?? null);
 
     /**
      * The speaker's name as the tag and the screen reader give it: the name,

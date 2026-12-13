@@ -18,7 +18,7 @@ import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { storySfxKey } from '../../../story/config/story-sound.config';
-import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../dungeon/scenes/keeper-memory';
+import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../../shared/lib/cutscene-stage/memory-shades';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';

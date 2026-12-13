@@ -24,9 +24,11 @@ export interface StorySpeakerInfo {
 
 /**
  * A cast member as the box's speaker: a shiny one speaks with the shiny
- * portrait, the same coat `spriteVariantFor` draws their body in.
+ * portrait, the same coat `spriteVariantFor` draws their body in. Exported
+ * for a line whose words are not one of our keys (a player's own story,
+ * doc 90 §1.3), which `StoryScript` never builds.
  */
-function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
+export function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: string): StorySpeaker {
     const coat: PortraitCoat = { ...who.variant, ...(who.shiny ? { shiny: true } : {}) };
     return {
         dexNo: who.dexNo,

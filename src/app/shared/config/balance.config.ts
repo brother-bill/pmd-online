@@ -2059,6 +2059,29 @@ export const BALANCE = {
          * `keeper-to-pack.ts`).
          */
         keeperFightCutMs: 1200,
+        /**
+         * A whole tile on a painted stage, in the painting's own pixels (doc
+         * 90 §1.4, `painted-anchors.ts`): how far a `step` moves a body. A
+         * Pokémon sprite is drawn at the painting's scale, about one and a
+         * half of these tall, so a step reads as a body's width.
+         */
+        paintedTilePx: 20,
+        /** A cast member stepping on or off a painted stage: its fade (Reduce motion: a cut). */
+        paintedEnterMs: 300,
+        /** A painted stage coming up, or the next scene's taking its place. */
+        paintedStageInMs: 600,
+        /** The last painted stage lifting at the sitting's end, back to the room. */
+        paintedStageOutMs: 700,
+        /** A `{ black }` over a painted stage, down and back up. */
+        paintedBlackInMs: 700,
+        paintedBlackOutMs: 900,
+        /** `{ white }`: the fade to white, and back (a Keeper scene's own lengths). */
+        paintedWhiteInMs: 1600,
+        paintedWhiteOutMs: 900,
+        /** A `{ music }` crossfade, and the room's own track coming back after. */
+        musicFadeMs: 900,
+        /** A cameo's glide when its direction names no length. */
+        cameoGlideMs: 4000,
     },
 
     /**
