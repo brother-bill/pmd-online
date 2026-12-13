@@ -2156,6 +2156,12 @@ export const BALANCE = {
          * the navigation, but never longer than this (`AppUpdateService.reload`).
          */
         reloadWaitMs: 5_000,
+        /**
+         * An old tab that met a missing chunk saves before it reloads itself
+         * (`AppUpdateService.reloadForStaleChunk`, PMD-ONLINE-7), but never
+         * waits longer than this for the save: the reload goes ahead.
+         */
+        chunkReloadSaveMs: 3_000,
     },
 
     /**

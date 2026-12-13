@@ -210,8 +210,10 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    breadcrumbs, not issues: they are what a working party does.
  *  - A lazy chunk that failed to load (PMD-ONLINE-7) is still sent, and asks
  *    `AppUpdateService.chunkFailed` whether this tab is an old build, which
- *    puts the update prompt up. Every failed import ends here, whoever
- *    caught it (a scene's curtain, a dialog, an un-awaited load).
+ *    saves and reloads it once (or puts the update prompt up). Every failed
+ *    import ends here, whoever caught it (a scene's curtain, a dialog, an
+ *    un-awaited load, a call site's own `captureException`, a router
+ *    navigation).
  *  - A cutscene stopped because its scene shut down (`CutsceneCancelledError`,
  *    `cutscene-run.ts`) is not sent: the story stopped where it was and its
  *    beat stays due, which is the intended outcome, not a fault.
@@ -576,7 +578,14 @@ export class CrashReportService extends SharedCrashReportService {
         const where = context.tags['where'] ?? 'direct';
         // A held abort let go comes back here: recorded and judged already.
         if (this.isReleasedAbort(error)) return super.captureException(error, context);
-        if (!this.deduplicating) this.recent.record(error, where);
+        if (!this.deduplicating) {
+            this.recent.record(error, where);
+            // A call site that sends what it caught (the road out between
+            // two maps, the commonest lazy load there is) never passed
+            // through `interceptDeduplicated`: an old tab's missing chunk
+            // there went to Sentry and nothing else (PMD-ONLINE-7).
+            if (isStaleChunkError(error)) void this.appUpdate.chunkFailed();
+        }
         if (!(error instanceof SaveDatabaseOpenError) && this.absorbSaveFailure(error, where, () => this.captureException(error, context))) {
             return;
         }
