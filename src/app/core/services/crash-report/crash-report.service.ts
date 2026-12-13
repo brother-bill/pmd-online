@@ -16,6 +16,7 @@ import {
     SAVE_REOPENED_REPORT,
     SaveDatabaseClosedService,
     isDatabaseClosedError,
+    isReopenableClosedError,
     type SaveClosedDetail,
     type SaveClosedVia,
 } from '../database/save-database-closed';
@@ -200,6 +201,9 @@ export function pmdCrashReportingOptions(): CrashReportingOptions {
  *    once, as a degradation (`reportSaveClosed`). Closed by a `versionchange`
  *    (a newer build retired the database) it is `info`: counted, not sent. A close the tab reopened
  *    from is reported once a page, as information (`reportSaveReopened`).
+ *    A call that met Dexie's `DatabaseClosedError` with the save still
+ *    open (PMD-ONLINE-G) asks for that reopen first, and the save is
+ *    called lost only when the reopen fails.
  *  - Party connectivity breadcrumbs, allow-listed so nothing but the event,
  *    the attempt number and a few enum facts is recorded
  *    (`connectivityBreadcrumb`). A pairing and a graceful link drop are
@@ -400,7 +404,8 @@ export class CrashReportService extends SharedCrashReportService {
      *
      * While the save is reopening after the browser closed it, a failed
      * write or read is what that close looks like from the inside, so it
-     * goes to devtools only and does not end the reopen. So does anything
+     * goes to devtools only and does not end the reopen (the reopen's own
+     * verdict carries `reopen`, and is never swallowed). So does anything
      * while the tab replaces its own database (`SaveDatabaseClosedService.replacing`).
      */
     reportSaveClosed(via: SaveClosedVia, detail: SaveClosedDetail = {}): void {
@@ -411,7 +416,7 @@ export class CrashReportService extends SharedCrashReportService {
             console.warn('[crash-report] (save database being replaced: its old connection failing, not a closed save)', via, detail);
             return;
         }
-        if (via === 'write' && this.closedSave.state() === 'reopening') {
+        if (via === 'write' && this.closedSave.state() === 'reopening' && detail.reopen === undefined) {
             // A write the close failed is the reopen's to settle.
             if (detail.change !== 'delete') {
                 console.warn('[crash-report] (save database reopening)', detail);
@@ -442,10 +447,12 @@ export class CrashReportService extends SharedCrashReportService {
      * document as it was (`DatabaseService`, PMD-ONLINE-G). Sent once a page
      * (the dedupe keys on `where`), as information: on an iPhone it is every
      * app switch, and how often it works is the one thing worth counting.
+     * `via` is what started it: the browser's `close`, or a call that met a
+     * connection Dexie had lost (`write`, with the call's `at`).
      */
-    reportSaveReopened(detail: SaveClosedDetail): void {
-        console.info('[save] reopened after the browser closed it', detail);
-        this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags('close', detail), 'info');
+    reportSaveReopened(detail: SaveClosedDetail, via: SaveClosedVia = 'close'): void {
+        console.info('[save] reopened after its connection closed', via, detail);
+        this.captureDegradation(SAVE_REOPENED_REPORT.where, SAVE_REOPENED_REPORT.message, this.saveClosedTags(via, detail), 'info');
     }
 
     /**
@@ -611,6 +618,13 @@ export class CrashReportService extends SharedCrashReportService {
             return true;
         }
         if (!isDatabaseClosedError(error)) return false;
+        if (isReopenableClosedError(error) && this.closedSave.reopenAfterFailure({ at: where })) {
+            // Dexie lost its connection with no `close` the tab heard
+            // (PMD-ONLINE-G): the save is reopened, and only a reopen that
+            // fails calls it lost, reporting it then.
+            console.warn('[crash-report] (save connection lost: reopening the save)', { where }, error);
+            return true;
+        }
         console.error('[crash-report] (save database closed)', { where }, error);
         // A read too: RxDB's COL21 on a closed collection counts (PMD-ONLINE-1J,
         // `getTownRecords`). Still `write`: a failed call, whichever it was.

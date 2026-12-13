@@ -54,6 +54,7 @@ import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
+import { SAVE_INDEXED_DB } from './save-indexed-db';
 
 interface QuizAnswer {
     id: string;
@@ -1071,6 +1072,8 @@ export class DatabaseService {
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
+    private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
 
     private database: MyDatabase | null = null;
     /**
@@ -1128,11 +1131,16 @@ export class DatabaseService {
      * life of the page: slot 1 is `pmd_online_db`, as it always was, and a
      * switch to another slot reloads rather than reopening.
      */
-    private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
+    private readonly DB_NAME = this.indexedDbSeam?.name ?? saveDatabaseName(activeSaveSlot());
     /** The connections and revisions a reopen works from (`save-database-reopen.ts`). */
     private readonly reopen = new SaveReopen();
     /** What the first `close` of the current reopen said, for its report. */
     private reopenDetail: SaveClosedDetail = {};
+    /**
+     * What started the current reopen: the browser's `close`, or a call that
+     * met a connection Dexie had lost (`write`, `reopenAfterFailure`).
+     */
+    private reopenVia: SaveClosedVia = 'close';
     /**
      * The Dexie databases this tab has deleted after migrating out of them
      * (`retireDatabase`); their connection events are this tab's own. Never
@@ -1160,6 +1168,7 @@ export class DatabaseService {
         retireMigratedStorage(
             validatedSaveStorage(
                 getRxStorageDexie({
+                    ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
                     onCreate: (dexie, name) => {
                         this.reopen.connectionCreated(dexie);
                         watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
@@ -1170,7 +1179,8 @@ export class DatabaseService {
             name => this.retireDatabase(name),
         ),
         () => this.closedSave.writable(),
-        instance => this.reopen.track(instance),
+        (instance, unguarded) => this.reopen.track(instance, unguarded),
+        detail => this.closedSave.reopenAfterFailure(detail),
     );
     private resolveReady!: () => void;
     /**
@@ -1220,6 +1230,9 @@ export class DatabaseService {
     readonly recreated = this._recreated.asReadonly();
 
     constructor() {
+        // A call that met a connection Dexie lost asks for the reopen here,
+        // from the storage guard or from the crash reporter.
+        this.closedSave.setReopener(detail => this.reopenAfterFailure(detail));
         // Set up plugins immediately. Nothing awaits this; it is tracked so
         // the unit suite can (`background-chunk-loads.ts`), since every spec
         // that builds a real DatabaseService starts it.
@@ -1451,11 +1464,37 @@ export class DatabaseService {
             this.reopen.connectionClosed(connection);
             if (this.closedSave.markReopening()) {
                 this.reopenDetail = detail;
+                this.reopenVia = 'close';
                 void this.reopenWhenVisible();
             }
             return;
         }
         this.crashReports.reportSaveClosed(via, detail);
+    }
+
+    /**
+     * A read or write met Dexie's `DatabaseClosedError` while the save reads
+     * open (PMD-ONLINE-G: 102 a day at `playtime/read`, the tab visible).
+     * Dexie had lost its connection with no `close` event the tab heard: its
+     * own reopen after a connection the browser was closing failed, or the
+     * event never came. Before, the first such call closed the save for good
+     * and put Reload up, though the database was there all along.
+     *
+     * Now it is the browser's `close` again: every connection Dexie no longer
+     * holds is opened, every collection checked, and the calls waiting go
+     * through (`reopenWhenVisible`). The save is called lost only when that
+     * fails. True when this started the reopen; false when no save is open
+     * (an open's or a recreate's own failures, which they report).
+     */
+    private reopenAfterFailure(detail: SaveClosedDetail): boolean {
+        if (!this.database || this.closedSave.replacing()) return false;
+        this.repairInterrupted?.();
+        this.reopen.markDisconnected(connection => connection.name === undefined || !this.retiringDatabases.has(connection.name));
+        if (!this.closedSave.markReopening()) return this.closedSave.state() === 'reopening';
+        this.reopenDetail = detail;
+        this.reopenVia = 'write';
+        void this.reopenWhenVisible();
+        return true;
     }
 
     /**
@@ -1479,13 +1518,14 @@ export class DatabaseService {
         } while (outcome.ok && this.reopen.closedCount > 0);
         if (this.closedSave.state() !== 'reopening') return;
         const detail: SaveClosedDetail = { ...this.reopenDetail, reopen: reopenTag(outcome) };
+        const via = this.reopenVia;
         if (outcome.ok) {
             this.closedSave.markReopened();
-            this.crashReports.reportSaveReopened(detail);
+            this.crashReports.reportSaveReopened(detail, via);
             return;
         }
-        console.error('[save] could not reopen the save the browser closed', outcome);
-        this.crashReports.reportSaveClosed('close', detail);
+        console.error('[save] could not reopen the save after its connection closed', outcome);
+        this.crashReports.reportSaveClosed(via, detail);
     }
 
     /**

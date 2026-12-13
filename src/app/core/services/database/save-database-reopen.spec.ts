@@ -361,6 +361,43 @@ describe('save database reopened after the browser closed it', () => {
         expect(seen).toEqual(['close', 'close']);
     });
 
+    it('passes on a close that comes while Dexie holds no connection: its own reopen failed, and nothing replaced it', () => {
+        const first = { generation: 1 };
+        let onClose!: (event?: SaveConnectionEvent) => void;
+        const seen: SaveClosedVia[] = [];
+        watchSaveConnection(
+            {
+                on: (event: string, listener: (event?: SaveConnectionEvent) => void) => {
+                    if (event === 'close') onClose = listener;
+                },
+                backendDB: () => null,
+            },
+            'rxdb-dexie-pmd_online_db--9--pmdProfile',
+            via => seen.push(via),
+        );
+        onClose({ target: first });
+        expect(seen).toEqual(['close']);
+    });
+
+    it('marks the connections Dexie no longer holds for the reopen, leaving out the ones it is told to', async () => {
+        const reopen = new SaveReopen();
+        const held = fakeConnection();
+        const lost = fakeConnection();
+        const retired = fakeConnection();
+        lost.connection.close({ disableAutoOpen: false });
+        retired.connection.close({ disableAutoOpen: false });
+        reopen.connectionCreated(held.connection);
+        reopen.connectionCreated(lost.connection);
+        reopen.connectionCreated(retired.connection);
+
+        expect(reopen.markDisconnected(connection => connection !== retired.connection)).toBe(1);
+        expect(reopen.markDisconnected(connection => connection !== retired.connection)).toBe(0);
+        expect(await reopen.reopen()).toEqual({ ok: true, connections: 1 });
+        expect(lost.calls).toEqual(['close:false', 'open']);
+        expect(held.calls).toEqual([]);
+        expect(retired.calls).toEqual(['close:false']);
+    });
+
     describe('in the game', () => {
         function make() {
             const confirm = vi.fn<(data: ConfirmData) => Promise<boolean>>().mockResolvedValue(true);
@@ -504,7 +541,7 @@ describe('save database reopened after the browser closed it', () => {
             await expect(write).resolves.toBe(true);
             expect(closed.state()).toBe('open');
             expect(reportSaveClosed).not.toHaveBeenCalled();
-            expect(reportSaveReopened).toHaveBeenCalledWith({ collection: '_rxdb_internal', reopen: 'ok' });
+            expect(reportSaveReopened).toHaveBeenCalledWith({ collection: '_rxdb_internal', reopen: 'ok' }, 'close');
         });
 
         it('a reopen that fails closes the save for good, with why', async () => {
