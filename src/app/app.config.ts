@@ -23,6 +23,7 @@ import { provideAmbience } from './core/services/ambience/ambience.providers';
 import { provideAudioSettings } from './core/services/audio-settings/audio-settings.providers';
 import { provideBuildStampedTranslations } from './shared/providers/build-stamped-translate-loader';
 import { provideDocumentLanguage } from './shared/providers/document-language.provider';
+import { provideFocusZoomReset } from './shared/providers/focus-zoom-reset.provider';
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
@@ -57,6 +58,7 @@ import { providePartyRoster } from './features/multiplayer/services/party-roster
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
+import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideHelperBadge } from './features/multiplayer/services/helper-badge.service';
@@ -135,6 +137,7 @@ export const appConfig: ApplicationConfig = {
         // <html lang> follows the active pack: the dialog heading's
         // fallback-face line box is keyed on :lang() (styles.scss).
         provideDocumentLanguage(),
+        provideFocusZoomReset(),
         providePmdSoundFx(),
         // The sea at the Landing and the lake at the pond, at master × music, live, let go at every scene visit start (`AmbienceService`).
         provideAmbience(),
@@ -186,6 +189,8 @@ export const appConfig: ApplicationConfig = {
         // The wallet a dungeon run can spend from (owner 2026-12-06).
         provideCarriedWallet(),
         provideRunRest(),
+        // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
+        provideRunInPlay(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
         provideAllyOrdersSave(),
         // Settings → Account's card reads a guest's team name and leader from the save (`LOCAL_TEAM_CARD`).

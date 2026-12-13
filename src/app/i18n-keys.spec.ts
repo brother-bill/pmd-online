@@ -16,12 +16,14 @@ import {
     MARKET_ERROR_CODES,
     WARES_SEASON_IDS,
     WARES_WEEKDAYS,
+    BUG_REPORT_KINDS,
     parseTranslationState,
     reconcileState,
     serializePack,
     serializeState,
 } from '@singularity/pmd-contracts';
-import type { TranslationPack } from '@singularity/pmd-contracts';
+import type { BugReportDiagnostics, TranslationPack } from '@singularity/pmd-contracts';
+import type { BugReportPreviewField } from './features/settings/services/bug-report/bug-report.service';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { QUIZ_LENGTHS } from './features/story/scenes/personality-quiz/quiz-sitting';
 import { STORY_MARKS, parseStoryMarkup, storyMarkupCounts, storyMarkupProblems } from './features/story/ui/dialog/story-text-dialog/story-markup';
@@ -344,6 +346,15 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // Settings → Video's quality rows and the camp's step-down notice: every `GraphicsMode`.
     'story.settings.video.preset.*.name': one(GRAPHICS_MODES),
     'story.settings.video.preset.*.desc': one(GRAPHICS_MODES),
+    // "Report a bug" (issue-report-dialog.component.ts): the kind picker's
+    // three cards, the preview's row labels (every row it shows: the kind
+    // and the words are the picker and the box, so they have no label), and
+    // the device row's form factor.
+    'story.issueReport.kind.*': one(BUG_REPORT_KINDS),
+    'story.issueReport.preview.*': one(members<Exclude<BugReportPreviewField, 'kind' | 'text'>>()([
+        'account', 'build', 'screen', 'run', 'sync', 'errors', 'device',
+    ])),
+    'story.issueReport.formFactor.*': one(members<BugReportDiagnostics['device']['formFactor']>()(['desktop', 'phone', 'tablet'])),
     'story.status.state.*': one(STATUS_TYPES),
     // status-name.ts's statusNameKey: the HUD chip's name.
     'dungeon.status.name.*': one(STATUS_TYPES),

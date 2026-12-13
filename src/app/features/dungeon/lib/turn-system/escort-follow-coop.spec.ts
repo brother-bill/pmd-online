@@ -116,7 +116,7 @@ function makeContext(entities: DungeonEntity[], walkable: Set<string>, opts: { c
     for (const e of entities) grid.add(e);
     const isWalkable = (pos: GridPosition) => walkable.has(key(pos));
     const host = entities.find(e => e.id === 'player')!;
-    const targets = new EscortFollowTargets();
+    const targets = new EscortFollowTargets(EnemyAI);
     const picks: string[] = [];
     const context = {
         isWalkable,

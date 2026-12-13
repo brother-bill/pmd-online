@@ -69,7 +69,7 @@ describe('a dungeon save write that rejects', () => {
             saveService: { updateRosterEntry, unstickAll: async () => 0 },
             crashReports: reports,
             quicksaveRun,
-            syncService: { pushSnapshot: async () => true },
+            syncService: { pushSnapshot: async () => true, pushSuspendedRun: async () => true },
             cleanupTurnSystem: vi.fn(),
             changeScene,
         } as unknown as DungeonScene;

@@ -505,6 +505,16 @@ export const UI_TOUCH_TARGET_PX = 44;
 export const UI_TEXT_FLOOR_PX = 12;
 
 /**
+ * The smallest font a text field, textarea or select has on a touch screen,
+ * in CSS px (styles.scss, "Text fields never zoom the page"). iOS zooms the
+ * page onto a focused field under 16px, and the game's canvas blocks the
+ * pinch that would zoom it back out (Discord #bugs, 2026-12-10, iPhone 16).
+ * Held both as the computed size and as the size drawn under a pane's zoom,
+ * since WebKit's check could read either.
+ */
+export const UI_FIELD_FONT_MIN_PX = 16;
+
+/**
  * `share` of the frame's height cap as a CSS length, for use INSIDE a
  * dialog pane: the same `--pmd-dialog-room-h x --ui-dialog-zoom-inv`
  * expression the frame caps itself with, so it is authored px and follows

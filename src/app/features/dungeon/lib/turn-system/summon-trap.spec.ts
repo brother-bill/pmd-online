@@ -27,6 +27,7 @@ import { TileInteractionHandler } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
 import { TurnEngine } from './turn-engine';
 import { pushLogKeys } from '../../../../../testing/log-text';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * The Summon Trap, after the owner's launch-day report (2026-12-02): "The
@@ -195,7 +196,7 @@ function sim(options: SimOptions) {
     const population: number[] = [];
     const tiles = floorTiles();
     const state = new DungeonStateManager();
-    state.processGenerationResult(tiles);
+    state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
     for (const trap of options.traps) state.setTrapAt(trap.at.x, trap.at.y, trap.type);
 
     const grid = new EntityGrid();
@@ -425,7 +426,7 @@ describe('the Summon Trap is spent after its uses (BALANCE.trapSummonUses)', () 
 
     it('an ally springs it as the leader does: it is the player’s side', () => {
         const state = new DungeonStateManager();
-        state.processGenerationResult(floorTiles());
+        state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
         state.setTrapAt(ROOM_TRAP.x, ROOM_TRAP.y, TrapType.Summon);
         const handler = new TileInteractionHandler(state, {} as never);
         const ally = { ...wildPokemon(ROOM_TRAP, false), id: 'ally-1', isAlly: true } as DungeonEntity;
@@ -473,7 +474,7 @@ describe('the Summon Trap is spent after its uses (BALANCE.trapSummonUses)', () 
             expect(trapUseLimit(def.type) !== undefined, def.type).toBe(def.type === TrapType.Summon);
         }
         const state = new DungeonStateManager();
-        state.processGenerationResult(floorTiles());
+        state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
         state.setTrapAt(ROOM_TRAP.x, ROOM_TRAP.y, TrapType.Slow);
         for (let spring = 0; spring < 5; spring++) {
             expect(state.useTrap(ROOM_TRAP.x, ROOM_TRAP.y)).toBeNull();
@@ -518,7 +519,7 @@ describe('a spent Summon Trap survives a mid-run reload (the quicksave’s trapU
         for (const at of trapTiles) tiles[at.x][at.y].spawn_or_visibility_flags.f_trap = true;
         const state = new DungeonStateManager();
         state.setTrapSalt(salt, [TrapType.Summon]);
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         return { state, traps: trapTiles };
     }
 
@@ -584,7 +585,7 @@ describe('a spent Summon Trap survives a mid-run reload (the quicksave’s trapU
 describe('wild Pokémon do not spring the traps that call more of them', () => {
     function floor(trapType: TrapType) {
         const state = new DungeonStateManager();
-        state.processGenerationResult(floorTiles());
+        state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
         state.setTrapAt(ROOM_TRAP.x, ROOM_TRAP.y, trapType);
         const keys: string[] = [];
         const context = { addMessage: pushLogKeys(keys) } as unknown as TurnEngineContext;

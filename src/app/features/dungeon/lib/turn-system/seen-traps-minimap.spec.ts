@@ -15,6 +15,7 @@ import { DungeonTurnStore } from './dungeon-turn.store';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
 import { createEntityStats } from './entity-stats-factory';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Seen traps on the minimap (doc 30 §1.2). The wiki used to say "nothing
@@ -54,7 +55,7 @@ function floorTiles(): Tile[][] {
 
 function makeEngine() {
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles());
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
     state.setTrapAt(HIDDEN_TRAP.x, HIDDEN_TRAP.y, TrapType.Slumber);
     state.setTrapAt(STEPPED_TRAP.x, STEPPED_TRAP.y, TrapType.Poison);
     // Born revealed, like every `kind: 'tile'` row — the one case that would

@@ -75,6 +75,10 @@ Escape opens that menu in the square, both districts, the plot and the
 house (`escOpensMenu` in `shared/config/scene-registry.ts`), and the
 square's Escape → Settings handler is gone; the Club and the Restaurant keep
 theirs. The title menu has one Settings row, with no Video or Controls stub.
+The Team Log is no longer reached from the menu (2026-12-10, §3.2): its
+town door is the Guild Hall's left notice board, which took over from the
+Guild Grounds' tree-hut door when that became the hall's entrance; the
+plot's bookshelf and the charter beat's one-time opening stay.
 Every other door in the tables above is unchanged.
 
 ---
@@ -87,10 +91,12 @@ Every other door in the tables above is unchanged.
 2. **A global surface opens from the one menu**: Tab / START everywhere in
    town, plus Esc in town (§3.4). Global means the player needs it wherever
    they stand: bag, moves, team at a glance, co-op, logs, settings.
-3. **A diegetic object that IS the thing may stay a door.** The guild door
-   and the bookshelf are the Team Log in the fiction (the guild keeps the
+3. **A diegetic object that IS the thing may stay a door.** The guild's
+   notice board (the tree-hut door's job until the Guild Hall opened) and
+   the bookshelf are the Team Log in the fiction (the guild keeps the
    team's book, the shelf holds it), so they stay. Opening them is not a
-   second menu.
+   second menu. Since 2026-12-10 the board is the Team Log's only town
+   door: the menu row is gone (§3.2).
 4. **Hotkeys and in-panel links are shortcuts, documented as such.** They
    do not count as a second door. Today's shortcuts: chat → invite, the
    residents hotkey, and Play Together → status / roster. (Enter → world map
@@ -170,6 +176,17 @@ most two steps from the main page:
   names.
 - Tutorial skip stays a context row after Settings, shown only while
   eligible.
+
+*The Team Log is the Guild's* (owner, 2026-12-10, Discord: "Should remove
+the team log from the settings menu and just make it the guild"). The Team
+page's Team Log row goes, so the page is the party, Moves and Rename team.
+The Guild Hall's left notice board already opened the same dialog (Ampharos
+points players at it, and its prompt reads "Notice Board (Team Log)"), so
+nothing new was built: that board is the log's one town door, under §2 rule
+3. The dialog keeps its name, since the story calls it the Team Log
+throughout. The last expedition's combat log is still the dialog's footer
+button, so it is read at the board too. The `story.hub_menu.team_log` key
+went with the row.
 
 The rows are ngx-ui `libGameBtn` (ghost). The cursor is still the shared
 panel's `.selected` row from `pmd-menu-panel.scss`, because the menu does

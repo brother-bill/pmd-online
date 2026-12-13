@@ -39,9 +39,10 @@ export type GummiFeedOutcome =
 
 /**
  * Feeds one Pokémon any number of one Gummi in one go, from the bag or
- * storage: the town's item use (`TownItemUseService`) and Chansey's Feed
- * both come here, so the two counters cannot disagree about the rule or
- * the summary (`gummi-feed.ts`).
+ * storage: the town's item use (`TownItemUseService`) and Spinda's Café
+ * juice bar (which took over Chansey's Feed, owner 2026-12-12) both come
+ * here, so the two counters cannot disagree about the rule or the summary
+ * (`gummi-feed.ts`).
  *
  * One `SaveService.spendItems` for the whole feed, with the roster write
  * as its `record`, as a single Gummi was: the copies are checked against a

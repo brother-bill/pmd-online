@@ -279,8 +279,11 @@ export type PMDAbilityMechanic =
      * the seeded stream does not move.
      */
     | { kind: 'noSecondaries' }
-    /** Gluttony: while the LEADER holds it, the team's belly drains `scalar`× as fast. */
-    | { kind: 'bellyDrainScalar'; scalar: number };
+    /**
+     * Gluttony: while the LEADER holds it, the team's belly drain moves
+     * `steps` up its table (`BALANCE.bellyDrainStepScales`): x2 alone.
+     */
+    | { kind: 'bellyDrainSteps'; steps: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -364,7 +367,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Chlorophyll: {
         name: 'Chlorophyll',
-        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
+        description: "In sunny weather, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sunny' },
     },
     'Clear Body': {
@@ -815,7 +818,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Swift Swim': {
         name: 'Swift Swim',
-        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
+        description: "In rain, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'rain' },
     },
     Synchronize: {
@@ -1141,22 +1144,24 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sand Rush': {
         name: 'Sand Rush',
-        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
+        description: "In a sandstorm, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         // Swift Swim's and Chlorophyll's rule, in its own weather: a speed
         // ability's extra action, as this engine reads those two.
         mechanic: { kind: 'weatherDoubleStrike', weather: 'sandstorm' },
     },
     'Slush Rush': {
         name: 'Slush Rush',
-        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time, and a move's second strike costs its PP again.",
+        description: "In hail, when it leads a player's team, each damaging attack it makes strikes a second time, for the one PP the move costs.",
         mechanic: { kind: 'weatherDoubleStrike', weather: 'hail' },
     },
     Gluttony: {
         name: 'Gluttony',
-        description: "While it leads the team, the team's Belly empties twice as fast.",
-        // Explorers of Sky's rule, a cost and not a gift (header). The belly
-        // is the team's and its clock is the leader's, as Energy Saver's is.
-        mechanic: { kind: 'bellyDrainScalar', scalar: ABILITY_TUNING.gluttonyBellyDrainScalar },
+        description:
+            "While it leads the team, the team's Belly empties twice as fast. Beside a slow-down such as Energy Saver, the two cancel out.",
+        // Explorers of Sky's rule, a cost and not a gift (header): one step
+        // up the drain's table, so a slow-down one step down cancels it.
+        // The belly is the team's and its clock is the leader's.
+        mechanic: { kind: 'bellyDrainSteps', steps: ABILITY_TUNING.gluttonyBellyDrainSteps },
     },
 };
 

@@ -10,16 +10,17 @@ The owner's call (2026-12-09): the complaint is that the same Pokémon on the
 same floor have exactly the same moves and use them the same way (all of
 them spamming the area move, say). Explain why Explorers of Sky (EoS) feels
 like it has more variance, compare it with what this game does, measure it,
-and recommend, EoS-faithful first. #6106 (enemy AI move choice) waits on
-this report.
+and recommend, EoS-faithful first. #6106 (enemy AI move choice) waited on
+this report, and phase 2 built its enemy half (§7, Open items).
 
 Every claim about EoS below cites its source. [P] is pmdsky-debug's symbol
 notes and [D] is the pret/pmd-sky decompilation, both pinned to the commits
 listed under [Sources](#sources). Claims about this game cite files in this
 repository as of `f3776df24`.
 
-Phase 2 (the owner's approval of §6, the same day) shipped both halves; §7
-says what changed and what it measured.
+Phase 2 (#6278, the owner's approval of §6, the same day) shipped both
+halves; §7 says what changed and what it measured. The measured retune it
+also approved is still to do (Open items).
 
 ## Summary
 
@@ -109,7 +110,7 @@ match it byte for byte. The tables cited are matched data.
    `CanAiUseMove(monster, i, has_exclusive_move_user)` passes that flag as
    `extra_checks`, and only `extra_checks` checks PP ([P] `CanMonsterUseMove`,
    `CanAiUseMove`). What the use path does with a dry move is not in the
-   matched code. That is an open question, and it does not bear on
+   matched code, so this report does not say. It does not bear on
    variance.
 3. **One weight per move.** A usable move (enabled for the AI, which
    `InitMove` sets on every move, [P] arm9) weighs `GetMoveAiWeight(move)`,
@@ -117,7 +118,7 @@ match it byte for byte. The tables cited are matched data.
    "Possibly. Weight for AI's random move selection" in [P]
    `headers/types/common/common.h`). **The per-move values are ROM data and
    are not in either source.** The Rescue Team notes give "default weights
-   from 10-30" there ([RT]).
+   from 10-30" there ([RT]). §7.1 sources EoS's own from [S].
 4. **The regular attack is a candidate too.** Without Exclusive Move-User it
    weighs `AI_REGULAR_ATTACK_WEIGHTS[num_usable_moves]` =
    `{ 100, 20, 30, 40, 50 }` ([D] `src/dungeon_ai_parameters.c`, [P]
@@ -341,7 +342,7 @@ as a promise. The late dungeon's sample is its first floor.
    level-up (Tackle, Growl, Defense Curl, Odor Sleuth, Flail, Take Down
    …), so the report is about the starter's learnset, not wild movesets.
 
-## 7. Phase 2: what shipped (owner 2026-12-09)
+## 7. Phase 2: what shipped (owner 2026-12-09, #6278)
 
 The owner approved §6 as proposed: Explorers of Sky's random wild movesets,
 and its per-turn draw between the moves and the regular attack for wild
@@ -380,8 +381,8 @@ Pokémon: not the team, not a boss, and not on a `neutralSides` board.
 
 - **One draw** over the moves it can use now, each at
   `BALANCE.enemyMoveAiWeight` (20, the middle of the Rescue Team notes'
-  10-30), plus the regular attack at `BALANCE.enemyRegularAttackWeights[n]`
-  (EoS's `{ 100, 20, 30, 40, 50 }`).
+  10-30; since §7.1 each move's own EoS weight), plus the regular attack at
+  `BALANCE.enemyRegularAttackWeights[n]` (EoS's `{ 100, 20, 30, 40, 50 }`).
 - **Only then the reach check.** A drawn move that cannot reach becomes the
   regular attack beside the target, and no attack (a step) further off.
 - **A drawn status move** is cast when the tuned picker's situation row says
@@ -425,9 +426,83 @@ turns on Silver Wind, and six late-game species spent 96-100% on one move
 Deeper in, wild Pokémon are much weaker. The probe team, at the dungeon's
 level plus 6, now nearly clears all 20 floors of Lush Prairie where it
 used to fall on the sixth. The regular attack takes 40-53% of their turns
-and is weaker than the moves it replaces. That retune (enemy damage, the
-base-power cap, and the per-move weights once they are sourced) is the
-owner's next step and is not in this change.
+and is weaker than the moves it replaces. That retune (enemy damage and
+the base-power cap) is the owner's next step and is not in this change.
+The per-move weights it was also waiting on are EoS's own since §7.1.
+
+### 7.1 EoS's per-move AI weights (2026-12-12)
+
+The owner's flat 20 was to stand "until EoS's real weights are sourced".
+They are now, from a public table; no ROM was read.
+
+**The source.** [S], the PMD Info Spreadsheet, is the one pmdsky-debug's
+`struct move_data` cites for the move data's two accuracy bytes
+([P] `common.h`). Its "[EoX] Move List" tab has one row per entry of the
+move data table, each with its EoS move id. Column R, "Weight", is the
+`ai_weight` byte: the header's note reads "Weighting is how likely the AI,
+enemy or ally, is to use a move." The tab covers Explorers of Time,
+Darkness and Sky in one list. EoS reads the byte for every candidate move
+in `ChooseAiMove` ([D] L177 and L184, `GetMoveAiWeight`).
+
+**What it holds.** Every move of Generations I-IV (467) has a weight, and
+each is 10, 15, 20, 25 or 30. That is 55 moves at 10, 187 at 15, 79 at 20,
+33 at 25 and 113 at 30. Tackle, Scratch, Pound and Quick Attack weigh 25,
+Silver Wind 30, Growl and Hyper Beam 10. The sheet's other rows are left
+out:
+
+- the regular attack, which `ChooseAiMove` weighs from
+  `AI_REGULAR_ATTACK_WEIGHTS` and not from its byte;
+- Vacuum-Cut and Wide Slash, which have no mainline move;
+- the placeholder rows;
+- the rows with no range. These are the orbs' effects (EoS move ids
+  356-412, one of them named Pounce) and the charged second halves of
+  Bide, Revenge and Avalanche, which share their move's name.
+
+**What changed.**
+
+- `scripts/generate-move-ai-weights.ts` reads the tab's CSV export, or a
+  saved copy of it. It writes
+  `shared/lib/pokemon-data/pmd-move-ai-weight.generated.ts`: @pkmn move
+  ids and numbers, nothing else. A Google Sheet has no commit to pin, so
+  the file's header records the URL, the day it was read and the SHA-256
+  of the CSV. A rerun against a changed sheet shows as a new hash.
+- `EnemyAI.eosMoveDraw` weighs each usable move by its row
+  (`eosMoveAiWeight`). A move with no row weighs
+  `BALANCE.enemyMoveAiWeight`, still 20. That is every move after
+  Generation IV, since EoS has none of them.
+- `wild-move-draw.spec.ts` checks that two moves with different weights
+  (Slash 30, Meteor Mash 10) share turns 3 : 1 : 3 with the regular
+  attack. It also checks that the table has a row for every implemented
+  move of Generations I-IV, and that only later moves use the fallback.
+
+**Not changed.**
+
+- Damage, the base-power cap and `GENERATOR_VERSION`. Weights are not part
+  of a floor.
+- IQ skills' changes to a move's weight (`WeightMoveWithIqSkills`, [D]).
+- The §7 measurements, which were taken with the flat weight.
+
+The retune measures again.
+
+## Open items
+
+Checked against the code on 2026-12-12. Phase 2's movesets, move draw and
+per-move weights are built (§7, §7.1); this is what the work still leaves
+undone.
+
+- #6278 **The measured retune** (§6 item 3, §7). Wild Pokémon past the
+  opening dungeons are much weaker since the draw: the probe team nearly
+  clears Lush Prairie's 20 floors where it fell on the sixth, and the
+  regular attack takes 40-53% of wild turns. `BALANCE.enemyDamageScalar`
+  is still 0.9 (unchanged since 2026-09-27) and the base-power cap still
+  hides strong moves from the draw. Measure with `pnpm sim:wild-moves` and
+  `pnpm sim:opening` before and after; whether the cap stays (EoS has none)
+  is part of it.
+- #6106 superseded by #6025: **enemy move choice.** Its enemy half is built:
+  `EnemyAI.eosMoveDraw` (§7) shipped with phase 2 in `d8190dfad` (squashed
+  as `64e8d04f1`), and `84e2894d1` moved the ally-status-moves spec onto
+  it. Bosses keep the tuned picker by the owner's approval, and the partner
+  half is #6042, outside this report.
 
 ## Sources
 
@@ -451,6 +526,10 @@ owner's next step and is not in this change.
     `AiConsiderMove` (L48), `IsAiTargetEligible` (L799; random condition L855), `WeightMoveWithIqSkills` (L906).
   - [`src/dungeon_ai_parameters.c`](https://github.com/pret/pmd-sky/blob/0952645cc9ef21b19945f9c1fd36499704dabd81/src/dungeon_ai_parameters.c):
     `AI_REGULAR_ATTACK_WEIGHTS = { 100, 20, 30, 40, 50 }`.
+- [S] ShinxHijinx and contributors, the PMD Info Spreadsheet,
+  ["[EoX] Move List"](https://docs.google.com/spreadsheets/d/18utO_lCpWQ7iXY9wpbtxXpgmzebEI2IRjADp6IrUKZ0/htmlview?gid=329121180),
+  column R "Weight". Read 2026-12-12; the CSV export's SHA-256 is in the
+  header of `pmd-move-ai-weight.generated.ts`.
 - [RT] AnonymousRandomPerson, ["Rescue Team AI raw notes"](https://gist.github.com/a2656f25ab0e0d06268e64f215be5187)
   (Rescue Team, not Explorers of Sky: used only where noted, as a hint for
   what EoS's ROM data likely holds).

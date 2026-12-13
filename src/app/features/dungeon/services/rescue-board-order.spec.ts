@@ -1,5 +1,5 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
-import { rescueOffersItem, rescueRewardClaimed, rescueSosDeadline, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
+import { rescueOffersItem, rescueRewardClaimed, rescuersOnTheWay, rescueSosDeadline, rescueSosTimeLeft, sortRescueJobs } from './rescue-board-order';
 
 const job = (id: number, patch: Partial<RescueJob> = {}): RescueJob => ({
     id, dungeonId: 'tiny-woods', dungeonIndex: 1, floor: 3, seed: '1', teamName: `T${id}`, leaderSpecies: 'Pikachu',
@@ -60,5 +60,25 @@ describe('the rescue tab order', () => {
         expect(rescueSosTimeLeft(posted, Date.parse('2026-12-02T00:00:00.000Z'))).toBe('24h 0m');
         expect(rescueSosTimeLeft(posted, Date.parse('2026-12-04T00:00:00.000Z'))).toBe('0h 0m');
         expect(rescueSosTimeLeft(job(2, { createdAt: 'never' }), 0)).toBeNull();
+    });
+});
+
+describe('rescuersOnTheWay', () => {
+    it('reads the count of other rescuers on the way, and none when the server sends nothing', () => {
+        expect(rescuersOnTheWay({})).toBe(0);
+        expect(rescuersOnTheWay({ rescuersOnTheWay: 0 })).toBe(0);
+        expect(rescuersOnTheWay({ rescuersOnTheWay: 1 })).toBe(1);
+        expect(rescuersOnTheWay({ rescuersOnTheWay: 3 })).toBe(3);
+    });
+
+    it('reads a count no server should send as none', () => {
+        expect(rescuersOnTheWay({ rescuersOnTheWay: -2 })).toBe(0);
+        expect(rescuersOnTheWay({ rescuersOnTheWay: 1.5 })).toBe(0);
+        expect(rescuersOnTheWay({ rescuersOnTheWay: Number.NaN })).toBe(0);
+    });
+
+    it('never changes the board order', () => {
+        const jobs = [job(1, { floor: 1, rescuersOnTheWay: 5 }), job(2, { floor: 2 }), job(3, { floor: 3, rescuersOnTheWay: 1 })];
+        expect(sortRescueJobs(jobs).map(j => j.id)).toEqual([1, 2, 3]);
     });
 });

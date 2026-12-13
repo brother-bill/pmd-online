@@ -35,7 +35,7 @@ import { RankBadgeComponent } from '../../../../shared/components/rank-badge/ran
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import { REGISTERED_LABEL_KEY, UNREGISTERED_LABEL_KEY } from '../../../../shared/config/registry.config';
 import { locationLabelFor } from '../../../multiplayer/lib/location-label';
-import { parsePresenceStatuses } from '../../../multiplayer/lib/party-status';
+import { parsePresenceStatuses, presenceBattleForme } from '../../../multiplayer/lib/party-status';
 import { statusNameKey } from '../../lib/status/status-name';
 import type { StatusType } from '../../lib/turn-system';
 import { clamp } from '../../../../shared/lib/util/clamp';
@@ -46,7 +46,7 @@ import { DungeonHudPortraitComponent } from './leader-panel/hud-portrait.compone
 import { BufferedActionIndicatorComponent } from './buffered-action-indicator.component';
 import { DungeonHudMeterComponent, hudMeterTone } from './leader-panel/hud-meter.component';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { LibGameButtonDirective } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibRovingToolbarDirective, LibRovingToolbarItemDirective } from '@singularity/ngx-ui';
 import { HudIconComponent, type HudIconName } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { AssetService } from '../../../../core/services/asset.service';
 import { STATUS_META, type WeatherType } from '../../lib/turn-system';
@@ -86,6 +86,8 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
     host: { '[class.compact]': 'cardsCollapsed()' },
     imports: [
         LibGameButtonDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
         NgTemplateOutlet,
         RegisteredSealComponent,
         RankBadgeComponent,
@@ -308,7 +310,19 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <!-- No fold of its own since 2026-11-04: the party panel's
                      collapse control (the overlay's, on the panel's right
                      edge, and P) folds the whole panel, these rows with it. -->
-                <div id="dhud-team-cards" class="cards">
+                <!-- ONE tab stop for the whole column (owner 2026-12-09: a
+                     list is one stop, walked with the arrows): a vertical
+                     roving toolbar over each card's button and a peer's
+                     mute toggle. Up and Down step, Home and End go to the
+                     ends, and the arrow past an end is left to the HUD,
+                     whose pad step goes on to the panel's next control. -->
+                <div
+                    id="dhud-team-cards"
+                    class="cards"
+                    libRovingToolbar
+                    orientation="vertical"
+                    [wrap]="false"
+                    [attr.aria-label]="t('dungeon.hud.team.aria')">
                     @if (cardsCollapsed()) {
                     @for (ally of store.allyEntities(); track ally.id) {
                     <div class="mini" role="group" [attr.aria-labelledby]="'dhud-card-' + ally.id">
@@ -317,6 +331,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
                             (mousedown)="$event.preventDefault()"
@@ -324,6 +339,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="ally.speciesName"
+                            [forme]="ally.formeSpecies"
                             [shiny]="!!ally.isShiny"
                             [down]="ally.stats.hp <= 0" />
                         <span class="sr-only" [id]="'dhud-card-' + ally.id">{{ nameOf(ally) }}</span>
@@ -344,6 +360,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="peerMenuId(peer.peerId)"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
                             (mousedown)="$event.preventDefault()"
@@ -351,6 +368,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="mini-portrait"
                             [species]="peer.species"
+                            [forme]="peerForme(peer)"
                             [shiny]="peer.shiny === 1"
                             [down]="isDown(peer.peerId)" />
                         <span class="sr-only" [id]="'dhud-card-' + peer.peerId">{{ peer.name }}</span>
@@ -376,6 +394,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                             libGameBtn
                             variant="ghost"
                             class="member-hit"
+                            libRovingToolbarItem
                             [attr.data-member-id]="ally.id"
                             [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: nameOf(ally) })"
                             (mousedown)="$event.preventDefault()"
@@ -383,6 +402,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <app-dungeon-hud-portrait
                             class="portrait"
                             [species]="ally.speciesName"
+                            [forme]="ally.formeSpecies"
                             [shiny]="!!ally.isShiny"
                             [down]="ally.stats.hp <= 0" />
                         <div class="card-body">
@@ -431,6 +451,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                     libGameBtn
                     variant="ghost"
                     class="member-hit"
+                            libRovingToolbarItem
                     [attr.data-member-id]="peerMenuId(peer.peerId)"
                     [attr.aria-label]="t('dungeon.hud.party.open_menu', { name: peer.name })"
                     (mousedown)="$event.preventDefault()"
@@ -438,6 +459,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                 <app-dungeon-hud-portrait
                     class="portrait"
                     [species]="peer.species"
+                    [forme]="peerForme(peer)"
                     [shiny]="peer.shiny === 1"
                     [down]="isDown(peer.peerId)" />
                 <div class="card-body">
@@ -488,6 +510,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         libGameBtn
                         variant="ghost"
                         class="mute-btn"
+                        libRovingToolbarItem
                         (click)="chat.toggleMute(peer.name)"
                         [attr.aria-pressed]="chat.isMuted(peer.name)"
                         [attr.aria-label]="t('story.party.mute', { name: peer.name })">
@@ -538,7 +561,7 @@ import { weatherIcon, weatherNameKey } from './leader-panel/weather-name';
                         <span class="sr-only">{{ pingSentence(link) }}</span>
                     </span>
                 </div>
-                <!-- The meter an AI ally's pill and the leader's strip use
+                <!-- The meter an AI ally's pill and the top vitals use
                      (#3114): the number beside the bar, never on its fill,
                      and a low bar cut into segments as well as turned red -->
                 <app-dungeon-hud-meter
@@ -1400,6 +1423,11 @@ export class PartySidebarComponent implements OnDestroy {
      */
     protected rankBadge(peer: PeerPresence) {
         return rankBadgeView(peer.rankTier ?? 0, peer.badge);
+    }
+
+    /** The forme a teammate's face is drawn in: their presence `fm` on a floor (`presenceBattleForme`). */
+    protected peerForme(peer: PeerPresence): string | undefined {
+        return presenceBattleForme(peer);
     }
 
     /** Does this peer fight against us? (opponent card styling) */

@@ -288,6 +288,108 @@ export function reorderParallel<T>(values: readonly T[], order: readonly number[
     return order.map(old => values[old]);
 }
 
+/**
+ * Why two moves cannot be linked, or null when they can (`joinMoves`).
+ *
+ * - `'same'`: the player picked one move twice.
+ * - `'same-chain'`: the two are already in one chain.
+ * - `'too-long'`: the two chains together would pass `BALANCE.maxLinkedMoves`.
+ * - `'out-of-range'`: a slot the moveset does not have.
+ */
+export type JoinRefusal = 'same' | 'same-chain' | 'too-long' | 'out-of-range';
+
+export function joinRefusal(
+    moves: readonly string[],
+    links: MoveLinks,
+    first: number,
+    second: number,
+): JoinRefusal | null {
+    if (first < 0 || second < 0 || first >= moves.length || second >= moves.length) return 'out-of-range';
+    if (first === second) return 'same';
+    const a = chainBlockAt(moves, links, first);
+    const b = chainBlockAt(moves, links, second);
+    if (a.start === b.start) return 'same-chain';
+    if (a.end - a.start + 1 + (b.end - b.start + 1) > BALANCE.maxLinkedMoves) return 'too-long';
+    return null;
+}
+
+/** A moveset after `joinMoves`: `moveSlot`'s result, plus what the join did. */
+export interface JoinedSlots<P> extends MovedSlots<P> {
+    /** Where the FIRST move is now (it moves too when the second came from above it). */
+    readonly firstAt: number;
+    /** The gap the join turned on: the first move's chain end into the second's chain. */
+    readonly gap: number;
+    /** Did any move change slot? False when the two chains were already neighbors. */
+    readonly reordered: boolean;
+}
+
+/**
+ * Link ANY two moves (Discord feedback 2026-12-04: "if u got a move u wanna
+ * link on slot 1 and 4 youre cooked?").
+ *
+ * A link is still a gap between neighbors (the model above), so two moves
+ * that are not neighbors are brought together first, with Reorder's own
+ * steps. Explorers of Sky is neighbor-only too; there the player reorders
+ * by hand, and this does it for them and says so.
+ *
+ * ## The rule: the SECOND move comes to the FIRST (flagged for the owner)
+ *
+ * The chain the second move is in moves, as one block, to sit directly under
+ * the chain the first move is in, and the gap between them is linked. So the
+ * order the player picked the two in is the order they fire in: "link Ember
+ * with Growl" fires Ember, then Growl. Every move between them shifts one
+ * place to make room, and no link anywhere breaks (it is a run of `moveSlot`
+ * steps, which only ever swap whole chains), so the result is one link more
+ * than before and nothing else: one Link Box in a dungeon.
+ *
+ * Returns null when `joinRefusal` refuses. Never mutates its inputs; PP and
+ * anything else parallel to the moveset follow `order` as with `moveSlot`.
+ */
+export function joinMoves<P = number>(
+    moves: readonly string[],
+    links: MoveLinks,
+    pp: readonly P[] | undefined,
+    first: number,
+    second: number,
+): JoinedSlots<P> | null {
+    let cur = normalizeMoveLinks(moves, links);
+    if (joinRefusal(moves, cur, first, second) !== null) return null;
+    let curMoves = [...moves];
+    /** `order[i]` = the ORIGINAL slot of the move now in slot i. */
+    let order = moves.map((_, i) => i);
+    let a = first;
+    let b = second;
+    // Each step swaps the second move's chain with a whole neighboring
+    // chain, so it reaches the slot under the first chain in at most one
+    // step per move; the bound is only a guard.
+    for (let guard = 0; guard < moves.length * 2; guard++) {
+        const above = chainBlockAt(curMoves, cur, a);
+        const below = chainBlockAt(curMoves, cur, b);
+        if (below.start === above.end + 1) break;
+        const step: MoveStep = below.start > above.end ? -1 : 1;
+        const moved = moveSlot(curMoves, cur, undefined, b, step);
+        if (!moved) return null;
+        order = moved.order.map(old => order[old]);
+        a = moved.order.indexOf(a);
+        b = moved.to;
+        curMoves = moved.moves;
+        cur = moved.links;
+    }
+    const gap = chainBlockAt(curMoves, cur, a).end;
+    cur = [...cur];
+    cur[gap] = true;
+    return {
+        moves: curMoves,
+        links: cur,
+        pp: pp ? reorderParallel(pp, order) : undefined,
+        order,
+        to: b,
+        firstAt: a,
+        gap,
+        reordered: order.some((old, i) => old !== i),
+    };
+}
+
 /** A moveset as a roster entry stores it: moves, PP and links, PP and links optional. */
 export interface StoredMoveset {
     readonly moves: readonly string[];

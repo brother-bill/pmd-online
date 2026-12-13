@@ -32,6 +32,8 @@ import { frontDoorSource } from '../../../core/boot/front-door-textures';
 import { UiSfxService } from '../../../core/services/ui-sfx/ui-sfx.service';
 import { UI_SFX_VOLUME } from '../../../shared/config/ui-sfx.config';
 import { isPmdDexLoaded, loadPmdDex } from '../../../shared/lib/pokemon-data/pmd-generations';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
+import { openIssueReport } from '../../../core/dialogs/issue-report.dialog';
 
 export class MainMenuScene extends BaseScene {
     private readonly menuController = inject(MenuControllerService);
@@ -46,6 +48,8 @@ export class MainMenuScene extends BaseScene {
     private readonly graphicsNotice = inject(GraphicsNoticeService);
     private readonly gifts = inject(GiftService);
     private readonly uiSfx = inject(UiSfxService);
+    /** Whether this build has api-time behind it (the community build has none). */
+    private readonly online = inject(ONLINE_FEATURES);
 
     private readonly skipRecovery = inject(TutorialSkipService);
     private readonly recoveryDb = inject(DatabaseService);
@@ -97,7 +101,7 @@ export class MainMenuScene extends BaseScene {
                 label: this.trans.instant('common_settings'),
                 // Settings opens on the account (owner, 2026-11-28): the player
                 // card, signing in and out, and the linked accounts. The menu's
-                // own Account row went then, so three rows remain.
+                // own Account row went then.
                 description: this.trans.instant('title.menu.settings_hint'),
                 action: () => {
                     this.playSfx('menuClick');
@@ -106,6 +110,18 @@ export class MainMenuScene extends BaseScene {
                 },
             },
         ];
+        // Report a bug (#6342): the one report dialog, for a guest too. Only
+        // where api-time is: the community build has nowhere to send it.
+        if (this.online) {
+            mainMenuOptions.push({
+                label: this.trans.instant('bugReport.menu.label'),
+                description: this.trans.instant('bugReport.menu.hint'),
+                action: () => {
+                    this.playSfx('menuClick');
+                    openIssueReport(this.dialogService);
+                },
+            });
+        }
         // Dev tools (owner 2026-11-14): the touch and pad way to the hub from
         // here (F3 is the keyboard's), behind the developer gate. Read once,
         // at the menu's build: a production admin whose grant lands after it

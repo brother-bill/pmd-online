@@ -21,6 +21,7 @@ import {
     ReleaseResponseSchema,
     pmdRegister,
     type PrizeSource,
+    type RunLoadout,
 } from '@singularity/pmd-contracts';
 import { BALANCE, REGISTRY } from '../../../shared/config/balance.config';
 import { retryAfterDelayMs } from '../../../shared/lib/http/retry-after';
@@ -788,10 +789,20 @@ export class RegistryService {
      * (`newIdempotencyKey()`) and send the same one on every retry, so a
      * retry through a dropped response returns the run the server already
      * opened instead of opening a second one.
+     *
+     * `loadout` is the bag the run carried in (#6247, `runItemRows`): it
+     * rides this request, the one a dungeon entry already makes, so a bag in
+     * no uploaded save once the run starts is on the server all the same.
+     * The save slot goes with it (absent is slot 1), so api-time compares it
+     * with the right save. Neither can refuse or slow the grant: the server
+     * checks the loadout after the grant is written, and reports a mismatch
+     * only. Neither is in the request's idempotency hash, so a retry is the
+     * same entry whatever it carries.
      */
     async requestRunGrant(ask: {
         dungeonId: string;
         partyRunId?: string;
+        loadout?: RunLoadout;
         requestKey: string;
     }): Promise<AcquisitionAnswer<AcquisitionRunGrant>> {
         // The catalog is the server's too: a dungeon outside it is refused
@@ -801,6 +812,11 @@ export class RegistryService {
         }
         const partyRunId =
             ask.partyRunId && ask.partyRunId.length <= 64 ? { partyRunId: ask.partyRunId } : {};
+        const slot = activeSaveSlot();
+        const carried = {
+            ...(ask.loadout ? { loadout: ask.loadout } : {}),
+            ...(slot === DEFAULT_SAVE_SLOT ? {} : { saveSlot: slot }),
+        };
         const res = await this.acquisitionWrite(`${ACQUISITION_PATH}/runs`, pmdRouteSend(
             this.http,
             pmdRegister.pmdOpenAcquisitionRun,
@@ -810,6 +826,7 @@ export class RegistryService {
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: ask.dungeonId,
                     ...partyRunId,
+                    ...carried,
                 },
             },
             { headers: { 'Idempotency-Key': ask.requestKey } },

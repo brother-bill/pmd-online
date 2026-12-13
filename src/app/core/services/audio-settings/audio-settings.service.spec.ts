@@ -27,10 +27,10 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
         document.dispatchEvent(new Event('visibilitychange'));
     }
 
-    it('starts unmuted, with background mute off (owner 2026-12-06)', () => {
+    it('starts unmuted, with background mute ON (owner 2026-12-10)', () => {
         const settings = service();
         expect(settings.muted()).toBe(false);
-        expect(settings.muteInBackground()).toBe(false);
+        expect(settings.muteInBackground()).toBe(true);
         expect(settings.silenced()).toBe(false);
         expect(settings.musicGain()).toBeCloseTo(0.3 * 0.7);
         expect(settings.sfxGain()).toBeCloseTo(0.3);
@@ -51,25 +51,64 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
         expect(settings.sfxGain()).toBeCloseTo(0.8);
     });
 
-    it('keeps the mute and the background setting across a reload', () => {
+    it('keeps the mute and the background setting across a reload, a deliberate off included', () => {
         const first = service();
         first.setMuted(true);
-        first.setMuteInBackground(true);
+        first.setMuteInBackground(false);
         TestBed.resetTestingModule();
 
         const next = service();
         expect(next.muted()).toBe(true);
-        expect(next.muteInBackground()).toBe(true);
-        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ muted: true, muteInBackground: true });
+        expect(next.muteInBackground()).toBe(false);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ v: 3, muted: true, muteInBackground: false });
     });
 
-    it('reads a save from before the mute as unmuted, keeping its sliders', () => {
+    it('reads a save from before the mute as unmuted with background mute on, keeping its sliders', () => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 2, master: 0.5, music: 0.4, sfx: 0.9 }));
         const settings = service();
         expect(settings.muted()).toBe(false);
-        expect(settings.muteInBackground()).toBe(false);
+        expect(settings.muteInBackground()).toBe(true);
         expect(settings.master()).toBe(0.5);
         expect(settings.musicGain()).toBeCloseTo(0.5 * 0.4);
+    });
+
+    it('turns background mute on once for a v2 save, whose stored off was the old default and never a choice', () => {
+        // Every v2 write stored muteInBackground: false, and v2 had no row to set it.
+        localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ v: 2, master: 0.5, music: 0.4, sfx: 0.9, muted: true, muteInBackground: false }),
+        );
+        const settings = service();
+        expect(settings.muteInBackground()).toBe(true);
+        expect(settings.muted()).toBe(true);
+        expect(settings.master()).toBe(0.5);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
+            v: 3,
+            master: 0.5,
+            music: 0.4,
+            sfx: 0.9,
+            muted: true,
+            muteInBackground: true,
+        });
+    });
+
+    it('keeps a v3 save that turned background mute off, and writes nothing at boot', () => {
+        const record = { v: 3, master: 0.5, music: 0.4, sfx: 0.9, muted: false, muteInBackground: false };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(record));
+        const write = vi.spyOn(Storage.prototype, 'setItem');
+        const settings = service();
+        expect(settings.muteInBackground()).toBe(false);
+        expect(write).not.toHaveBeenCalled();
+        write.mockRestore();
+    });
+
+    it('still re-baselines master for a v1 save, and turns background mute on with it', () => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ master: 1, music: 0.4, sfx: 0.9, muteInBackground: false }));
+        const settings = service();
+        expect(settings.master()).toBe(0.3);
+        expect(settings.music()).toBe(0.4);
+        expect(settings.muteInBackground()).toBe(true);
+        expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ v: 3, master: 0.3, muteInBackground: true });
     });
 
     it('ignores a stored mute that is not a boolean', () => {
@@ -80,6 +119,7 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
     it('is silent while the page is hidden only with background mute on', () => {
         const settings = service();
         settings.start();
+        settings.setMuteInBackground(false);
 
         setVisibility('hidden');
         expect(settings.pageHidden()).toBe(true);
@@ -98,10 +138,19 @@ describe('AudioSettingsService: the quick mute and background mute', () => {
 
     it('reads the page as it is when started, so a game booted in a background tab starts silent', () => {
         visibility = 'hidden';
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 2, master: 0.3, music: 0.7, sfx: 1, muteInBackground: true }));
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 3, master: 0.3, music: 0.7, sfx: 1, muteInBackground: true }));
         const settings = service();
         settings.start();
         expect(settings.silenced()).toBe(true);
+    });
+
+    it('is silent in the background by default, with nothing stored', () => {
+        visibility = 'hidden';
+        const settings = service();
+        settings.start();
+        expect(settings.silenced()).toBe(true);
+        setVisibility('visible');
+        expect(settings.silenced()).toBe(false);
     });
 
     it('stays muted when the page comes back, if the player muted it', () => {
@@ -145,39 +194,48 @@ describe('AudioSettingsService: every open tab follows the quick mute (owner 202
 
     it('mutes when another tab mutes, and turns sound back on when it does', () => {
         const settings = started();
-        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true, muteInBackground: false });
+        otherTabWrites({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted: true, muteInBackground: true });
         expect(settings.muted()).toBe(true);
         expect(settings.musicGain()).toBe(0);
         expect(settings.sfxGain()).toBe(0);
 
-        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: false, muteInBackground: false });
+        otherTabWrites({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted: false, muteInBackground: true });
         expect(settings.muted()).toBe(false);
         expect(settings.sfxGain()).toBeCloseTo(0.3);
     });
 
     it('takes the sliders and the background switch too, so its own next write cannot put old levels back', () => {
         const settings = started();
-        otherTabWrites({ v: 2, master: 0.9, music: 0.2, sfx: 0.5, muted: false, muteInBackground: true });
+        otherTabWrites({ v: 3, master: 0.9, music: 0.2, sfx: 0.5, muted: false, muteInBackground: false });
         expect(settings.master()).toBe(0.9);
         expect(settings.music()).toBe(0.2);
         expect(settings.sfx()).toBe(0.5);
-        expect(settings.muteInBackground()).toBe(true);
+        expect(settings.muteInBackground()).toBe(false);
 
         settings.toggleMuted();
         expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
-            v: 2,
+            v: 3,
             master: 0.9,
             music: 0.2,
             sfx: 0.5,
             muted: true,
-            muteInBackground: true,
+            muteInBackground: false,
         });
+    });
+
+    it("keeps its own background switch when a tab still on the old build writes a v2 record", () => {
+        const settings = started();
+        settings.setMuteInBackground(false);
+        otherTabWrites({ v: 2, master: 0.6, music: 0.7, sfx: 1, muted: true, muteInBackground: true });
+        expect(settings.muteInBackground()).toBe(false);
+        expect(settings.muted()).toBe(true);
+        expect(settings.master()).toBe(0.6);
     });
 
     it('does not write back what it took, so two tabs never echo', () => {
         const settings = started();
         const write = vi.spyOn(Storage.prototype, 'setItem');
-        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        otherTabWrites({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted: true });
         expect(settings.muted()).toBe(true);
         expect(write).not.toHaveBeenCalled();
         write.mockRestore();
@@ -189,14 +247,14 @@ describe('AudioSettingsService: every open tab follows the quick mute (owner 202
         otherTabWrites(null, null);
         otherTabWrites(null);
         otherTabWrites('{not json');
-        otherTabWrites({ v: 2, master: 'loud', muted: 'yes' });
+        otherTabWrites({ v: 3, master: 'loud', muted: 'yes' });
         expect(settings.muted()).toBe(false);
         expect(settings.master()).toBe(0.3);
     });
 
     it('hears nothing before start(), and stops hearing when the injector is destroyed', () => {
         const settings = TestBed.inject(AudioSettingsService);
-        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        otherTabWrites({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted: true });
         expect(settings.muted()).toBe(false);
 
         const remove = vi.spyOn(window, 'removeEventListener');
@@ -204,7 +262,7 @@ describe('AudioSettingsService: every open tab follows the quick mute (owner 202
         TestBed.resetTestingModule();
         expect(remove.mock.calls.filter(([type]) => type === 'storage')).toHaveLength(1);
         remove.mockRestore();
-        otherTabWrites({ v: 2, master: 0.3, music: 0.7, sfx: 1, muted: true });
+        otherTabWrites({ v: 3, master: 0.3, music: 0.7, sfx: 1, muted: true });
         expect(settings.muted()).toBe(false);
     });
 });

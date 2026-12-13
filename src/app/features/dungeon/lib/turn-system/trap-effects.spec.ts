@@ -35,6 +35,7 @@ import { EntityGrid } from './entity-grid';
 import { Tile, TerrainType } from '../../../../shared/lib/floor-generator';
 import type { EntityAction } from './entity-types';
 import { pushLog } from '../../../../../testing/log-text';
+import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /** A floor whose every tile carries a trap (one `f_trap` per tile). */
 function trappedFloor(width = 5, height = 5) {
@@ -388,6 +389,17 @@ describe('trap effects (doc 30 §1.2)', () => {
         expect(victim.stats.travelSpeed).toBe(1);
     });
 
+    it('Wonder Tile leaves Time Tripper: it is the body, not a change to undo (Discord #bugs, 2026-12-10)', () => {
+        const { handler, context } = harness();
+        const victim = entity();
+        victim.stats.iq = 950;
+        victim.stats.iqGroup = 'I';
+        victim.stats.travelSpeed = 3;
+        handler.applyTrapEffect(TrapType.WonderTile, victim, context);
+        expect(victim.stats.travelSpeed).toBe(2);
+        expect(victim.stats.travelSpeedChanges).toBeUndefined();
+    });
+
     /**
      * The owner's rule (doc 07 §5): a Wonder Tile resets status conditions
      * too, except the ones EoS only lets an ITEM clear. Until 2026-09-20 it
@@ -541,7 +553,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
     function floor(trapType: TrapType) {
         const state = new DungeonStateManager();
         state.setTrapSalt(1);
-        state.processGenerationResult(trappedFloor());
+        state.processGenerationResult(trappedFloor(), NEUTRAL_LOOT_KEY);
         state.setTrapAt(2, 2, trapType);
         const store = fakeStore();
         const handler = new TileInteractionHandler(state, store as never);
@@ -775,7 +787,7 @@ describe('who sets a trap off (doc 30 §1.2)', () => {
         // Laid revealed: it is scenery, not an ambush
         const state = new DungeonStateManager();
         state.setTrapSalt(7, [TrapType.WonderTile]);
-        state.processGenerationResult(trappedFloor());
+        state.processGenerationResult(trappedFloor(), NEUTRAL_LOOT_KEY);
         expect(state.getTrapLocations().every(trap => trap.revealed)).toBe(true);
 
         const walker = entity({ isPlayer: true });
@@ -819,7 +831,7 @@ describe('a committed leader step springs the trap underfoot (engine loop)', () 
             }
         }
         const state = new DungeonStateManager();
-        state.processGenerationResult(tiles);
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
         // What `DungeonScene.placeDebugTrap` (the e2e's `placeTrap`) does
         state.setTrapAt(2, 1, TrapType.Mud);
         return state;

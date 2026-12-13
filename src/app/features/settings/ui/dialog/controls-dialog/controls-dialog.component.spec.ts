@@ -616,7 +616,7 @@ describe('ControlsDialogComponent', () => {
 
     it('checks the report shortcut against every surface, both ways', () => {
         h = render();
-        const report = h.row('Send a report').textContent ?? '';
+        const report = h.row('Report a bug').textContent ?? '';
         expect(report).toContain('Keyboard: F8');
         expect(report).toContain('Controller: Select');
 

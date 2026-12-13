@@ -42,6 +42,7 @@ import {
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
+    focusFromKeyboard,
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
@@ -65,7 +66,8 @@ import { CutsceneLoadingCueComponent } from './cutscene-loading-cue.component';
 import { DungeonFloorBannerComponent } from './dungeon-floor-banner.component';
 import { DungeonFloorPillComponent } from './dungeon-floor-pill.component';
 import { DungeonVitalsComponent } from './dungeon-vitals.component';
-import { DungeonMoveCardsComponent } from './dungeon-move-cards.component';
+import { DungeonMoveCardsComponent, type MoveRestorePress } from './dungeon-move-cards.component';
+import { MoveRestoreRequestService } from '../../services/move-restore/move-restore-request.service';
 import { DungeonQuickItemsComponent } from './dungeon-quick-items.component';
 import { QuickSlotsService } from '../../services/quick-slots/quick-slots.service';
 import { HudDividerComponent } from './hud-divider.component';
@@ -152,6 +154,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
     host: {
         '(document:keydown)': 'onKeydown($event)',
         '(document:focusin)': 'onFocusIn($event)',
+        '(document:focusout)': 'onFocusOut($event)',
+        '(document:pointerdown)': 'onPointerDown($event)',
         '[class.side-compact]': 'sideCompact()',
         '[class.phone]': 'layout.phone()',
     },
@@ -246,11 +250,13 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
                     <app-dungeon-move-cards
                         class="bar-cell"
                         data-hud-group="moves"
-                        (click)="leaveFocusAfterAction()" />
+                        (restore)="onMoveRestore($event)"
+                        (click)="onMovesClick($event)" />
                     <app-hud-divider class="bar-divider" axis="y" />
                     <app-dungeon-quick-items
                         class="bar-cell"
                         (use)="onQuickSlot($event.slot, $event.bagIndex)"
+                        (useStack)="onStripStack($event.cell, $event.bagIndex)"
                         (choose)="onChooseQuickSlot($event.slot)"
                         (openBag)="leaveFocusAfterAction(); groundMenu()?.openFromHud('items')"
                         (openMenu)="leaveFocusAfterAction(); groundMenu()?.openFromHud('main')" />
@@ -722,6 +728,7 @@ export class DungeonHudOverlayComponent {
     constructor() {
         this.registerFocusPad();
         this.answerQuickSlotPresses();
+        this.answerWheelRestores();
         this.watchForAnnouncements();
         this.forwardLogLines();
         // A floor going down (or a scene taking over) ends the mode.
@@ -1040,6 +1047,21 @@ export class DungeonHudOverlayComponent {
     }
 
     /**
+     * A stack on one of the strip's later pages, the rest of the bag (owner
+     * playtest 2026-12-10), was pressed by click, tap, or Enter / Space / A
+     * on it: the same as a filled quick slot. Backing out hands focus back to
+     * that cell of the page on show (or the nearest one there, if the stack
+     * ran out) when it held it in HUD focus mode.
+     */
+    protected onStripStack(cell: number, bagIndex: number): void {
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturnTo('items', () => this.quickItems()?.cellNear(cell) ?? null)
+            : undefined;
+        this.leaveFocusAfterAction();
+        this.groundMenu()?.activateQuickSlot(bagIndex, { returnFocus });
+    }
+
+    /**
      * An EMPTY quick slot was pressed (#6105), the same ways: the ground
      * menu opens the bag to choose that slot's item. Choosing one, or
      * backing out, hands focus back to the slot when it held it, as above.
@@ -1048,6 +1070,57 @@ export class DungeonHudOverlayComponent {
         const returnFocus = this.store.hudFocusActive() ? this.slotReturn(slot) : undefined;
         this.leaveFocusAfterAction();
         this.groundMenu()?.chooseForQuickSlot(slot, { returnFocus });
+    }
+
+    /**
+     * A move card out of PP was pressed (#6373 part 2, option A): a click, a
+     * tap, Enter / Space / A on it, or its slot key. The ground menu opens
+     * "Restore ‹move›'s PP" with nothing under it. From HUD focus mode the
+     * card held focus, so Back hands it back to that card with the mode on
+     * again, as a quick slot does; and when no page opens (no PP item in the
+     * bag, which the menu says), the mode stays on that card at once. Pressed
+     * with the pointer or its key from the floor, nothing is handed back.
+     */
+    protected onMoveRestore({ index, moveName }: MoveRestorePress): void {
+        const slot = String(index + 1);
+        const returnFocus = this.store.hudFocusActive()
+            ? this.focusReturn('moves', button => button.dataset['slot'] === slot)
+            : undefined;
+        this.leaveFocusAfterAction();
+        const opened = this.groundMenu()?.offerMoveRestore(moveName, { returnFocus }) ?? false;
+        if (!opened) returnFocus?.();
+    }
+
+    /**
+     * A click in the move cards (a pointer, or Enter / Space / A on a
+     * focused card) is a cast, which ends the mode. A dry card's click
+     * (`data-restore`) was answered by `onMoveRestore`, which already left
+     * the mode or kept it on that card, so it is left alone here.
+     */
+    protected onMovesClick(event: MouseEvent): void {
+        const target = event.target;
+        if (target instanceof Element && target.closest('[data-restore]')) return;
+        this.leaveFocusAfterAction();
+    }
+
+    /**
+     * A move out of PP picked on the move wheel (#6373 part 2), a canvas
+     * sibling that cannot reach the ground menu: it leaves the move in
+     * `MoveRestoreRequestService` and holds input until its trigger or Q is
+     * released. The page opens once the wheel's flag drops; a wheel closed
+     * with no request opens nothing, and a request outlived by its floor is
+     * dropped. The wheel never held focus, so nothing is handed back.
+     */
+    private answerWheelRestores(): void {
+        const requests = inject(MoveRestoreRequestService);
+        effect(() => {
+            if (requests.requested() === null || this.store.moveWheelOpen()) return;
+            untracked(() => {
+                const moveName = requests.take();
+                if (moveName === null || !this.store.dungeonActive()) return;
+                this.groundMenu()?.offerMoveRestore(moveName);
+            });
+        });
     }
 
     /**
@@ -1063,9 +1136,16 @@ export class DungeonHudOverlayComponent {
             .subscribe(slot => this.quickItems()?.press(slot));
     }
 
-    /** Focus back on quick slot `slot` (0-based), in focus mode, as it was. */
+    /**
+     * Focus back on quick slot `slot` (0-based), in focus mode, as it was.
+     * Its key presses it whichever page of the strip is on show, so when
+     * that page does not draw the slot, focus goes back to the strip cell
+     * that held it.
+     */
     private slotReturn(slot: number): () => void {
-        return this.focusReturn('items', button => button.dataset['quickSlot'] === String(slot + 1));
+        const active = this.host.ownerDocument.activeElement;
+        const held = active instanceof HTMLElement && active.closest('[data-hud-group="items"]') ? active : null;
+        return this.focusReturnTo('items', () => this.quickItems()?.quickSlotButton(slot) ?? (held?.isConnected ? held : null));
     }
 
     /**
@@ -1088,11 +1168,17 @@ export class DungeonHudOverlayComponent {
      * still shown. Looked up when it runs: the row may have been redrawn.
      */
     private focusReturn(group: HudFocusGroup, match: (button: HTMLElement) => boolean): () => void {
+        return this.focusReturnTo(group, () =>
+            Array.from(this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`)).find(match) ?? null,
+        );
+    }
+
+    /** `focusReturn` with the button picked by `pick` when it runs. */
+    private focusReturnTo(group: HudFocusGroup, pick: () => HTMLElement | null): () => void {
         const before = this.returnFocus;
         return () => {
             if (!this.store.dungeonActive() || this.store.cutsceneActive() || this.dialogs.hasOpenDialogs()) return;
-            const buttons = this.host.querySelectorAll<HTMLElement>(`[data-hud-group="${group}"] button`);
-            const target = Array.from(buttons).find(match);
+            const target = pick();
             if (!target || target.closest('.folded')) return;
             this.returnFocus = before;
             this.store.setHudFocusActive(true);
@@ -1109,15 +1195,82 @@ export class DungeonHudOverlayComponent {
         this.leaveFocusMode(true);
     }
 
-    /** Focus leaving every HUD group (a click on the game, a dialog) ends the mode. */
+    /**
+     * Focus leaving every HUD group (a click on the game, a dialog) ends the
+     * mode. Keyboard focus ARRIVING in a group with the mode off starts it
+     * (owner 2026-12-09: "I can't tab through the HUD UI"): a Tab or
+     * Shift+Tab from the game onto a move card, a quick slot or the map is
+     * the F6 press without the F6, so the walker lets go of the arrows,
+     * which the roving toolbar there answers instead. Leaving is the same
+     * as ever: Escape, a click on the game, or Tab out of every group.
+     */
     protected onFocusIn(event: FocusEvent): void {
-        if (!this.store.hudFocusActive()) return;
         const target = event.target;
+        if (!this.store.hudFocusActive()) {
+            if (target instanceof HTMLElement) this.enterOnKeyboardFocus(target);
+            return;
+        }
         if (target instanceof HTMLElement && this.inAnyGroup(target)) {
             this.focusGroup = this.groupOf(target) ?? this.focusGroup;
             return;
         }
         this.leaveFocusMode(false);
+    }
+
+    /**
+     * The mode, from a Tab rather than F6: only for keyboard focus (a
+     * pointer press on a HUD button takes none, and the walker keeps its
+     * keys), only where F6 itself would enter, and never for the log: the
+     * chat panel holds the game's keys itself while it has focus
+     * (`ChatService.inputCaptured`), and a click on its field is keyboard
+     * focus too, by the browser's rule for a text field.
+     */
+    private enterOnKeyboardFocus(target: HTMLElement): void {
+        const group = this.groupOf(target);
+        if (group === null || group === 'log' || !this.focusIsKeyboard(target)) return;
+        if (!this.store.dungeonActive() || this.store.cutsceneActive()) return;
+        if (this.dialogs.hasOpenDialogs() || this.store.groundMenuOpen() || this.store.moveWheelOpen()) return;
+        this.returnFocus = null;
+        this.store.setHudFocusActive(true);
+        this.focusGroup = group;
+    }
+
+    /** Whether `el` took focus from the keyboard. A seam for specs (jsdom has no focus modality). */
+    protected focusIsKeyboard(el: HTMLElement): boolean {
+        return focusFromKeyboard(el);
+    }
+
+    /**
+     * Focus going nowhere in the mode: Tab past the page's last control, or
+     * the focused control removed under it. Once the dispatch is over, a
+     * page that still has the window's focus with nothing focused hands the
+     * game its keys back. The window losing focus (another app, the
+     * browser's own toolbar) is not that: the control is still focused
+     * when the player comes back.
+     */
+    protected onFocusOut(event: FocusEvent): void {
+        if (!this.store.hudFocusActive() || event.relatedTarget !== null) return;
+        setTimeout(() => {
+            if (!this.store.hudFocusActive() || !this.document.hasFocus()) return;
+            const active = this.document.activeElement;
+            if (active === null || active === this.document.body) this.leaveFocusMode(false);
+        });
+    }
+
+    /**
+     * A press on the game in the mode ends it. Phaser cancels the canvas's
+     * mousedown, so the browser moves focus nowhere and `onFocusIn` never
+     * hears it: without this, a player who Tabbed onto a move card and
+     * clicked the floor could not walk until Escape. A press on the HUD
+     * itself (a group) or in an overlay pane is not on the game.
+     */
+    protected onPointerDown(event: PointerEvent): void {
+        if (!this.store.hudFocusActive()) return;
+        const target = event.composedPath()[0] ?? event.target;
+        const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+        if (!element) return;
+        if (element.closest('[data-hud-group], .cdk-overlay-container')) return;
+        this.leaveFocusMode(true);
     }
 
     private focusTarget(group: HudFocusGroup): HTMLElement | null {

@@ -11,16 +11,16 @@ import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import type { WeatherType } from '../../lib/turn-system/dungeon-turn.store';
 import { enInstant } from '../../../../../testing/en-pack';
 import { DungeonStatusPanelComponent } from './dungeon-status-panel.component';
-import { hudMeterTone } from './leader-panel/hud-meter.component';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 
 /**
  * The leader block (doc 69 §3 [G], ticket H2; a row of the party panel since
- * the owner's 2026-11-04 notes): the leader's face, name and level, then the
- * HP meter on one line. The belly moved to the top of the screen
- * (`app-dungeon-vitals`, dungeon-vitals.component.spec) and the EXP bar is
- * gone (owner, dec7 review 2026-12-06). The AI allies are team rows
- * (party-sidebar.component.spec).
+ * the owner's 2026-11-04 notes): the leader's face, name and level. Its HP
+ * and belly are the top of the screen's (`app-dungeon-vitals`,
+ * dungeon-vitals.component.spec): the belly moved there on 2026-12-06 and
+ * the row's own HP bar went on 2026-12-10 (owner playtest: the leader's HP
+ * was shown twice). The EXP bar is gone too. The AI allies are team rows
+ * (party-sidebar.component.spec), and keep their HP bars.
  *
  * The status chips (doc 30 §3.1; was the HUD half of `e2e/tests/status.spec.ts`
  * and `status-badges.spec.ts`): a status on the leader's store snapshot,
@@ -56,6 +56,11 @@ interface RenderOptions {
     wrap?: (text: string) => string;
     /** The party panel collapsed. */
     compact?: boolean;
+    /** The leader's `formeSpecies` (Relic Song's 'Meloetta-Pirouette'). */
+    formeSpecies?: string;
+    speciesName?: string;
+    /** What the portrait loader is asked for, per dex id. */
+    manifests?: Record<string, unknown>;
 }
 
 function render(statuses: { type: string; turnsLeft: number }[], options: RenderOptions = {}) {
@@ -68,6 +73,9 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
         shiny = false,
         wrap = (text: string) => text,
         compact = false,
+        formeSpecies,
+        speciesName = 'Charmander',
+        manifests = {},
     } = options;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -79,7 +87,8 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                     floorNumber: signal(floor),
                     playerEntity: signal({
                         id: 'player',
-                        speciesName: 'Charmander',
+                        speciesName,
+                        ...(formeSpecies ? { formeSpecies } : {}),
                         isPlayer: true,
                         isShiny: shiny,
                         statuses,
@@ -103,7 +112,15 @@ function render(statuses: { type: string; turnsLeft: number }[], options: Render
                 provide: AssetService,
                 useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` },
             },
-            { provide: PortraitLoaderService, useValue: { getManifest: async () => null } },
+            {
+                provide: PortraitLoaderService,
+                useValue: {
+                    getManifest: async (dexId: string) => manifests[dexId] ?? null,
+                    preloadTraits: async () => undefined,
+                    buildImageUrl: (dexId: string, variant: { path: string }, trait: string) =>
+                        `https://cdn.test/portraits/${dexId}/${variant.path}/${trait}.png`,
+                },
+            },
         ],
     });
     const fixture = TestBed.createComponent(DungeonStatusPanelComponent);
@@ -156,45 +173,87 @@ describe('the leader block’s words are the pack’s, in every language', () =>
         expect(leader.querySelector('.shiny')?.getAttribute('aria-label')).toBe('«Shiny»');
     });
 
-    it('keys the HP, one spoken reading', () => {
-        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5, xp: 125 + 45 }, wrap });
-        const [hp] = hud.meters();
-        expect(text(hp.querySelector('.key'))).toBe('«HP»');
-        expect(hp.getAttribute('aria-label')).toBe('«HP 14 of 19»');
+});
+
+/**
+ * The leader's HP is the top vitals' alone (owner playtest 2026-12-10: "the
+ * leader's HP is shown twice"). The row keeps the face, the name and the
+ * level, expanded and collapsed, and says nothing about HP, to the eye or to
+ * a screen reader: `app-dungeon-vitals` speaks it.
+ */
+describe('the leader block draws no HP (owner playtest 2026-12-10)', () => {
+    for (const compact of [false, true]) {
+        it(`has no meter at all, HP, belly or EXP${compact ? ' (compact: no thin bar either)' : ''}`, () => {
+            const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, belly: [80, 100], compact });
+            expect(hud.meters()).toEqual([]);
+            expect(hud.host.querySelector('.meter, .track, [data-layout]')).toBeNull();
+            expect(hud.host.textContent).not.toContain('14');
+            const spoken = [...hud.host.querySelectorAll('[aria-label]')].map(el => el.getAttribute('aria-label'));
+            expect(spoken.join(' ')).not.toMatch(/HP/);
+        });
+    }
+
+    it('keeps the face, the name and the level (the collapsed name only for a screen reader)', () => {
+        for (const compact of [false, true]) {
+            const hud = render([], { stats: { hp: 14, maxHp: 19, level: 7 }, compact });
+            expect(hud.block().querySelector('app-dungeon-hud-portrait.face')).not.toBeNull();
+            const [leader] = hud.names();
+            expect(text(leader)).toContain('Charmander');
+            expect(text(leader.querySelector('.level'))).toBe('Lv 7');
+        }
     });
 
-    it('draws no EXP bar and no belly (owner, dec7 review 2026-12-06): the vitals chip has the belly, the log the EXP', () => {
-        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5, xp: 170 }, belly: [80, 100] });
-        expect(hud.meters()).toHaveLength(1);
-        expect(hud.host.querySelector('.meter.exp, .meter.belly')).toBeNull();
+    it('still greys a fainted leader’s face, the one thing its HP decides here', () => {
+        const down = render([], { stats: { hp: 0, maxHp: 19, level: 5 } });
+        expect(down.block().querySelector('app-dungeon-hud-portrait')!.classList).toContain('down');
+        const up = render([], { stats: { hp: 3, maxHp: 19, level: 5 } });
+        expect(up.block().querySelector('app-dungeon-hud-portrait')!.classList).not.toContain('down');
     });
 });
 
-describe('the leader block’s meters (WCAG 1.4.3 / 1.4.1)', () => {
-    it('lays the HP meter on one line, its bar sharing the panel’s columns', () => {
-        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 } });
-        expect(hud.meters().map(m => m.getAttribute('data-layout'))).toEqual(['inline']);
-        expect(hud.meters()[0].getAttribute('data-tone')).toBe('ok');
-        expect(hudMeterTone('belly', 10)).toBe('belly');
+/**
+ * The face follows the body's forme (owner playtest 2026-12-10: Relic Song
+ * switched Meloetta's body and the HUD kept the old face). Meloetta's
+ * portraits: 0648/0000 is Aria, 0648/0001 Pirouette (the CDN's manifest).
+ */
+describe('the leader’s face is the forme its body is in', () => {
+    const MELOETTA = {
+        '0648': {
+            id: '0648',
+            variants: {
+                '0000': { traits: ['Normal'], path: '0000' },
+                '0000/0001': { traits: ['Normal'], path: '0000_0001' },
+                '0001': { traits: ['Normal'], path: '0001' },
+                '0001/0001': { traits: ['Normal'], path: '0001_0001' },
+            },
+        },
+    };
+
+    async function faceOf(options: RenderOptions): Promise<string | null | undefined> {
+        const hud = render([], { speciesName: 'Meloetta', manifests: MELOETTA, ...options });
+        await vi.waitFor(() => expect(hud.block().querySelector('img.face')).not.toBeNull());
+        hud.fixture.detectChanges();
+        return hud.block().querySelector('img.face')?.getAttribute('src');
+    }
+
+    it('draws Pirouette while the body is in it, Aria in its base forme', async () => {
+        expect(await faceOf({ formeSpecies: 'Meloetta-Pirouette' })).toBe(
+            'https://cdn.test/portraits/0648/0001/Normal.png',
+        );
+        expect(await faceOf({})).toBe('https://cdn.test/portraits/0648/0000/Normal.png');
     });
 
-    it('collapsed, keeps the face over a bare HP bar, still spoken in full', () => {
-        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, compact: true });
-        expect(hud.host.classList.contains('compact')).toBe(true);
-        const [hp] = hud.meters();
-        expect(hp.getAttribute('data-layout')).toBe('bar');
-        expect(hp.getAttribute('aria-label')).toBe('HP 14 of 19');
+    it('a shiny body in Pirouette wears the shiny Pirouette face', async () => {
+        expect(await faceOf({ formeSpecies: 'Meloetta-Pirouette', shiny: true })).toBe(
+            'https://cdn.test/portraits/0648/0001_0001/Normal.png',
+        );
     });
 
-    it('keeps every meter number off its coloured fill', () => {
-        const hud = render([], { stats: { hp: 14, maxHp: 19, level: 5 }, belly: [80, 100] });
-        const meters = hud.meters();
-        expect(meters).toHaveLength(1);
-        for (const meter of meters) {
-            const fill = meter.querySelector('.fill')!;
-            expect(fill.textContent).toBe('');
-            expect(meter.querySelector('.value')!.closest('.track')).toBeNull();
-        }
+    it('a forme with no portrait of its own shows the base forme’s', async () => {
+        const aria = { '0648': { id: '0648', variants: { '0000': { traits: ['Normal'], path: '0000' } } } };
+        expect(await faceOf({ formeSpecies: 'Meloetta-Pirouette', manifests: aria })).toBe(
+            'https://cdn.test/portraits/0648/0000/Normal.png',
+        );
     });
 });
 

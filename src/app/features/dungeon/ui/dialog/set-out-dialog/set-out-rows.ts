@@ -1,18 +1,17 @@
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../../shared/config/regions/regions.config';
-import { REGIONS } from '../../../../../shared/config/regions/regions.config';
+import { REGIONS, dungeonIdsInRegion, getRegion } from '../../../../../shared/config/regions/regions.config';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
     isRouteRequired,
     requiredMet,
     type CampaignRouteAct,
     type RouteActState,
+    type StoryLineRoute,
 } from '../../../../story/lib/campaigns/campaign-route';
 import {
     dungeonRow,
-    gateReasonLabel,
     regionContents,
-    regionRow,
     specialRows,
     type DungeonRow,
     type GateRow,
@@ -22,14 +21,15 @@ import {
 } from '../dungeon-select-dialog/gate-rows';
 import { storyRunDisplayName } from '../../../../story/config/run-display-name';
 import { storyRun, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
-import { hasNotices, type PlaceRequestCounts } from './detail/place-requests';
+import { hasNotices, regionRequestCounts, type PlaceRequestCounts } from './detail/place-requests';
 import type { EventFilter, EventKind } from './gate-tabs';
 
 /**
  * The Set Out Exploring list, per rail tab (doc 69 §4 [N]/[O]; tickets G4,
  * G5, G6, R2). The old gate's rows (`gate-rows.ts`) are reused as they are;
- * this adds the two row kinds the new rail needs (an act header, a region to
- * visit) and wraps every row in a `SetOutItem` carrying what the new list
+ * this adds the row kinds the new rail needs (an act header, a story run),
+ * Free Exploration's region strip, and wraps every row in a `SetOutItem`
+ * carrying what the new list
  * shows beside it: a kicker word, "required", the story beacon, the story
  * quest and board counts and a note line.
  *
@@ -40,7 +40,10 @@ import type { EventFilter, EventKind } from './gate-tabs';
 /** An act of the story, as a row that folds its dungeons (the Story tab). */
 export interface ActRow {
     readonly kind: 'act';
+    /** `act:<lineId>:<n>`: unique across story lines, and the fold's key. */
     readonly id: string;
+    readonly lineId: string;
+    readonly campaignId: string;
     readonly act: number;
     readonly label: string;
     readonly blurb: string;
@@ -53,21 +56,6 @@ export interface ActRow {
     readonly needed: number;
 }
 
-/** A region on the Regions tab (R2): Visit when it has a map, and Enter a dungeon. */
-export interface RegionVisitRow {
-    readonly kind: 'visit';
-    readonly id: string;
-    readonly regionId: string;
-    readonly label: string;
-    readonly blurb: string;
-    readonly band: string;
-    readonly open: boolean;
-    /** The map's scene, only while the region is open AND has one. */
-    readonly mapSceneKey: string | null;
-    /** Why it is shut, in words ('' when open). */
-    readonly lockLabel: string;
-}
-
 /**
  * A story run waiting to be started (R74: the Back Lanes after "Not
  * tonight"), listed under its act on the Story tab. Story runs are solo:
@@ -77,6 +65,8 @@ export interface StoryRunRow {
     readonly kind: 'story-run';
     readonly id: string;
     readonly runId: string;
+    /** The act's campaign: the act this run is listed under, whatever its line. */
+    readonly campaignId: string;
     readonly act: number;
     readonly label: string;
     /** The run's waiting line, or why a party cannot set out on it. */
@@ -86,7 +76,7 @@ export interface StoryRunRow {
     readonly blocked: boolean;
 }
 
-export type SetOutRow = GateRow | ActRow | RegionVisitRow | StoryRunRow;
+export type SetOutRow = GateRow | ActRow | StoryRunRow;
 
 /** The kicker over a row's name: the word carries the meaning, the colour only adds. */
 export interface RowKicker {
@@ -101,8 +91,10 @@ export interface SetOutItem {
     readonly kicker: RowKicker | null;
     /** Story tab only: is this place one the act needs? Null elsewhere. */
     readonly required: boolean | null;
-    /** Story tab only: the act this place is listed under. Null elsewhere. */
+    /** Story tab only: the act this place is listed under (its number in its line). Null elsewhere. */
     readonly act: number | null;
+    /** Story tab only: that act's campaign id, unique across story lines. Null elsewhere. */
+    readonly campaignId: string | null;
     /** A story scene waits here (doc 68 §3.6's lamp). */
     readonly beacon: boolean;
     /** Story quests open here and not yet taken (a request with its own marker). */
@@ -112,10 +104,12 @@ export interface SetOutItem {
     /** A line under the name in place of the level range (an event's day count). */
     readonly note: string | null;
     /**
-     * How far the row sits in: 0 for a group header (a region, an act), 1
-     * for its places and its routes, 2 for a route's places. The nesting the
-     * owner could not see (playtest 2026-11-03: "it's not apparent that
-     * Hometown Wilds is the parent of Tiny Woods").
+     * How far the row sits in: 0 for a group header (an act, a route in
+     * Free Exploration) and for Free Exploration's places, 1 for an act's
+     * places and a route's, 2 for a route's places under an act. The nesting
+     * the owner could not see (playtest 2026-11-03: "it's not apparent that
+     * Hometown Wilds is the parent of Tiny Woods"); since the region strip
+     * (2026-12-12) the region is the strip's pick, not a header.
      */
     readonly depth: 0 | 1 | 2;
     /** The Events tab's type (its chips filter on it); null elsewhere. */
@@ -125,8 +119,12 @@ export interface SetOutItem {
 export interface SetOutListContext {
     readonly t: GateTranslate;
     readonly rows: GateRowContext;
-    readonly route: readonly CampaignRouteAct[];
-    readonly actStates: ReadonlyMap<number, RouteActState>;
+    /** Every playable story line with its acts (`storyLineRoutes`), in the picker's order. */
+    readonly lines: readonly StoryLineRoute[];
+    /** The story line picked on the Story tab; the default (`defaultStoryLine`) when unset or unknown. */
+    readonly storyLine?: string | null;
+    /** Every act's state, keyed by campaign id (`storyActStates`): act numbers repeat across lines. */
+    readonly actStates: ReadonlyMap<string, RouteActState>;
     /** Dungeons still holding an unplayed campaign beat. */
     readonly storyDungeons: ReadonlySet<string>;
     /** Story runs whose beat is due (R74), listed under their act; none by default. */
@@ -138,9 +136,7 @@ export interface SetOutListContext {
     readonly noticesOnly: boolean;
     readonly events: readonly ActiveGateEvent[];
     readonly specials: GateSpecials;
-    /** The regions the Regions tab lists; the config's by default. */
-    readonly regions?: readonly RegionDef[];
-    /** The map's chosen region: Free Exploration lists only that region. */
+    /** The region picked on the strip (or the map): Free Exploration lists it alone; the first region when unset. */
     readonly scopeRegion?: string | null;
     /** The Events tab's type chip. */
     readonly eventFilter?: EventFilter;
@@ -155,6 +151,7 @@ function item(ctx: SetOutListContext, row: SetOutRow, extra: Partial<SetOutItem>
         kicker: null,
         required: null,
         act: null,
+        campaignId: null,
         beacon: dungeonId !== null && ctx.storyDungeons.has(dungeonId),
         story: counts?.story ?? 0,
         board: counts?.board ?? 0,
@@ -197,29 +194,61 @@ function noticed(ctx: SetOutListContext, row: DungeonRow): boolean {
 
 // ─── Free Exploration ───
 
+/** The picked region, or the first when none (or an unknown one) is given. */
+function pickedRegion(ctx: Pick<SetOutListContext, 'scopeRegion'>): RegionDef | undefined {
+    return (ctx.scopeRegion ? getRegion(ctx.scopeRegion) : undefined) ?? REGIONS[0];
+}
+
 /**
- * Every region as a group: its header, then (while it is open) its places
- * and routes nested beneath it. With the filter on, each region that has a
- * place with requests, then only those places. With a map scope, only that
- * region, opened.
+ * The picked region's places and routes, one level out from where they sat
+ * under a region header: its own places at 0, each route a fold at 0 with
+ * its places at 1. A shut region lists nothing (its sentence says why). With
+ * the filter on, only the places with requests, flat.
  */
 export function freeItems(ctx: SetOutListContext): SetOutItem[] {
-    const regions = ctx.scopeRegion ? REGIONS.filter(region => region.id === ctx.scopeRegion) : REGIONS;
-    const out: SetOutItem[] = [];
-    for (const region of regions) {
-        const open = ctx.rows.isRegionArrived(region.id);
-        if (ctx.noticesOnly) {
-            const matches = dungeonsIn(ctx, region).filter(row => noticed(ctx, row));
-            if (matches.length === 0) continue;
-            out.push(item(ctx, regionRow(ctx.rows, region, open, true)));
-            out.push(...matches.map(row => item(ctx, row)));
-            continue;
-        }
-        const expanded = ctx.scopeRegion ? true : ctx.rows.isExpanded(region.id, open);
-        out.push(item(ctx, regionRow(ctx.rows, region, open, expanded)));
-        if (expanded) out.push(...regionContents(ctx.rows, region).map(row => item(ctx, row)));
+    const region = pickedRegion(ctx);
+    if (!region || !ctx.rows.isRegionArrived(region.id)) return [];
+    if (ctx.noticesOnly) {
+        return dungeonsIn(ctx, region)
+            .filter(row => noticed(ctx, row))
+            .map(row => item(ctx, row, { depth: 0 }));
     }
-    return out;
+    return regionContents(ctx.rows, region).map(row =>
+        item(ctx, row, { depth: row.kind === 'dungeon' && row.indent === 1 ? 1 : 0 }),
+    );
+}
+
+/** One button of Free Exploration's region strip. */
+export interface RegionStripEntry {
+    readonly id: string;
+    readonly name: string;
+    /** Reached: its places list; shut, the button shows a lock and stays pickable. */
+    readonly open: boolean;
+    readonly picked: boolean;
+    /** Requests in its open places (a shut region has none), or null. */
+    readonly requests: PlaceRequestCounts | null;
+}
+
+/** Every region, in route order, as the strip's buttons. */
+export function regionStrip(
+    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion'>,
+): RegionStripEntry[] {
+    const picked = pickedRegion(ctx)?.id;
+    return REGIONS.map(region => {
+        const open = ctx.rows.isRegionArrived(region.id);
+        return {
+            id: region.id,
+            name: ctx.t(`${region.keyBase}.name`),
+            open,
+            picked: region.id === picked,
+            requests: open ? regionRequestCounts(ctx.requestCounts, dungeonIdsInRegion(region.id), ctx.rows.isUnlocked) : null,
+        };
+    });
+}
+
+/** Visit [region] (doc 68 §5, R2): the region's map, while it is reached and has one; else null. */
+export function regionVisit(region: RegionDef | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
+    return region?.mapSceneKey && open ? { regionId: region.id, sceneKey: region.mapSceneKey } : null;
 }
 
 /** A region's places, its routes' included, flat (the filter shows no route folds). */
@@ -243,13 +272,22 @@ export function actLabel(t: GateTranslate, act: CampaignRouteAct): string {
     return t('set_out.story.act', { n: act.act, name: t(act.nameKey) });
 }
 
+/** The fold id of an act: unique across story lines, so each line's folds are its own. */
+export function actItemId(act: Pick<CampaignRouteAct, 'lineId' | 'act'>): string {
+    return `act:${act.lineId}:${act.act}`;
+}
+
+function actState(ctx: Pick<SetOutListContext, 'actStates'>, act: CampaignRouteAct): RouteActState {
+    return ctx.actStates.get(act.campaignId) ?? 'locked';
+}
+
 export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
     const { t } = ctx;
-    const state = ctx.actStates.get(act.act) ?? 'locked';
+    const state = actState(ctx, act);
     const met = requiredMet(act, id => ctx.rows.isCleared(id));
     const needed = act.requiredGroups.length;
     const foldable = state === 'current' || state === 'done';
-    const id = `act:${act.act}`;
+    const id = actItemId(act);
     const blurb =
         state === 'locked'
             ? t('set_out.story.locked_hint', { n: act.act - 1 })
@@ -259,6 +297,8 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
     return {
         kind: 'act',
         id,
+        lineId: act.lineId,
+        campaignId: act.campaignId,
         act: act.act,
         label: actLabel(t, act),
         blurb,
@@ -272,7 +312,11 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
 }
 
 /** A waiting story run as its row, or null for an id that is no story run's. */
-export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: WaitingStoryRun, act: number): StoryRunRow | null {
+export function storyRunRow(
+    ctx: Pick<SetOutListContext, 't' | 'inParty'>,
+    run: WaitingStoryRun,
+    act: Pick<CampaignRouteAct, 'act' | 'campaignId'>,
+): StoryRunRow | null {
     const def = storyRun(run.runId);
     if (!def) return null;
     const blocked = ctx.inParty === true;
@@ -280,7 +324,8 @@ export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: 
         kind: 'story-run',
         id: `story-run:${run.runId}`,
         runId: run.runId,
-        act,
+        campaignId: act.campaignId,
+        act: act.act,
         label: storyRunDisplayName(run.runId, ctx.t) ?? def.def.displayName,
         blurb: ctx.t(blocked ? 'set_out.story_run.party' : def.waitingKey),
         floors: def.def.floors,
@@ -288,22 +333,94 @@ export function storyRunRow(ctx: Pick<SetOutListContext, 't' | 'inParty'>, run: 
     };
 }
 
+/**
+ * An item under an act: its id is the act's fold id and the row's, so a
+ * place two acts (or two story lines) share is two items, never one id twice.
+ */
+function actChild(ctx: SetOutListContext, act: CampaignRouteAct, row: SetOutRow, extra: Partial<SetOutItem>): SetOutItem {
+    return item(ctx, row, { id: `${actItemId(act)}/${row.id}`, act: act.act, campaignId: act.campaignId, depth: 1, ...extra });
+}
+
 /** The waiting story runs an act lists first (R74). */
 function storyRunItems(ctx: SetOutListContext, act: CampaignRouteAct): SetOutItem[] {
     const out: SetOutItem[] = [];
     for (const run of ctx.storyRuns ?? []) {
         if (run.campaignId !== act.campaignId) continue;
-        const row = storyRunRow(ctx, run, act.act);
-        if (row) out.push(item(ctx, row, { act: act.act, beacon: true, depth: 1 }));
+        const row = storyRunRow(ctx, run, act);
+        if (row) out.push(actChild(ctx, act, row, { beacon: true }));
     }
     return out;
 }
 
+/** The act of a line in progress: the first `current` one, or null. */
+function currentActOf(ctx: Pick<SetOutListContext, 'actStates'>, acts: readonly CampaignRouteAct[]): CampaignRouteAct | null {
+    return acts.find(act => actState(ctx, act) === 'current') ?? null;
+}
+
 /**
- * The approved acts as groups; each act lists its dungeons in route order,
- * required ones marked in words, with the beacon on any holding an unplayed
- * scene. A locked act says why and shows nothing under it. The filter keeps
- * only places with notices (and drops an act left empty by it).
+ * Is a story scene waiting in a place the player can enter, in this line?
+ * Any open place of its current act holding an unplayed campaign beat
+ * counts, and so does a story run of that act left for later (R74).
+ */
+function lineStoryWaiting(
+    ctx: Pick<SetOutListContext, 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>,
+    acts: readonly CampaignRouteAct[],
+): boolean {
+    const act = currentActOf(ctx, acts);
+    if (!act) return false;
+    if ((ctx.storyRuns ?? []).some(run => run.campaignId === act.campaignId && storyRun(run.runId))) return true;
+    return act.dungeonIds.some(id => ctx.storyDungeons.has(id) && ctx.rows.isUnlocked(id));
+}
+
+type StoryLineContext = Pick<SetOutListContext, 'lines' | 'storyLine' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>;
+
+/** The line the Story tab opens on: the first whose current act has a scene waiting, else the first. */
+export function defaultStoryLine(ctx: StoryLineContext): StoryLineRoute | null {
+    return ctx.lines.find(line => lineStoryWaiting(ctx, line.acts)) ?? ctx.lines[0] ?? null;
+}
+
+/** The line the Story tab lists: the player's pick while it is playable, else the default. */
+export function pickedStoryLine(ctx: StoryLineContext): StoryLineRoute | null {
+    return ctx.lines.find(line => line.line.id === ctx.storyLine) ?? defaultStoryLine(ctx);
+}
+
+/** The current act of the picked line (the rail's second line), or null when that line has none. */
+export function pickedCurrentAct(ctx: StoryLineContext): CampaignRouteAct | null {
+    const line = pickedStoryLine(ctx);
+    return line ? currentActOf(ctx, line.acts) : null;
+}
+
+/** One story line, as the Story tab's heading (one line) or a button of its picker (two or more). */
+export interface StoryLineEntry {
+    readonly id: string;
+    readonly name: string;
+    readonly picked: boolean;
+    /** "Act 2 of 3": the first act not done; "All 3 acts done" once every one is. */
+    readonly progress: string;
+}
+
+/** Every playable line, in order, as the Story tab's picker reads them. */
+export function storyLineStrip(ctx: StoryLineContext & Pick<SetOutListContext, 't'>): StoryLineEntry[] {
+    const picked = pickedStoryLine(ctx)?.line.id;
+    return ctx.lines.map(({ line, acts }) => {
+        const next = acts.find(act => actState(ctx, act) !== 'done');
+        const total = acts.length;
+        return {
+            id: line.id,
+            name: ctx.t(line.nameKey),
+            picked: line.id === picked,
+            progress: next
+                ? ctx.t('set_out.story.line_act', { n: next.act, total })
+                : ctx.t('set_out.story.line_done', { total }),
+        };
+    });
+}
+
+/**
+ * The picked story line's acts as groups; each act lists its dungeons in
+ * route order, required ones marked in words, with the beacon on any holding
+ * an unplayed scene. A locked act says why and shows nothing under it. The
+ * filter keeps only places with notices (and drops an act left empty by it).
  *
  * A story run waiting to be started (R74) comes first under its act, with
  * the beacon, and the filter keeps it: a scene the player put off is the
@@ -311,7 +428,7 @@ function storyRunItems(ctx: SetOutListContext, act: CampaignRouteAct): SetOutIte
  */
 export function storyItems(ctx: SetOutListContext): SetOutItem[] {
     const out: SetOutItem[] = [];
-    for (const act of ctx.route) {
+    for (const act of pickedStoryLine(ctx)?.acts ?? []) {
         const header = actRow(ctx, act);
         const children: SetOutItem[] = [];
         if (header.expanded || ctx.noticesOnly) {
@@ -321,7 +438,7 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
                 if (!def) continue;
                 const row = dungeonRow(ctx.rows, def, 1);
                 if (ctx.noticesOnly && !noticed(ctx, row)) continue;
-                children.push(item(ctx, row, { required: isRouteRequired(act, id), act: act.act, depth: 1 }));
+                children.push(actChild(ctx, act, row, { required: isRouteRequired(act, id) }));
             }
         }
         if (ctx.noticesOnly && (children.length === 0 || !(header.state === 'current' || header.state === 'done'))) {
@@ -334,18 +451,11 @@ export function storyItems(ctx: SetOutListContext): SetOutItem[] {
 }
 
 /**
- * Is a story scene waiting in a place the player can enter? (The gate then
- * opens on Story.) Any open place of the current act holding an unplayed
- * campaign beat counts, and so does a story run of that act left for later
- * (R74).
+ * Is a story scene waiting in a place the player can enter, in ANY story
+ * line? (The gate then opens on Story.)
  */
-export function storyWaiting(
-    ctx: Pick<SetOutListContext, 'route' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>,
-): boolean {
-    const act = ctx.route.find(entry => ctx.actStates.get(entry.act) === 'current');
-    if (!act) return false;
-    if ((ctx.storyRuns ?? []).some(run => run.campaignId === act.campaignId && storyRun(run.runId))) return true;
-    return act.dungeonIds.some(id => ctx.storyDungeons.has(id) && ctx.rows.isUnlocked(id));
+export function storyWaiting(ctx: Pick<SetOutListContext, 'lines' | 'actStates' | 'storyDungeons' | 'rows' | 'storyRuns'>): boolean {
+    return ctx.lines.some(line => lineStoryWaiting(ctx, line.acts));
 }
 
 // ─── Events ───
@@ -382,36 +492,4 @@ export function eventItems(ctx: SetOutListContext): SetOutItem[] {
 /** The kinds the Events tab holds right now (its chips). */
 export function eventKindsPresent(ctx: SetOutListContext): ReadonlySet<EventKind> {
     return new Set(eventItems({ ...ctx, eventFilter: 'all' }).map(entry => entry.eventKind as EventKind));
-}
-
-// ─── Regions (R2) ───
-
-/** Does any region have a map yet? The Regions tab exists only then. */
-export function regionsHaveMaps(regions: readonly RegionDef[] = REGIONS): boolean {
-    return regions.some(region => !!region.mapSceneKey);
-}
-
-export function regionVisitRow(ctx: SetOutListContext, region: RegionDef): RegionVisitRow {
-    const { t } = ctx;
-    const open = ctx.rows.isRegionArrived(region.id);
-    return {
-        kind: 'visit',
-        id: `visit:${region.id}`,
-        regionId: region.id,
-        label: t(`${region.keyBase}.name`),
-        blurb: open ? t('set_out.regions.blurb_open') : t(`${region.keyBase}.rumour`),
-        band: open
-            ? region.mapSceneKey
-                ? t('set_out.regions.band_map')
-                : t('set_out.regions.band_no_map')
-            : t('dungeon_select.region_band_shut'),
-        open,
-        mapSceneKey: open && region.mapSceneKey ? region.mapSceneKey : null,
-        lockLabel: open ? '' : gateReasonLabel(t, ctx.rows.whyRegionLocked(region.id)),
-    };
-}
-
-/** Every region, each with its actions decided by `regionVisitRow`. */
-export function regionItems(ctx: SetOutListContext): SetOutItem[] {
-    return (ctx.regions ?? REGIONS).map(region => item(ctx, regionVisitRow(ctx, region), { depth: 0 }));
 }

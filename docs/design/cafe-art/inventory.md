@@ -1,5 +1,7 @@
 # Inventory: what the café draws today, and what replaces it
 
+<!-- doc-followups-baseline: 1 -->
+
 The sources are current `origin/main`:
 
 - `features/restaurant/config/restaurant/cafe-furniture.ts`

@@ -2,7 +2,8 @@
  * Login-time sync resolution (design doc 09 §2), pure for tests.
  *
  * - No server blob → push the local save up.
- * - Fresh local install → restore the server save silently.
+ * - Fresh local install → restore the server save silently. Only then: a
+ *   save with play in it is never replaced without asking.
  * - The server holds the snapshot this device last accepted → in sync.
  * - Local is as new or newer → push (client-authoritative).
  * - Server is newer → offer restore; "keep local" resolves the fork by
@@ -41,7 +42,10 @@ export function decideSyncAction(input: {
 }): SyncAction {
     if (!input.serverSavedAt) return 'push';
     if (input.localIsFresh) return 'restore-silent';
-    if (!input.localUpdatedAt) return 'restore-silent';
+    // A save with play in it that carries no date: nothing says the cloud
+    // copy is the newer, so it is asked, never restored over it (Discord,
+    // owner 2026-12-09: progress that never got sent was replaced).
+    if (!input.localUpdatedAt) return 'offer-restore';
     // Checked before the clock comparison, because it is the case the clocks
     // get wrong: the accepted snapshot is always "newer" than the local
     // profile stamp, which is exactly what made the prompt repeat.

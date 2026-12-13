@@ -1,9 +1,11 @@
 import {
+    afterNextRender,
     afterRenderEffect,
     ChangeDetectionStrategy,
     Component,
     DestroyRef,
     ElementRef,
+    Injector,
     computed,
     effect,
     inject,
@@ -23,6 +25,7 @@ import {
     type LibGameDragEnd,
 } from '@singularity/ngx-ui';
 import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { FocusKeyManager } from '@angular/cdk/a11y';
 import {
     LibGameMenuComponent,
     type LibGameMenuOption,
@@ -30,7 +33,9 @@ import {
 } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { ChatKeyboardComponent } from './chat-keyboard.component';
+import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
+import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -182,6 +187,12 @@ const CHAT_OPEN_KEY = 'Enter';
  */
 const LOG_STICK_EPSILON_PX = 24;
 
+/** The keys that walk the transcript's rows (`onLogKeydown`). */
+const LOG_ROW_KEYS: ReadonlySet<string> = new Set(['ArrowUp', 'ArrowDown', 'Home', 'End']);
+
+/** The transcript's rows a key can land on: the enabled ones, each opening its line's actions menu. */
+const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
+
 /**
  * The one chat log: the party's and the world's chat, and on a floor the
  * dungeon's combat and event lines interleaved with it, in ONE transcript
@@ -206,24 +217,33 @@ const LOG_STICK_EPSILON_PX = 24;
  * `chat.panelOpen()` names them:
  *
  * - **resting** (`.resting`, the default) — history and the footer.
- *   Nothing in it is a tab stop: the rows are disabled (read-only), the
- *   footer's controls are `tabindex=-1`, and the log is only focusable
- *   under the dungeon HUD's own focus mode. A click, tap or focus on the
- *   footer opens the composer where it stands. Off a floor, quiet for
+ *   The rows are disabled (read-only), and every control is still a tab
+ *   stop (owner 2026-12-09: "I can't tab through the HUD UI"): the head's
+ *   controls, the log (a scrollable `role=log`, one stop), Quick Chat, the
+ *   field and its buttons. A click, tap or focus on the footer opens the
+ *   composer where it stands. Off a floor, quiet for
  *   `BALANCE.chatIdleFadeMs`, the transcript fades and the panel shrinks to
  *   its footer (owner 2026-09-20: "It should fade away if there was no new
- *   output in the last 5 seconds"); any new line brings it back. A floor's
+ *   output in the last 5 seconds"); any new line brings it back, and so
+ *   does focus coming into the panel, which holds the fade off while it
+ *   stays (`focusWithin`), so a Tab from the head lands on a log it can
+ *   see. A floor's
  *   log never fades (owner 2026-11-03).
- * - **composing** (`chat.panelOpen()`) — input focused, rows clickable to
- *   mute, Quick Chat and the on-screen keyboard one press away, and an info
- *   button that opens the chat's help (the key hints, the session notice,
- *   Play Together) in a small dialog.
+ * - **composing** (`chat.panelOpen()`) — input focused, another player's
+ *   row opens that line's actions menu, Quick Chat and the on-screen
+ *   keyboard one press away, and an info button that opens the chat's help (the key hints, the session notice,
+ *   Play Together) in a small dialog. The rows are still ONE tab stop, the
+ *   log: the arrows walk them from there (`onLogKeydown`, CDK's
+ *   `FocusKeyManager`), so a long transcript is not fifty Tabs between the
+ *   head and the field.
  *
  * T (also Y or /) toggles between them, ENTER opens the composer where the
  * scene has not already claimed the key (`enterOpensComposer`), SENDING
  * returns to resting and hands focus back to the game, and Escape, the
  * corner arrow or a click or tap anywhere outside the panel returns to
- * resting without sending, the draft kept (owner playtest 2026-11-14).
+ * resting without sending, the draft kept (owner playtest 2026-11-14). Tab
+ * or Shift+Tab out of the panel is the keyboard's click outside: it rests
+ * too, and focus goes on to where the key sent it (`onPanelFocusOut`).
  *
  * The corner arrow is in both states, always (`cornerExpanded`): composing
  * it collapses the composer, and resting it folds and unfolds the log, the
@@ -240,37 +260,44 @@ const LOG_STICK_EPSILON_PX = 24;
         LibGameButtonDirective,
         LibGameMenuComponent,
         ChatKeyboardComponent,
+        ChatLineActionsComponent,
         DungeonLogLineComponent,
         RankBadgeComponent,
         NgTemplateOutlet,
         HudDockItemDirective,
         HudIconComponent,
         LibGameDragHandleDirective,
+        CountBadgeComponent,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
     },
     template: `
-        <!-- One chat line of the transcript, drawn alone or, beside a
-             Report, inside a .line-row (below). -->
+        <!-- One chat line of the transcript. -->
         <ng-template #chatRow let-entry>
-        <!-- A row is a mute toggle while COMPOSING and a plain
-             transcript line while resting: disabled takes it out of
-             the tab order and off the pointer, which is what "no
-             focus ring, does not eat clicks" means for the rows
-             themselves. muteLabel drops the promise to match. -->
+        <!-- Another player's row opens its actions menu while COMPOSING
+             (View profile, Add friend, Mute, Report: owner 2026-12-10;
+             it used to BE a mute toggle, which a thumb hit by accident)
+             and is a plain transcript line while resting: disabled takes
+             it off the pointer, which is what "does not eat clicks" means
+             for the rows themselves. rowLabel drops the promise to match.
+             It is never a tab stop of its own: the log is the list's ONE
+             stop, and the arrows walk its rows (onLogKeydown, the HUD's tab
+             order in docs/ui-accessibility.md). -->
         <button
             type="button"
             class="line"
+            tabindex="-1"
             [class.self]="entry.peerId === 'self'"
             [class.muted]="isMutedEntry(entry)"
             [disabled]="entry.peerId === 'self' || !chat.panelOpen()"
-            (click)="toggleMute(entry)"
-            [attr.aria-label]="muteLabel(entry)">
+            [attr.data-chat-line]="lineKey(entry)"
+            (click)="openActions(entry)"
+            [attr.aria-label]="rowLabel(entry)">
             <!-- Decorative HERE and only here: the row is a button
-                 with its own aria-label (muteLabel), which replaces
+                 with its own aria-label (rowLabel), which replaces
                  everything inside it for a screen reader — so the
-                 badge cannot name itself and muteLabel says the tier
+                 badge cannot name itself and rowLabel says the tier
                  instead. Every other surface names the badge. -->
             <app-rank-badge
                 class="badge"
@@ -325,7 +352,7 @@ const LOG_STICK_EPSILON_PX = 24;
             data-lib-focus-target
             data-hud-group="log"
             (keydown)="onPanelKeydown($event)"
-            (focusin)="chat.setInputFocused(true)"
+            (focusin)="onPanelFocusIn()"
             (focusout)="onPanelFocusOut($event)"
             [attr.aria-label]="panelTitle()">
             <h2 class="panel-title sr-only">{{ panelTitle() }}</h2>
@@ -339,7 +366,10 @@ const LOG_STICK_EPSILON_PX = 24;
                  (data-hud-group on the panel, #6128): in HUD focus mode the
                  log is still where F6 / R3 lands (data-hud-entry), and the
                  pad's d-pad steps from it to the fold arrow and the two
-                 handles. -->
+                 handles. Each is a tab stop in every state (owner
+                 2026-12-09: "I can't tab through the HUD"). They are not
+                 one roving toolbar: the two handles take the arrows
+                 themselves, to move and size the panel. -->
             <div class="log-head">
                 <span class="log-title" aria-hidden="true">{{ t(store.dungeonActive() ? 'dungeon.hud.log.title' : 'story.chat.pill') }}</span>
                 @if (chat.channelChoice()) {
@@ -353,7 +383,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     type="button"
                     libGameBtn variant="secondary" class="channel-btn"
                     [attr.data-channel]="chat.channel()"
-                    [attr.tabindex]="chat.panelOpen() ? null : -1"
                     [attr.aria-label]="channelLabel()"
                     [attr.title]="channelLabel()"
                     (mousedown)="$event.preventDefault()"
@@ -374,7 +403,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     libGameDragHandle mode="move"
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"
-                    [attr.tabindex]="headTabStop() ? null : -1"
                     [aria-label]="t('story.chat.layout.move')"
                     [attr.title]="t('story.chat.layout.moveHint')"
                     (mousedown)="$event.preventDefault()"
@@ -405,7 +433,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     libGameDragHandle mode="resize"
                     [step]="floatStep"
                     [largeStep]="floatLargeStep"
-                    [attr.tabindex]="headTabStop() ? null : -1"
                     [aria-label]="t('story.chat.layout.resize')"
                     [attr.title]="t('story.chat.layout.resizeHint')"
                     (mousedown)="$event.preventDefault()"
@@ -429,6 +456,12 @@ const LOG_STICK_EPSILON_PX = 24;
             <button type="button" libGameBtn variant="secondary" (click)="closePanel()">
                 {{ t('story.chat.close') }}
             </button>
+            } @else if (actionsFor(); as entry) {
+            <app-chat-line-actions
+                [entry]="entry"
+                (back)="closeActions()"
+                (announce)="announcement.set($event)"
+                (handedOff)="onActionsHandedOff()" />
             } @else {
             <div
                 #logBox
@@ -437,35 +470,17 @@ const LOG_STICK_EPSILON_PX = 24;
                 data-lib-cursor
                 data-hud-entry
                 aria-live="off"
+                tabindex="0"
                 (scroll)="onLogScroll($event)"
-                [attr.tabindex]="chat.panelOpen() || store.hudFocusActive() ? 0 : -1"
+                (keydown)="onLogKeydown($event)"
                 [attr.aria-label]="panelTitle()">
                 @for (line of transcript(); track line.id) { @if (line.kind === 'dungeon') {
                 <!-- Doc 69 §5.2: the row, its tone glyph and the battle
                      log's colours are DungeonLogLineComponent's. -->
                 @let view = logView(line.message);
                 <p appDungeonLogLine [view]="view"></p>
-                } @else { @let entry = line.entry;
-                @if (chat.panelOpen() && chat.canReport(entry)) {
-                <!-- A stranger's typed line in Zosma, while composing: the
-                     row (mute) and a Report beside it (audit WORLD-03). Two
-                     buttons, never one inside the other. Reported stays a
-                     focusable, aria-disabled button, so focus never drops to
-                     the page when the label changes. -->
-                <div class="line-row">
-                    <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
-                    <button
-                        type="button"
-                        libGameBtn variant="secondary" class="report-btn"
-                        [attr.aria-disabled]="chat.isReported(entry) ? 'true' : null"
-                        [attr.aria-label]="reportLabel(entry)"
-                        (click)="reportLine(entry)">
-                        {{ t(chat.isReported(entry) ? 'story.chat.reported' : 'story.chat.report') }}
-                    </button>
-                </div>
                 } @else {
-                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: entry }" />
-                }
+                <ng-container [ngTemplateOutlet]="chatRow" [ngTemplateOutletContext]="{ $implicit: line.entry }" />
                 } } @empty {
                 <p class="empty">{{ t(emptyKey()) }}</p>
                 }
@@ -473,13 +488,15 @@ const LOG_STICK_EPSILON_PX = 24;
 
             <!-- The footer IS the chat input, resting or composing: at rest a
                  click, tap or focus on it opens the composer where it
-                 stands (owner 2026-11-03), and nothing in it is a tab stop.
+                 stands (owner 2026-11-03). Every control in it is a tab
+                 stop in both states (owner 2026-12-09), so Tab reaches the
+                 field, and the field's focus opens the composer, as a click
+                 does.
                  A floor before chat unlocks has no footer at all (logOnly):
                  the log is the whole panel there. -->
             @if (!logOnly()) {
             <div class="input-row">
                 <button type="button" libGameBtn variant="secondary" class="quick-btn"
-                    [attr.tabindex]="chat.panelOpen() ? null : -1"
                     [attr.title]="t('story.chat.quick')"
                     (click)="onQuickPress()">
                     <app-hud-icon name="chat" />
@@ -491,9 +508,8 @@ const LOG_STICK_EPSILON_PX = 24;
                 @if (!canTalk() && !chat.panelOpen()) {
                 <!-- No field to type into (below), so at rest the notice
                      that says why is the footer's way in: the same click,
-                     name and tooltip the field carries, and no tab stop. -->
+                     name and tooltip the field carries. -->
                 <button type="button" libGameBtn variant="secondary" class="talk-open"
-                    tabindex="-1"
                     [attr.aria-keyshortcuts]="shortcutLabel()"
                     [attr.aria-label]="pillLabel()"
                     [attr.title]="pillTitle()"
@@ -515,7 +531,6 @@ const LOG_STICK_EPSILON_PX = 24;
                     [value]="draft()"
                     (input)="draft.set(talkInput.value)"
                     [readOnly]="keyboardOpen() || !chat.panelOpen()"
-                    [attr.tabindex]="chat.panelOpen() ? null : -1"
                     [attr.aria-keyshortcuts]="chat.panelOpen() ? null : shortcutLabel()"
                     (focus)="onTalkFocus()"
                     (click)="onTalkFocus()"
@@ -530,12 +545,10 @@ const LOG_STICK_EPSILON_PX = 24;
                     [attr.aria-expanded]="keyboardOpen()"
                     [attr.aria-label]="t('story.chat.keyboard.title')"
                     [attr.title]="t('story.chat.keyboard.title')"
-                    [attr.tabindex]="chat.panelOpen() ? null : -1"
                     (click)="onKeyboardPress()"><app-hud-icon name="keyboard" /></button>
                 <button
                     type="button"
                     libGameBtn variant="secondary" class="send-btn icon-btn"
-                    [attr.tabindex]="chat.panelOpen() ? null : -1"
                     (click)="onSendPress()"
                     [attr.title]="t('story.chat.teamtalk.send')"
                     [attr.aria-label]="t('story.chat.teamtalk.send')">
@@ -554,7 +567,7 @@ const LOG_STICK_EPSILON_PX = 24;
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
                 @if (!chat.panelOpen() && chat.unread() > 0) {
-                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
+                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
                 <!-- Where the close button was (owner playtest 2026-11-14):
                      the chat's help, behind an info icon. The corner arrow
@@ -656,16 +669,15 @@ const LOG_STICK_EPSILON_PX = 24;
                  panel covered the kitchen's counters on a phone on its side,
                  so it rests as its icon, and so does the town on a phone held
                  upright (iconOnly). The same way in as the footer's
-                 field: a tap opens the composer, T / Y as ever, no tab stop. -->
+                 field: a tap or a press opens the composer, T / Y as ever. -->
             <button type="button" libGameBtn variant="secondary" class="chat-icon"
-                tabindex="-1"
                 [attr.aria-keyshortcuts]="shortcutLabel()"
                 [attr.aria-label]="pillLabel()"
                 [attr.title]="pillTitle()"
                 (click)="openPanel()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
-                <span class="unread" aria-hidden="true" data-screen-notice-avoid>{{ chat.unread() }}</span>
+                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
             </button>
             } @else {
@@ -917,8 +929,8 @@ const LOG_STICK_EPSILON_PX = 24;
                    box were not restated after it. Order matters here. */
                 font: inherit;
                 line-height: 1.15;
-                /* Real px: every row is a button (it toggles mute on that
-                   speaker), so WCAG 2.2 SC 2.5.8 puts a floor on its
+                /* Real px: every row is a button (it opens that line's
+                   actions), so WCAG 2.2 SC 2.5.8 puts a floor on its
                    RENDERED height, which must not scale. It only binds at
                    the bottom of the magnification range — at
                    MIN_UI_MAGNIFICATION (1.3) the row's own box is 18.9px.
@@ -947,34 +959,6 @@ const LOG_STICK_EPSILON_PX = 24;
             .line:disabled {
                 cursor: default;
                 opacity: 1;
-            }
-
-            /*
-             * A reportable line (a stranger's typed line in Zosma, while
-             * composing): the row and its Report side by side. The wrapper
-             * takes the row's place as the log's flex item, so it carries the
-             * row's 'flex-shrink: 0' (see '.line' on why that is load-bearing)
-             * and the row inside it grows to fill what Report leaves.
-             */
-            .line-row {
-                display: flex;
-                align-items: center;
-                gap: 0.25em;
-                align-self: stretch;
-                flex-shrink: 0;
-            }
-
-            .line-row > .line {
-                flex: 1 1 auto;
-                min-width: 0;
-            }
-
-            /* Real px floor: a pointer target (WCAG 2.2 SC 2.5.8), as on '.line'. */
-            .report-btn {
-                flex: none;
-                min-height: 24px;
-                padding: 0 0.45em;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.75em);
             }
 
             /*
@@ -1195,27 +1179,13 @@ const LOG_STICK_EPSILON_PX = 24;
                    replaced the lib's 10% white wash, styles.scss). */
                 @extend %hud-panel-chrome;
             }
+            /* Unread lines while the panel is shut: the game's one count
+               badge (app-count-badge), at the end of the footer and on the
+               icon's corner. Decorative, the count is in the control's name. */
             .chat-icon .unread {
                 position: absolute;
                 top: -0.5em;
                 right: -0.5em;
-            }
-
-            /* Unread lines while the panel is shut: a gold count at the end
-               of the footer. Decorative, the count is in the field's name. */
-            .unread {
-                display: inline-flex;
-                flex: none;
-                align-items: center;
-                justify-content: center;
-                min-width: 1.5em;
-                height: 1.5em;
-                border-radius: 0.75em;
-                background: var(--pmd-gold);
-                color: #1d1f3e;
-                font-size: max(var(--pmd-hud-text-floor, 12px), 0.7em);
-                line-height: 1;
-                padding: 0 0.25em;
             }
 
             .quick-menu {
@@ -2328,10 +2298,15 @@ export class ChatWidgetComponent {
      */
     protected readonly logIdle = signal(false);
     private idleTimer?: ReturnType<typeof setTimeout>;
+    /** Focus is somewhere in the panel: the idle fade waits for it to leave. */
+    private focusWithin = false;
     /** The newest line id the fade timer has already been restarted for. */
     private latestLineId = -1;
 
+    private readonly injector = inject(Injector);
     protected readonly quickOpen = signal(false);
+    /** The line whose actions menu stands where the transcript was, or null (`openActions`). */
+    protected readonly actionsFor = signal<ChatEntry | null>(null);
     private readonly quickGroup = signal<string | null>(null);
     protected readonly quickIndex = signal(0);
 
@@ -2404,7 +2379,7 @@ export class ChatWidgetComponent {
                         // only closes the plain log panel, and the help
                         // before it, the way Escape does
                         if (this.helpOpen()) this.closeHelp();
-                        else if (this.chat.panelOpen() && !this.quickOpen()) this.closePanel();
+                        else if (this.chat.panelOpen() && !this.quickOpen() && !this.actionsFor()) this.closePanel();
                         break;
                 }
             });
@@ -2492,7 +2467,8 @@ export class ChatWidgetComponent {
             const entries = this.chat.entries();
             const latest = entries[entries.length - 1];
             untracked(() => {
-                if (!latest || latest.peerId === CHAT_SELF) return;
+                // A replayed earlier line is history the player walked into, not news.
+                if (!latest || latest.peerId === CHAT_SELF || this.chat.isEarlier(latest)) return;
                 this.announcement.set(this.withChannel(latest, chatLineSpeech(latest)));
             });
         });
@@ -2511,6 +2487,7 @@ export class ChatWidgetComponent {
                     this.closeHelp(false);
                     this.chat.panelOpen.set(false);
                     this.quickOpen.set(false);
+                    this.actionsFor.set(null);
                     this.keyboardOpen.set(false);
                     this.chat.setInputFocused(false);
                 });
@@ -2596,7 +2573,8 @@ export class ChatWidgetComponent {
         if (event.key === 'Escape' && this.chat.panelOpen() && !editable) {
             event.preventDefault();
             event.stopPropagation();
-            this.closePanel();
+            if (this.actionsFor()) this.closeActions();
+            else this.closePanel();
             return;
         }
         if (
@@ -2645,6 +2623,7 @@ export class ChatWidgetComponent {
         this.keyboardOpen.set(false);
         this.quickOpen.set(false);
         this.quickGroup.set(null);
+        this.actionsFor.set(null);
         this.chat.panelOpen.set(false);
         this.chat.setInputFocused(false);
         this.chat.noteUiClose();
@@ -2729,6 +2708,9 @@ export class ChatWidgetComponent {
         this.idleTimer = undefined;
         if (this.chat.panelOpen()) return;
         this.idleTimer = setTimeout(() => {
+            // Focus in the panel is a player reading it: hold the fade off
+            // until focus leaves (onPanelFocusOut arms it again).
+            if (this.focusWithin) return;
             this.logIdle.set(true);
             // Nothing visible is holding a read position any more, so the
             // next line the player is shown is the newest one.
@@ -2736,11 +2718,93 @@ export class ChatWidgetComponent {
         }, BALANCE.chatIdleFadeMs);
     }
 
+    /**
+     * Focus came into the panel, by a click, a tap or Tab: chat holds the
+     * game's keys while it is here (the walker's arrows among them, which
+     * the log and the handles answer themselves), and the log wakes from
+     * its idle fade and stays awake, so a Tab from the head lands on a log
+     * it can see rather than skipping a hidden one.
+     */
+    protected onPanelFocusIn(): void {
+        this.chat.setInputFocused(true);
+        this.focusWithin = true;
+        if (this.logIdle()) this.logIdle.set(false);
+        clearTimeout(this.idleTimer);
+        this.idleTimer = undefined;
+    }
+
+    /**
+     * Focus left the panel. Tab or Shift+Tab out of the composer is the
+     * keyboard's click outside (owner 2026-12-09): the composer rests, the
+     * draft kept, and focus stays where the key sent it. Focus going into
+     * the help's overlay pane, another overlay or a dialog is not leaving.
+     *
+     * Focus going NOWHERE (no `relatedTarget`) is read once the dispatch is
+     * over: Tab past the page's last control hands focus to the browser's
+     * own toolbar and leaves nothing focused here, which is leaving; the
+     * window losing focus (another app) leaves the field focused, which is
+     * not, and neither is a control inside the panel redrawn under focus
+     * that the widget puts focus back into.
+     */
     protected onPanelFocusOut(event: FocusEvent): void {
         const panel = event.currentTarget as HTMLElement;
-        if (!(event.relatedTarget instanceof Node) || !panel.contains(event.relatedTarget)) {
-            this.chat.setInputFocused(false);
+        const to = event.relatedTarget;
+        if (to instanceof Node && panel.contains(to)) return;
+        this.chat.setInputFocused(false);
+        this.focusWithin = false;
+        if (to === null) {
+            setTimeout(() => {
+                if (this.destroyRef.destroyed || panel.contains(document.activeElement)) return;
+                if (this.chat.panelOpen() && !this.dialogService.hasOpenDialogs()) this.closePanel(false);
+                else this.armIdleFade();
+            });
+            return;
         }
+        if (
+            to instanceof Element &&
+            this.chat.panelOpen() &&
+            !this.dialogService.hasOpenDialogs() &&
+            !this.helpBox()?.nativeElement.contains(to) &&
+            !to.closest('.cdk-overlay-container')
+        ) {
+            this.closePanel(false);
+            return;
+        }
+        this.armIdleFade();
+    }
+
+    /**
+     * The transcript's rows are ONE tab stop, the log (owner 2026-12-09: a
+     * list is one stop, walked with the arrows). While composing its rows
+     * are buttons (a line's mute toggle, a stranger's Report), each out of
+     * the Tab order; from the log or a row, Up and Down step through them,
+     * Home and End go to the oldest and the newest, and from the log itself
+     * the first arrow lands on the newest row, the one in view. CDK's
+     * `FocusKeyManager` does the stepping (no wrap: the ends stay put), over the rows enabled now (the
+     * transcript grows under it, so it is built per press). At rest the
+     * rows are disabled, nothing here acts, and the arrows scroll the log
+     * as the browser scrolls any focused region.
+     */
+    protected onLogKeydown(event: KeyboardEvent): void {
+        if (!LOG_ROW_KEYS.has(event.key) || event.altKey || event.ctrlKey || event.metaKey) return;
+        const box = event.currentTarget as HTMLElement;
+        const rows = Array.from(box.querySelectorAll<HTMLButtonElement>(LOG_ROW_SELECTOR));
+        if (rows.length === 0) return;
+        event.preventDefault();
+        // Each row as the manager's option: its `focus(origin)` is not the
+        // DOM's `focus(options)`.
+        const keys = new FocusKeyManager(rows.map(row => ({ focus: () => row.focus() })));
+        const at = rows.indexOf(event.target as HTMLButtonElement);
+        // By `key`, not through `onKeydown`, which reads the deprecated
+        // `keyCode` (0 on a synthesized event, the pad's d-pad included).
+        if (event.key === 'Home') keys.setFirstItemActive();
+        else if (event.key === 'End' || at < 0) keys.setLastItemActive();
+        else {
+            keys.updateActiveItem(at);
+            if (event.key === 'ArrowUp') keys.setPreviousItemActive();
+            else keys.setNextItemActive();
+        }
+        keys.destroy();
     }
 
     protected onPanelKeydown(event: KeyboardEvent): void {
@@ -2750,8 +2814,10 @@ export class ChatWidgetComponent {
         // Keyup still reaches Phaser so a key held before opening cannot stick.
         if (event.key === 'Escape' && !event.isComposing) {
             event.preventDefault();
-            this.closePanel();
-        } else if (!this.quickOpen()) {
+            // Out of a line's actions menu first, back to that line.
+            if (this.actionsFor()) this.closeActions();
+            else this.closePanel();
+        } else if (!this.quickOpen() && !this.actionsFor()) {
             this.onDocumentKeydown(event);
         }
         event.stopPropagation();
@@ -2833,31 +2899,47 @@ export class ChatWidgetComponent {
         if (!this.keyboardOpen()) this.closePanel();
     }
 
-    protected toggleMute(entry: ChatEntry): void {
-        if (entry.peerId === 'self') return;
-        this.chat.toggleMute(entry.name);
-    }
-
     protected isMutedEntry(entry: ChatEntry): boolean {
         return entry.peerId !== 'self' && this.chat.isMuted(entry.name);
     }
 
     /**
-     * Report a stranger's line (audit WORLD-03). The relay never answers, so
-     * the "Reported" label and the polite announcement are the whole
-     * confirmation; a report that could not leave (the relay's budget, the
-     * world gone) says so instead and leaves the line reportable.
+     * Open the actions menu for another player's line (owner 2026-12-10):
+     * it stands where the transcript was until Back, Escape or B, or a
+     * choice that hands the player on (View profile).
      */
-    protected reportLine(entry: ChatEntry): void {
-        if (this.chat.isReported(entry)) return;
-        const key = this.chat.reportLine(entry) ? 'story.chat.reportedAnnounce' : 'story.chat.reportFailed';
-        this.announcement.set(this.t(key, { name: entry.name }));
+    protected openActions(entry: ChatEntry): void {
+        if (entry.peerId === CHAT_SELF || !this.chat.panelOpen()) return;
+        this.keyboardOpen.set(false);
+        this.quickOpen.set(false);
+        this.actionsFor.set(entry);
     }
 
-    protected reportLabel(entry: ChatEntry): string {
-        return this.chat.isReported(entry)
-            ? this.t('story.chat.reportedLabel', { name: entry.name })
-            : this.t('story.chat.reportLabel', { name: entry.name, text: entry.text });
+    /** Back from the actions menu to the transcript, focus on the line it was about. */
+    protected closeActions(): void {
+        const entry = this.actionsFor();
+        if (!entry) return;
+        this.actionsFor.set(null);
+        const key = this.lineKey(entry);
+        afterNextRender(
+            () => {
+                const row = this.panelBox()?.nativeElement.querySelector<HTMLElement>(`[data-chat-line="${key}"]`);
+                if (row && !row.matches(':disabled')) row.focus();
+                else this.focusTalkInput();
+            },
+            { injector: this.injector },
+        );
+    }
+
+    /** View profile put the sender's card up: it takes focus, so chat closes without taking it back. */
+    protected onActionsHandedOff(): void {
+        this.actionsFor.set(null);
+        this.closePanel(false);
+    }
+
+    /** A line's key in the transcript: its sender and their `seq`, which the log keeps unique. */
+    protected lineKey(entry: ChatEntry): string {
+        return `${entry.peerId}:${entry.seq}`;
     }
 
     /**
@@ -2877,7 +2959,7 @@ export class ChatWidgetComponent {
         this.announcement.set(this.t(next === 'team' ? 'story.chat.channel.nowTeam' : 'story.chat.channel.nowTown'));
     }
 
-    protected muteLabel(entry: ChatEntry): string {
+    protected rowLabel(entry: ChatEntry): string {
         // The tier, first, in the order the row draws it. The badge beside
         // the name is an image inside a labelled button, so this string is
         // the ONLY place a screen reader can learn the sender's rank.
@@ -2888,10 +2970,8 @@ export class ChatWidgetComponent {
         // not offer an action the row cannot perform — 4.1.2, and the same
         // reason a self line never offers it either.
         if (entry.peerId === 'self' || !this.chat.panelOpen()) return line;
-        const action = this.chat.isMuted(entry.name)
-            ? this.t('story.chat.unmute')
-            : this.t('story.chat.mute');
-        return `${line} — ${action}`;
+        const muted = this.chat.isMuted(entry.name) ? ` (${this.t('story.chat.mutedChip')})` : '';
+        return `${line}${muted} — ${this.t('story.chat.actions.open')}`;
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {
@@ -2990,9 +3070,6 @@ export class ChatWidgetComponent {
      * reaches nothing.
      */
     protected readonly floating = computed(() => this.floatLayout() !== null);
-
-    /** Tab stops at rest only in HUD focus mode, like the other head controls; always while composing. */
-    protected readonly headTabStop = computed(() => this.chat.panelOpen() || this.store.hudFocusActive());
 
     protected readonly floatStep = BALANCE.chatFloat.stepPx;
     protected readonly floatLargeStep = BALANCE.chatFloat.largeStepPx;

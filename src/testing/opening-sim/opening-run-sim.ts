@@ -29,9 +29,14 @@
  *   leader-only intercept). A fallen partner is out for the run; in a party
  *   a fallen leader is down for the floor and the run ends when every leader
  *   is (doc 10 §1: a party run is leader-only, no partners).
- * - Floor loot is `getFloorItemDensity(dl)` draws a floor, each a Poké pile
- *   at `BALANCE.moneyPileChance`, else one draw of `FLOOR_LOOT_POOL`; only
- *   healing berries and seeds are kept, the rest changes no fight here.
+ * - Floor loot is `getFloorItemDensity(dl)` draws a floor, each in
+ *   `rollFloorItem`'s three steps (generator v16): a Poké pile at
+ *   `BALANCE.moneyPileChance`, else a treasure row at
+ *   `BALANCE.floorLoot.treasureShare`, else one draw of the floor's
+ *   `floorLootPool` (the dungeon's theme and band, its signature rows on
+ *   their floors). Only healing berries and seeds go in the bag, the rest
+ *   changes no fight here; every find's belly and the Golden and Joy Seeds
+ *   are counted (`SimRun.loot`, `rollRunLoot` for the loot alone).
  * - XP is the engine's payout: EoS's award at the dungeon's share
  *   (`dungeonExpLadderScale`), the whole of it to every standing member,
  *   leaders and partners alike. A level-up rebuilds
@@ -52,7 +57,12 @@ import {
     getDungeonById,
     type DungeonDef,
 } from '../../app/shared/config/dungeon-registry';
-import { FLOOR_LOOT_POOL } from '../../app/shared/config/item-registry';
+import {
+    TREASURE_SUBPOOL,
+    floorItemBelly,
+    floorLootKey,
+    floorLootPool,
+} from '../../app/shared/lib/items/floor-loot-pool';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
 import { CombatResolver } from '../../app/features/dungeon/lib/turn-system/combat-resolver';
@@ -133,6 +143,14 @@ export interface SimOptions {
     pairChance?: number;
     /** Every strike and faint, for a probe. */
     trace?: (line: string) => void;
+    /**
+     * Every attack turn taken, either side, for a tally (`pnpm sim:wild-moves`):
+     * the move's name, `null` for the typeless regular attack, `'Struggle'`
+     * for a body with no PP left. A charged move's release counts as a turn of
+     * its own. `floor` is the floor it was fought on (floors + 1 is the boss
+     * floor). Absent changes nothing.
+     */
+    onAttack?: (attacker: DungeonEntity, move: string | null, floor: number) => void;
 }
 
 export interface SimRun {
@@ -145,6 +163,20 @@ export interface SimRun {
     berriesUsed: number;
     /** Each leader's level when the run ended. */
     endLevels: number[];
+    /** What the floors' loot rolls found, whether or not the team kept it. */
+    loot: SimLoot;
+}
+
+/** A run's floor loot, counted (the boss floor's included, as the sim rolls one there). */
+export interface SimLoot {
+    /** Floors that rolled loot. */
+    floors: number;
+    /** Item tiles rolled (Poké piles included). */
+    itemTiles: number;
+    /** Belly the finds would restore eaten (`floorItemBelly`: Apples, Grimy Food, Gummis, Nectar). */
+    belly: number;
+    goldenSeeds: number;
+    joySeeds: number;
 }
 
 interface Body {
@@ -206,8 +238,13 @@ export function isRangedKit(moves: readonly string[]): boolean {
 }
 
 /** The floor's pool, as `DungeonRunService.buildEnemyPool` filters it. */
-function floorPool(def: DungeonDef, floor: number) {
+export function floorPool(def: DungeonDef, floor: number) {
     return (DUNGEON_SPAWN_TABLES[def.id] ?? []).filter(e => !e.floors || (floor >= e.floors[0] && floor <= e.floors[1]));
+}
+
+/** One pool entry's level on a floor whose level is `floorLevel`: its own EoS level, clamped, or the floor's. */
+export function spawnLevelFor(def: DungeonDef, entry: { level?: number }, floor: number, floorLevel: number): number {
+    return entry.level === undefined ? floorLevel : clampSpawnLevel(entry.level, dungeonLevel(def.index), floor, def.floors);
 }
 
 export class OpeningRunSim {
@@ -220,10 +257,19 @@ export class OpeningRunSim {
     private bodies: Body[] = [];
     private claimed: Set<string> | null = null;
     private turn = 0;
+    private floor = 0;
     private spawned = 0;
     private readonly teams: Team[] = [];
     private readonly useItems: boolean;
-    private readonly result: SimRun = { cleared: false, diedOn: null, leaderFaints: 0, seedsUsed: 0, berriesUsed: 0, endLevels: [] };
+    private readonly result: SimRun = {
+        cleared: false,
+        diedOn: null,
+        leaderFaints: 0,
+        seedsUsed: 0,
+        berriesUsed: 0,
+        endLevels: [],
+        loot: { floors: 0, itemTiles: 0, belly: 0, goldenSeeds: 0, joySeeds: 0 },
+    };
     private readonly party: boolean;
     private readonly context: TurnEngineContext;
 
@@ -251,6 +297,7 @@ export class OpeningRunSim {
         await this.buildTeams();
         const floors = this.def.floors;
         for (let floor = 1; floor <= floors + 1; floor++) {
+            this.floor = floor;
             const boss = floor > floors;
             this.rollLoot();
             // Stat stages last the floor.
@@ -312,12 +359,43 @@ export class OpeningRunSim {
         }
     }
 
+    /**
+     * The loot of every floor of a run, boss floor included, and nothing
+     * else: no team, no fight. The same draws `run()` takes for loot, so a
+     * band's belly and seed supply can be read over many dungeons fast.
+     */
+    rollRunLoot(): SimLoot {
+        for (let floor = 1; floor <= this.def.floors + 1; floor++) {
+            this.floor = floor;
+            this.rollLoot();
+        }
+        return this.result.loot;
+    }
+
     private rollLoot(): void {
         const draws = getFloorItemDensity(this.dl);
+        // The boss arena is keyed as the dungeon's last floor.
+        const pool = floorLootPool(
+            floorLootKey({
+                themeTags: this.def.themeTags,
+                dungeonId: this.def.id,
+                dungeonLevel: this.dl,
+                floor: Math.min(this.floor, this.def.floors),
+            }),
+        );
+        const loot = this.result.loot;
+        loot.floors++;
         for (let i = 0; i < draws; i++) {
+            loot.itemTiles++;
             if (this.rand() < BALANCE.moneyPileChance) continue;
-            const item = FLOOR_LOOT_POOL[Math.floor(this.rand() * FLOOR_LOOT_POOL.length)];
-            if (!item || (!(item in HEALS) && !SEEDS.has(item))) continue;
+            const from = this.rand() < BALANCE.floorLoot.treasureShare ? TREASURE_SUBPOOL : pool;
+            const item = from[Math.floor(this.rand() * from.length)];
+            if (!item) continue;
+            loot.belly += floorItemBelly(item);
+            if (item === 'golden_seed') loot.goldenSeeds++;
+            if (item === 'joy_seed') loot.joySeeds++;
+            if (!(item in HEALS) && !SEEDS.has(item)) continue;
+            if (this.teams.length === 0) continue;
             // Whoever walks over it: the party's items are each player's own.
             const team = this.teams[Math.floor(this.rand() * this.teams.length)]!;
             team.bag[item] = (team.bag[item] ?? 0) + 1;
@@ -336,7 +414,7 @@ export class OpeningRunSim {
             const total = pool.reduce((s, e) => s + Math.max(1, e.weight), 0);
             let roll = this.rand() * total;
             const entry = pool.find(e => (roll -= Math.max(1, e.weight)) < 0) ?? pool[pool.length - 1]!;
-            const at = entry.level === undefined ? level : clampSpawnLevel(entry.level, this.dl, floor, this.def.floors);
+            const at = spawnLevelFor(this.def, entry, floor, level);
             enemies.push(
                 await makeBody(
                     `enemy-${floor}-${this.spawned++}`,
@@ -519,13 +597,18 @@ export class OpeningRunSim {
         const regular = !action.moveName;
         const moveName = regular ? undefined : action.moveName;
         if (regular && body.side === 'wild' && !action.chargedRelease && !this.pp.hasAnyUsableMove(entity.id)) {
+            this.options.onAttack?.(entity, 'Struggle', this.floor);
             return this.struggle(body);
         }
         if (!action.chargedRelease && moveName) {
-            if (!this.pp.hasAnyUsableMove(entity.id)) return this.struggle(body);
+            if (!this.pp.hasAnyUsableMove(entity.id)) {
+                this.options.onAttack?.(entity, 'Struggle', this.floor);
+                return this.struggle(body);
+            }
             if (!this.pp.canUseMove(entity.id, moveName)) return;
             this.pp.deductPP(entity.id, moveName);
         }
+        this.options.onAttack?.(entity, moveName ?? null, this.floor);
         const before = new Map(this.living().map(e => [e.id, e.stats.hp]));
         const results = CombatResolver.resolve(entity, { ...action, moveName }, this.context);
         this.options.trace?.(`t${this.turn} ${entity.speciesName}(${entity.stats.level}) ${moveName ?? 'regular attack'} ${action.direction} [${results.map(r => r.hit ? 'hit' : 'miss').join(',')}]: ` +

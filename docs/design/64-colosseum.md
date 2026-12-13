@@ -561,7 +561,7 @@ head of an army (v1 §2.1, condensed in §7).
 ### §3.2 Until recalibration: the shipped bank
 
 Run core ships **before** the v2 bank, so it reads the v1-format bank
-(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, §11.6)
+(`bank.v432e5dc1.json` then, `bank.vc756b77b.json` from #3268, `bank.v4caea36c.json` from dungeon moves 1/2, `bank.vd2420d4e.json` from dungeon moves 2/2, `bank.v4c24a7e6.json` from the EoS stage table, `bank.v43879917.json` from the EoS poisons, `bank.v0918954e.json` from the EoS stat-move counts, `bank.v63262338.json` from the EoS fixed, OHKO and HP-based damage, `bank.ve88997e1.json` from the EoS status moves, `bank.vfd8bd16f.json` from the EoS move ranges on top of them, `bank.vc601aba1.json` from the EoS trapping moves, `bank.v25b14937.json` from a Pokémon taking both of its abilities, `bank.vbf060ee5.json` from the EoS charge, recharge and Set Damage rules on top of them, `bank.vecd95fd8.json` from a move's own critical-hit ratio, `bank.vf69027f0.json` from Normal and Fighting moves into a Ghost halved and fixed damage reading no type, `bank.v8355b65e.json` from stat stages on EoS's offensive table and Huge Power as EoS's roll, `bank.v52ff64a9.json` since damage reads each body's actual stats, `bank.v22a6528e.json` from the 2026-12-09 combat merges, §11.6)
 unchanged:
 
 - The card is drawn with `drawDistinctRows` on the run seed, over the rows
@@ -1272,9 +1272,10 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
 - **Giant's Belt does nothing in the army run** (0.0pp at every bout in
   `items`): bouts are N v N, so no side is ever outnumbered two to one.
   The manual already says it rarely applies. Left as it is here, because
-  making it work is a content change (its text names the ratio); a
-  follow-up should either drop it from the army's offers or make it
-  "when not outnumbered".
+  making it work is a content change (its text names the ratio). Still so
+  on 2026-12-12 (`giantsBelt` in `KIT_TEMPLATES`, `titanShare` 0.5): the
+  fix, dropping it from the army's offers or making it "when not
+  outnumbered", is under Open items.
 
 ### §9.5 Re-tune for 2 hearts and an honest opener (2026-10-30)
 
@@ -2279,7 +2280,15 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `52ff64a9` today. Damage reads each body's actual stats (owner
+- It is `22a6528e` today (2026-12-09). Today's dungeon combat merges moved
+  it from `52ff64a9`: strike accuracy and weather rules split into their own
+  files (#2529), Meloetta's Relic Song forme switch (#2535, #2595) and the
+  Explorers of Sky wild move draw (#2554). The bank was regenerated with
+  `pnpm sim:colosseum bank --shards 8` ("simVersion 22a6528e: 119 rows,
+  90432 sims, 318 candidates"; exhibition cards 99.5% repeat-free, army
+  cards 100%), and `bank.v52ff64a9.json` is gone. §9.5's curve was not
+  re-measured on it.
+- It was `52ff64a9` before that. Damage reads each body's actual stats (owner
   2026-12-07, doc 01 rows 2, 3 and 13) and moved it from `8355b65e`: the
   calc rolls with the fighters' own Attack, Defense, Sp. Atk and Sp. Def
   (IV 15, as `createEntityStats` builds them) where it rebuilt both sides at
@@ -2726,7 +2735,7 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 
 ---
 
-## §14 Risks and open questions
+## §14 Risks, and the small calls this run left
 
 **Risks**
 
@@ -2766,18 +2775,44 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
    A review checklist line goes in each UI child: no borrowed terms, icons
    or layouts.
 
-**Open questions (small, this run's to settle in the children)**
+**Small calls, this run's to settle in the children** (status checked
+2026-12-12)
 
 1. The player-facing word for hearts. "Hearts" is the plain word; the arena
-   could use Marowak's bone emblem as the icon.
+   could use Marowak's bone emblem as the icon. *Settled:* the HUD and the
+   result lines say "Hearts" (`story.colosseum.hearts`).
 2. Should the Final always ring the bell? This is moot under §2.2, where
    control is always open.
 3. Whether the Daily Card (v1 phase 7) returns as a seeded daily army run.
-   It needs no server for a local best.
+   It needs no server for a local best. *Not built* (Open items).
 4. Roster mode (v1 §5, the Grand Exhibition at 20 species owned) fits v2 as
-   "your own Pokémon in the draft". That is a later lane, not #3120.
+   "your own Pokémon in the draft". That is a later lane, not #3120. *Not
+   built* (Open items).
 5. Renown (v1 §1.5: cosmetics only, never power) is unbuilt and stays
-   later.
+   later (Open items).
+
+## Open items
+
+Checked against the code on 2026-12-12. The #3120 children are built
+(§10); this is what the design still leaves undone.
+
+- #6467 **Giant's Belt does nothing in the army run** (§9.4): bouts are N v
+  N, so no side is ever outnumbered two to one. Drop it from the army's
+  offers, or make it "when not outnumbered" (its text names the ratio, so
+  either is a content change).
+- #6468 **Marowak's "How does this work?" line at the arena** (§10, the
+  manual's as-built note). The HUD's How to play button opens the manual;
+  Marowak never offers it.
+- #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
+  7).
+- #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).
+- #6471 **Renown**, cosmetics only, never power (§14 call 5, v1 §1.5).
+- #6472 **Watching a party member's run** (§8 M2), the first multiplayer
+  step: one party action, `colRun`, with its `parse*` validator. Nothing of
+  it is in the code.
+- #6473 **A co-op army** (§8 M3), after spectating.
+- none (noted, not planned, §8 M4) Versus: army against army, or an async
+  ghost army that would need an api-time endpoint.
 
 ---
 

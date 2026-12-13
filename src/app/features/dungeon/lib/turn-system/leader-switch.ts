@@ -1,6 +1,7 @@
 import type { EntityStats, EntityStatus } from './entity-types';
+import { permanentTravelSpeed } from './iq-skills';
 import type { Direction8, GridPosition } from '../../../../shared/types/grid';
-import { DEFAULT_PMD_STAT_STAGES, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
+import { DEFAULT_PMD_STAT_STAGES, entryFormeSpecies, isBattleFormeOf } from '../../../../shared/lib/pokemon-data';
 
 /**
  * Mid-dungeon leader switch (doc 30 §1.5) — the ONE place the dungeon knows
@@ -122,11 +123,27 @@ export function carriedForme(
 }
 
 /**
+ * The forme a member STARTS a run in: the one chosen for it in town (the
+ * roster's `forme`, through `entryFormeSpecies`, so a Meloetta that forgot
+ * Relic Song enters as Aria), or undefined for its base forme. Read once,
+ * when a run begins (the leader's `leaderForme`, an ally spawned with no
+ * carry). From then on the run's own forme (a carry, `leaderForme`) wins.
+ */
+export function townEntryForme(member: {
+    readonly species: string;
+    readonly moves: readonly string[];
+    readonly forme?: string;
+}): string | undefined {
+    return carriedForme(member, { formeSpecies: entryFormeSpecies(member) });
+}
+
+/**
  * The stats a carried member is rebuilt with. With a `board` (a leader
  * switch: same floor) they are the live stats verbatim, stat stages, speed
  * changes, a charge and Counter's memory included. Without one (the stairs,
  * an evolution, a debug swap) the floor-scoped state resets, as it always
- * has: stages back to 0, speed back to normal, no charge in flight.
+ * has: stages back to 0, speed back to its permanent level
+ * (`permanentTravelSpeed`: normal, or Time Tripper's), no charge in flight.
  */
 export function statsAfterRebuild(carry: PartyCarry): EntityStats {
     if (carry.board) return structuredClone(carry.stats);
@@ -134,8 +151,9 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         ...carry.stats,
         statStages: { ...DEFAULT_PMD_STAT_STAGES },
         // Speed effects (Agility, String Shot, All-Mach Orb) and
-        // mid-charge state are floor-scoped — never carry them up
-        travelSpeed: 1,
+        // mid-charge state are floor-scoped — never carry them up. Time
+        // Tripper is not: it is the body's own level on every floor.
+        travelSpeed: permanentTravelSpeed(carry.stats),
         travelSpeedChanges: undefined,
         travelSpeedBase: undefined,
         charging: undefined,

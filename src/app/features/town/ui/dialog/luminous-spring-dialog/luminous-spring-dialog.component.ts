@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { registerEvolution } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
@@ -10,9 +11,11 @@ import {
     LUMINOUS_RIBBON_ID,
     evolutionNeedsFor,
     evolutionOptionsFor,
+    regionalSpringAt,
     spendableHeldItem,
 } from '../../../../dungeon/lib/progression';
-import type { EvolutionNeed, EvolutionOption } from '../../../../dungeon/lib/progression';
+import type { EvolutionNeed, EvolutionOption, EvolutionSite } from '../../../../dungeon/lib/progression';
+import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { depositBox } from '../../../../../shared/config/deposit-box.config';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
@@ -48,6 +51,15 @@ interface NeedView {
     sources: string[];
 }
 
+/**
+ * Which Spring this is. The town's own (the Landing) opens with none; a
+ * region map's Spring passes its region, and there the regional forms of
+ * that region are on offer too (`REGIONAL_SPRINGS`).
+ */
+export interface LuminousSpringDialogData {
+    regionId?: string;
+}
+
 interface EvolutionRow {
     member: PmdRosterEntry;
     options: EvolutionOption[];
@@ -60,6 +72,13 @@ interface EvolutionRow {
  * own item (a Moon Stone, a Razor Fang), and only an evolution that needs no
  * item consumes a Luminous Ribbon. Species/dexNo change on the roster doc —
  * id, slot, level, xp, and moves are preserved.
+ *
+ * A region's own Spring (Saltlight, the Observatory, Harrowfield) offers
+ * that region's regional forms beside the usual ones, so a Pikachu with a
+ * Thunder Stone there chooses between Raichu and Alolan Raichu. Anywhere
+ * else a regional form a member is ready for is a line naming the region
+ * whose Spring offers it. A registered Pokémon is never offered a form the
+ * Guild Register would refuse (`registerEvolution`), and is told so.
  *
  * A member whose evolution needs more than a level is listed even before it
  * can evolve, with what it needs (player reports 2026-12-04: Skitty, Gligar
@@ -86,6 +105,9 @@ interface EvolutionRow {
                 @if (ribbons() > 0) { {{ t('story.spring.ribbons', { count: ribbons() }) }} }
             </p>
             <p class="hint">{{ t('story.spring.ribbon-covers') }}</p>
+            @if (regionalSpring; as spring) {
+            <p class="hint">{{ t(spring.hintKey) }}</p>
+            }
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
                 <li class="row">
@@ -289,6 +311,9 @@ interface EvolutionRow {
 })
 export class LuminousSpringDialogComponent {
     protected readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    private readonly data = inject<LuminousSpringDialogData | null>(DIALOG_DATA, { optional: true });
+    /** This Spring's regional forms, or null for the town's Spring. */
+    protected readonly regionalSpring = regionalSpringAt(this.data?.regionId);
     private readonly save = inject(SaveService);
     private readonly evolutionScene = inject(EvolutionSceneService);
     private readonly sync = inject(SyncService);
@@ -442,6 +467,7 @@ export class LuminousSpringDialogComponent {
                         own ? [...bagItemIds, own] : bagItemIds,
                         member.moves,
                         member.gender,
+                        this.siteFor(member),
                     ] as const;
                     return {
                         member,
@@ -451,6 +477,25 @@ export class LuminousSpringDialogComponent {
                 })
                 .filter(row => row.options.length > 0 || row.needs.length > 0),
         );
+    }
+
+    /**
+     * This Spring, for `member`: its region, and for a registered Pokémon
+     * the Guild Register's own test, so the Spring never makes a species
+     * the register would refuse on the next sync.
+     */
+    private siteFor(member: PmdRosterEntry): EvolutionSite {
+        const species = member.species;
+        return {
+            springRegion: this.regionalSpring?.regionId ?? null,
+            ...(member.registered === true ? { accepts: (to: string) => registerEvolution(species, to) !== null } : {}),
+        };
+    }
+
+    /** A game region's name, in the player's language. */
+    private regionName(regionId: string): string {
+        const region = REGIONS.find(row => row.id === regionId);
+        return region ? this.t(`${region.keyBase}.name`) : regionId;
     }
 
     /** One `EvolutionNeed` in the player's words, with its item and where that item comes from. */
@@ -499,6 +544,14 @@ export class LuminousSpringDialogComponent {
                     text: this.t('story.spring.need-move-line', { into, move: need.move ?? '', level: need.level ?? 1 }),
                     sources: [],
                 };
+            case 'region':
+                return {
+                    toSpecies: into,
+                    text: this.t('story.spring.need-region-line', { into, region: this.regionName(need.regionId ?? '') }),
+                    sources: [],
+                };
+            case 'register':
+                return { toSpecies: into, text: this.t('story.spring.need-register-line', { into }), sources: [] };
         }
     }
 

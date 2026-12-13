@@ -164,18 +164,23 @@ describe('world-phase scope — the two clocks', () => {
 });
 
 /**
- * Explorers of Sky parity (#5509). EoS drains 0.1 belly a turn: pmdsky-debug,
- * `symbols/overlay29.yml`, `BELLY_LOST_PER_TURN` (raw 0x199A, "the closest
- * approximation to 0.1"). A player's report had EoS at about 85 after 100
- * turns and ours at 67 (1 every 3 turns). Energy Saver and a hearty meal are
- * scales on that rate (x3/4, the old 4-against-3), so neither can ever drain
- * faster than having neither.
+ * Explorers of Sky parity (#5509, #6317). EoS drains 0.1 belly a turn:
+ * pmdsky-debug, `symbols/overlay29.yml`, `BELLY_LOST_PER_TURN` (raw 0x199A,
+ * "the closest approximation to 0.1"), times a step table read at index 10
+ * plus the leader's steps (pret/pmd-sky `src/overlay_29_02311010.c`
+ * L182-L201): Energy Saver, a held Stamina Band and (ours) a hearty café
+ * meal one step down each, Gluttony one up. A player's report had EoS at
+ * about 85 after 100 turns and ours at 67 (1 every 3 turns).
+ * `docs/audit/belly-costs.md` has every number below.
  */
 describe('belly drain over 100 personal turns, Explorers of Sky rate', () => {
-    async function bellyAfter100(opts: { iqSkills?: string[]; hearty?: boolean; held?: string } = {}) {
+    async function bellyAfter100(
+        opts: { iqSkills?: string[]; hearty?: boolean; held?: string; ability?: string } = {},
+    ) {
         const { engine, store, internals, playerAdapter } = makeEngine({ iqSkills: opts.iqSkills });
         if (opts.hearty) engine.setCafeMeal({ bellyBonus: 0, buff: 'hearty' });
         if (opts.held) (playerAdapter as { heldItem?: string }).heldItem = opts.held;
+        if (opts.ability) playerAdapter.stats.ability = opts.ability;
         for (let i = 0; i < 100; i++) await internals.processWorldPhase('personal');
         return store.belly();
     }
@@ -185,42 +190,81 @@ describe('belly drain over 100 personal turns, Explorers of Sky rate', () => {
         expect(await bellyAfter100()).toBe(90);
     });
 
-    it('drains 7 with Energy Saver: slower than plain, never faster', async () => {
-        expect(BALANCE.energySaverBellyDrainScale).toBe(0.75);
+    it('drains 7 with Energy Saver: one step down, x0.75', async () => {
         expect(await bellyAfter100({ iqSkills: ['Energy Saver'] })).toBe(93);
     });
 
-    it('drains 7 with a hearty café meal: slower than plain, never faster', async () => {
-        expect(BALANCE.cafeMeal.buffs.hearty.bellyDrainScale).toBe(0.75);
+    it('drains 7 with a hearty café meal: one step down, x0.75', async () => {
         expect(await bellyAfter100({ hearty: true })).toBe(93);
     });
 
-    it('Energy Saver and hearty together are the larger slow-down, never both', async () => {
-        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true })).toBe(93);
+    it('drains 7 with a held Stamina Band: one step down, x0.75 (EoS; it was x0.5)', async () => {
+        expect(await bellyAfter100({ held: 'stamina_band' })).toBe(93);
     });
 
-    it('drains 5 with a held Stamina Band: half the rate (owner 2026-12-06)', async () => {
-        expect(BALANCE.staminaBandBellyDrainScale).toBe(0.5);
-        expect(await bellyAfter100({ held: 'stamina_band' })).toBe(95);
+    it('Energy Saver with the band, or with a hearty meal, is two steps: x0.5, EoS\'s 0.05', async () => {
+        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], held: 'stamina_band' })).toBe(95);
+        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true })).toBe(95);
     });
 
-    it('the Stamina Band with Energy Saver and hearty is still the band alone, never a product', async () => {
-        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true, held: 'stamina_band' })).toBe(95);
+    it('all three slow-downs are three steps: x0.25', async () => {
+        expect(await bellyAfter100({ iqSkills: ['Energy Saver'], hearty: true, held: 'stamina_band' })).toBe(98);
+    });
+
+    it('Gluttony alone doubles the drain, and with Energy Saver the two cancel (EoS)', async () => {
+        expect(await bellyAfter100({ ability: 'Gluttony' })).toBe(80);
+        expect(await bellyAfter100({ ability: 'Gluttony', iqSkills: ['Energy Saver'] })).toBe(90);
+        expect(await bellyAfter100({ ability: 'Gluttony', iqSkills: ['Energy Saver'], held: 'stamina_band' })).toBe(93);
     });
 
     it('another held item leaves the drain alone', async () => {
         expect(await bellyAfter100({ held: 'power_band' })).toBe(90);
     });
+});
 
-    it('every modifier scale slows the drain and never stops it', () => {
-        for (const scale of [
-            BALANCE.energySaverBellyDrainScale,
-            BALANCE.cafeMeal.buffs.hearty.bellyDrainScale,
-            BALANCE.staminaBandBellyDrainScale,
-        ]) {
-            expect(scale).toBeGreaterThan(0);
-            expect(scale).toBeLessThan(1);
-        }
+/**
+ * A linked chain's belly (#6317, `docs/audit/belly-costs.md` row 8): the
+ * moves the leader's chain cast are counted, and the next PERSONAL tick
+ * charges +1, +2 or +4 for 2, 3 or 4 of them, whole points after the scale.
+ * The shared clock never charges it.
+ */
+describe('linked chain belly — paid on the personal clock', () => {
+    function chainEngine(cast: number, opts: { iqSkills?: string[] } = {}) {
+        const made = makeEngine(opts);
+        (made.engine as never as { linkedChainCast: number }).linkedChainCast = cast;
+        return made;
+    }
+
+    it.each([
+        [2, 1],
+        [3, 2],
+        [4, 4],
+    ])('a chain of %i cast moves costs %i on the next personal tick, once', async (cast, cost) => {
+        const { store, internals } = chainEngine(cast);
+        await internals.processWorldPhase('personal');
+        expect(store.belly()).toBe(100 - cost);
+        await internals.processWorldPhase('personal');
+        expect(store.belly()).toBe(100 - cost);
+    });
+
+    it('a single move costs nothing extra', async () => {
+        const { depleteBelly, internals } = chainEngine(1);
+        await internals.processWorldPhase('personal');
+        expect(depleteBelly).not.toHaveBeenCalled();
+    });
+
+    it('no slow-down touches it: three slow-down steps still pay the whole +2', async () => {
+        const { engine, store, internals, playerAdapter } = chainEngine(3, { iqSkills: ['Energy Saver'] });
+        engine.setCafeMeal({ bellyBonus: 0, buff: 'hearty' });
+        (playerAdapter as { heldItem?: string }).heldItem = 'stamina_band';
+        await internals.processWorldPhase('personal');
+        expect(store.belly()).toBe(98);
+    });
+
+    it('the shared clock never charges it', async () => {
+        const { depleteBelly, internals } = chainEngine(4);
+        for (let i = 0; i < 5; i++) await internals.processWorldPhase('shared');
+        expect(depleteBelly).not.toHaveBeenCalled();
     });
 });
 

@@ -50,9 +50,9 @@ export class RescueConfirmService implements OnDestroy {
 
     /**
      * Ask api-time to confirm a rescue. Answers at once from a confirmation
-     * already had. A `rescue-too-soon` is returned to the caller AND
-     * retried in the background; every other answer is the caller's to act
-     * on, as `RescueService.complete`'s always were.
+     * already had. A `rescue-too-soon` or an `unavailable` is returned to the
+     * caller AND retried in the background; every other answer is the
+     * caller's to act on, as `RescueService.complete`'s always were.
      */
     confirm(jobId: number): Promise<RescueCompletionResult> {
         this.checkAccount();
@@ -86,10 +86,13 @@ export class RescueConfirmService implements OnDestroy {
                 return result;
             }
             // Too soon is the server keeping the claim for a minute. A
-            // dropped request during the background retry is worth another
-            // try too; a refusal of any other kind is final for this loop.
+            // dropped request is worth another try too, the first one
+            // included: the marker records a rescue it could not confirm
+            // (Discord 2026-12-10), and this retry is what turns it in
+            // without the rescuer going back to the board. A refusal of any
+            // other kind is final for this loop.
             const retryable = (result.kind === 'refused' && result.code === 'rescue-too-soon') ||
-                (tries > 0 && result.kind === 'unavailable');
+                result.kind === 'unavailable';
             if (retryable) this.scheduleRetry(jobId, tries + 1);
             else this.cancelRetry(jobId);
             return result;

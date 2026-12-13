@@ -737,6 +737,10 @@ export const HOME_3D = {
      * the room's emotes and the particle sheets' player then left for a
      * chunk of their own (`Home3dScene.loadEmotes`, asked for by the first
      * frame with an effect or the first wet bed), 177,697 B after.
+     * 175 KB since the room asks again for a model whose request failed on
+     * the way (2026-12-10, Discord "Chairs aren't loading in 3D":
+     * `Home3dRoom.retryModel`): `main` measured 178,157 B just before, 19 B
+     * under 174, and 178,277 B after.
      */
-    maxGzipBytes: 174 * 1024,
+    maxGzipBytes: 175 * 1024,
 } as const;

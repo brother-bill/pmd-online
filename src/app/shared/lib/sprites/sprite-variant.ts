@@ -1,6 +1,7 @@
 import {
     arrivedFormVariant,
     battleFormeSpecies,
+    entryFormeSpecies,
     formeFormVariant,
     isBattleFormeOf,
     megaEligibility,
@@ -79,6 +80,14 @@ export interface SpriteVariantSource {
     moves?: readonly string[];
     /** The form it arrived as from another game (`PmdRosterEntry.arrivedAs`). */
     arrivedAs?: ArrivedFormName | null;
+    /**
+     * The forme it is kept in (`PmdRosterEntry.forme`, 'Pirouette'), chosen
+     * in the Team Register: drawn in that forme's art for as long as
+     * `entryFormeSpecies` keeps it (the moveset still holds the move that
+     * switches it). A dungeon body draws the forme it is IN instead
+     * (`inBodyForme`).
+     */
+    forme?: string;
 }
 
 /** The mega forme `entry` fights and renders in under `rule`, if any. */
@@ -109,18 +118,41 @@ export function speciesFormVariant(species: string, arrivedAs?: ArrivedFormName 
 /**
  * A roster Pokémon's coat: its shiny flag, its mega forme under `rule`, and
  * its form (`speciesFormVariant`: the form it arrived as, else its own
- * forme's; none for a battle state, whatever `rule` says, since PMD plays it
- * as its species).
+ * forme's, and for a Pokémon kept in a forme, `entry.forme`, that forme's:
+ * a Meloetta kept in Pirouette walks the town as Pirouette, owner playtest
+ * 2026-12-10). A Mega is never a form here, whatever `rule` says, since PMD
+ * plays it as its species.
  */
 export function spriteVariantFor(
     entry: SpriteVariantSource | null | undefined,
     rule: MegaRule = 'never',
 ): SpriteVariant {
-    const form = entry ? speciesFormVariant(entry.species, entry.arrivedAs) : null;
+    const form = entry ? speciesFormVariant(keptFormeSpecies(entry), entry.arrivedAs) : null;
     return {
         ...spriteVariant(entry?.shiny === true, megaFormeFor(entry, rule)?.forme),
         ...(form ? { form } : {}),
     };
+}
+
+/** The species a roster Pokémon is drawn as outside a dungeon: its kept forme's, else its own. */
+function keptFormeSpecies(entry: SpriteVariantSource): string {
+    if (!entry.forme) return entry.species;
+    return entryFormeSpecies({ species: entry.species, moves: entry.moves ?? [], forme: entry.forme });
+}
+
+/**
+ * A roster entry as a dungeon BODY draws it: in the forme the body is in
+ * (`DungeonEntity.formeSpecies`, absent = its base forme), never the one it
+ * is kept in in town, which only decides the forme a run starts in. A
+ * Meloetta kept in Pirouette that sings Relic Song back to Aria draws as
+ * Aria. Hand the result to `spriteVariantFor`.
+ */
+export function inBodyForme<T extends SpriteVariantSource>(
+    entry: T,
+    formeSpecies: string | undefined,
+): Omit<T, 'forme'> {
+    const { forme: _kept, ...body } = entry;
+    return formeSpecies ? { ...body, species: formeSpecies } : body;
 }
 
 /** The presence fields a peer's coat is read from (`PeerPresence` fits). */

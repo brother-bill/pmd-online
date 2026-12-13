@@ -12,9 +12,11 @@ import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
  *   items and follow, or stay behind), as always.
  * - `own`: the parked run IS this one — same `dungeonId` and same `runSeed`.
  *   It is the co-op quicksave `DungeonScene` wrote on the floor the player
- *   reloaded from, and the party is still in it. Following it is going back,
- *   not leaving it, so there is no question to ask and nothing to bank: the
- *   follow carries `resume` in instead.
+ *   reloaded from. Either the party is still in it (a rejoin), or the whole
+ *   party left it and a teammate is resuming it now (a live `runStart` from
+ *   their own copy, after everyone reloaded for an update). Following it is
+ *   going back, not leaving it, so there is no question to ask and nothing
+ *   to bank: the follow carries `resume` in instead.
  *
  * Seeds are drawn per run, so a matching seed in the same dungeon is the
  * same expedition. The pit and the raid park under `PIT_ID` / `RAID_ID`,
@@ -38,8 +40,9 @@ export function classifyRejoinFollow(
 /**
  * The parked run, re-armed at the PARTY's floor rather than its own: the
  * party may have gone down a floor or two while this page reloaded, and the
- * floor they are on is the only one there is to join (the follow is a cold
- * join, so the host's snapshot settles that floor once we arrive).
+ * floor they are on is the only one there is to join (on a rejoin the follow
+ * is a cold join, so the host's snapshot settles that floor once we arrive;
+ * on a teammate's Resume everyone builds it together).
  *
  * Everything that belongs to the RUN comes back — belly, bag, team vitals,
  * the turn count, run-locked money, theft so far, the pit's level-5 copies,

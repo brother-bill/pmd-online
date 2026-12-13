@@ -75,6 +75,7 @@ export { RangeResolver } from './range-resolver';
 export {
     createEntityStats,
     createRosterStats,
+    setIqSkillsOff,
     reformStats,
     createKecleonStats,
     createOutlawStats,
@@ -115,6 +116,7 @@ export {
     repointPartyCarry,
     statsAfterRebuild,
     switchDungeonLeader,
+    townEntryForme,
 } from './leader-switch';
 export type {
     BoardCarry,

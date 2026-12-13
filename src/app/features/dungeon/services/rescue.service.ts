@@ -72,6 +72,22 @@ export function rescueRewardWon(job: Pick<RescueJob, 'rewardWon'>): RescueReward
     return job.rewardWon === false ? 'points-only' : 'full';
 }
 
+/**
+ * Whether api-time withheld this completion's rescue points (#6390): the
+ * poster and the rescuer, either way round, already completed each other's
+ * SOSes up to the pair's cap for the day or the week. The rescue still
+ * counts (the team is home, the reward items are paid); the rank points are
+ * not. `rpWon` absent is an older server, which caps nothing.
+ */
+export function rescuePointsWithheld(job: Pick<RescueJob, 'rpWon'>): boolean {
+    return job.rpWon === false;
+}
+
+/** The mission as a completion pays it: no rank points when they were withheld. */
+export function rescueMissionAsPaid(mission: Mission, rpWithheld: boolean): Mission {
+    return rpWithheld ? { ...mission, reward: { ...mission.reward, rp: 0 } } : mission;
+}
+
 export type RescueCompletionResult =
     | { kind: 'success'; job: RescueJob; reward: RescueReward }
     | { kind: 'refused'; code: RescueCompletionRefusal }
@@ -422,6 +438,12 @@ export class RescueService {
                 ? { kind: 'success', job: answer.data, reward: rescueRewardWon(answer.data) }
                 : { kind: 'unavailable' };
         }
+        // No such job (404): nobody holds a live claim on it, which is what
+        // `claim-expired` says, and the lapsed-claim check that follows it
+        // finds it off the board and lets the job go. As `unavailable` it was
+        // asked again forever: a completed rescue whose Turn in could never
+        // succeed, with no way to give it up (Discord 2026-12-10).
+        if (answer.refusal === 'refused' && answer.status === 404) return { kind: 'refused', code: 'claim-expired' };
         // A refusal's code is the server's no; a 2xx it could not read is not one.
         const code = answer.refusal === 'malformed' ? null : refusalCode(answer.body, RESCUE_COMPLETION_REFUSALS);
         return code ? { kind: 'refused', code } : { kind: 'unavailable' };

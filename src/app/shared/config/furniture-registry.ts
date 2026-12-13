@@ -320,7 +320,7 @@ export interface FurnitureDef extends ObjectConfig {
     /** Low-weight dungeon floor drop (doc 22 §5.2). */
     floorLoot?: boolean;
     /**
-     * Weight in FLOOR_LOOT_POOL, independent of `shopWeight`. Furniture is
+     * Base weight in the floor-loot pools, independent of `shopWeight`. Furniture is
      * a COMMON shop row and a RARE drop; without the split, a piece stocked
      * often would also rain out of every dungeon.
      */

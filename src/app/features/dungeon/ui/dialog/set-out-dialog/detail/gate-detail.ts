@@ -20,7 +20,30 @@ export interface GateKicker {
     readonly text: string;
 }
 
-/** One fact tile: a decorative glyph, the value, and what it is. */
+/**
+ * Each kicker's decorative icon (#6365 item 2: "icon + word"). The word is
+ * the meaning; the icon is `aria-hidden`. Keyed on the kicker, not carried
+ * on it, so a kicker the dialog adds (an event's word) gets one too.
+ */
+const KICKER_GLYPH: Readonly<Record<GateKicker['key'], string>> = {
+    story: '▤',
+    cleared: '✓',
+    new: '☆',
+    trials: '⚔',
+    raid: '♛',
+    'raid-claimed': '✓',
+    region: '◎',
+    route: '⇢',
+    locked: '⊘',
+    event: '✦',
+    ongoing: '◷',
+};
+
+export function kickerGlyph(key: GateKicker['key']): string {
+    return KICKER_GLYPH[key];
+}
+
+/** One fact: a decorative glyph, the value, and what it is. */
 export interface GateTile {
     readonly key: string;
     readonly glyph: string;
@@ -47,33 +70,43 @@ export interface GateLead {
     readonly text: string;
 }
 
-/** A region's two actions (doc 68 §5, doc 69 §4 [N] Regions): Visit only when it has a map. */
-export interface GateRegionActions {
-    readonly regionId: string;
-    /** "Visit Saltlight": absent, not disabled, before the region has a map. */
-    readonly visit: { readonly label: string; readonly aria: string } | null;
-    /** "Enter a dungeon": its places in Free Exploration. */
-    readonly browse: { readonly label: string; readonly aria: string };
-}
-
 export interface GateDetail {
     readonly kind: 'dungeon' | 'pit' | 'raid' | 'group' | 'locked';
     readonly title: string;
     readonly subtitle: string;
     /** The region this place sits in, or null for the Pit and the Raid. */
     readonly regionId: string | null;
+    /**
+     * The dungeon's id, for a dungeon the player can enter: with `kind` and
+     * `title` it is the place the pane's open sections belong to (they
+     * reset when the place changes, not when the detail is recomputed).
+     */
+    readonly placeId?: string;
     readonly kickers: readonly GateKicker[];
-    readonly tiles: readonly GateTile[];
+    /**
+     * The one at-a-glance line (#6365 item 2, doc 69 §4 [P] 3): the
+     * recommended level, the floors, the level cap and recruiting, folded
+     * into words ("Recommended: Lv 5+ · Floors: 3 + boss floor · No level
+     * cap · Recruiting possible"). '' when the place has none.
+     */
+    readonly glance: string;
+    /**
+     * The facts the Local wildlife section opens with: who lives here and
+     * who rules it (enemy levels, the boss, its forme, type and weakness).
+     */
+    readonly wildFacts: readonly GateTile[];
+    /**
+     * What the Rules section adds to the rules: Monster House, "the story
+     * moves on", a side trip. Recruiting is on the at-a-glance line.
+     */
     readonly flags: readonly GateFlag[];
-    /** Sentences under the banner when there are no tiles (a group, a shut door). */
+    /** Sentences under the banner when there are no facts (a group, a shut door). */
     readonly lines: readonly string[];
     readonly rules: readonly string[];
     readonly storyQuests: readonly StoryQuestDef[];
     readonly partyCapNote: string | null;
     /** An Act 1 place's reason to go, or its consequence once cleared; absent elsewhere. */
     readonly lead?: GateLead;
-    /** A region's Visit / Enter a dungeon (the Regions tab); absent everywhere else. */
-    readonly actions?: GateRegionActions;
     /**
      * The row folds: the pane ends on "Press [Enter] to show or hide …",
      * which the component draws with the device's own glyph (it needs the
@@ -138,10 +171,10 @@ function flag(t: GateTranslate, key: GateFlag['key'], act = 0): GateFlag {
 }
 
 /**
- * The level-cap tile (doc 69 §4 [P] 2): the cap when one applies, "possible"
- * when only a teammate's first clear could bring it (online), otherwise "No
- * level cap". Always present on a dungeon, so its absence never has to be
- * read as an answer.
+ * The level cap on the at-a-glance line (doc 69 §4 [P] 2): the cap when one
+ * applies, "possible" when only a teammate's first clear could bring it
+ * (online), otherwise "No level cap". Always stated on a dungeon, so its
+ * absence never has to be read as an answer.
  */
 function capTile(t: GateTranslate, info: EntryInfo): GateTile {
     if (info.levelCap !== null) {
@@ -150,7 +183,7 @@ function capTile(t: GateTranslate, info: EntryInfo): GateTile {
     if (info.possibleCap !== null) {
         return { key: 'cap', glyph: TILE_GLYPH['cap'], value: t('set_out.detail.tile.cap_value', { level: info.possibleCap }), label: t('set_out.detail.tile.cap_maybe') };
     }
-    return { key: 'cap', glyph: TILE_GLYPH['cap'], value: t('set_out.detail.tile.cap_none'), label: t('set_out.detail.tile.cap_none_label') };
+    return { key: 'cap_none', glyph: TILE_GLYPH['cap'], value: t('set_out.detail.tile.cap_none'), label: t('set_out.detail.tile.cap_none_label') };
 }
 
 function factTiles(info: EntryInfo): GateTile[] {
@@ -162,13 +195,41 @@ function factTiles(info: EntryInfo): GateTile[] {
     }));
 }
 
+/** The facts the at-a-glance line states; every other fact opens Local wildlife. */
+const GLANCE_FACTS: ReadonlySet<string> = new Set(['recommended', 'floors', 'entry_level']);
+
+/**
+ * A fact whose value already says what it is, stated without its label:
+ * "Everyone enters at Lv 5", "No level cap".
+ */
+const SELF_SPOKEN: ReadonlySet<string> = new Set(['entry_level', 'cap_none']);
+
+/**
+ * The at-a-glance line: the line's facts as "Label: value", the level cap
+ * (in words, "No level cap" when none applies) and the recruiting flag,
+ * joined in the pack's own separator.
+ */
+function glanceLine(t: GateTranslate, tiles: readonly GateTile[], cap: GateTile | null, recruit: GateFlag): string {
+    const part = (tile: GateTile) =>
+        SELF_SPOKEN.has(tile.key) ? tile.value : t('set_out.detail.glance.part', { label: tile.label, value: tile.value });
+    const parts = tiles.filter(tile => GLANCE_FACTS.has(tile.key)).map(part);
+    if (cap) parts.push(part(cap));
+    parts.push(recruit.text);
+    return parts.reduce((a, b) => t('set_out.detail.glance.join', { a, b }));
+}
+
+/** The facts not on the at-a-glance line, for Local wildlife. */
+function wildFacts(tiles: readonly GateTile[]): GateTile[] {
+    return tiles.filter(tile => !GLANCE_FACTS.has(tile.key));
+}
+
 function regionName(t: GateTranslate, dungeonId: string): { id: string; name: string } | null {
     const regionId = placementFor(dungeonId)?.regionId;
     const region = regionId ? getRegion(regionId) : undefined;
     return region ? { id: region.id, name: t(`${region.keyBase}.name`) } : null;
 }
 
-const EMPTY = { tiles: [], flags: [], lines: [], rules: [], storyQuests: [], partyCapNote: null } as const;
+const EMPTY = { glance: '', wildFacts: [], flags: [], lines: [], rules: [], storyQuests: [], partyCapNote: null } as const;
 
 export function gateDetail(input: GateDetailInput): GateDetail {
     const { t, row, info } = input;
@@ -204,18 +265,21 @@ export function gateDetail(input: GateDetailInput): GateDetail {
                 ? { key: 'cleared', text: t('set_out.detail.kicker.cleared') }
                 : { key: 'new', text: t('set_out.detail.kicker.new') },
         );
-        const flags = [flag(t, 'recruit'), flag(t, 'monster-house')];
+        const flags = [flag(t, 'monster-house')];
         if (input.storyHere) flags.push(flag(t, 'story'));
         if (input.sideTripOfAct) flags.push(flag(t, 'side-trip', input.sideTripOfAct));
         const leadLine = act1GateLine(row.def.id, row.cleared);
+        const tiles = factTiles(info);
         return {
             ...(leadLine ? { lead: { kind: leadLine.kind, heading: leadLine.kind === 'why' ? t('set_out.detail.lead.why') : t('set_out.detail.lead.after'), text: t(leadLine.key) } } : {}),
             kind: 'dungeon',
             title: info.title,
             subtitle: region ? t('set_out.detail.subtitle', { region: region.name, band: info.band }) : info.band,
             regionId: region?.id ?? null,
+            placeId: row.def.id,
             kickers,
-            tiles: [...factTiles(info), capTile(t, info)],
+            glance: glanceLine(t, tiles, capTile(t, info), flag(t, 'recruit')),
+            wildFacts: wildFacts(tiles),
             flags,
             lines: [],
             rules: info.rules,
@@ -241,8 +305,9 @@ export function gateDetail(input: GateDetailInput): GateDetail {
             subtitle: info.band,
             regionId: null,
             kickers: [{ key: 'trials', text: t('set_out.detail.kicker.trials') }],
-            tiles: factTiles(info),
-            flags: [flag(t, 'recruit-none')],
+            glance: glanceLine(t, factTiles(info), null, flag(t, 'recruit-none')),
+            wildFacts: wildFacts(factTiles(info)),
+            flags: [],
         };
     }
     return {
@@ -255,8 +320,9 @@ export function gateDetail(input: GateDetailInput): GateDetail {
             { key: 'raid', text: t('set_out.detail.kicker.raid') },
             ...(input.raidClaimed ? [{ key: 'raid-claimed' as const, text: t('set_out.detail.kicker.raid_claimed') }] : []),
         ],
-        tiles: factTiles(info),
-        flags: [flag(t, 'recruit-boss')],
+        glance: glanceLine(t, factTiles(info), null, flag(t, 'recruit-boss')),
+        wildFacts: wildFacts(factTiles(info)),
+        flags: [],
     };
 }
 

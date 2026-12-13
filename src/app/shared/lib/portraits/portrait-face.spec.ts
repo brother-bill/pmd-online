@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pickPortraitFace, portraitCoatKey, portraitVariantCandidates } from './portrait-face';
+import { pickCoatVariant, pickPortraitFace, portraitCoatKey, portraitCoatOf, portraitVariantCandidates } from './portrait-face';
 import type { PortraitManifest } from './portrait-loader.service';
 
 const ALL = ['Angry', 'Determined', 'Happy', 'Normal', 'Sad', 'Worried'];
@@ -115,5 +115,25 @@ describe('portraitCoatKey', () => {
         expect(portraitCoatKey(undefined)).toBe('');
         expect(portraitCoatKey({ shiny: true })).not.toBe(portraitCoatKey(undefined));
         expect(portraitCoatKey({ variantId: '0001' })).not.toBe(portraitCoatKey({ shiny: true }));
+    });
+});
+
+describe('portraitCoatOf', () => {
+    it("reads a sprite's coat as its face's: shiny, fixed variant, arrived form, never mega", () => {
+        expect(portraitCoatOf(undefined)).toEqual({});
+        expect(portraitCoatOf({ shiny: true })).toEqual({ shiny: true });
+        expect(portraitCoatOf({ shiny: true, mega: 'Mega' })).toEqual({ shiny: true });
+        expect(portraitCoatOf({ form: '0001' })).toEqual({ variantId: '0001' });
+        expect(portraitCoatOf({ variantId: '0001', form: '0002' })).toEqual({ variantId: '0001' });
+    });
+});
+
+describe('pickCoatVariant', () => {
+    it("takes the coat's own variant, and the base only when the coat has none", () => {
+        expect(pickCoatVariant(PSYDUCK, { shiny: true })?.variantId).toBe('0000/0001');
+        expect(pickCoatVariant(PSYDUCK, undefined)?.variantId).toBe('0000');
+        const { '0000/0001': _gone, ...rest } = PSYDUCK.variants;
+        expect(pickCoatVariant({ ...PSYDUCK, variants: rest }, { shiny: true })?.variantId).toBe('0000');
+        expect(pickCoatVariant({ ...PSYDUCK, variants: {} }, { shiny: true })).toBeNull();
     });
 });

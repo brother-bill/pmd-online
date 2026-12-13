@@ -16,7 +16,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdCursorRailComponent } from '../../../../../shared/components/cursor-list/pmd-cursor-rail.component';
 import { PmdIconGridDirective } from '../../../../../shared/components/cursor-list/pmd-icon-grid.directive';
 import { PARTNER_CANDIDATES } from '../../../config/partner-registry';
-import { loadSpeciesPortraitUrl } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../../../shared/lib/portraits/species-portrait';
 import { getPMDSpriteInfo } from '../../../../../shared/lib/pokemon-data';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -328,7 +328,7 @@ export class PartnerSelectDialogComponent {
         await Promise.all(
             this.candidates.map(async species => {
                 // No portrait: the placeholder card.
-                const url = await loadSpeciesPortraitUrl(this.portraits, species);
+                const url = await loadSpeciesPortraitUrl(this.portraits, speciesPortrait(species));
                 if (url) this.portraitUrls.update(m => new Map(m).set(species, url));
             }),
         );

@@ -1,5 +1,8 @@
 import type { PmdRosterEntry } from '../../../../../../core/services/database/database.service';
 import { validNickname } from '../../../../../../shared/lib/team/pokemon-nickname';
+import { entryFormeSpecies } from '../../../../../../shared/lib/pokemon-data';
+import { portraitOf } from '../../../../../../shared/lib/portraits/species-portrait';
+import type { PortraitSubject } from '../../../../../../shared/lib/portraits/species-portrait';
 import type { PartyInviteOutcome } from '../../../../../multiplayer/services/party-invite.service';
 import type { PresenceLocation } from '../../../../../../shared/config/scene-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
@@ -26,9 +29,21 @@ export type SettingOutState =
 export interface SettingOutMember {
     /** Roster id, peer id, or `invite:<world id>`: the strip's track key. */
     readonly id: string;
-    /** The species whose portrait the card shows; null for an invite (no face yet). */
+    /** The species, as the card's words name it; null for an invite (no face yet). */
     readonly species: string | null;
+    /**
+     * The species its portrait is drawn as, when that is not `species`: one
+     * of your own kept in a forme (`entryFormeSpecies`: a Meloetta kept in
+     * Pirouette, the forme it is about to enter in). Absent: `species`.
+     */
+    readonly face?: string;
     readonly shiny: boolean;
+    /**
+     * Whose face the card shows (`portraitOf`: the species, its coat and the
+     * form it arrived as), null for an invite. A shiny leader is drawn with
+     * its shiny portrait, never the plain one under a ✨ (owner 2026-12-10).
+     */
+    readonly portrait: PortraitSubject | null;
     /** A player's name for a peer or an invitee; your own Pokémon's nickname, or ''. */
     readonly name: string;
     readonly level: number | null;
@@ -112,19 +127,28 @@ export function peerState(peer: SettingOutPeer): 'ready' | 'in-dungeon' | 'in-sc
 
 function card(
     t: GateTranslate,
-    base: Omit<SettingOutMember, 'stateText' | 'ariaLabel' | 'levelText'>,
+    base: Omit<SettingOutMember, 'stateText' | 'ariaLabel' | 'levelText' | 'portrait'>,
     cap: number | null,
+    pokemon: Parameters<typeof portraitOf>[0] | null,
 ): SettingOutMember {
     const stateText = settingOutStateText(t, base.state);
     const lvl = levelText(t, base.level, cap);
     const who = base.name && base.species ? `${base.species} (${base.name})` : base.species ?? base.name;
     return {
         ...base,
+        // Its own coat and arrival, in the forme it is kept in (`face`).
+        portrait: pokemon ? portraitOf({ ...pokemon, species: base.face ?? pokemon.species }) : null,
         levelText: lvl,
         stateText,
         // Parts, not a sentence key: an invitee has no level to state.
         ariaLabel: [who, lvl, stateText].filter(part => part !== '').join(', '),
     };
+}
+
+/** `SettingOutMember.face` for one of your own: set only when it is kept in another forme. */
+function faceOf(member: PmdRosterEntry): { face?: string } {
+    const face = entryFormeSpecies(member);
+    return face === member.species ? {} : { face };
 }
 
 export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
@@ -141,6 +165,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     {
                         id: leader.id,
                         species: leader.species,
+                        ...faceOf(leader),
                         shiny: !!leader.shiny,
                         name: validNickname(leader.nickname) ?? '',
                         level: leader.level,
@@ -148,6 +173,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                         goes: true,
                     },
                     levelCap,
+                    leader,
                 ),
             );
         }
@@ -166,6 +192,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                         goes: state === 'ready',
                     },
                     levelCap,
+                    peer,
                 ),
             );
         }
@@ -177,6 +204,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     {
                         id: member.id,
                         species: member.species,
+                        ...faceOf(member),
                         shiny: !!member.shiny,
                         name: validNickname(member.nickname) ?? '',
                         level: member.level,
@@ -184,6 +212,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                         goes: true,
                     },
                     levelCap,
+                    member,
                 ),
             );
         }
@@ -209,6 +238,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     goes: false,
                 },
                 levelCap,
+                null,
             ),
         );
     }

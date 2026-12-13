@@ -1,4 +1,4 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal, type Provider } from '@angular/core';
 import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib/log-line/log-line';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
@@ -9,6 +9,7 @@ import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-regi
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
+import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     bandFloorFor,
@@ -249,7 +250,7 @@ function isParam(value: unknown, depth: number): value is LogParamValue {
 }
 
 @Injectable({ providedIn: 'root' })
-export class DungeonRunService {
+export class DungeonRunService implements RunInPlay {
     /**
      * The previous run's log, bounded — see "The previous expedition's
      * combat log" above. Read from storage at construction so a reload keeps
@@ -268,11 +269,13 @@ export class DungeonRunService {
     /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
     private readonly _runSeed = signal<number>(0);
     /**
-     * This visit's contents salt (`floor-contents.ts`): null for a run whose
-     * floors replay their contents with their layout, a fresh number for a
-     * rescue run or a resume, so neither brings the same items or shiny
-     * coats back (the Pokémon themselves are the seed's). Every run start
-     * clears it.
+     * This visit's contents salt (`floor-contents.ts`): a fresh number for
+     * every run start, so a shared seed (an expedition code, a rescue, a
+     * resume) replays its layout and its Pokémon but never its items or its
+     * shiny coats (owner 2026-12-07 and 2026-12-10, epic #84). Null only for
+     * the authored modes, the tutorial and the dojo, whose floors replay
+     * everything, and between runs. In a party the starter's salt is
+     * everyone's (`setContentsSalt`).
      */
     private _contentsSalt: number | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
@@ -358,6 +361,11 @@ export class DungeonRunService {
     readonly dungeon = this._dungeon.asReadonly();
     readonly onBossFloor = this._onBossFloor.asReadonly();
     readonly isActive = computed(() => this._dungeon() !== null);
+
+    /** A run is being played (`RUN_IN_PLAY`): the cloud save's background checkpoint waits for its end. */
+    inPlay(): boolean {
+        return this.isActive();
+    }
     readonly isPit = computed(() => this._pitFloor() > 0);
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
@@ -416,10 +424,14 @@ export class DungeonRunService {
     runInstanceId(): string { return this._runInstanceId; }
     setRunInstanceId(id: string): void { this._runInstanceId = id; }
 
-    private seedForNewRun(runSeed?: number): number {
+    /**
+     * `contents` is whether the run rolls its items and shiny coats on a
+     * salt of its own (`floor-contents.ts`): every run but the authored ones.
+     */
+    private seedForNewRun(runSeed?: number, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
-        this._contentsSalt = null;
+        this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
@@ -469,7 +481,8 @@ export class DungeonRunService {
         this._hostFirstClear = false;
         this._partyStory = null;
         this._descent.set(null);
-        this._runSeed.set(this.seedForNewRun(runSeed));
+        // An authored bout: its arena replays whole.
+        this._runSeed.set(this.seedForNewRun(runSeed, 'replayed'));
         this._partyRun.set(this._partyPresent);
         this.resetTownCarry(false);
         return true;
@@ -573,7 +586,8 @@ export class DungeonRunService {
         this._dungeon.set(tutorialDungeonDef());
         this._tutorial.set(true);
         this._dojoUnrestricted.set(false);
-        this._runSeed.set(this.seedForNewRun(runSeed));
+        // Authored floors: the tutorial replays whole.
+        this._runSeed.set(this.seedForNewRun(runSeed, 'replayed'));
         this._partyRun.set(false);
         this.resetTownCarry(false);
     }
@@ -691,12 +705,22 @@ export class DungeonRunService {
     }
 
     /**
-     * The seed a floor's CONTENTS roll from (`floor-contents.ts`): the floor
-     * seed on a run with no contents salt, so nothing changes there, and a
-     * sub-seed of it on a rescue run or a resume.
+     * The seed a floor's CONTENTS roll from (`floor-contents.ts`): a sub-seed
+     * of the floor seed and this visit's salt, so nobody holding the run
+     * seed can read the items or the shiny coats off it. The floor seed
+     * itself on an authored run (no salt).
      */
     floorContentsSeed(floor: number): number {
         return floorContentsSeed(this.floorSeed(floor), this._contentsSalt);
+    }
+
+    /**
+     * The run seed under this visit's salt, for a run-wide roll that is
+     * contents rather than layout: a story boss's shiny coat (`BossFloor`).
+     * The run seed itself when there is no salt.
+     */
+    contentsRunSeed(): number {
+        return floorContentsSeed(this._runSeed(), this._contentsSalt);
     }
 
     /** This visit's contents salt, or null when the floors replay their contents. */
@@ -706,8 +730,9 @@ export class DungeonRunService {
 
     /**
      * Give this visit fresh contents (owner 2026-12-06): a rescuer's run and
-     * a parked run's resume each call it after starting the run, so the
-     * floors keep their layout and reroll what is on them. In a party the
+     * a parked run's resume each call it after starting the run. Every run
+     * start already rolls a fresh salt, so this only matters to a caller
+     * that wants one again; it says so where it happens. In a party the
      * caller is the run's starter, and the run start carries the salt.
      */
     rerollFloorContents(): void {
@@ -1239,4 +1264,9 @@ export class DungeonRunService {
         this._lastRunLog.set(null);
         writeLastRunLog(defaultLastRunLogStorage(), null);
     }
+}
+
+/** The cloud save's checkpoint asks this run whether one is in play (`RUN_IN_PLAY`). Provided once, in `app.config.ts`. */
+export function provideRunInPlay(): Provider {
+    return { provide: RUN_IN_PLAY, useExisting: DungeonRunService };
 }

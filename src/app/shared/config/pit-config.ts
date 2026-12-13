@@ -12,8 +12,11 @@ import type { DungeonDef, DungeonNameTranslate } from './dungeon-registry';
  *
  * Everyone enters as a level-5 copy of their pokemon: in-run leveling
  * works normally but NOTHING about the party persists (see the pit gates
- * in dungeon.scene.ts — persistLeader/quicksave/recruits/rescue are off).
+ * in dungeon.scene.ts — persistLeader/recruits/rescue are off).
  * Items are real: the bag goes in and comes out like any other run.
+ * The RUN does persist: every floor's quicksave keeps the copies as they
+ * stand (`pitParty`) with the bag, so a reload mid-Pit resumes the same
+ * copies at the same levels, never fresh level-5 ones.
  */
 export const PIT_ID = 'the-pit';
 export const PIT_SEGMENT_FLOORS = 5;

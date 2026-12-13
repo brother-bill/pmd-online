@@ -26,6 +26,7 @@ import { buildSecretRoom } from '../secret-room/secret-room-builder';
 import { DEPOSIT_BOX_IDS } from '../../../../shared/config/deposit-box.config';
 import { chamberTreasure } from '../../../../shared/lib/items/deposit-box';
 import { resetGameplayRng } from '../../../../shared/lib/util/rng';
+import { NEUTRAL_LOOT_KEY, TREASURE_SUBPOOL } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
  * Sealed chambers and their keys (doc 30 §1.3.3) — the row the audit called
@@ -59,7 +60,7 @@ function floorTiles(): Tile[][] {
 
 function makeState(): DungeonStateManager {
     const state = new DungeonStateManager();
-    state.processGenerationResult(floorTiles());
+    state.processGenerationResult(floorTiles(), NEUTRAL_LOOT_KEY);
     state.sealStairsAt(SEALED_STAIRS.x, SEALED_STAIRS.y);
     return state;
 }
@@ -142,13 +143,16 @@ describe('the Key is a floor drop, never a purchase', () => {
         const key = getItemDef(SEALED_KEY_ITEM_ID)!;
         expect(key.floorLoot).toBe(true);
         expect(key.shopWeight, 'a Key you could buy is not a find').toBe(0);
-        expect(FLOOR_LOOT_POOL).toContain(SEALED_KEY_ITEM_ID);
-        // The rarest weight the pool allows, alongside the tier-1 boxes:
-        // weight 1, which is `floorLootPoolResolution` entries (2 since the
-        // Reviver Seed's half weight, owner 2026-11-04 — same share).
-        const appearances = FLOOR_LOOT_POOL.filter(id => id === SEALED_KEY_ITEM_ID).length;
-        expect(appearances).toBe(BALANCE.reviverSeedSupply.floorLootPoolResolution);
-        expect(appearances / FLOOR_LOOT_POOL.length).toBeLessThan(0.006);
+        // A treasure row since generator v16: in the treasure sub-pool, never
+        // a theme pool, so its odds are one number in every dungeon.
+        expect(TREASURE_SUBPOOL).toContain(SEALED_KEY_ITEM_ID);
+        expect(FLOOR_LOOT_POOL).not.toContain(SEALED_KEY_ITEM_ID);
+        // The rarest weight there is, alongside the tier-1 boxes: weight 1,
+        // `poolResolution` entries.
+        const appearances = TREASURE_SUBPOOL.filter(id => id === SEALED_KEY_ITEM_ID).length;
+        expect(appearances).toBe(BALANCE.floorLoot.poolResolution);
+        const perDraw = BALANCE.floorLoot.treasureShare * (appearances / TREASURE_SUBPOOL.length);
+        expect(perDraw).toBeLessThan(0.006);
     });
 
     it('has a category of its own, so a floor never drops a handful of them', () => {

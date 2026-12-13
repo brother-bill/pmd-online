@@ -371,7 +371,7 @@ describe('describeStatus — ability and IQ', () => {
     it('lists EVERY unlocked IQ skill with its effect line, read-only (owner 2026-12-06)', () => {
         const report = describeStatus(subject({ stats: { ...subject().stats, iq: 800, iqGroup: 'A' } }));
         const expected = unlockedIqSkills(800, 'A');
-        expect(report.iqSkills).toEqual(expected.map(skill => ({ name: skill.name, effect: skill.effect })));
+        expect(report.iqSkills).toEqual(expected.map(skill => ({ name: skill.name, effect: skill.effect, on: true })));
         // The whole list, not only the stat skills the modifiers keep.
         const statRows = report.modifiers.filter(row => row.source === 'iq' && row.id !== 'iq.points');
         expect(report.iqSkills!.length).toBeGreaterThan(statRows.length);
@@ -380,8 +380,30 @@ describe('describeStatus — ability and IQ', () => {
 
     it('has an empty skill list at low IQ, and no list at all without an IQ group', () => {
         const low = describeStatus(subject({ stats: { ...subject().stats, iq: 0, iqGroup: 'A' } }));
-        expect(low.iqSkills).toEqual(unlockedIqSkills(0, 'A').map(s => ({ name: s.name, effect: s.effect })));
+        expect(low.iqSkills).toEqual(unlockedIqSkills(0, 'A').map(s => ({ name: s.name, effect: s.effect, on: true })));
         expect(describeStatus(subject()).iqSkills).toBeNull();
+    });
+});
+
+describe('IQ skills switched off (owner 2026-12-10)', () => {
+    // Charmander (dex 4) is IQ group C: Brick Tough at 100 IQ, Aggressor at 220.
+    const charmander = { species: 'Charmander', dexNo: 4, level: 20, iq: 999 };
+
+    it('still lists a switched-off skill, marked off, and every other one on', () => {
+        const report = describeStatus(rosterStatusSubject({ ...charmander, iqSkillsOff: ['Brick Tough'] }));
+        const rows = report.iqSkills!;
+        expect(rows.find(row => row.name === 'Brick Tough')).toMatchObject({ on: false });
+        expect(rows.filter(row => !row.on).map(row => row.name)).toEqual(['Brick Tough']);
+        expect(rows.length).toBe(unlockedIqSkills(999, 'C').length);
+    });
+
+    it('drops a switched-off stat skill from the modifiers, and from the numbers', () => {
+        const on = describeStatus(rosterStatusSubject(charmander));
+        const off = describeStatus(rosterStatusSubject({ ...charmander, iqSkillsOff: ['Brick Tough'] }));
+        const names = (report: typeof on) => report.modifiers.filter(row => row.source === 'iq').map(row => row.name);
+        expect(names(on)).toContain('Brick Tough');
+        expect(names(off)).not.toContain('Brick Tough');
+        expect(off.maxHp).toBe(on.maxHp - 10);
     });
 });
 
@@ -437,6 +459,44 @@ describe('rosterStatusSubject — the town leader', () => {
         expect(report.maxHp).toBe(roster.maxHp);
         expect(report.maxHp).toBe(plain.maxHp + 3 + BRICK_TOUGH_MAX_HP);
         expect(report.maxHpVitaminBoost).toBe(3);
+    });
+
+    /**
+     * A Pokémon kept in a forme in town shows the body it would enter a
+     * dungeon in: the forme's stats, types and ability, built the way the
+     * dungeon builds it (`createRosterStats` over `entryFormeSpecies`).
+     */
+    describe('a Meloetta kept in a forme', () => {
+        const meloetta = { species: 'Meloetta', dexNo: 648, level: 30, iq: 0, moves: ['Relic Song', 'Psychic'] };
+
+        it('shows Pirouette stats and types for a Pirouette choice', () => {
+            const kept = rosterStatusSubject({ ...meloetta, forme: 'Pirouette' });
+            const pirouette = createRosterStats({ ...meloetta, xp: 0 }, 'Meloetta-Pirouette');
+            expect(kept.stats.types).toEqual(pirouette.types);
+            expect(kept.stats.types).toContain('Fighting');
+            expect(kept.stats.atk).toBe(pirouette.atk);
+            expect(kept.stats.spAtk).toBe(pirouette.spAtk);
+            expect(kept.stats.ability).toBe(pirouette.ability);
+            // The name stays the species: the forme is a body, not a rename.
+            expect(kept.speciesName).toBe('Meloetta');
+            const report = describeStatus(kept);
+            for (const row of report.baseStats) expect(row.value, row.stat).toBe(pirouette[row.stat]);
+        });
+
+        it('shows the base for no choice, an Aria choice, or a Pirouette that forgot Relic Song', () => {
+            const aria = createRosterStats({ ...meloetta, xp: 0 });
+            expect(aria.types).not.toContain('Fighting');
+            for (const entry of [
+                meloetta,
+                { ...meloetta, forme: 'Aria' },
+                { ...meloetta, moves: ['Psychic'], forme: 'Pirouette' },
+            ]) {
+                const shown = rosterStatusSubject(entry);
+                expect(shown.stats.types).toEqual(aria.types);
+                expect(shown.stats.atk).toBe(aria.atk);
+                expect(shown.stats.spAtk).toBe(aria.spAtk);
+            }
+        });
     });
 
     it('marks nothing for a subject whose boosts it was not told', () => {

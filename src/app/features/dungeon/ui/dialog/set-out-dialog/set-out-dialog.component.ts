@@ -14,7 +14,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
-import { LibGameButtonDirective, LibGameScrollStripComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameScrollStripComponent,
+    LibGamepadButton,
+    LibGamepadService,
+    LibRovingToolbarDirective,
+    LibRovingToolbarItemDirective,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { generateDailyBoard, type Mission } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -25,6 +32,8 @@ import { PmdCursorRowDirective } from '../../../../../shared/components/cursor-l
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { RegionIconComponent } from '../../../../../shared/components/region-icon/region-icon.component';
+import { REGION_ICON_IDS, type RegionIconId } from '../../../../../shared/components/region-icon/region-icon.types';
 import { GateMapComponent } from '../../../../town/ui/world-map/gate-map.component';
 import { storyLayer, type StoryLayerView } from '../../../../town/ui/world-map/story-layer';
 import type { DungeonDef } from '../../../../../shared/config/dungeon-registry';
@@ -37,11 +46,14 @@ import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../../shared/c
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
     CAMPAIGN_ROUTE,
-    currentRouteAct,
     routeActStates,
     routeBeats,
+    storyActStates,
+    storyLineRoutes,
+    type CampaignRouteAct,
     type RouteActState,
 } from '../../../../story/lib/campaigns/campaign-route';
+import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
 import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
@@ -91,7 +103,7 @@ import { dungeonBeatHomes, gateDetail, type GateDetail } from './detail/gate-det
 import { jirachiEventPanel, raidEventPanel, raidTitle, type EventPanel } from './detail/event-panel';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
-import { actDetail, storyRunDetail, visitDetail } from './detail/route-detail';
+import { actDetail, regionDetail, storyRunDetail } from './detail/route-detail';
 import type { WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { gateWildlife, type GateWildlife } from './detail/wildlife';
 import {
@@ -107,21 +119,30 @@ import {
     eventItems,
     eventKindsPresent,
     freeItems,
-    regionItems,
-    regionsHaveMaps,
+    pickedCurrentAct,
+    pickedStoryLine,
+    regionStrip,
+    regionVisit,
     storyItems,
+    storyLineStrip,
     storyWaiting,
     type SetOutItem,
     type SetOutListContext,
     type SetOutRow,
 } from './set-out-rows';
 import { GateThumbComponent } from './gate-thumb.component';
+import { requestTotal, requestsSpoken, rowBadges, type RowBadges } from './row-badges';
+import { storyNextItemId, storyNextLineId, storyNextReason, storyNextTarget } from './story-next';
+import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import {
+    gateRegionDefault,
     readGateNoticesOnly,
+    readGateRegion,
     readMoneyWarnSnoozedUntil,
     shouldWarnCarriedMoney,
     snoozeMoneyWarn,
     writeGateNoticesOnly,
+    writeGateRegion,
 } from './gate-prefs';
 import {
     CarriedMoneyDialogComponent,
@@ -156,11 +177,13 @@ export type SetOutView = 'list' | 'map';
 
 /** The pad button that is Play Together (doc 69 §6.2 "Gate"). */
 const PAD_PLAY_TOGETHER = 'pmdSetOutPlayTogether';
-/** The pad button that is Visit for the selected region (doc 69 §6.2 "Gate"). */
+/** The pad button that is Visit for the region picked on the strip (doc 69 §6.2 "Gate"). */
 const PAD_VISIT = 'pmdSetOutVisit';
 /** The right stick pushed up or down: scroll the detail (Discord dec7). */
 const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
 const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
+/** Start on a pad presses Enter! (#6365). */
+const PAD_ENTER = 'pmdSetOutEnter';
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -168,11 +191,12 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
  * world map is its Map view, not a second destination.
  *
  * ```
- * [K] header: signpost, title, List | Map, [M] requests taken/8, the frame's X;
- *     under it, one banner line: the Lantern Festival while it is due, or else
- *     the nudge of a beat a real-time clock holds (`clockHeldNudge`)
- * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller)
- * [Q] footer: setting out, Invite, Play Together, Back, Enter
+ * [K] header: signpost, title, List | Map, the frame's X; under it, one
+ *     banner line: the Lantern Festival while it is due, or else the nudge
+ *     of a beat a real-time clock holds (`clockHeldNudge`)
+ * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller; [M]
+ *     requests taken/8 heads its Requests section)
+ * [Q] footer: one line of setting out, Invite, Play Together, Enter
  * ```
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
@@ -181,26 +205,50 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
  * run left for later (R74) closes it with a `SetOutStoryRun` instead, and
  * the square launches that as the story run it is.
  *
- * ## Selecting, choosing, entering
+ * ## One navigation model (owner 2026-12-12, #6365 item 1)
  *
- * Moving the list's cursor (or the map's) SELECTS: the detail follows it,
- * and the footer's Enter! enters the selected place. Activating a row (A,
- * Enter, a click) CHOOSES it: the row is marked, Back appears, and
- * B/Escape step back to it instead of closing. Activating the chosen row
- * again does nothing: Enter! is the only way in, so a double-click to read
- * a place never sets out (owner 2026-12-06). Neither moves focus (owner 2026-11-03:
- * "Moving focus … to the Enter button is not good accessibility"): Enter is
- * reached by Tab or the pad's walk like any control. The only focus moves
- * left are the ones where the focused element disappears (a phone's detail
- * page, a map node scoping the list). Under the recommended level, Enter
- * asks first, in a confirm whose focus opens on its safe answer.
+ * Side by side, the cursor IS the selection: moving the list's cursor (or
+ * the map's) moves the detail, and the footer's Enter!, which names the
+ * place, enters it. Activating a place row (A, Enter, a click) enters
+ * nothing and marks nothing: Enter! is the only way in, so a double-click
+ * to read a place never sets out (owner 2026-12-06). A fold still folds.
+ * Nothing is ever
+ * "chosen", so there is no state for B/Escape to undo: they, the backdrop
+ * and the frame's X close the gate. Start on a pad presses Enter!.
+ *
+ * On a phone the detail is a page of its own. Choosing a row opens it, and
+ * the page has one way back, a bar pinned at its top ("‹ <tab>"); B,
+ * Escape and the backdrop do the same, and focus goes back to the row the
+ * page came from. The footer never carries a Back.
+ *
+ * Focus is never moved to Enter (owner 2026-11-03: "Moving focus … to the
+ * Enter button is not good accessibility"): it is reached by Tab or the
+ * pad's walk like any control. The only focus moves are the ones where the
+ * focused element disappears (a phone's detail page and back, a map node
+ * picking a region). Under the recommended level, Enter asks first, in a
+ * confirm whose focus opens on its safe answer.
+ *
+ * ## Free Exploration: one region at a time (owner 2026-12-12, #6365 item 3)
+ *
+ * A strip of region buttons over the list picks the region it lists (each
+ * a pressed-state `libGameBtn` with the region's icon and name; a shut one
+ * shows a lock, stays pickable, and its list says why it is shut; an open
+ * one shows its requests). The picked region's places follow, its routes
+ * still folding, and "Has requests" filters within it. The picked region's
+ * Visit sits at the strip's end while it is reached and has a map, and pad
+ * Y is that Visit. A region node on the Map view picks the same region. The
+ * pick is remembered on this device (`gate-prefs.ts`); a remembered region
+ * that is unknown or shut falls back to the most recently reached one. The
+ * strip is one roving toolbar, so it is one Tab stop and one row of the
+ * pad's walk: Left/Right along it, Down on to the list.
  *
  * ## Keyboard, pad, touch (doc 69 §6.2)
  *
- * Rail: Up/Down along it, Right on to the list. List: Up/Down, Home/End,
+ * Rail: Up/Down along it, Right on to the list. Region strip: Left/Right
+ * along it, Home/End, Down on to the list. List: Up/Down, Home/End,
  * the triggers page it, Left back to the rail. LB/RB (Q/E) cycle the rail
- * from anywhere. X on a pad is Play Together. Every control is a
- * `libGameBtn` or a cursor row, so a finger reaches all of it.
+ * from anywhere. X on a pad is Play Together, Start is Enter!. Every
+ * control is a `libGameBtn` or a cursor row, so a finger reaches all of it.
  */
 @Component({
     selector: 'app-set-out-dialog',
@@ -217,6 +265,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
         PmdScrollShellComponent,
         PmdDialogScrollDirective,
         AutoScrollOverflowDirective,
+        LibRovingToolbarDirective,
+        LibRovingToolbarItemDirective,
+        RegionIconComponent,
         SetOutDetailComponent,
         SetOutFooterComponent,
         GateThumbComponent,
@@ -231,10 +282,12 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
         <!-- On a phone's screen the frame fills it and scrolls as one column;
              fillBody="rest" keeps Enter, the gate's one action, on the first
              screen there: the list and the detail take what the title and
-             the footer leave (2026-12-01). -->
+             the footer leave (2026-12-01). The X is the gate's Close, shown
+             always except on a phone's detail page, where the back bar is
+             the way out and B and Escape go back with it. -->
         <app-pmd-dialog-frame
             [label]="t('set_out.dialog_label')"
-            [closable]="!armed()"
+            [closable]="page() === 'list'"
             scroll="none"
             size="full"
             fillBody="rest">
@@ -287,12 +340,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                             <span class="view-glyph" aria-hidden="true">◈</span>{{ t('set_out.view.map') }}
                         </button>
                     </div>
-                    <p class="requests" [attr.aria-label]="requestsAria()">
-                        <span class="requests-glyph" aria-hidden="true">▤</span>
-                        <span class="requests-text" aria-hidden="true">{{
-                            t('set_out.requests_short', { taken: requestsTaken(), max: requestsMax })
-                        }}</span>
-                    </p>
                 </lib-game-scroll-strip>
             </div>
             <!-- One line at a time: the Lantern Festival while Jirachi's day 4
@@ -335,10 +382,102 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                         (cursorChange)="mapCursor.set($event)"
                         (choose)="chooseNode($event)" />
                     } @else {
+                    @if (tab() === 'free') {
+                    <!-- Free Exploration's region strip: one toolbar (one Tab
+                         stop; the arrows walk it), each region a pressed-state
+                         button named in full by its aria-label (the lock, the
+                         requests and the story's marker in words), then the
+                         picked region's Visit at the end, outside the scroller
+                         so it never scrolls away. -->
+                    <div class="region-bar" libRovingToolbar data-set-out-regions [attr.aria-label]="t('set_out.regions.label')">
+                        <lib-game-scroll-strip class="region-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                            @for (entry of regionButtons(); track entry.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="region-btn"
+                                libRovingToolbarItem
+                                [attr.data-set-out-region]="entry.id"
+                                [attr.data-open]="entry.open ? '' : null"
+                                [attr.aria-pressed]="entry.picked"
+                                [attr.aria-label]="entry.aria"
+                                (click)="pickRegion(entry.id)">
+                                @if (entry.icon; as icon) {
+                                <app-region-icon class="region-btn-icon" [region]="icon" [size]="16" />
+                                }
+                                @if (!entry.open) {
+                                <span class="region-btn-lock" aria-hidden="true">🔒</span>
+                                }
+                                <span class="region-btn-name">{{ entry.name }}</span>
+                                <!-- The same two badges as a row: the marker, then the
+                                     region's requests as one number (its words are
+                                     in the button's aria-label). -->
+                                @if (entry.storyNext) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
+                                @if (entry.requestTotal > 0) {
+                                <span class="badge requests" aria-hidden="true">▤{{ entry.requestTotal }}</span>
+                                }
+                            </button>
+                            }
+                        </lib-game-scroll-strip>
+                        @if (visitTarget(); as target) {
+                        <button
+                            type="button"
+                            libGameBtn
+                            class="region-visit"
+                            libRovingToolbarItem
+                            data-set-out-visit
+                            [attr.aria-label]="target.aria"
+                            (click)="visit(target.regionId)">
+                            {{ target.label }}{{ visitPadHint() }}
+                        </button>
+                        }
+                    </div>
+                    <p class="region-line" data-set-out-region-line>{{ regionLine() }}</p>
+                    }
+                    @if (tab() === 'story') {
+                    @let lines = storyLineButtons();
+                    @if (lines.length > 1) {
+                    <!-- The Story tab's story picker (#6365 item 4): one
+                         toolbar like the region strip, each story a
+                         pressed-state button named in full (its act, and the
+                         story's marker when the next step is in that story). -->
+                    <div class="region-bar" libRovingToolbar data-set-out-story-lines [attr.aria-label]="t('set_out.story.lines_label')">
+                        <lib-game-scroll-strip class="region-strip" [prevLabel]="t('scroll_strip.back')" [nextLabel]="t('scroll_strip.on')">
+                            @for (entry of lines; track entry.id) {
+                            <button
+                                type="button"
+                                libGameBtn
+                                variant="secondary"
+                                class="region-btn"
+                                libRovingToolbarItem
+                                [attr.data-set-out-story-line]="entry.id"
+                                [attr.aria-pressed]="entry.picked"
+                                [attr.aria-label]="entry.aria"
+                                (click)="pickStoryLine(entry.id)">
+                                <span class="region-btn-name">{{ entry.name }}</span>
+                                @if (entry.storyNext) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
+                            </button>
+                            }
+                        </lib-game-scroll-strip>
+                    </div>
+                    <p class="region-line" data-set-out-story-line-progress>{{ storyLineProgress() }}</p>
+                    } @else if (lines.length === 1) {
+                    <!-- One story: its name and act as a heading, nothing to pick. -->
+                    <h3 class="story-line-head" data-set-out-story-line-head>
+                        <!-- &ngsp; keeps a space between the two for a screen reader (the gap alone is CSS). -->
+                        <span class="story-line-name">{{ lines[0].name }}</span>&ngsp;<span class="story-line-act">{{ lines[0].progress }}</span>
+                    </h3>
+                    }
+                    }
                     @if (chips().length > 0) {
-                    <!-- One compact row of filters over the list: the scope the
-                         map set, "Has requests" (Story, Free Exploration), or
-                         the Events tab's type chips. -->
+                    <!-- One compact row of filters over the list: "Has
+                         requests" (Story, Free Exploration), or the Events
+                         tab's type chips. -->
                     <div class="chips-row" role="group" [attr.aria-label]="t('set_out.filter.label')">
                         @for (chip of chips(); track chip.key) {
                         <button
@@ -353,9 +492,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                             @if (chip.check) {
                             <span class="chip-box" aria-hidden="true">{{ chip.pressed ? '✓' : '' }}</span>
                             }{{ chip.label }}
-                            @if (chip.key === 'scope') {
-                            <span class="chip-x" aria-hidden="true">✕</span>
-                            }
                         </button>
                         }
                     </div>
@@ -388,6 +524,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                 (click)="choose(item, slot.index)">
                                 <span class="fold" aria-hidden="true">{{ foldGlyph(row) }}</span>
                                 <span class="group-name">{{ groupLabel(row) }}</span>
+                                @if (item.id === storyNextId()) {
+                                <span class="badge next" data-set-out-story-next><span aria-hidden="true">⚑ {{ t('set_out.row.story_next_short') }}</span><span class="sr-only">{{ storyNextLabel() }}</span></span>
+                                }
                                 <span class="group-meta">{{ groupMeta(row) }}</span>
                             </button>
                             } @else {
@@ -400,7 +539,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                 [attr.data-depth]="item.depth"
                                 [attr.data-kicker]="item.kicker?.key ?? null"
                                 [class.locked]="isLocked(row)"
-                                [class.chosen]="armed() === item.id"
                                 [attr.aria-disabled]="isInert(row) ? 'true' : null"
                                 [attr.aria-current]="slot.active ? 'true' : null"
                                 [attr.tabindex]="slot.active ? 0 : -1"
@@ -422,30 +560,21 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                                     <span class="line">{{ specialLine(item) }}</span>
                                     }
                                 </span>
-                                <!-- Badges: a glyph each, its word for a screen
-                                     reader; the shape differs, so colour is
-                                     never the only cue (1.4.1). -->
-                                @if (row.kind === 'story-run') {
-                                <span class="badges">
-                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
-                                </span>
-                                }
-                                @if (row.kind === 'dungeon' && row.unlocked) {
-                                <span class="badges">
-                                    @if (item.beacon) {
-                                    <span class="badge beacon"><span aria-hidden="true">✦</span><span class="sr-only">{{ t('set_out.row.beacon') }}</span></span>
+                                <!-- At most two badges (#6365 item 2, row-badges.ts):
+                                     a glyph each with its words for a screen reader,
+                                     the shape telling them apart, so color is never
+                                     the only cue (1.4.1). The ones past the cap are
+                                     said in words only. -->
+                                @if (badgesOf(item); as badges) {
+                                <span class="badges" data-set-out-badges>
+                                    @for (badge of badges.shown; track badge.key) {
+                                    <span
+                                        [class]="'badge ' + badge.key"
+                                        [attr.data-set-out-badge]="badge.key"
+                                        [attr.data-set-out-story-next]="badge.key === 'next' ? '' : null"><span aria-hidden="true">{{ badge.glyph }}{{ badge.key === 'next' ? ' ' : '' }}{{ badge.text }}</span><span class="sr-only">{{ badge.spoken }}</span></span>
                                     }
-                                    @if (item.story > 0) {
-                                    <span class="badge story"><span aria-hidden="true">!{{ item.story }}</span><span class="sr-only">{{ t('set_out.row.story', { count: item.story }) }}</span></span>
-                                    }
-                                    @if (item.board > 0) {
-                                    <span class="badge board"><span aria-hidden="true">▤{{ item.board }}</span><span class="sr-only">{{ t('set_out.row.board', { count: item.board }) }}</span></span>
-                                    }
-                                    @if (row.missionCount > 0) {
-                                    <span class="badge taken"><span aria-hidden="true">✓{{ row.missionCount }}</span><span class="sr-only">{{ t('set_out.row.taken', { count: row.missionCount }) }}</span></span>
-                                    }
-                                    @if (row.cleared) {
-                                    <span class="badge cleared"><span aria-hidden="true">★</span><span class="sr-only">{{ t('set_out.row.cleared') }}</span></span>
+                                    @if (badges.more.length > 0) {
+                                    <span class="sr-only" data-set-out-badges-more>{{ badgesMoreSpoken(badges) }}</span>
                                     }
                                 </span>
                                 }
@@ -461,6 +590,23 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                     }
                     }
                 </div>
+
+                @if (page() === 'detail') {
+                <!-- A phone's detail page: its one way back, pinned over the
+                     detail in the rail's place, always in the same spot. -->
+                <div class="page-bar">
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="page-back"
+                        data-set-out-page-back
+                        [attr.aria-label]="t('set_out.detail.back_to', { tab: tabName() })"
+                        (click)="back()">
+                        <span class="page-back-glyph" aria-hidden="true">‹</span>{{ tabName() }}
+                    </button>
+                </div>
+                }
 
                 <app-pmd-scroll-shell class="detail-shell" thin>
                     <!-- Named by reference, not aria-label: appPmdDialogScroll
@@ -481,15 +627,14 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                             [wildlife]="wildlife()"
                             [requests]="requests()"
                             [requestsShown]="requestsShown()"
-                            [visitPadHint]="visitPadHint()"
+                            [takenOverall]="requestsTaken()"
+                            [takenMax]="requestsMax"
                             [emptyText]="detailEmptyText()"
                             [accepting]="acceptingStoryQuests()"
                             [storyNotice]="storyNotice()"
                             (takeStoryQuests)="acceptStoryQuests()"
                             (openWiki)="openWiki($event)"
-                            (openRequest)="openRequest($event)"
-                            (visitRegion)="visit($event)"
-                            (browseRegion)="browseRegion($event)" />
+                            (openRequest)="openRequest($event)" />
                     </div>
                     <!-- "There is more below": the owner could not tell the
                          detail scrolls. A fade and a word, decorative (the
@@ -506,13 +651,12 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 [bagSummary]="bagSummary()"
                 [ruleLine]="ruleLine()"
                 [warning]="underLevelLabel()"
-                [armed]="!!armed()"
                 [enterLabel]="enterLabel()"
                 [showInvite]="session.inWorld()"
                 [padHint]="playTogetherPadHint()"
+                [enterPadHint]="enterPadHint()"
                 [compact]="short()"
                 (enter)="enter()"
-                (back)="back()"
                 (playTogether)="openPlayTogether()"
                 (invite)="openInvite()" />
         </app-pmd-dialog-frame>
@@ -602,18 +746,6 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 line-height: 1;
             }
 
-            .requests {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-2);
-                margin: 0;
-                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
-                border: 1px solid rgba(255, 255, 255, 0.25);
-                border-radius: var(--ui-radius-sm);
-                font-size: 12px;
-                line-height: 1.2;
-            }
-
             /* The columns. Grid areas, so each layout moves the same pieces. */
             .gate {
                 flex: 1 1 auto;
@@ -683,9 +815,84 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 line-height: 1;
             }
 
-            .chip-x {
-                font-size: max(var(--ui-text-floor, 0px), 9px);
+            /* The region strip: the scroller takes the room, Visit keeps its own. */
+            .region-bar {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-width: 0;
+            }
+
+            .region-strip {
+                flex: 1 1 auto;
+                min-width: 0;
+                --lib-game-scroll-strip-gap: var(--ui-space-2);
+                --lib-game-scroll-strip-padding: var(--ui-space-1, 2px);
+            }
+
+            .region-btn,
+            .region-visit {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                min-height: max(var(--ui-target-min), calc(26px * var(--ui-chrome, 1)));
+                /* 5px: the focus ring is painted 5px in from the border edge, so less puts it on the name. */
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-3);
+                font-size: max(var(--ui-text-floor, 0px), 11px);
+                line-height: 1.2;
+                white-space: nowrap;
+            }
+
+            .region-visit {
+                flex: none;
+            }
+
+            .region-btn-icon,
+            .region-btn-lock {
+                flex: none;
                 line-height: 1;
+            }
+
+            .region-btn-lock {
+                font-size: max(var(--ui-text-floor, 0px), 9px);
+            }
+
+            .region-btn:not([data-open]) .region-btn-name {
+                color: #e0d6b8;
+            }
+
+            .story-line-head {
+                display: flex;
+                align-items: baseline;
+                gap: var(--ui-space-3);
+                min-width: 0;
+                margin: 0;
+                font-size: max(var(--ui-text-floor, 0px), 12px);
+                font-weight: normal;
+                line-height: 1.2;
+            }
+
+            .story-line-name {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                color: var(--pmd-gold);
+            }
+
+            .story-line-act {
+                flex: none;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                color: var(--pmd-info);
+            }
+
+            .region-line {
+                margin: 0;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+                font-size: max(var(--ui-text-floor, 0px), 10px);
+                line-height: 1.2;
+                color: var(--pmd-info);
             }
 
             .detail-shell {
@@ -715,8 +922,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 pointer-events: none;
             }
 
-            /* A phone: the rail as a strip over the list; choosing a place
-               pushes the detail as its own page (Back in the footer). */
+            /* A phone: the rail as a strip over the list; choosing a row
+               pushes the detail as its own page, its back bar where the
+               rail was. */
             :host([data-layout='narrow']) .gate,
             :host([data-layout='narrow'][data-view='map']) .gate {
                 grid-template-columns: minmax(0, 1fr);
@@ -728,13 +936,45 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 
             :host([data-layout='narrow']) .gate[data-page='detail'] {
                 grid-template-areas:
-                    'rail'
+                    'back'
                     'detail';
             }
 
             :host([data-layout='narrow']) .gate[data-page='list'] .detail-shell,
-            :host([data-layout='narrow']) .gate[data-page='detail'] .places {
+            :host([data-layout='narrow']) .gate[data-page='detail'] .places,
+            :host([data-layout='narrow']) .gate[data-page='detail'] .rail {
                 display: none;
+            }
+
+            .page-bar {
+                grid-area: back;
+                display: flex;
+                min-width: 0;
+            }
+
+            .page-back {
+                display: inline-flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+                max-width: 100%;
+                min-height: max(var(--ui-target-min), calc(28px * var(--ui-chrome, 1)));
+                padding: calc(5px * var(--ui-chrome, 1)) var(--ui-space-4);
+                overflow: hidden;
+                font-size: 0.75rem;
+                line-height: 1.2;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+            .page-back-glyph {
+                font-size: 1rem;
+                line-height: 1;
+            }
+
+            @media (pointer: coarse) {
+                .page-back {
+                    min-height: 44px;
+                }
             }
 
             :host([data-short]) .emblem {
@@ -819,18 +1059,9 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 border-left: 2px solid rgba(255, 213, 79, 0.45);
             }
 
-            .place.chosen {
-                border-color: var(--pmd-gold-bright);
-                box-shadow: inset 3px 0 0 var(--pmd-gold-bright);
-            }
-
             .place[data-kind='pit'],
             .place[data-kind='raid'] {
                 background: rgba(186, 104, 200, 0.14);
-            }
-
-            .place[data-kind='visit'] {
-                background: rgba(128, 216, 255, 0.08);
             }
 
             .place.locked {
@@ -919,18 +1150,28 @@ const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
                 white-space: nowrap;
             }
 
-            /* A story quest is gold like the story beacon; its "!" is the shape that tells them apart. */
+            /* The story's ✦ and the ★ are gold; their shapes tell them apart. */
             .badge.cleared,
-            .badge.beacon,
             .badge.story {
                 color: var(--pmd-gold-bright);
             }
 
-            .badge.taken {
-                color: var(--pmd-ok);
+            /*
+             * The story's next place (owner 2026-12-09): the gate's one
+             * outlined badge, gold like the unread count, with a flag and a
+             * word, so neither the color nor the shape is the only cue.
+             */
+            .badge.next {
+                flex: none;
+                padding: 0 calc(3px * var(--ui-chrome, 1));
+                border: 1px solid var(--pmd-gold-bright);
+                border-radius: calc(3px * var(--ui-chrome, 1));
+                background: color-mix(in srgb, var(--pmd-gold) 18%, transparent);
+                color: var(--pmd-gold-bright);
+                font-weight: bold;
             }
 
-            .badge.board {
+            .badge.requests {
                 color: var(--pmd-info);
             }
 
@@ -989,10 +1230,31 @@ export class SetOutDialogComponent {
     private readonly tabPick = signal<GateTab | null>(null);
     /** The Events tab's type chip. */
     protected readonly eventFilter = signal<EventFilter>('all');
-    /** The region the map scoped Free Exploration to, or null for every region. */
-    protected readonly scopeRegion = signal<string | null>(null);
+    /** The region remembered on this device, as read when the gate opened (checked by `scopeRegion`). */
+    private readonly storedRegion = readGateRegion();
+    /** The region picked on the strip or the map in this open, shut ones included; null until one is. */
+    private readonly regionPick = signal<string | null>(null);
+    /**
+     * The region Free Exploration lists: this open's pick, else the one
+     * remembered here while it is reached, else the most recently reached.
+     */
+    protected readonly scopeRegion = computed(() => {
+        const pick = this.regionPick();
+        if (pick && getRegion(pick)) return pick;
+        return gateRegionDefault(this.storedRegion, REGIONS, id => this.progress.isRegionArrived(id));
+    });
     /** The node under the map's cursor (selection in the Map view). */
     protected readonly mapCursor = signal<string | null>(null);
+    /** The story line picked on the Story tab in this open; null follows `defaultStoryLine`. */
+    private readonly storyLinePick = signal<string | null>(null);
+    /** The story browser's dev slot previews unreleased acts, and so the lines that hold only those. */
+    private readonly storyDev = inject(StoryDevStateService);
+    /**
+     * Every playable story line and its acts (#6365 item 4): the Story tab's
+     * picker and lists, its marker and the beats the act states read. Nothing
+     * here names the main line; the world map's story layer still reads it alone.
+     */
+    private readonly storyLines = computed(() => storyLineRoutes({ preview: this.storyDev.devSlot() }));
 
     /** dungeonId → accepted-mission count. */
     private readonly missionCounts = signal<Record<string, number>>({});
@@ -1027,6 +1289,8 @@ export class SetOutDialogComponent {
     private readonly storyDungeons = signal<ReadonlySet<string>>(new Set());
     /** Story runs whose beat is due (R74): rows under their act on the Story tab. */
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
+    /** The Team Log's Story page, as the director reads it: what the marker points at. */
+    private readonly storyJournal = signal<readonly StoryJournalRow[]>([]);
     /**
      * In a party, as the square reads it (`launchRascalChase`): story runs
      * are solo, so a story-run row says so and Enter stays off.
@@ -1058,8 +1322,12 @@ export class SetOutDialogComponent {
     /** The detail overflows below what is shown (the "More below" cue). */
     protected readonly detailMore = signal(false);
 
-    /** The row the player CHOSE (activated), or null while only browsing. */
-    protected readonly armed = signal<string | null>(null);
+    /**
+     * A phone's detail page: the row it is open for, or null on the list.
+     * Only ever set in the narrow layout (`choose`), and cleared when the
+     * pane widens: side by side there is no page, and no state at all.
+     */
+    private readonly pageRow = signal<string | null>(null);
     private releaseClaim: (() => void) | null = null;
 
     private readonly list = viewChild(PmdCursorListDirective);
@@ -1102,7 +1370,17 @@ export class SetOutDialogComponent {
     private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
     protected readonly raidName = computed(() => raidTitle(this.translate, this.raidWeek().raid));
 
-    private readonly actStates = computed<ReadonlyMap<number, RouteActState>>(() => {
+    /** Every line's acts' states, keyed by campaign id (act numbers repeat across lines). */
+    private readonly actStates = computed<ReadonlyMap<string, RouteActState>>(() => {
+        const played = this.playedBeats();
+        return storyActStates(
+            this.storyLines().flatMap(line => line.acts),
+            beat => played.has(beat),
+        );
+    });
+
+    /** The main route's act states by number: what the world map's story layer reads. */
+    private readonly mainActStates = computed<ReadonlyMap<number, RouteActState>>(() => {
         const played = this.playedBeats();
         return routeActStates(CAMPAIGN_ROUTE, beat => played.has(beat));
     });
@@ -1132,7 +1410,8 @@ export class SetOutDialogComponent {
     private readonly listContext = computed<SetOutListContext>(() => ({
         t: this.translate,
         rows: this.rowContext(),
-        route: CAMPAIGN_ROUTE,
+        lines: this.storyLines(),
+        storyLine: this.storyLinePick(),
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
         storyRuns: this.storyRuns(),
@@ -1151,12 +1430,10 @@ export class SetOutDialogComponent {
     private readonly eventCount = computed(() => eventItems({ ...this.listContext(), eventFilter: 'all' }).length);
 
     protected readonly tabs = computed(() => {
-        const current = currentRouteAct(CAMPAIGN_ROUTE, this.actStates());
+        const current = pickedCurrentAct(this.listContext());
         return gateTabs(this.translate, {
             currentAct: current ? actLabel(this.translate, current) : null,
             events: this.eventCount(),
-            regionsToVisit: REGIONS.filter(region => region.mapSceneKey && this.progress.isRegionArrived(region.id)).length,
-            regionsTab: regionsHaveMaps(),
         });
     });
 
@@ -1164,7 +1441,7 @@ export class SetOutDialogComponent {
     private readonly defaultTab = computed(() =>
         defaultGateTab(
             storyWaiting({
-                route: CAMPAIGN_ROUTE,
+                lines: this.storyLines(),
                 actStates: this.actStates(),
                 storyDungeons: this.storyDungeons(),
                 storyRuns: this.storyRuns(),
@@ -1193,25 +1470,117 @@ export class SetOutDialogComponent {
                 return freeItems(ctx);
             case 'events':
                 return eventItems(ctx);
-            case 'regions':
-                return regionItems(ctx);
         }
+    });
+
+    /**
+     * The one place the story needs next (owner 2026-12-09: players got lost
+     * here), read from the Team Log's own journal; null when it needs nothing
+     * the gate holds.
+     */
+    private readonly storyNext = computed(() =>
+        storyNextTarget(this.storyJournal(), this.storyRuns(), id => this.progress.isUnlocked(id)),
+    );
+
+    /** The list item that carries the gold marker: the place, or the closed fold holding it. */
+    protected readonly storyNextId = computed(() => storyNextItemId(this.items(), this.storyNext(), this.storyLines()));
+
+    /** The marker's words for a screen reader: "Next for the story", then the log's reason. */
+    protected readonly storyNextLabel = computed(() => {
+        const target = this.storyNext();
+        return target ? this.t('set_out.row.story_next', { reason: storyNextReason(this.translate, target) }) : '';
     });
 
     /** Rebuild the list (and reset its cursor) when what it lists changes in kind. */
     protected readonly listKey = computed(
-        () => `${this.tab()}|${this.scopeRegion() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
+        () =>
+            `${this.tab()}|${this.scopeRegion() ?? ''}|${this.pickedLineId() ?? ''}|${this.eventFilter()}|${this.noticesOnly()}`,
     );
 
-    /** The chips over the list: the map's scope, then the tab's own filter. */
+    // ─── the Story tab's story picker (#6365 item 4) ───
+
+    /** The story line the Story tab lists: the pick, else the one with a scene waiting, else the first. */
+    private readonly pickedLineId = computed(() => pickedStoryLine(this.listContext())?.line.id ?? null);
+
+    /**
+     * The story line holding the story's next entry, when the Story tab lists
+     * another line: its picker button carries the gold marker, so there is
+     * still exactly one.
+     */
+    private readonly storyNextLine = computed(() => {
+        if (this.tab() !== 'story' || this.storyNextId() !== null) return null;
+        const line = storyNextLineId(this.storyNext(), this.storyLines());
+        return line !== this.pickedLineId() ? line : null;
+    });
+
+    /**
+     * The playable story lines: one is the tab's heading, two or more its
+     * picker's buttons, each named in full (its progress and the marker in
+     * words).
+     */
+    protected readonly storyLineButtons = computed(() => {
+        const nextLine = this.storyNextLine();
+        return storyLineStrip(this.listContext()).map(entry => {
+            const storyNext = entry.id === nextLine;
+            const aria = [entry.name, entry.progress, storyNext ? this.storyNextLabel() : ''].filter(Boolean).join(', ');
+            return { ...entry, storyNext, aria };
+        });
+    });
+
+    /** The picked line's progress, on the line under the picker. */
+    protected readonly storyLineProgress = computed(() => this.storyLineButtons().find(entry => entry.picked)?.progress ?? '');
+
+    // ─── Free Exploration's region strip ───
+
+    /** The picked region as its group row: the line over the list, and the detail while the list is empty. */
+    private readonly pickedRegionItem = computed<SetOutItem | null>(() => {
+        const id = this.scopeRegion();
+        const region = id ? getRegion(id) : undefined;
+        if (!region) return null;
+        const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(region.id), false);
+        return { id: row.id, row, kicker: null, required: null, act: null, campaignId: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+    });
+
+    /** Over the list: an open region's open count and tiers, a shut one's rumor. */
+    protected readonly regionLine = computed(() => {
+        const row = this.pickedRegionItem()?.row;
+        if (row?.kind !== 'region') return '';
+        return row.open ? `${row.blurb} · ${row.level}` : row.blurb;
+    });
+
+    /**
+     * The region holding the story's next place, when the list does not
+     * show that place (another region is picked, or the filter left it out):
+     * its strip button carries the gold marker instead, so there is still
+     * exactly one.
+     */
+    private readonly storyNextRegion = computed(() => {
+        const target = this.storyNext();
+        if (this.tab() !== 'free' || target?.kind !== 'dungeon' || this.storyNextId() !== null) return null;
+        return placementFor(target.dungeonId)?.regionId ?? null;
+    });
+
+    /** The strip's buttons, each named in full for a screen reader. */
+    protected readonly regionButtons = computed(() => {
+        const nextRegion = this.storyNextRegion();
+        return regionStrip(this.listContext()).map(entry => {
+            const storyNext = entry.id === nextRegion;
+            const aria = [
+                entry.name,
+                entry.open ? '' : this.t('set_out.row.locked'),
+                requestsSpoken(this.translate, entry.requests),
+                storyNext ? this.storyNextLabel() : '',
+            ]
+                .filter(Boolean)
+                .join(', ');
+            const icon = REGION_ICON_IDS.includes(entry.id as RegionIconId) ? (entry.id as RegionIconId) : null;
+            return { ...entry, icon, storyNext, aria, requestTotal: requestTotal(entry.requests) };
+        });
+    });
+
+    /** The chips over the list: the tab's own filter. */
     protected readonly chips = computed(() => {
         const out: { key: string; label: string; pressed: boolean; check?: boolean; aria?: string }[] = [];
-        const scope = this.scopeRegion();
-        const region = scope ? getRegion(scope) : undefined;
-        if (region && this.tab() === 'free') {
-            const name = this.t(`${region.keyBase}.name`);
-            out.push({ key: 'scope', label: name, pressed: true, aria: this.t('set_out.scope.clear_aria', { region: name }) });
-        }
         if (this.filterApplies()) {
             out.push({ key: 'requests', label: this.t('set_out.filter.notices'), pressed: this.noticesOnly(), check: true });
         }
@@ -1223,13 +1592,21 @@ export class SetOutDialogComponent {
         return out;
     });
 
+    /** The open tab's name: the list's label and the phone's back bar. */
+    protected readonly tabName = computed(() => gateTabName(this.translate, this.tab()));
+
     protected readonly listLabel = computed(() =>
-        this.t('set_out.list_label', { tab: gateTabName(this.translate, this.tab()), total: this.items().length }),
+        this.t('set_out.list_label', { tab: this.tabName(), total: this.items().length }),
     );
 
-    protected readonly emptyText = computed(() =>
-        gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly()),
-    );
+    /** What an empty list says: a shut region why it is shut, a filter how to undo it, else the tab's own sentence. */
+    protected readonly emptyText = computed(() => {
+        const region = this.pickedRegionItem()?.row;
+        if (this.tab() === 'free' && region?.kind === 'region' && !region.open) {
+            return this.t('set_out.detail.locked_line', { reason: region.level });
+        }
+        return gateEmptyText(this.translate, this.tab(), this.filterApplies() && this.noticesOnly());
+    });
 
     /** The detail pane's sentence with nothing selected: the tab's own empty state. */
     protected readonly detailEmptyText = computed(() =>
@@ -1242,7 +1619,7 @@ export class SetOutDialogComponent {
         storyLayer({
             t: this.translate,
             route: CAMPAIGN_ROUTE,
-            states: this.actStates(),
+            states: this.mainActStates(),
             isCleared: id => this.progress.isCleared(id),
             storyDungeons: this.storyDungeons(),
             peers: this.session.isActive() ? this.session.peers() : [],
@@ -1286,8 +1663,6 @@ export class SetOutDialogComponent {
         switch (row.kind) {
             case 'dungeon':
                 return row.unlocked ? String(row.def.index) : '🔒';
-            case 'visit':
-                return row.open ? '◈' : '🔒';
             case 'act':
                 return '';
             case 'story-run':
@@ -1305,7 +1680,6 @@ export class SetOutDialogComponent {
             case 'region':
                 return row.groupId;
             case 'act':
-            case 'visit':
                 return row.regionId;
             case 'story-run':
                 return null;
@@ -1321,15 +1695,14 @@ export class SetOutDialogComponent {
     protected isLocked(row: SetOutRow): boolean {
         if (row.kind === 'dungeon') return !row.unlocked;
         if (row.kind === 'act') return row.state === 'locked' || row.state === 'soon';
-        if (row.kind === 'visit') return !row.open;
         if (row.kind === 'region' || row.kind === 'route') return !row.open;
         return false;
     }
 
     /**
-     * Does choosing this row do nothing? Only a shut place, and only side by
-     * side: on a phone choosing it opens its detail page (`choose`), so it is
-     * not announced as disabled there. Its line still says Locked.
+     * Is this a place that cannot be entered, announced as disabled? Only
+     * side by side: on a phone choosing it opens its detail page (`choose`),
+     * so it is not announced as disabled there. Its line still says Locked.
      */
     protected isInert(row: SetOutRow): boolean {
         if (this.layout() === 'narrow') return false;
@@ -1360,23 +1733,69 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * A place's second line: an event's day count, "Required" or "Side trip"
-     * on the Story tab (its act's need, never a quest's), the level range.
+     * Each row's badges, at most two (`rowBadges`, #6365 item 2): the
+     * story's marker, a scene waiting, the place's requests as one count,
+     * cleared. Null where a row has none to show (a shut place, a group, the
+     * Pit and the raid).
+     */
+    private readonly badgeMap = computed(() => {
+        const nextId = this.storyNextId();
+        const nextSpoken = this.storyNextLabel();
+        const counts = this.counts();
+        const out = new Map<string, RowBadges>();
+        for (const item of this.items()) {
+            const row = item.row;
+            let badges: RowBadges | null = null;
+            if (row.kind === 'story-run') {
+                badges = rowBadges(this.translate, {
+                    next: item.id === nextId,
+                    nextSpoken,
+                    storyWaits: true,
+                    requests: null,
+                    cleared: false,
+                });
+            } else if (row.kind === 'dungeon' && row.unlocked) {
+                badges = rowBadges(this.translate, {
+                    next: item.id === nextId,
+                    nextSpoken,
+                    storyWaits: item.beacon,
+                    requests: counts.get(row.def.id) ?? null,
+                    cleared: row.cleared,
+                });
+            }
+            if (badges && badges.shown.length > 0) out.set(item.id, badges);
+        }
+        return out;
+    });
+
+    protected badgesOf(item: SetOutItem): RowBadges | null {
+        return this.badgeMap().get(item.id) ?? null;
+    }
+
+    /** The badges past the cap, in words: still in the row's accessible name. */
+    protected badgesMoreSpoken(badges: RowBadges): string {
+        return badges.more.map(badge => badge.spoken).join(', ');
+    }
+
+    /**
+     * A place's second line (#6365 item 2): ONE of the lock reason, "Required"
+     * or "Side trip" on the Story tab (its act's need, never a quest's), or
+     * the level range, plus the story's floors where a descent applies. On
+     * the Events tab the event's line stands where the level range would, so
+     * a shut place an event is on says the event, then why it is shut.
      */
     protected dungeonLine(item: SetOutItem): string {
         const row = item.row;
         if (row.kind !== 'dungeon') return '';
         if (!row.unlocked) {
-            // A shut place an event is on keeps the event's line before the lock.
             const lock = this.t('set_out.row.locked') + ': ' + row.lockLabel;
             return item.note ? `${item.note} · ${lock}` : lock;
         }
-        const range = this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         if (item.note) return item.note;
-        if (item.required === null) return range;
+        if (item.required === null) return this.levelRange(row.levelMin, row.levelMax, row.bossLv);
         const word = this.t(item.required ? 'set_out.row.required' : 'set_out.row.optional');
         const story = this.storyFloorsLine(row);
-        return story ? `${word} · ${story} · ${range}` : `${word} · ${range}`;
+        return story ? `${word} · ${story}` : word;
     }
 
     /** The Story row's "Story: N of M floors" while a descent applies (doc 69 D16); M waits for the first clear. */
@@ -1410,7 +1829,7 @@ export class SetOutDialogComponent {
         const region = getRegion(id);
         if (!region) return null;
         const row = regionRow(this.rowContext(), region, this.progress.isRegionArrived(id), false);
-        return { id: row.id, row, kicker: null, required: null, act: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
+        return { id: row.id, row, kicker: null, required: null, act: null, campaignId: null, beacon: false, story: 0, board: 0, note: null, depth: 0, eventKind: null };
     });
 
     private readonly currentRegionId = computed(() => {
@@ -1419,10 +1838,15 @@ export class SetOutDialogComponent {
         return current;
     });
 
-    /** The SELECTED item: the list's cursor, or the map's (selection, not activation). */
+    /**
+     * The SELECTED item: the list's cursor, or the map's (selection, not
+     * activation). Free Exploration with nothing listed (a shut region, or
+     * the filter) shows the picked region itself: why it is shut, its rumor.
+     */
     protected readonly selectedItem = computed<SetOutItem | null>(() => {
         if (this.view() === 'map') return this.mapItem();
         const items = this.items();
+        if (items.length === 0 && this.tab() === 'free') return this.pickedRegionItem();
         const cursor = this.list()?.cursor() ?? 0;
         return items[cursor] ?? null;
     });
@@ -1430,7 +1854,7 @@ export class SetOutDialogComponent {
     /** The selected row, when it is one of the old gate's kinds (what `gate-info` reads). */
     protected readonly selected = computed<GateRow | null>(() => {
         const row = this.selectedItem()?.row;
-        return row && row.kind !== 'act' && row.kind !== 'visit' && row.kind !== 'story-run' ? row : null;
+        return row && row.kind !== 'act' && row.kind !== 'story-run' ? row : null;
     });
 
     // ─── the detail (gate-info.ts + gate-detail.ts) ───
@@ -1471,12 +1895,12 @@ export class SetOutDialogComponent {
         if (!item) return null;
         const row = item.row;
         if (row.kind === 'act') {
-            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            const act = this.storyAct(row.campaignId);
             return act ? actDetail(this.translate, row, act) : null;
         }
-        if (row.kind === 'visit') return visitDetail(this.translate, row);
+        if (row.kind === 'region') return regionDetail(this.translate, row);
         if (row.kind === 'story-run') {
-            const act = CAMPAIGN_ROUTE.find(entry => entry.act === row.act);
+            const act = this.storyAct(row.campaignId);
             return storyRunDetail(this.translate, row, act ? actLabel(this.translate, act) : '');
         }
         const detail = gateDetail({
@@ -1493,6 +1917,15 @@ export class SetOutDialogComponent {
         if (!kicker || detail.kind === 'locked' || detail.kickers.some(k => k.key === kicker.key)) return detail;
         return { ...detail, kickers: [{ key: kicker.key, text: kicker.text }, ...detail.kickers] };
     });
+
+    /** An act of any story line, by its campaign id. */
+    private storyAct(campaignId: string): CampaignRouteAct | undefined {
+        for (const line of this.storyLines()) {
+            const act = line.acts.find(entry => entry.campaignId === campaignId);
+            if (act) return act;
+        }
+        return undefined;
+    }
 
     /** Local wildlife for the selected place (G3), or null. */
     protected readonly wildlife = computed<GateWildlife | null>(() => {
@@ -1576,10 +2009,23 @@ export class SetOutDialogComponent {
         return placeRequests(this.translate, row.def.id, this.board(), this.missionDocs());
     });
 
-    /** The selected region's map, when Visit is possible (pad Y). */
-    private readonly visitTarget = computed(() => {
-        const row = this.selectedItem()?.row;
-        return row?.kind === 'visit' && row.mapSceneKey ? { regionId: row.regionId, sceneKey: row.mapSceneKey } : null;
+    /**
+     * Visit for the region picked on the strip, while the strip is on screen
+     * and the region is reached and has a map: the button at the strip's
+     * end, and pad Y.
+     */
+    protected readonly visitTarget = computed(() => {
+        if (this.tab() !== 'free' || this.view() !== 'list') return null;
+        const id = this.scopeRegion();
+        const region = id ? getRegion(id) : undefined;
+        const target = regionVisit(region, !!id && this.progress.isRegionArrived(id));
+        if (!target) return null;
+        const name = this.t(`${region!.keyBase}.name`);
+        return {
+            ...target,
+            label: this.t('set_out.regions.visit', { region: name }),
+            aria: this.t('set_out.regions.visit_aria', { region: name }),
+        };
     });
 
     /**
@@ -1595,14 +2041,11 @@ export class SetOutDialogComponent {
         this.inputDevice.choose('', ` ${this.t('set_out.footer.pad_hint', { button: 'Y' })}`),
     );
 
-    // ─── header [M] ───
+    // ─── requests taken [M]: the detail's Requests header, not the gate's ───
 
+    /** Every request taken, across places: "3 of 8 taken overall" in the detail. */
     protected readonly requestsTaken = computed(() =>
         Object.values(this.missionCounts()).reduce((sum, n) => sum + n, 0),
-    );
-
-    protected readonly requestsAria = computed(() =>
-        this.t('set_out.requests_aria', { taken: this.requestsTaken(), max: this.requestsMax }),
     );
 
     // ─── footer [Q] ───
@@ -1660,9 +2103,14 @@ export class SetOutDialogComponent {
         this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'X' })),
     );
 
+    /** "(Start)" on a pad, '' otherwise: Enter!'s pad cue (`bindEnterPad`). */
+    protected readonly enterPadHint = computed(() =>
+        this.inputDevice.choose('', this.t('set_out.footer.pad_hint', { button: 'Start' })),
+    );
+
     /** Narrow layout only: which page is up. */
     protected readonly page = computed<'list' | 'detail'>(() =>
-        this.layout() === 'narrow' && this.armed() ? 'detail' : 'list',
+        this.layout() === 'narrow' && this.pageRow() ? 'detail' : 'list',
     );
 
     constructor() {
@@ -1673,6 +2121,7 @@ export class SetOutDialogComponent {
         void this.progression.refresh();
         void this.loadStoryDungeons();
         void this.loadStoryRuns();
+        void this.loadStoryJournal();
         void this.loadStoryDescents();
         void this.loadClockNudge();
         void this.loadRouteBeats();
@@ -1685,18 +2134,20 @@ export class SetOutDialogComponent {
         const tick = setInterval(() => this.now.set(this.serverClock.now()), 1000);
         inject(DestroyRef).onDestroy(() => clearInterval(tick));
 
-        // Escape and a backdrop tap step back to the list while a place is
-        // chosen; `disableClose` stops the CDK closing the gate on them first.
+        // On a phone's detail page Escape and a backdrop tap go back to the
+        // list; `disableClose` stops the CDK closing the gate on them first.
+        // Anywhere else they close the gate, the CDK's own way.
         this.dialogRef.keydownEvents.pipe(takeUntilDestroyed()).subscribe(event => {
-            if (event.key !== 'Escape' || !this.armed() || hasModifierKey(event)) return;
+            if (event.key !== 'Escape' || !this.pageRow() || hasModifierKey(event)) return;
             event.preventDefault();
             this.back();
         });
         this.dialogRef.backdropClick.pipe(takeUntilDestroyed()).subscribe(() => {
-            if (this.armed()) this.back();
+            if (this.pageRow()) this.back();
         });
 
         this.bindPlayTogetherPad();
+        this.bindEnterPad();
         this.bindVisitPad();
         this.bindDetailScrollPad();
         this.observeSizes();
@@ -1717,7 +2168,7 @@ export class SetOutDialogComponent {
     // ─── commands ───
 
     protected selectTab(tab: GateTab): void {
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         this.tabPick.set(tab);
         this.view.set('list');
     }
@@ -1725,16 +2176,14 @@ export class SetOutDialogComponent {
     /** List or Map. Focus stays on the toggle that was pressed. */
     protected setView(view: SetOutView): void {
         if (this.view() === view) return;
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         this.view.set(view);
     }
 
-    /** A chip over the list: clear the map's scope, flip "Has requests", or pick an event type. */
+    /** A chip over the list: flip "Has requests", or pick an event type. */
     protected pressChip(key: string): void {
-        if (this.armed()) this.disarm(false);
-        if (key === 'scope') {
-            this.scopeRegion.set(null);
-        } else if (key === 'requests') {
+        this.closePage(false);
+        if (key === 'requests') {
             const next = !this.noticesOnly();
             this.noticesOnly.set(next);
             writeGateNoticesOnly(next);
@@ -1745,56 +2194,65 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * One activation path for every row: a group folds; a region to visit
-     * hands focus to its actions; a place is chosen. The row's own index,
-     * not the list's cursor: a tap does not focus a button on every browser
+     * A region button on Free Exploration's strip: list that region, and
+     * remember it on this device. Focus stays on the button (its list is
+     * rebuilt under it, the strip is not).
+     */
+    protected pickRegion(regionId: string): void {
+        if (!getRegion(regionId)) return;
+        this.closePage(false);
+        this.regionPick.set(regionId);
+        writeGateRegion(regionId);
+    }
+
+    /**
+     * A button of the Story tab's story picker: list that story's acts. Focus
+     * stays on the button (the list is rebuilt under it, the picker is not).
+     */
+    protected pickStoryLine(lineId: string): void {
+        if (!this.storyLines().some(line => line.line.id === lineId)) return;
+        this.closePage(false);
+        this.storyLinePick.set(lineId);
+    }
+
+    /**
+     * One activation path for every row: a group folds; a place does
+     * nothing side by side, where
+     * the detail already follows the cursor and only Enter! sets out (owner
+     * 2026-12-06, the Discord pass: players double-clicked a place to read
+     * it and walked into the dungeon unprepared; the same for A, Enter and
+     * Space, so no input enters from the list). The row's own index, not
+     * the list's cursor: a tap does not focus a button on every browser
      * (Safari), so the cursor can be elsewhere.
      */
     protected choose(item: SetOutItem, index: number): void {
         const row = item.row;
         this.list()?.pointTo(index);
         if (row.kind === 'region' || row.kind === 'route') {
-            if (this.scopeRegion() && row.kind === 'region') return;
             this.expandedOverride.update(state => ({ ...state, [row.groupId]: !row.expanded }));
+            return;
+        }
+        if (row.kind === 'act' && !this.isLocked(row)) {
+            this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
             return;
         }
         // On a phone the detail is a page of its own, reached only by
         // choosing its row, so there every row that is not a fold opens it:
-        // a shut place, a shut act and a region to visit too, each to be
-        // read (the lock reason, an event's panel). Only Enter stays off
-        // while there is nothing to enter. Side by side the detail already
-        // shows whatever the cursor is on, so a shut row does nothing there.
-        const narrow = this.layout() === 'narrow';
-        if (row.kind === 'act') {
-            if (!this.isLocked(row)) this.expandedOverride.update(state => ({ ...state, [row.id]: !row.expanded }));
-            else if (narrow && this.armed() !== item.id) this.arm(item.id);
-            return;
-        }
-        if (row.kind === 'visit') {
-            if (narrow && this.armed() !== item.id) this.arm(item.id, row.open ? 'action' : 'heading');
-            else if (row.open) {
-                afterNextRender({ write: () => this.detailPane()?.focusAction() }, { injector: this.injector });
-            }
-            return;
-        }
-        if (row.kind === 'dungeon' && !row.unlocked && !narrow) return;
-        if (row.kind === 'story-run' && row.blocked && !narrow) return;
-        // A second press on the chosen row does nothing: only Enter! sets
-        // out (owner 2026-12-06, the Discord pass: players double-clicked a
-        // place to read it and walked into the dungeon unprepared). The
-        // same for A, Enter and Space, so no input enters from the list.
-        if (this.armed() === item.id) return;
-        this.arm(item.id);
+        // a shut place and a shut act too, each to be read (the lock
+        // reason, an event's panel). Only Enter stays off while there is
+        // nothing to enter.
+        if (this.layout() === 'narrow') this.openPage(item.id);
     }
 
     /**
-     * A map node activated: a region scopes Free Exploration to it (in the
-     * List view, its first place under the cursor); the Pit and the Raid
-     * open their own rows on Events. The node that had focus is gone with
-     * the map, so focus goes to the row the press asked for.
+     * A map node activated: a region is picked on Free Exploration's strip
+     * (in the List view, its first open place under the cursor); the Pit and
+     * the Raid open their own rows on Events. The node that had focus is
+     * gone with the map, so focus goes to the row the press asked for, or to
+     * the region's strip button when it lists nothing (a shut region).
      */
     protected chooseNode(nodeId: string): void {
-        if (this.armed()) this.disarm(false);
+        this.closePage(false);
         let want: string;
         if (nodeId === WORLD_MAP_PIT_NODE || nodeId === WORLD_MAP_RAID_NODE) {
             this.tabPick.set('events');
@@ -1802,7 +2260,7 @@ export class SetOutDialogComponent {
             want = nodeId === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
         } else {
             this.tabPick.set('free');
-            this.scopeRegion.set(nodeId);
+            this.pickRegion(nodeId);
             this.noticesOnly.set(false);
             want = '';
         }
@@ -1815,7 +2273,10 @@ export class SetOutDialogComponent {
                         ? items.findIndex(item => item.row.id === want)
                         : Math.max(0, items.findIndex(item => item.row.kind === 'dungeon' && item.row.unlocked));
                     const list = this.list();
-                    if (!list) return;
+                    if (!list) {
+                        this.host.nativeElement.querySelector<HTMLElement>(`[data-set-out-region="${nodeId}"]`)?.focus();
+                        return;
+                    }
                     list.moveTo(Math.max(0, index));
                     list.focusCursor();
                 },
@@ -1825,13 +2286,14 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * Step one of two: the place is chosen; nothing is entered yet, and
-     * focus stays where it is (owner 2026-11-03). On a phone the list gives
-     * way to the detail page, so focus follows to its heading there (to a
-     * region's Visit, when the row is one to visit).
+     * A phone: the list gives way to the row's detail page, and focus,
+     * whose row is gone, follows to its heading. The pad's B goes back while
+     * it is up (the claim), and so do Escape and the backdrop
+     * (`disableClose`).
      */
-    private arm(id: string, focus: 'heading' | 'action' = 'heading'): void {
-        this.armed.set(id);
+    private openPage(id: string): void {
+        if (this.pageRow() === id) return;
+        this.pageRow.set(id);
         this.storyNotice.set('');
         this.dialogRef.disableClose = true;
         this.releaseInput();
@@ -1840,27 +2302,27 @@ export class SetOutDialogComponent {
             cancel: () => this.back(),
             guardConfirm: true,
         });
-        if (this.layout() !== 'narrow') return;
         afterNextRender(
             {
                 write: () => {
-                    if (this.armed() !== id) return;
-                    const pane = this.detailPane();
-                    if (focus !== 'action' || !pane?.focusAction()) pane?.focusHeading();
+                    if (this.pageRow() !== id) return;
+                    this.detailPane()?.focusHeading();
                 },
             },
             { injector: this.injector },
         );
     }
 
-    /** Back, B, Escape: un-choose. */
+    /** The back bar, B, Escape, the backdrop: from a phone's detail page to the row it came from. */
     protected back(): void {
-        if (this.armed()) this.disarm(this.layout() === 'narrow');
+        this.closePage(true);
     }
 
-    private disarm(refocus: boolean): void {
+    /** Close the phone's detail page, if one is up; `refocus` puts focus back on its row. */
+    private closePage(refocus: boolean): void {
+        if (!this.pageRow()) return;
         this.releaseInput();
-        this.armed.set(null);
+        this.pageRow.set(null);
         this.dialogRef.disableClose = false;
         if (!refocus) return;
         afterNextRender({ write: () => this.list()?.focusCursor() }, { injector: this.injector });
@@ -1922,14 +2384,9 @@ export class SetOutDialogComponent {
 
     /** Visit [region] (R2): only a region that has a map and is open gets here. */
     protected visit(regionId: string): void {
-        const region = getRegion(regionId);
-        if (!region?.mapSceneKey || !this.progress.isRegionArrived(regionId)) return;
-        this.dialogRef.close({ kind: 'visit', regionId, sceneKey: region.mapSceneKey });
-    }
-
-    /** Enter a dungeon (R2): the region's places, in Free Exploration, scoped to it. */
-    protected browseRegion(regionId: string): void {
-        this.chooseNode(regionId);
+        const target = regionVisit(getRegion(regionId), this.progress.isRegionArrived(regionId));
+        if (!target) return;
+        this.dialogRef.close({ kind: 'visit', regionId: target.regionId, sceneKey: target.sceneKey });
     }
 
     /**
@@ -2040,7 +2497,26 @@ export class SetOutDialogComponent {
         });
     }
 
-    /** Y on a pad is Visit for the selected region, while this gate is what the pad drives. */
+    /**
+     * Start on a pad presses Enter!, while this gate is what the pad drives
+     * (#6365): the same path as a press on it, so it does nothing while
+     * nothing enterable is selected and asks first under the recommended level.
+     */
+    private bindEnterPad(): void {
+        const pad = inject(LibGamepadService);
+        pad.registerAction(PAD_ENTER, { gamepad: { buttons: [LibGamepadButton.START] } });
+        const subscription = pad.buttonEvents().subscribe(event => {
+            if (event.type !== 'down' || event.action !== PAD_ENTER) return;
+            if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+            this.enter().catch(this.crashReports.reportRejection('SetOutDialog.enterPad'));
+        });
+        inject(DestroyRef).onDestroy(() => {
+            subscription.unsubscribe();
+            pad.unregisterAction(PAD_ENTER);
+        });
+    }
+
+    /** Y on a pad is Visit for the region picked on the strip, while this gate is what the pad drives. */
     private bindVisitPad(): void {
         const pad = inject(LibGamepadService);
         pad.registerAction(PAD_VISIT, { gamepad: { buttons: [LibGamepadButton.Y] } });
@@ -2098,7 +2574,11 @@ export class SetOutDialogComponent {
             const width = frame?.clientWidth ?? 0;
             if (width > 0) {
                 const next = setOutLayoutFor(width);
-                if (next !== this.layout()) this.layout.set(next);
+                if (next !== this.layout()) {
+                    // Side by side there is no page to be on.
+                    if (next === 'wide') this.closePage(false);
+                    this.layout.set(next);
+                }
             }
             const height = frame?.clientHeight ?? 0;
             if (height > 0) {
@@ -2193,7 +2673,10 @@ export class SetOutDialogComponent {
     /** The beats the route's act states read, and the Jirachi day (G5, G6). */
     private async loadRouteBeats(): Promise<void> {
         try {
-            const ids = [...routeBeats(), ...Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => jirachiDayBeat(i + 1))];
+            const ids = [
+                ...routeBeats(this.storyLines().flatMap(line => line.acts)),
+                ...Array.from({ length: JIRACHI_WEEK_LENGTH }, (_, i) => jirachiDayBeat(i + 1)),
+            ];
             const played = await Promise.all(ids.map(id => this.story.hasBeat(id)));
             const set = new Set(ids.filter((_, i) => played[i]));
             this.playedBeats.set(set);
@@ -2268,6 +2751,11 @@ export class SetOutDialogComponent {
     /** The story runs left for later (R74); the director's read never throws. */
     private async loadStoryRuns(): Promise<void> {
         this.storyRuns.set(await this.director.waitingStoryRuns());
+    }
+
+    /** The Team Log's Story page (the marker's source); the director's read never throws. */
+    private async loadStoryJournal(): Promise<void> {
+        this.storyJournal.set(await this.director.journal());
     }
 
     /** Which dungeons still hold an unplayed campaign beat (doc 69 §4 [P] 4). */
