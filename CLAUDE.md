@@ -663,14 +663,14 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 - A feature is one folder: `src/app/features/<feature>/` with `config/`,
   `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
   the ones it needs). The features are colosseum, dev-tools, dungeon,
-  fishing, home, multiplayer, online-consent, player-notices, restaurant,
-  rhythm, settings, story, town and wiki. A new file for one of them goes in
+  fishing, home, multiplayer, online-consent, player-notices,
+  player-stories, restaurant, rhythm, settings, story, town and wiki. A new file for one of them goes in
   its folder, never in `core/` or `shared/`.
 - Features import each other in one direction (`pmd/feature-order`): a
   feature may import the ones listed before it in `FEATURE_ORDER`
   (`eslint-rules/feature-order.mjs`: online-consent, multiplayer, player-notices,
-  story, dungeon, home, restaurant, rhythm, fishing, colosseum, town, settings,
-  wiki, dev-tools).
+  story, dungeon, home, restaurant, rhythm, fishing, colosseum, town,
+  player-stories, settings, wiki, dev-tools).
   The back edges that predate the rule are counted in
   `eslint-suppressions.json` and only shrink.
 - `src/app/core/` and `src/app/shared/` are the platform: what several
