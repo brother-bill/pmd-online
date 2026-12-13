@@ -4399,6 +4399,24 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * Our own strike, resolved by the floor host (doc 87 §6): the owner earns
+     * its own rank points, never the host. `foeHurtBy` is the host's word on
+     * which of the action's moves took HP off a foe (`strikeResolved.
+     * foeHurtBy`); each earns one point here, through the same ledger, cap
+     * and rank-up as a strike this engine resolved. Only the moves this
+     * action cast count (the move, or the linked chain it heads), so a list
+     * naming anything else earns nothing for it. An older host sends no list,
+     * and the strike earns nothing.
+     */
+    earnHostStrikeRanks(action: EntityAction, foeHurtBy: readonly string[] | undefined): void {
+        if (!foeHurtBy?.length || !this.earnsMoveRank(this.playerAdapter, action)) return;
+        const cast = new Set(this.linkedChainFor(action));
+        for (const moveName of new Set(foeHurtBy)) {
+            if (cast.has(moveName)) this.earnMoveRankPoint(moveName);
+        }
+    }
+
+    /**
      * Did one strike deal damage to a foe of `attacker`? A miss, a guard, an
      * immunity, a heal and damage only to allies did not (doc 87 §3.4). Read
      * before the strike's knockouts leave the board.

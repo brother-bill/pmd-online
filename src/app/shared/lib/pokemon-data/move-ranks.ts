@@ -13,8 +13,9 @@ import { isRecord } from '../util/is-record';
  * Combat reads them (MR-3: `pmd-damage.ts` for power, turn-system's
  * `body-move-ranks.ts` for accuracy and max PP). The save holds points
  * (MR-4: the profile's `moveRanks`, read with `moveRankPointsOf` and added
- * to with `addMoveRankPoints`); the party sheet (MR-5) and the move lists
- * (MR-6) read them next.
+ * to with `addMoveRankPoints`). The party sheet carries a body's ranks to
+ * the floor host (MR-5, `CombatSheet.moveRanks`); the move lists (MR-6)
+ * read them next.
  */
 
 /** A move's rank, 1 (today's move, unchanged) to 5. */

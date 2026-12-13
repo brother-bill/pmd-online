@@ -4,7 +4,7 @@ import type { GridPosition } from '../../../../shared/types/grid';
 import { createEntityStats, reformStats } from './entity-stats-factory';
 import { applyIqStatTrades } from './iq-skills';
 import { carriedForme } from './leader-switch';
-import { battleFormeSpecies, isBattleFormeOf, megaFormeByName } from '../../../../shared/lib/pokemon-data';
+import { battleFormeSpecies, clampMoveRank, isBattleFormeOf, megaFormeByName, moveRankKey } from '../../../../shared/lib/pokemon-data';
 import { DEFAULT_PMD_STAT_STAGES } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import { resetTravelSpeed } from './travel-speed';
@@ -82,6 +82,12 @@ export class RemotePeerEntity implements DungeonEntity {
     moveLinks: boolean[] = [];
     /** The owner's PP after paying for the strike, by move (`CombatSheet.pp`). */
     movePp: Record<string, { current: number; max: number }> = {};
+    /**
+     * The owner's own move ranks as its last strike carried them
+     * (`CombatSheet.moveRanks`, doc 87 §6), by `moveRankKey`: what the floor
+     * host resolves its power and accuracy at. Absent is every move at rank 1.
+     */
+    moveRanks?: Readonly<Record<string, number>>;
     /**
      * The owner's team Belly as its last strike carried it (`CombatSheet.belly`):
      * what Belly Drum reads on the floor host. The owner keeps the real one.
@@ -276,6 +282,26 @@ export function reformMirror(mirror: RemotePeerEntity, formeSpecies: string): bo
     return true;
 }
 
+/**
+ * A sheet's `moveRanks` as the mirror's `moveRanks` record (doc 87 §6): each
+ * slot's rank under its move's key, held to 1..5, and only the moves above
+ * rank 1. Whole, like `formeSpecies`: no list (an older peer, or nothing
+ * ranked) is every move at rank 1, so a mirror never keeps the ranks of a
+ * strike before. Undefined when nothing ranks.
+ */
+function sheetMoveRanks(
+    moves: readonly string[],
+    ranks: readonly number[] | undefined,
+): Record<string, number> | undefined {
+    if (!ranks) return undefined;
+    const record: Record<string, number> = {};
+    moves.forEach((move, slot) => {
+        const rank = clampMoveRank(ranks[slot]);
+        if (rank > 1) record[moveRankKey(move)] = rank;
+    });
+    return Object.keys(record).length > 0 ? record : undefined;
+}
+
 /** What `applyCombatSheet` resolved the body's level to, and why. */
 export interface CombatSheetFold {
     /** The level the host resolves at. */
@@ -304,12 +330,14 @@ export interface CombatSheetFold {
  * - ability, held item, IQ skills, statuses, stages, combat bonuses, gender,
  *   travel speed, HP, the moveset and its links, the charge in progress,
  *   the Counter memory, IQ, Stockpile's stocks and the moves' PP (slot
- *   order, as `moves`) are taken as sent.
+ *   order, as `moves`) are taken as sent;
+ * - the moves' ranks (doc 87 §6, slot order, as `moves`) become the
+ *   mirror's `moveRanks`, which the strike's power and accuracy read.
  *
  * A field the sheet leaves out keeps whatever the mirror holds (the
  * contract's rule), except `statStages`, which is a whole map when present:
- * a stage it does not name is neutral, and `formeSpecies`, whose absence is
- * the base forme.
+ * a stage it does not name is neutral, `formeSpecies`, whose absence is
+ * the base forme, and `moveRanks`, whose absence is every move at rank 1.
  *
  * `runCap` is the run's one first-clear cap (doc 55 §4.7). A sheet level
  * above it, or above the body's own `levelCap`, resolves AT the cap, and the
@@ -418,6 +446,7 @@ export function applyCombatSheet(
             if (move) mirror.movePp[move] = { ...pp };
         });
     }
+    mirror.moveRanks = sheetMoveRanks(mirror.moves, sheet.moveRanks);
 
     return { level, sentLevel, cap, clamped };
 }

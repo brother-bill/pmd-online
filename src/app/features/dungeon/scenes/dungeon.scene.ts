@@ -10461,7 +10461,7 @@ export class DungeonScene extends BaseScene {
         const tailInMs = groups ? Math.max(logInMs, landings[landings.length - 1] ?? 0) : logInMs;
         this.afterMs(tailInMs, () => {
             print(groups ? groups.tail : strike.log);
-            if (own) this.takeOwnStrikeSelf(strike);
+            if (own) this.takeOwnStrikeSelf(strike, own.request.action);
         });
         if (own) {
             const doneInMs = Math.max(tailInMs, (lastSwing?.endAt ?? 0) - this.time.now);
@@ -10519,12 +10519,15 @@ export class DungeonScene extends BaseScene {
      * Our own body's part of our host-resolved strike (doc 55 §4.1): what it
      * did to us, which is ours to apply, and the charge a two-turn move left
      * us holding — the host's resolver keeps that on its mirror, and our own
-     * engine is what fires the release next turn.
+     * engine is what fires the release next turn. The rank points the
+     * strike earned are ours too (doc 87 §6), from the `action` we sent and
+     * the host's word on which of its moves hurt a foe.
      */
-    private takeOwnStrikeSelf(strike: ResolvedStrikeEvent): void {
+    private takeOwnStrikeSelf(strike: ResolvedStrikeEvent, action: HostStrikeRequest['action']): void {
         const adapter = this.playerAdapter;
         if (!adapter || !this.turnEngine) return;
         if (strike.self) this.turnEngine.applyOwnStrikeSelf(strike.self);
+        this.turnEngine.earnHostStrikeRanks(action, strike.foeHurtBy);
         // Bide's wait is a charge too, under its own line; its store starts
         // empty here, because the hits that fill it land on THIS body.
         const biding = strike.log.some(line => line.key === 'dungeon.log.combat.bide-storing');

@@ -446,6 +446,21 @@ export interface CombatSheet {
      * Trump Card's power. The owner spends PP; the host only reads it.
      */
     pp?: { current: number; max: number }[];
+    /**
+     * Each move's rank (doc 87 §6), 1 to 5, in `moves`' slot order, as `pp`
+     * rides: the owner's own team's ranks, never pooled with the party's.
+     * The host resolves the move's power and accuracy at it; the max PP a
+     * rank adds is already in `pp.max`, which the owner computes. Sent only
+     * when a slot stands above rank 1.
+     *
+     * Whole, like `formeSpecies`: a sheet without it is every move at rank
+     * 1, which is also what every build from before it sends, and a host
+     * from before it ignores it, so a mixed party resolves without a
+     * desync. `parseCombatSheet` clamps each entry to 1..5 and drops slots
+     * past `MAX_MOVES` rather than refusing the sheet; a sealed arena seat
+     * (doc 62) never carries it (`sealCombatSheet`).
+     */
+    moveRanks?: number[];
 }
 
 /** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */
@@ -1250,6 +1265,15 @@ export type FloorEventBody =
           followUp?: true;
           /** The decoys standing once this strike resolved (`DecoyState`). */
           decoys?: DecoyState[];
+          /**
+           * The moves of this action whose own swing took HP off a foe, once
+           * each, in cast order (doc 87 §3.4, §6): a linked chain names each
+           * link that did, a weather repeat adds nothing. What the attacker
+           * earns its own move rank points from; the host earns nobody's.
+           * Absent when no move did (a miss, the regular attack), and from a
+           * host built before it, under which a teammate earns no points.
+           */
+          foeHurtBy?: string[];
       }
     /** The host would not resolve that strike; the attacker's gate opens now. */
     | { kind: 'strikeRefused'; peerId: string; seq: number; reason: StrikeRefusal }
