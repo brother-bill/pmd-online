@@ -11243,6 +11243,19 @@
             "saved": "{{action}} is now {{route}}.",
             "refused": "{{route}} is already {{other}} in {{group}}. Press a different key or button, or Escape or B to cancel.",
             "unbindable": "{{route}} can't be used. Press a different key or button.",
+            "refusedFloor": "{{reason}} Press a different button, or Escape or B to cancel.",
+            "floorClash": "{{reason}} This binding gives way to it there.",
+            "floorUse": {
+                "attack": "{{button}} attacks and talks on a dungeon floor.",
+                "menu": "{{button}} opens the ground menu on a dungeon floor.",
+                "aim": "{{button}} aims on a dungeon floor.",
+                "moveWheel": "{{button}} opens the move wheel on a dungeon floor.",
+                "itemWheel": "{{button}} opens the quick-item wheel on a dungeon floor.",
+                "emote": "{{button}} opens the emote ring on a dungeon floor.",
+                "quickChat": "{{button}} opens Quick Chat on a dungeon floor.",
+                "chat": "{{button}} opens chat on a dungeon floor.",
+                "walk": "{{button}} walks on a dungeon floor."
+            },
             "capture": {
                 "prompt": "Press a key or controller button for {{action}}. Escape or B cancels.",
                 "waiting": "Press a key or button…",

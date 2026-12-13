@@ -348,13 +348,11 @@ describe('The home in 3D — input matrix (keyboard, pad, touch, mouse)', () => 
         it('a remap that would make one key do two things is refused, both ways', () => {
             const map = DEFAULT_INPUT_BINDINGS;
             // The brief's keys: Q/E are the pane tabs and R turns the piece.
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN, { key: 'q' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_PREV);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT, { key: 'e' })?.action).toBe(INPUT_ACTIONS.DIALOG_TAB_NEXT);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'r' })?.action).toBe(INPUT_ACTIONS.HOME_ROTATE);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: '=' })?.action).toBe(INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN);
-            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.L3 })?.action).toBe(
-                INPUT_ACTIONS.HOME_VIEW_3D,
-            );
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN, { key: 'q' })).toMatchObject({ action: INPUT_ACTIONS.DIALOG_TAB_PREV });
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_ZOOM_OUT, { key: 'e' })).toMatchObject({ action: INPUT_ACTIONS.DIALOG_TAB_NEXT });
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { key: 'r' })).toMatchObject({ action: INPUT_ACTIONS.HOME_ROTATE });
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_ROTATE, { key: '=' })).toMatchObject({ action: INPUT_ACTIONS.HOME_CAMERA_ZOOM_IN });
+            expect(findBindingConflict(map, INPUT_ACTIONS.HOME_CAMERA_RECENTRE, { button: LibGamepadButton.L3 })).toMatchObject({ action: INPUT_ACTIONS.HOME_VIEW_3D });
             // The shipped defaults have no such overlap (the triggers' paging is a deliberate one).
             for (const action of HOME_3D_CAMERA_ACTIONS) {
                 for (const key of map[action].keys) expect(findBindingConflict(map, action, { key }), `${action} ${key}`).toBeNull();

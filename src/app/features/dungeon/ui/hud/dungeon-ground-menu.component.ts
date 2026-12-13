@@ -97,6 +97,7 @@ import {
     DIALOG_PAGE_ACTIONS,
     DUNGEON_MENU_ACTIONS,
     INPUT_ACTIONS,
+    floorFreeButtons,
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
@@ -1528,10 +1529,12 @@ export class DungeonGroundMenuComponent {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
             untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
         });
-        // So are the bag key's (none ship, `dhud.bag`): a bound button works at once
+        // So are the bag key's (none ship, `dhud.bag`): a bound button works at
+        // once, except one of the floor's own (a binding saved before the
+        // Controls dialog refused those gives way to the floor, #6105)
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG);
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons: [...buttons] } }));
+            const buttons = floorFreeButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons } }));
         });
     }
 

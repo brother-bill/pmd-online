@@ -399,7 +399,9 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     // town and in a dungeon alike.
     [INPUT_ACTIONS.SPRINT]: { keys: ['Shift', 'b'], buttons: [LibGamepadButton.B] },
     // The dungeon HUD (doc 69 §6.2). Number keys cast the move cards; on a
-    // pad the move wheel (LT/RT hold) stays the way to cast, so no button.
+    // pad the move wheel (LT hold) stays the way to cast, so no button. A
+    // button bound here works (the HUD overlay registers the binding), on
+    // anything but the floor's own buttons (`DUNGEON_FLOOR_PAD_BUTTONS`).
     // Digits are matched by their physical key (`eventToken` reads
     // `event.code` for them), so Shift+1 is quick item 1 on every layout,
     // not "!" on one and "1" on another.
@@ -407,7 +409,7 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.DUNGEON_MOVE_2]: { keys: ['2'], buttons: [] },
     [INPUT_ACTIONS.DUNGEON_MOVE_3]: { keys: ['3'], buttons: [] },
     [INPUT_ACTIONS.DUNGEON_MOVE_4]: { keys: ['4'], buttons: [] },
-    // Quick items: Shift+digit. A pad uses an item from the ground menu.
+    // Quick items: Shift+digit. A pad holds RT for the quick-item wheel.
     // Shift is also Sprint's hold, harmless here: an item use is a turn, and
     // nobody is walking while it resolves.
     [INPUT_ACTIONS.DUNGEON_ITEM_1]: { keys: ['shift+1'], buttons: [] },
@@ -443,12 +445,12 @@ const DEFAULTS: Record<InputAction, InputBinding> = {
     [INPUT_ACTIONS.DUNGEON_MAP_WALK]: { keys: ['shift+m'], buttons: [LibGamepadButton.L3] },
     // I for "inventory", the PC convention, and bound by nothing on a floor
     // or globally. No pad button: every one already has a job on a floor
-    // (Ⓐ attacks, Ⓑ runs, Ⓧ and START open the menu, Ⓨ aims, LT / RT hold
-    // the move wheel, LB the emotes, RB Quick Chat, SELECT chat and the
-    // report, L3 the map's cursor, R3 HUD focus mode), and a pad already
-    // reaches the bag two ways: Ⓧ then Items, or R3 to the bar's Bag. A
-    // button bound here in Change controls works (the ground menu registers
-    // the binding, so a remap is live at once).
+    // (Ⓐ attacks, Ⓑ runs, Ⓧ and START open the menu, Ⓨ aims, LT holds the
+    // move wheel, RT the quick-item wheel, LB the emotes, RB Quick Chat,
+    // SELECT chat and the report, L3 the map's cursor, R3 HUD focus mode),
+    // and a pad already reaches the bag two ways: Ⓧ then Items, or R3 to
+    // the bar's Bag. A button bound here in Change controls works (the
+    // ground menu registers the binding, so a remap is live at once).
     [INPUT_ACTIONS.DUNGEON_BAG]: { keys: ['i'], buttons: [] },
 };
 
@@ -714,13 +716,108 @@ export const INPUT_ACTION_GROUPS: readonly InputActionGroup[] = [
     { id: 'global', actions: GLOBAL_ACTIONS },
 ];
 
+/**
+ * What a dungeon floor does with one of its fixed pad buttons, for the
+ * Controls dialog's refusal (`story.controls.floorUse.*`).
+ */
+export type FloorPadUse =
+    | 'attack'
+    | 'menu'
+    | 'aim'
+    | 'moveWheel'
+    | 'itemWheel'
+    | 'emote'
+    | 'quickChat'
+    | 'chat'
+    | 'walk';
+
+/**
+ * The pad buttons a dungeon floor uses OUTSIDE the binding map (#6105):
+ * each is registered by its owner with a fixed index, so no binding moves
+ * it, and a `dungeon`-group action bound to one would answer on the same
+ * press as the floor's own use. `findBindingConflict` refuses them.
+ *
+ * B, L3 and R3 are not here, on purpose: their owners on a floor are
+ * bindings (Sprint, `dhud.map-walk`, `dhud.hud-focus`), so the ordinary
+ * collision check covers them, and a player who moves Sprint off B may give
+ * B to a quick slot.
+ */
+export const DUNGEON_FLOOR_PAD_BUTTONS: readonly { readonly button: number; readonly use: FloorPadUse }[] = [
+    // `DungeonPlayer`'s attack, and its talk when facing a client or keeper
+    // (`talkInstead`); also the ground menu's and the wheels' confirm.
+    { button: LibGamepadButton.A, use: 'attack' },
+    // The ground menu's toggle (`DungeonGroundMenuComponent.registerPadActions`).
+    { button: LibGamepadButton.X, use: 'menu' },
+    { button: LibGamepadButton.START, use: 'menu' },
+    // The aim hold (`DungeonPlayer`, face in place).
+    { button: LibGamepadButton.Y, use: 'aim' },
+    // The move wheel's hold (`DungeonMoveWheelComponent`).
+    { button: LibGamepadButton.LT, use: 'moveWheel' },
+    // The quick-item wheel's hold (`DungeonItemWheelComponent`).
+    { button: LibGamepadButton.RT, use: 'itemWheel' },
+    // The emote ring's hold (`EmoteWheelComponent`): live on a floor, since
+    // the dungeon is in `WORLD_SCENES`.
+    { button: LibGamepadButton.LB, use: 'emote' },
+    // Quick Chat (`ChatWidgetComponent`).
+    { button: LibGamepadButton.RB, use: 'quickChat' },
+    // Opens chat (`ChatWidgetComponent`); also the report shortcut's default.
+    { button: LibGamepadButton.SELECT, use: 'chat' },
+    // The walk (`DungeonPlayer`'s pad read) and every menu's cursor.
+    { button: LibGamepadButton.DPAD_UP, use: 'walk' },
+    { button: LibGamepadButton.DPAD_DOWN, use: 'walk' },
+    { button: LibGamepadButton.DPAD_LEFT, use: 'walk' },
+    { button: LibGamepadButton.DPAD_RIGHT, use: 'walk' },
+];
+
+/** What a floor does with `button` outside the binding map, or null when it is free. */
+export function floorPadUse(button: number): FloorPadUse | null {
+    return DUNGEON_FLOOR_PAD_BUTTONS.find(entry => entry.button === button)?.use ?? null;
+}
+
+/** The dungeon group's actions: the ones a floor's fixed buttons are refused to. */
+function dungeonGroupActions(): readonly InputAction[] {
+    return INPUT_ACTION_GROUPS.find(group => group.id === 'dungeon')?.actions ?? [];
+}
+
+/**
+ * The first of `action`'s bound buttons a floor uses itself, for a binding
+ * saved before the refusal (#6105): it is kept, but gives way on a floor,
+ * and the Controls dialog says so on its row. Null for an action outside the
+ * dungeon group, or one with no such button. A shipped button never counts.
+ */
+export function floorPadClash(
+    map: InputBindingMap,
+    action: InputAction,
+): { readonly button: number; readonly use: FloorPadUse } | null {
+    if (!dungeonGroupActions().includes(action)) return null;
+    for (const button of map[action].buttons) {
+        const use = floorPadUse(button);
+        if (use && !DEFAULT_INPUT_BINDINGS[action].buttons.includes(button)) return { button, use };
+    }
+    return null;
+}
+
+/** `buttons` without the ones a floor uses itself: what a floor's pad route may register. */
+export function floorFreeButtons(buttons: readonly number[]): number[] {
+    return buttons.filter(button => floorPadUse(button) === null);
+}
+
 /** One route a remap would add: a key token or a pad button. */
 export type InputRoute = { readonly key: string } | { readonly button: number };
 
 /** Who already answers to a route — see `findBindingConflict`. */
-export interface InputBindingConflict {
+export type InputBindingConflict = InputActionConflict | FloorPadConflict;
+
+/** Another action on the same surface answers to the route. */
+export interface InputActionConflict {
     readonly action: InputAction;
     readonly group: InputActionGroupId;
+}
+
+/** A dungeon floor uses the pad button itself (`DUNGEON_FLOOR_PAD_BUTTONS`). */
+export interface FloorPadConflict {
+    readonly floor: FloorPadUse;
+    readonly button: number;
 }
 
 function routeIn(binding: InputBinding, route: InputRoute): boolean {
@@ -736,12 +833,22 @@ function routeIn(binding: InputBinding, route: InputRoute): boolean {
  * An overlap the SHIPPED map already has between the same two actions is not
  * a collision: Y opens the editor and then walks its rooms by design (doc 22
  * §5.5), and a player putting that back after a remap must not be refused.
+ *
+ * A `dungeon`-group action is also refused a pad button the floor uses
+ * outside the binding map (`DUNGEON_FLOOR_PAD_BUTTONS`): binding RT to a
+ * quick slot would open the item wheel and use the slot on one press.
  */
 export function findBindingConflict(
     map: InputBindingMap,
     action: InputAction,
     route: InputRoute,
 ): InputBindingConflict | null {
+    if ('button' in route && dungeonGroupActions().includes(action)) {
+        const floor = floorPadUse(route.button);
+        if (floor && !DEFAULT_INPUT_BINDINGS[action].buttons.includes(route.button)) {
+            return { floor, button: route.button };
+        }
+    }
     const global = GLOBAL_ACTIONS.includes(action);
     for (const group of INPUT_ACTION_GROUPS) {
         if (!global && !group.actions.includes(action)) continue;
