@@ -1,0 +1,104 @@
+import { TestBed } from '@angular/core/testing';
+import { Subject } from 'rxjs';
+import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { NO_PLAYER_STORY_SHELF, PLAYER_STORY_SHELF } from '../../story/services/scene-ledger.service';
+import { MemoryRowBackend, type PlayerStoriesRowBackend } from './player-stories-db';
+import { PACK_ID_A as ID_A, PACK_ID_B as ID_B, packRowOf as rowOf, scenePack } from './player-stories.testing';
+import { PlayerStoryShelfService, providePlayerStoryShelf } from './player-story-shelf';
+import { PLAYER_STORY_PACK_BACKEND } from './player-story.store';
+
+/**
+ * PS-1 (doc 90 §3): the ledger's `PLAYER_STORY_SHELF` seam. Unprovided it
+ * is an empty shelf; `providePlayerStoryShelf()` makes it this feature's
+ * store and the scene editor's key.
+ */
+
+function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend()) {
+    const closed = new Subject<void>();
+    const openDialog = vi.fn(() => ({ closed }));
+    TestBed.configureTestingModule({
+        providers: [
+            providePlayerStoryShelf(),
+            { provide: PLAYER_STORY_PACK_BACKEND, useValue: backend },
+            { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
+            { provide: DialogService, useValue: { openDialog } },
+        ],
+    });
+    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed };
+}
+
+describe('PLAYER_STORY_SHELF', () => {
+    it('is an empty shelf on a device that keeps none until the feature provides it', async () => {
+        const shelf = TestBed.inject(PLAYER_STORY_SHELF);
+
+        expect(shelf).toBe(NO_PLAYER_STORY_SHELF);
+        expect(shelf.available()).toBe(false);
+        expect(await shelf.list()).toEqual({ entries: [], unreadable: 0 });
+        expect(await shelf.play(ID_A)).toBe('unavailable');
+    });
+
+    it('is the feature\'s shelf service once provided', () => {
+        const { shelf } = setup();
+        expect(shelf).toBe(TestBed.inject(PlayerStoryShelfService));
+        expect(shelf.available()).toBe(true);
+    });
+
+    it('says a device with no IndexedDB keeps nothing', async () => {
+        const { shelf } = setup(null);
+        expect(shelf.available()).toBe(false);
+        expect(await shelf.list()).toEqual({ entries: [], unreadable: 0 });
+        expect(await shelf.play(ID_A)).toBe('unavailable');
+    });
+
+    it('lists the stored packs newest first, with their scene counts, and counts the unreadable ones', async () => {
+        const { shelf, backend } = setup();
+        const twoScenes = scenePack(ID_B, 'Hi.', {
+            title: { key: 'story.playerStories.editor.title' },
+            acts: [
+                { id: 'a', title: { text: 'One' }, scenes: [{ id: 's', title: { text: 'S' }, stage: { blank: true }, blocks: [] }] },
+                { id: 'b', title: { text: 'Two' }, scenes: [{ id: 't', title: { text: 'T' }, stage: { blank: true }, blocks: [] }] },
+            ],
+        });
+        await backend!.write(ID_A, await rowOf(scenePack(ID_A), 100), { maxBytes: Infinity });
+        await backend!.write(ID_B, await rowOf(twoScenes, 200), { maxBytes: Infinity });
+        (backend as MemoryRowBackend).rows.set('damaged', { json: '{', hash: 'x', bytes: 1, savedAt: 1 });
+
+        expect(await shelf.list()).toEqual({
+            entries: [
+                { id: ID_B, title: { key: 'story.playerStories.editor.title' }, scenes: 2, savedAt: 200 },
+                { id: ID_A, title: { text: 'A pack' }, scenes: 1, savedAt: 100 },
+            ],
+            unreadable: 1,
+        });
+    });
+
+    it('answers why a pack does not play: missing, unreadable, or no player in this build yet', async () => {
+        const { shelf, backend } = setup();
+        await backend!.write(ID_A, await rowOf(scenePack(ID_A)), { maxBytes: Infinity });
+        (backend as MemoryRowBackend).rows.set(ID_B, { json: '{', hash: 'x', bytes: 1, savedAt: 1 });
+
+        expect(await shelf.play('0d6f3c2a-1b4e-4f5a-8c9d-0e1f2a3b4c5d')).toBe('missing');
+        expect(await shelf.play(ID_B)).toBe('unreadable');
+        expect(await shelf.play(ID_A)).toBe('unavailable');
+    });
+
+    it('opens the scene editor by key on a stored pack, or on a new one, and resolves when it closes', async () => {
+        const { shelf, openDialog, closed } = setup();
+
+        let done = false;
+        const editing = shelf.edit(ID_A).then(() => (done = true));
+        expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, { data: { packId: ID_A } });
+        await Promise.resolve();
+        expect(done).toBe(false);
+        closed.next();
+        await editing;
+        expect(done).toBe(true);
+
+        const fresh = shelf.edit(null);
+        expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, {});
+        closed.complete();
+        await fresh;
+    });
+});

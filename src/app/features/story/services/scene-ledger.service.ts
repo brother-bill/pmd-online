@@ -1,5 +1,6 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { TranslationService } from '@singularity/ngx-utils';
+import type { ScenePack } from '@singularity/pmd-contracts';
 import { SaveService } from '../../../core/services/save/save.service';
 import { ProgressService } from '../../../core/services/progress/progress.service';
 import { DUNGEON_REGISTRY } from '../../../shared/config/dungeon-registry';
@@ -77,6 +78,70 @@ export const NO_SCENE_STAGE: SceneLedgerStage = {
 export const SCENE_LEDGER_STAGE = new InjectionToken<SceneLedgerStage>('SCENE_LEDGER_STAGE', {
     providedIn: 'root',
     factory: () => NO_SCENE_STAGE,
+});
+
+/** One of the player's own stories, as the ledger's "Your stories" tab lists it (doc 90 §3). */
+export interface PlayerStoryShelfEntry {
+    /** The pack's id, kept across every edit: what Play and Edit name. */
+    readonly id: string;
+    /** The pack's title: one of our keys, or the player's own words (doc 90 §1.3). */
+    readonly title: ScenePack['title'];
+    /** Its scenes, every act's together. */
+    readonly scenes: number;
+    /** When this device last saved it (`Date.now()`). */
+    readonly savedAt: number;
+}
+
+/** The player's stories on this device, newest first, and how many could not be read. */
+export interface PlayerStoryShelfListing {
+    readonly entries: readonly PlayerStoryShelfEntry[];
+    /** Stored packs that were skipped (damaged, or from a newer build); kept, never shown as a row. */
+    readonly unreadable: number;
+}
+
+/** How playing one of the player's stories ended. */
+export type PlayerStoryPlayOutcome =
+    /** It played to its end, or the player left it. */
+    | 'played'
+    /** No pack by that id on this device (deleted in another tab, say). */
+    | 'missing'
+    /** It is stored but cannot be read or does not pass the game's checks. */
+    | 'unreadable'
+    /** Nothing can play a pack in this build, or right now. */
+    | 'unavailable';
+
+/**
+ * What the scene ledger's second tab, "Your stories" (doc 90 §3, Q9),
+ * reads: the player's own scene packs, and Play and Edit. They live in
+ * `features/player-stories/`, which comes after `story` and so cannot be
+ * imported here; that feature fills this with `providePlayerStoryShelf()`.
+ * The default is an empty shelf on a device that keeps none, as
+ * `SCENE_LEDGER_SCRIPTS` defaults to an empty ledger: safe, and what a spec
+ * or a build without the feature gets.
+ *
+ * Whatever is behind it never writes the real save (doc 90 §2).
+ */
+export interface PlayerStoryShelf {
+    /** Whether this device can keep stories at all (no IndexedDB: no). */
+    available(): boolean;
+    list(): Promise<PlayerStoryShelfListing>;
+    /** Play the pack `id` from its start. Resolves when it is over. */
+    play(id: string): Promise<PlayerStoryPlayOutcome>;
+    /** Open the scene editor on the pack `id`, or on a new one with null. Resolves when the editor closes. */
+    edit(id: string | null): Promise<void>;
+}
+
+/** No stories: nothing kept, nothing to play, nothing to open. */
+export const NO_PLAYER_STORY_SHELF: PlayerStoryShelf = {
+    available: () => false,
+    list: () => Promise.resolve({ entries: [], unreadable: 0 }),
+    play: () => Promise.resolve('unavailable'),
+    edit: () => Promise.resolve(),
+};
+
+export const PLAYER_STORY_SHELF = new InjectionToken<PlayerStoryShelf>('PLAYER_STORY_SHELF', {
+    providedIn: 'root',
+    factory: () => NO_PLAYER_STORY_SHELF,
 });
 
 /** What one replay did: staged in the world, or read in the story box (and why). */
