@@ -1013,7 +1013,7 @@ export class BulletinBoardDialogComponent {
             const result = await this.rescueService.cancel(job.id);
             if (!ownsVisit()) return;
             if (!result || (result.status !== 'cancelled' && result.status !== 'expired')) {
-                this.notice.set(this.t(result?.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.unavailable'));
+                this.notice.set(this.t(result?.status === 'rescued' ? 'story.expeditions.already-rescued' : 'story.rescue.withdraw-unavailable'));
                 return;
             }
             await this.loadRescues();
