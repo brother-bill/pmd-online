@@ -202,6 +202,10 @@
             "count": 4,
             "reason": "data-known 4: IQ skill name (registry id; also the Status panel row name; no pack family yet, ticket #5348 class)"
         },
+        "src/app/features/dungeon/lib/turn-system/ability-engine.ts": {
+            "count": 1,
+            "reason": "internal 1: move-name comparison (Max Guard, the one guard Unseen Fist does not pass), never rendered"
+        },
         "src/app/features/dungeon/lib/turn-system/combat-resolver.ts": {
             "count": 3,
             "reason": "internal 2: move-name comparison; data-known 1: move name in the defeat headline"
@@ -747,7 +751,7 @@
             "reason": "internal 6: EOS_NOT_STAGES reasons, why an EoS move keeps the dex stages; read by specs and developers, never rendered"
         },
         "src/app/shared/lib/pokemon-data/pmd-ability-effects.ts": {
-            "count": 327,
+            "count": 334,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-canon-ranges.ts": {

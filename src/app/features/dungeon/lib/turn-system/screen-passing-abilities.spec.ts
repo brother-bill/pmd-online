@@ -13,7 +13,7 @@ import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rn
 import { createEntityStats } from './entity-stats-factory';
 import { EntityGrid } from './entity-grid';
 import { TurnEngine } from './turn-engine';
-import type { CombatAction, DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
+import type { EntityAction, DungeonEntity, EntityStatus, TurnEngineContext } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import { pushLog } from '../../../../../testing/log-text';
 
@@ -92,14 +92,14 @@ function makeContext(entities: DungeonEntity[]) {
 }
 
 /** One action by `attacker` at the foe beside it; the HP it took off. */
-function strike(attacker: DungeonEntity, target: DungeonEntity, action: CombatAction): { lost: number; messages: string[] } {
+function strike(attacker: DungeonEntity, target: DungeonEntity, action: EntityAction): { lost: number; messages: string[] } {
     const ctx = makeContext([attacker, target]);
     const before = target.stats.hp;
     CombatResolver.resolve(attacker, action, ctx.context);
     return { lost: before - target.stats.hp, messages: ctx.messages };
 }
 
-const cast = (moveName: string): CombatAction => ({ type: 'attack', moveName });
+const cast = (moveName: string): EntityAction => ({ type: 'attack', moveName });
 
 beforeEach(() => setGameplayRng(() => PINNED_RANDOM));
 afterEach(() => resetGameplayRng());
@@ -179,7 +179,7 @@ describe('Unseen Fist: contact moves through the guards', () => {
     });
 
     it('lands a contact move and the regular attack on a Protect holder', () => {
-        for (const action of [cast('Tackle'), { type: 'attack' } as CombatAction]) {
+        for (const action of [cast('Tackle'), { type: 'attack' } as EntityAction]) {
             expect(strike(hero('Machop'), foe('Geodude', [state('protect', 'Protect')]), action).lost).toBe(0);
             expect(strike(hero('Machop', 'Unseen Fist'), foe('Geodude', [state('protect', 'Protect')]), action).lost).toBeGreaterThan(0);
         }
