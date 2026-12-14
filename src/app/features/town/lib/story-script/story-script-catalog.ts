@@ -444,6 +444,10 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         const at = entry.at ?? KEEPER_FIRE_OFFSET;
         return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
     }
+    if ('hoard' in entry) {
+        if (entry.hoard === 'hang') return stage('Everything ever taken hangs in the dark above the room on threads, like wind chimes: a front door, paper lanterns, a spoon-shaped light, a music box. They sway (held still under Reduce motion). Nothing rings.');
+        return stage('Everything hanging lifts, slowly, one thing after another, up and out of sight, as a sweep of motes rises through the room (under Reduce motion, they fade where they hang).');
+    }
     if ('credits' in entry) return stage(creditsWords(entry.credits.vows.map(vow => vow.id)));
     if ('prompt' in entry) {
         return {

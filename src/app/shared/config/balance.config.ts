@@ -1855,6 +1855,57 @@ export const BALANCE = {
     },
 
     /**
+     * Pecharunt's hoard (`keeper-hoard.ts`, doc 71 A4-5c and §15 item 10):
+     * everything ever taken, hanging in the arena's dark above the room on
+     * threads of the chains' purple, swaying (nothing rings), until the
+     * unbinding lifts it all up and out of sight with a sweep of motes. In
+     * world px (the dungeon's 24px tiles) and ms.
+     *
+     * - `things`: what hangs, each from a hook `at` tiles from the Keeper's
+     *   tile (the room's top row is the Keeper's row minus one, so `y: -2`
+     *   and above is the wall's dark). `art` is `door` (`STORY_PROPS.doorDusk`),
+     *   `lantern` (the festival's paper lantern, `story-lantern-art.ts`) or
+     *   `light` (a soft glow and nothing else: the spoon-shaped light, the
+     *   music box). `scale` sizes the art (a light's radius, times
+     *   `light.radiusPx`), `phase` is where in its sway it starts (0 to 1),
+     *   `glow` the color of the light round it (null: none), `stretch` a
+     *   glow's height over its width.
+     * - `fadeInMs`: hung, the things fade in this long.
+     * - `sway`: one swing every `periodMs`, `degrees` either way, from the
+     *   hook. None under Reduce motion.
+     * - `thread`: the line each hangs from, `lengthPx` up from its hook, in
+     *   `color` at `alpha`; it fades over `fadeMs` as the lift starts (the
+     *   chains let go).
+     * - `light`: a glow's `radiusPx` at scale 1, its core `alpha`, in
+     *   `bands` steps, hanging `hangPx` below its hook.
+     * - `lift`: each thing rises `risePx` over `ms`, eased, one after another
+     *   `staggerMs` apart, and fades over the last `fadeShare` of its rise.
+     *   Under Reduce motion it fades where it hangs over `reducedFadeMs`.
+     * - `motes`: the sweep, `count` motes rising from `fromDyPx` below the
+     *   Keeper's tile across `spreadPx`, each `risePx` over `lifeMs`,
+     *   started evenly over `sweepMs`, swaying `swayPx`. None under Reduce
+     *   motion.
+     */
+    keeperHoard: {
+        fadeInMs: 900,
+        sway: { periodMs: 6_400, degrees: 5 },
+        thread: { lengthPx: 140, widthPx: 1, color: 0x5a2a8a, alpha: 0.7, fadeMs: 700 },
+        light: { radiusPx: 10, alpha: 0.75, bands: 4, hangPx: 14 },
+        lift: { ms: 5_200, staggerMs: 280, risePx: 170, fadeShare: 0.45, reducedFadeMs: 1_600 },
+        motes: { count: 44, sweepMs: 4_000, lifeMs: 2_600, risePx: 230, fromDyPx: 144, spreadPx: 264, swayPx: 4, sizePx: 1, alpha: 0.85, color: 0xe8d8ff },
+        things: [
+            { art: 'door', at: { x: -5, y: -4 }, scale: 1, phase: 0, glow: null, stretch: 1 },
+            { art: 'lantern', at: { x: -2, y: -3 }, scale: 1.25, phase: 0.35, glow: 0xffe2a8, stretch: 1 },
+            { art: 'lantern', at: { x: 4, y: -4 }, scale: 1.5, phase: 0.7, glow: 0xffe2a8, stretch: 1 },
+            { art: 'lantern', at: { x: 7, y: -3 }, scale: 1, phase: 0.15, glow: 0xffe2a8, stretch: 1 },
+            // The spoon-shaped light: a pale silver glow, taller than wide.
+            { art: 'light', at: { x: 2, y: -3 }, scale: 0.9, phase: 0.55, glow: 0xdcecff, stretch: 1.7 },
+            // The music box: a small warm glow.
+            { art: 'light', at: { x: -7, y: -3 }, scale: 1.1, phase: 0.85, glow: 0xffc96a, stretch: 1 },
+        ],
+    },
+
+    /**
      * How far out of sight (past the camera's view, or past the art's edge
      * when the art ends first, owner R1) a cast member waits to walk on, or
      * walks to when it walks off (`offViewPoint`, owner report 2026-11-06),

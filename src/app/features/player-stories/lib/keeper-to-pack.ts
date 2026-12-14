@@ -23,6 +23,7 @@ import {
     type KeeperCondition,
     type KeeperCreditsDirection,
     type KeeperDirection,
+    type KeeperHoardDirection,
     type KeeperLine,
     type KeeperSceneSpec,
     type KeeperSpeaker,
@@ -57,6 +58,8 @@ import { describeKeeperCondition } from '../../town/lib/story-script/story-scrip
  * - A `{ credits }` roll is reported as `credits` (a pack has no roll of a
  *   save's stills, vows and the name list); the lines said between its
  *   blocks stay, as lines.
+ * - A `{ hoard }` (Pecharunt's hanging things, `keeper-hoard.ts`) is
+ *   dropped and reported as `hoard`: a pack has no hoard to hang or lift.
  *
  * Pure, and the only code (with PS-3's catalog converter) that reads a
  * Keeper scene for the player's stories, so a change to a Keeper field
@@ -77,7 +80,7 @@ export interface KeeperSceneSource {
 }
 
 /** The Keeper fields a pack drops (doc 90 §1.6's table), each reported when the spec has it. */
-export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'credits'] as const;
+export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'credits', 'hoard'] as const;
 export type KeeperDroppedField = (typeof KEEPER_DROPPED_FIELDS)[number];
 
 /** One dropped field, and the i18n keys it held. */
@@ -333,6 +336,8 @@ class KeeperConverter {
     beats(entry: KeeperBeat): ScenePackBlock[] {
         if (!isKeeperDirection(entry)) return [this.line(entry)];
         if ('credits' in entry) return entry.credits.between.map(line => this.line(line));
+        // A pack has no hoard (reported as `hoard`).
+        if ('hoard' in entry) return [];
         return [direction(entry)];
     }
 
@@ -395,7 +400,7 @@ function place(offset: { x: number; y: number }): { at: string; step?: { x: numb
 }
 
 /** A Keeper direction as a pack direction: tagged by `do`, every field named. */
-function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection>): ScenePackDirection {
+function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection | KeeperHoardDirection>): ScenePackDirection {
     if ('enter' in entry) return { kind: 'direction', do: 'enter', who: entry.enter };
     if ('leave' in entry) return { kind: 'direction', do: 'leave', who: entry.leave };
     if ('black' in entry) {
@@ -502,6 +507,7 @@ function droppedFields(spec: KeeperSceneSpec): KeeperConversionDrop[] {
     if (spec.ambience) dropped.push({ field: 'ambience', keys: [] });
     // The roll itself (stills, vows, the name list); its lines are kept.
     if (keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'credits' in beat)) dropped.push({ field: 'credits', keys: [] });
+    if (keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'hoard' in beat)) dropped.push({ field: 'hoard', keys: [] });
     return dropped;
 }
 

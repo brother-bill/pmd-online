@@ -591,13 +591,23 @@ export const CREDITS_VOWS: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[] = [
  * They bite, go slack by one link when its hands open a little, bite
  * again, go slack when they open for good, and fall away at the unbinding.
  *
+ * The hoard hangs in the dark above the room (`{ hoard }`,
+ * `keeper-hoard.ts`): the front door, the festival's paper lanterns, the
+ * spoon-shaped light and the music box, swaying on threads, nothing
+ * ringing. It hangs in the intro and again as the outro's stage comes up
+ * (a new stage after the fight), and lifts with the unbinding's release and
+ * its rising rush, up and out of sight with a sweep of motes, while the
+ * lines go on.
+ *
  * Phase 1 is three waves, one at a time (`CHASM_CREW`, `boss-waves.ts`):
  * Pecharunt stands beside Okidogi, and each friend that falls says its
  * break line on the live floor (`waveBreaks`) as the next stands on its
- * tile. Staging gaps (doc 71 §15 item 20): the lifting and the
- * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
- * going white; the credits are a narrated roll over the guild hall with the
- * recruits listening (`CREDITS_RECRUITS`), not stills.
+ * tile. Staging gaps (doc 71 §15 item 20): the kitchen's lamp-yellow is
+ * narrated; of the hoard only what has art hangs and lifts (the mountain's
+ * song, a little one's name and the town stay in the lines); the hero's
+ * bright fade is the room going white; the credits are a narrated roll over
+ * the guild hall with the recruits listening (`CREDITS_RECRUITS`), not
+ * stills.
  */
 export const PECHARUNT_FIRST: KeeperSceneSpec = {
     mood: 'playful',
@@ -611,6 +621,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { id: 'azelf', species: 'Azelf', dexNo: 482, offset: { x: 0, y: 2 } },
     ],
     intro: [
+        // Everything ever taken, hanging in the dark like wind chimes (doc 71 A4-5c).
+        { hoard: 'hang' },
         narrator(`${P}.intro.0`),
         k(`${P}.intro.1`, 'Joyous'),
         // First sight (doc 71 §23): the buyer is small, and the giggle is one
@@ -655,6 +667,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { member: 'Fezandipiti', beats: [fezandipiti(`${P}.waves.fezandipiti`, 'Sad')] },
     ],
     outro: [
+        // The hoard over the room again (the outro's stage is a new one).
+        { hoard: 'hang' },
         // The three broken waves back on the stage, still on Pecharunt's chains.
         { enter: 'okidogi' },
         { enter: 'munkidori' },
@@ -729,6 +743,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // The friends fall out of their chains, and the Partner's let go:
         // everything lifting (doc 71 §12, a rising rush of air).
         { chains: 'all', state: 'release' },
+        // Everything hanging in the hollow lifts, slowly, up and out of sight.
+        { hoard: 'lift' },
         ...storySfxCue('risingRush'),
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
