@@ -1322,12 +1322,23 @@ Settled:
 
 Still owed (everything below is staged on the square or over a painting):
 
-- **Inverted graypatch** (item 11): Giratina's arena is not inverted or
-  rotated; the narrator describes it and the hanging things, the door
-  included. Since art pass 2 (2026-11-04) the intro plays over the
-  `inverted-world` painting (doc 68 §3.2), the door hanging in it: wired in
-  `GIRATINA_FIRST` (`{ black: true, backdrop: 'inverted-world' }`), and
-  on the CDN since 2026-11-18. The arena itself is still not inverted.
+- **Inverted graypatch** (item 11): since art pass 2 (2026-11-04) the
+  intro plays over the `inverted-world` painting (doc 68 §3.2), the door
+  hanging in it: wired in `GIRATINA_FIRST` (`{ black: true, backdrop:
+  'inverted-world' }`), and on the CDN since 2026-11-18. Since 2026-12-14
+  the fight itself is turned and inverted (`inverted-arena.ts`, its row in
+  `inverted-arena.config.ts`), mounted by `BossFloor` once the intro has
+  ended, on a first visit and a revisit alike: a camera ColorMatrix
+  `negative()` over the arena (a flat violet wash without WebGL), the view
+  turned 90° at two thirds of Giratina's HP and 180° at one third, turning
+  back to 0° on the last hit, and the paper lantern and the door
+  (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
+  swinging slowly. The direction pressed turns with the view, so "up" walks
+  up the screen (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion
+  the view never turns and the props hang still; only the colors change.
+  Each client turns its own view from its own board's HP: nothing goes on
+  the wire. The kite, the teapot and the swing have no art, and stay in
+  the narrator's line.
 - **Sky of wells** (item 12): told by the narrator in Arceus's scene; no
   sky layer in play, no online pulses. The `sky-of-wells` painting (gray
   daytime wells, not the night of lit well mouths the line describes) left
@@ -1362,9 +1373,16 @@ Still owed (everything below is staged on the square or over a painting):
   shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
   (`GrayDrain`) and he fades; there is no typewriter cut. The act card is
   the held dialog over the square, after Tyranitar walks off the painting.
-- **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
-  letter is read at the board and the charter settled at Persian's bank, as
-  square scenes.
+- **Board** (item 15): the mechanism is built (#6490): a notice may carry
+  one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
+  the board to a board-home beat through the wrongness note's handoff, its
+  scene registered in `BOARD_BEAT_SCENES`. A pay notice says the fee is paid
+  at the counter it names; the beat's scene takes it. Where the beat plays
+  is decided (owner, 2026-12-14, #6490): the board closes and runs the
+  registered scene, and a beat that needs a staged cast hands over to the
+  square from that scene, never by a second path. No notice uses it yet:
+  Charizard's letter is read at the board and the charter settled at
+  Persian's bank, as square scenes.
 - **Return jobs** (A3-4b): not board missions; a montage over the
   `pond-morning` painting.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
@@ -2180,8 +2198,10 @@ question in doc 68's Open items (#5072).
   choice or a payment (Charizard's letter and the charter are square
   scenes), and the return jobs as board missions rather than a montage.
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout with its stash panel, Giratina's inverted arena, and the
-  sky of wells as a layer with its online pulses.
+  and the hideout with its stash panel, and the sky of wells as a layer
+  with its online pulses. Giratina's arena (item 11) is turned and inverted
+  since 2026-12-14; of its hanging things only the kite, the teapot and the
+  swing are left, for want of art.
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
   square's rare repeat stutter until A3-2a.
