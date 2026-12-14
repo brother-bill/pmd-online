@@ -9954,7 +9954,13 @@
                 "retry": "もういちど",
                 "roster": "{{world}}に だれが いる？",
                 "sign-in": "サインイン",
-                "stats": "ゲーム ぜんたい"
+                "stats": "ゲーム ぜんたい",
+                "party-in": "パーティは {{world}}に います",
+                "party-full": "パーティは {{world}}に います（まんいん）",
+                "move": "{{world}}に いどう",
+                "moving": "{{world}}に いどうしています…",
+                "move-full": "つく まえに {{world}}が まんいんに なりました。いまも {{here}}に います",
+                "move-failed": "{{world}}に いけませんでした。いまも {{here}}に います"
             },
             "lobby": {
                 "heading": "ワールド いちらん",
@@ -9962,7 +9968,8 @@
                 "switch": "{{world}}に いどう",
                 "recommended": "おすすめ",
                 "full": "まんいん",
-                "closed": "しまっています"
+                "closed": "しまっています",
+                "party": "パーティ：{{count}}にん"
             },
             "roster": {
                 "title": "いま いる ひと",

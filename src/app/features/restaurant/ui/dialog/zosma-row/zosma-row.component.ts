@@ -30,6 +30,7 @@ import {
     type WorldCountTone,
     type WorldListEntry,
     type ZosmaRowInput,
+    type ZosmaMoveNote,
     type ZosmaRowView,
 } from './zosma-row-view';
 import { PmdCursorListDirective } from '../../../../../shared/components/cursor-list/pmd-cursor-list.directive';
@@ -91,14 +92,22 @@ interface WorldCount {
  * Under it, the list of worlds (owner 2026-12-06, then 2026-12-09): every
  * world the directory lists, one button each, in the head line's words for
  * the count. A world with room says Join (Switch from inside another world:
- * `joinWorld(id)` drops the world held and opens the named one, and never
- * touches the party, doc 50 §7). The world the player is in says "You're
+ * `moveWorld(id)` opens the named one beside the one held and keeps the
+ * seat until it welcomes us, doc 50 §4, and never touches the party, §7). The world the player is in says "You're
  * here", a full one Full, a closed one Closed, and those three are
  * `aria-disabled`, so a keyboard or pad still lands on them and hears why.
  * Nothing is left out: a full Zosma used to vanish, because the relay sends
  * a full world as `open: false` and the list dropped it as closed.
  *
- * The world auto would pick is marked Recommended IN the list, and the
+ * The party's world (doc 50 §7a.2, #6464): its entry says "Your party: 2" in
+ * words, never by color alone. Outside a world it is the one marked
+ * Recommended when it has room. From inside another world the row says
+ * "Your party is in Chertan" with a Move button when it has room, or that it
+ * is full; nothing moves anyone without a press. A move under way, or
+ * refused ("Chertan filled up before you got there; you're still in
+ * Zosma"), is said in the status line, whose live region announces it.
+ *
+ * The world to pick is marked Recommended IN the list, and the
  * head's own Join is there only before the directory answers, so each world
  * has exactly one Join (it used to have two: the head's and its entry's).
  *
@@ -149,12 +158,20 @@ interface WorldCount {
                 }
                 @case ('in') {
                 <span class="you-are-in">{{ t('story.zosma.row.you-are-in') }}</span>&ngsp;<span class="sep" aria-hidden="true">·</span>&ngsp;<ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(v.population, v.capacity, v.name) }" />
+                @if (v.move) {
+                &ngsp;<span class="move-note">{{ moveText(v.move, v.name) }}</span>
+                }
                 }
                 @default {
                 {{ statusText(v) }}
                 }
                 }
             </p>
+            @if (v.kind === 'in' && v.party) {
+            <p class="party-world">
+                {{ t(v.party.state === 'move' ? 'story.zosma.row.party-in' : 'story.zosma.row.party-full', { world: v.party.name }) }}
+            </p>
+            }
             @if (stats().length) {
             <ul class="stats" [attr.aria-label]="t('story.zosma.row.stats')">
                 @for (stat of stats(); track $index) {
@@ -171,12 +188,19 @@ interface WorldCount {
                 <!-- Only until the list is up: then the recommended world's
                      own entry is its one Join (owner 2026-12-09). -->
                 @if (!worldList()) {
-                <button type="button" libGameBtn variant="secondary" class="join" (click)="join('auto')">
+                <button type="button" libGameBtn variant="secondary" class="join" (click)="join(v.worldId ?? 'auto')">
                     {{ t('story.zosma.row.join') }}
                 </button>
                 }
                 }
                 @case ('in') {
+                @if (v.party; as offer) {
+                @if (offer.state === 'move') {
+                <button type="button" libGameBtn class="move" (click)="move(offer.worldId)">
+                    {{ t('story.zosma.row.move', { world: offer.name }) }}
+                </button>
+                }
+                }
                 @if (rosterButton()) {
                 <button type="button" libGameBtn variant="secondary" class="roster" (click)="rosterRequested.emit()">
                     {{ t('story.zosma.row.roster', { world: v.name }) }}
@@ -247,6 +271,9 @@ interface WorldCount {
                             <span class="world-count">
                                 <ng-container *ngTemplateOutlet="countTpl; context: { $implicit: count(w.population, w.capacity, w.name) }" />
                             </span>
+                            @if (w.party > 0) {
+                            &ngsp;<span class="tag party-tag">{{ t('story.zosma.lobby.party', { count: w.party }) }}</span>
+                            }
                             @if (w.recommended) {
                             &ngsp;<span class="tag recommended-tag">{{ t('story.zosma.lobby.recommended') }}</span>
                             }
@@ -286,7 +313,8 @@ interface WorldCount {
             }
 
             .head,
-            .status {
+            .status,
+            .party-world {
                 margin: 0;
                 font-size: 12px;
             }
@@ -393,6 +421,7 @@ interface WorldCount {
             }
 
             .recommended-tag,
+            .party-tag,
             .here .action {
                 color: var(--pmd-gold, #ffd76a);
             }
@@ -458,6 +487,8 @@ export class ZosmaRowComponent {
         directory: this.worlds(),
         stale: this.directory.stale(),
         requested: this.requested(),
+        partyWorld: this.session.partyWorld(),
+        move: this.session.worldMove(),
     }));
 
     protected readonly view = computed<ZosmaRowView>(() => zosmaRowView(this.rowInput()));
@@ -507,8 +538,13 @@ export class ZosmaRowComponent {
         // Fresh on open, and again whenever a join lands, is refused or is
         // lost: "full, plus the next world" needs the population as it is
         // NOW, not as it was when the dialog opened.
+        // A move refused or failed asks again too, so the party's world
+        // reads as it is now (full, or room again) before a second try.
         effect(() => {
-            if (this.session.worldState().state !== 'connecting') untracked(() => this.refresh());
+            const moveState = this.session.worldMove()?.state;
+            if (this.session.worldState().state !== 'connecting' && moveState !== 'moving') {
+                untracked(() => this.refresh());
+            }
         });
     }
 
@@ -562,6 +598,21 @@ export class ZosmaRowComponent {
         }
     }
 
+    /**
+     * A move's line in the live region: "Moving to Chertan…", or, refused,
+     * that the player is still where they were (doc 50 §12).
+     */
+    protected moveText(move: ZosmaMoveNote, here: string): string {
+        switch (move.state) {
+            case 'moving':
+                return this.t('story.zosma.row.moving', { world: move.name });
+            case 'full':
+                return this.t('story.zosma.row.move-full', { world: move.name, here });
+            case 'failed':
+                return this.t('story.zosma.row.move-failed', { world: move.name, here });
+        }
+    }
+
     /** Join and Switch do something; Here, Full and Closed only say so. */
     protected actionable(world: WorldListEntry): boolean {
         return world.state === 'join' || world.state === 'switch';
@@ -584,7 +635,8 @@ export class ZosmaRowComponent {
     }
 
     protected choose(world: WorldListEntry): void {
-        if (this.actionable(world)) void this.join(world.id);
+        if (world.state === 'join') void this.join(world.id);
+        else if (world.state === 'switch') void this.move(world.id);
     }
 
     /**
@@ -596,6 +648,18 @@ export class ZosmaRowComponent {
         this.requested.set(world);
         if (!this.consent.allowedNow() && (!(await this.consent.gate()) || this.requested() !== world)) return;
         this.session.joinWorld(world);
+    }
+
+    /**
+     * Switch, and the party's Move: `moveWorld` opens the new world beside
+     * the one held, which is kept until the new one welcomes us and kept as
+     * it was if that one refuses (doc 50 §4). Never `leaveWorld` first, and
+     * never the party: it is another room. Through the online-play gate,
+     * like Join.
+     */
+    protected async move(world: string): Promise<void> {
+        if (!this.consent.allowedNow() && !(await this.consent.gate())) return;
+        this.session.moveWorld(world);
     }
 
     protected leave(): void {

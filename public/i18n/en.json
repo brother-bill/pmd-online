@@ -11749,7 +11749,13 @@
                 "retry": "Try again",
                 "roster": "Who's in {{world}}",
                 "sign-in": "Sign in",
-                "stats": "Across the whole game"
+                "stats": "Across the whole game",
+                "party-in": "Your party is in {{world}}",
+                "party-full": "Your party is in {{world}}, which is full",
+                "move": "Move to {{world}}",
+                "moving": "Moving to {{world}}…",
+                "move-full": "{{world}} filled up before you got there; you're still in {{here}}",
+                "move-failed": "Couldn't reach {{world}}; you're still in {{here}}"
             },
             "lobby": {
                 "heading": "Worlds",
@@ -11757,7 +11763,8 @@
                 "switch": "Switch to {{world}}",
                 "recommended": "Recommended",
                 "full": "Full",
-                "closed": "Closed"
+                "closed": "Closed",
+                "party": "Your party: {{count}}"
             },
             "roster": {
                 "title": "Who's here",
