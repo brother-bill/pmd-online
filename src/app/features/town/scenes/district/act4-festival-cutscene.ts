@@ -5,7 +5,7 @@ import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant'
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { castLines, lightScene, sceneChorus, sceneLine, type SceneCastMember, type SceneLine, type SceneSpeaker } from '../../../story/scenes/story-staging';
 import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
 import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
@@ -36,7 +36,8 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  * the blank one for Jirachi, then the full one, which comes to rest nearer
  * the pier and lights brightest on the water (`bright`). The hero's goes in
  * in front of the hero. For the oath the whole cast turns to the pond and a
- * glyph runs along the row.
+ * glyph runs along the row, and everyone on stage says it in one box, every
+ * face in a row (`StoryLine.chorus`, `act4OathChorus`).
  *
  * Every speaker gets a glyph where their block opens: the bank's and
  * Whiscash's are the beat's reactions, Celebi's comes as it shows, and the
@@ -46,10 +47,9 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  * Nobody walks. Under reduced motion there is no dip, pan or hop, the
  * glyphs come all at once, and every lantern appears lit where it rests.
  *
- * Staging gaps (doc 71 §15 item 8, recorded in item 20): the lantern wall's
+ * Staging gap (doc 71 §15 item 8, recorded in item 20): the lantern wall's
  * closed vocabulary is not used (the lanterns are the authored set, said by
- * the narrator), and the oath is a narrated line, not the choral box with
- * every portrait in a row.
+ * the narrator).
  *
  * The descent opens the game day after (`ACT4_WALK_CLOCK`, doc 71 §16.3).
  */
@@ -74,7 +74,8 @@ export const ACT4_FESTIVAL_BANK = {
     bidoof: ACT4_FESTIVAL_CAST.bidoof,
     sableye: ACT4_FESTIVAL_CAST.sableye,
     zangoose: { species: 'Zangoose', dexNo: 335 },
-    nib: { species: 'Shuppet', dexNo: 353 },
+    // Named as the story browser names Nib everywhere (the box's chorus says "Everyone", never a name).
+    nib: { species: 'Shuppet', dexNo: 353, name: 'Nib' },
     tyranitar: { species: 'Tyranitar', dexNo: 248 },
     ogerpon: ACT4_FESTIVAL_CAST.ogerpon,
     ampharos: ACT4_FESTIVAL_CAST.ampharos,
@@ -84,6 +85,17 @@ export const ACT4_FESTIVAL_BANK = {
     latias: { species: 'Latias', dexNo: 380 },
 } as const satisfies Record<string, SceneCastMember>;
 export type Act4BankId = keyof typeof ACT4_FESTIVAL_BANK;
+
+/** Everyone the scene's lines name, the bank included: the table `castLines` resolves them through. */
+export const ACT4_FESTIVAL_SPEAKERS: Readonly<Record<string, SceneCastMember>> = { ...ACT4_FESTIVAL_CAST, ...ACT4_FESTIVAL_BANK };
+
+/**
+ * Who says the Lamp oath (doc 71 §7: "Everyone (one box, every portrait in
+ * a row …)"), every face this scene could stage: the pair, Whiscash at the
+ * pier's end, then the bank in its order. `act4FestivalBeats` narrows it to
+ * who is on stage for the save; Celebi has gone by then.
+ */
+export const ACT4_OATH_CHORUS: readonly SceneSpeaker[] = ['hero', 'partner', 'whiscash', ...(Object.keys(ACT4_FESTIVAL_BANK) as Act4BankId[])];
 
 /** Off the ground on purpose (`StageFooting` 'air'): Nib floats over the gang, as it does in the square. */
 export const ACT4_FESTIVAL_FLOATERS: readonly Act4BankId[] = ['nib'];
@@ -201,8 +213,8 @@ export const ACT4_FESTIVAL_LINES = {
         hero('story.act4.festival.dance.8', 'Teary-Eyed'),
     ],
     hero: [narrator('story.act4.festival.hero.0'), partner('story.act4.festival.hero.1', 'Teary-Eyed')],
-    // The Lamp oath, the town together, the first time since Act 1.
-    oath: [ampharos('story.act4.festival.ampharos.1', 'Happy'), narrator('story.act4.festival.oath.0'), narrator('story.act4.festival.oath.1')],
+    // The Lamp oath, the town together, the first time since Act 1: one box, every face in a row.
+    oath: [ampharos('story.act4.festival.ampharos.1', 'Happy'), sceneChorus(ACT4_OATH_CHORUS)('story.act4.festival.oath.1', 'Happy')],
     // R60: what tomorrow is.
     close: [
         narrator('story.act4.festival.close.0'),
@@ -344,10 +356,22 @@ export function act4FestivalBeats(memory: Act4FestivalMemory): Act4FestivalBeat[
             lanterns: [{ by: ['hero'] }],
             react: [{ who: 'partner', glyph: '…', face: 'hero' }],
         },
-        { id: 'oath', view: 'bank', lines: L.oath, react: [{ who: 'ampharos', glyph: '…', face: 'hero' }] },
+        { id: 'oath', view: 'bank', lines: act4OathLines(memory), react: [{ who: 'ampharos', glyph: '…', face: 'hero' }] },
         { id: 'close', lines: L.close },
     ];
     return beats.filter((beat): beat is Act4FestivalBeat => beat !== null);
+}
+
+/** Who is on stage for this save and says the oath: `ACT4_OATH_CHORUS` without the bank this save left off. */
+export function act4OathChorus(memory: Act4FestivalMemory): SceneSpeaker[] {
+    const bank = new Set<string>(act4FestivalBank(memory));
+    return ACT4_OATH_CHORUS.filter(who => who === 'hero' || who === 'partner' || who === 'whiscash' || bank.has(who));
+}
+
+/** The oath's lines for this save: Ampharos, then the chorus of everyone on stage. */
+function act4OathLines(memory: Act4FestivalMemory): SceneLine[] {
+    const chorus = act4OathChorus(memory);
+    return ACT4_FESTIVAL_LINES.oath.map(line => (line.chorus ? { ...line, chorus } : line));
 }
 
 /** The lines this save hears, in order. */
@@ -467,7 +491,7 @@ type Staged = Map<Act4BankId | 'hero' | 'partner', StageActor>;
 
 /** The scene, at the pond, at night. */
 export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4FestivalMemory): Promise<void> {
-    const say = castLines(ctx.script, ACT4_FESTIVAL_CAST, ctx.speciesName);
+    const say = castLines(ctx.script, ACT4_FESTIVAL_SPEAKERS, ctx.speciesName);
     const still = ctx.reducedMotion();
     const camera = ctx.scene.cameras.main;
     const pond = ctx.stationAt('pond') ?? { x: ctx.playerSprite.x, y: ctx.playerSprite.y + 40 };
@@ -548,7 +572,7 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
             if (lanterns.length > 0) void bounded(water.launch(lanterns, { staggerMs: 300 }));
             for (const reaction of beat.react ?? []) react(reaction);
             if (beat.id === 'oath') {
-                // Ampharos at the water's edge with the guild's lamp, then the town together.
+                // Ampharos at the water's edge with the guild's lamp, then the town together, in one box.
                 await ctx.say(say([beat.lines[0]]));
                 oathRow(ctx, pond, staged, still);
                 await ctx.say(say(beat.lines.slice(1)));

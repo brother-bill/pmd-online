@@ -969,7 +969,8 @@
             "party-start": "Tu grupo está eligiendo una respuesta.",
             "party-result": "El grupo eligió: {{option}}",
             "speaker": "{{name}}:",
-            "thinking": "{{name}}, pensando"
+            "thinking": "{{name}}, pensando",
+            "chorus": "Todos"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}}, en el aire…",
@@ -15625,7 +15626,6 @@
                     "stay": "Latias y Latios sueltan dos farolillos, atados el uno al otro."
                 },
                 "oath": {
-                    "0": "(Todos juntos, a una sola voz.)",
                     "1": "Mientras arda un farol, nada encendido se pierde."
                 },
                 "ogerpon": {

@@ -21,9 +21,18 @@ import { DUNGEON_ACTOR_DEPTH } from '../../../shared/lib/pokemon-sprite/dungeon-
  * The sky is AUTHORED, not rolled: the wells are placed from a fixed seed
  * (`SKY_OF_WELLS_SEED`), so every client and every visit draws the same
  * sky, offline and online alike (doc 70 §15.2). It draws nothing from the
- * seeded gameplay stream. Online pulses (a well lighting when somebody
- * answers somewhere) are a later ticket; they would be another frame input
- * here, not another layout.
+ * seeded gameplay stream.
+ *
+ * Online, a few of the lights pulse (doc 70 §9, doc 13 §9: "one for each
+ * answerer who played today"). Nothing counts "played today", so the count
+ * is the players playing now (`GET /api/pmd/population`'s `online`, read
+ * through `skyPulses`), capped at `BALANCE.skyOfWellsMaxPulses`. It is a
+ * frame input, not another layout: the wells that pulse are the first ones
+ * of the layout's own `pulseOrder`, so the same count lights the same wells
+ * on every client. The player's own never pulses (it is marked instead),
+ * and a count that is unknown (offline, api-time could not count, a build
+ * with no server) or zero leaves the authored sky as it is. Cosmetic only:
+ * no gate, no beat, nothing on the wire.
  *
  * It arrives the way the line reads: it comes down from above as it fades
  * in (the camera tilting up), and goes back up when the scene looks down
@@ -63,6 +72,37 @@ export interface SkyOfWellsLayout {
     readonly wells: readonly SkyWell[];
     /** The player's own: small, low on the horizon. */
     readonly yours: SkyWell;
+    /**
+     * Indices into `wells`, in the order they pulse for players online: a
+     * count of n pulses the first n. Never the player's own (it is not in
+     * `wells`).
+     */
+    readonly pulseOrder: readonly number[];
+}
+
+/** The pulse order's own stream, apart from the placement's, so the wells stay where they were. */
+const PULSE_ORDER_SALT = 0x5ca1ab1e;
+
+/** A shuffle of `0..n-1` from `seed` (Fisher–Yates). */
+function shuffledIndices(n: number, seed: number): number[] {
+    const rand = mulberry32(seed >>> 0);
+    const order = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+        const j = Math.floor(rand() * (i + 1));
+        [order[i], order[j]] = [order[j]!, order[i]!];
+    }
+    return order;
+}
+
+/**
+ * How many of `wells` lights pulse for `online` players: none for an
+ * unknown count (null: offline, or api-time could not count) or a count of
+ * zero or less, else the count, whole, capped at
+ * `BALANCE.skyOfWellsMaxPulses` and at the wells there are.
+ */
+export function skyPulseCount(online: number | null | undefined, wells: number): number {
+    if (online == null || !Number.isFinite(online) || online <= 0) return 0;
+    return Math.min(Math.floor(online), BALANCE.skyOfWellsMaxPulses, Math.max(0, wells));
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -96,7 +136,7 @@ export function skyOfWellsLayout(seed: number = SKY_OF_WELLS_SEED): SkyOfWellsLa
         wells.push(well);
         placed.push(well);
     }
-    return { wells, yours };
+    return { wells, yours, pulseOrder: shuffledIndices(wells.length, seed ^ PULSE_ORDER_SALT) };
 }
 
 /** One mouth's light this frame: its brightness, and (the player's, marked) its ring. */
@@ -117,8 +157,10 @@ export interface SkyOfWellsFrame {
 
 /**
  * The sky `timeMs` after it came up, with the player's light marked by
- * `mark` (0 unmarked, 1 marked; between while it comes up). Under Reduce
- * motion every mouth is at rest and the mark is a steady glow and ring.
+ * `mark` (0 unmarked, 1 marked; between while it comes up) and `online`
+ * players' lights pulsing (`skyPulseCount`: none when it is null or zero).
+ * Under Reduce motion every mouth is at rest, the mark is a steady glow and
+ * ring, and an online light a steady brighter glow.
  */
 export function skyOfWellsFrame(
     layout: SkyOfWellsLayout,
@@ -126,6 +168,7 @@ export function skyOfWellsFrame(
     mark: number,
     reducedMotion: boolean,
     seed: number = SKY_OF_WELLS_SEED,
+    online: number | null = null,
 ): SkyOfWellsFrame {
     const tune = BALANCE.skyOfWells;
     const t = (timeMs / 1000) * tune.glow.flickerHz;
@@ -133,7 +176,16 @@ export function skyOfWellsFrame(
         const flicker = reducedMotion ? 0 : lampNoise(t + well.phase, (seed ^ Math.imul(salt + 1, 0x9e3779b1)) >>> 0);
         return tune.glow.base * well.warmth * (1 + tune.glow.flickerShare * flicker);
     };
-    const wells = layout.wells.map((well, i) => ({ glow: light(well, i) }));
+    const pulsing = new Set(layout.pulseOrder.slice(0, skyPulseCount(online, layout.wells.length)));
+    const pulse = tune.pulse;
+    const wells = layout.wells.map((well, i): SkyWellLight => {
+        const glow = light(well, i);
+        if (!pulsing.has(i)) return { glow };
+        // Each on its own beat (its flicker phase), so the handful never throb together.
+        const p = reducedMotion ? 0.25 : (((timeMs / pulse.periodMs + well.phase / 97) % 1) + 1) % 1;
+        const swell = 0.5 - 0.5 * Math.cos(p * Math.PI * 2);
+        return { glow: glow * lerp(1, pulse.boost, swell), halo: lerp(1, pulse.haloSwell, swell) };
+    });
     const marked = Math.min(Math.max(mark, 0), 1);
     const own = light(layout.yours, -1);
     if (marked <= 0) return { wells, yours: { glow: own, halo: 1, ring: { scale: 1, alpha: 0 } } };
@@ -240,6 +292,13 @@ export interface SkyOfWellsOptions {
     readonly reducedMotion: () => boolean;
     /** The layout's seed; the authored sky's by default. */
     readonly seed?: number;
+    /**
+     * Players online, read each frame (`BossEncounterContext.skyPulses`):
+     * that many lights pulse, up to `BALANCE.skyOfWellsMaxPulses`. Absent,
+     * null or zero: the authored sky. A still sky (Reduce motion) is drawn
+     * when it comes up and when it is marked, so it reads the count then.
+     */
+    readonly pulses?: () => number | null;
 }
 
 /** A sky that is up: mark the player's light, send it away, or take it down at once. */
@@ -299,7 +358,7 @@ export async function raiseSkyOfWells(scene: SkyOfWellsScene, opts: SkyOfWellsOp
     const started = scene.time.now;
     const draw = () => {
         if (!g.active) return;
-        const frame = skyOfWellsFrame(layout, scene.time.now - started, state.mark, opts.reducedMotion(), seed);
+        const frame = skyOfWellsFrame(layout, scene.time.now - started, state.mark, opts.reducedMotion(), seed, opts.pulses?.() ?? null);
         drawSky(g, skyViewRect(camera), layout, frame);
     };
     draw();

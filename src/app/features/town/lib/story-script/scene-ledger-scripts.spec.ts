@@ -10,7 +10,7 @@ import type { LedgerCast, LedgerEntry, LedgerSpeaker } from '../../../story/lib/
 import { TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 import { isScriptChoice, isScriptConditional, isScriptLine, STORY_SCRIPT } from './story-script-catalog';
 import type { ScriptEntry, ScriptSection } from './story-script-catalog';
-import { ledgerSpeaker, sceneLedgerScripts } from './scene-ledger-scripts';
+import { ledgerChorus, ledgerSpeaker, sceneLedgerScripts } from './scene-ledger-scripts';
 
 /** The scene ledger's scripts (R86), held to the registry, the packs and the portraits. */
 
@@ -63,7 +63,10 @@ describe('scene ledger scripts', () => {
         const unresolved = new Set<string>();
         const walk = (entries: readonly ScriptEntry[]): void => {
             for (const entry of entries) {
-                if (isScriptLine(entry)) {
+                if (isScriptLine(entry) && entry.chorus) {
+                    // A chorus: every voice in its row has a face.
+                    for (const member of entry.chorus) if (!ledgerSpeaker(member.speaker, member.cast)) unresolved.add(member.speaker);
+                } else if (isScriptLine(entry)) {
                     if (!ledgerSpeaker(entry.speaker, entry.cast, entry.voice)) unresolved.add(entry.speaker);
                 } else if (isScriptChoice(entry)) {
                     if (!ledgerSpeaker(entry.speaker ?? 'narrator')) unresolved.add(entry.speaker ?? 'narrator');
@@ -148,6 +151,20 @@ describe('scene ledger scripts', () => {
         const names = (scripts.get('epilogue.names') ?? []).filter(entry => entry.kind === 'line');
         expect(names.some(entry => typeof entry.who === 'object' && 'voice' in entry.who && entry.who.voice === 'story.speaker.everyone')).toBe(true);
         expect(ledgerSpeaker('Everyone', undefined, 'story.speaker.everyone')).toEqual({ voice: 'story.speaker.everyone' });
+    });
+
+    it('replays the festival\'s Lamp oath as the scene says it: one chorus, every face in a row, each in its coat', () => {
+        const lines = (entries: readonly LedgerEntry[]): LedgerEntry[] =>
+            entries.flatMap(entry => (entry.kind === 'branch' ? [...lines(entry.then), ...lines(entry.otherwise ?? [])] : [entry]));
+        const oath = lines(scripts.get('act4.festival') ?? []).find(entry => entry.kind === 'line' && entry.key === 'story.act4.festival.oath.1');
+        expect(oath?.kind === 'line' && typeof oath.who === 'object' && 'chorus' in oath.who).toBe(true);
+        const chorus = oath?.kind === 'line' && typeof oath.who === 'object' && 'chorus' in oath.who ? oath.who.chorus : [];
+        expect(chorus.slice(0, 2)).toEqual(['hero', 'partner']);
+        const cast = chorus.filter((who): who is LedgerCast => typeof who === 'object');
+        expect(cast.map(who => who.species)).toContain('Whiscash');
+        expect(cast.find(who => who.species === 'Kecleon' && who.variant)?.variant).toEqual(TM_KECLEON_COAT);
+        // A chorus with nobody to draw is said as narration.
+        expect(ledgerChorus([{ speaker: 'narrator' }, { speaker: 'Everyone', cast: undefined }])).toBeNull();
     });
 
     it('keeps a cast member\'s fixed coat: the purple TM Kecleon replays in his own portrait (R36)', () => {

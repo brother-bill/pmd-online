@@ -57,6 +57,15 @@ export const PREMISE_ANSWER_KEYS = {
     guest: { yes: 'story.playerStories.premise.guestCame', no: 'story.playerStories.premise.noGuest' },
 } as const;
 
+/**
+ * The name a chorus is said under in a pack: the story box's own "Everyone"
+ * (`StoryLine.chorus`). A pack has no row of faces, so a line said in
+ * unison becomes a voice with this name and no face, the way the story
+ * says the square's "Everyone" (`ACT4_SQUARE_VOICES`), and the report
+ * counts it (`choruses`).
+ */
+export const CATALOG_CHORUS_NAME_KEY = 'story.box.chorus';
+
 /** The title of a converted scene whose beat gives it none (a revisit, an off-story Keeper). */
 export const CATALOG_SCENE_TITLE_KEY = 'story.playerStories.catalog.title';
 
@@ -91,6 +100,8 @@ export interface CatalogConversionReport {
     readonly params: readonly { readonly key: string; readonly params: Readonly<Record<string, string>> }[];
     /** Cast members whose fixed coat (the purple TM Kecleon) a pack cannot name, by cast id. */
     readonly coats: readonly string[];
+    /** Lines said in unison (a chorus) that the pack says as one faceless "Everyone" (`CATALOG_CHORUS_NAME_KEY`). */
+    readonly choruses: number;
     /** True when nothing was left to say: every entry was a direction or an unread variant. */
     readonly empty: boolean;
 }
@@ -233,6 +244,7 @@ class SceneConverter {
     private readonly choiceIds = new Set<string>();
     readonly params: { key: string; params: Readonly<Record<string, string>> }[] = [];
     readonly coats: string[] = [];
+    choruses = 0;
 
     constructor(private readonly choices: ReadonlyMap<string, ScriptChoice>) {}
 
@@ -304,6 +316,10 @@ class SceneConverter {
     private speaker(who: LedgerSpeaker): ScenePackSpeaker {
         if (typeof who === 'string') return who;
         if ('voice' in who) return { voice: { key: who.voice } };
+        if ('chorus' in who) {
+            this.choruses++;
+            return { voice: { key: CATALOG_CHORUS_NAME_KEY } };
+        }
         return `cast:${this.castMember(who)}`;
     }
 
@@ -417,6 +433,7 @@ export function catalogSceneToPack(scene: ScriptScene, sections: readonly Script
             ...countDropped(scene.entries),
             params: converter.params,
             coats: converter.coats,
+            choruses: converter.choruses,
             empty: blocks.length === 0,
         },
     };
