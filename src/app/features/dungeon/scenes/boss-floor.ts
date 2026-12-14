@@ -668,10 +668,10 @@ export class BossFloor {
      * client, so the party's votes and steps stay in line. Null: no offer.
      */
     private async readWitnessedSkip(): Promise<WitnessedSceneSkip | null> {
-        if (this.host.session.isActive() || this.host.run.partyStory?.()) return null;
-        if (this.host.run.storyRun?.()) return null;
         const due = await (this.bossStoryBeat ?? Promise.resolve(null));
         if (!due || due.beat.home.kind !== 'boss') return null;
+        if (this.host.session.isActive() || this.host.run.partyStory?.()) return null;
+        if (this.host.run.storyRun?.()) return null;
         try {
             if (await this.host.storyState.hasBeat(due.beat.id)) return null;
             return (await this.host.storyState.hasWitnessed(due.beat.id)) ? { skipped: null } : null;
