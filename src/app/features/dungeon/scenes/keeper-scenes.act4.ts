@@ -1,7 +1,7 @@
 import type { KeeperBeat, KeeperCameo, KeeperChainsDirection, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
 import type { BackdropPoint } from '../../story/scenes/story-staging';
-import { CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
-import { DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
+import { AZELF_FIRST, CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
+import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
 import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
 import type { StoryProp } from '../../story/scenes/story-backdrops';
 import { storySfxCue, storySfxKey, TOWN_BELL_SFX } from '../../story/config/story-sound.config';
@@ -554,6 +554,24 @@ const THIRD_VOW: KeeperChoice = {
     local: true,
 };
 
+/** A vow as the credits read it back: the choice that asked it, found in the scene that asks it. */
+function vowAskedIn(spec: KeeperSceneSpec, id: string): Pick<KeeperChoice, 'id' | 'promptKey'> {
+    const asked = [spec.choice, spec.outroChoice].find(choice => choice?.id === id);
+    if (!asked) throw new Error(`keeper-scenes.act4: no scene asks the vow ${id}`);
+    return { id: asked.id, promptKey: asked.promptKey };
+}
+
+/**
+ * The three vows the credits read back in the player's own answers (doc 71
+ * A4-6a): Azelf's (Act 2), Arceus's (Act 3) and the hero's goodbye, just
+ * asked.
+ */
+export const CREDITS_VOWS: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[] = [
+    vowAskedIn(AZELF_FIRST, FIRST_VOW_CHOICE_ID),
+    vowAskedIn(ARCEUS_FIRST, SECOND_VOW_CHOICE_ID),
+    { id: THIRD_VOW.id, promptKey: THIRD_VOW.promptKey },
+];
+
 /**
  * Pecharunt (doc 71 A4-5c): the hoard, Phase 1 (Pecharunt and the re-bound
  * Loyal Three, the descent's crew, `story-descents.config.ts`), then Phase 2
@@ -785,18 +803,21 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { pause: 2500 },
     ],
     after: [
-        // ── Credits (A4-6a): no beat, a narrated roll, over the guild ("The guild, some time later") ──
+        // ── Credits (A4-6a): no beat; the roll, over the guild ("The guild, some time later") ──
         // The new recruits on the rug, listening (`CREDITS_RECRUITS`).
         { black: true, backdrop: 'guild-hall' },
         ...CREDITS_RECRUITS.map(cameo => ({ cameo })),
         { music: BOSS_ENDING_BGM.endingTheme },
         narrator(`${P}.credits.1`),
-        narrator(`${P}.credits.2`),
-        partner(`${P}.credits.3`),
-        narrator(`${P}.credits.4`),
-        partner(`${P}.credits.5`),
-        narrator(`${P}.credits.6`),
-        partner(`${P}.credits.7`, 'Happy'),
+        // The roll: the act cards' stills, the vows in the player's own
+        // answers and the name list, with the Partner's three lines between
+        // the blocks (`CreditsRollDialogComponent`).
+        {
+            credits: {
+                between: [partner(`${P}.credits.3`), partner(`${P}.credits.5`), partner(`${P}.credits.7`, 'Happy')],
+                vows: CREDITS_VOWS,
+            },
+        },
         { music: BOSS_ENDING_BGM.epilogueTheme },
         narrator(`${P}.credits.8`),
         narrator(`${P}.credits.9`),
