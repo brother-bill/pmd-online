@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Animations, GameObjects, Textures, Types } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { BALANCE } from '../../config/balance.config';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
@@ -516,6 +517,31 @@ describe('PMDAnimationDriver.holdFrame (the little dance, doc 71 §15 item 9)', 
     it('lets the next rest take the body back off the held frame', async () => {
         const { driver, sprite } = await holding();
         driver.holdFrame('Walk', 'left', 3);
+        driver.setIdle('down');
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
+    });
+
+    it('holds the frame against the walker idling when asked to hold it as an emote, until a walk', async () => {
+        const { driver, sprite } = await holding();
+        expect(driver.emoteHolding).toBe(false);
+        expect(driver.holdFrame('Walk', 'left', 1, 260)).toBe(true);
+        expect(driver.emoteHolding).toBe(true);
+        driver.setIdle('down');
+        expect(sprite.anims.currentAnim!.key, 'the walker standing still').toMatch(/_Walk_left$/);
+        expect(sprite.anims.isPlaying).toBe(false);
+
+        driver.playWalk('up');
+        expect(driver.emoteHolding).toBe(false);
+        driver.setIdle('up');
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_up');
+    });
+
+    it('lets a held frame go once its hold and the backstop are past', async () => {
+        const { driver, sprite } = await holding();
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+        driver.holdFrame('Walk', 'left', 1, 260);
+        now.mockReturnValue(1_000 + 260 + BALANCE.emoteHoldBackstopMs);
+        expect(driver.emoteHolding).toBe(false);
         driver.setIdle('down');
         expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
     });
