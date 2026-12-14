@@ -1572,6 +1572,13 @@ export const BALANCE = {
      * not balance.
      */
     legacyLogoutTimeoutMs: 8_000,
+    /**
+     * How long Settings' Link Discord waits for `GET /auth/discord/link` to
+     * answer with the authorize URL (`PmdAuthService.linkDiscord`) before
+     * saying the service could not be reached. One api-time hop. A give-up
+     * bound, not balance.
+     */
+    discordLinkStartTimeoutMs: 8_000,
 
     /**
      * How long a cutscene awaits one piece of staged theater (a pan, a walk,

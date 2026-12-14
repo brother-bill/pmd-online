@@ -11,7 +11,20 @@
         "unlinked": "{{provider}}の連携を解除しました。",
         "unavailable": "変更はありません。サービスに接続できませんでした。後でもう一度お試しください。",
         "unknown": "今はログイン方法を確認できません。接続後にもう一度お試しください。",
-        "signedOut": "ログイン方法を管理するにはログインしてください。"
+        "signedOut": "ログイン方法を管理するにはログインしてください。",
+        "discord": {
+            "linked": "Discord：連携済み",
+            "notLinked": "Discord：未連携",
+            "link": "Discordを連携",
+            "unlink": "連携を解除",
+            "unlinkLabel": "Discordの連携を解除",
+            "hint": "Discordを連携すると、サーバーのロール（SOS Rescuer、Helper、Playtester）がプレイヤーカードにバッジとして表示されます。",
+            "confirmTitle": "Discordの連携を解除しますか？",
+            "confirmBody": "連携を解除すると、Discordのバッジが外れます。",
+            "unlinked": "Discordの連携を解除しました。Discordのバッジは外れました。",
+            "lastIdentity": "唯一のログイン方法は連携を解除できません。",
+            "notConfigured": "現在、Discordを連携できません。後でもう一度お試しください。"
+        }
     },
     "authSignIn": {
         "label": "アカウントとクラウドセーブ",
@@ -46,7 +59,12 @@
         "syncOffline": "ログインしました。接続できるようになったら、クラウド同期を再試行します。",
         "signingOut": "ログアウトしています…",
         "signOutFailed": "ログアウトできませんでした。アカウントサーバーに接続できないため、この端末はログインしたままです。もう一度ログアウトを押してください。",
-        "saveOtherAccount": "この たんまつの セーブは べつの アカウントの ものです。がめんの しつもんに こたえてね。"
+        "saveOtherAccount": "この たんまつの セーブは べつの アカウントの ものです。がめんの しつもんに こたえてね。",
+        "discord": "Discordでログイン",
+        "discordLinked": "Discordを連携しました。サーバーのロールがプレイヤーカードにバッジとして表示されます。",
+        "discordEmailUnverified": "Discordアカウントに確認済みのメールアドレスがありません。GoogleかTwitchでログインしてから、設定でDiscordを連携してください。",
+        "discordIdentityInUse": "そのDiscordアカウントはすでに別のプレイヤーと連携しています。",
+        "discordNotConfigured": "現在、Discordでログインできません。GoogleかTwitchを使うか、ゲストとして遊んで後でログインしてください。"
     },
     "service_availability": {
         "offline_title": "オフラインです",

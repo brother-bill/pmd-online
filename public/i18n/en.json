@@ -11,7 +11,20 @@
         "unlinked": "{{provider}} unlinked.",
         "unavailable": "Nothing changed. Account settings could not reach the service. Try again later.",
         "unknown": "Your sign-in methods cannot be checked right now. Try again when connected.",
-        "signedOut": "Sign in to manage your sign-in methods."
+        "signedOut": "Sign in to manage your sign-in methods.",
+        "discord": {
+            "linked": "Discord: linked",
+            "notLinked": "Discord: not linked",
+            "link": "Link Discord",
+            "unlink": "Unlink",
+            "unlinkLabel": "Unlink Discord",
+            "hint": "Link Discord to show your server roles (SOS Rescuer, Helper, Playtester) as badges on your player card.",
+            "confirmTitle": "Unlink Discord?",
+            "confirmBody": "Unlinking removes your Discord badges.",
+            "unlinked": "Discord unlinked. Your Discord badges are removed.",
+            "lastIdentity": "You can't unlink your only way to sign in.",
+            "notConfigured": "Linking Discord is not available right now. Try again later."
+        }
     },
     "authSignIn": {
         "label": "Account and cloud saves",
@@ -46,7 +59,12 @@
         "syncOffline": "Signed in. Cloud sync will retry when reachable.",
         "signingOut": "Signing out…",
         "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again.",
-        "saveOtherAccount": "This device's save is from another account: see the prompt."
+        "saveOtherAccount": "This device's save is from another account: see the prompt.",
+        "discord": "Sign in with Discord",
+        "discordLinked": "Discord linked. Your server roles will show as badges on your player card.",
+        "discordEmailUnverified": "Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.",
+        "discordIdentityInUse": "That Discord account is already linked to another player.",
+        "discordNotConfigured": "Discord sign-in is not available right now. Use Google or Twitch, or play as a guest and sign in later."
     },
     "service_availability": {
         "offline_title": "You are offline",
