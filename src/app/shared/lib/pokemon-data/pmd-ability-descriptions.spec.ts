@@ -207,7 +207,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             out.push(/Sandstorm and hail never take HP from it/);
             break;
         case 'countsAsAsleep':
-            out.push(/acts as normal/, /Bad Dreams torments it/);
+            out.push(/acts as normal/, /Bad Dreams torments it/, /Hex hits it/);
             break;
         case 'statusMoveImmunity':
             out.push(/status move another Pokémon aims at it fails/, /whole team or the whole floor/);

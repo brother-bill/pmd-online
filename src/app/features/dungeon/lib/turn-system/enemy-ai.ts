@@ -66,6 +66,7 @@ import {
 } from './move-support';
 import {
     drawsAttacks,
+    countsAsAsleep,
     hasAfflictingStatus,
     hasStatus,
     isExposed,
@@ -864,7 +865,8 @@ function sureDamage(
             attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
-            defenderHasStatus: hasAfflictingStatus(foe),
+            // Comatose counts as asleep, as `strikeDamageContext` reads it.
+            defenderHasStatus: hasAfflictingStatus(foe) || countsAsAsleep(foe),
             defenderPoisoned: isPoisoned(foe),
             isCritical: false,
             isTeamMember: true,

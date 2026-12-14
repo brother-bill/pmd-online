@@ -21,7 +21,7 @@ export type MoveFlagImmunity = 'sound' | 'bullet' | 'powder';
  * and the drowsiness that comes before a sleep: what Leaf Guard (in sun)
  * and Comatose keep off their holder. Napping is one, so Rest fails for
  * either. Listed here because this file may not import the status engine;
- * `ability-major-statuses.spec.ts` holds it to the table.
+ * `holder-immunity-abilities.spec.ts` holds it to the table.
  */
 export const MAJOR_STATUSES_AND_DROWSY: readonly StatusType[] = [
     'sleep',
@@ -245,7 +245,8 @@ export type PMDAbilityMechanic =
     | { kind: 'weatherChipImmunity' }
     /**
      * Whatever reads "is this target asleep" counts the holder as asleep,
-     * though it acts as normal (Comatose). Bad Dreams is the one reader today.
+     * though it acts as normal (Comatose). Bad Dreams and Hex read it
+     * (`countsAsAsleep` in the status engine).
      */
     | { kind: 'countsAsAsleep' }
     /** Status moves other Pokémon aim at the holder fail (Good as Gold). */
@@ -1233,7 +1234,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Comatose: {
         name: 'Comatose',
         description:
-            'It is always half asleep, though it acts as normal, so no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it. Bad Dreams torments it as it would a sleeper.',
+            'It is always half asleep, though it acts as normal, so no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it. Bad Dreams torments it as it would a sleeper, and Hex hits it as hard as it hits a Pokémon with a status.',
         mechanic: { kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY] },
         also: [{ kind: 'countsAsAsleep' }],
     },

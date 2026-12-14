@@ -27,7 +27,15 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, isExposed, isPoisoned, statusAccuracyStages } from './status-engine';
+import {
+    countsAsAsleep,
+    hasAfflictingStatus,
+    hasStatus,
+    hasSureShot,
+    isExposed,
+    isPoisoned,
+    statusAccuracyStages,
+} from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
@@ -422,9 +430,10 @@ export function strikeDamageContext(
         defenderHpFraction: target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
         // Guts / Marvel Scale want "is something WRONG with it" —
         // the defensive half lives in the same array, and a Reflect
-        // is not a burn to profit from.
+        // is not a burn to profit from. A Comatose target counts as
+        // asleep, so Hex hits it as it hits a sleeper.
         attackerHasStatus: hasAfflictingStatus(attacker),
-        defenderHasStatus: hasAfflictingStatus(target),
+        defenderHasStatus: hasAfflictingStatus(target) || countsAsAsleep(target),
         // Venoshock's rule: poison alone, not any affliction.
         defenderPoisoned: isPoisoned(target),
         isCritical,

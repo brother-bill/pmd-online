@@ -14,7 +14,7 @@ import {
     abilityTurnsStatusMove,
     resolveDefenderOnHit,
 } from './ability-engine';
-import { strikeMoveAccuracy } from './strike-inputs';
+import { strikeDamageContext, strikeMoveAccuracy } from './strike-inputs';
 import { resetGameplayRng, setGameplayRng } from '../../../../shared/lib/util/rng';
 import { createEntityStats } from './entity-stats-factory';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -199,6 +199,15 @@ describe('Comatose: never statused, counted as asleep', () => {
         const sleeper = foe('Rattata');
         sleeper.statuses = [{ type: 'sleep', turnsLeft: 3 }];
         expect(countsAsAsleep(sleeper)).toBe(true);
+    });
+
+    it('Hex reads it as a Pokémon with a status', () => {
+        const user = hero('Gengar');
+        const komala = foe('Komala', 'Comatose');
+        const { context } = makeContext([user, komala]);
+        expect(strikeDamageContext(user, komala, 'Hex', {}, context, false).defenderHasStatus).toBe(true);
+        setOnlyAbility(komala, 'Run Away');
+        expect(strikeDamageContext(user, komala, 'Hex', {}, context, false).defenderHasStatus).toBe(false);
     });
 });
 
