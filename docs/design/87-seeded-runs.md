@@ -280,6 +280,31 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   result screen and real play data (where runs end, how long a floor takes)
   to set phase 2's pace rule from, instead of guessing it.
 
+#### §5.1.1 The run mode as built (SR-2, fleet job 9551, 2026-12-13)
+
+`DungeonRunService.startSeededRun(run)` plays a `seededRunFor` day or a
+`seededWeekFor` week. What it decided beyond §4.1:
+
+- **The synced level is the Pit's entry level** (`BALANCE.seededRunEntryLevel`,
+  5), because the floors use the Pit's enemy ramp. The daily's team is copies of your
+  own at that level, with that level's moves and no held items. The weekly's
+  team is the preset as written.
+- **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
+  Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
+- **No boss floors.** The 99th floor's stairs end the run as a clear.
+- **Rest gives the attempt up.** A seeded run never parks and is never
+  quicksaved. The ground menu's Rest row asks first and then ends the run as a
+  walk-out. So a reload does not resume an attempt yet. §4.1 wants it to
+  resume, and SR-3 has to add that with the one-attempt record, or a reload
+  spends the day's attempt.
+- **Nothing reaches the save.** That covers held-item equips, vitamins and
+  Gummis eaten in the run (no effect there), taught moves, move rank points,
+  recruits, missions, story floors, money and loot. The run ends on a results
+  dialog and writes nothing. SR-3's result screen replaces that dialog.
+- **The refusal** is `dungeon.seeded.refuse.daily-generator` (or
+  `weekly-generator`), with the build's and the run's generator versions.
+  The caller shows it. A segment this registry lacks is refused as well.
+
 ### §5.2 Phase 2: recorded attempts, friends-only board
 
 - **Attempt tickets** on the acquisition run's pattern:

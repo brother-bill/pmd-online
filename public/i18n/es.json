@@ -18780,6 +18780,9 @@
                 "foe": "¡Apareció un enemigo! {{name}} deja de descansar.",
                 "hurt": "{{name}} recibió daño y deja de descansar.",
                 "status": "{{name}} deja de descansar."
+            },
+            "seeded": {
+                "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!"
             }
         },
         "hud": {
@@ -19270,6 +19273,33 @@
         },
         "pit": {
             "name": "Sima de las 104 Pruebas"
+        },
+        "seeded": {
+            "name": {
+                "daily": "Descenso diario",
+                "weekly": "Prueba semanal"
+            },
+            "refuse": {
+                "daily-generator": "Esta versión juega otra edición del Descenso diario de hoy (gen {{build}}; la de hoy es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
+            },
+            "results": {
+                "heading": {
+                    "cleared": "¡Descenso completado!",
+                    "gave-up": "Intento abandonado"
+                },
+                "subheading": {
+                    "cleared": "{{dungeon}}: tu equipo llegó al último piso. De una partida con semilla no te llevas nada.",
+                    "gave-up": "{{dungeon}}: tu equipo se retiró. De una partida con semilla no te llevas nada."
+                }
+            },
+            "give-up": {
+                "title": "¿Abandonar este intento?",
+                "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
+                "yes": "Abandonar",
+                "no": "Seguir"
+            }
         }
     },
     "title": {
