@@ -12951,6 +12951,8 @@
             "start": {
                 "title": "The army run",
                 "lede": "Entry costs {{fee}} P from your carried Poké. Marowak offers you three Pokémon and you pick one to start, and after every bout you take one more, up to {{cap}}. Climb {{bouts}} bouts: every win adds a prize to your purse, and you may cash out between bouts. Each lost bout costs one of your {{hearts}} hearts, and only the Final takes a bet.",
+                "marowak": "Marowak taps the sand with a bone club: \"First time in my arena? Ask, and I'll show you how it all works.\"",
+                "howTo": "How does this work?",
                 "go": "Pay {{fee}} P and enter",
                 "short": "You need {{fee}} P carried to enter.",
                 "last": "Last run:"
