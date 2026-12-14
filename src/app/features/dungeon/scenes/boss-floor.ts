@@ -4,11 +4,13 @@ import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
-import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossWaveBreak, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossHidingPeeks, bossStoryAlsoPlays, bossWaveBreak, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
-import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
-import type { FloorStage } from './floor-staging';
+import { endStaging, floorStagingHost, layFloorProp, liveEntityBody, newStagingState, playStagingDirection, returnFromStaging } from './floor-staging';
+import type { FloorProp, FloorStage } from './floor-staging';
+import { hidingFloorFor, type HidingFloorRow } from '../config/hiding-floor.config';
+import { clampHidingStep, hidingFloorOver, hidingFloorPlays, hidingStepAfter } from '../lib/boss/hiding-floor';
 import { STORY_GUESTS, isStoryGuestId } from './story-guests';
 import { isKeeperDirection } from './keeper-scene';
 import type { KeeperBlock, KeeperLine } from './keeper-scene';
@@ -127,6 +129,7 @@ import type { PartySceneWaitService } from '../../multiplayer/services/party-sce
 import {
     bossSceneId,
     scenePhaseCheck,
+    scenePhaseRank,
     sceneVerdict,
     sceneWaitNotice,
     type FloorSceneState,
@@ -158,6 +161,7 @@ import type {
     WitnessedSceneSkip,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
+import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
 
 /**
  * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
@@ -280,6 +284,28 @@ export interface BossFloorHost {
     leaveSceneToTown?(): void;
     /** The live floor's stage for a staging direction (`floor-staging.ts`): a forme change's beat (owner R82). */
     floorStage?(): FloorStage | null;
+}
+
+/**
+ * A Hiding floor's walk on one arena visit (doc 71 §15 item 7,
+ * `BossFloor.hiding`): the row, the board it is judged on, how many peeks
+ * the team has reached (`step`: the host's order in a party), the peek
+ * whose bush stands here (`shown`) and the last one whose line this client
+ * said (`said`), and whether every peek is reached and the intro has begun.
+ */
+interface HidingWalk {
+    readonly dungeonId: string;
+    readonly row: HidingFloorRow;
+    readonly engine: TurnEngine;
+    /** The boss's intro on the live floor (`DungeonScene.runHiddenBossIntro`). */
+    readonly introFromHiding: () => Promise<void>;
+    step: number;
+    shown: number;
+    said: number;
+    bush: FloorProp | null;
+    /** A peek (or the end) is being staged: the poll stages nothing else meanwhile. */
+    busy: boolean;
+    over: boolean;
 }
 
 /** A boss scene's hold on the camera — `BossFloor.bossScene`. */
@@ -470,6 +496,12 @@ export class BossFloor {
     private sceneAheadResynced = false;
     /** The phase check's poll while a scene is open. */
     private sceneWatch: Phaser.Time.TimerEvent | null = null;
+    /**
+     * This arena's Hiding floor walk (doc 71 §15 item 7), or null: every
+     * other floor, and a visit whose scene is not the Keeper row's own.
+     * Kept across a same-floor rebuild; cleared by a new arena.
+     */
+    private hiding: HidingWalk | null = null;
 
     constructor(private readonly host: BossFloorHost) {}
 
@@ -524,6 +556,8 @@ export class BossFloor {
      * then ends its fight as it always did.
      */
     mayEndFight(): boolean {
+        // A Hiding floor's walk has no fight on it to end.
+        if (this.scenePhase === 'hiding') return false;
         if (this.leadsScene()) return true;
         const shared = this.sharedScene();
         if (!shared) return true;
@@ -651,6 +685,256 @@ export class BossFloor {
         }
     }
 
+    // ─── A Hiding floor (doc 71 §15 item 7, hiding-floor.ts) ───
+
+    /**
+     * Does this arena hide its boss on this visit? It has a row
+     * (`hiding-floor.config.ts`) and its Keeper scene has a peek block for
+     * each tile, the scene this floor plays is the Keeper row's own beat
+     * (the first visit's: a revisit, the wild pair and free play keep the
+     * ordinary floor), the story guardian's scene can play, and in a party
+     * every member's build speaks the `hiding` phase. A guest whose host
+     * has already opened its intro (or gone past it) walks nothing and goes
+     * into its own. A walk already open on this arena (a same-floor
+     * rebuild) goes on.
+     */
+    async hidingFloorDue(): Promise<boolean> {
+        const dungeonId = this.host.run.dungeon()?.id;
+        if (!dungeonId) return false;
+        if (this.hiding?.dungeonId === dungeonId) return !this.hiding.over;
+        const row = hidingFloorFor(dungeonId);
+        if (!row || bossHidingPeeks(dungeonId)?.length !== row.peeks.length) return false;
+        if (!this.isStoryGuardianRun() || !this.supportsBossPartyChoices()) return false;
+        const shared = this.sharedScene();
+        if (!this.leadsScene() && shared?.sceneId === this.sceneId() && scenePhaseRank(shared.phase) > scenePhaseRank('hiding')) {
+            return false;
+        }
+        return hidingFloorPlays({
+            row,
+            sceneBeat: await this.sceneStoryBeat(),
+            rowBeat: bossStoryBeatOf(dungeonId),
+            partySpeaks: !this.host.session.isActive() || this.host.floorSync.partySpeaksHiding(),
+        });
+    }
+
+    /** A walk is open on this arena: the stage it asks the director for once, a rebuild does not ask again. */
+    hidingWalkOpen(): boolean {
+        return this.hiding !== null && !this.hiding.over;
+    }
+
+    /**
+     * Open the Hiding floor's walk on `engine`'s board. The boss is not on
+     * it, the turn loop runs and the party walks freely; `pollHiding` shows
+     * each peek in turn. The authority orders the phase (`hiding`, `step`
+     * the peeks reached), and a guest takes the host's step. Once every
+     * peek is reached, `introFromHiding` plays the boss's intro on the live
+     * floor. A same-floor rebuild keeps the peeks reached and the lines
+     * said, and stands the bush up again at the current peek.
+     */
+    beginHiding(engine: TurnEngine, introFromHiding: () => Promise<void>): void {
+        const dungeonId = this.host.run.dungeon()?.id;
+        const row = hidingFloorFor(dungeonId);
+        if (!dungeonId || !row) return;
+        const kept = this.hiding?.dungeonId === dungeonId ? this.hiding : null;
+        kept?.bush?.destroy();
+        const step = kept?.step ?? 0;
+        this.hiding = {
+            dungeonId,
+            row,
+            engine,
+            introFromHiding,
+            step,
+            // A rebuild stands the current peek up again, quietly: its line was said.
+            shown: Math.min(step, row.peeks.length - 1) - 1,
+            said: kept?.said ?? -1,
+            bush: null,
+            busy: false,
+            over: false,
+        };
+        if (this.scenePhase === null) this.enterScenePhase('hiding');
+        // A rebuild's walk orders the step it kept (a fresh one ordered 0 above).
+        if (step > 0) this.announceHidingStep();
+        mplog('host', `scene ${this.sceneId()}: hiding — ${row.peeks.length} peeks, ${step} reached`);
+    }
+
+    /** The authority orders the walk's step for the party (a no-op solo, as every scene order is). */
+    private announceHidingStep(): void {
+        const walk = this.hiding;
+        if (!walk || this.scenePhase !== 'hiding') return;
+        this.sceneStep = walk.step;
+        if (this.leadsScene()) this.host.floorSync.hostAnnounceScenePhase(this.sceneId(), 'hiding', walk.step);
+    }
+
+    /** A guest: the host's step (never back), or every peek reached once the host's stream is past the walk. */
+    private followHostHiding(walk: HidingWalk): void {
+        const shared = this.sharedScene();
+        if (!shared || shared.sceneId !== this.sceneId()) return;
+        const step = shared.phase === 'hiding' ? clampHidingStep(walk.row, shared.step) : walk.row.peeks.length;
+        if (step <= walk.step) return;
+        walk.step = step;
+        if (this.scenePhase === 'hiding') this.sceneStep = step;
+    }
+
+    /**
+     * Where the party's walkers stand on THIS board: our leader, and each
+     * teammate's leader as its grid marker (`RemotePeerEntity`). The
+     * authority judges the peeks on these, so a party has one answer.
+     */
+    private hidingWalkers(): GridPosition[] {
+        const walkers: GridPosition[] = [];
+        const player = this.host.player;
+        if (player) walkers.push({ ...player.currentGridPosition });
+        for (const ally of this.host.entityGrid?.getAllAllies() ?? []) {
+            if (ally.isRemotePeer && ally.stats.hp > 0) walkers.push({ ...ally.position });
+        }
+        return walkers;
+    }
+
+    /**
+     * Every frame (`DungeonScene`'s update), while a walk is open. The
+     * authority counts the current peek reached when any walker on its
+     * board stands at it, and orders the step; a guest takes the host's.
+     * Staging waits for `canStage` (no dialog, menu or scene up, the leader
+     * not mid-step; asked only while a walk is open) and the last peek's staging, then shows the peeks in
+     * order, each line said once. With every peek reached the bush goes,
+     * and the boss's intro begins from where the last one was.
+     */
+    pollHiding(canStage: () => boolean): void {
+        const walk = this.hiding;
+        if (!walk || walk.over || this.host.turnEngine !== walk.engine) return;
+        if (this.leadsScene()) {
+            const next = hidingStepAfter(walk.row, walk.step, this.hidingWalkers());
+            if (next !== walk.step) {
+                walk.step = next;
+                mplog('host', `scene ${this.sceneId()}: hiding — peek ${next} of ${walk.row.peeks.length} reached`);
+                this.announceHidingStep();
+            }
+        } else {
+            this.followHostHiding(walk);
+        }
+        if (walk.busy || !canStage()) return;
+        const last = walk.row.peeks.length - 1;
+        if (walk.shown < Math.min(walk.step, last)) {
+            this.stageHiding(walk, () => this.showPeek(walk, walk.shown + 1));
+        } else if (hidingFloorOver(walk.row, walk.step)) {
+            this.stageHiding(walk, () => this.leaveHiding(walk));
+        }
+    }
+
+    /** One staging step of the walk, the poll held off until it ends. */
+    private stageHiding(walk: HidingWalk, work: () => Promise<void>): void {
+        walk.busy = true;
+        void work()
+            .catch(this.host.crashReports.reportRejection('dungeon/hiding-floor'))
+            .finally(() => {
+                walk.busy = false;
+            });
+    }
+
+    /** The walk is still this visit's: the same arena, board and scene. */
+    private hidingLive(walk: HidingWalk): boolean {
+        return this.hiding === walk && this.host.turnEngine === walk.engine && this.host.stage.scene.isActive();
+    }
+
+    /**
+     * Peek `index`: the last bush goes, the mask bush stands on the peek's
+     * tile (`layFloorProp`), and the first time this client shows it, the
+     * camera goes to it and the peek's block is said (its clack and line,
+     * `KeeperSceneSpec.peeks`). The input is held while it plays.
+     */
+    private async showPeek(walk: HidingWalk, index: number): Promise<void> {
+        const active = () => this.hidingLive(walk) && !walk.over;
+        const release = this.host.playerAdapter?.holdPrompt();
+        const held = this.host.cutsceneActive;
+        this.host.cutsceneActive = true;
+        try {
+            const before = walk.bush;
+            walk.bush = null;
+            await before?.remove();
+            if (!active()) return;
+            const tile = walk.row.peeks[index];
+            const art = { key: storyPropTextureKey('maskBush'), load: () => loadStoryProp(this.host.stage, 'maskBush') };
+            const bush = await layFloorProp(this.host.stage, art, tile, {
+                reducedMotion: this.host.uiSettings.reduceMotion(),
+                inMs: BALANCE.hidingFloor.bushInMs,
+                outMs: BALANCE.hidingFloor.bushOutMs,
+                alive: active,
+            });
+            if (!active()) {
+                bush?.destroy();
+                return;
+            }
+            walk.bush = bush;
+            walk.shown = index;
+            if (walk.said >= index) return;
+            walk.said = index;
+            await this.sayPeek(walk, index, active);
+        } finally {
+            this.host.cutsceneActive = held;
+            release?.();
+        }
+    }
+
+    /** The peek's block on the live floor, the camera on the bush while it is said (a cut under Reduce motion). */
+    private async sayPeek(walk: HidingWalk, index: number, active: () => boolean): Promise<void> {
+        const def = this.host.run.dungeon();
+        const block = bossHidingPeeks(walk.dungeonId)?.[index];
+        if (!def || !block) return;
+        const tile = walk.row.peeks[index];
+        const bushBody = (): CutsceneBody | null => {
+            const image = walk.bush?.image;
+            if (!image?.active) return null;
+            return {
+                target: () => (image.active ? { x: image.x, y: image.y - image.displayHeight / 2, displayHeight: image.displayHeight } : null),
+                facing: () => 'down',
+                face: () => undefined,
+                walkTo: async () => undefined,
+                playOnce: async () => undefined,
+                preloadAnimations: async () => undefined,
+            };
+        };
+        const stage = this.host.floorStage?.() ?? null;
+        const staging = newStagingState();
+        const host = stage ? floorStagingHost(stage, { origin: { ...tile }, body: bushBody, displayOnly: true }) : null;
+        try {
+            if (host) await bounded(playStagingDirection(host, { pan: 'keeper' }, staging));
+            if (!active()) return;
+            const speaker = { species: def.boss.species, dexNo: def.boss.dexNo, name: def.boss.species };
+            await this.sayOnLiveFloor(block, speaker, { origin: { ...tile }, body: bushBody, active });
+            if (host && active()) await returnFromStaging(host, staging, active);
+        } finally {
+            if (host && active()) endStaging(host, staging);
+        }
+    }
+
+    /**
+     * Every peek is reached: the last bush goes, and the boss jumps out of
+     * it. Its intro plays on the live floor (`introFromHiding`), from the
+     * boss's own tile, which is where the last peek was.
+     */
+    private async leaveHiding(walk: HidingWalk): Promise<void> {
+        walk.over = true;
+        const bush = walk.bush;
+        walk.bush = null;
+        mplog('host', `scene ${this.sceneId()}: hiding — every peek reached, the intro`);
+        await bush?.remove();
+        if (!this.hidingLive(walk)) return;
+        await walk.introFromHiding();
+    }
+
+    /** Read-only view of a Hiding floor's walk, for specs and `__pmdTestApi`; null with none. */
+    hidingSnapshot(): { dungeonId: string; step: number; shown: number; said: number; peeks: number; over: boolean } | null {
+        const walk = this.hiding;
+        if (!walk) return null;
+        return { dungeonId: walk.dungeonId, step: walk.step, shown: walk.shown, said: walk.said, peeks: walk.row.peeks.length, over: walk.over };
+    }
+
+    /** Drop the walk and its bush: a new arena, or the scene going down. */
+    private dropHiding(): void {
+        this.hiding?.bush?.destroy();
+        this.hiding = null;
+    }
+
     /** Read-only view of the party scene, for `__pmdTestApi.partyScene()`. */
     sceneSnapshot(): { sceneId: string; local: ScenePhase | null; step: number; shared: FloorSceneState | null; leading: boolean; legacy: boolean } {
         return {
@@ -769,6 +1053,7 @@ export class BossFloor {
     shutdown(): void {
         this.stopSceneWatch();
         this.scenePhase = null;
+        this.dropHiding();
         this.dropInvertedArena();
         this.dropFightChain();
         if (this.bossScene) {
@@ -822,6 +1107,7 @@ export class BossFloor {
         // A new arena is a new scene: nothing of the last one's phase carries.
         this.stopSceneWatch();
         this.scenePhase = null;
+        this.dropHiding();
         this.host.bossCarry = null;
         this.resetFormes();
         this.host.enemyCarry = null; // a new floor never restores the old one's mobs
@@ -2043,6 +2329,8 @@ export class BossFloor {
                 if (!isActive()) throw visitLost();
             },
             ...(witnessedSkip ? { witnessedSkip } : {}),
+            // A Hiding floor said its peeks on the floor: the intro does not say them again.
+            peeksPlayed: this.hiding !== null,
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
@@ -2851,7 +3139,9 @@ export class BossFloor {
                     finish();
                     return;
                 }
-                if (this.scenePhase === 'intro' || this.scenePhase === 'outro') {
+                // Our own walk (a Hiding floor's) is a scene of ours too: the
+                // host's intro is ours next, not a wait to announce.
+                if (this.scenePhase === 'hiding' || this.scenePhase === 'intro' || this.scenePhase === 'outro') {
                     started = null;
                     this.host.sceneWait?.clear(owner);
                     return;

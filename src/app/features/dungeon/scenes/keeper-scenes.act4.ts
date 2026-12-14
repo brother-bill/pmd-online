@@ -433,16 +433,27 @@ export const FEZANDIPITI_REVISIT = revisitOf('fezandipiti', 'playful');
 const OG = firstScene('ogerpon');
 
 /**
- * The Hiding mood (doc 13 §11) is told, not staged: there is no boss floor
- * without its boss yet (doc 71 §15 item 7), so the three peeks and the cry
- * are narrated and Ogerpon shimmers in on the third ('unseen').
+ * The Hiding mood (doc 13 §11), staged: on the first visit the boss floor
+ * builds without Ogerpon (doc 71 §15 item 7, `hiding-floor.config.ts`). A
+ * mask peeks out of a bush, the team follows it across the floor three
+ * times, one `peeks` block a peek, and Ogerpon jumps out at the third
+ * ('unseen'). A party with a member whose build cannot play that floor
+ * hears the peeks at the start of the intro instead (`introBlock`).
  */
 export const OGERPON_FIRST: KeeperSceneSpec = {
     mood: 'unseen',
     ambience: 'hiding-forest',
-    // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
+    // Each peek: the bush with the teal mask in it (art pass 2), its clack
+    // and the line. On the live floor the bush stands on the peek's tile
+    // (`HidingFloor`), so the `{ prop }` is the intro's, when the peeks are
+    // said there (a live floor drops it, `floorEncounterBeats`).
+    peeks: [
+        [{ prop: 'maskBush' }, ...storySfxCue('maskClack'), narrator(`${OG}.hide.0`)],
+        [...storySfxCue('maskClack'), narrator(`${OG}.hide.1`)],
+        [...storySfxCue('maskClack'), narrator(`${OG}.hide.2`)],
+    ],
     // First sight (doc 71 §23): the Partner, caught with the masks.
-    intro: [{ prop: 'maskBush' }, ...storySfxCue('maskClack'), narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
+    intro: [k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
     challenge: [k(`${OG}.challenge.1`, 'Worried')],
     outro: [
         hero(`${OG}.outro.1`),

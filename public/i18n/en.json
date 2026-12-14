@@ -16632,8 +16632,9 @@
             "ogerpon": {
                 "first": {
                     "hide": {
-                        "0": "Nobody is in the arena. A teal mask peeks out of a bush, and a cry, Gapon!, comes from somewhere else entirely.",
-                        "1": "The team follows the cry across the floor, once, twice, three times. On the third, Ogerpon jumps out, frightened."
+                        "0": "Nobody is in the arena. A teal mask peeks out of a bush, and ducks back in.",
+                        "1": "The bush is empty. Gapon! The cry comes from somewhere else entirely, and the mask peeks out over there.",
+                        "2": "Empty again. Gapon!, closer this time. The mask is waiting at the far edge of the floor."
                     },
                     "intro": {
                         "1": "(a clack of a wooden mask) GAPON! …You smell like my masks. THIEVES.",

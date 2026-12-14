@@ -8,7 +8,7 @@ import { moltresEncounter } from '../scenes/moltres-encounter';
 import type { EncounterStory } from '../scenes/moltres-encounter';
 import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { playKeeperIntro, playKeeperOutro } from '../scenes/keeper-scene';
-import type { KeeperFormeChange, KeeperMemory, KeeperSceneSpec, KeeperWaveBreak } from '../scenes/keeper-scene';
+import type { KeeperBlock, KeeperFormeChange, KeeperMemory, KeeperSceneSpec, KeeperWaveBreak } from '../scenes/keeper-scene';
 import {
     ARTICUNO_REVISIT,
     ENTEI_FIRST,
@@ -566,6 +566,14 @@ export function bossFormeChange(dungeonId: string, forme: string): KeeperFormeCh
  */
 export function bossWaveBreak(dungeonId: string, member: string): KeeperWaveBreak | null {
     return bossEncounter(dungeonId).story?.first.waveBreaks?.find(wave => wave.member === member) ?? null;
+}
+
+/**
+ * A Hiding floor's peeks (doc 71 §15 item 7, `KeeperSceneSpec.peeks`): one
+ * block a peek, read off the row's first-visit scene, or null.
+ */
+export function bossHidingPeeks(dungeonId: string): readonly KeeperBlock[] | null {
+    return bossEncounter(dungeonId).story?.first.peeks ?? null;
 }
 
 /** What a boss floor is deciding between (`bossSceneSource`). */

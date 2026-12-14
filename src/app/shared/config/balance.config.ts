@@ -1654,6 +1654,22 @@ export const BALANCE = {
     },
 
     /**
+     * A Hiding floor (doc 71 §15 item 7, `hiding-floor.ts`): the boss floor
+     * with no boss on it yet, and three peeks to follow across it.
+     *
+     * - `peekReachTiles`: a walker this many tiles from the peek, or nearer
+     *   (Chebyshev: a diagonal neighbor is one), has reached it. One is
+     *   standing beside the bush; the bush's own tile counts too.
+     * - `bushInMs` / `bushOutMs`: the mask bush's pop in at a peek and out
+     *   once it is reached. Under Reduce motion it appears and goes at once.
+     */
+    hidingFloor: {
+        peekReachTiles: 1,
+        bushInMs: 260,
+        bushOutMs: 200,
+    },
+
+    /**
      * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
      * two Walk frames held as a wiggle and then one Hop.
      *
