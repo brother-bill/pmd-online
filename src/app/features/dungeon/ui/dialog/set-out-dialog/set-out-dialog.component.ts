@@ -2773,7 +2773,7 @@ export class SetOutDialogComponent {
         }
     }
 
-    /** The old gate's story-quest read, unchanged. */
+    /** The old gate's story-quest read: the square board's quests (`StoryQuestDef.board`). */
     private async loadStoryQuests(): Promise<void> {
         try {
             const [missions, profile] = await Promise.all([this.save.getMissions(), this.save.getProfile()]);
@@ -2798,6 +2798,10 @@ export class SetOutDialogComponent {
                     beats: storyBeatIds(profile.story),
                     claimedQuestIds: storyIds(status => status === 'claimed'),
                     acceptedQuestIds: storyIds(status => status !== 'claimed'),
+                    // The gate offers what the square's board does: a quest
+                    // posted on a place's own board (Kirlia's at Lastlight)
+                    // is offered there only, and counted here once taken.
+                    board: 'square',
                 }),
             );
         } catch {

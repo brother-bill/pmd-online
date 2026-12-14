@@ -5,7 +5,8 @@ vi.mock('phaser', async () => (await import('../../../../../testing/phaser.mock'
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
-import { HALFTURN_MAP, HARROWFIELD_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
+import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
+import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import {
     HalfturnScene,
@@ -149,5 +150,50 @@ describe('region maps: the regional Luminous Spring', () => {
         const saltlight = springScene(SALTLIGHT_MAP);
         await saltlight.scene.openStation('pond');
         expect(saltlight.open).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Kirlia's board at Lastlight (doc 71 §15 item 16): a station beside the
+ * Spring's, and the bulletin board it opens is told which board it is, so
+ * only the quests homed there are posted on it.
+ */
+describe("region maps: a region's own quest board", () => {
+    function boardScene(map: RegionMapDef) {
+        const closed = new Subject<void>();
+        const open = vi.fn(() => ({ closed }));
+        const openDialog = vi.fn(() => ({ closed }));
+        const scene = Object.assign(Object.create(LastlightScene.prototype) as object, {
+            region: map,
+            dialogBusy: false,
+            dialogService: { open, openDialog },
+        }) as unknown as {
+            districtStations(): readonly { key: string; anchor: string }[];
+            openStation(key: string): Promise<void>;
+            dialogBusy: boolean;
+        };
+        return { scene, open, openDialog, closed };
+    }
+
+    it('Lastlight keeps one on its board, and opens the bulletin board as Lastlight\'s', async () => {
+        const { scene, open, openDialog, closed } = boardScene(LASTLIGHT_MAP);
+        expect(scene.districtStations().map(station => [station.key, station.anchor])).toEqual([['board', 'board']]);
+        await scene.openStation('board');
+        expect(openDialog).toHaveBeenCalledWith(BULLETIN_BOARD_DIALOG, { data: { board: 'lastlight' } });
+        expect(open).not.toHaveBeenCalled();
+        // The map holds every other walk-up until the board closes.
+        expect(scene.dialogBusy).toBe(true);
+        closed.next();
+        await Promise.resolve();
+        expect(scene.dialogBusy).toBe(false);
+    });
+
+    it('a region with no board of its own opens nothing for the key', async () => {
+        const { scene, open, openDialog } = boardScene(SALTLIGHT_MAP);
+        expect(scene.districtStations().map(station => station.key)).toEqual(['spring']);
+        await scene.openStation('board');
+        expect(openDialog).not.toHaveBeenCalled();
+        expect(open).not.toHaveBeenCalled();
+        expect(scene.dialogBusy).toBe(false);
     });
 });

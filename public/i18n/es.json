@@ -10444,7 +10444,7 @@
                     "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
                 },
                 "outro": {
-                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "1": "El matón huye hacia el Barranco con la máscara agrietada.",
                     "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
                 }
             },
@@ -11432,6 +11432,10 @@
             "region": {
                 "title": "Tablón de {{region}}",
                 "empty": "No hay nada publicado para {{region}} por ahora."
+            },
+            "lastlight": {
+                "title": "Tablón de Lastlight",
+                "empty-accepted": "No has aceptado nada de este tablón."
             }
         },
         "ledger": {
