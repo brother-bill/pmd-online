@@ -2165,7 +2165,8 @@
             "party-start": "Your party is choosing a reply.",
             "party-result": "The party chose: {{option}}",
             "speaker": "{{name}}:",
-            "thinking": "{{name}}, thinking"
+            "thinking": "{{name}}, thinking",
+            "chorus": "Everyone"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -16813,7 +16814,6 @@
                     "1": "…I'll get there. Everyone. Like at the start."
                 },
                 "oath": {
-                    "0": "(Everyone, together, in one voice.)",
                     "1": "While one lamp is lit, nothing lit is lost."
                 },
                 "close": {

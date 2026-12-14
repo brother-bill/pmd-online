@@ -62,7 +62,17 @@ const STATE_FILE = here('../../../../i18n/translation-state.json');
 // ─── the data ───
 
 export type SnapshotRow =
-    | { kind: 'line'; depth: number; speaker: string; key: string; voice?: string; bubble?: true; thought?: true }
+    | {
+          kind: 'line';
+          depth: number;
+          speaker: string;
+          key: string;
+          voice?: string;
+          bubble?: true;
+          thought?: true;
+          /** Said in unison by these (a chorus: one box, every face in a row), each named as a lone line names them. */
+          chorus?: string[];
+      }
     | { kind: 'prompt'; depth: number; speaker: string; key: string }
     | { kind: 'option'; depth: number; key: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -299,6 +309,7 @@ function renderRow(row: SnapshotRow, ctx: RenderContext): Html | null {
         row.kind === 'prompt' ? 'asks' : null,
         row.kind === 'line' && row.thought ? 'thinking' : null,
         row.kind === 'line' && row.bubble ? 'speech bubble' : null,
+        row.kind === 'line' && row.chorus ? `together: ${row.chorus.map(speaker => speakerName({ speaker }, ctx.packs)).join(', ')}` : null,
     ].filter(Boolean);
     return html`<li class="story-script-line"${depth} data-line="${row.key}">
 <p class="story-script-who">${who}${how.length ? html` <span class="story-script-how">(${how.join(', ')})</span>` : null} <code>${row.key}</code></p>

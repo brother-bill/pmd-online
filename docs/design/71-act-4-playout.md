@@ -707,9 +707,11 @@ at the pier's end, turned and emoted over, his M lantern off the pier's end.
 Celebi, when met, giggles from nowhere and then shows in the air at the far
 edge. The Partner's blank lantern for Jirachi and then the full one go in off
 the pier's end, the full one lit brightest (`bright`). For the oath the cast
-turns to the pond and a glyph runs along the row. Nobody walks; reduced
-motion drops the dip, pans and hops, and sets every lantern lit at rest. The
-choral oath box stays out of scope (§15 item 20).
+turns to the pond and a glyph runs along the row, then everyone on stage
+says it in one box, every face in a row and the words typed once
+(`StoryLine.chorus`, `act4OathChorus`; built 2026-12-14). Nobody walks;
+reduced motion drops the dip, pans and hops, and sets every lantern lit at
+rest.
 
 **A4-4b, "The walk to the gate"** (E, trimmable, the square, the next
 morning; beat `act4.walk`). Doc 13's "the whole town walks the team to the
@@ -1428,9 +1430,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       paintings (`guild-hall`, `hill-dusk`, `partner-town-dusk`; art pass 2,
       doc 68 §3.2), not sets; the Return's well half plays in the square at dusk. Evensong
       is not a visitable district or a Zosma room yet.
-    - **The festival's choral oath box** (every portrait in a row, letter by
-      letter in unison) and **the lantern wall's closed vocabulary** (item
-      8): the oath is a narrated line; the lanterns are the authored set.
+    - **The lantern wall's closed vocabulary** (item 8): the lanterns are
+      the authored set. The festival's choral oath box (every portrait in a
+      row, letter by letter in unison) was built on 2026-12-14
+      (`StoryLine.chorus`).
     - **The Return's rising subtitles** (item 13): the voices are story
       boxes, one after another, not several drifting on screen at once.
     - **Phase 1 as three waves** (item 11): one fight with Pecharunt and the
@@ -1819,7 +1822,8 @@ subtree. The act card is `story.campaign.act4.card.*`.
   prose: `festival.open.1`, the lantern lines (`festival.bidoof.*.0`,
   `tyranitar.1`, `zangoose.1`, `rascal.0`, `whiscash.2`, `kecleon.*`,
   `latias.*`, `ogerpon.0`, `lanturn.1`, `celebi.0`, `jirachi.0`,
-  `lantern.*.0`, `ribbon.0`, `hero.0`), `oath.0`, `close.0`;
+  `lantern.*.0`, `ribbon.0`, `hero.0`), `close.0` (`oath.0`, the narrated
+  "(Everyone, together, in one voice.)", went when the oath became a chorus);
   `walk.open.*`, `well.1`, `ember.0`, `gate.1`; `mouth.*.0`,
   `mouth.concede.2`; `lost-and-found.0`, `.1`; Pecharunt's `intro.0`,
   `intro.12`, `refusal.door.2`, `waves.0`, `phase2.0`, `.1`, `.3`,
@@ -2380,11 +2384,11 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 - #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13, 15, and item 3's
   road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
   Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
-  bells as key items; the little dance as a hero emote; the choral oath box
-  and the lantern wall's closed vocabulary (designed in doc 92); the
-  Return's rising subtitles; Act 4's dotted road on the Gate map
-  (`CAMPAIGN_ROUTE` stops at Act 3). The credits roll is built (2026-12-14,
-  §9).
+  bells as key items; the little dance as a hero emote; the lantern wall's
+  closed vocabulary (designed in doc 92); the Return's rising subtitles;
+  Act 4's dotted road on the Gate map (`CAMPAIGN_ROUTE` stops at Act 3). The
+  credits roll (§9) and the choral oath box (§7, `StoryLine.chorus`) are
+  built (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
   lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
   bargain and the chalk star.

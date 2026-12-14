@@ -25,7 +25,7 @@ import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
-import { STORY_PORTRAIT, placeStoryPortrait } from './story-portrait-placement';
+import { STORY_CHORUS, STORY_PORTRAIT, placeStoryChorus, placeStoryPortrait, storyChorusRowWidth } from './story-portrait-placement';
 import { parseStoryMarkup } from './story-markup';
 import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
@@ -78,6 +78,15 @@ function portraitIdOf(speaker: StorySpeaker): string | null {
     return String(speaker.dexNo).padStart(4, '0');
 }
 
+/** A chorus face's size before `layoutChorus` has written one: the `.chorus-face` rule's fallback. */
+const STORY_CHORUS_DEFAULT_SIZE = 48;
+
+/** One face of a chorus row: its image once resolved, or the "?" face when it has none. */
+interface ChorusFace {
+    url: string | null;
+    missing: boolean;
+}
+
 /** One selectable option of an inline choice (doc 14 §4). */
 export interface StoryChoiceOption {
     /** Recorded option key ('take', 'refuse', 'name', …). */
@@ -119,6 +128,16 @@ export interface StoryChoice {
 export interface StoryLine {
     text: string;
     speaker?: StorySpeaker;
+    /**
+     * Said by all of these at once, in unison (doc 71 §7: the town's Lamp
+     * oath). The box draws every one of their faces in one row over the
+     * line, each in its own coat as `speaker` would be, and types the line
+     * ONCE: they say it together. The name tag and the screen reader's
+     * speaker label both say "Everyone" (`story.box.chorus`). A chorus line
+     * has no `speaker`; one that names both draws the chorus. Built with
+     * `StoryScript.chorus` (`sceneChorus` for a scene's line table).
+     */
+    chorus?: readonly StorySpeaker[];
     /**
      * A rank badge drawn above the line — the rank-up ceremony (doc 04
      * §Badges), which is the one place this box shows a team's rank rather
@@ -334,7 +353,29 @@ export type StoryTextResult = Record<string, string>;
                  class on this element, written by layoutPortrait() before
                  the frame is painted. -->
             <div #storyBody class="story-body">
-                @if (speaker()) {
+                @if (chorus().length) {
+                    <!-- A chorus (StoryLine.chorus): every face in one row
+                         inside the box, the name tag "Everyone" under it.
+                         aria-hidden for the reason the single face is: the
+                         speaker label beside the line says who speaks. The
+                         row's face size is written by layoutPortrait(). -->
+                    <div class="chorus-frame" aria-hidden="true">
+                        <div #chorusRow class="chorus-row">
+                            @for (face of chorusFaces(); track $index) {
+                                <div class="portrait chorus-face" [class.portrait-unknown]="face.missing">
+                                    @if (face.url; as url) {
+                                        <img class="portrait-image" [src]="url" [alt]="''" />
+                                    } @else if (face.missing) {
+                                        <span class="portrait-unknown-glyph">?</span>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        @if (speakerLabel(); as name) {
+                            <span class="speaker-name">{{ name }}</span>
+                        }
+                    </div>
+                } @else if (speaker()) {
                     <!-- Painted for as long as someone is speaking, image or no
                          image: this box holding its place IS the fix for the
                          jarring swap. A speaker with no face (a crowd, an unseen
@@ -693,6 +734,36 @@ export type StoryTextResult = Record<string, string>;
                 image-rendering: pixelated;
             }
 
+            /* A chorus (StoryLine.chorus): the row of faces sits inside the
+               box over the line, never above it, and wraps when the faces
+               at their smallest still do not fit one row
+               (story-portrait-placement.ts, STORY_CHORUS, which writes the
+               face size). Real px: the pane is zoomed (ui-scale.config.ts,
+               screen space). Sticky with the panel fill, as a stacked face
+               is, so a scrolled line passes under it. */
+            .chorus-frame {
+                position: sticky;
+                top: 0;
+                z-index: 1;
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 2px;
+                margin-bottom: 6px;
+                background: rgba(16, 24, 48, 0.95);
+            }
+
+            .chorus-row {
+                display: flex;
+                flex-wrap: wrap;
+                gap: var(--story-chorus-gap, 4px);
+            }
+
+            .chorus-face {
+                --story-portrait-size: var(--story-chorus-size, 48px);
+                border-width: 2px;
+            }
+
             .speaker-name {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 background: rgba(16, 24, 48, 0.95);
@@ -948,6 +1019,8 @@ export class StoryTextDialogComponent {
     protected readonly portraitMissing = signal(false);
     /** Dex number + coat whose face is currently painted — "did the speaker change?". */
     private shownFace: string | null = null;
+    /** A chorus line's faces, in its speakers' order (`StoryLine.chorus`). */
+    protected readonly chorusFaces = signal<readonly ChorusFace[]>([]);
 
     /** Choices made so far — becomes the dialog's close result. */
     private picks: StoryTextResult = {};
@@ -986,6 +1059,7 @@ export class StoryTextDialogComponent {
     private readonly storyBody = viewChild.required<ElementRef<HTMLElement>>('storyBody');
     private readonly portraitBox = viewChild<ElementRef<HTMLElement>>('portraitBox');
     private readonly speakerName = viewChild<ElementRef<HTMLElement>>('speakerName');
+    private readonly chorusRow = viewChild<ElementRef<HTMLElement>>('chorusRow');
 
     protected readonly portraitGap = STORY_PORTRAIT.dockGap;
     /** Where the face is drawn right now (see `layoutPortrait`). */
@@ -1006,7 +1080,13 @@ export class StoryTextDialogComponent {
      * `currentSpeaker()`: the boss scene's camera pans to the speaker when the
      * whole cast cannot be framed (boss-scene-camera.ts).
      */
-    readonly speaker = computed(() => this.currentLine().speaker ?? null);
+    readonly speaker = computed(() => {
+        const line = this.currentLine();
+        return line.chorus?.length ? null : (line.speaker ?? null);
+    });
+
+    /** Everyone who says the line in unison (`StoryLine.chorus`); empty for any other line. */
+    protected readonly chorus = computed<readonly StorySpeaker[]>(() => this.currentLine().chorus ?? []);
 
     /** The line is thought, not said (`StoryLine.thought`). */
     protected readonly thought = computed(() => this.currentLine().thought === true);
@@ -1019,7 +1099,7 @@ export class StoryTextDialogComponent {
      * or "<name>, thinking" on a thought. Null for a line nobody says.
      */
     protected readonly speakerLabel = computed(() => {
-        const name = this.speaker()?.name;
+        const name = this.chorus().length ? this.t('story.box.chorus') : this.speaker()?.name;
         if (!name) return null;
         return this.thought() ? this.t('story.box.thinking', { name }) : name;
     });
@@ -1115,6 +1195,7 @@ export class StoryTextDialogComponent {
             this.lines();
             this.index();
             this.speaker();
+            this.chorus();
             this.choiceVisible();
             this.compact();
             untracked(() => this.layoutPortrait());
@@ -1356,6 +1437,10 @@ export class StoryTextDialogComponent {
      */
     private layoutPortrait(restart = false): void {
         const body = this.storyBody().nativeElement;
+        if (this.chorus().length) {
+            this.layoutChorus(body);
+            return;
+        }
         if (this.compact()) {
             // A phone: no rule to run, the face is docked from the start.
             this.portraitPlacement = { mode: 'compact', size: STORY_PORTRAIT.compactSize };
@@ -1378,6 +1463,50 @@ export class StoryTextDialogComponent {
         if (!room) return;
         this.portraitPlacement = placeStoryPortrait(room, this.portraitPlacement.mode);
         this.applyPortraitPlacement(body, this.portraitPlacement);
+    }
+
+    /**
+     * A chorus row (`placeStoryChorus`): the body is a plain column with the
+     * row over the line, and the faces take the largest size at which the
+     * chorus fits one row of the box's width, or wrap evenly at the
+     * smallest. Measured with the faces at the size last written (the
+     * stylesheet's default before that); nothing is written before layout
+     * (jsdom). The next single speaker starts their placement afresh.
+     */
+    private layoutChorus(body: HTMLElement): void {
+        this.placementRun = null;
+        this.portraitPlacement = { mode: 'above', size: STORY_PORTRAIT.size };
+        this.applyPortraitPlacement(body, this.portraitPlacement);
+        const compact = this.compact();
+        const count = this.chorus().length;
+        const row = this.chorusRow()?.nativeElement;
+        const width = row ? this.chorusRowWidth(row) : null;
+        if (!row || width === null) return;
+        const layout = placeStoryChorus(count, width, compact);
+        const size = `${layout.size}px`;
+        if (row.style.getPropertyValue('--story-chorus-size') !== size) row.style.setProperty('--story-chorus-size', size);
+        if (row.style.getPropertyValue('--story-chorus-gap') !== `${STORY_CHORUS.gap}px`) {
+            row.style.setProperty('--story-chorus-gap', `${STORY_CHORUS.gap}px`);
+        }
+        // Caps the row at its balanced width, so a wrapped chorus splits evenly over its rows.
+        const rowWidth = `${storyChorusRowWidth(layout)}px`;
+        if (row.style.maxWidth !== rowWidth) row.style.maxWidth = rowWidth;
+    }
+
+    /**
+     * The width the chorus row may fill, in design px: the body's, scaled by
+     * a face's rendered size over its CSS size (the pane zoom, as in
+     * `measurePortraitRoom`). Null before anything is laid out (jsdom).
+     */
+    private chorusRowWidth(row: HTMLElement): number | null {
+        const face = row.firstElementChild;
+        if (!face) return null;
+        // The size the faces are drawn at now: what this wrote last, or the stylesheet's default.
+        const css = parseFloat(row.style.getPropertyValue('--story-chorus-size')) || STORY_CHORUS_DEFAULT_SIZE;
+        const scale = face.getBoundingClientRect().width / css;
+        if (!(scale > 0)) return null;
+        const width = this.storyBody().nativeElement.getBoundingClientRect().width / scale;
+        return width > 0 ? width : null;
     }
 
     /**
@@ -1474,6 +1603,16 @@ export class StoryTextDialogComponent {
      * is invisible and a hole is not.
      */
     private applyPortrait(): void {
+        const chorus = this.chorus();
+        if (chorus.length) {
+            this.portraitUrl.set(null);
+            this.portraitMissing.set(false);
+            this.shownFace = null;
+            this.applyChorus(chorus);
+            void this.prefetchPortraitAt(this.index() + 1);
+            return;
+        }
+        this.chorusFaces.set([]);
         const speaker = this.speaker();
         if (!speaker) {
             this.portraitUrl.set(null);
@@ -1503,19 +1642,67 @@ export class StoryTextDialogComponent {
 
     /** True when the face could be shown without waiting on anything. */
     private applyPortraitSync(speaker: StorySpeaker): boolean {
+        const url = this.peekPortraitUrl(speaker);
+        if (url === null) return false;
+        this.portraitUrl.set(url);
+        this.portraitMissing.set(false);
+        return true;
+    }
+
+    /** A speaker's face URL when it is already resolved and decoded, else null. */
+    private peekPortraitUrl(speaker: StorySpeaker): string | null {
         const id = portraitIdOf(speaker);
-        if (id === null) return false;
+        if (id === null) return null;
         try {
             const face = this.portraits.peekFace(id, speaker.variant, speaker.emotion);
-            if (!face) return false;
-            if (!this.portraits.isImageCached(id, face.variant, face.trait)) return false;
-            this.portraitUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
-            this.portraitMissing.set(false);
-            return true;
+            if (!face) return null;
+            if (!this.portraits.isImageCached(id, face.variant, face.trait)) return null;
+            return this.portraits.buildImageUrl(id, face.variant, face.trait);
         } catch {
             // A loader that cannot answer synchronously is not an error here;
-            // the async path below is the answer.
-            return false;
+            // the async path is the answer.
+            return null;
+        }
+    }
+
+    /**
+     * A chorus line's faces, each the way a lone speaker's is put up: a face
+     * already decoded at once, the "?" face at once for a voice with none,
+     * and the rest as they load (blank until then, never "?" first). Each
+     * keeps its own coat (`StorySpeaker.variant`), as `getFace` resolves
+     * it for a lone speaker.
+     */
+    private applyChorus(chorus: readonly StorySpeaker[]): void {
+        const faces = chorus.map((speaker): ChorusFace => {
+            if (portraitIdOf(speaker) === null) return { url: null, missing: true };
+            return { url: this.peekPortraitUrl(speaker), missing: false };
+        });
+        this.chorusFaces.set(faces);
+        const shownIndex = this.index();
+        const lines = this.lines();
+        const current = (): boolean => this.index() === shownIndex && this.lines() === lines;
+        faces.forEach((face, i) => {
+            if (face.url !== null || face.missing) return;
+            void this.resolveFace(chorus[i]).then(url => {
+                if (!current()) return;
+                this.chorusFaces.update(shown =>
+                    shown.map((old, at) => (at === i ? { url, missing: url === null } : old)),
+                );
+            });
+        });
+    }
+
+    /** A speaker's face URL once loaded, or null when it has none or fails (the "?" face). */
+    private async resolveFace(speaker: StorySpeaker): Promise<string | null> {
+        const id = portraitIdOf(speaker);
+        if (id === null) return null;
+        try {
+            const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
+            if (!face) return null;
+            await this.portraits.preloadTraits(id, face.variant, [face.trait]);
+            return this.portraits.buildImageUrl(id, face.variant, face.trait);
+        } catch {
+            return null;
         }
     }
 
@@ -1556,15 +1743,21 @@ export class StoryTextDialogComponent {
 
     private async prefetchPortraitAt(index: number): Promise<void> {
         const raw = this.lines()[index];
-        const speaker = typeof raw === 'string' ? undefined : raw?.speaker;
-        const id = speaker ? portraitIdOf(speaker) : null;
-        if (!speaker || id === null) return;
-        try {
-            const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
-            if (!face) return;
-            await this.portraits.preloadTraits(id, face.variant, [face.trait]);
-        } catch {
-            // Best-effort prefetch only
-        }
+        if (!raw || typeof raw === 'string') return;
+        // A chorus's every face, or the one speaker's.
+        const speakers = raw.chorus?.length ? raw.chorus : raw.speaker ? [raw.speaker] : [];
+        await Promise.all(
+            speakers.map(async speaker => {
+                const id = portraitIdOf(speaker);
+                if (id === null) return;
+                try {
+                    const face = await this.portraits.getFace(id, speaker.variant, speaker.emotion);
+                    if (!face) return;
+                    await this.portraits.preloadTraits(id, face.variant, [face.trait]);
+                } catch {
+                    // Best-effort prefetch only
+                }
+            }),
+        );
     }
 }
