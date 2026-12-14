@@ -3,7 +3,7 @@ import { checkScenePack } from '@singularity/pmd-contracts';
 import type { ScenePack, ScenePackBlock, ScenePackCondition } from '@singularity/pmd-contracts';
 import { EN_PACK } from '../../../../testing/en-pack';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { keeperSceneKeys, type KeeperSceneSpec } from '../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, keeperSceneBeats, keeperSceneKeys, type KeeperSceneSpec } from '../../dungeon/scenes/keeper-scene';
 import * as act1 from '../../dungeon/scenes/keeper-scenes.act1';
 import * as act2 from '../../dungeon/scenes/keeper-scenes.act2';
 import * as act3 from '../../dungeon/scenes/keeper-scenes.act3';
@@ -93,7 +93,12 @@ describe('keeperSceneToPack: the 1.6 proof over every Keeper scene', () => {
         for (const key of rewardKeys) expect(scenePackKeys(pack)).not.toContain(key);
 
         // 3. only 1.6's drops, and each one the spec has
-        const has: Record<KeeperDroppedField, boolean> = { reward: !!spec.reward, results: !!spec.results, ambience: !!spec.ambience };
+        const has: Record<KeeperDroppedField, boolean> = {
+            reward: !!spec.reward,
+            results: !!spec.results,
+            ambience: !!spec.ambience,
+            credits: keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'credits' in beat),
+        };
         expect(dropped.map(drop => drop.field)).toEqual(KEEPER_DROPPED_FIELDS.filter(field => has[field]));
 
         // every premise is read somewhere: no question asked for nothing
@@ -116,6 +121,19 @@ describe('keeperSceneToPack: the 1.6 table', () => {
     const blocksOf = (spec: KeeperSceneSpec) => keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Zapdos', packId: PACK_ID }).pack.acts[0]!.scenes[0]!.blocks;
     const said = (blocks: readonly ScenePackBlock[]) =>
         blocks.map(block => (block.kind === 'line' && 'key' in block.say ? block.say.key : block.kind === 'direction' ? block.do : block.kind));
+
+    it("keeps a { credits }' lines as lines and reports the roll itself as dropped", () => {
+        const spec = tiny({
+            after: [
+                { who: 'narrator', key: 'k.before' },
+                { credits: { between: [{ who: 'partner', key: 'k.told.1' }, { who: 'partner', key: 'k.told.2' }], vows: [{ id: 'v', promptKey: 'k.vow' }] } },
+                { who: 'narrator', key: 'k.end' },
+            ],
+        });
+        expect(said(blocksOf(spec)).slice(-4)).toEqual(['k.before', 'k.told.1', 'k.told.2', 'k.end']);
+        const { dropped } = keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Zapdos', packId: PACK_ID });
+        expect(dropped).toEqual([{ field: 'credits', keys: [] }]);
+    });
 
     it('plays the blocks in order, with the fight cut between challenge and outro', () => {
         const spec = tiny({
