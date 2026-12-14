@@ -17,6 +17,7 @@ import { storyDescentDungeon, storyDescentLevel } from '../../../../story/config
 import { lockReasonLabel } from '../../../../story/lib/progression/lock-reason-label';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID, raidBossLevel, raidEnemyLevel } from '../../../../../shared/config/raid-config';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 
 /**
  * The dungeon gate's ROW BUILDERS, extracted from the retired
@@ -99,12 +100,16 @@ export interface GroupRow {
     expanded: boolean;
 }
 
-/** The pit and the weekly raid, as rows of the list (job 607). */
+/**
+ * The pit and the weekly raid, as rows of the list (job 607), and the two
+ * seeded runs beside them (doc 87 §4.4, SR-3): the Daily Descent and the
+ * Weekly Trial.
+ */
 export interface SpecialRow {
-    kind: 'pit' | 'raid';
-    /** `PIT_ID` / `RAID_ID`: the sentinel the hub routes on, and the track key. */
+    kind: 'pit' | 'raid' | 'daily' | 'weekly';
+    /** `PIT_ID` / `RAID_ID` / `SEEDED_DAILY_ID` / `SEEDED_WEEKLY_ID`: the sentinel the hub routes on, and the track key. */
     id: string;
-    /** `.index` column: ∞ / ✨, where a dungeon states its number. */
+    /** `.index` column: ∞ / ✨ / ☀ / ★, where a dungeon states its number. */
     glyph: string;
     label: string;
     blurb: string;
@@ -118,11 +123,26 @@ export interface SpecialRow {
 /** Every row of the gate's cursor list, in list order. */
 export type GateRow = SpecialRow | GroupRow | DungeonRow;
 
+/**
+ * A seeded run's row, as the gate words it (`seeded-gate.ts`): where today's
+ * attempt or this week's best stands, and how long the run stays.
+ */
+export interface SeededGateEntry {
+    /** "Today's attempt: open", "In progress: B12F", "Played: B47F · 38:12". */
+    readonly status: string;
+    /** "5 h 12 min left". */
+    readonly timeLeft: string;
+    /** The weekly's preset team by name ("Kanto Starters"); absent for the daily. */
+    readonly preset?: string;
+}
+
 /** What the special rows need beyond the context: which are open, and the week's raid. */
 export interface GateSpecials {
     readonly pit: boolean;
     /** Null while the raid is shut. */
     readonly raid: { readonly name: string; readonly claimed: boolean } | null;
+    /** The seeded runs (doc 87 §4.4), open with the Pit and the raid; null or absent while shut. */
+    readonly seeded?: { readonly daily: SeededGateEntry; readonly weekly: SeededGateEntry } | null;
 }
 
 /**
@@ -173,8 +193,9 @@ export function dungeonRow(ctx: GateRowContext, def: DungeonDef, indent: 0 | 1):
 }
 
 /**
- * The pit and the raid, as the list's first rows once they unlock. Order is
- * fixed (pit, then raid), so "the top of the gate" survives the week's raid
+ * The pit and the raid, as the list's first rows once they unlock, then the
+ * Daily Descent and the Weekly Trial (SR-3). Order is fixed (pit, raid,
+ * daily, weekly), so "the top of the gate" survives the week's raid
  * changing.
  */
 export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecials): SpecialRow[] {
@@ -205,6 +226,29 @@ export function specialRows(ctx: Pick<GateRowContext, 't'>, specials: GateSpecia
             band: t(claimed ? 'dungeon_select.raid_band_claimed' : 'dungeon_select.raid_band'),
             level: levelRangeLabel(t, RAID_LEVELS.min, RAID_LEVELS.max, RAID_LEVELS.boss),
             status: t(claimed ? 'dungeon_select.status_raid_claimed' : 'dungeon_select.status_raid'),
+        });
+    }
+    if (specials.seeded) {
+        const { daily, weekly } = specials.seeded;
+        out.push({
+            kind: 'daily',
+            id: SEEDED_DAILY_ID,
+            glyph: '☀',
+            label: t('dungeon.seeded.name.daily'),
+            blurb: t('set_out.seeded.daily_blurb', { status: daily.status, left: daily.timeLeft }),
+            band: t('set_out.seeded.band'),
+            level: '',
+            status: daily.status,
+        });
+        out.push({
+            kind: 'weekly',
+            id: SEEDED_WEEKLY_ID,
+            glyph: '★',
+            label: t('dungeon.seeded.name.weekly'),
+            blurb: t('set_out.seeded.weekly_blurb', { preset: weekly.preset ?? '', status: weekly.status, left: weekly.timeLeft }),
+            band: t('set_out.seeded.band'),
+            level: '',
+            status: weekly.status,
         });
     }
     return out;

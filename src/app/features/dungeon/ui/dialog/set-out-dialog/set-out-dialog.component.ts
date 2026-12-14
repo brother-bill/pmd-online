@@ -5,6 +5,7 @@ import {
     ElementRef,
     Injector,
     afterNextRender,
+    afterRenderEffect,
     computed,
     inject,
     signal,
@@ -12,7 +13,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
-import { DialogRef } from '@angular/cdk/dialog';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { hasModifierKey } from '@angular/cdk/keycodes';
 import {
     LibGameButtonDirective,
@@ -42,7 +43,18 @@ import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
 import { PIT_ID } from '../../../../../shared/config/pit-config';
 import { RAID_ID } from '../../../../../shared/config/raid-config';
 import { REGIONS, dungeonIdsInRegion, getRegion, placementFor } from '../../../../../shared/config/regions/regions.config';
-import { WORLD_MAP_PIT_NODE, WORLD_MAP_RAID_NODE } from '../../../../../shared/config/town/world-map.config';
+import {
+    WORLD_MAP_DAILY_NODE,
+    WORLD_MAP_PIT_NODE,
+    WORLD_MAP_RAID_NODE,
+    WORLD_MAP_WEEKLY_NODE,
+} from '../../../../../shared/config/town/world-map.config';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
+import { seededStatusLine } from '../../../lib/seeded-entry';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, seededPresetEntry } from '../../../lib/seeded-run';
+import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
 import { activeGateEvents, type ActiveGateEvent } from '../../../config/gate-events';
 import {
     CAMPAIGN_ROUTE,
@@ -169,8 +181,18 @@ export interface SetOutStoryRun {
     readonly runId: string;
 }
 
-/** What the gate closes with: a place (or the Pit/Raid sentinel), a visit, a story run, or nothing. */
+/** What the gate closes with: a place (or the Pit/Raid/seeded sentinel), a visit, a story run, or nothing. */
 export type SetOutResult = DungeonDef | SetOutVisit | SetOutStoryRun;
+
+/**
+ * What the gate may open with (`WorldMapService.openGate`): a row to start
+ * on. The board's Daily Descent notice opens the gate on that run's row
+ * (doc 87 §4.4: "a notice on the daily board that opens the same entry").
+ */
+export interface SetOutDialogData {
+    /** A special row's id (`SEEDED_DAILY_ID`, …): the gate opens on Events with its cursor there. */
+    readonly focus?: string;
+}
 
 /** List or Map: the two views of the one gate (doc 69 §9, decided 2026-11-03). */
 export type SetOutView = 'list' | 'map';
@@ -184,6 +206,22 @@ const PAD_DETAIL_UP = 'pmdSetOutDetailUp';
 const PAD_DETAIL_DOWN = 'pmdSetOutDetailDown';
 /** Start on a pad presses Enter! (#6365). */
 const PAD_ENTER = 'pmdSetOutEnter';
+
+/** The Events row a special map node stands for (the Pit, the Raid, a seeded run), or null for a region. */
+function specialRowIdOfNode(nodeId: string): string | null {
+    switch (nodeId) {
+        case WORLD_MAP_PIT_NODE:
+            return PIT_ID;
+        case WORLD_MAP_RAID_NODE:
+            return RAID_ID;
+        case WORLD_MAP_DAILY_NODE:
+            return SEEDED_DAILY_ID;
+        case WORLD_MAP_WEEKLY_NODE:
+            return SEEDED_WEEKLY_ID;
+        default:
+            return null;
+    }
+}
 
 /**
  * Set Out Exploring: the Dungeon Gate (doc 69 §4), and since the owner's
@@ -377,6 +415,7 @@ const PAD_ENTER = 'pmdSetOutEnter';
                         [cursor]="mapCursor()"
                         [scope]="scopeRegion()"
                         [specials]="specialsOpen()"
+                        [seededStatus]="seededNodeStatus()"
                         [raidName]="raidName()"
                         [requests]="mapRequests()"
                         (cursorChange)="mapCursor.set($event)"
@@ -1215,6 +1254,8 @@ export class SetOutDialogComponent {
     /** False in the community build: the raid panel notes there is no server. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
+    private readonly townRecords = inject(TownRecordsService);
+    private readonly openedWith = inject<SetOutDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly handbook = inject(HANDBOOK);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
@@ -1281,6 +1322,10 @@ export class SetOutDialogComponent {
      * event panel's countdowns read it (and nothing else does).
      */
     private readonly now = signal(this.serverClock.now());
+    /** `now` to the minute: the seeded rows' "time left" moves once a minute, not every second. */
+    private readonly nowMinute = computed(() => Math.floor(this.now().getTime() / 60_000));
+    /** The seeded runs' record (doc 87 §4.4, SR-3): today's attempt and the week's best. */
+    private readonly seededRecord = signal<PmdSeededRecord>({});
     private readonly expandedOverride = signal<Readonly<Record<string, boolean>>>({});
     protected readonly party = signal<PmdRosterEntry[]>([]);
     private readonly raidClaimed = signal(false);
@@ -1367,6 +1412,24 @@ export class SetOutDialogComponent {
 
     protected readonly specialsOpen = computed(() => this.progress.isCleared(SPECIALS_OPEN_AFTER));
 
+    /** The seeded runs' input: the record, today's and this week's keys, the clock to the minute. */
+    private readonly seededInput = computed(() => ({
+        t: this.translate,
+        record: this.seededRecord(),
+        dayKey: this.serverClock.gameDay(),
+        weekKey: this.serverClock.gameWeek(),
+        clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
+    }));
+
+    /** The Daily Descent's and the Weekly Trial's rows (doc 87 §4.4, `seeded-gate.ts`). */
+    private readonly seededEntries = computed(() => seededGateEntries(this.seededInput()));
+
+    /** The seeded nodes' status lines on the map. */
+    protected readonly seededNodeStatus = computed(() => {
+        const input = this.seededInput();
+        return { daily: seededStatusLine(input, 'daily'), weekly: seededStatusLine(input, 'weekly') };
+    });
+
     private readonly raidWeek = computed(() => this.raidSchedule.current() ?? this.raidSchedule.localWeek());
     protected readonly raidName = computed(() => raidTitle(this.translate, this.raidWeek().raid));
 
@@ -1422,6 +1485,7 @@ export class SetOutDialogComponent {
         specials: {
             pit: this.specialsOpen(),
             raid: this.specialsOpen() ? { name: this.raidName(), claimed: this.raidClaimed() } : null,
+            seeded: this.specialsOpen() ? this.seededEntries() : null,
         },
         scopeRegion: this.scopeRegion(),
         eventFilter: this.eventFilter(),
@@ -1687,6 +1751,10 @@ export class SetOutDialogComponent {
                 return 'pit';
             case 'raid':
                 return 'raid';
+            case 'daily':
+                return 'daily';
+            case 'weekly':
+                return 'weekly';
             default:
                 return null;
         }
@@ -1822,9 +1890,9 @@ export class SetOutDialogComponent {
     private readonly mapItem = computed<SetOutItem | null>(() => {
         const id = this.mapCursor() ?? this.currentRegionId();
         if (!id) return null;
-        if (id === WORLD_MAP_PIT_NODE || id === WORLD_MAP_RAID_NODE) {
-            const want = id === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
-            return eventItems({ ...this.listContext(), eventFilter: 'all' }).find(item => item.row.id === want) ?? null;
+        const special = specialRowIdOfNode(id);
+        if (special) {
+            return eventItems({ ...this.listContext(), eventFilter: 'all' }).find(item => item.row.id === special) ?? null;
         }
         const region = getRegion(id);
         if (!region) return null;
@@ -1873,6 +1941,7 @@ export class SetOutDialogComponent {
         raidClaimed: this.raidClaimed(),
         raidBoss: this.raidWeek().raid.boss,
         raidName: this.raidName(),
+        seeded: seededPresetInfo(this.translate, this.serverClock.gameWeek()),
         storyQuestsFor: id => this.storyQuests().filter(quest => quest.mission.dungeonId === id),
         storyDescentFloors: id => this.storyDescents().get(id)?.floors ?? null,
     }));
@@ -1880,7 +1949,7 @@ export class SetOutDialogComponent {
     private readonly target = computed<EntryTarget | null>(() => {
         const row = this.selected();
         if (!row) return null;
-        if (row.kind === 'pit' || row.kind === 'raid') return { kind: row.kind };
+        if (row.kind === 'pit' || row.kind === 'raid' || row.kind === 'daily' || row.kind === 'weekly') return { kind: row.kind };
         if (row.kind === 'dungeon' && row.unlocked) return { kind: 'dungeon', row };
         return null;
     });
@@ -1963,6 +2032,9 @@ export class SetOutDialogComponent {
         const row = this.selected();
         if (!row) return null;
         const clock = { now: this.now(), lang: this.trans.getCurrentLang() };
+        if (row.kind === 'daily' || row.kind === 'weekly') {
+            return seededEventPanel({ ...this.seededInput(), clock }, row.kind);
+        }
         if (row.kind === 'raid') {
             const week = this.raidWeek();
             return raidEventPanel({
@@ -2053,14 +2125,28 @@ export class SetOutDialogComponent {
     protected readonly members = computed<SettingOutMember[]>(() =>
         settingOutMembers({
             t: this.translate,
-            party: this.party(),
-            online: this.onlineParty(),
+            party: this.seededParty() ?? this.party(),
+            // A seeded run is solo (doc 87 §4.1): the team alone sets out.
+            online: this.seededParty() ? false : this.onlineParty(),
             peers: this.session.peers(),
             invites: this.invites.outcomes(),
             roster: this.session.worldRoster(),
             levelCap: this.info()?.levelCap ?? null,
         }),
     );
+
+    /**
+     * Who sets out on the selected seeded run, as the run will field them
+     * (doc 87 §4.1): your own team at the synced level for the daily, the
+     * week's preset team for the weekly. Null for any other row.
+     */
+    private readonly seededParty = computed<PmdRosterEntry[] | null>(() => {
+        const kind = this.selected()?.kind;
+        if (kind === 'daily') return this.party().map(member => ({ ...member, level: BALANCE.seededRunEntryLevel }));
+        if (kind !== 'weekly') return null;
+        const preset = seededPresetForWeekKey(this.serverClock.gameWeek());
+        return preset ? preset.team.map((member, slot) => seededPresetEntry(member, slot)) : [];
+    });
 
     /** The first rule of the chosen place, or the online cap note. */
     protected readonly ruleLine = computed(() => {
@@ -2127,6 +2213,7 @@ export class SetOutDialogComponent {
         void this.loadRouteBeats();
         void this.loadBagSummary();
         void this.loadJirachiWeek();
+        void this.loadSeededRecord();
         void this.save.getParty().then(party => this.party.set(party));
         this.loadSpawnTables();
 
@@ -2152,6 +2239,33 @@ export class SetOutDialogComponent {
         this.bindDetailScrollPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
+        // Opened for one row (the board's Daily Descent notice): Events, its
+        // cursor on that row.
+        const focus = this.openedWith?.focus;
+        if (focus) this.openOnSpecialRow(focus);
+    }
+
+    /**
+     * Start on a special row (`SetOutDialogData.focus`): the Events tab, the
+     * row under the cursor, so the detail and Enter! are that run's. Focus is
+     * left where the dialog puts it, as the board's own opened-for-one-posting
+     * does: the roving tab stop is the row, one Tab away.
+     */
+    private openOnSpecialRow(rowId: string): void {
+        this.tabPick.set('events');
+        this.eventFilter.set('all');
+        this.view.set('list');
+        // After render: the cursor list's own input is bound by then.
+        const watch = afterRenderEffect(
+            () => {
+                const list = this.list();
+                const index = this.items().findIndex(item => item.row.id === rowId);
+                if (!list || index < 0) return;
+                list.moveTo(index);
+                watch.destroy();
+            },
+            { injector: this.injector },
+        );
     }
 
     /** Local wildlife's tables (#4924): a failure leaves the section out and is reported. */
@@ -2254,10 +2368,11 @@ export class SetOutDialogComponent {
     protected chooseNode(nodeId: string): void {
         this.closePage(false);
         let want: string;
-        if (nodeId === WORLD_MAP_PIT_NODE || nodeId === WORLD_MAP_RAID_NODE) {
+        const special = specialRowIdOfNode(nodeId);
+        if (special) {
             this.tabPick.set('events');
             this.eventFilter.set('all');
-            want = nodeId === WORLD_MAP_PIT_NODE ? PIT_ID : RAID_ID;
+            want = special;
         } else {
             this.tabPick.set('free');
             this.pickRegion(nodeId);
@@ -2745,6 +2860,18 @@ export class SetOutDialogComponent {
             });
         } catch {
             // No banner: the beat still plays at dusk.
+        }
+    }
+
+    /**
+     * The seeded runs' record (doc 87 §4.4): a failed read is reported and
+     * leaves the rows saying "open", which the square checks again on Enter.
+     */
+    private async loadSeededRecord(): Promise<void> {
+        try {
+            this.seededRecord.set(await this.townRecords.seeded());
+        } catch (error) {
+            this.crashReports.reportRejection('set-out/seeded-record')(error);
         }
     }
 

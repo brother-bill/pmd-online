@@ -1,0 +1,248 @@
+import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { TranslationService } from '@singularity/ngx-utils';
+import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
+import type { SeededRunMode } from '@singularity/pmd-contracts';
+import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
+import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
+import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededShareLine } from '../../../lib/seeded-entry';
+
+/** What the result screen shows: the attempt just finished (or today's, opened again from the gate). */
+export interface SeededResultData {
+    readonly mode: SeededRunMode;
+    readonly result: SeededResult;
+    /** The weekly's best attempt of the week (this one included), or null. */
+    readonly best: SeededResult | null;
+    /** The week's preset id (`dungeon.seeded.preset.<id>`), or null for the daily. */
+    readonly presetId: string | null;
+}
+
+/** One line of the facts list. */
+interface ResultFact {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string;
+}
+
+/**
+ * The seeded runs' result screen (doc 87 §4.4, ticket SR-3): the deepest
+ * floor, the game turns taken, the time from the first floor to the last,
+ * how the run ended, and the line Copy result puts on the clipboard, plain
+ * text for Discord. It replaces the expedition results dialog SR-2 ended a
+ * seeded run on, because a seeded run keeps nothing that dialog reports.
+ *
+ * The share line sits in a read-only text box (selected whole on focus, so
+ * a player whose clipboard is out of reach can still copy it by hand), and
+ * Copy result is ngx-ui's `libCopy`, which announces its own outcome: the
+ * Share seed dialog's pattern. Both buttons are `libGameBtn`, so keyboard,
+ * pad and touch press them the same way, and Close is also the frame's X
+ * and Escape.
+ */
+@Component({
+    selector: 'app-seeded-result-dialog',
+    standalone: true,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    imports: [LibCopyDirective, LibGameButtonDirective, PmdDialogFrameComponent],
+    template: `
+        <app-pmd-dialog-frame [label]="title">
+            <h2 class="title" pmdDialogHeader>{{ title }}</h2>
+            <p class="run" data-testid="seeded-result-run">{{ runLine }}</p>
+            <p class="heading" data-testid="seeded-result-heading">{{ heading }}</p>
+            <dl class="facts">
+                @for (fact of facts; track fact.key) {
+                <div class="fact" [attr.data-fact]="fact.key">
+                    <dt>{{ fact.label }}</dt>
+                    <dd>{{ fact.value }}</dd>
+                </div>
+                }
+            </dl>
+            @if (note) {
+            <p class="note" data-testid="seeded-result-note">{{ note }}</p>
+            }
+            <label class="label" for="pmd-seeded-result-line">{{ t('dungeon.seeded.result.share_label') }}</label>
+            <textarea
+                id="pmd-seeded-result-line"
+                class="line"
+                data-testid="seeded-result-line"
+                readonly
+                rows="2"
+                spellcheck="false"
+                [value]="line"
+                (focus)="selectAll($event)"
+            ></textarea>
+            <!-- Not a live region: libCopy has already announced it. -->
+            <p class="status">{{ copier.message() }}</p>
+            <div class="actions" pmdDialogFooter>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    data-testid="seeded-result-copy"
+                    cdkFocusInitial
+                    [libCopy]="line"
+                    [libCopyMessage]="t('dungeon.seeded.result.copied')"
+                    [libCopyFailedMessage]="t('dungeon.seeded.result.copy_failed')"
+                    #copier="libCopy"
+                >
+                    {{ t('dungeon.seeded.result.copy') }}
+                </button>
+                <button type="button" libGameBtn variant="secondary" data-testid="seeded-result-close" (click)="close()">
+                    {{ t('dungeon.seeded.result.close') }}
+                </button>
+            </div>
+        </app-pmd-dialog-frame>
+    `,
+    styles: [
+        `
+            app-pmd-dialog-frame {
+                width: 440px;
+            }
+
+            .title {
+                margin: 0;
+                font-size: calc(16px * var(--ui-font-scale, 1));
+            }
+
+            .run,
+            .heading,
+            .note {
+                margin: 0 0 calc(8px * var(--ui-chrome, 1));
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.5;
+            }
+
+            .run {
+                color: var(--pmd-gold-bright, #ffd86b);
+            }
+
+            .heading {
+                font-size: calc(15px * var(--ui-font-scale, 1));
+            }
+
+            .facts {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 4px 16px;
+                margin: 0 0 calc(10px * var(--ui-chrome, 1));
+            }
+
+            .fact {
+                display: flex;
+                justify-content: space-between;
+                gap: 8px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .fact dt {
+                color: rgba(255, 255, 255, 0.8);
+            }
+
+            .fact dd {
+                margin: 0;
+                font-weight: bold;
+            }
+
+            .label {
+                display: block;
+                margin: 0 0 4px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: var(--pmd-gold-bright, #ffd86b);
+            }
+
+            .line {
+                box-sizing: border-box;
+                width: 100%;
+                resize: none;
+                padding: 8px 10px;
+                font-family: ui-monospace, "Courier New", monospace;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: #fff;
+                background: rgba(0, 0, 0, 0.45);
+                /* White at 0.5 against the frame's navy and this fill, as the
+                   Share seed field's edge (WCAG 1.4.11). */
+                border: 2px solid rgba(255, 255, 255, 0.5);
+                border-radius: 4px;
+            }
+
+            .status {
+                margin: 6px 0 8px;
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .status:empty {
+                display: none;
+            }
+
+            .actions {
+                display: flex;
+                gap: var(--ui-space-4);
+                justify-content: flex-end;
+            }
+        `,
+    ],
+})
+export class SeededResultDialogComponent {
+    private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
+    protected readonly data = inject<SeededResultData>(DIALOG_DATA);
+    private readonly trans = inject(TranslationService);
+
+    protected readonly title = this.t(this.data.mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
+
+    /** Which run: the day, or the week and its preset team. */
+    protected readonly runLine = this.data.presetId
+        ? this.t('dungeon.seeded.result.run_weekly', {
+              key: this.data.result.key,
+              preset: seededPresetName((key, params) => this.t(key, params), this.data.presetId),
+          })
+        : this.t('dungeon.seeded.result.run_daily', { key: this.data.result.key });
+
+    protected readonly heading = this.t(SEEDED_END_KEYS[this.data.result.end].heading);
+
+    protected readonly facts: readonly ResultFact[] = [
+        {
+            key: 'floor',
+            label: this.t('dungeon.seeded.result.label.floor'),
+            value: this.t('dungeon.seeded.result.value.floor', { floor: this.data.result.floor }),
+        },
+        { key: 'turns', label: this.t('dungeon.seeded.result.label.turns'), value: String(this.data.result.turns) },
+        { key: 'time', label: this.t('dungeon.seeded.result.label.time'), value: formatSeededTime(this.data.result.elapsedMs) },
+        { key: 'end', label: this.t('dungeon.seeded.result.label.end'), value: this.t(SEEDED_END_KEYS[this.data.result.end].word) },
+    ];
+
+    /**
+     * The line under the facts: the daily's one attempt, said once it is
+     * spent; the weekly's best of the week, or that this one is it.
+     */
+    protected readonly note = this.noteLine();
+
+    /** The line Copy result puts on the clipboard, in the player's language. */
+    protected readonly line = seededShareLine((key, params) => this.t(key, params), this.data.mode, this.data.result);
+
+    protected selectAll(event: Event): void {
+        (event.target as HTMLTextAreaElement).select();
+    }
+
+    protected close(): void {
+        this.dialogRef.close();
+    }
+
+    protected t(key: string, params?: Record<string, string | number>): string {
+        const value = this.trans.instant(key, params);
+        return typeof value === 'string' ? value : key;
+    }
+
+    private noteLine(): string {
+        if (this.data.mode === 'daily') return this.t('dungeon.seeded.result.note_daily');
+        const best = this.data.best;
+        if (!best) return '';
+        const mine = this.data.result;
+        if (best.at === mine.at && best.floor === mine.floor && best.elapsedMs === mine.elapsedMs) {
+            return this.t('dungeon.seeded.result.note_best_new');
+        }
+        return this.t('dungeon.seeded.result.note_best', { floor: best.floor, time: formatSeededTime(best.elapsedMs) });
+    }
+}

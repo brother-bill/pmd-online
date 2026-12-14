@@ -15,7 +15,7 @@ import {
     type RegionIconSize,
 } from './region-icon.types';
 
-/** The 13 region icons (doc 69 §8.2, ticket F5). */
+/** The 15 region icons (doc 69 §8.2, ticket F5; the seeded runs' two, doc 87 §4.4). */
 
 const nodeProcess = (globalThis as { process?: { cwd(): string } }).process;
 const SOURCE = readFileSync(
@@ -69,9 +69,9 @@ function render(inputs: { region: RegionIconId; size?: RegionIconSize; decorativ
 }
 
 describe('region icons: the art', () => {
-    it('has one icon per region, plus the Pit, the raid and a Base Camp', () => {
+    it('has one icon per region, plus the Pit, the raid, a Base Camp and the two seeded runs', () => {
         expect([...REGION_ICON_REGION_IDS].sort()).toEqual(REGIONS.map(r => r.id).sort());
-        expect(REGION_ICON_IDS).toHaveLength(13);
+        expect(REGION_ICON_IDS).toHaveLength(15);
         expect(Object.keys(REGION_ICON_ART).sort()).toEqual([...REGION_ICON_IDS].sort());
     });
 
