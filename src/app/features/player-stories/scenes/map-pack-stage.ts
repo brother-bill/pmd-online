@@ -1,3 +1,4 @@
+// stage-audit: features/player-stories/scenes/map-pack-stage.spec.ts
 import type Phaser from 'phaser';
 import type { ScenePack, ScenePackAct, ScenePackCastMember, ScenePackDirection, ScenePackImageSlot, ScenePackScene } from '@singularity/pmd-contracts';
 import { SCENE_PACK_DIRECTIONS } from '@singularity/pmd-contracts';

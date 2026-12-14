@@ -15,6 +15,14 @@ import { MapPackStage } from './map-pack-stage';
  * under Reduce motion), a pan onto a body that the next scene eases back,
  * a black over the map, and the map handed back (the hold released) when
  * the stage comes down.
+ *
+ * It is the map stage's entry in the staged-cast audit
+ * (`hub-cutscene-ground.spec.ts`, by the file's `stage-audit` marker): every
+ * body is spawned as a walker on the map's own ground (no `footing`, so the
+ * cast stage's default `ground` puts it on the nearest standable spot), and
+ * every walk goes through the cast stage's routed `walkTo`. That every
+ * anchor's nearest spot is standable, on every map, is
+ * `lib/map-anchors.spec.ts`'s.
  */
 
 interface FakeObject {
@@ -160,6 +168,18 @@ describe('MapPackStage', () => {
         const hero = spawned.find(actor => actor.species === 'Pikachu')!;
         expect(hero.at).toEqual(mapPlacePoint(live, PAINTED_LEAD_PLACES.hero));
         expect(spawned.filter(actor => actor.species === 'Eevee')).toEqual([]);
+    });
+
+    it('spawns every body as a walker on the map’s ground (the stage audit’s rule), and only a cameo in the air', async () => {
+        const p = pack([scene('s', { blocks: [{ kind: 'direction', do: 'walk', who: 'hero', to: { at: 'board' } }] })], [{ id: 'nib', species: 'Bidoof', present: true }, { id: 'mew', species: 'Mew', place: { at: 'board' } }]);
+        const { stage, cast } = setup(p);
+        await stage.setScene(p.acts[0]!, p.acts[0]!.scenes[0]!);
+        await stage.direct({ kind: 'direction', do: 'enter', who: 'mew' });
+        const bodies = cast.spawn.mock.calls.map(call => (call as unknown[])[2] as { footing?: string } | undefined);
+        expect(bodies).toHaveLength(3);
+        for (const opts of bodies) expect(opts?.footing ?? 'ground').toBe('ground');
+        await stage.direct({ kind: 'direction', do: 'cameo', species: 'Pidgey', at: { x: 100, y: 40 } });
+        expect((cast.spawn.mock.calls.at(-1) as unknown[])[2]).toMatchObject({ footing: 'air' });
     });
 
     it('walks a body to an anchor through the cast stage (round what is solid), or sets it down under Reduce motion', async () => {
