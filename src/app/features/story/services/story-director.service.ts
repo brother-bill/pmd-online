@@ -12,6 +12,7 @@ import { duskKey } from '../lib/story-dusk';
 import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campaign-registry';
 import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
+import { squareStutterActive, squareStutterForVisit, type SquareStutterPlan } from '../lib/square-stutter';
 import { storyJournalRows, type StoryJournalRow } from '../lib/story-journal';
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import type {
@@ -489,6 +490,36 @@ export class StoryDirectorService {
         } catch (error) {
             this.crashReports.reportRejection('story-director/square-weather')(error);
             return null;
+        }
+    }
+
+    /**
+     * The square's repeat stutter (doc 70 §3 A3-0a, `square-stutter.ts`):
+     * whether this visit gets one, and after what delay, rolled from
+     * `random` (a presentation stream, never the gameplay RNG). Null outside
+     * the window (before A3-0a, after A3-2a, no Act 3) or on a miss. Never
+     * throws.
+     */
+    async squareStutterForVisit(random: () => number = Math.random): Promise<SquareStutterPlan | null> {
+        try {
+            const act3 = this.playableCampaigns().find(campaign => campaign.id === 'act3');
+            if (!act3) return null;
+            return squareStutterForVisit(act3, await this.snapshot(), random);
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/square-stutter')(error);
+            return null;
+        }
+    }
+
+    /** Is the square still stuttering (A3-0a played, A3-2a not)? Read again when a visit's stutter fires. Never throws. */
+    async squareStutterActive(): Promise<boolean> {
+        try {
+            const act3 = this.playableCampaigns().find(campaign => campaign.id === 'act3');
+            if (!act3) return false;
+            return squareStutterActive(act3, await this.snapshot());
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/square-stutter')(error);
+            return false;
         }
     }
 
