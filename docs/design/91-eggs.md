@@ -466,7 +466,12 @@ reaches it through `CARRIED_EGG` (`core/services/town-ledger/carried-egg.ts`:
 `walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. Three
 doors still treat the Egg as any item, and #6571 (EG-5) closes them with the
 Eggs tab: Kangaskhan's deposits and the run-end banking can put an `egg` row
-in storage's item list, and an Egg dropped on a dungeon floor reads as lost.
+in storage's item list, and an Egg dropped on a dungeon floor reads as lost. A fourth
+is #6570's (EG-4), before its grant gives anyone an Egg: pmd-contracts'
+generated `RESCUE_GIFT_ITEM_IDS` lists every registry item but Poké, so
+`isRescueGiftItemId('egg')` is true and a rescue thank-you could hand an Egg
+over. EG-4 has its generator (`generate-rescue-gift-items.ts`) leave the
+Egg out, as it leaves Poké.
 
 ## §9 What the player sees
 
