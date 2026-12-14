@@ -15,7 +15,10 @@ import { PmdAuthService } from './pmd-auth.service';
  * - The API is same-origin (`environment.apiBaseUrl`, `/api` in every
  *   build), so the interceptor sends credentials to it and to nothing else.
  * - A logout stays on the page (`onLogout` replaces ngx-auth's default
- *   navigation to `/`): the game has no signed-in-only route to leave.
+ *   navigation to `/`): the game has no signed-in-only route to leave. What
+ *   it does to the save is not this hook's: `PmdAuthService.signedOut$`
+ *   announces it, and `SyncService` keeps the account's save on the device
+ *   and brings the guest's back (doc `account-management.md` §7).
  * - Switch account (`onSwitchAccount`) does not leave for Google's redirect
  *   flow: this app signs in with Google Identity Services, so once the old
  *   session's logout is confirmed it opens the sign-in dialog, with Google's

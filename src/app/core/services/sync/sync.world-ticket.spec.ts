@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
 import { SAVE_SCHEMA_VERSION, saveBlobHash } from '@singularity/pmd-contracts';
@@ -83,6 +84,9 @@ describe('SyncService — the save a world ticket names', () => {
                         sessionReady: Promise.resolve(),
                         sessionStarted$: sessionStarted,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
@@ -108,6 +112,9 @@ describe('SyncService — the save a world ticket names', () => {
         methods = [];
         puts = [];
         putReply = () => ({ body: { savedAt: '2026-09-24T12:00:00.000Z', revision: 3 } });
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     it('pushes, and names the slot, the revision the push answered and the hash of what it stored', async () => {

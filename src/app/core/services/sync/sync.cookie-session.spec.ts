@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
@@ -113,6 +114,9 @@ describe('SyncService over the cookie session — a reconcile before every first
         calls = [];
         local = blob('Team Local', LOCAL_AT);
         cloudGet = cloudHasNewerSave;
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(ACCOUNT.id);
     });
 
     function serve({ method, url }: SaveApiRequest): PmdApiAnswer {

@@ -1,6 +1,7 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import type { Scene } from 'phaser';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -118,6 +119,9 @@ describe('SyncService: the save Play routes from', () => {
                         sessionReady: ready.promise,
                         sessionStarted$: sessions,
                         sessionChangedElsewhere$: new Subject<void>(),
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                         recheckSession: () => undefined,
@@ -143,6 +147,9 @@ describe('SyncService: the save Play routes from', () => {
         reload = vi.fn();
         imported = [];
         calls = [];
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     afterEach(() => {
@@ -229,9 +236,11 @@ describe('SyncService: the save Play routes from', () => {
 
     it('a question about the save is asking, not ready', async () => {
         signedIn = true;
-        // A game with progress of its own, nobody's yet, against the cloud's: asked.
+        // The account's own game with progress, never synced here, against a
+        // newer cloud save with progress of its own: asked.
         state = blob({ teamName: 'Team Local', quiz: '2026-11-01T10:00:00.000Z', roster: 8, cleared: ['beach-cave'], money: 3000 });
         state = { ...state, profile: { ...state.profile, updatedAt: '2026-12-04T10:00:00.000Z' } } as PmdSaveBlob;
+        cloud = { ...matureCloud(), savedAt: '2026-12-10T10:00:00.000Z' } as PmdSaveBlob;
         const sync = makeService();
         ready.resolve();
         expect(await sync.readyForPlay()).toBe('asking');

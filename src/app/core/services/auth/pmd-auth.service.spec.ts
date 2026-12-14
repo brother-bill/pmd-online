@@ -9,7 +9,7 @@ import type { Provider } from '@angular/core';
 import { AUTH_BROWSER_REDIRECT, SESSION_ACCOUNT_KEY, authInterceptor } from '@singularity/ngx-auth';
 import type { SessionAccountChange } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
+import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService, SIGNED_OUT_ON_PURPOSE_KEY } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
 import { AuthFlowHostService } from './auth-flow-host.service';
 import { DISCORD_REDIRECT_PENDING_KEY, GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
@@ -913,5 +913,100 @@ describe('PmdAuthService — the account menu: Switch account, auto-select, anot
         auth.switchAccount();
         (await current.take('/api/auth/logout')).flush(null);
         expect(changes).toHaveLength(1);
+    });
+});
+
+describe('PmdAuthService — signing out on purpose, which moves the save (account-management §7)', () => {
+    function switchHost(): Provider[] {
+        return [{ provide: AuthFlowHostService, useValue: { openSwitchAccount: vi.fn(async () => undefined) } }];
+    }
+
+    /** Another tab of this origin changed the shared cookies to nobody: ngx-auth's key, then the restore's answer. */
+    async function otherTabSignedOut(booted: Booted): Promise<void> {
+        localStorage.removeItem(SESSION_ACCOUNT_KEY);
+        window.dispatchEvent(new StorageEvent('storage', { key: SESSION_ACCOUNT_KEY, storageArea: localStorage }));
+        refused(await booted.take(CURRENT_USER_URL));
+        const refresh = booted.http.match('/api/auth/refresh');
+        for (const request of refresh) refused(request);
+    }
+
+    it('a Sign out api-time confirmed is announced, and recorded for other tabs and a later boot', async () => {
+        current = await signedIn();
+        const signedOut = vi.fn();
+        current.auth.signedOut$.subscribe(signedOut);
+        current.auth.signOut();
+        expect(signedOut, 'not before api-time answers').not.toHaveBeenCalled();
+        (await current.take('/api/auth/logout')).flush(null);
+        expect(signedOut).toHaveBeenCalledOnce();
+        expect(localStorage.getItem(SIGNED_OUT_ON_PURPOSE_KEY)).not.toBeNull();
+        expect(current.auth.signedOutOnPurpose()).toBe(true);
+    });
+
+    it('a Sign out api-time never confirmed announces nothing', async () => {
+        current = await signedIn();
+        const signedOut = vi.fn();
+        current.auth.signedOut$.subscribe(signedOut);
+        current.auth.signOut();
+        unreachable(await current.take('/api/auth/logout'));
+        expect(signedOut).not.toHaveBeenCalled();
+        expect(current.auth.signedOutOnPurpose()).toBe(false);
+    });
+
+    it('an expired session is not a sign-out: nothing is announced or recorded', async () => {
+        current = await signedIn();
+        const signedOut = vi.fn();
+        current.auth.signedOut$.subscribe(signedOut);
+        const renewing = current.auth.renewSession();
+        refused(await current.take('/api/auth/refresh'));
+        await renewing;
+        expect(current.auth.isSignedIn()).toBe(false);
+        expect(signedOut).not.toHaveBeenCalled();
+        expect(localStorage.getItem(SIGNED_OUT_ON_PURPOSE_KEY)).toBeNull();
+    });
+
+    it('Switch account waits for its sign-in: one that ends with nobody is a sign-out, one that signs in is not', async () => {
+        current = await signedIn(ACCOUNT, switchHost());
+        const { auth } = current;
+        const signedOut = vi.fn();
+        auth.signedOut$.subscribe(signedOut);
+
+        auth.switchAccount();
+        (await current.take('/api/auth/logout')).flush(null);
+        expect(auth.isSignedIn()).toBe(false);
+        expect(signedOut, 'the account signing in next decides the save').not.toHaveBeenCalled();
+        auth.signInClosed();
+        expect(signedOut).toHaveBeenCalledOnce();
+
+        // Signed in again, then switched, and this time somebody signs in.
+        const handling = auth.handleAuthFlowResult('signed_in');
+        (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
+        await handling;
+        expect(localStorage.getItem(SIGNED_OUT_ON_PURPOSE_KEY), 'a sign-in clears it').toBeNull();
+        auth.switchAccount();
+        (await current.take('/api/auth/logout')).flush(null);
+        const next = auth.handleAuthFlowResult('signed_in');
+        (await current.take(CURRENT_USER_URL)).flush({ ...CURRENT_USER, id: 8, email: 'other@example.com' });
+        await next;
+        auth.signInClosed();
+        expect(signedOut).toHaveBeenCalledOnce();
+    });
+
+    it('another tab’s sign-out is announced here; its expiry is not', async () => {
+        current = await signedIn();
+        const signedOut = vi.fn();
+        current.auth.signedOut$.subscribe(signedOut);
+
+        // Expiry there: nothing was written beside the change.
+        await otherTabSignedOut(current);
+        await vi.waitFor(() => expect(current?.auth.isSignedIn()).toBe(false));
+        expect(signedOut).not.toHaveBeenCalled();
+
+        // Signed in again; then a sign-out there, which wrote the marker first.
+        const handling = current.auth.handleAuthFlowResult('signed_in');
+        (await current.take(CURRENT_USER_URL)).flush(CURRENT_USER);
+        await handling;
+        localStorage.setItem(SIGNED_OUT_ON_PURPOSE_KEY, new Date().toISOString());
+        await otherTabSignedOut(current);
+        await vi.waitFor(() => expect(signedOut).toHaveBeenCalledOnce());
     });
 });

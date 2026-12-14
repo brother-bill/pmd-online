@@ -13,6 +13,7 @@ import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fak
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
 import { blobPlaytime } from './save-content';
+import { LAST_SYNCED_KEY } from './last-synced';
 import { readPendingRestore, readSaveOwner, writeRestorePending, writeSaveOwner } from './save-owner';
 import { SyncService } from './sync.service';
 
@@ -271,12 +272,15 @@ describe('SyncService: play time is merged, never chosen between (#5150)', () =>
     });
 
     describe('a guest’s save taken into an account', () => {
-        it('carries its play time unchanged on the first push with no owner', async () => {
+        it('carries its play time unchanged when the guest save is moved into the account', async () => {
             await seedLocal('Team Guest', { [PHONE]: 300 });
             clouds.set(A.id, null);
 
             const sync = boot(A);
-            expect(await sync.settled()).toBe(true);
+            expect(await sync.settled(), 'offered, never pushed by itself').toBe(false);
+            expect(sync.foreignSave()?.guest).toBe(true);
+            expect(puts()).toEqual([]);
+            expect(await sync.adoptForeignSave()).toBe(true);
 
             expect(readSaveOwner()).toBe(A.id);
             expect(puts()).toHaveLength(1);
@@ -285,10 +289,11 @@ describe('SyncService: play time is merged, never chosen between (#5150)', () =>
         });
 
         it('carries it unchanged when carried over from the foreign-save offer', async () => {
-            // Another account's save on this device, and A has no cloud save
+            // Another account's save on a device from before owners were
+            // recorded (only its sync stamp names B), and A has no cloud save
             // of its own: the player is asked, and carries it over.
             await seedLocal('Team B', { [LAPTOP]: 700 });
-            writeSaveOwner(B.id);
+            localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: '2026-09-01T10:00:00.000Z', contentHash: null, userId: B.id }));
             clouds.set(A.id, null);
 
             const sync = boot(A);

@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
 import type Phaser from 'phaser';
@@ -111,6 +112,9 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
                         sessionReady: Promise.resolve(),
                         sessionStarted$: sessionStarted,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
@@ -150,6 +154,9 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
         reload.mockClear();
         putAnswer = { savedAt: '2026-12-10T10:00:00.000Z' };
         methods = [];
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     it('adopts the stored blob in place of the local save', async () => {

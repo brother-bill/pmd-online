@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
@@ -64,6 +65,8 @@ describe('SyncService save slots', () => {
             SAVE_SLOT_POINTER_KEY,
             JSON.stringify({ active: slot, started: [1, 2] }),
         );
+        // This slot's save is the account's own too (the owner is per slot).
+        writeSaveOwner(1);
     }
 
     function makeService(): SyncService {
@@ -109,6 +112,9 @@ describe('SyncService save slots', () => {
                         sessionReady: Promise.resolve(),
                         sessionStarted$: NEVER,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
@@ -125,6 +131,9 @@ describe('SyncService save slots', () => {
         fresh = false;
         recreate = vi.fn(() => Promise.resolve(true));
         reload = vi.fn();
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     afterEach(() => {

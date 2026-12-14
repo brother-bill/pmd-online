@@ -7,7 +7,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService, type SlotResetOutcome } from '../../../core/services/sync/sync.service';
 import { LAST_SYNCED_KEY, readLastSynced, writeLastSynced } from '../../../core/services/sync/last-synced';
-import { readSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
+import { readGuestOffered, readSaveOwner, writeGuestOffered, writeParkedSave, readParkedSave, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { SAVE_REVISION_NOTICE_KEY } from '../../../core/services/sync/save-revision';
 import { rememberParty, recallParty } from '../../../shared/lib/net/remembered-party';
 import {
@@ -48,7 +48,7 @@ describe('SaveSlotsService', () => {
                 { provide: CrashReportService, useValue: { reportRejection } },
                 { provide: DatabaseService, useValue: { saveSettled: settled, recreate } },
                 { provide: DungeonRunService, useValue: { isActive: inRun, clearLastRunLog } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
+                { provide: PmdAuthService, useValue: { isSignedIn: signedIn, user: () => (signedIn() ? { id: 7 } : null) } },
             ],
         });
         return TestBed.inject(SaveSlotsService);
@@ -173,6 +173,20 @@ describe('SaveSlotsService', () => {
             expect(readSaveSlotPointer()).toEqual({ active: 1, started: [1, 2] });
         });
 
+        it('signed out, resets the guest’s save only: kept account saves stay, and a new guest save is offered afresh', async () => {
+            writeParkedSave({ userId: 7, parkedAt: '', blob: { profile: { teamName: 'Team A' } }, stamp: null, revision: null });
+            writeGuestOffered();
+            const slots = make();
+            expect(slots.hasAccountBackup(), 'the guest’s save is no account’s').toBe(false);
+
+            expect(await slots.resetActive()).toBe('reset');
+
+            expect(resetSlot).not.toHaveBeenCalled();
+            expect(readSaveOwner()).toBeNull();
+            expect(readGuestOffered()).toBe(false);
+            expect(readParkedSave(7)?.userId, 'the account’s kept save is not this save').toBe(7);
+        });
+
         it('reaches only the slot in use: slot 2\'s reset leaves slot 1\'s notes alone', async () => {
             writeLastSynced({ savedAt: '2026-12-01T00:00:00.000Z', contentHash: 'h', userId: 7 });
             const slotOne = localStorage.getItem(LAST_SYNCED_KEY);
@@ -234,7 +248,9 @@ describe('SaveSlotsService', () => {
 
                 expect(order).toEqual(['settled', 'server', 'recreate']);
                 expect(readLastSynced()).toBeNull();
-                expect(readSaveOwner()).toBeNull();
+                // The empty save is the account's new game, never a guest's
+                // (saves follow the account, account-management §7).
+                expect(readSaveOwner()).toBe(7);
                 expect(clearLastRunLog).toHaveBeenCalledTimes(1);
                 expect(recallParty()).toBeNull();
                 expect(reload).toHaveBeenCalledTimes(1);

@@ -105,6 +105,22 @@ export const LEGACY_TOKEN_STORAGE_KEY = 'pmd-auth-tokens';
  */
 export const LAST_USER_HINT_KEY = 'pmd-auth-last-user';
 
+/**
+ * localStorage: the last session on this device was ended ON PURPOSE (a Sign
+ * out api-time confirmed, here or in another tab, or the logout half of
+ * Switch account), and nobody has signed in since. Its value is when (ISO).
+ * Written the moment the logout is confirmed, before any other tab can hear
+ * of it, and removed when the next account is published.
+ *
+ * What tells an expiry from a sign-out: both reach another tab as the same
+ * change to nobody (ngx-auth's `accountChanged$`), and only a sign-out moves
+ * the saves (`SyncService.leaveAccountSave`; doc `account-management.md` §7:
+ * an expired session leaves the account's save on screen, its cloud save
+ * paused). It is also what a page opened later reads to finish a sign-out
+ * that a closed tab never got to (`signedOutOnPurpose`).
+ */
+export const SIGNED_OUT_ON_PURPOSE_KEY = 'pmd-auth-signed-out';
+
 const GSI_SCRIPT_URL = 'https://accounts.google.com/gsi/client';
 
 interface LastUserHint {
@@ -139,6 +155,23 @@ function readHint(): LastUserHint | null {
         return typeof parsed.id === 'number' && Number.isSafeInteger(parsed.id) ? { id: parsed.id } : null;
     } catch {
         return null;
+    }
+}
+
+function readSignedOutMarker(): boolean {
+    try {
+        return localStorage.getItem(SIGNED_OUT_ON_PURPOSE_KEY) !== null;
+    } catch {
+        return false;
+    }
+}
+
+function writeSignedOutMarker(on: boolean): void {
+    try {
+        if (on) localStorage.setItem(SIGNED_OUT_ON_PURPOSE_KEY, new Date().toISOString());
+        else localStorage.removeItem(SIGNED_OUT_ON_PURPOSE_KEY);
+    } catch {
+        /* storage unavailable: a page opened later cannot tell a sign-out from an expiry */
     }
 }
 
@@ -310,6 +343,27 @@ export class PmdAuthService implements PmdApiSession {
     readonly accountChangedElsewhere$: Observable<SessionAccountChange>;
     private readonly accountChanges = new Subject<SessionAccountChange>();
 
+    /**
+     * Emits when the player signed out ON PURPOSE, and the page is now signed
+     * out: this page's Sign out once api-time confirmed it, another tab's
+     * (the change to nobody reaches this one with `SIGNED_OUT_ON_PURPOSE_KEY`
+     * already written), or Switch account whose sign-in dialog closed with no
+     * new sign-in (`signInClosed`). While Switch account's dialog is open it
+     * waits: the account signing in next is what decides the save.
+     *
+     * Never for a session that expired or a server that cannot be reached:
+     * that is a lost connection, not a change of player. `SyncService` keeps
+     * the account's save on the device and brings the guest's back on it.
+     */
+    readonly signedOut$: Observable<void>;
+    private readonly signedOuts = new Subject<void>();
+    /**
+     * Switch account was asked for, and no account has been published since:
+     * its confirmed logout does not announce `signedOut$` yet, because the
+     * sign-in that follows decides the save (`signInClosed`).
+     */
+    private switchPending = false;
+
     /** The signed-in player's profile, or null until the server has named them. */
     readonly user = this._user.asReadonly();
     /**
@@ -384,6 +438,7 @@ export class PmdAuthService implements PmdApiSession {
         });
         this.sessionChangedElsewhere$ = this.sessionChanges.asObservable();
         this.accountChangedElsewhere$ = this.accountChanges.asObservable();
+        this.signedOut$ = this.signedOuts.asObservable();
         inject(DestroyRef).onDestroy(() => {
             if (typeof window !== 'undefined') window.removeEventListener('storage', this.onStorage);
         });
@@ -401,8 +456,17 @@ export class PmdAuthService implements PmdApiSession {
         this.flows = session.flows;
         this.store.set(store);
         store.currentUser$.subscribe(user => this.publish(user));
-        store.sessionEnded$.subscribe(() => this.forgetAccount());
-        session.flows.accountChanged$.subscribe(change => this.accountChanges.next(change));
+        store.sessionEnded$.subscribe(reason => {
+            this.forgetAccount();
+            if (reason === 'logout') this.loggedOut();
+        });
+        session.flows.accountChanged$.subscribe(change => {
+            // Another tab's sign-out, told from its expiry by the marker it
+            // wrote. Announced first, so the save's move is under way before
+            // anything that waits for the save to settle hears of the change.
+            if (!change.account && readSignedOutMarker()) this.signedOuts.next();
+            this.accountChanges.next(change);
+        });
         if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage);
         if (!this.legacySignOut) {
             store.init();
@@ -819,6 +883,8 @@ export class PmdAuthService implements PmdApiSession {
      */
     signOut(): void {
         this.advanceAuthIntent();
+        // A plain Sign out, even after a Switch account whose logout failed.
+        this.switchPending = false;
         this.store()?.logout();
         // One Tap must not sign the same account straight back in.
         void this.disableGoogleAutoSelect();
@@ -845,7 +911,30 @@ export class PmdAuthService implements PmdApiSession {
         const flows = this.flows;
         if (!flows || !this.isSignedIn()) return;
         this.advanceAuthIntent();
+        this.switchPending = true;
         flows.switchAccount(this.returnUrl());
+    }
+
+    /**
+     * Was the last session on this device ended on purpose, with nobody
+     * signed in since (`SIGNED_OUT_ON_PURPOSE_KEY`)? Read at boot by
+     * `SyncService`: a sign-out a closed tab never finished moving the save
+     * for is finished then.
+     */
+    signedOutOnPurpose(): boolean {
+        return !this.isSignedIn() && readSignedOutMarker();
+    }
+
+    /**
+     * A sign-in dialog closed (`SignInDialogComponent`). After Switch account
+     * with nobody signed in, that is where the switch ends: signed out, which
+     * is announced on `signedOut$` as a Sign out is. A failed logout (still
+     * signed in) or a sign-in announces nothing.
+     */
+    signInClosed(): void {
+        if (!this.switchPending) return;
+        this.switchPending = false;
+        if (this.status() === 'signed-out') this.signedOuts.next();
     }
 
     /**
@@ -909,6 +998,16 @@ export class PmdAuthService implements PmdApiSession {
         store.restore();
     };
 
+    /**
+     * A logout api-time confirmed (Sign out, or Switch account's first half):
+     * recorded for every tab, then announced, unless Switch account's sign-in
+     * is still to come.
+     */
+    private loggedOut(): void {
+        writeSignedOutMarker(true);
+        if (!this.switchPending) this.signedOuts.next();
+    }
+
     /** The store published a user (or nobody: the seed, an answer, an end). */
     private publish(user: CurrentUser | null): void {
         if (!user) {
@@ -924,6 +1023,9 @@ export class PmdAuthService implements PmdApiSession {
         const hinted = this._hint();
         if (hinted && hinted.id !== user.id && this.lastUserId === null) this.accountSession.update(version => version + 1);
         this.lastUserId = user.id;
+        // Somebody is signed in: no sign-out is waiting to move the save.
+        this.switchPending = false;
+        writeSignedOutMarker(false);
         this._user.set({ id: user.id, email: user.email });
         this._twitchLink.set(twitchLinkOf(user.links?.twitch));
         // Old/offline responses without identities cannot establish a last-identity count.

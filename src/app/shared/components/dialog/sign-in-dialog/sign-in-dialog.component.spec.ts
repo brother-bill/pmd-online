@@ -25,7 +25,7 @@ function setup(data?: { fromTwitch?: boolean; switchAccount?: boolean; fromDisco
         signInWithTwitch: vi.fn(), signInWithDiscord: vi.fn(), continuePendingLink: vi.fn(),
         cancelPendingLink: vi.fn(async () => true),
         logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
-        signOut: vi.fn(), switchAccount: vi.fn(),
+        signOut: vi.fn(), switchAccount: vi.fn(), signInClosed: vi.fn(),
     };
     TestBed.configureTestingModule({
         imports: [SignInDialogComponent, TranslateModule.forRoot()],
@@ -193,6 +193,15 @@ describe('the sign-in dialog and the account menu', () => {
         const other = setup();
         await other.flush();
         expect(body()).toContain('Sign in to back up your rescue team.');
+    });
+
+    it('tells the session when it closes: a Switch account that ends here with nobody signed in is a sign-out', async () => {
+        const { auth, ref, flush } = setup({ switchAccount: true });
+        await flush();
+        expect(auth.signInClosed).not.toHaveBeenCalled();
+        ref.close();
+        await flush();
+        expect(auth.signInClosed).toHaveBeenCalledOnce();
     });
 });
 

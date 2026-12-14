@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import type { HttpRequest } from '@angular/common/http';
 import { NEVER } from 'rxjs';
@@ -248,6 +249,9 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
                         // tests are about what its reconcile decides.
                         sessionStarted$: NEVER,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: () => sessionReady,
                         renewSession: async () => false,
                     },
@@ -294,6 +298,9 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
         routes = new Map();
         answerAsSent = true;
         sessionReady = new Promise<void>(resolve => (releaseSession = resolve));
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     afterEach(() => {
