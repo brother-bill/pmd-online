@@ -3669,6 +3669,14 @@ export const BALANCE = {
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
+     * Crash damage for a move Explorers of Sky never had (Axe Kick,
+     * Supercell Slam): on a miss the user takes this share of the damage the
+     * strike would have dealt, at least 1, the share EoS's own Jump Kick and
+     * High Jump Kick take (`EOS_CRASH_SHARE`), not the main series' half of
+     * the user's max HP. Doc 83 §3.7 and §4.8.
+     */
+    nonEosCrashShare: [1, 2],
+    /**
      * One-hit KOs (Fissure, Guillotine, Sheer Cold, Horn Drill; doc 83
      * §4.5, `move-rules/ohko.ts`): the accuracy points added for each level
      * the user stands above its target, on top of EoS's own 20%, and the

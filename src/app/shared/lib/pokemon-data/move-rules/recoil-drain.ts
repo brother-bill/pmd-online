@@ -9,10 +9,11 @@ import {
 } from './move-rule';
 
 /**
- * Recoil and drain (doc 83 §3.7). A drain heals the user by a share of the
- * damage dealt, at least 1 (Absorb, Giga Drain, Drain Punch). Recoil hurts
- * the user (Take Down, Double-Edge, Brave Bird). Both apply even on a KO;
- * Rock Head refuses recoil and Liquid Ooze turns a drain around.
+ * Recoil, drain and crash (doc 83 §3.7). A drain heals the user by a share
+ * of the damage dealt, at least 1 (Absorb, Giga Drain, Drain Punch). Recoil
+ * hurts the user (Take Down, Double-Edge, Brave Bird). Both apply even on a
+ * KO; Rock Head refuses recoil and Liquid Ooze turns a drain around. Crash
+ * hurts the user when the move MISSES (Jump Kick, High Jump Kick).
  *
  * The EoS facts are read from the ROM's move handlers as the pret/pmd-sky
  * decompilation has them (`asm/overlay_29_*.s`, the functions pmdsky-debug
@@ -22,6 +23,10 @@ import {
  *   `DoMoveDamageDrain` (Mega Drain, Giga Drain, Leech Life, Drain Punch),
  *   `DoMoveAbsorb` and `DoMoveDreamEater`. Liquid Ooze (ability 0x3a)
  *   turns that share into damage to the user.
+ * - EoS crash damage (`DoMoveJumpKick`, `DoMoveHiJumpKick`): on a miss the
+ *   handler works out the damage the strike would have dealt and hurts the
+ *   user by HALF of it, at least 1. Combat reads it as `crash`
+ *   (`combat-resolver.ts`, the accuracy roll's miss branch).
  * - EoS recoil is NOT a share of the damage. Each handler reads the user's
  *   own max HP (capped at 999) and charges an EIGHTH of it, at least 1,
  *   through `CalcRecoilDamageFixed`: `DoMoveDamageWithRecoil` (Take Down,
@@ -79,6 +84,17 @@ export const EOS_RECOIL_MAX_HP_SHARE: Readonly<Record<string, DamageFraction>> =
     doubleedge: EIGHTH, // DoMoveDoubleEdge
     flareblitz: EIGHTH, // DoMoveFlareBlitz
     headsmash: QUARTER, // DoMoveHeadSmash
+});
+
+/**
+ * Explorers of Sky's crash share for both of its crash moves, of the damage
+ * the missed strike would have dealt. A dex crash move missing here (Axe
+ * Kick, Supercell Slam) is one EoS never had, and takes
+ * `BALANCE.nonEosCrashShare`.
+ */
+export const EOS_CRASH_SHARE: Readonly<Record<string, DamageFraction>> = Object.freeze({
+    jumpkick: HALF, // DoMoveJumpKick
+    highjumpkick: HALF, // DoMoveHiJumpKick
 });
 
 function fraction(dex: readonly number[] | undefined): DamageFraction | null {
@@ -149,10 +165,33 @@ export function resolveDrain(input: MoveRuleInput): Resolved<DamageFraction | nu
     });
 }
 
+/**
+ * The crash share of the damage a missed strike would have dealt, in doc 83
+ * §2's order: the override, EoS's own (`EOS_CRASH_SHARE`), then doc 83
+ * §4.8's rule for a move EoS never had whose dex says it crashes
+ * (`hasCrashDamage`: Axe Kick, Supercell Slam), which takes EoS's share
+ * rather than the main series' half of the user's max HP. Nothing for every
+ * other move: the dex has no share to fall back on.
+ */
+export function resolveCrash(input: MoveRuleInput): Resolved<DamageFraction | null> {
+    const cap = BALANCE.nonEosCrashShare;
+    const crashes = input.dex?.hasCrashDamage === true;
+    return resolveLayers({
+        override: input.mechanics?.crash,
+        eos: byId(EOS_CRASH_SHARE, input.id),
+        rule: !input.isEos && crashes ? Object.freeze([cap[0], cap[1]] as const) : undefined,
+        dex: null,
+    });
+}
+
 export const recoilDrainRule: MoveCategoryRule = {
     category: 'recoil-drain',
     // Mind Blown's and Struggle's HP-share recoil is the dex's own flag; no
     // turn-system file reads either yet.
     matches: (input, fields) =>
-        fields.recoil !== null || fields.drain !== null || !!input.dex?.mindBlownRecoil || !!input.dex?.struggleRecoil,
+        fields.recoil !== null ||
+        fields.drain !== null ||
+        fields.crash !== null ||
+        !!input.dex?.mindBlownRecoil ||
+        !!input.dex?.struggleRecoil,
 };

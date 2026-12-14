@@ -25,7 +25,7 @@ import {
 import { multiHitRule, resolveHits } from './move-rules/multi-hit';
 import { protectionRule, resolveGuard } from './move-rules/protection';
 import { rangeRule, resolvePriority, resolveRange } from './move-rules/range';
-import { recoilDrainRule, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
+import { recoilDrainRule, resolveCrash, resolveDrain, resolveRecoil } from './move-rules/recoil-drain';
 import { resolveExplosion, resolveHpCost, resolveSelfKo, selfKoRule } from './move-rules/self-ko';
 import {
     dexVolatileStages,
@@ -217,6 +217,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         volatileStatus: resolveVolatileStatus(input),
         recoil: resolveRecoil(input),
         drain: resolveDrain(input),
+        crash: resolveCrash(input),
         priority: resolvePriority(input),
         range: resolveRange(input),
         damageRule: resolveDamageRule(input),
@@ -240,6 +241,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         volatileStatus: resolved.volatileStatus.value,
         recoil: resolved.recoil.value,
         drain: resolved.drain.value,
+        crash: resolved.crash.value,
         priority: resolved.priority.value,
         range: resolved.range.value,
         damageRule: resolved.damageRule.value,
@@ -262,6 +264,7 @@ export function mechanicsOf(input: MoveRuleInput): MoveMechanics {
         volatileStatus: resolved.volatileStatus.source,
         recoil: resolved.recoil.source,
         drain: resolved.drain.source,
+        crash: resolved.crash.source,
         priority: resolved.priority.source,
         range: resolved.range.source,
         damageRule: resolved.damageRule.source,
