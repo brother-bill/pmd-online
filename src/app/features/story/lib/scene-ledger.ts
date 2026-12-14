@@ -110,7 +110,7 @@ export interface LedgerMemory {
 }
 
 /** Has this save seen the beat: played it, or witnessed it as a guest? */
-export function hasSeenBeat(beatId: string, memory: LedgerMemory): boolean {
+export function hasSeenBeat(beatId: string, memory: Pick<LedgerMemory, 'beats' | 'witnessed'>): boolean {
     return memory.beats.has(beatId) || memory.witnessed.has(beatId);
 }
 

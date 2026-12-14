@@ -236,6 +236,10 @@ for (const base of personaBases) referenced.delete(base);
 // a subtree root, not a key. editor-choices.spec.ts walks every key the
 // editor builds from it, in all three packs.
 referenced.delete('story.playerStories.editor');
+// The template shelf (doc 90 §5, PS-9) names its keys off its own prefix
+// (`K` in lib/templates.ts); templates.spec.ts builds every template and
+// holds each key it names to en.json.
+referenced.delete('story.playerStories.templates');
 
 /**
  * Rock-paper-scissors opponents (doc 21 §4) — same shape, same reason: the
