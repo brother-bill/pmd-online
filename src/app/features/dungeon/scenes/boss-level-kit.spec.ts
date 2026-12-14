@@ -4,7 +4,7 @@ import type { BossFloor } from './boss-floor';
 import { EntityGrid } from '../lib/turn-system/entity-grid';
 import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-animation-driver';
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
-import { BALANCE } from '../../../shared/config/balance.config';
+import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
     bossLevel,
     bossUsesLevelKit,
@@ -15,6 +15,8 @@ import {
 } from '../../../shared/config/dungeon-registry';
 import { pmdLevelUpMoves } from '../../../shared/lib/pokemon-data/pmd-learnset';
 import { getPMDMove } from '../../../shared/lib/pokemon-data/pmd-move-adapter';
+import { animationsForMoves } from '../../../shared/config/sprite-animation-sets';
+import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../story/config/story-runs.config';
 
 /**
  * Frosty Forest's Articuno, held to Explorers of Sky (owner 2026-12-06,
@@ -30,7 +32,7 @@ const FROSTY = getDungeonById('frosty-forest')!;
 const LEVEL = bossLevel(dungeonLevel(FROSTY.index));
 
 /** `spawnBosses` on a stand-in scene, as `boss-spawn-lifecycle.spec.ts` drives it. */
-function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean } = {}): Promise<EnemyEntity[]> {
+function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: number; loadPokemon?: ReturnType<typeof vi.fn> } = {}): Promise<EnemyEntity[]> {
     vi.spyOn(PMDAnimationDriver.prototype, 'initSprites').mockImplementation(() => {
         const sprite = { scene: {}, destroy: vi.fn() };
         const shadow = { scene: {}, destroy: vi.fn() };
@@ -48,7 +50,8 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean } = {}): 
             runInstanceId: () => 'run-1',
             runSeed: () => 42,
             contentsRunSeed: () => 42,
-            bossLevel: () => LEVEL,
+            bossLevel: () => where.level ?? LEVEL,
+            storyRun: () => storyRun(def.id),
             dl: () => dungeonLevel(def.index),
             isRaid: () => where.raid ?? false,
             isPit: () => where.pit ?? false,
@@ -56,7 +59,7 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean } = {}): 
         },
         dungeonTurnStore: { floorNumber: () => FROSTY.floors + 1 },
         session: { isActive: () => false },
-        pokemonLoader: { loadPokemon: vi.fn(async () => ({ getCurrentVariantId: () => '0000' })) },
+        pokemonLoader: { loadPokemon: where.loadPokemon ?? vi.fn(async () => ({ getCurrentVariantId: () => '0000' })) },
     });
     return (scene as unknown as { bossFloor: BossFloor }).bossFloor.spawnBosses();
 }
@@ -105,5 +108,48 @@ describe('Frosty Forest\'s Articuno fights with its EoS kit (owner 2026-12-06)',
         expect(flagged).toEqual(['frosty-forest', 'mt-blaze', 'western-cave']);
         expect(bossUsesLevelKit({ count: 2 }, { crew: false, raid: true, pit: true })).toBe(true);
         expect(bossUsesLevelKit({}, { crew: false, raid: false, pit: false })).toBe(false);
+    });
+});
+
+describe('Chime rings Heal Bell under the Skyreach bell (doc 70 §14 item 8)', () => {
+    afterEach(() => vi.restoreAllMocks());
+
+    const SKYREACH = STORY_RUNS[SKYREACH_BELL_ID].def;
+    const CHIME_LEVEL = bossLevel(dungeonLevel(SKYREACH.index));
+
+    it('fights with its fixed kit, Heal Bell in it, in place of the generic boss kit', async () => {
+        const loadPokemon = vi.fn(async () => ({ getCurrentVariantId: () => '0000' }));
+        const [chime] = await spawn(SKYREACH, { level: CHIME_LEVEL, loadPokemon });
+        expect(chime.speciesName).toBe('Chimecho');
+        expect(chime.moves).toEqual([...CHIME_BELL_MOVES]);
+        expect(chime.moves).toContain('Heal Bell');
+        // Its sprite set is the kit's, so Heal Bell plays its own animation.
+        expect(loadPokemon).toHaveBeenCalledWith(
+            expect.anything(),
+            expect.anything(),
+            'Chimecho',
+            expect.objectContaining({ animations: animationsForMoves(CHIME_BELL_MOVES) }),
+        );
+    });
+
+    it('knows only moves that exist, from Chimecho\'s own learnset, under the run\'s boss BP cap', () => {
+        const learnset = (pmdLevelUpMoves('Chimecho') ?? []).map(([, move]) => move);
+        const cap = Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(dungeonLevel(SKYREACH.index)));
+        expect(CHIME_BELL_MOVES).toHaveLength(4);
+        for (const move of CHIME_BELL_MOVES) {
+            const data = getPMDMove(move);
+            expect(data, move).toBeDefined();
+            expect(data!.basePower, move).toBeLessThanOrEqual(cap);
+            expect(learnset, move).toContain(move);
+        }
+    });
+
+    it('leaves every other crew on the generic kit', () => {
+        for (const [id, run] of Object.entries(STORY_RUNS)) {
+            for (const member of run.crew) {
+                if (id === SKYREACH_BELL_ID) continue;
+                expect(member.moves, `${id} ${member.species}`).toBeUndefined();
+            }
+        }
     });
 });

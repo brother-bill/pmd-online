@@ -36,7 +36,7 @@ import { keeperSceneAnimations } from './cutscene-assets';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { TerrainType } from '../../../shared/lib/floor-generator';
 import { BOSS_ENCOUNTERS, bossStoryBeatOf } from '../config/boss-encounters.config';
-import { SKYREACH_BELL_ID, storyRun } from '../../story/config/story-runs.config';
+import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, storyRun } from '../../story/config/story-runs.config';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
@@ -69,7 +69,8 @@ describe("Act 3's Keeper scenes (doc 70 §4, §6)", () => {
         const run = storyRun(SKYREACH_BELL_ID);
         expect(run?.beat).toBe('act3.chime');
         expect(run?.def.floors).toBe(1);
-        expect(run?.crew).toEqual([{ species: 'Chimecho', dexNo: 358 }]);
+        // On its chain of light, ringing Heal Bell (doc 70 §14 item 8).
+        expect(run?.crew).toEqual([{ species: 'Chimecho', dexNo: 358, moves: CHIME_BELL_MOVES, chain: { from: 'up' } }]);
         expect(Object.keys(BOSS_ENCOUNTERS)).toContain(SKYREACH_BELL_ID);
         expect(CHIME_BELL.keeperName).toBe('Chime');
     });
