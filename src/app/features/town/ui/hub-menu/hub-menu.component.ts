@@ -13,7 +13,7 @@ import {
     viewChild,
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { LibGameButtonDirective, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameCountComponent, LibGamepadService, LibGamepadButton, LibKeyActivation } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SaveService } from '../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../core/services/database/database.service';
@@ -29,7 +29,6 @@ import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
-import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { openStatusPanel } from '../../../dungeon/ui/dialog/status-panel-dialog/status-panel-dialog.component';
@@ -213,7 +212,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Sign in, rather than hiding (owner 2026-12-02: "some players might not
  * see it").
  *
- * Requests waiting on me are the game's count badge (`app-count-badge`,
+ * Requests waiting on me are the game's count badge (`lib-game-count`, ngx-ui's,
  * gold since 2026-12-10, capped at 99+) on the row,
  * and, while the menu is shut, on what opens it: the touch deck's START
  * (through `HubMenuService.friendRequests`) and a Friends button in the HUD
@@ -334,7 +333,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         PokePurseComponent,
         AutoScrollOverflowDirective,
         PmdBandSheetDirective,
-        CountBadgeComponent,
+        LibGameCountComponent,
         HudDockItemDirective,
         BagSortButtonComponent,
         MoveRankMeterComponent,
@@ -351,7 +350,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 [attr.aria-label]="friendsLabel()"
                 (click)="openFriendsFromDock()">
                 {{ t('story.hub_menu.friends') }}
-                <app-count-badge [count]="friendRequests()" />
+                <lib-game-count [count]="friendRequests()" />
             </button>
         </ng-template>
         }
@@ -437,7 +436,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 @if (!signedIn()) {
                 <span class="item-count friends-account">{{ t('story.hub_menu.friends_account') }}</span>
                 } @else {
-                <app-count-badge [count]="friendRequests()" />
+                <lib-game-count [count]="friendRequests()" />
                 }
             </button>
             <button type="button" libGameBtn variant="ghost"
@@ -595,7 +594,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 @if (!signedIn()) {
                 <span class="item-count friends-account">{{ t('story.hub_menu.friends_account') }}</span>
                 } @else {
-                <app-count-badge [count]="friendRequests()" />
+                <lib-game-count [count]="friendRequests()" />
                 }
             </button>
             } @case ('items') {

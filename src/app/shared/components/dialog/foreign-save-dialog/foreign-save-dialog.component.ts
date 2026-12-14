@@ -10,13 +10,24 @@ import type { ForeignSaveOffer } from '../../../../core/services/sync/sync.servi
 export type ForeignSaveChoice = 'adopt' | 'new';
 
 /**
- * "This save belongs to another account" (review of #1388, item 1).
+ * A save that is not the account's own, offered to an account with no save
+ * here or in the cloud (`SyncService.foreignSave`). Pushing such a save
+ * silently is what used to happen, and it made one player's save another's
+ * cloud save (review of #1388, item 1). So the player is asked, with the
+ * save's facts in front of them, the way the restore-or-keep prompt does it.
  *
- * Raised when the account signed in has no cloud save and the save on this
- * device was played under a different account (`SyncService.foreignSave`).
- * Pushing it silently is what used to happen, and it made one player's save
- * another's cloud save. So the player is asked, with the save's facts in
- * front of them, the way the restore-or-keep prompt does it.
+ * A `guest` offer (owner 2026-12-13, doc `account-management.md` §7) is the
+ * guest's save: "Move your guest save into this account?", once per guest
+ * save. Moving it makes it the account's; starting new leaves it kept on the
+ * device for when the player signs out. Its facts are the player's own.
+ *
+ * A `privateSave` offer is another account's save the browser could not
+ * keep a copy of. Another account's save is never shown to this one or
+ * carried over to it, so the dialog names no facts and offers a new save
+ * only, saying what that costs the other account.
+ *
+ * Without either, it is the question from before: another account's save,
+ * on a device from before owners were recorded.
  *
  * Like that prompt it is an `alertdialog` with no dismiss: until it is
  * answered nothing is pushed (`SyncService.pushSnapshot`), and a silent
@@ -34,8 +45,60 @@ export type ForeignSaveChoice = 'adopt' | 'new';
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, TranslatePipe],
     template: `
-        <app-pmd-dialog-frame [label]="(data.interrupted ? 'save_recovery.foreign.label_interrupted' : 'save_recovery.foreign.label_other_account') | translate">
-            @if (data.interrupted) {
+        <app-pmd-dialog-frame [label]="labelKey | translate">
+            @if (data.guest) {
+                <h2 class="title">{{ 'save_recovery.foreign.title_guest' | translate }}</h2>
+                <p class="body">
+                    {{ 'save_recovery.foreign.body_guest' | translate }}
+                    @if (data.kept) {
+                        {{ 'save_recovery.foreign.kept_guest' | translate }}
+                    } @else {
+                        {{ 'save_recovery.foreign.not_kept_guest' | translate }}
+                    }
+                </p>
+
+                <table class="facts">
+                    <caption>{{ 'save_recovery.foreign.caption_guest' | translate }}</caption>
+                    <tbody>
+                        @for (row of rows; track row.key) {
+                            <tr>
+                                <th scope="row">{{ row.labelKey | translate }}</th>
+                                <td>{{ local()[row.key] }}</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+
+                <div class="choices">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('adopt')">
+                        {{ 'save_recovery.foreign.adopt_guest' | translate }}
+                    </button>
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('new')">
+                        {{ 'save_recovery.foreign.start_new' | translate }}
+                    </button>
+                </div>
+            } @else if (data.privateSave) {
+                <h2 class="title">{{ 'save_recovery.foreign.title_other_account' | translate }}</h2>
+                <p class="body">
+                    {{ 'save_recovery.foreign.body_other_account' | translate }}
+                    {{ 'save_recovery.foreign.not_kept' | translate }}
+                </p>
+
+                <div class="choices single">
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="action"
+                        (click)="dialogRef.close('new')">
+                        {{ 'save_recovery.foreign.start_new' | translate }}
+                    </button>
+                </div>
+            } @else if (data.interrupted) {
                 <h2 class="title">{{ 'save_recovery.foreign.title_interrupted' | translate }}</h2>
                 <p class="body">
                     {{ 'save_recovery.foreign.body_interrupted' | translate }}
@@ -182,6 +245,13 @@ export class ForeignSaveDialogComponent {
     protected readonly data = inject<ForeignSaveOffer>(DIALOG_DATA);
     private readonly translate = inject(TranslateService);
     private readonly t: FactText = (key, params) => String(this.translate.instant(key, params));
+
+    /** The dialog's accessible name: which of the questions this is. */
+    protected readonly labelKey = this.data.guest
+        ? 'save_recovery.foreign.label_guest'
+        : this.data.interrupted
+          ? 'save_recovery.foreign.label_interrupted'
+          : 'save_recovery.foreign.label_other_account';
 
     /** Dated by the profile's `updatedAt`, as the restore prompt's local column is. */
     protected readonly local = computed(() => summarise(this.data.local, this.data.local.profile.updatedAt, this.t));

@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import {
@@ -101,6 +102,8 @@ describe('SyncService lineage stamp and signed export', () => {
     }
 
     function makeService(): SyncService {
+        // The save on this device is the account's own (an unowned one is the guest's).
+        if (userId !== null) writeSaveOwner(userId);
         TestBed.configureTestingModule({
             providers: [
                 answerPmdApiAsSent(request => {
@@ -144,6 +147,9 @@ describe('SyncService lineage stamp and signed export', () => {
                         sessionReady: Promise.resolve(),
                         sessionStarted$: NEVER,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                         recheckSession: () => undefined,

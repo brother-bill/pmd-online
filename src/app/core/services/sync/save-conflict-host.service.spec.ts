@@ -179,4 +179,24 @@ describe('SaveConflictHostService', () => {
         expect(keptServer + keptLocal, 'nothing answered the withdrawn offer').toBe(0);
         expect(shown[1]).toBe(FOREIGN);
     });
+
+    it('asks about the guest’s save the same way, as an alertdialog with no dismiss, and routes each answer', async () => {
+        const host = make();
+        const open = vi.spyOn(TestBed.inject(DialogService), 'open');
+        host.installHost();
+        const guest: ForeignSaveOffer = { ...FOREIGN, guest: true };
+        foreign.set(guest);
+        TestBed.tick();
+        expect(shown).toEqual([guest]);
+        expect(open.mock.calls[0][1]).toMatchObject({ role: 'alertdialog', disableClose: true, data: guest });
+
+        closed.next('adopt');
+        await vi.waitFor(() => expect(adopted).toBe(1));
+
+        closed = new Subject<unknown>();
+        foreign.set({ ...guest });
+        TestBed.tick();
+        closed.next('new');
+        await vi.waitFor(() => expect(startedNew).toBe(1));
+    });
 });

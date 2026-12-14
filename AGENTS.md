@@ -1160,13 +1160,14 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
 - A feature is one folder: `src/app/features/<feature>/` with `config/`,
   `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
   the ones it needs). The features are colosseum, dev-tools, dungeon,
-  fishing, home, multiplayer, restaurant, rhythm, settings, story, town and
-  wiki. A new file for one of them goes in its folder, never in `core/` or
-  `shared/`.
+  fishing, home, multiplayer, online-consent, player-notices,
+  player-stories, restaurant, rhythm, settings, story, town and wiki. A new file for one of them goes in
+  its folder, never in `core/` or `shared/`.
 - Features import each other in one direction (`pmd/feature-order`): a
   feature may import the ones listed before it in `FEATURE_ORDER`
-  (`eslint-rules/feature-order.mjs`: multiplayer, story, dungeon, home,
-  restaurant, rhythm, fishing, colosseum, town, settings, wiki, dev-tools).
+  (`eslint-rules/feature-order.mjs`: online-consent, multiplayer, player-notices,
+  story, dungeon, home, restaurant, rhythm, fishing, colosseum, town,
+  player-stories, settings, wiki, dev-tools).
   The back edges that predate the rule are counted in
   `eslint-suppressions.json` and only shrink.
 - `src/app/core/` and `src/app/shared/` are the platform: what several
@@ -1261,6 +1262,21 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only
   wire-semantic constants. `BALANCE.starterLevel` is THE starting level.
+- The online-play gate: `OnlineConsentService` (`features/online-consent/`).
+  Every online mode a player starts (a P2P party, so tables, spars, the café
+  and home visits too, and Zosma) asks it before opening the room:
+  `if (!consent.allowedNow() && !(await consent.gate())) return;`. It reads
+  `GET /pmd/online/standing`, shows the notice until `POST
+  /pmd/online/consent` lands, and shows a ban with its appeal link. What
+  starts by itself (a reload's rejoin) uses `allowedWithoutAsking()`, which
+  never opens a dialog. Guests, offline play and a build with no server are
+  never asked. `online-gate-callers.spec.ts` fails a new room opener that
+  skips it; `online-consent-notice.spec.ts` pins the notice's English to
+  `ONLINE_CONSENT_VERSION` (pmd-contracts), so editing the text means a bump.
+  Behind it, inside `joinParty` / `joinWorld`, `ONLINE_PLAY_GATE`
+  (`core/services/online/`, filled by `features/player-notices/`) closes
+  online play for an admin notice the player has not acknowledged, or a ban
+  in its polled standing.
 - Multiplayer: `electHost()` (`features/multiplayer/lib/host-election.ts`) is
   the one election — the channel owns only its candidate set. Every party
   channel's payload goes through a `parse*` validator in
@@ -1297,16 +1313,31 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
     stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
     over the real `SessionStore`. A stand-in `PmdAuthService` given to the
-    real `SyncService` needs `sessionStarted$` and `sessionChangedElsewhere$`
-    (`NEVER` will do) and `whenSettled()`.
+    real `SyncService` needs `sessionStarted$`, `sessionChangedElsewhere$`,
+    `accountChangedElsewhere$` and `signedOut$` (`NEVER` will do),
+    `signedOutOnPurpose()` and `whenSettled()`.
   - **The local save has an owner** (`sync/save-owner.ts`, review of
     #1388): recorded at the first answered reconcile, read off the sync
-    stamp on a device from before. Another account's save is never pushed:
-    that account's cloud save is restored and the owner's save parked under
-    its id (it comes back when that account signs in here again), and an
-    account with no cloud save is asked (`SyncService.foreignSave`,
-    `ForeignSaveDialogComponent`). A guest's save is adopted as before.
-    Another tab switching accounts is a new session here
+    stamp on a device from before.
+  - **One local save per account, plus a separate guest save** (owner
+    2026-12-13, the superproject's `guidelines/platform/account-management.md`
+    §7, option B). Another account's save is never pushed for, or shown to,
+    the account signed in: it is kept under its owner's id
+    (`pmd.sync.parked.<id>`, it comes back when that account signs in here
+    again), and the account gets its own kept save, its cloud save, or a new
+    save (`SyncService.resolveNotMine`). The guest's save (no owner) is never
+    pushed as anyone's (`mayPushAs`): it is kept apart (`pmd.sync.parked.guest`)
+    while an account plays, and offered ONCE to an account with no save, or
+    only a save with no progress (`ForeignSaveOffer.guest`,
+    `pmd.sync.guestOffered`). Sign out ON PURPOSE (here, another tab, or a
+    Switch account whose sign-in ends with nobody: `PmdAuthService.signedOut$`,
+    told from an expiry by `SIGNED_OUT_ON_PURPOSE_KEY`) keeps the account's
+    save and brings the guest's back, or starts a new guest game
+    (`leaveAccountSave`); an expired session moves nothing. Switch account
+    moves the save once, for the account that signs in. A tab past the title
+    whose save another tab swapped reloads into it (`followElsewhere`). A
+    save whose owner only its sync stamp names keeps the old "carry it over"
+    question. Another tab switching accounts is a new session here
     (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
     PUT whose session moved while it was built is dropped before it is sent.
     A restore into the local save (another account's cloud save, a parked
@@ -1442,6 +1473,24 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
   lookups and the cache and picked up by `spriteVariantFor`; its words are
   `arrivedAsLine`, in the row's accessible name, never art alone.
+  - **The lookups take a `PortraitSubject`, never a species string**
+    (owner 2026-12-10: a shiny Groudon in the Set Out footer showed the
+    plain portrait under a ✨, because the footer asked for the species).
+    `portraitOf(pokemon)` for any Pokémon somebody has (a roster entry, a
+    peer's presence, a vault or market row, a Minecraft arrival: its coat and
+    arrived form come along), `speciesPortrait(species)` for a face that is
+    nobody's (a wild list, a boss, an NPC, a dex page, a species being
+    picked). Carry the subject on the row's data (`SettingOutMember.portrait`,
+    `VaultPick.portrait`, a `TradeSummaryLine`'s), so the template never
+    rebuilds it from a species. A shiny keeps its ✨ badge beside its own
+    shiny face (the cue that is not color, WCAG 1.4.1); the base portrait
+    under it is only the fallback for a species with no recolor.
+    `portrait-subject.guard.spec.ts` lists every `speciesPortrait` caller
+    with its reason, and every file that builds a portrait by hand
+    (`buildImageUrl`, `getFace`, `portraitVariantsFor`, ...) with how it
+    resolves the coat; a new one fails it until it is listed. A canvas
+    portrait (the emote bubble) takes the body's coat from
+    `PMDAnimationDriver.portraitCoat`.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`

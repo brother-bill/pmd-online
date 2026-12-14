@@ -292,9 +292,15 @@ describe('game button text contrast', () => {
     });
 
     it('draws the count badge legibly, and apart from the buttons it sits on (owner 2026-12-10)', () => {
-        const fill = rgb(token('pmd-alert'));
-        const numerals = rgb(token('pmd-alert-text'));
-        const frame = rgb(token('pmd-alert-frame'));
+        // ngx-ui's lib-game-count reads its own tokens; styles.scss spells
+        // them as the --pmd-alert* family, and the text floor as the HUD's.
+        const fill = rgb(token('lib-game-count-bg'));
+        const numerals = rgb(token('lib-game-count-color'));
+        const frame = rgb(token('lib-game-count-border-color'));
+        expect(fill).toEqual(rgb(token('pmd-alert')));
+        expect(numerals).toEqual(rgb(token('pmd-alert-text')));
+        expect(frame).toEqual(rgb(token('pmd-alert-frame')));
+        expect(STYLES).toMatch(/^\s*--lib-game-count-text-floor: var\(--pmd-hud-text-floor\);/m);
         // The numerals are text: 4.5:1 on the fill (1.4.3).
         expect(contrast(numerals, fill)).toBeGreaterThanOrEqual(4.5);
         // The pill is a graphic: 3:1 against the docked button's fills, at
@@ -308,7 +314,7 @@ describe('game button text contrast', () => {
         // by hand, the friends count red, until 2026-12-10).
         const chat = source('app/features/multiplayer/ui/chat/chat-widget.component.ts');
         expect(chat).not.toMatch(/<span class="unread"/);
-        expect([...chat.matchAll(/<app-count-badge class="unread"/g)]).toHaveLength(2);
+        expect([...chat.matchAll(/<lib-game-count class="unread"/g)]).toHaveLength(2);
     });
 
     it('gives Whiscash Pond the 3D HUD panel and its buttons, states left to ngx-ui (owner 2026-11-20)', () => {

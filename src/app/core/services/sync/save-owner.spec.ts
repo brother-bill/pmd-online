@@ -1,6 +1,15 @@
 import { writeSaveSlotPointer } from '../save-slots/save-slot-pointer';
 import {
+    GUEST_OFFERED_KEY,
+    GUEST_SAVE_KEY,
     PARKED_SAVE_KEY_PREFIX,
+    clearGuestOffered,
+    clearSaveOwner,
+    readGuestOffered,
+    readGuestSave,
+    removeGuestSave,
+    writeGuestOffered,
+    writeGuestSave,
     PARKED_SAVE_MAX_CHARS,
     SAVE_OWNER_KEY,
     readParkedSave,
@@ -123,5 +132,57 @@ describe('save-owner', () => {
         writeSaveOwner(8);
         expect(localStorage.getItem(`${SAVE_OWNER_KEY}@slot2`)).toBe('{"userId":8}');
         expect(localStorage.getItem(SAVE_OWNER_KEY)).toBe('{"userId":7}');
+    });
+
+    describe('the guest’s save, kept apart (owner 2026-12-13)', () => {
+        it('keeps one guest save a slot, apart from every account’s, and gives it back whole', () => {
+            writeParkedSave(PARKED);
+            expect(writeGuestSave({ keptAt: '2026-12-13T10:00:00.000Z', blob: { profile: { teamName: 'Team Guest' } } })).toBe(true);
+            expect(readGuestSave()).toEqual({ keptAt: '2026-12-13T10:00:00.000Z', blob: { profile: { teamName: 'Team Guest' } } });
+            expect(readParkedSave(7)?.blob, 'an account’s kept save is untouched').toEqual(PARKED.blob);
+            // Its key cannot be an account's: parked keys are `pmd.sync.parked.<number>`.
+            expect(readParkedSave(Number.NaN)).toBeNull();
+            removeGuestSave();
+            expect(readGuestSave()).toBeNull();
+            expect(readParkedSave(7)).not.toBeNull();
+        });
+
+        it('reports a guest save the browser would not keep, and keeps the copy from before', () => {
+            writeGuestSave({ keptAt: 'before', blob: { profile: { teamName: 'Team Guest' } } });
+            vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+                throw new DOMException('full', 'QuotaExceededError');
+            });
+            expect(writeGuestSave({ keptAt: 'after', blob: { profile: { teamName: 'Team Other' } } })).toBe(false);
+            vi.restoreAllMocks();
+            expect(readGuestSave()?.keptAt).toBe('before');
+        });
+
+        it('reads a guest save that is not one as none', () => {
+            localStorage.setItem(GUEST_SAVE_KEY, '{"keptAt":"x"}');
+            expect(readGuestSave()).toBeNull();
+            localStorage.setItem(GUEST_SAVE_KEY, 'not json');
+            expect(readGuestSave()).toBeNull();
+        });
+
+        it('records that the guest save was offered, per slot, until it is cleared', () => {
+            expect(readGuestOffered()).toBe(false);
+            writeGuestOffered();
+            expect(readGuestOffered()).toBe(true);
+            writeSaveSlotPointer({ active: 2, started: [1, 2] });
+            expect(readGuestOffered(), 'slot 2 has its own guest save').toBe(false);
+            writeSaveSlotPointer({ active: 1, started: [1, 2] });
+            clearGuestOffered();
+            expect(readGuestOffered()).toBe(false);
+            expect(localStorage.getItem(GUEST_OFFERED_KEY)).toBeNull();
+        });
+
+        it('marks a restore of the guest’s save pending, and clearing the owner ends it as nobody’s', () => {
+            writeSaveOwner(7);
+            expect(writeRestorePending(null, 7)).toBe(true);
+            expect(readPendingRestore()).toEqual({ userId: null, from: 7 });
+            clearSaveOwner();
+            expect(readPendingRestore()).toBeNull();
+            expect(readSaveOwner()).toBeNull();
+        });
     });
 });

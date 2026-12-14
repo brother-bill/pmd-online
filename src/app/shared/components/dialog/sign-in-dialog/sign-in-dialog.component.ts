@@ -349,6 +349,8 @@ export class SignInDialogComponent {
         this.auth.onSignedIn = onSignedIn;
         inject(DestroyRef).onDestroy(() => {
             if (this.auth.onSignedIn === onSignedIn) this.auth.onSignedIn = undefined;
+            // Switch account that ends here with nobody signed in is a sign-out.
+            this.auth.signInClosed();
         });
         // The pseudonym is a fetch, and the account branch is the only place
         // it is shown — ask for it whenever this dialog is open and signed in,

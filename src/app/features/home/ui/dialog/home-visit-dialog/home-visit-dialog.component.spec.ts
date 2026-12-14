@@ -84,7 +84,7 @@ describe('home-visit dialog accessible name', () => {
                 },
                 { provide: HomeVisitStore, useValue: { visit: signal(null) } },
                 { provide: PartySessionService, useValue: { peers: signal([]), selfId: 'me' } },
-                { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, whenSettled: async () => undefined } },
+                { provide: PmdAuthService, useValue: { isSignedIn: signal(false), user: signal(null), accountVersion: 0, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, signedOut$: NEVER, accountChangedElsewhere$: NEVER, signedOutOnPurpose: () => false, whenSettled: async () => undefined } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 { provide: PortraitLoaderService, useValue: standInPortraits() },
                 {
@@ -249,7 +249,7 @@ describe('home-visit dialog Friends tab', () => {
                 { provide: PartySessionService, useValue: { peers, selfId: 'me' } },
                 { provide: PmdAuthService, useValue: {
                     user, isSignedIn: signedIn, get accountVersion() { return version(); },
-                    renewSession: async () => false, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, whenSettled: async () => undefined,
+                    renewSession: async () => false, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, signedOut$: NEVER, accountChangedElsewhere$: NEVER, signedOutOnPurpose: () => false, whenSettled: async () => undefined,
                 } },
                 { provide: TranslationService, useValue: {
                     instant: (key: string, params?: Record<string, string>) =>
@@ -899,7 +899,7 @@ describe('friend home visit wire', () => {
         TestBed.configureTestingModule({
             providers: [
                 { provide: PmdAuthService, useValue: {
-                    accountVersion: 1, isSignedIn: () => true, renewSession: async () => false, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, whenSettled: async () => undefined,
+                    accountVersion: 1, isSignedIn: () => true, renewSession: async () => false, sessionStarted$: NEVER, sessionChangedElsewhere$: NEVER, signedOut$: NEVER, accountChangedElsewhere$: NEVER, signedOutOnPurpose: () => false, whenSettled: async () => undefined,
                 } },
                 { provide: SaveService, useValue: {} },
                 { provide: HomeResidentsService, useValue: {} },

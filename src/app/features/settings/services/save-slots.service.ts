@@ -13,7 +13,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { clearLastSynced } from '../../../core/services/sync/last-synced';
-import { clearSaveOwner, readSaveOwner } from '../../../core/services/sync/save-owner';
+import { clearGuestOffered, clearSaveOwner, readSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { parkRevisionNotice } from '../../../core/services/sync/save-revision';
 import {
     activeSaveSlot,
@@ -172,8 +172,12 @@ export class SaveSlotsService {
     }
 
     /**
-     * Was the save in use backed up to an account before (signed in once,
-     * signed out since)? A guest's reset does not reach that backup, and the
+     * Is the save in use an account's, played while signed out? Since saves
+     * follow the account (doc `account-management.md` §7), a sign-out keeps
+     * the account's save aside and the guest plays the guest's save, which no
+     * account owns: false then. True only for a save that stayed on screen
+     * (one from before that change, or one the browser had no room to keep
+     * aside): a guest's reset does not reach that account's backup, and the
      * confirm says so.
      */
     hasAccountBackup(): boolean {
@@ -233,6 +237,10 @@ export class SaveSlotsService {
             if (this.heldBlock() !== null) return 'refused';
             if (this.auth.isSignedIn()) return await this.resetWithAccount();
             const reopened = await this.clearLocalSlot();
+            // Signed out, this is the guest's save: the next one is a new
+            // guest game, which an account with no save is offered afresh.
+            // Every account's save kept on this device stays where it is.
+            if (reopened) clearGuestOffered();
             this.reloadAfterReset(reopened);
             return 'reset';
         } finally {
@@ -275,8 +283,12 @@ export class SaveSlotsService {
     /** The account's copy of the slot first; the device's only once that is gone. */
     private async resetWithAccount(): Promise<SaveResetOutcome> {
         let reopened = false;
+        const account = this.auth.user()?.id ?? null;
         const outcome = await this.sync.resetSlot(async () => {
             reopened = await this.clearLocalSlot();
+            // The empty save is this account's new game, never a guest's:
+            // the guest's save is kept apart (doc `account-management.md` §7).
+            if (reopened && account !== null) writeSaveOwner(account);
             return reopened;
         });
         if (outcome === 'unavailable') this._resetRouteMissing.set(true);

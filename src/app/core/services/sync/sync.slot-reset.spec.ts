@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { SAVE_ERRORS, SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
@@ -91,6 +92,8 @@ describe('SyncService: a signed-in player resets a save slot (ticket 5290)', () 
     }
 
     function makeService(): SyncService {
+        // The save on this device is the account's own (an unowned one is the guest's).
+        writeSaveOwner(ACCOUNT);
         TestBed.configureTestingModule({
             providers: [
                 answerPmdApiAsSent(request => {
@@ -128,6 +131,9 @@ describe('SyncService: a signed-in player resets a save slot (ticket 5290)', () 
                         sessionReady: Promise.resolve(),
                         sessionStarted$: NEVER,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },

@@ -18,6 +18,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
     createLibOverlay,
     LibGameButtonDirective,
+    LibGameCountComponent,
     LibGameDragHandleDirective,
     LibGamepadButton,
     LibGamepadService,
@@ -36,7 +37,6 @@ import { ChatKeyboardComponent } from './chat-keyboard.component';
 import { ChatLineActionsComponent } from './chat-line-actions.component';
 import { CHAT_HELP_ID, CHAT_NO_PARTY_REASON_ID, ChatHelpComponent, type ChatReach } from './chat-help.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
-import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { ChatService } from '../../services/chat.service';
 import { PartySessionService } from '../../services/party-session.service';
@@ -266,7 +266,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
         HudDockItemDirective,
         HudIconComponent,
         LibGameDragHandleDirective,
-        CountBadgeComponent,
+        LibGameCountComponent,
     ],
     host: {
         '(document:keydown)': 'onDocumentKeydown($event)',
@@ -567,7 +567,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                      field's accessible name (pillLabel), the one place a
                      player who cannot see it gets it. -->
                 @if (!chat.panelOpen() && chat.unread() > 0) {
-                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
+                <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
                 <!-- Where the close button was (owner playtest 2026-11-14):
                      the chat's help, behind an info icon. The corner arrow
@@ -640,7 +640,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 (click)="openPanel()">
                 <app-hud-icon name="chat" />
                 @if (chat.unread() > 0) {
-                <app-count-badge class="unread" data-screen-notice-avoid [count]="chat.unread()" />
+                <lib-game-count class="unread" data-screen-notice-avoid [count]="chat.unread()" />
                 }
             </button>
             } @else {
@@ -1126,7 +1126,7 @@ const LOG_ROW_SELECTOR = 'button.line:not(:disabled)';
                 @extend %hud-panel-chrome;
             }
             /* Unread lines while the panel is shut: the game's one count
-               badge (app-count-badge), at the end of the footer and on the
+               badge (ngx-ui's lib-game-count), at the end of the footer and on the
                icon's corner. Decorative, the count is in the control's name. */
             .chat-icon .unread {
                 position: absolute;
