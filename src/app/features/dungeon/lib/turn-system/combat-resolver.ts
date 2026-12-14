@@ -97,6 +97,7 @@ import {
     abilityRollsPower,
     abilityPausesAfterMove,
     abilityResistsWarp,
+    abilityPassesGuard,
     abilityReversesDrain,
     abilitySecondaryChanceScalar,
     abilityDropsSecondaries,
@@ -2056,7 +2057,10 @@ export class CombatResolver {
 
     /**
      * The guard on `target` that turns this move away (`guardAgainst`), or
-     * `undefined`. A body never guards against its own move.
+     * `undefined`. A body never guards against its own move, and an Unseen
+     * Fist holder's contact move (the regular attack counts: it is a blow)
+     * goes through every guard but Max Guard (`abilityPassesGuard`), so the
+     * guard neither turns it nor punishes it.
      */
     private static guardOn(
         target: DungeonEntity,
@@ -2064,11 +2068,14 @@ export class CombatResolver {
         move: PMDMove | null,
     ): EntityStatus | undefined {
         if (target.id === attacker.id) return undefined;
-        return guardAgainst(target, {
+        const guarding = guardAgainst(target, {
             category: move?.category ?? 'Physical',
             range: move?.range ?? 'front-1',
             distance: chebyshev(attacker.position, target.position),
         });
+        if (!guarding) return undefined;
+        const contact = !move || !!pmdGenerations.get(9).moves.get(move.name)?.flags.contact;
+        return abilityPassesGuard(attacker, contact, guarding.data?.moveName) ? undefined : guarding;
     }
 
     /**
@@ -2386,8 +2393,9 @@ export class CombatResolver {
             target.isPlayer || target.isAlly || target.isRemotePeer === true;
 
         // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
-        // halves the matching category, after the enemy tuning layer.
-        const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
+        // halves the matching category, after the enemy tuning layer. An
+        // Infiltrator attacker passes it.
+        const screenScalar = flat ? 1 : screenScalarFor(target, move?.category, attacker);
         // The floor conditions' factor (dungeon moves 2/2: the sports, the
         // terrains) and Me First's boost, on the same landed number. Exactly
         // 1 on a floor without them, so the arithmetic below is unchanged.
