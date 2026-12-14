@@ -504,6 +504,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 'homeOwner',
                 'homeRoom',
                 'wid',
+                'wld',
                 'mvs',
                 'dsv',
                 'ssv',

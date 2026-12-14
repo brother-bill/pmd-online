@@ -1,4 +1,5 @@
 import { onTestFinished } from 'vitest';
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { NEVER } from 'rxjs';
 import { WORLD_PRESENCE_KEYS } from '@singularity/pmd-contracts';
@@ -25,6 +26,7 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { startPmdAuth } from '../../../core/services/auth/pmd-auth.providers';
 import { PlayerAliasService } from '../../../core/services/alias/player-alias.service';
 import { HelperBadgeService } from './helper-badge.service';
+import { WorldDirectoryService } from './world-directory.service';
 
 /**
  * `PartySessionService` holding a Zosma world room AND a party room at once
@@ -279,6 +281,25 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(lastPartyPresence().wid).toBe('');
         });
 
+        it('tells the party which world we are in on welcome, and takes it back on leaving (§7a.2 `wld`)', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            const partyPresences = () =>
+                h.party.sent.filter(s => s.name === 'presence').map(s => s.payload as { wid?: string; wld?: string });
+            await h.enterWorld();
+            // Sent at once with the welcome, beside `wid`, not on the next heartbeat.
+            expect(partyPresences().at(-1)).toMatchObject({ wid: 'w-me', wld: 'zosma' });
+            h.session.leaveWorld();
+            expect(partyPresences().at(-1)).toMatchObject({ wid: '', wld: '' });
+        });
+
+        it('keeps a stranger from claiming a world through the world room (`wld` is party-only)', async () => {
+            const h = harness();
+            await h.enterWorld([{ id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007'), wld: 'chertan' } }]);
+            const [eve] = h.session.townPeersIn('hub');
+            expect(eve.wld).toBeUndefined();
+        });
+
         it('keeps a stranger from claiming party-only fields through the world', async () => {
             const h = harness();
             await h.enterWorld([
@@ -288,6 +309,49 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(eve).toMatchObject({ floor: 0, hp: 0 });
             expect(eve.wid).toBeUndefined();
             expect(eve.homeOwner).toBeUndefined();
+        });
+    });
+
+    describe('the party\'s world (§7a.2, #6464)', () => {
+        it('follows the party\'s presence: majority, ourselves counted, ties by fill order', async () => {
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            // Nobody in a world.
+            h.deliver('presence', { ...MATE, wld: '' }, 'p-bob');
+            expect(h.session.partyWorld()).toBeNull();
+            // Only a mate in a world: theirs, and we are not in it.
+            h.deliver('presence', { ...MATE, wld: 'chertan' }, 'p-bob');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'chertan', members: 1 });
+            // We land in Zosma: a 1–1 split, which fill order gives to Zosma…
+            await h.enterWorld();
+            expect(h.session.partyWorld()).toEqual({ worldId: 'zosma', members: 1 });
+            // …until a second mate seated in Chertan, away in a dungeon, tips it (§5.1: away keeps the seat).
+            h.deliver('presence', { ...MATE, location: 'dungeon', floor: 3, wld: 'chertan' }, 'p-cat');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'chertan', members: 2 });
+            // A mate who leaves their world stops counting.
+            h.deliver('presence', { ...MATE, wld: '' }, 'p-bob');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'zosma', members: 1 });
+            h.deliver('presence', { ...MATE, wld: 'zosma' }, 'p-bob');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'zosma', members: 2 });
+            // We leave the world: the mates still have one, split 1–1 and given to Zosma by fill order.
+            h.session.leaveWorld();
+            expect(h.session.partyWorld()).toEqual({ worldId: 'zosma', members: 1 });
+            h.deliver('presence', { ...MATE, wld: 'chertan' }, 'p-bob');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'chertan', members: 2 });
+        });
+
+        it('breaks a tie by the directory\'s fill order when one has loaded', async () => {
+            TestBed.overrideProvider(WorldDirectoryService, {
+                useValue: { worlds: signal([
+                    { id: 'chertan', name: 'Chertan', population: 3, capacity: 50, open: true },
+                    { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, open: true },
+                ]) },
+            });
+            const h = harness();
+            await h.session.joinParty('ABCDEF');
+            await h.enterWorld();
+            h.deliver('presence', { ...MATE, wld: 'chertan' }, 'p-bob');
+            expect(h.session.partyWorld()).toEqual({ worldId: 'chertan', members: 1 });
         });
     });
 
@@ -361,7 +425,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'mvs', 'dsv', 'ssv', 'dungeonId', 'placeKey']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'dungeonId', 'placeKey']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }

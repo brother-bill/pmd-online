@@ -47,11 +47,14 @@ import {
     type WorldLinkFacts,
     type WorldRoomStatus,
 } from '../lib/world-room';
+import type { WorldSessionState } from '../lib/world-session-state';
 import { partyTag } from '../lib/party-tag';
 import { BuildVersionService } from '../../../core/services/build-version/build-version.service';
 import { DungeonRunService } from '../../dungeon/services/dungeon-run.service';
 import { WorldTicketService } from './world-ticket.service';
 import { WorldConfigService } from './world-config.service';
+import { WorldDirectoryService } from './world-directory.service';
+import { partyWorld } from '../lib/party-world';
 import { forgetWorld, rememberWorld } from '../../../shared/lib/net/remembered-world';
 import { MpEventLogService, type JoinUnanswered } from './mp-event-log.service';
 import { payloadBytes } from '../../../shared/lib/net/mp-event-log';
@@ -162,30 +165,8 @@ export function provideWorldRoom(): Provider {
     };
 }
 
-/**
- * Where the world side of the session stands (doc 50 §7.1 `worldState`).
- *
- * `connecting` covers the first hello, a reconnect after `bye{restart}` and a
- * socket parked while away in a dungeon: the seat is being kept or regained,
- * and nothing about it is worth a toast. `refused` and `lost` are terminal
- * for that room and stay readable (the Zosma row says why) until the next
- * `joinWorld` or `leaveWorld`; `lost.reason` is `unavailable` when no room
- * could be opened at all.
- */
-export type WorldSessionState =
-    | { state: 'off' }
-    /**
-     * `restarting` (present only when true): the relay said it is restarting
-     * (a 1012 close, or `bye{restart}`) and the room is retrying every 2 s
-     * for up to 2 minutes; the Zosma row reads "Zosma is restarting…".
-     */
-    | { state: 'connecting'; restarting?: true }
-    | { state: 'in' }
-    | { state: 'refused'; reason: WorldRefuseReason }
-    | {
-          state: 'lost';
-          reason: Exclude<WorldCloseReason, WorldRefuseReason | 'left' | 'declined'> | 'unavailable';
-      };
+/** Where the world side stands; its own file so `world-availability.ts` reads it without importing this one. */
+export type { WorldSessionState } from '../lib/world-session-state';
 
 /**
  * Where the last `moveWorld` stands (doc 50 §4, "Moving between worlds"):
@@ -558,6 +539,15 @@ export interface PeerPresence {
      */
     wid?: string;
     /**
+     * The world the sender is seated in (doc 50 §7.2, §7a.2): the id from
+     * their `welcome` (`'zosma'`), '' or absent outside a world. A member
+     * away in a dungeon keeps it, since they keep their seat (§5.1). Party
+     * presence only, never a `WORLD_PRESENCE_KEYS` entry: it is how the party
+     * agrees which world it is in (`partyWorld`), and a stranger in the world
+     * has no business claiming one.
+     */
+    wld?: string;
+    /**
      * The song this peer hears Spinda's Café playing as somebody's pick (a
      * music registry track id; '' for none, or outside the café). Read only
      * off the café's HEAD CHEF (`features/restaurant/scenes/radio/cafe-song.ts`),
@@ -665,6 +655,8 @@ interface PresencePayload {
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
     wid: string;
+    /** The world we are seated in ('' = none) — see PeerPresence.wld. Never sent to the world. */
+    wld: string;
     /** The café song we hear as a pick ('' = none) — see PeerPresence.cs. */
     cs: string;
     /** 1 = the server says the owner granted us Helper — see PeerPresence.helper. */
@@ -907,6 +899,8 @@ export class PartySessionService {
     private readonly onlineGate = inject(ONLINE_PLAY_GATE);
     /** See `WORLD_ROOM`: a Zosma room over the relay, or a scripted one under test. */
     private readonly openWorldRoom = inject(WORLD_ROOM);
+    /** The world list, read only for its fill order (`partyWorld`'s tie-break); never loaded from here. */
+    private readonly worldDirectory = inject(WorldDirectoryService);
     /** The run: told when a party appears or empties, read for the dungeon we are away in. */
     private readonly run = inject(DungeonRunService);
     /** Answers a teammate asking which missions this save can take (doc 55). */
@@ -1030,6 +1024,7 @@ export class PartySessionService {
         ssv: 1,
         fs: 0,
         wid: '',
+        wld: '',
         cs: '',
         helper: this.helperBadge.on() ? 1 : 0,
     };
@@ -1269,6 +1264,19 @@ export class PartySessionService {
     readonly inWorld = this._worldHeld.asReadonly();
     /** The world `welcome` put us in (`'zosma'`), or null. */
     readonly worldId = this._worldId.asReadonly();
+    /**
+     * The party's world (doc 50 §7a.2): where most of the party is seated,
+     * ourselves included, from each admitted member's presence `wld`; a tie
+     * goes to the directory's fill order (Zosma first), so both sides of a
+     * split agree. Null when no party-mate is in a world. See `partyWorld`.
+     */
+    readonly partyWorld = computed(() =>
+        partyWorld({
+            self: this._worldId(),
+            mates: this.peers().map(peer => peer.wld),
+            order: (this.worldDirectory.worlds() ?? []).map(world => world.id),
+        }),
+    );
     /** Our peer id in the world (from `welcome`), or null. Not `selfId`, which is the party's. */
     readonly worldSelfId = this._worldSelfId.asReadonly();
     /** Anyone to be seen by: a party, a world, or both (the town scenes' presence gate). */
@@ -3010,7 +3018,7 @@ export class PartySessionService {
                     if (world) this._worldRequested.set(world.id);
                 }
                 this.setWorldState({ state: 'in' });
-                this.setWorldIdInPresence(room.selfId ?? '');
+                this.setWorldInPresence(room.selfId ?? '', world?.id ?? '');
                 return;
             }
             case 'connecting':
@@ -3115,7 +3123,7 @@ export class PartySessionService {
         this._worldPeers.set(new Map());
         this._worldRoster.set([]);
         this.setWorldCafe(null);
-        this.setWorldIdInPresence('');
+        this.setWorldInPresence('', '');
     }
 
     private setWorldCafe(cafe: WorldCafeServerFrame | null): void {
@@ -3129,10 +3137,14 @@ export class PartySessionService {
         this.worldAwayPin = null;
     }
 
-    /** Tell the party our world id (§7.2 `wid`) — at once, so the dedupe converges in one beat. */
-    private setWorldIdInPresence(wid: string): void {
-        if (this.localStatus.wid === wid) return;
-        this.localStatus = { ...this.localStatus, wid };
+    /**
+     * Tell the party our world peer id and which world we are in (§7.2 `wid`,
+     * `wld`) — at once, so the dedupe converges in one beat and the party
+     * agrees on its world (`partyWorld`) as soon as we land.
+     */
+    private setWorldInPresence(wid: string, wld: string): void {
+        if (this.localStatus.wid === wid && this.localStatus.wld === wld) return;
+        this.localStatus = { ...this.localStatus, wid, wld };
         this.localPresenceRevision.update(value => value + 1);
         this.sendPresenceAction?.(this.localStatus);
     }
