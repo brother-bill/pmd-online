@@ -21,7 +21,7 @@ export const EVENTS_WIKI_SECTION = 'events';
 
 /** One countdown: what it counts to, how long, and when that is on the player's clock. */
 export interface EventPanelTimer {
-    readonly key: 'next-day' | 'raid-rotates';
+    readonly key: 'next-day' | 'raid-rotates' | 'seeded-ends';
     readonly label: string;
     /** "2d 5h 12m". */
     readonly value: string;
@@ -34,7 +34,7 @@ export interface EventPanelTimer {
 }
 
 export interface EventPanel {
-    readonly key: 'jirachi-week' | 'raid';
+    readonly key: 'jirachi-week' | 'raid' | 'seeded-daily' | 'seeded-weekly';
     /** "About Jirachi's Week". */
     readonly heading: string;
     /** "Day 3 of 7" or "This week: Rayquaza Raid". */
@@ -46,7 +46,8 @@ export interface EventPanel {
     readonly paragraphs: readonly string[];
     /** Short state lines: claimed, offline, Sky Tower first. */
     readonly notes: readonly string[];
-    readonly wiki: { readonly label: string; readonly aria: string; readonly section: string };
+    /** "Read more" in the handbook; absent where the handbook has no page yet (the seeded runs). */
+    readonly wiki?: { readonly label: string; readonly aria: string; readonly section: string };
 }
 
 /** How the panel writes a time: the active language, the device's own zone unless a spec pins one. */
@@ -87,7 +88,14 @@ export function formatLocalTime(clock: EventPanelClock, at: Date): string {
     }
 }
 
-function timer(t: GateTranslate, clock: EventPanelClock, key: EventPanelTimer['key'], label: string, at: Date): EventPanelTimer {
+/** One countdown of a panel: the time left to `at`, and `at` on the player's clock. */
+export function eventPanelTimer(
+    t: GateTranslate,
+    clock: EventPanelClock,
+    key: EventPanelTimer['key'],
+    label: string,
+    at: Date,
+): EventPanelTimer {
     return {
         key,
         label,
@@ -158,7 +166,7 @@ export function raidEventPanel(input: RaidPanelInput): EventPanel {
         key: 'raid',
         heading: t('set_out.event_panel.raid.heading'),
         status: t('set_out.event_panel.raid.status', { name }),
-        timers: [timer(t, clock, 'raid-rotates', t('set_out.event_panel.raid.rotates'), rotates)],
+        timers: [eventPanelTimer(t, clock, 'raid-rotates', t('set_out.event_panel.raid.rotates'), rotates)],
         next: nextRaid && nextRaid.boss !== raid.boss ? t('set_out.event_panel.raid.next', { name: raidTitle(t, nextRaid) }) : null,
         paragraphs: [
             t('set_out.event_panel.raid.what', { boss: raid.boss, dungeon: input.lookOf(raid.sourceDungeonId), floors: RAID_FLOORS }),
@@ -216,7 +224,7 @@ export function jirachiEventPanel(input: JirachiPanelInput): EventPanel {
     // Only a day due tomorrow has a time; Sky Tower (or a week not read yet)
     // has none that would come true.
     if (input.waiting === 'tomorrow') {
-        const nextDay = timer(t, clock, 'next-day', t('set_out.event_panel.jirachi.next_day', { day: next }), nextGameDayRollover(clock.now));
+        const nextDay = eventPanelTimer(t, clock, 'next-day', t('set_out.event_panel.jirachi.next_day', { day: next }), nextGameDayRollover(clock.now));
         timers.push(input.clearBringsForward ? { ...nextDay, note: t('set_out.event_panel.jirachi.next_day_clear') } : nextDay);
     } else if (input.waiting === null) {
         notes.push(t('set_out.event_panel.jirachi.ready', { day: next, place: dayPlace(t, next, length) }));

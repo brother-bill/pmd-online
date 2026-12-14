@@ -170,10 +170,11 @@ describe('furniture3dCoverage', () => {
      * stand-in its flat row names (`FlatFurniture3d.meanwhile`). None of the
      * chairs lacked one; what they lacked was a second ask after a failed
      * request (`home-3d-scene.spec.ts`). The floor cushions with no model of
-     * their own draw nothing in 3D today: they are named here until their
-     * stand-in lands (#6046, which owns them), and this list only shrinks.
+     * their own stand as a shipped set's floor cushion meanwhile (#6016), so
+     * no seat is left waiting; a new one goes here only with a ticket that
+     * owns it, and this list only shrinks.
      */
-    const SEATS_AWAITING_STAND_IN = ['cushion', 'pokeball_cushion', 'yarn_cushion'];
+    const SEATS_AWAITING_STAND_IN: readonly string[] = [];
 
     it('stands every placeable seat as a shipped model, or its shipped stand-in, wherever it goes', () => {
         const seats = Object.values(FURNITURE_REGISTRY).filter(def =>
@@ -196,6 +197,11 @@ describe('furniture3dCoverage', () => {
             return !placedSomewhere || !standsIn(def.id, room) || !standsIn(def.id, yard);
         }).map(def => def.id);
         expect(short).toEqual(SEATS_AWAITING_STAND_IN);
+        // The cushions stand their stand-in in the room; they are indoor rows, never placed in a yard.
+        for (const [id, standIn] of [['cushion', 'ember_floor_cushion'], ['yarn_cushion', 'ember_floor_cushion'], ['pokeball_cushion', 'burrow_floor_cushion']]) {
+            expect(row(id).room, id).toMatchObject({ kind: 'model', modelId: standIn, pictureless: true });
+            expect(row(id).yard, id).toMatchObject({ kind: 'not-placed' });
+        }
         // …and while they wait, they are slots with no file whose picture is never drawn: nothing stands.
         for (const id of SEATS_AWAITING_STAND_IN) {
             expect(row(id).room, id).toMatchObject({ kind: 'model-pending', pictureless: true });
@@ -337,8 +343,15 @@ describe('furniture3dCoverage', () => {
         expect(rowVerdict(row('carpet_blossom'))).toEqual({ kind: 'hidden', reason: expect.stringContaining('stand-in carpet') });
         expect(hiddenIn3dRow(row('carpet_blossom'))).toBe(true);
         expect(hiddenIn3dRow(row('cushion'))).toBe(false);
-        // A model awaiting its file, and one with a shipped stand-in named meanwhile.
-        expect(rowVerdict(row('cushion'))).toEqual({ kind: 'model', slots: [{ modelId: 'cushion', shipped: false }], shipped: 0 });
+        expect(hiddenIn3dRow(row('fairy_ring'))).toBe(false);
+        // A model awaiting its file, and ones with a shipped stand-in named meanwhile.
+        expect(rowVerdict(row('fairy_ring'))).toEqual({ kind: 'model', slots: [{ modelId: 'fairy_ring', shipped: false }], shipped: 0 });
+        expect(rowVerdict(row('cushion'))).toEqual({
+            kind: 'model',
+            slots: [{ modelId: 'cushion', shipped: false }],
+            shipped: 0,
+            meanwhile: { modelId: 'ember_floor_cushion', shipped: true },
+        });
         expect(rowVerdict(row('weeds_clover'))).toEqual({
             kind: 'model',
             slots: [{ modelId: 'weeds_clover', shipped: false }],

@@ -100,7 +100,9 @@ describe('DebugFurniture3dPanelComponent', () => {
         expect(line('clock')).toMatch(/room: wall panel, framed · yard: never placed$/);
         expect(line('tile_compass')).toMatch(/room: flat picture · yard: flat picture$/);
         expect(line('rug_round')).toMatch(/room: flat picture, stretched to its footprint · /);
-        expect(line('cushion')).toMatch(/room: model, awaiting its file · /);
+        expect(line('fairy_ring')).toMatch(/room: model, awaiting its file · /);
+        expect(line('cushion')).toMatch(/room: model, awaiting its file \(ember_floor_cushion stands meanwhile\) · /);
+        expect(line('pokeball_cushion')).toMatch(/room: model, awaiting its file \(burrow_floor_cushion stands meanwhile\) · /);
         expect(line('weeds_clover')).toMatch(/room: model, awaiting its file \(scenery_grass_clump stands meanwhile\) · /);
         expect(line('carpet_blossom')).toMatch(/room: hidden in 3D · yard: never placed$/);
         // A flower bed in a room stands its stages, as in the yard.
@@ -143,9 +145,26 @@ describe('DebugFurniture3dPanelComponent', () => {
         const views = [...el.querySelectorAll<HTMLButtonElement>('[data-view-model]')].map(button => button.dataset['viewModel']);
         expect(views).toEqual(['weeds_clover', 'scenery_grass_clump']);
 
+        // #6016: the cushion stands the ember set's floor cushion until its own file is in.
         press(rowButtons().find(button => button.dataset['row'] === 'cushion')!);
         const cushion = [...el.querySelectorAll('.detail li')].map(li => li.textContent!.trim());
-        expect(cushion).toEqual(['cushion', 'Room: models/cushion.glb, placeholder, no file yet', 'Nothing draws until the model is in', 'Yard: never placed']);
+        expect(cushion).toEqual([
+            'cushion',
+            'Room: models/cushion.glb, placeholder, no file yet',
+            'Room, meanwhile: models/ember_floor_cushion.glb, shipped, one file a tier',
+            'Yard: never placed',
+        ]);
+
+        press(rowButtons().find(button => button.dataset['row'] === 'fairy_ring')!);
+        const ring = [...el.querySelectorAll('.detail li')].map(li => li.textContent!.trim());
+        // A row with no stand-in: nothing draws, in the room or the yard.
+        expect(ring).toEqual([
+            'fairy_ring',
+            'Room: models/fairy_ring.glb, placeholder, no file yet',
+            'Nothing draws until the model is in',
+            'Yard: models/fairy_ring.glb, placeholder, no file yet',
+            'Nothing draws until the model is in',
+        ]);
     });
 
     it('lists every row by name with its room and yard draw', () => {
