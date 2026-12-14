@@ -13,7 +13,6 @@ import type { JointBody } from '../../../shared/lib/sprites/body-joints';
 import type { OffsetData } from '../../../shared/lib/sprites/accessory-pose';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { dungeonPropDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
-import { loadStoryProp, storyPropTextureKey, type StoryProp } from '../../story/scenes/story-backdrops';
 
 /**
  * The ONE player of the runner's staging directions (`KeeperStagingDirection`:
@@ -581,11 +580,22 @@ export interface FloorProp {
     destroy(): void;
 }
 
-/** What `layFloorProp` lays on: the scene's loader, display list and tweens. */
-export type FloorPropScene = Pick<Phaser.Scene, 'add' | 'tweens' | 'load' | 'textures'>;
+/** What `layFloorProp` lays on: the scene's display list and tweens. */
+export type FloorPropScene = Pick<Phaser.Scene, 'add' | 'tweens'>;
 
 /**
- * Lay a story prop (`STORY_PROPS`) on a live floor's `tile`: its bottom on
+ * The art a floor prop is drawn with: its texture key, and the load that
+ * puts it in the cache (true once it is there). The caller names it (a story
+ * prop is `storyPropTextureKey` and `loadStoryProp`), so this file reads no
+ * scene's art table.
+ */
+export interface FloorPropArt {
+    readonly key: string;
+    load(): Promise<boolean>;
+}
+
+/**
+ * Lay a prop (a story prop, `STORY_PROPS`) on a live floor's `tile`: its bottom on
  * the tile's lower edge, sorted with the actors on that row as any
  * tile-sized prop is (`dungeonPropDepth`). It pops in (a short grow from
  * nothing, `inMs`), or under Reduce motion appears at once with no pop and
@@ -594,14 +604,14 @@ export type FloorPropScene = Pick<Phaser.Scene, 'add' | 'tweens' | 'load' | 'tex
  */
 export async function layFloorProp(
     scene: FloorPropScene,
-    prop: StoryProp,
+    art: FloorPropArt,
     tile: GridPosition,
     opts: { reducedMotion: boolean; inMs: number; outMs: number; alive?: () => boolean },
 ): Promise<FloorProp | null> {
-    if (!(await loadStoryProp(scene as Phaser.Scene, prop))) return null;
+    if (!(await art.load())) return null;
     if (opts.alive && !opts.alive()) return null;
     const image = scene.add
-        .image(tileToWorld(tile.x), tileToWorld(tile.y) + DungeonConfig.TILE.TILE_SIZE / 2, storyPropTextureKey(prop))
+        .image(tileToWorld(tile.x), tileToWorld(tile.y) + DungeonConfig.TILE.TILE_SIZE / 2, art.key)
         .setOrigin(0.5, 1)
         .setDepth(dungeonPropDepth(tile.y));
     let gone = false;

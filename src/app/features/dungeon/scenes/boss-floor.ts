@@ -161,6 +161,7 @@ import type {
     WitnessedSceneSkip,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
+import { loadStoryProp, storyPropTextureKey } from '../../story/scenes/story-backdrops';
 
 /**
  * What the boss floor borrows from `DungeonScene` (doc 03 §1). The scene
@@ -852,7 +853,8 @@ export class BossFloor {
             await before?.remove();
             if (!active()) return;
             const tile = walk.row.peeks[index];
-            const bush = await layFloorProp(this.host.stage, 'maskBush', tile, {
+            const art = { key: storyPropTextureKey('maskBush'), load: () => loadStoryProp(this.host.stage, 'maskBush') };
+            const bush = await layFloorProp(this.host.stage, art, tile, {
                 reducedMotion: this.host.uiSettings.reduceMotion(),
                 inMs: BALANCE.hidingFloor.bushInMs,
                 outMs: BALANCE.hidingFloor.bushOutMs,
