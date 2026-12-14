@@ -11408,6 +11408,10 @@
             "seeded": {
                 "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
+            },
+            "region": {
+                "title": "Tablón de {{region}}",
+                "empty": "No hay nada publicado para {{region}} por ahora."
             }
         },
         "ledger": {

@@ -24,6 +24,8 @@ import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
+import { getRegion } from '../../../../../shared/config/regions/regions.config';
+import { scopeToRegion } from './region-board-scope';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -248,8 +250,8 @@ interface BoardRow {
         '[class.short]': 'short()',
     },
     template: `
-        <app-pmd-dialog-frame [label]="t('story.board.label')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.board.title') }}</h2>
+        <app-pmd-dialog-frame [label]="regionName ? boardTitle : t('story.board.label')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ boardTitle }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -771,6 +773,12 @@ export class BulletinBoardDialogComponent {
     protected readonly dialogRef = injectDialogRef(BULLETIN_BOARD_DIALOG);
     /** Optional: opened from the gate's "requests for this place" (doc 69 G4). */
     private readonly openedFor = injectDialogData(BULLETIN_BOARD_DIALOG);
+    /**
+     * A region map's board (doc 68 §5): the square's postings narrowed to
+     * this region's dungeons (`region-board-scope.ts`), never postings of its
+     * own. Undefined: the square's board.
+     */
+    private readonly regionId = this.openedFor?.regionId;
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
@@ -784,13 +792,26 @@ export class BulletinBoardDialogComponent {
     private readonly claiming = signal<ReadonlySet<string>>(new Set());
     /** Above `tabs`: their labels are read as the field initializes. */
     private readonly trans = inject(TranslationService);
+    /** The region's short name ("Sealed Coast") on a region board; null on the square's. */
+    protected readonly regionName: string | null = (() => {
+        if (this.regionId === undefined) return null;
+        const region = getRegion(this.regionId);
+        return region ? this.t(`${region.keyBase}.short`) : null;
+    })();
+    protected readonly boardTitle = this.regionName
+        ? this.t('story.board.region.title', { region: this.regionName })
+        : this.t('story.board.title');
+    /**
+     * Expeditions are the player's own parked runs, not postings in any one
+     * region, so that tab stays on the square's board only.
+     */
     protected readonly tabs = [
         { key: 'daily' as const, label: this.t('story.board.tab.daily') },
         { key: 'story' as const, label: this.t('story.board.tab.story') },
         { key: 'rescue' as const, label: this.t('story.board.tab.rescue') },
         { key: 'accepted' as const, label: this.t('story.board.tab.accepted') },
         { key: 'expeditions' as const, label: this.t('story.board.tab.expeditions') },
-    ];
+    ].filter(tab => this.regionId === undefined || tab.key !== 'expeditions');
     protected readonly tab = signal<
         'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
     >('daily');
@@ -1071,7 +1092,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return this.missions().map(mission => {
+                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1103,7 +1124,7 @@ export class BulletinBoardDialogComponent {
                     };
                 });
             case 'story':
-                return this.storyQuests().map(quest => ({
+                return scopeToRegion(this.storyQuests(), this.regionId, quest => quest.mission.dungeonId).map(quest => ({
                     id: quest.id,
                     title: this.t('story.board.quest-title', { title: this.t(quest.titleKey) }),
                     detail: this.t('story.board.detail.reward', {
@@ -1120,7 +1141,7 @@ export class BulletinBoardDialogComponent {
                     run: () => this.acceptStory(quest),
                 }));
             case 'accepted':
-                return this.accepted().map(doc => {
+                return scopeToRegion(this.accepted(), this.regionId, doc => this.asMission(doc).dungeonId).map(doc => {
                     const mission = this.asMission(doc);
                     const title = this.missionTitle(mission);
                     const done = doc.status === 'completed';
@@ -1182,7 +1203,9 @@ export class BulletinBoardDialogComponent {
                 // Codes come FIRST and are there signed out, because signed
                 // out is exactly when they are the only rescue there is
                 // (doc 16 tier 3).
-                const codes: BoardRow[] = [
+                // A region board lists postings in its dungeons only, and the
+                // codes are no dungeon's: they stay on the square's board.
+                const codes: BoardRow[] = this.regionId !== undefined ? [] : [
                     {
                         id: 'rescue-codes',
                         title: this.t('story.board.codes.title'),
@@ -1222,7 +1245,7 @@ export class BulletinBoardDialogComponent {
                 // finished call still owed to a frozen run on this device is
                 // settled by the Hub's expedition review (the Expeditions
                 // tab), which is also what tells the player it expired.
-                const owned: BoardRow[] = this.mineJobs()
+                const owned: BoardRow[] = scopeToRegion(this.mineJobs(), this.regionId, job => job.dungeonId)
                     .filter((job): job is RescueJob & { status: 'open' | 'claimed' } =>
                         (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
                     .flatMap(job => [{
@@ -1249,7 +1272,8 @@ export class BulletinBoardDialogComponent {
                 // SOS a first rescue already paid out says so, with no offer
                 // item: accepting it now earns the rescue points alone. Other
                 // rescuers on the way never reorder it (`rescueJobRow`).
-                return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => this.rescueJobRow(job)));
+                const open = scopeToRegion(sortRescueJobs(this.rescueJobs()), this.regionId, job => job.dungeonId);
+                return codes.concat(owned, open.map(job => this.rescueJobRow(job)));
             }
         }
     });
@@ -1306,6 +1330,13 @@ export class BulletinBoardDialogComponent {
     protected readonly listLabel = computed(() => this.t(BulletinBoardDialogComponent.LIST_LABELS[this.tab()]));
 
     protected readonly emptyMessage = computed(() => {
+        // A region board says the region has nothing posted, in one keyed
+        // line, unless the reason is the rescue board's own (signed out, or
+        // a build with no server).
+        const regionEmpty = this.regionName === null
+            ? null
+            : this.t('story.board.region.empty', { region: this.regionName });
+        if (regionEmpty !== null && (this.tab() !== 'rescue' || (this.online && this.signedIn()))) return regionEmpty;
         switch (this.tab()) {
             case 'daily':
                 return this.t('story.board.empty.daily');
@@ -1385,6 +1416,8 @@ export class BulletinBoardDialogComponent {
      * cleared, `SPECIALS_OPEN_AFTER`), as the gate's row is.
      */
     protected readonly seededNotice = computed<string | null>(() => {
+        // The Daily Descent is the square's notice only (doc 68 §5).
+        if (this.regionId !== undefined) return null;
         if (!this.progress.isCleared(SPECIALS_OPEN_AFTER)) return null;
         const status = seededStatusLine(
             {
