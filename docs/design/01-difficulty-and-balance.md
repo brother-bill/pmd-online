@@ -403,7 +403,7 @@ screens and floor conditions.
 | 2 | Which stats | Each body's own Attack, Defense, Sp. Atk and Sp. Def (`attackerStats` / `defenderStats`, `BodyPokemon` in `pmd-damage.ts`), since 2026-12-07 (owner). A caller with no body (the wiki's calculator builds paper ones) gets the stats `createEntityStats` builds: IV 15 (`BALANCE.statIv`), EV 0. Before, the calc rebuilt both sides at IV 31 | The calculator prints the body's Attack and Defense | The body's own stats | Match (was BUG, minor: two stat sets, about ±2% of damage at Lv 5-40, up to ~5% at Lv 100). |
 | 3 | Stat changes on the sheet | Everything that changes the four stats reaches the damage, because the damage reads them: vitamins, held stat items, Aggressor and Defender (×1.2 / ×0.8), an outlaw's ×1.1 Attack and Defense, a Mega forme, a level-capped build, a Colosseum kit (since 2026-12-07) | The status panel's IQ line: "Attack and Sp. Atk ×1.2; Defense and Sp. Def ×0.8"; the wiki's IQ table says Works | Aggressor is +1 offense stage on the holder's hits and −1 defense stage on hits it takes; Defender the reverse | DEPARTURE in size (×1.2 / ×0.8 on the stat, where EoS moves a stage), was BUG: before 2026-12-07 only `combatBonuses` reached the damage, as a ratio, and Aggressor, Defender and an outlaw's edge changed no damage at all. |
 | 4 | Move power | Main-series base power (Tackle 40) | The move pages show it | EoS's scale (Tackle 6 on doc 01's EoS side), plus Ginseng | DEPARTURE (doc 83 §6(a)). Power and formula go together: EoS's formula at power 40 gives about 33 for a Lv 5 Tackle. |
-| 5 | Regular attack | Typeless, wearing Tackle's numbers: power 40, physical, contact | "No type, no STAB, ignores weaknesses and resistances, hits Ghosts" | Typeless | UNDOCUMENTED. The wiki never says it hits as a 40-power physical contact move, so a contact ability (Wooloo's Fluffy) halves it. |
+| 5 | Regular attack | Typeless, wearing Tackle's numbers: power 40, physical, contact | "No type, no STAB, ignores weaknesses and resistances, hits Ghosts" | Typeless | Documented 2026-12-14 (#6479): the wiki says it hits with Tackle's numbers, power 40, physical, contact, and that Wooloo's Fluffy halves it. |
 | 6 | STAB | ×1.5 (Adaptability ×2), inside the calc | ×1.5 (×2) | ×1.5 | Match. |
 | 7a | Type: hit and resist | ×1.4, ×0.7 | Table | ×1.4 (raw 0x166), about ×0.7 | Match. |
 | 7b | Type: main-series immunity | ×0.5 delivered: the calc rolls the immune slot neutral and the chart halves it (`isHalvedImmunity`), since 2026-12-06 (#5647, #5657). Before, declared ×0.5 and delivered as a flat 1: the calc returned 0 and no ratio recovered it | "Worked out as if the hit were neutral, then halved", "It had little effect" | ×0.5 (`MATCHUP_IMMUNE_MULTIPLIER`) | Match (was BUG, documented: the wiki said "does exactly 1"). |
@@ -411,7 +411,7 @@ screens and floor conditions.
 | 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | ×1.7 / ×0.5 / ×0.25 when the attacker OR the defender has it, except on the regular attack and a thrown item (decompiled 2026-12-13, below) | Values: match. Side: MISMATCH. A defender with Erratic Player takes ×1.4 / ×0.7 / ×0.5 here, where EoS gives it ×1.7 / ×0.5 / ×0.25. |
 | 8 | Foe factor | ÷ 340/256 (= ×64/85) for an attacker not on the team | Said, "about ×0.75" | ÷ 85/64 | Match. |
 | 9 | Enemy tuning | ×0.9 to Lv 15, ×1.2 to Lv 35, ×1.5 to Lv 50 and ×0.9 again from Lv 51, by the attacker's level (since 2026-12-13, wild-move-variance §8), ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
-| 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
+| 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step's cost is documented since 2026-12-14 (#6479): the wiki says it is 7.5% under the top on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first), on a Lv 5 Charmander's regular attack into a Lv 1 Fomantis (5-7, middle 6). |
 | 11 | Critical hit | 12% for every move (+15 Super Luck, +15 Sharp Shooter, +15 Type-Advantage Master), ×1.5, Sniper ×2; ignores the attacker's drops and the defender's raises | All said, with "every move has the same chance" | Per-move rate, ×1.5, Sniper ×2; stages are not touched | Multiplier: match. Rate: DEPARTURE (said). Stage rule: DEPARTURE kept from the main-series calc (`pmdStageFactors`), said. |
 | 12 | Stat stages | EoS's offensive table as a factor on the damage: the attacking stage read straight (+10 ×1.85, −10 ×0.5), the defending stage read from the other end and divided out (−10 ×1.85 through, +10 halves). Before 2026-12-07 a table that was not EoS's (+10 ×2.25, −10 ×0.25), so +10 Attack into −10 Defense was ×9 | Said | `OFFENSIVE_STAT_STAGE_MULTIPLIERS` (×0.5 to ×473/256) on A and P, `DEFENSIVE_STAT_STAGE_MULTIPLIERS` (×7/256 to ×844/256) on D, inside the formula | DEPARTURE, follows from row 1, measured (below). |
 | 13 | Stat items, vitamins | Added to the body's stats, which the formula reads (row 2), since 2026-12-07. Before, `(A + bonus) / A` and `D / (D + bonus)` on the damage | Said | Added to A and D inside the formula | Match in placement; the formula they sit in is row 1's DEPARTURE. |
@@ -542,15 +542,16 @@ notice.
 Checked against the code on 2026-12-12. The damage audit's rows that are
 not a match or a recorded departure, each with where it stands.
 
-- #6479 **The wiki says what the regular attack hits as** (row 5). It
-  borrows Tackle's numbers (`REGULAR_ATTACK_MOVE`): power 40, physical,
-  contact, cast typeless. The Battle calculations page says only that it has
-  no type, no STAB and hits Ghosts, so nothing tells a player why a contact
-  ability (Wooloo's Fluffy) halves it.
-- #6479 **The wiki says what taking the middle costs** (row 10). It says
-  "the game takes its middle" of the 85-100% range, not that this is 7.5%
-  under the top on paper and about 14% at Tiny Woods' single digits, where
-  the 85% end is floored first.
+- #6479 done: **the wiki says what the regular attack hits as** (row 5,
+  2026-12-14). The Battle calculations page's "STAB and the regular attack"
+  says it hits with Tackle's numbers (`REGULAR_ATTACK_MOVE`): power 40,
+  physical, contact, so Wooloo's Fluffy halves it (`REGULAR_ATTACK_WORDS`,
+  read off the move data).
+- #6479 done: **the wiki says what taking the middle costs** (row 10,
+  2026-12-14). The folded steps say it is 7.5% under the top on paper and
+  about 14% on a Tiny Woods hit, where the 85% end is floored first
+  (`MIDDLE_EXAMPLE`, recomputed from the calculator by
+  `wiki.content.spec.ts`).
 - #5647 #5657 done: **a main-series immunity the chart halves deals half**
   (row 7b, a732f4380, 2026-12-06). The calc rolls that slot neutral and the
   chart's ×0.5 applies, where it used to land as a flat 1.

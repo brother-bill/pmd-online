@@ -497,7 +497,8 @@ import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
+import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
@@ -838,6 +839,11 @@ export class DungeonScene extends BaseScene {
     private requestLeaveClose?: () => void;
     /** This run ended on the request question's Leave: its results say so. */
     private leftAfterRequest = false;
+    /**
+     * The rescues of this run found with their reward item gone at a stairs
+     * (`recheckRescueReward`), by mission id, so each is said once.
+     */
+    private rescueRewardChecked?: { runId: string; gone: Set<string> };
     private fallenHinted = new Set<string>();
     /**
      * Seeds spent on a revive the host has not answered yet: body peer id →
@@ -10165,21 +10171,32 @@ export class DungeonScene extends BaseScene {
 
     private async askRequestLeave(kind: RequestLeaveKind): Promise<void> {
         const runId = this.run.runInstanceId();
+        // A rescue whose reward item another rescuer took (#6019): its own
+        // words, Continue or Leave, and the same live exit on Leave.
+        const rewardGone = kind === 'reward-gone';
         const { ref, answer } = this.dialogService.ask(
             {
-                title: this.promptText('story.dungeon.request-leave.title'),
+                title: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.title'
+                    : 'story.dungeon.request-leave.title'),
                 body: this.promptText(
-                    kind === 'found'
-                        ? 'story.dungeon.request-leave.body-found'
-                        : 'story.dungeon.request-leave.body-done',
+                    rewardGone
+                        ? 'story.dungeon.rescue-reward-gone.body'
+                        : kind === 'found'
+                            ? 'story.dungeon.request-leave.body-found'
+                            : 'story.dungeon.request-leave.body-done',
                 ),
                 // In a party the answer is this player's alone (owner
                 // 2026-12-10): no vote, and nobody else's run changes.
                 note: this.session.isActive()
                     ? this.promptText('story.dungeon.request-leave.party-note')
                     : undefined,
-                confirmLabel: this.promptText('story.dungeon.request-leave.leave'),
-                cancelLabel: this.promptText('story.dungeon.request-leave.stay'),
+                confirmLabel: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.leave'
+                    : 'story.dungeon.request-leave.leave'),
+                cancelLabel: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.continue'
+                    : 'story.dungeon.request-leave.stay'),
                 // It opens mid-play and cannot be undone: a press that reaches
                 // it unread keeps the team exploring.
                 defaultTo: 'cancel',
@@ -10190,7 +10207,7 @@ export class DungeonScene extends BaseScene {
         this.requestLeaveClose = close;
         try {
             const leave = await answer;
-            if (leave && this.run.runInstanceId() === runId) this.leaveAfterRequest();
+            if (leave && this.run.runInstanceId() === runId) this.leaveAfterRequest(kind);
         } finally {
             if (this.requestLeaveClose === close) {
                 this.requestLeaveClose = undefined;
@@ -10223,10 +10240,16 @@ export class DungeonScene extends BaseScene {
      * (`leaveRun`) and everyone else plays on. A teammate lying down is
      * carried out only when nobody is left standing to revive them, since
      * they would otherwise be stranded (`checkStrandedDown`).
+     *
+     * Leaving on a rescue whose reward is gone (`reward-gone`) is the same
+     * exit with nothing finished: the plain escape heading and its own log
+     * line, not the request-done ones. The claim is kept, as the
+     * entrance's Leave keeps it (#6297).
      */
-    private leaveAfterRequest(): void {
+    private leaveAfterRequest(kind: RequestLeaveKind = 'done'): void {
         if (!this.requestLeaveRunOpen()) return;
-        this.leftAfterRequest = true;
+        const rewardGone = kind === 'reward-gone';
+        this.leftAfterRequest = !rewardGone;
         if (this.session.isActive() && !this.run.sparring()) {
             this.floorSync.reportLeftRun();
             const othersStanding = teammateStillStanding(
@@ -10235,7 +10258,9 @@ export class DungeonScene extends BaseScene {
             );
             if (!othersStanding) this.carryFallenOut();
         }
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.leaving');
+        this.dungeonTurnStore.addMessage(rewardGone
+            ? 'dungeon.log.rescue.reward-gone-leaving'
+            : 'dungeon.log.mission.leaving');
         // Reason first, then stop: the engine's own escape order.
         this.dungeonTurnStore.setEndReason('escape');
         this.turnEngine?.stop();
@@ -13096,7 +13121,7 @@ export class DungeonScene extends BaseScene {
         // Asked only once the rescue is recorded (confirmed, or kept while
         // the confirmer asks on): a claim another team won, or a withdrawn
         // job, is no finished request to go home on.
-        if (offerLeave) this.requestLeave.queue('done');
+        if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
     /**
@@ -13149,7 +13174,7 @@ export class DungeonScene extends BaseScene {
             if (at) emitColumn('rescue-arrival', { at });
             if (rescueCode) this.mintAokCode(rescueCode);
         }
-        if (offerLeave) this.requestLeave.queue('done');
+        if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
     /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
@@ -14332,6 +14357,53 @@ export class DungeonScene extends BaseScene {
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
+        // Not awaited: the read is bounded, and only ever costs time.
+        void this.recheckRescueReward()
+            .catch(this.crashReports.reportRejection('dungeon/rescue-reward-recheck'));
+    }
+
+    /**
+     * At each stairs, re-read the run's claimed rescue and say ONCE when
+     * another rescuer already took its reward item (a shared SOS, #6019).
+     * The entrance asked the same before floor 1 (#6297,
+     * `HubWorldScene.claimedRescueSeed`); the save upload cannot bring the
+     * news mid-run, because it never runs during floor play
+     * (`SyncService.armCheckpoint`).
+     *
+     * Only this device's accepted BOARD rescue in this dungeon that still
+     * promises an item is read (`rescuesToRecheck`), and only when signed
+     * in. When the answer says the reward is gone, the mission is rewritten
+     * at once to points only, on the save and on the floor, so turn-in and
+     * every later check (a stairs, the next entry) see no promised item:
+     * that rewrite, whatever the player answers, is what makes it once per
+     * rescue. An answer for a run that ended or changed is dropped. The
+     * reward itself stays the server's call at turn-in (`rewardWon`); a
+     * missed, failed or late read only costs time.
+     */
+    private async recheckRescueReward(): Promise<void> {
+        if (!this.auth.isSignedIn() || !this.run.isActive()) return;
+        const runId = this.run.runInstanceId();
+        if (this.rescueRewardChecked?.runId !== runId) {
+            this.rescueRewardChecked = { runId, gone: new Set() };
+        }
+        const checked = this.rescueRewardChecked;
+        const dungeonId = this.run.dungeon()?.id;
+        if (rescuesToRecheck(this.activeMissions, dungeonId, checked.gone).length === 0) return;
+        const mine = await this.rescue.listMine();
+        if (this.run.runInstanceId() !== runId || !this.requestLeaveRunOpen()) return;
+        // Picked again on the answer: the floor's list as it stands now.
+        for (const { entry, jobId } of rescuesToRecheck(this.activeMissions, dungeonId, checked.gone)) {
+            const job = mine.find(candidate => candidate.id === jobId);
+            if (!job || !rescueRewardGone(entry.mission, job)) continue;
+            const mission = rescueJobToMission(job);
+            entry.mission = mission;
+            if (entry.doc) {
+                entry.doc = { ...entry.doc, missionJson: mission as unknown as Record<string, unknown> };
+            }
+            checked.gone.add(mission.id);
+            this.requestLeave.queue('reward-gone', mission.id);
+            await this.saveService.refreshAcceptedMission(mission);
+        }
     }
 
     /**
