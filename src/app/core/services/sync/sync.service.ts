@@ -32,18 +32,26 @@ import { boardCompletionOutcome } from './board-completion';
 import type { BoardCompletionOutcome } from './board-completion';
 import { BOARD, SAVE_SYNC } from '../../../shared/config/balance.config';
 import type { SyncAction } from './sync-decision';
-import { acceptedRunKeys, readLastSynced, stampForUser, writeLastSynced } from './last-synced';
+import { acceptedRunKeys, clearLastSynced, readLastSynced, stampForUser, writeLastSynced } from './last-synced';
 import type { LastSyncedStamp } from './last-synced';
 import {
+    clearGuestOffered,
+    clearSaveOwner,
+    readGuestOffered,
+    readGuestSave,
     readParkedSave,
     readPendingRestore,
     readSaveOwner,
     readSetAsideSave,
+    removeGuestSave,
     removeParkedSave,
+    writeGuestOffered,
+    writeGuestSave,
     writeParkedSave,
     writeRestorePending,
     writeSaveOwner,
     writeSetAsideSave,
+    type GuestSave,
     type ParkedSave,
     type PendingRestore,
     type SetAsideReason,
@@ -218,20 +226,36 @@ export interface SaveConflict {
 }
 
 /**
- * Another account's save, found on this device by an account that has no
- * cloud save of its own (`SyncService.resolveForeign`). Never pushed
- * silently: the player is asked whether to carry it over to the account now
- * signed in, or to start a new save there.
+ * A save that is not the account's own, found on this device by an account
+ * that has no save of its own, here or in the cloud
+ * (`SyncService.resolveNotMine`). Never pushed silently.
+ *
+ * - `guest`: the guest's save (played with nobody signed in). The player is
+ *   asked, once per guest save, whether to move it into this account or to
+ *   start a new save there, which leaves the guest's where it is.
+ * - `privateSave`: another account's save that the browser would not keep a
+ *   copy of (storage full). It is never shown to this account or carried
+ *   over to it: the only answer is a new save, and the dialog says what that
+ *   costs the other account.
+ * - `interrupted`: a restore cut short (below).
+ * - none of these: another account's save whose owner only its sync stamp
+ *   names (a device from before owners were recorded). Today's question
+ *   stays for those: carry it over, or start a new save.
  */
 export interface ForeignSaveOffer {
-    /** The save on this device, as it stood when the offer was raised. */
+    /** The save on offer, as it stood when the offer was raised. */
     readonly local: PmdSaveBlob;
     /**
-     * Whether a copy was put aside for the account it belongs to
-     * (`save-owner.ts`). False when the browser refused it (storage full):
-     * then starting over loses whatever that account had not pushed.
+     * Whether a copy was kept for whoever it belongs to (`save-owner.ts`): the
+     * account it was played under, or the guest. False when the browser
+     * refused it (storage full): then starting over loses whatever was not
+     * pushed (or, for the guest's, the guest save itself).
      */
     readonly kept: boolean;
+    /** The guest's save, offered to an account with none (`GUEST_OFFERED_KEY`). */
+    readonly guest?: true;
+    /** Another account's save, not kept and never offered: a new save is the only answer. */
+    readonly privateSave?: true;
     /**
      * A restore into this device's save was cut short (`PendingRestore`)
      * and nothing is left to finish it from: what the device holds is part
@@ -246,6 +270,22 @@ export interface ForeignSaveOffer {
 export const OTHER_ACCOUNT_NOTICE = 'transfer.sync.otherAccount';
 /** The banner line when this account's own save, put aside here earlier, comes back. */
 export const UNPARKED_NOTICE = 'transfer.sync.unparked';
+/** The banner line when an account's cloud save is loaded at sign-in, the guest's save kept beside it. */
+export const GUEST_KEPT_NOTICE = 'transfer.sync.guestKept';
+/**
+ * The banner line (after the reload) when an account with no save here or in
+ * the cloud starts a new one, the save that was on the device kept for
+ * whoever played it.
+ */
+export const NEW_FOR_ACCOUNT_NOTICE = 'transfer.sync.newForAccount';
+/** After a sign-out: the account's save kept, the guest's save back on the device. */
+export const SIGNED_OUT_GUEST_NOTICE = 'transfer.sync.signedOutGuest';
+/** After a sign-out: the account's save kept, and a new guest game, there being no guest save. */
+export const SIGNED_OUT_NEW_NOTICE = 'transfer.sync.signedOutNew';
+/** After a sign-out the browser had no room to keep the account's save for: it stays on screen. */
+export const SIGNED_OUT_NOT_MOVED_NOTICE = 'transfer.sync.signedOutNotMoved';
+/** After the reload into the save another tab's sign-in or sign-out put on this device. */
+export const CHANGED_ELSEWHERE_RELOAD_NOTICE = 'transfer.sync.changedElsewhereReload';
 /**
  * The banner lines when the cloud save is restored over a new game that had
  * made no real progress (`save-progress.ts`): with that new game put aside
@@ -355,11 +395,16 @@ export type SyncOutcome =
  *
  * ## …and never into an account the save does not belong to
  *
- * The local save carries its owner (`save-owner.ts`). A session for another
- * account never pushes it: that account's cloud save is restored (the other
- * account's local save is parked under its id and comes back when it signs
- * in here again), and an account with no cloud save is asked
- * (`foreignSave`). Another tab switching accounts is a new session too
+ * The local save carries its owner (`save-owner.ts`), and the device keeps
+ * one local save per account plus a separate guest save (owner 2026-12-13,
+ * doc `account-management.md` §7, option B). A session for another account
+ * never pushes it, and never sees it: it is kept under its owner's id (or as
+ * the guest's), and the account signed in gets its own save from this
+ * device, from the cloud, or as a new game (`resolveNotMine`). The guest's
+ * save is offered once to an account with no save at all (`foreignSave`).
+ * Signing out on purpose keeps the account's save and brings the guest's
+ * back (`leaveAccountSave`); an expired session moves nothing. Another tab
+ * switching accounts is a new session too
  * (`PmdAuthService.sessionChangedElsewhere$`), and a PUT whose session moved
  * while it was being built is dropped before it is sent.
  *
@@ -426,6 +471,20 @@ export class SyncService {
 
     /** Imports into the local save so far (`restoreFromServer`, `unpark`): did a pass replace it? */
     private imports = 0;
+    /**
+     * Whose save this page's scenes play: the owner when it was built, moved
+     * by this page's own passes. Another tab that changed it under a page
+     * past the title makes this page reload too (`followElsewhere`).
+     */
+    private heldOwner: number | null = null;
+    /** The sign-out pass in flight (`leaveAccountSave`). */
+    private leavePass: Promise<void> | null = null;
+    /**
+     * The guest offer on screen is of the guest's KEPT copy (the device holds
+     * another account's save, or a new install): moving it in imports it.
+     * False when the guest's save is the one on the device.
+     */
+    private guestOfferFromCopy = false;
     /**
      * Has this page imported a save under a running scene and asked for a
      * reload (`reloadIfRestoredInPlay`)? From then on nothing is pushed: the
@@ -616,6 +675,13 @@ export class SyncService {
         // knows whose they are now, which is the point.
         const sessions = this.auth.sessionStarted$.subscribe(() => this.sessionChanged());
         const elsewhere = this.auth.sessionChangedElsewhere$.subscribe(() => this.sessionChanged());
+        // Signed out on purpose (here, in another tab, or a Switch account
+        // that ended with nobody): the account's save is kept, and the
+        // guest's comes back. Never on an expiry.
+        const signedOut = this.auth.signedOut$.subscribe(() => void this.leaveAccountSave());
+        // Another tab changed the account: once the save is settled, a page
+        // past the title whose save was swapped under it reloads into it.
+        const followed = this.auth.accountChangedElsewhere$.subscribe(() => void this.followElsewhere());
         // Another tab of this device resetting this slot (`resetSlot` there,
         // or its adopting a reset from the server): the save this page plays
         // was just deleted under it.
@@ -629,6 +695,8 @@ export class SyncService {
         inject(DestroyRef).onDestroy(() => {
             sessions.unsubscribe();
             elsewhere.unsubscribe();
+            signedOut.unsubscribe();
+            followed.unsubscribe();
             runStates();
             if (typeof window !== 'undefined') window.removeEventListener('storage', onStorage);
             if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onVisibility);
@@ -639,6 +707,12 @@ export class SyncService {
         // in which something can inject SyncService, call markDirty() and
         // push past a guard that has not been kicked off yet.
         if (this.auth.isSignedIn()) void this.reconcileSession();
+        // A sign-out on purpose that a closed tab never finished moving the
+        // save for (or this slot never saw: it was not open then).
+        void this.auth.sessionReady.then(() => {
+            if (this.auth.signedOutOnPurpose()) void this.leaveAccountSave();
+        });
+        this.heldOwner = this.localOwner();
         // A reset adopted from the server reloads the page (`adoptServerSave`),
         // and the line saying so was parked to survive that reload.
         const parked = takeRevisionNotice();
@@ -2008,23 +2082,25 @@ export class SyncService {
     }
 
     /**
-     * May the local save go to the cloud as `userId`'s? An unowned save may
-     * (the first account to sign in adopts it); an owned one only as its
-     * owner's, and never while the account is unknown.
+     * May the local save go to the cloud as `userId`'s? Only as its owner's,
+     * and never while the account is unknown. An unowned save (the guest's)
+     * goes to no account: it is kept as the guest's, and moves into an
+     * account only when the player says so (`adoptForeignSave`).
      */
     private mayPushAs(userId: number | null): boolean {
         // A restore that never finished: the save is nobody's yet.
         if (readPendingRestore()) return false;
         const owner = this.localOwner();
-        return owner === null || owner === userId;
+        return owner !== null && owner === userId;
     }
 
     /**
-     * Mark a restore into the local database for `userId` as begun
-     * (`PendingRestore`), before its import. A marker already down keeps
-     * the owner it recorded: the database stopped being theirs back then.
+     * Mark a restore into the local database for `userId` (null: the guest's
+     * save coming back) as begun (`PendingRestore`), before its import. A
+     * marker already down keeps the owner it recorded: the database stopped
+     * being theirs back then.
      */
-    private beginRestore(userId: number): boolean {
+    private beginRestore(userId: number | null): boolean {
         const pending = readPendingRestore();
         return writeRestorePending(userId, pending ? pending.from : this.localOwner());
     }
@@ -2280,6 +2356,8 @@ export class SyncService {
     async readyForPlay(): Promise<PlaySaveState> {
         await this.auth.sessionReady;
         await this.auth.whenSettled();
+        // A sign-out moving the account's save away: the guest's comes next.
+        if (this.leavePass) await this.leavePass.catch(() => undefined);
         if (!this.auth.isSignedIn()) return 'guest';
         if (this.sessionPass) await this.sessionPass.catch(() => undefined);
         else if (this.reconcileOwed()) await this.reconcileSession().catch(() => undefined);
@@ -2296,7 +2374,7 @@ export class SyncService {
      * Play does not flash it.
      */
     playMayWait(): boolean {
-        if (this.auth.resolving()) return true;
+        if (this.auth.resolving() || this.leavePass !== null) return true;
         if (!this.auth.isSignedIn()) return false;
         return this.reconcileOwed() || this.sessionPass !== null || this.reconciling !== null;
     }
@@ -2384,6 +2462,7 @@ export class SyncService {
                 if (!this.offerOpen()) this.claimOwnership();
             }
             this.lastOutcome = outcome;
+            this.heldOwner = readSaveOwner();
             this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
             return outcome;
         });
@@ -2444,22 +2523,22 @@ export class SyncService {
         // THIS account's, never as whoever is signed in by the time an
         // import ends (review of #1399).
         const userId = this.userId();
-        // Whose save is this? A fresh install is nobody's. Another account's
-        // is never weighed against this account's cloud save by the clocks
-        // below: that comparison is how it used to be pushed as this one's.
+        // Whose save is this? A fresh install is nobody's. Another account's,
+        // or the guest's, is never weighed against this account's cloud save
+        // by the clocks below: that comparison is how it used to be pushed as
+        // this one's.
         const owner = pending || localIsFresh ? null : this.localOwner();
-        if (pending || owner !== null) {
+        if (pending || owner !== userId) {
             if (userId === null) return null;
-            if (pending || owner !== userId) {
-                const resolved = pending
-                    ? await this.resumeRestore(pulled, pending, userId, session)
-                    : await this.resolveForeign(pulled, owner as number, userId, session);
-                if (resolved !== 'unparked') return resolved;
-                // This account's own save is back on the device: decide
-                // against it exactly as if it had never left.
-                [profile, localIsFresh] = await this.readLocalState();
-                if (session !== this.session) return null;
-            }
+            const resolved = pending
+                ? await this.resumeRestore(pulled, pending, userId, session)
+                : await this.resolveNotMine(pulled, owner, localIsFresh, userId, session);
+            if (resolved !== 'unparked' && resolved !== 'new-install') return resolved;
+            // This account's own save is back on the device (or the device
+            // holds a new install nobody played, now this account's): decide
+            // against it exactly as if it had never left.
+            [profile, localIsFresh] = await this.readLocalState();
+            if (session !== this.session) return null;
         }
         // A run this account suspended where this device holds none (#6247):
         // rebuilt BEFORE anything below can raise the prompt, so the prompt
@@ -2616,45 +2695,68 @@ export class SyncService {
     }
 
     /**
-     * Another account's save is on this device (`localOwner`), and the
-     * account signed in now is `userId`.
+     * The save on this device is not `userId`'s (the account signed in now):
+     * another account's (`owner`), the guest's (no owner, played), or a new
+     * install nobody played (`fresh`). One local save per account plus a
+     * separate guest save (owner 2026-12-13, doc `account-management.md` §7):
      *
-     * - This account has a save of its own parked here (it was put aside
-     *   when the other account took the device): the other account's save
-     *   is parked in turn and this one's comes back, and the caller decides
-     *   against it as usual (`'unparked'`).
-     * - This account has a cloud save: the local save is parked under its
-     *   owner, and the cloud save restored.
-     * - It has none: the player is asked (`foreignSave`) whether to carry
-     *   this save over or to start a new one. Never pushed silently.
+     * 1. The save on the device is kept for whoever it belongs to: under its
+     *    owner's id (`parkLocalSave`), or as the guest's (`keepGuestSave`).
+     *    A new install is nobody's, and nothing is kept of it.
+     * 2. This account's own save kept here comes back (`'unparked'`), and the
+     *    caller decides against the cloud with it, as for a returning device.
+     * 3. Otherwise its cloud save is restored.
+     * 4. Otherwise (no save anywhere) the guest's save is offered, once per
+     *    guest save (`foreignSave` with `guest`); with that answered, or no
+     *    guest save, a new save starts for this account (`startAccountSave`).
+     *    A new install is that new save already (`'new-install'`), and is
+     *    decided as one.
      *
-     * When the browser will not park the local save (storage full), nothing
-     * is replaced without asking: a cloud save is put to the player as the
+     * Another account's save is never shown to this account or pushed for
+     * it, with one exception kept from before: a save whose owner only its
+     * sync stamp names (a device from before owners were recorded) is put to
+     * the player as before, carry it over or start new.
+     *
+     * When the browser will not keep the save (storage full), nothing is
+     * replaced without asking: a cloud save is put to the player as the
      * ordinary restore-or-keep choice, and the offer says no copy was kept.
      */
-    private async resolveForeign(
+    private async resolveNotMine(
         pulled: ServerSave,
-        owner: number,
+        owner: number | null,
+        fresh: boolean,
         userId: number,
         session: number,
-    ): Promise<SyncOutcome | 'unparked' | null> {
+    ): Promise<SyncOutcome | 'unparked' | 'new-install' | null> {
         const mine = readParkedSave(userId);
-        const kept = await this.parkLocalSave(owner);
-        // The park awaited the save's reads. A session that moved meanwhile
+        const guestHere = owner === null && !fresh;
+        const kept = owner !== null ? await this.parkLocalSave(owner) : guestHere ? await this.keepGuestSave() : true;
+        // The keep awaited the save's reads. A session that moved meanwhile
         // is another account's, and this one's save must not be put into
-        // the device under it: decide nothing (the owner's save, parked or
-        // not, is still on the device and still the owner's).
+        // the device under it: decide nothing (the save on the device, kept
+        // or not, is still there and still whoever's it was).
         if (session !== this.session) return null;
         if (mine && kept && (await this.unpark(mine))) return 'unparked';
+        if (fresh && owner === null) {
+            // Nothing anybody played. With no cloud save either, the guest's
+            // save (kept from an earlier sign-in) may be on offer; otherwise
+            // this empty install is the account's new save, decided as any.
+            if (!pulled.blob) {
+                const offered = this.offerGuestSave(null, true);
+                if (offered) return offered;
+            }
+            writeSaveOwner(userId);
+            return 'new-install';
+        }
         // From here this account starts from the server's revision, whatever
         // happens next. (The owner's was kept with its save.)
         this.adoptRevision(pulled.revision, userId);
         const local = await this.buildSaveBlob();
         if (session !== this.session) return null;
         if (pulled.blob) {
-            // The pending marker goes down right after the park and before
+            // The pending marker goes down right after the keep and before
             // the import (`PendingRestore`). A browser that refuses it is as
-            // full as one that refused the park: ask, never replace.
+            // full as one that refused the keep: ask, never replace.
             if (!kept || !this.beginRestore(userId)) {
                 const suspendedRuns = await this.suspendedRunNotes(pulled.blob);
                 if (session !== this.session) return null;
@@ -2662,11 +2764,100 @@ export class SyncService {
                 return { action: 'offer-restore', done: false, serverBlob: pulled.blob };
             }
             await this.restoreFromServer(pulled.blob, userId);
-            this.notices.show(OTHER_ACCOUNT_NOTICE);
+            this.notices.show(owner === null ? GUEST_KEPT_NOTICE : OTHER_ACCOUNT_NOTICE);
             return { action: 'restore-silent', done: true };
         }
-        this._foreign.set({ local, kept });
+        // No save for this account, here or in the cloud.
+        const offered = this.offerGuestSave(guestHere ? local : null, kept);
+        if (offered) return offered;
+        if (owner !== null && readSaveOwner() === null) {
+            // A save from before owners were recorded: asked, as before.
+            this._foreign.set({ local, kept });
+            return { action: 'offer-adopt', done: false };
+        }
+        if (!kept) {
+            // Another account's save the browser would not keep: a new save
+            // here costs that account whatever it had not pushed, so it is
+            // asked (and only a new save is offered), never done silently.
+            this._foreign.set({ local, kept, privateSave: true });
+            return { action: 'offer-adopt', done: false };
+        }
+        await this.startAccountSave(userId);
+        return { action: 'in-sync', done: true };
+    }
+
+    /**
+     * Offer the guest's save to the account signed in, which has no save
+     * anywhere: `local` when the guest's save is the one on the device (and
+     * `kept` says whether its copy was kept), or its kept copy otherwise.
+     * Once per guest save (`GUEST_OFFERED_KEY`), except that a guest save
+     * the browser could not keep is always asked about: starting new over it
+     * would lose it. Null when there is nothing to offer.
+     */
+    private offerGuestSave(local: PmdSaveBlob | null, kept: boolean): SyncOutcome | null {
+        const guest = local ?? this.keptGuestBlob();
+        if (!guest) return null;
+        if (readGuestOffered() && kept) return null;
+        this.guestOfferFromCopy = local === null;
+        this._foreign.set({ local: guest, kept, guest: true });
         return { action: 'offer-adopt', done: false };
+    }
+
+    /** The guest's kept save in this slot, when it still reads as a save. */
+    private keptGuestBlob(): PmdSaveBlob | null {
+        const copy = readGuestSave();
+        if (!copy) return null;
+        const parsed = PmdSaveBlobSchema.safeParse(copy.blob);
+        return parsed.success ? parsed.data : null;
+    }
+
+    /**
+     * Keep the save on the device, which nobody owns, as the guest's
+     * (`GUEST_SAVE_KEY`). False when it could not be kept: the browser
+     * refused it, a restore is pending (the database is nobody's), or a
+     * different guest game with progress is kept already, which is never
+     * overwritten (one guest save is never lost to another silently). The
+     * same game kept earlier (an offer withdrawn, a session that moved) is
+     * replaced by the save as it is now.
+     */
+    private async keepGuestSave(): Promise<boolean> {
+        if (readPendingRestore()) return false;
+        let blob: PmdSaveBlob;
+        try {
+            blob = await this.buildSaveBlob();
+        } catch {
+            return false;
+        }
+        const before = this.keptGuestBlob();
+        if (before && hasRealProgress(before) && !sameGame(before, blob)) return false;
+        return writeGuestSave({ keptAt: new Date().toISOString(), blob });
+    }
+
+    /**
+     * A new save for `userId`, which has none here or in the cloud: the
+     * local database is thrown away (whatever it held was kept first) and
+     * the page reloads into an empty save that is this account's, with the
+     * line said after the reload.
+     */
+    private async startAccountSave(userId: number): Promise<boolean> {
+        const recreated = await this.db.recreate();
+        if (recreated) {
+            writeSaveOwner(userId);
+            clearLastSynced();
+        }
+        this.reloadInto(NEW_FOR_ACCOUNT_NOTICE);
+        return recreated;
+    }
+
+    /** Reload the page into the save now on the device, with `notice` said after it. */
+    private reloadInto(notice: string): void {
+        this.reloadingIntoRestore = true;
+        if (this.pushTimer) {
+            clearTimeout(this.pushTimer);
+            this.pushTimer = null;
+        }
+        parkRevisionNotice(notice);
+        this.reloadPage();
     }
 
     /**
@@ -2765,19 +2956,46 @@ export class SyncService {
     }
 
     /**
-     * The foreign-save offer's "carry it over" branch: the save becomes this
-     * account's, and is pushed as its first cloud save. (A copy stays parked
-     * for the account it came from, when one could be kept.)
+     * The offer's "carry it over" branch: the save becomes this account's,
+     * and is pushed as its first cloud save.
+     *
+     * - The guest's save ("Move it into this account") MOVES: it becomes the
+     *   account's and its guest copy goes, so signing out later starts a new
+     *   guest game rather than bring back a second copy of it. When the device
+     *   holds another save (the guest's was kept from an earlier sign-in), the
+     *   guest's is brought in first, and a page past the title reloads into it.
+     * - A save from before owners were recorded is carried over as before (a
+     *   copy stays kept for the account it came from, when one could be).
+     *
+     * A half-written save (`interrupted`) and another account's private save
+     * (`privateSave`) are never carried over: the offer stays open, and the
+     * only answer is `startNewSave`.
      */
     async adoptForeignSave(): Promise<boolean> {
         const offer = this._foreign();
-        // A half-written save is never carried over (`interrupted`): the
-        // offer stays open, and the only answer is `startNewSave`.
-        if (!offer || offer.interrupted) return false;
+        if (!offer || offer.interrupted || offer.privateSave) return false;
         this._foreign.set(null);
         try {
-            if (this.userId() === null) return false;
-            this.claimOwnership();
+            const userId = this.userId();
+            if (userId === null) return false;
+            if (offer.guest) {
+                if (this.guestOfferFromCopy) {
+                    const copy = readGuestSave();
+                    const importsBefore = this.imports;
+                    const noticeBefore = this.notices.notice();
+                    if (!copy || !(await this.bringBackGuest(copy, userId))) return false;
+                    this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
+                } else {
+                    this.claimOwnership();
+                }
+                removeGuestSave();
+                // The guest save it was about is the account's now.
+                clearGuestOffered();
+                this.heldOwner = readSaveOwner();
+                if (this.reloadingIntoRestore) return true;
+            } else {
+                this.claimOwnership();
+            }
             return await this.putSnapshot();
         } finally {
             this.lease.release();
@@ -2785,22 +3003,163 @@ export class SyncService {
     }
 
     /**
-     * The foreign-save offer's "start a new save" branch: the local database
-     * is thrown away (the other account's save is parked, when it could be)
-     * and the page reloads into a new save that is this account's.
+     * The offer's "start a new save" branch: the local database is thrown
+     * away (whatever it held was kept first, when it could be) and the page
+     * reloads into a new save that is this account's. For the guest's save,
+     * that answer is recorded (`GUEST_OFFERED_KEY`): the guest's save stays
+     * kept, and is not offered again.
      */
     async startNewSave(): Promise<boolean> {
-        if (!this._foreign()) return false;
+        const offer = this._foreign();
+        if (!offer) return false;
         this._foreign.set(null);
         try {
-            if (this.userId() === null) return false;
-            const recreated = await this.db.recreate();
-            if (recreated) this.claimOwnership();
-            this.reloadPage();
-            return recreated;
+            const userId = this.userId();
+            if (userId === null) return false;
+            if (offer.guest) writeGuestOffered();
+            return await this.startAccountSave(userId);
         } finally {
             this.lease.release();
         }
+    }
+
+    /**
+     * A sign-out on purpose (`PmdAuthService.signedOut$`, here or in another
+     * tab, or found at boot): the account's save is kept on this device under
+     * its id, and the guest's comes back, or a new guest game starts when
+     * there is none (doc `account-management.md` §7, option B). A page past
+     * the title reloads into it, with the line said after.
+     *
+     * Only on purpose: an expired session or an unreachable server leaves the
+     * account's save on screen with its cloud save paused. One pass at a
+     * time, under the push gate and the reconcile lease, so two tabs hearing
+     * the same sign-out move the save once: the second finds the guest's
+     * already there, and reloads into it (`followElsewhere`).
+     */
+    private leaveAccountSave(): Promise<void> {
+        if (this.leavePass) return this.leavePass;
+        const pass: Promise<void> = (this.leavePass = this.hold(this.runLeaveAccountSave()).finally(() => {
+            if (this.leavePass === pass) this.leavePass = null;
+        }));
+        return pass;
+    }
+
+    private async runLeaveAccountSave(): Promise<void> {
+        await this.auth.sessionReady;
+        await this.auth.whenSettled();
+        if (!this.auth.signedOutOnPurpose()) return;
+        // The save on disk is a dev slot's or a previewed map's: the real one
+        // is parked until it ends, and moves then.
+        if (this.storyDev.active()) {
+            this.storyDev.whenInactive(() => void this.leaveAccountSave());
+            return;
+        }
+        if (this.mapPreview.active()) {
+            this.mapPreview.whenInactive(() => void this.leaveAccountSave());
+            return;
+        }
+        // A question about the account's saves no longer has anyone to answer it.
+        if (this.offerOpen()) {
+            this._conflict.set(null);
+            this._foreign.set(null);
+            this.lease.release();
+        }
+        if (!this.lease.acquire()) {
+            await this.lease.waitForRelease();
+            this.lease.acquire();
+        }
+        try {
+            // Signed in again while this waited: that session decides the save.
+            if (!this.auth.signedOutOnPurpose()) return;
+            await this.moveToGuestSave();
+        } finally {
+            this.lease.release();
+        }
+    }
+
+    /** `leaveAccountSave`'s work, under the lease. */
+    private async moveToGuestSave(): Promise<void> {
+        const pending = readPendingRestore();
+        const owner = pending ? null : this.localOwner();
+        // The guest's save already (another tab moved it, or nobody signed in here).
+        if (!pending && owner === null) return;
+        // A restore cut short holds nobody's save, and nothing of it is kept:
+        // what it was restoring from is still where it came from.
+        if (!pending && owner !== null && !(await this.parkLocalSave(owner))) {
+            this.notices.show(SIGNED_OUT_NOT_MOVED_NOTICE);
+            return;
+        }
+        const importsBefore = this.imports;
+        const noticeBefore = this.notices.notice();
+        const guest = readGuestSave();
+        if (guest && (await this.bringBackGuest(guest, null))) {
+            removeGuestSave();
+            this.heldOwner = null;
+            this.notices.show(SIGNED_OUT_GUEST_NOTICE);
+            this.reloadIfRestoredInPlay(importsBefore, noticeBefore);
+            return;
+        }
+        await this.startGuestGame();
+    }
+
+    /**
+     * Import the guest's kept save into the local database as `userId`'s
+     * (null: as the guest's again, nobody's). Marked pending before the
+     * import and settled after it, as `unpark` does, so a tab that dies in
+     * between leaves a restore the next pass finishes, with the copy still
+     * kept. The copy is the caller's to remove. False (nothing changed) when
+     * it no longer reads as a save, or the browser will not take the marker.
+     */
+    private async bringBackGuest(guest: GuestSave, userId: number | null): Promise<boolean> {
+        const parsed = PmdSaveBlobSchema.safeParse(guest.blob);
+        if (!parsed.success) {
+            this.crashReports.reportRejection('sync/guest-save')(new CloudSaveUnreadableError(parsed.error, 'guest save'));
+            return false;
+        }
+        if (!this.beginRestore(userId)) return false;
+        this.imports++;
+        await this.save.importBlob(parsed.data);
+        this.adoptStampOf(parsed.data);
+        // No cloud copy was ever this save's: the stamp left is another save's.
+        clearLastSynced();
+        if (userId === null) clearSaveOwner();
+        else writeSaveOwner(userId);
+        return true;
+    }
+
+    /**
+     * A new guest game, there being no guest save to bring back: the local
+     * database is thrown away (the account's save was kept first) and the
+     * page reloads into an empty save nobody owns.
+     */
+    private async startGuestGame(): Promise<boolean> {
+        const recreated = await this.db.recreate();
+        if (recreated) {
+            clearSaveOwner();
+            clearLastSynced();
+            clearGuestOffered();
+            this.heldOwner = null;
+        }
+        this.reloadInto(SIGNED_OUT_NEW_NOTICE);
+        return recreated;
+    }
+
+    /**
+     * Another tab signed in to another account or signed out
+     * (`PmdAuthService.accountChangedElsewhere$`), and this page has caught
+     * up. When the save under it changed hands meanwhile (this page's pass
+     * moved it, or another tab's did and this page's found nothing left to
+     * do), a page past the title reloads into it, as the tab where it
+     * happened does: its scenes are still playing what they read before, and
+     * their writes would land on the other save. A page that already
+     * reloads, or is at the title, does nothing.
+     */
+    private async followElsewhere(): Promise<void> {
+        const held = this.heldOwner;
+        await this.settled();
+        if (this.reloadingIntoRestore || this.slotResetHere || !this.playingPastFrontDoor()) return;
+        if (readPendingRestore() === null && this.localOwner() === held) return;
+        this.reloadInto(CHANGED_ELSEWHERE_RELOAD_NOTICE);
     }
 
     /** The prompt's "use the cloud save" branch. */
@@ -3206,4 +3565,14 @@ async function storedSaveOf(
     } catch {
         return null;
     }
+}
+
+/**
+ * Are `a` and `b` the same game, at two moments? A game is named by when
+ * its personality quiz was taken (`profile.quizCompletedAt`), which nothing
+ * after it changes. Two saves without one are never the same game.
+ */
+function sameGame(a: PmdSaveBlob, b: PmdSaveBlob): boolean {
+    const first = a.profile.quizCompletedAt;
+    return typeof first === 'string' && first !== '' && first === b.profile.quizCompletedAt;
 }

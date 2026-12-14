@@ -50,7 +50,7 @@
         "notConfigured": "This sign-in provider is not configured yet. Use Google instead.",
         "providerUnavailable": "Sign-in could not be completed. Please try again.",
         "twitchNotConfigured": "Twitch sign-in is not available right now. Use Google, or play as a guest and sign in later.",
-        "signedOut": "Signed out. Your save stays on this device.",
+        "signedOut": "Signed out. Your save is kept on this device for when you sign in again.",
         "checkingSaves": "Checking cloud saves…",
         "saveBackedUp": "Save backed up to the cloud.",
         "saveRestored": "Cloud save restored to this device!",
@@ -59,7 +59,7 @@
         "syncOffline": "Signed in. Cloud sync will retry when reachable.",
         "signingOut": "Signing out…",
         "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again.",
-        "saveOtherAccount": "This device's save is from another account: see the prompt.",
+        "saveOtherAccount": "There's a question about the save on this device: see the prompt.",
         "discord": "Sign in with Discord",
         "discordLinked": "Discord linked. Your server roles will show as badges on your player card.",
         "discordEmailUnverified": "Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.",
@@ -7782,7 +7782,7 @@
                 "unreachable": "Signed in, but the account server can't be reached right now. Your progress is still saved on this device.",
                 "signIn": "Sign in",
                 "signOutTitle": "Sign out?",
-                "signOutBody": "Your progress stays on this device, but it won't back up to the cloud until you sign in again.",
+                "signOutBody": "Your save is kept on this device for when you sign in again. Until then, this device plays your guest save, or starts a new game if there is none.",
                 "signingOut": "Signing out…",
                 "signOutFailed": "Couldn't reach the account server, so this device is still signed in. Try again to sign out.",
                 "retrySignOut": "Try again",
@@ -20425,12 +20425,18 @@
             "tooLarge": "Your save has grown too big to back up to the cloud. Your progress is safe on this device, and the Guild has been told so it can make room.",
             "unreadable": "Your cloud save can't be read by this version of the game, so this device has stopped backing up to the cloud. Your progress is safe on this device, and the Guild has been told.",
             "otherAccount": "You signed in to a different account, so this device now plays that account's cloud save. The other account's save is kept on this device for when it signs in again.",
-            "unparked": "Welcome back! This device kept your save while another account used it, and it is back now.",
+            "unparked": "Welcome back! This device kept your save for you, and it is back now.",
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
             "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
             "restoredReload": "Your cloud save was loaded, so the game restarted to open it.",
-            "correctedReload": "Some values in your save were corrected, so the game restarted to open it."
+            "correctedReload": "Some values in your save were corrected, so the game restarted to open it.",
+            "guestKept": "You signed in, so this device now plays your account's cloud save. Your guest save is kept on this device for when you sign out.",
+            "newForAccount": "This account has no save yet, so a new game starts on this device. The save that was here is kept for whoever played it.",
+            "signedOutGuest": "Signed out. Your account's save is kept on this device for when you sign in again, and your guest save is back.",
+            "signedOutNew": "Signed out. Your account's save is kept on this device for when you sign in again, and a new guest game starts here.",
+            "signedOutNotMoved": "Signed out, but this device has no room to keep a copy of your account's save, so it stays here for now. Sign in again to back it up to the cloud.",
+            "changedElsewhereReload": "The account changed in another tab, so the game restarted to open the save that goes with it."
         }
     },
     "minecraftLink": {
@@ -21417,7 +21423,14 @@
             "kept_other_account": "That account keeps its copy on this device, and gets it back when it signs in here again.",
             "not_kept": "This device could not keep a copy for that account, so starting a new save loses anything that account has not backed up yet.",
             "caption": "The save on this device",
-            "adopt": "Use this save on this account"
+            "adopt": "Use this save on this account",
+            "label_guest": "Your guest save",
+            "title_guest": "Move your guest save into this account?",
+            "body_guest": "This account has no save yet. The save below was played on this device without signing in. Moving it makes it this account's save and backs it up to the cloud.",
+            "kept_guest": "If you start a new save instead, your guest save stays on this device and comes back when you sign out. You won't be asked about it again.",
+            "not_kept_guest": "This device could not keep a copy of your guest save, so starting a new save here loses it.",
+            "caption_guest": "Your guest save",
+            "adopt_guest": "Move it into this account"
         }
     },
     "common_units": {
