@@ -1,6 +1,7 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import type { Scene } from 'phaser';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
@@ -118,6 +119,9 @@ describe('SyncService: the save Play routes from', () => {
                         sessionReady: ready.promise,
                         sessionStarted$: sessions,
                         sessionChangedElsewhere$: new Subject<void>(),
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                         recheckSession: () => undefined,
@@ -143,6 +147,9 @@ describe('SyncService: the save Play routes from', () => {
         reload = vi.fn();
         imported = [];
         calls = [];
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     afterEach(() => {

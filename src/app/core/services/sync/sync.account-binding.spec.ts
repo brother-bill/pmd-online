@@ -146,6 +146,9 @@ describe('SyncService: a save request names its account (ticket #4061)', () => {
         getGate = null;
         bindsAccounts = true;
         serve = apiTime;
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(A.id);
     });
 
     /** api-time as it is now: every answer names the cookies' account, and a PUT for another is refused. */

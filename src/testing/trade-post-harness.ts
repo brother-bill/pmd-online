@@ -159,6 +159,9 @@ export function authStub(userId: number | null = 7) {
         accountVersion: 0,
         sessionStarted$: NEVER,
         sessionChangedElsewhere$: NEVER,
+        signedOut$: NEVER,
+        accountChangedElsewhere$: NEVER,
+        signedOutOnPurpose: () => false,
         whenSettled: async () => undefined,
     };
 }

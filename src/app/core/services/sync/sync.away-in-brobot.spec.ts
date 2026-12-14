@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { NEVER, Subject } from 'rxjs';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
@@ -110,6 +111,9 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
                         sessionReady: Promise.resolve(),
                         sessionStarted$: sessionStarted,
                         sessionChangedElsewhere$: NEVER,
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                     },
@@ -131,6 +135,9 @@ describe('SyncService — Pokémon now in brobot or Minecraft (doc 46 §6)', () 
         dropAwayElsewhere.mockClear();
         putAnswer = { savedAt: '2026-09-24T12:00:00.000Z' };
         methods = [];
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(1);
     });
 
     afterEach(() => {

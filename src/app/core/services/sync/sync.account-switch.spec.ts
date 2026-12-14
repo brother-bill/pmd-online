@@ -193,6 +193,9 @@ describe('SyncService: the local save belongs to an account', () => {
         importImpl = null;
         fresh = false;
         onRoster = null;
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(A.id);
     });
 
     /** api-time's save routes, answering as whoever the session's cookies name (`server.user`). */

@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
+import { NEVER, Subject } from 'rxjs';
 import { SAVE_ERRORS, SAVE_SCHEMA_VERSION, hasRealSaveProgress, saveProgressSummary } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { DatabaseService } from '../database/database.service';
@@ -249,6 +249,9 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
                         sessionReady: Promise.resolve(),
                         sessionStarted$: sessions,
                         sessionChangedElsewhere$: new Subject<void>(),
+                        signedOut$: NEVER,
+                        accountChangedElsewhere$: NEVER,
+                        signedOutOnPurpose: () => false,
                         whenSettled: async () => undefined,
                         renewSession: async () => false,
                         recheckSession: () => undefined,

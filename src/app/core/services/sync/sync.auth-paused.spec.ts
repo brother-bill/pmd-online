@@ -1,3 +1,4 @@
+import { writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
@@ -152,6 +153,9 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
         imports = 0;
         putStatus = 200;
         getStatus = 200;
+        // The save on this device is the account's own (save-owner.ts): an
+        // unowned one is the guest's, which is offered, never pushed.
+        writeSaveOwner(A.id);
     });
 
     afterEach(() => {

@@ -13,7 +13,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { clearLastSynced } from '../../../core/services/sync/last-synced';
-import { clearSaveOwner, readSaveOwner } from '../../../core/services/sync/save-owner';
+import { clearGuestOffered, clearSaveOwner, readSaveOwner } from '../../../core/services/sync/save-owner';
 import { parkRevisionNotice } from '../../../core/services/sync/save-revision';
 import {
     activeSaveSlot,
@@ -172,8 +172,12 @@ export class SaveSlotsService {
     }
 
     /**
-     * Was the save in use backed up to an account before (signed in once,
-     * signed out since)? A guest's reset does not reach that backup, and the
+     * Is the save in use an account's, played while signed out? Since saves
+     * follow the account (doc `account-management.md` §7), a sign-out keeps
+     * the account's save aside and the guest plays the guest's save, which no
+     * account owns: false then. True only for a save that stayed on screen
+     * (one from before that change, or one the browser had no room to keep
+     * aside): a guest's reset does not reach that account's backup, and the
      * confirm says so.
      */
     hasAccountBackup(): boolean {
@@ -233,6 +237,10 @@ export class SaveSlotsService {
             if (this.heldBlock() !== null) return 'refused';
             if (this.auth.isSignedIn()) return await this.resetWithAccount();
             const reopened = await this.clearLocalSlot();
+            // Signed out, this is the guest's save: the next one is a new
+            // guest game, which an account with no save is offered afresh.
+            // Every account's save kept on this device stays where it is.
+            if (reopened) clearGuestOffered();
             this.reloadAfterReset(reopened);
             return 'reset';
         } finally {
