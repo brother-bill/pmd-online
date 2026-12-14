@@ -42,6 +42,7 @@ import { pressActivationKey } from '@singularity/ngx-ui';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
 import { NOTICE_ACTION_LABELS, type NoticeDef } from '../../../config/board-notices';
+import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
 
 // The board closes itself over the EventBus to reopen the expedition review,
 // and the bus extends Phaser's emitter — slow under jsdom and needing a
@@ -1508,6 +1509,119 @@ describe('BulletinBoardDialogComponent', () => {
             expect(rowIds()).not.toContain('rescue-codes');
             // Signed out, the reason is still the rescue board's own.
             expect(el.querySelector('.missions li.empty')!.textContent).toContain('Sign in');
+        });
+    });
+
+    /**
+     * Kirlia's board at Lastlight (doc 71 §15 item 16): a place's own board
+     * posts only the story quests homed there, open and accepted, under its
+     * own title. No daily missions, rescues, expeditions or notes, and the
+     * square's board no longer offers them until they are taken.
+     */
+    describe("a place's own board (Lastlight's)", () => {
+        const RUMOR = 'loyal-three-rumor';
+        let beats: Record<string, boolean>;
+        let listOpen: ReturnType<typeof vi.fn>;
+        let markBeat: ReturnType<typeof vi.fn>;
+        let setStoryFlag: ReturnType<typeof vi.fn>;
+
+        beforeEach(() => {
+            beats = { 'spine.act1.tutorial': true, 'spine.act4.lastlight': true };
+            listOpen = vi.fn(async () => []);
+            markBeat = vi.fn(async () => undefined);
+            setStoryFlag = vi.fn(async () => undefined);
+            TestBed.overrideProvider(ProgressionService, {
+                useValue: { refresh: async () => ({ dungeons: new Set(['tiny-woods', 'rock-path', 'forest-path']) }) },
+            });
+            TestBed.overrideProvider(SaveService, {
+                useValue: {
+                    profileChanges: () => NEVER,
+                    getProfile: async () => ({ ...PROFILE, story: { v: 3, beats } }),
+                    getMissions: async () => missionDocs,
+                    expireBoardMissions: async () => [],
+                    setStoryFlag,
+                    acceptMission: async () => 'accepted',
+                },
+            });
+            TestBed.overrideProvider(PmdAuthService, { useValue: { isSignedIn: () => true } });
+            TestBed.overrideProvider(RescueService, { useValue: { listOpen, listMine: async () => [] } });
+            TestBed.overrideProvider(StoryStateService, { useValue: { hasBeat: async () => false, markBeat } });
+            // The empty line is the region prop's own, read as a player reads it.
+            TestBed.overrideProvider(TranslationService, {
+                useValue: {
+                    instant: (key: string, params?: Record<string, unknown>) =>
+                        key.startsWith('story.region.') ? enInstant(key, params) : boardInstant(key, params),
+                },
+            });
+        });
+
+        const atLastlight = () => TestBed.overrideProvider(DIALOG_DATA, { useValue: { board: 'lastlight' } });
+        const rowIds = (): string[] => fixture.componentInstance['rows']().map((row: { id: string }) => row.id);
+        const tabLabels = (el: HTMLElement) => [...el.querySelectorAll('.tab')].map(tab => tab.textContent!.trim());
+        const acceptedDoc = (mission: Mission) => ({
+            id: mission.id,
+            boardDate: '2026-10-05',
+            missionJson: mission,
+            status: 'accepted',
+            progress: {},
+            acceptedAt: '2026-10-05T01:00:00.000Z',
+        });
+
+        it("opens on its own title and Story tab, with Kirlia's first quest and nothing of the square's", async () => {
+            atLastlight();
+            const el = await render();
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Lastlight Notice Board');
+            expect(tabLabels(el)).toEqual(['Story', 'Accepted']);
+            expect(rowIds()).toEqual([RUMOR]);
+            // No notes pinned, so none read or marked seen, and no rescues asked for.
+            expect(el.querySelector('.notes')).toBeNull();
+            expect(listOpen).not.toHaveBeenCalled();
+            expect(markBeat).not.toHaveBeenCalled();
+            expect(setStoryFlag).not.toHaveBeenCalled();
+        });
+
+        it("says the board's own empty line before A4-2a", async () => {
+            delete beats['spine.act4.lastlight'];
+            atLastlight();
+            const el = await render();
+            const rows = el.querySelectorAll('.missions li');
+            expect(rows).toHaveLength(1);
+            expect(rows[0].textContent!.trim()).toBe(enInstant('story.region.lastlight.board.1'));
+        });
+
+        it("leaves Kirlia's quests off the square's Story tab", async () => {
+            const el = await render();
+            clickTab(el, 'Story');
+            expect(rowIds()).toContain('whismur-lost-sibling');
+            expect(rowIds()).not.toContain(RUMOR);
+        });
+
+        const daily = generateDailyBoard(gameDayKey(new Date()))[0];
+        const rumor = storyQuestToMission(getStoryQuest(RUMOR)!);
+
+        it('lists only its own quests as accepted, and no longer offers one taken', async () => {
+            missionDocs = [acceptedDoc(daily), acceptedDoc(rumor)];
+            atLastlight();
+            const el = await render();
+            expect(rowIds()).toEqual([]);
+            clickTab(el, 'Accepted');
+            expect(rowIds()).toEqual([rumor.id]);
+        });
+
+        it("lists a taken Lastlight quest on the square's Accepted tab as any job", async () => {
+            missionDocs = [acceptedDoc(daily), acceptedDoc(rumor)];
+            const el = await render();
+            clickTab(el, 'Accepted');
+            expect(rowIds()).toEqual([daily.id, rumor.id]);
+        });
+
+        it('says nothing is taken from it in its own words', async () => {
+            atLastlight();
+            const el = await render();
+            clickTab(el, 'Accepted');
+            expect(el.querySelector('.missions li.empty')!.textContent!.trim()).toBe(
+                "You haven't accepted anything from this board.",
+            );
         });
     });
 });
