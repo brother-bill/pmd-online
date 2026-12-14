@@ -12,7 +12,7 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { FakeCollection, FakeDatabaseService } from './restore-db.testing';
-import { writeSaveOwner } from './save-owner';
+import { readGuestSave, writeSaveOwner } from './save-owner';
 import { RUN_IN_PLAY } from './run-in-play';
 import { SyncService } from './sync.service';
 
@@ -337,9 +337,9 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
     });
 
     describe('what a restore still replaces', () => {
-        it('a guest\'s save: the prompt says "Use the cloud save" ends the run, and it does', async () => {
+        it('a guest\'s save is kept aside whole, its run with it, and the account\'s cloud save is loaded', async () => {
             // Nobody owns the local save (a guest game, then a sign-in), and
-            // the account has a cloud save with progress: asked, never pushed.
+            // the account has a cloud save: the guest's is kept, never pushed.
             await seedLocal('Team Guest');
             await restOnSkyTower();
             await save().updateProfile({ teamName: 'Team Guest' });
@@ -347,13 +347,13 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
 
             reload();
             const sync = boot(A);
-            expect(await sync.settled()).toBe(false);
-            expect(sync.conflict()?.suspendedRuns).toEqual([
-                { dungeonId: 'sky-tower', floor: 12, items: SKY_TOWER_ITEMS, keptOnCloudChoice: false },
-            ]);
-            await sync.keepServerSave();
+            expect(await sync.settled()).toBe(true);
+            expect(sync.conflict()).toBeNull();
 
-            expect(await parkedSkyTower(), 'a guest game is replaced whole, as the prompt said').toBeUndefined();
+            expect(await parkedSkyTower(), 'the account’s save holds no run of the guest’s').toBeUndefined();
+            const kept = PmdSaveBlobSchema.parse(readGuestSave()?.blob);
+            expect(kept.profile.teamName).toBe('Team Guest');
+            expect(kept.suspendedRuns?.map(run => run.dungeonId), 'the guest’s run stays with the guest’s save').toContain('sky-tower');
         });
 
         it('another account\'s save is replaced whole, its run with it', async () => {

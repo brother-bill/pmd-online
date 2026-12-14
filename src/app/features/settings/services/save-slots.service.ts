@@ -13,7 +13,7 @@ import { StoryDevStateService } from '../../../core/services/dev-state/story-dev
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { clearLastSynced } from '../../../core/services/sync/last-synced';
-import { clearGuestOffered, clearSaveOwner, readSaveOwner } from '../../../core/services/sync/save-owner';
+import { clearGuestOffered, clearSaveOwner, readSaveOwner, writeSaveOwner } from '../../../core/services/sync/save-owner';
 import { parkRevisionNotice } from '../../../core/services/sync/save-revision';
 import {
     activeSaveSlot,
@@ -283,8 +283,12 @@ export class SaveSlotsService {
     /** The account's copy of the slot first; the device's only once that is gone. */
     private async resetWithAccount(): Promise<SaveResetOutcome> {
         let reopened = false;
+        const account = this.auth.user()?.id ?? null;
         const outcome = await this.sync.resetSlot(async () => {
             reopened = await this.clearLocalSlot();
+            // The empty save is this account's new game, never a guest's:
+            // the guest's save is kept apart (doc `account-management.md` §7).
+            if (reopened && account !== null) writeSaveOwner(account);
             return reopened;
         });
         if (outcome === 'unavailable') this._resetRouteMissing.set(true);

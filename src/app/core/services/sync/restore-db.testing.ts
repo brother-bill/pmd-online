@@ -72,6 +72,11 @@ export class FakeCollection {
     get size() {
         return this.rows.size;
     }
+
+    /** Every row gone: the database thrown away (`FakeDatabaseService.recreate`). */
+    empty(): void {
+        this.rows.clear();
+    }
 }
 
 export class FakeDatabaseService {
@@ -91,9 +96,17 @@ export class FakeDatabaseService {
     /** What `adoptRunStates` notes a refused row on. */
     readonly logger = { warn: (): void => undefined };
     readonly ready = Promise.resolve();
-    /** What `SyncService` asks before deciding: this database was never thrown away by the recovery screen. */
+    private thrownAway = false;
+    /** What `SyncService` asks before deciding: has this database been thrown away (`recreate`)? */
     recreated(): boolean {
-        return false;
+        return this.thrownAway;
+    }
+
+    /** The local save thrown away and an empty one opened (a new save for an account, a new guest game). */
+    async recreate(): Promise<boolean> {
+        for (const collection of Object.values(this.store)) collection.empty();
+        this.thrownAway = true;
+        return true;
     }
 
     readonly store: Record<string, FakeCollection> = {

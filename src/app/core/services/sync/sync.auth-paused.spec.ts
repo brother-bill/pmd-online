@@ -1,4 +1,4 @@
-import { writeSaveOwner } from './save-owner';
+import { readParkedSave, readSaveOwner, writeSaveOwner } from './save-owner';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
@@ -302,7 +302,11 @@ describe('SyncService: a save refused 401 after a failed renewal', () => {
         await auth.handleAuthFlowResult('signed_in');
         await sync.settled();
         expect(puts()).toEqual([]);
-        expect(sync.foreignSave()?.local.profile.teamName).toBe('Team A');
+        // A's save is kept for A, never shown to B: B, with no save anywhere,
+        // starts a new one.
+        expect(sync.foreignSave()).toBeNull();
+        expect(readParkedSave(A.id)?.userId).toBe(A.id);
+        expect(readSaveOwner()).toBe(B.id);
     });
 
     it('asking the server again from a page that still reads as signed in resumes a session it accepts', async () => {

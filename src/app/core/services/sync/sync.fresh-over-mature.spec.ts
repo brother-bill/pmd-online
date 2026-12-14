@@ -9,9 +9,9 @@ import { ServerClock } from '../clock/server-clock.service';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SLOT_POINTER_KEY, unfreezeSaveSlotForTests } from '../save-slots/save-slot-pointer';
-import { FRESH_SET_ASIDE_NOTICE, SyncService } from './sync.service';
+import { GUEST_KEPT_NOTICE, SyncService } from './sync.service';
 import { LAST_SYNCED_KEY, clearLastSynced } from './last-synced';
-import { PARKED_SAVE_KEY_PREFIX, SAVE_OWNER_KEY, SET_ASIDE_SAVE_KEY, clearSaveOwner } from './save-owner';
+import { GUEST_SAVE_KEY, PARKED_SAVE_KEY_PREFIX, SAVE_OWNER_KEY, SET_ASIDE_SAVE_KEY, clearSaveOwner, writeSaveOwner } from './save-owner';
 import { hasRealProgress } from './save-progress';
 import { SAVE_REVISION_KEY, readAdoptedRecord } from './save-revision';
 import { answerPmdApiAsSent, type PmdApiAnswer, type PmdApiReply } from '../../../../testing/pmd-api-testing';
@@ -164,6 +164,8 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
     const setAside = () => JSON.parse(localStorage.getItem(slotKey(SET_ASIDE_SAVE_KEY)) ?? 'null') as
         | { reason: string; blob: PmdSaveBlob }
         | null;
+    /** The guest's kept save (`GUEST_SAVE_KEY`): a guest game never goes into an account by itself. */
+    const guestSave = () => JSON.parse(localStorage.getItem(slotKey(GUEST_SAVE_KEY)) ?? 'null') as { blob: PmdSaveBlob } | null;
 
     function json(status: number, body: unknown): PmdApiAnswer {
         return { status, body };
@@ -327,9 +329,10 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
         expectCloudBack();
         expect(sync.conflict()).toBeNull();
         expect(localStorage.getItem(slotKey(LAST_SYNCED_KEY))).not.toBeNull();
-        // It came back, the device says so, and the new game is one download away.
-        expect(show).toHaveBeenCalledWith(FRESH_SET_ASIDE_NOTICE);
-        expect(setAside()).toMatchObject({ reason: 'fresh-over-mature', blob: { profile: { teamName: 'Team Fresh' } } });
+        // It came back, the device says so, and the new game is kept as the
+        // guest's save, which comes back when the player signs out.
+        expect(show).toHaveBeenCalledWith(GUEST_KEPT_NOTICE);
+        expect(guestSave()?.blob.profile.teamName).toBe('Team Fresh');
     });
 
     it('restores on a new device or browser, where the session was already signed in at boot', async () => {
@@ -349,34 +352,31 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
         expectCloudBack();
     });
 
-    it('asks, and never pushes, when the guest save has real progress of its own', async () => {
+    it('keeps a guest save with real progress of its own as the guest’s, and loads the account’s cloud save', async () => {
         state = playedGuestSave();
         const sync = makeService();
         await signIn(sync);
 
-        expect(puts()).toHaveLength(0);
+        // Never pushed, never weighed against the cloud's, never asked about.
+        expect(puts().map(put => put.body?.['profile'])).not.toContainEqual(expect.objectContaining({ teamName: 'Team Guest' }));
+        expect(sync.conflict()).toBeNull();
         expect(cloud?.profile.teamName).toBe('Team Mature');
-        expect(sync.conflict()?.server.profile.teamName).toBe('Team Mature');
-        expect(sync.conflict()?.local.profile.teamName).toBe('Team Guest');
-        // The dialog may promise the copy: it was put aside as it was asked.
-        expect(sync.conflict()?.deviceKept).toBe(true);
-        expect(setAside()?.blob.profile.teamName).toBe('Team Guest');
-
-        // "Use the cloud save": the guest game stays on the device, put aside.
-        await sync.keepServerSave();
         expect(state.profile.teamName).toBe('Team Mature');
-        expect(setAside()).toMatchObject({ reason: 'chose-cloud', blob: { profile: { teamName: 'Team Guest' } } });
-        expect(puts()).toHaveLength(0);
+        expect(guestSave()?.blob.profile.teamName).toBe('Team Guest');
     });
 
-    it('still adopts a guest save into an account whose cloud save has no progress', async () => {
+    it('offers a guest save to an account whose cloud save has no progress, and moves it in on yes', async () => {
         cloud = { ...freshGuestSave(), profile: { ...freshGuestSave().profile, teamName: 'Team Abandoned', updatedAt: CLOUD_SAVED_AT }, savedAt: CLOUD_SAVED_AT, ...(slot === 1 ? {} : { slot }) } as PmdSaveBlob;
         state = playedGuestSave();
         const sync = makeService();
         await signIn(sync);
 
         expect(sync.conflict()).toBeNull();
+        expect(sync.foreignSave()?.guest).toBe(true);
+        expect(cloud?.profile.teamName).toBe('Team Abandoned');
+        expect(await sync.adoptForeignSave()).toBe(true);
         expect(cloud?.profile.teamName).toBe('Team Guest');
+        expect(guestSave(), 'moved, not copied').toBeNull();
     });
 
     it('restores over a new game started in a slot this device had never played', async () => {
@@ -430,6 +430,10 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
          * api-time refuses the new game over it, with the stored save in the
          * body.
          */
+        // The account's own new game (a new device, a reset): a guest's is
+        // never pushed at all.
+        beforeEach(() => writeSaveOwner(1));
+
         function matureLandsFirst(): void {
             cloud = null;
             beforePut = () => {
@@ -558,6 +562,8 @@ describe.each([1, 2] as const)('SyncService: a fresh save never replaces a matur
             const outcome = await first.resetSlot(() => {
                 clearLastSynced();
                 clearSaveOwner();
+                // The empty save is the account's new game (`SaveSlotsService.resetWithAccount`).
+                writeSaveOwner(1);
                 return Promise.resolve(true);
             });
             expect(outcome).toBe('reset');

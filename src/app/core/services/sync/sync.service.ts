@@ -2706,11 +2706,11 @@ export class SyncService {
      * 2. This account's own save kept here comes back (`'unparked'`), and the
      *    caller decides against the cloud with it, as for a returning device.
      * 3. Otherwise its cloud save is restored.
-     * 4. Otherwise (no save anywhere) the guest's save is offered, once per
-     *    guest save (`foreignSave` with `guest`); with that answered, or no
-     *    guest save, a new save starts for this account (`startAccountSave`).
-     *    A new install is that new save already (`'new-install'`), and is
-     *    decided as one.
+     * 4. Otherwise (no save anywhere, or a cloud save with no progress) the
+     *    guest's save is offered, once per guest save (`foreignSave` with
+     *    `guest`); with that answered, or no guest save, a new save starts
+     *    for this account (`startAccountSave`). A new install is that new
+     *    save already (`'new-install'`), and is decided as one.
      *
      * Another account's save is never shown to this account or pushed for
      * it, with one exception kept from before: a save whose owner only its
@@ -2738,10 +2738,11 @@ export class SyncService {
         if (session !== this.session) return null;
         if (mine && kept && (await this.unpark(mine))) return 'unparked';
         if (fresh && owner === null) {
-            // Nothing anybody played. With no cloud save either, the guest's
-            // save (kept from an earlier sign-in) may be on offer; otherwise
-            // this empty install is the account's new save, decided as any.
-            if (!pulled.blob) {
+            // Nothing anybody played. With no save in the cloud either (or
+            // one with no progress), the guest's save kept from an earlier
+            // sign-in may be on offer; otherwise this empty install is the
+            // account's new save, decided as any.
+            if (!pulled.blob || !hasRealProgress(pulled.blob)) {
                 const offered = this.offerGuestSave(null, true);
                 if (offered) return offered;
             }
@@ -2753,7 +2754,10 @@ export class SyncService {
         this.adoptRevision(pulled.revision, userId);
         const local = await this.buildSaveBlob();
         if (session !== this.session) return null;
-        if (pulled.blob) {
+        // A cloud save with no progress (a game started and left) is no save
+        // to keep the guest's from: the guest's is offered over it.
+        const guestFirst = !!pulled.blob && !hasRealProgress(pulled.blob) && this.guestOnOffer(guestHere ? local : null, kept) !== null;
+        if (pulled.blob && !guestFirst) {
             // The pending marker goes down right after the keep and before
             // the import (`PendingRestore`). A browser that refuses it is as
             // full as one that refused the keep: ask, never replace.
@@ -2767,7 +2771,7 @@ export class SyncService {
             this.notices.show(owner === null ? GUEST_KEPT_NOTICE : OTHER_ACCOUNT_NOTICE);
             return { action: 'restore-silent', done: true };
         }
-        // No save for this account, here or in the cloud.
+        // No save for this account, here or in the cloud (or none with progress).
         const offered = this.offerGuestSave(guestHere ? local : null, kept);
         if (offered) return offered;
         if (owner !== null && readSaveOwner() === null) {
@@ -2795,12 +2799,18 @@ export class SyncService {
      * would lose it. Null when there is nothing to offer.
      */
     private offerGuestSave(local: PmdSaveBlob | null, kept: boolean): SyncOutcome | null {
-        const guest = local ?? this.keptGuestBlob();
+        const guest = this.guestOnOffer(local, kept);
         if (!guest) return null;
-        if (readGuestOffered() && kept) return null;
         this.guestOfferFromCopy = local === null;
         this._foreign.set({ local: guest, kept, guest: true });
         return { action: 'offer-adopt', done: false };
+    }
+
+    /** The guest's save `offerGuestSave` would offer, or null when there is none to offer. */
+    private guestOnOffer(local: PmdSaveBlob | null, kept: boolean): PmdSaveBlob | null {
+        const guest = local ?? this.keptGuestBlob();
+        if (!guest || (readGuestOffered() && kept)) return null;
+        return guest;
     }
 
     /** The guest's kept save in this slot, when it still reads as a save. */

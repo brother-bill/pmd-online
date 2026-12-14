@@ -65,6 +65,8 @@ describe('SyncService save slots', () => {
             SAVE_SLOT_POINTER_KEY,
             JSON.stringify({ active: slot, started: [1, 2] }),
         );
+        // This slot's save is the account's own too (the owner is per slot).
+        writeSaveOwner(1);
     }
 
     function makeService(): SyncService {
