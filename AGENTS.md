@@ -540,26 +540,6 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 pnpm run lint:doc-followups               # whenever a doc under docs/audit or docs/design changed
 ```
 
-- **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
-  (2026-12-06, `turbo.json`, `scripts/turbo-run.mjs`). pmd-online is its own
-  turbo root, and an unchanged tree replays the last result from `.turbo/`, so
-  `pnpm run test` a second time takes seconds. The commands are root tasks
-  under their own names: `lint:code` + `lint:spelling` (never cached),
-  `typecheck:tsc`, `test:full` (still the full `ng test --watch=false`) and
-  `validate:content:offline` + `validate:content:cdn` (never cached: its input
-  is the live CDN). Run one of those directly to skip turbo's cache.
-  - The cached tasks share ONE explicit input list: `src/`, `e2e/`,
-    `scripts/`, `config/`, `public/`, `i18n/`, the nested libraries' sources,
-    the configs, `package.json` and the lockfile. docs/ prose is not in it,
-    but the docs data a spec reads is, and so are the six Markdown files a
-    spec reads, named one by one. A new spec that reads a file outside that
-    list must add it, or a cache hit replays a pass the file no longer earns;
-    `scripts/turbo-tasks.test.mjs` scans the specs for docs paths and fails
-    on one that is not an input.
-  - Strict env mode: a variable a task needs and turbo does not pass by
-    default goes in `globalPassThroughEnv` (`VITEST_*`, `NODE_OPTIONS`, `CI`,
-    `FLEET_*`, `PNPM_*` are there), or into a task's `env` when it changes the
-    result (`UPDATE_GOLDENS`).
 - **Lint and typecheck are cached** (2026-09-28), both under
   `node_modules/.cache/` (gitignored; a fresh install starts cold). On this
   box: lint 71s cold → 2.5s warm. Typecheck, all five projects incremental
@@ -602,8 +582,8 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
 
 - **Scoped runs; the pointer-bump gate runs the full suite** (owner,
   2026-12-06, epic #82; replaces "ONE full suite at the end", written
-  2026-10-12 when the suite had 866 spec files: 2,245 now, ~4.7 min and
-  ~7.8 GiB a run). Run `test:dir` on every folder you changed, the folder's
+  2026-10-12 when the suite had 866 spec files: 2,245 on 2026-12-06, ~4.7
+  min and ~7.8 GiB a run in the gate; 2,382 on 2026-12-14). Run `test:dir` on every folder you changed, the folder's
   AOT run below when you changed a template, and the full suite only for the
   cases in the checklist above. `pnpm run
   test:dir <dir>` is plain vitest on `vitest.dir.config.ts`; `ng test
@@ -626,20 +606,30 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
   `pnpm run test:dir <dir>` during iteration; keep the include directory-scoped
   for Angular AOT checks, since a single-spec include changes the compiler's
   input and can report misleading template errors (see below). Measured
-  2026-10-12 on the fleet box (4-CPU quota):
+  2026-12-14 in a fleet agent container: a 4-CPU quota and an 8 GiB memory
+  limit, shared with other jobs (load average ~5). The memory limit holds
+  `ng test` to one vitest worker; `test:dir` gets three. In brackets, the
+  2026-10-12 numbers, from a box with more memory, when the suite had 805
+  spec files:
 
-  | scope | `ng test --include` | `test:dir` cold | `test:dir` warm |
+  | scope (spec files) | `ng test --include` | `test:dir` cold | `test:dir` warm |
   |---|---|---|---|
-  | `src/app/features/restaurant/lib/kitchen` | 89s | 8s | — |
-  | `src/app/shared/components/dialog` | 84s | 21s | 18s |
-  | `src/app/features/multiplayer/services` | 59s | 17s | 6s |
-  | `src/app/features` | 61s | 19s | 7s |
-  | `src` (everything) | 154s (`pnpm run test`) | 85s | — |
+  | `src/app/features/restaurant/lib/kitchen` (20) | 135s (89s) | 12s (8s) | 8s |
+  | `src/app/shared/components/dialog` (20) | 141s (84s) | 12s (21s) | 8s (18s) |
+  | `src/app/features/multiplayer/services` (70) | 273s (59s) | 57s (17s) | 48s (6s) |
+  | `src/app/features` (1,662) | 822s (61s) | 268s (19s) | 228s (7s) |
+  | `src` (everything, 2,382) | 1,068s with `pnpm run test`, 774s of it vitest (154s) | 315s (85s) | — |
 
-  Parity was proved the same day: all 805 files and 11,913 tests green under
-  both, and a fault planted in each of the three middle folders (an inline
-  template, a service, a `templateUrl` `.html`) failed the SAME tests under
-  both runners (2, 76 and 1). `<dir>` is a vitest path filter, so one spec
+  So a scoped `test:dir` is the cheap run, and `ng test --include` costs over
+  two minutes whatever the folder. The full suite is the gate's job: in an
+  agent container it takes about 18 minutes and nearly all of the memory.
+  Parity was checked again on 2026-12-14: both full runs found the same
+  2,382 files and 44,558 tests, with the same single failure. On 2026-10-12
+  it was proved with planted faults: all 805 files and 11,913 tests green
+  under both, and a fault planted in each of the three middle folders (an
+  inline template, a service, a `templateUrl` `.html`) failed the SAME tests
+  under both runners (2, 76 and 1).
+  `<dir>` is a vitest path filter, so one spec
   file works too (`ng test --include <file>` does not, see below), and any
   vitest flag passes through (`-t <name>`, `--reporter verbose`). The script
   specs are node's runner, not vitest: `test:dir scripts` runs them all and
