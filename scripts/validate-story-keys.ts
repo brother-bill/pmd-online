@@ -570,6 +570,11 @@ const CONFIG_KEYS: { key: string; from: string }[] = [];
     for (const base of bases) {
         CONFIG_KEYS.push({ key: `${base}.notice`, from: file });
     }
+    // A notice's button (doc 70 item 15) names its label key outright; no
+    // shipped notice need carry one, so an empty read is not a failure.
+    for (const key of scrape(file, /labelKey:\s*'(story\.[a-z0-9_.-]+)'/g)) {
+        CONFIG_KEYS.push({ key, from: file });
+    }
 }
 
 // restaurant-quests.config.ts (doc 45 §16.4, R14): Spinda's board builds its

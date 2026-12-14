@@ -137,8 +137,8 @@ const MAIN_PREFIX_CHARS = 6_144;
 export function searchEntry(path: string, html: string): SearchEntry {
     const main = /<main\b[^>]*>([\s\S]*?)<\/main>/.exec(html)?.[1] ?? '';
     const head = [/<title>[\s\S]*?<\/title>/.exec(html)?.[0] ?? '', /<meta\s+name="description"[^>]*>/.exec(html)?.[0] ?? ''].join('');
-    // Every h2 of the page, but not one in a dialog or a template (the Story
-    // script's Suggest edit dialog has its own), which no reader lands on.
+    // Every h2 of the page, but not one in a dialog or a template, which no
+    // reader lands on.
     const h2s = [...main.replace(/<(dialog|template)\b[\s\S]*?<\/\1>/g, '').matchAll(/<h2\b[^>]*>[\s\S]*?<\/h2>/g)]
         .map(match => match[0])
         .join('');

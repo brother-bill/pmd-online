@@ -129,7 +129,9 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../../../t
 import type { DatabaseService } from '../../../../../core/services/database/database.service';
 import { makeDb } from '../../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../../testing/phaser.mock';
-import type { StoryTextData } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryTextData, StoryTextResult } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { BoardBeatScene, BoardBeatSceneContext } from '../../../lib/board-notice/board-beat-scenes';
+import type { DueStoryBeat } from '../../../../story/lib/story-director';
 import { startPmdAuth } from '../../../../../core/services/auth/pmd-auth.providers';
 
 function boardOwner(realAuth?: PmdAuthService) {
@@ -410,4 +412,127 @@ it.each(['signOut', 'pending-GIS', 'server-revocation', 'same-account-validation
         if (h.uiOpen()) h.response.close();
         vi.unstubAllGlobals(); localStorage.clear(); TestBed.resetTestingModule();
     }
+});
+
+// ─── A notice's action (doc 70 item 15, #6490): the same handoff ───
+
+class NoticeBoardProbe extends BulletinBoardDialogComponent {
+    pressNotice(note: Parameters<BulletinBoardDialogComponent['playNoticeAction']>[0]): Promise<void> {
+        return this.playNoticeAction(note);
+    }
+}
+
+type NoticeView = Parameters<NoticeBoardProbe['pressNotice']>[0];
+
+/**
+ * A board whose fixture notice hands it to `fixture.letter` (or a pay
+ * notice to `fixture.fee`), over the same scene/save/account owner and
+ * dialog plumbing as the wrongness reply above.
+ */
+function noticeBoard(options: { due?: boolean; scene?: BoardBeatScene } = {}) {
+    const owner = boardOwner();
+    const boardClosed = new Subject<void>();
+    const responseClosed = new Subject<StoryTextResult>();
+    const uiOpen = signal(true);
+    const response = { closed: responseClosed, close: vi.fn((result: StoryTextResult = {}) => {
+        uiOpen.set(false); responseClosed.next(result); responseClosed.complete();
+    }) };
+    const dialogRef = { closed: boardClosed, close: vi.fn(() => {
+        owner.destroy(); uiOpen.set(false); boardClosed.next(); boardClosed.complete();
+    }) };
+    const data: StoryTextData[] = [];
+    const open = vi.fn((_component: unknown, config: { data: StoryTextData }) => {
+        expect(uiOpen(), 'a second dialog must not overlap the board').toBe(false);
+        data.push(config.data); uiOpen.set(true); return response;
+    });
+    const contexts: BoardBeatSceneContext[] = [];
+    const scene = vi.fn(options.scene ?? (async (context: BoardBeatSceneContext) => {
+        contexts.push(context);
+        // The board has gone before the beat's first line.
+        expect(dialogRef.close).toHaveBeenCalledTimes(1);
+        return (await context.say(['story.fixture.letter.1', 'story.fixture.letter.2'])) !== null;
+    }));
+    const due = (beat: string): DueStoryBeat => ({ campaignId: 'fixture', beat: { id: beat, home: { kind: 'board' } },
+        delivery: 'home', waited: 0, deferrals: 0, summonsKey: null, dismissible: true });
+    const dueBeat = vi.fn(async (beat: string) => (options.due === false ? null : due(beat)));
+    const played = vi.fn(async (_due: DueStoryBeat, _owned?: () => boolean) => undefined);
+    const report = vi.fn();
+    const board: NoticeBoardProbe = Object.assign(Object.create(NoticeBoardProbe.prototype), owner.fields, {
+        dialogRef, dialogService: { hasOpenDialogs: uiOpen, open },
+        environmentInjector: TestBed.inject(EnvironmentInjector),
+        noticeActionRequested: signal(false),
+        boardBeatScenes: new Map([['fixture.letter', scene], ['fixture.fee', scene]]),
+        storyDirector: { dueBeat, played },
+        crashReports: { reportRejection: () => report },
+    });
+    const note = (kind: 'read' | 'pay' = 'read'): NoticeView => ({
+        id: `fixture-${kind}`, text: 'story.fixture.notice', once: false, hintId: 'hint',
+        action: { kind, beat: kind === 'read' ? 'fixture.letter' : 'fixture.fee', labelKey: 'label', label: 'Label' },
+    });
+    return { ...owner, board, note, open, data, response, dialogRef, uiOpen, scene, contexts, dueBeat, played, report };
+}
+
+describe("a board notice's action hands the board to its beat", () => {
+    it('closes the board, plays the beat over the scene, and records it played at its home', async () => {
+        const h = noticeBoard();
+        const pressing = h.board.pressNotice(h.note());
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        expect(h.dueBeat).toHaveBeenCalledWith('fixture.letter');
+        expect(h.contexts[0]).toEqual(expect.objectContaining({ beat: 'fixture.letter', kind: 'read' }));
+        expect(h.data[0].lines).toEqual(['story.fixture.letter.1', 'story.fixture.letter.2']);
+        expect(h.played).not.toHaveBeenCalled();
+        h.response.close(); await pressing;
+        expect(h.played).toHaveBeenCalledExactlyOnceWith(
+            expect.objectContaining({ beat: expect.objectContaining({ id: 'fixture.letter' }) }), expect.any(Function));
+        expect(h.report).not.toHaveBeenCalled();
+        expect(h.events.listenerCount('shutdown')).toBe(0); expect(h.events.listenerCount('destroy')).toBe(0);
+    });
+
+    it('hands a pay notice to its own scene, which takes the fee; the board records only what happened', async () => {
+        let paid = false;
+        const h = noticeBoard({ scene: async context => { expect(context.kind).toBe('pay'); return paid; } });
+        await h.board.pressNotice(h.note('pay'));
+        expect(h.scene).toHaveBeenCalledTimes(1);
+        expect(h.played).not.toHaveBeenCalled();
+        paid = true;
+        const again = noticeBoard({ scene: async () => paid });
+        await again.board.pressNotice(again.note('pay'));
+        expect(again.played).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves the board open and plays nothing when the beat is no longer due', async () => {
+        const h = noticeBoard({ due: false });
+        await h.board.pressNotice(h.note());
+        expect(h.dialogRef.close).not.toHaveBeenCalled();
+        expect(h.scene).not.toHaveBeenCalled(); expect(h.played).not.toHaveBeenCalled();
+    });
+
+    it('latches a repeated press', async () => {
+        const h = noticeBoard();
+        const first = h.board.pressNotice(h.note()); const second = h.board.pressNotice(h.note('pay'));
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalledTimes(1));
+        h.response.close(); await first; await second;
+        expect(h.scene).toHaveBeenCalledTimes(1); expect(h.dialogRef.close).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['account', 'save', 'scene'] as const)('retires the beat mid-scene when %s changes, recording nothing', async kind => {
+        const h = noticeBoard();
+        const pressing = h.board.pressNotice(h.note());
+        await vi.waitFor(() => expect(h.open).toHaveBeenCalled());
+        if (kind === 'account') h.changeAccount();
+        if (kind === 'save') await h.db.replaceSave(async () => undefined);
+        if (kind === 'scene') { h.events.emit('shutdown'); Reflect.set(h.native, 'debugVisit', 2); }
+        TestBed.tick(); await pressing;
+        expect(h.response.close).toHaveBeenCalledTimes(1);
+        expect(h.played).not.toHaveBeenCalled();
+        expect(h.report).not.toHaveBeenCalled();
+    });
+
+    it('reports a scene that throws, and still releases the visit', async () => {
+        const h = noticeBoard({ scene: async () => { throw new Error('scene'); } });
+        await h.board.pressNotice(h.note());
+        expect(h.report).toHaveBeenCalledTimes(1);
+        expect(h.played).not.toHaveBeenCalled();
+        expect(h.events.listenerCount('shutdown')).toBe(0);
+    });
 });

@@ -1,4 +1,4 @@
-import { getRegion } from '../../../../shared/config/regions/regions.config';
+import { getRegion, storyRoadOf } from '../../../../shared/config/regions/regions.config';
 import {
     WORLD_MAP,
     WORLD_MAP_PIT_NODE,
@@ -23,7 +23,9 @@ import {
  * drawn over the painting, a beacon on every region where a story scene
  * waits, and a flag for each party member. No act banners over the nodes:
  * the owner found them in the way (playtest 2026-11-03); the act is said in
- * each node's accessible name and on the gate's Story tab.
+ * each node's accessible name and on the gate's Story tab. Act 4's segment,
+ * once the act is open, is the road Alakazam drew (doc 71 §15 item 20),
+ * in the cutscene map's own ink (`alakazam-hand.styles.ts`).
  *
  * Pure: everything it draws comes from `CAMPAIGN_ROUTE`, the act states, the
  * dungeons holding an unplayed beat and the peers' presence. Every fact the
@@ -42,6 +44,13 @@ export interface StoryLayerSegment {
     readonly state: RouteActState;
     /** An SVG path in stage px: the act's regions, node to node, in route order. */
     readonly d: string;
+    /**
+     * Drawn in Alakazam's hand (`alakazam-hand.styles.ts`): every dungeon of
+     * the act lies on a story road he drew (`STORY_ROADS`; Act 4, the map's
+     * road), and the act is open. Locked, it is the plain locked trail: the
+     * road is not on the map before Act 3 ends.
+     */
+    readonly hand: boolean;
 }
 
 export interface StoryLayerBeacon {
@@ -109,6 +118,11 @@ function flagAnchor(peer: StoryLayerPeer): { key: string; point: Point } {
     return point && nodeId ? { key: nodeId, point } : { key: 'square', point: WORLD_MAP.squareAnchor };
 }
 
+/** Is every dungeon of the act on a story road (`STORY_ROADS`), the road Alakazam drew? */
+function isHandDrawn(act: CampaignRouteAct): boolean {
+    return act.dungeonIds.length > 0 && act.dungeonIds.every(id => storyRoadOf(id) !== undefined);
+}
+
 export function storyLayer(input: StoryLayerInput): StoryLayerView {
     const { t, route, states } = input;
     const current = currentRouteAct(route, states);
@@ -123,7 +137,8 @@ export function storyLayer(input: StoryLayerInput): StoryLayerView {
         for (const regionId of regions) routeActs.set(regionId, [...(routeActs.get(regionId) ?? []), act.act]);
         const points = regions.map(nodePoint).filter((p): p is Point => !!p);
         const start = act.act === route[0]?.act ? [WORLD_MAP.squareAnchor, ...points] : points;
-        if (start.length >= 2) segments.push({ act: act.act, state, d: pathThrough(start) });
+        const hand = state !== 'locked' && isHandDrawn(act);
+        if (start.length >= 2) segments.push({ act: act.act, state, d: pathThrough(start), hand });
     }
 
     // Beacons: a region of any drawn act holding a dungeon with an unplayed beat.

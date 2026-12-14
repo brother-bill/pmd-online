@@ -15,7 +15,7 @@ import { getPMDMove } from '../../../../shared/lib/pokemon-data';
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../../shared/lib/input/gamepad-poll';
 import { KeyTapLatch } from '../../../../shared/lib/input/key-tap-latch';
-import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex } from '../../../../shared/lib/grid/grid-util';
+import { DIRECTION_OFFSETS, angleToDir8, manhattan, pmdDirIndex, rotateStepQuarterTurns } from '../../../../shared/lib/grid/grid-util';
 import {
     MOVE_TWEEN_GRACE_MS,
     WALK_LANDING_SLACK_PX,
@@ -30,6 +30,7 @@ import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-fla
 import { followDungeonLeader } from '../../../../shared/lib/rendering/camera-pixel-grid';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
+import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
@@ -275,6 +276,16 @@ export class DungeonPlayer {
      * holding the key for that frame would have done.
      */
     private readonly keyTaps = new KeyTapLatch();
+    /**
+     * The camera's quarter turns, clockwise (Giratina's turned arena,
+     * `inverted-arena.ts`): 0 on every other floor. While the view is turned
+     * the direction pressed turns with it, so "up" walks up the SCREEN. The
+     * keyboard, a pad and the touch deck (it feeds the virtual pad) all go
+     * through `readKeyboardDirection` and `readGamepadDirection`. A click
+     * walk needs nothing: its target is the camera's world point, which
+     * already undoes the turn.
+     */
+    private viewQuarterTurns = 0;
     private hasArrivedAtTile = false;
 
     private dataManager: DungeonDataManager; // Add this property
@@ -1349,6 +1360,22 @@ export class DungeonPlayer {
         return this.readKeyboardDirection();
     }
 
+    /** Turn the directions read from now on by the view's `quarterTurns` (0 = as pressed). */
+    public setViewQuarterTurns(quarterTurns: number): void {
+        this.viewQuarterTurns = ((Math.round(quarterTurns) % 4) + 4) % 4;
+    }
+
+    /** The view's quarter turns the directional input follows (`setViewQuarterTurns`). */
+    public get viewTurns(): number {
+        return this.viewQuarterTurns;
+    }
+
+    /** A direction pressed on the screen, as a step on the board under a turned view. */
+    private fromScreen(step: { dx: number; dy: number }): { dx: number; dy: number } {
+        if (!this.viewQuarterTurns) return step;
+        return rotateStepQuarterTurns(step.dx, step.dy, -this.viewQuarterTurns);
+    }
+
     private readKeyboardDirection(): { dx: number; dy: number } {
         // Held now, or tapped and released since the last frame — a press
         // too short to survive to a poll still steps (key-tap-latch.ts).
@@ -1360,12 +1387,12 @@ export class DungeonPlayer {
         let dy = 0;
         if (down(this.cursors?.up) || down(this.wasd?.w)) dy = -1;
         if (down(this.cursors?.down) || down(this.wasd?.s)) dy = 1;
-        return { dx, dy };
+        return this.fromScreen({ dx, dy });
     }
 
-    /** Left stick (with deadzone), falling back to the d-pad. */
+    /** Left stick (with deadzone), falling back to the d-pad; turned with the view. */
     private readGamepadDirection(): { dx: number; dy: number } {
-        return padDirection(activeGamepad());
+        return this.fromScreen(padDirection(activeGamepad()));
     }
 
     private drawRotationGrid(): void {
@@ -2189,6 +2216,30 @@ export class DungeonPlayer {
                 ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
                 () => !!this.sprite?.scene,
             );
+        } finally {
+            this.cinematicOneShot = false;
+        }
+    }
+
+    /**
+     * Cutscene: the little dance where the leader stands (`little-dance.ts`,
+     * a Keeper scene's `{ dance: 'hero' }`): two held Walk frames, then a
+     * Hop (the two-step alone under Reduce motion), then at rest facing the
+     * way it faced. The idle settle is held off for it, as for a one-shot,
+     * so the held frames are not stood up on the next frame. Not a turn
+     * action.
+     */
+    public async cinematicDance(reducedMotion: boolean): Promise<void> {
+        const driver = this.animationDriver;
+        if (!driver || !this.sprite?.scene) return;
+        this.cinematicOneShot = true;
+        try {
+            await littleDance(driver, {
+                facing: this.currentDirection as Direction8,
+                reducedMotion,
+                wait: ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+                alive: () => !!this.sprite?.scene,
+            });
         } finally {
             this.cinematicOneShot = false;
         }

@@ -677,6 +677,21 @@
                 }
             }
         },
+        "creditsRoll": {
+            "vows": "Tus promesas, con tus propias palabras",
+            "vow": {
+                "1": "La primera promesa",
+                "2": "La segunda promesa",
+                "3": "Lo último que dijiste"
+            },
+            "pause": "Pausar",
+            "resume": "Reanudar",
+            "previous": "Anterior",
+            "next": "Siguiente",
+            "continue": "Continuar",
+            "pageOf": "{{page}} de {{count}}",
+            "more": "Todas las licencias, versiones y fuentes están en Ajustes, en Créditos."
+        },
         "line": {
             "main": {
                 "name": "Historia principal"
@@ -11408,6 +11423,15 @@
             "seeded": {
                 "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
+            },
+            "notice-action": {
+                "read": "Leerlo",
+                "pay": "Saldar la cuenta",
+                "pay-hint": "La tarifa se paga en el mostrador que nombra este aviso, no aquí en el tablón."
+            },
+            "region": {
+                "title": "Tablón de {{region}}",
+                "empty": "No hay nada publicado para {{region}} por ahora."
             }
         },
         "ledger": {
@@ -11574,6 +11598,50 @@
                     "use-named": "Empezar una historia con {{title}}",
                     "lines": "Diálogos de la historia ({{n}})",
                     "missing": "Esa plantilla no se puede usar en esta partida."
+                }
+            },
+            "lines": {
+                "open": "Líneas",
+                "open-named": "Líneas de {{title}}",
+                "title": "Líneas: {{title}}",
+                "hint": "Cada línea de esta escena, en el orden del guion, con todas las opciones de cada elección. Sugiere una redacción mejor para cualquiera, en cualquier idioma.",
+                "offline": "Para sugerir una redacción mejor hace falta el servidor del juego, y esta versión no tiene.",
+                "empty": "Esta escena no tiene líneas que mostrar.",
+                "answer": "Tu respuesta",
+                "narration": "Narración",
+                "who": {
+                    "hero": "Tú",
+                    "partner": "Tu compañero"
+                }
+            },
+            "suggest": {
+                "open": "Sugerir",
+                "open-named": "Sugerir una nueva redacción para la línea {{n}}, {{who}}",
+                "heading": "Sugerir una nueva redacción",
+                "language": "Idioma",
+                "current": "La línea en el archivo de idioma",
+                "missing": "Aún no hay traducción.",
+                "text": "Tu redacción",
+                "note": "Una nota para quien revisa (opcional)",
+                "hint": "Deja como están los nombres entre llaves dobles y las marcas entre corchetes: ahí el juego pone un nombre o da estilo a una palabra.",
+                "send": "Enviar",
+                "back": "Volver",
+                "texts-failed": "No se pudo cargar la línea. Revisa tu conexión e inténtalo de nuevo.",
+                "status": {
+                    "sending": "Enviando…",
+                    "sent": "Enviado. ¡Gracias! Espera a que el responsable lo revise. Una nueva sugerencia para esta línea sustituye a esta.",
+                    "empty": "Escribe primero la nueva redacción.",
+                    "unchanged": "La línea ya dice eso. Cambia algo y envíalo.",
+                    "markup": "El juego no puede mostrar ese marcado. Deja solo las marcas que ya tiene la línea.",
+                    "invalid": "No se pudo enviar. Una línea admite hasta {{text}} caracteres y una nota hasta {{note}}.",
+                    "signed-out": "No has iniciado sesión, así que no se envió nada. Inicia sesión desde Ajustes y vuelve a enviarlo: tu redacción sigue aquí.",
+                    "cap-reached": "Ya tienes {{n}} sugerencias esperando revisión. Podrás enviar más cuando se revisen algunas.",
+                    "line-gone": "Esta línea ya no está en el texto más reciente del juego. Actualiza el juego para ver la historia como es ahora.",
+                    "line-changed": "El texto más reciente del juego para esta línea es distinto del tuyo. Actualiza el juego y sugiere un cambio a la nueva redacción.",
+                    "throttled": "Son muchas sugerencias a la vez. Espera un minuto y vuelve a enviarlo.",
+                    "unavailable": "Ahora mismo no se puede comprobar el texto del juego. Inténtalo dentro de unos minutos.",
+                    "failed": "No se envió: no se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+                    "unavailable-build": "Las sugerencias necesitan el servidor del juego, y esta versión no tiene."
                 }
             }
         },
@@ -12532,6 +12600,9 @@
                 "report": {
                     "1": "BZZT. Índice de bienes robados: ciento cuatro. Índice de devueltos: pendiente. …BZZT. Esto complica el expediente.",
                     "2": "Todo complica tu expediente."
+                },
+                "panel": {
+                    "title": "El alijo"
                 }
             },
             "chime": {
@@ -15081,6 +15152,11 @@
                         "1": "Más fuerte. Sin duda más fuerte. Volved cuando la montaña se quede demasiado callada."
                     }
                 }
+            },
+            "witnessed-skip": "Ya viste esta escena antes, con otro equipo. Cualquier decisión que haya en ella sigue siendo tuya. ¿Verla de nuevo?",
+            "witnessed-skip-opt": {
+                "watch": "Verla",
+                "skip": "Saltarla"
             }
         },
         "act4": {
@@ -15982,11 +16058,8 @@
                     },
                     "credits": {
                         "1": "El gremio, algún tiempo después. {{partner}} les está contando una historia a los nuevos reclutas.",
-                        "2": "(Pasan los créditos, sobre imágenes de vuestro Diario del equipo.)",
                         "3": "Pues hay una playa.",
-                        "4": "(Cada carta de acto, tres momentos cada una. Cada promesa, con vuestras propias palabras.)",
                         "5": "Y hay alguien boca abajo en la arena, y yo en plan: más te vale estar respirando.",
-                        "6": "(Los nombres siguen pasando.)",
                         "7": "…No, es una historia bonita. Sale una campana.",
                         "8": "Gracias por jugar.",
                         "9": "Quédate un rato. Hay una colina sobre el pueblo."

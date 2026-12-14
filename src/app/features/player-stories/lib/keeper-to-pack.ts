@@ -15,11 +15,13 @@ import {
     isKeeperDirection,
     isKeeperVariant,
     KEEPER_FIRE_OFFSET,
+    keeperSceneBeats,
     KEEPER_PROMPT_OPTION,
     type KeeperBeat,
     type KeeperBlock,
     type KeeperChoice,
     type KeeperCondition,
+    type KeeperCreditsDirection,
     type KeeperDirection,
     type KeeperLine,
     type KeeperSceneSpec,
@@ -52,6 +54,9 @@ import { describeKeeperCondition } from '../../town/lib/story-script/story-scrip
  * - Positions in tiles from the Keeper's tile are steps from `keeper`.
  * - `reward`, `results` and `ambience` are dropped and reported: a pack pays
  *   nothing, has no results screen, and plays no floor's sound bed.
+ * - A `{ credits }` roll is reported as `credits` (a pack has no roll of a
+ *   save's stills, vows and the name list); the lines said between its
+ *   blocks stay, as lines.
  *
  * Pure, and the only code (with PS-3's catalog converter) that reads a
  * Keeper scene for the player's stories, so a change to a Keeper field
@@ -72,7 +77,7 @@ export interface KeeperSceneSource {
 }
 
 /** The Keeper fields a pack drops (doc 90 §1.6's table), each reported when the spec has it. */
-export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience'] as const;
+export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'credits'] as const;
 export type KeeperDroppedField = (typeof KEEPER_DROPPED_FIELDS)[number];
 
 /** One dropped field, and the i18n keys it held. */
@@ -309,19 +314,26 @@ class KeeperConverter {
     }
 
     block(block: KeeperBlock, scope: ConditionScope): ScenePackBlock[] {
-        return block.map(entry => {
-            if (!isKeeperVariant(entry)) return this.beat(entry);
+        return block.flatMap((entry): ScenePackBlock | ScenePackBlock[] => {
+            if (!isKeeperVariant(entry)) return this.beats(entry);
             return {
                 kind: 'branch',
                 when: this.condition(entry.when, scope),
-                then: entry.lines.map(beat => this.beat(beat)),
-                ...(entry.otherwise ? { otherwise: entry.otherwise.map(beat => this.beat(beat)) } : {}),
+                then: entry.lines.flatMap(beat => this.beats(beat)),
+                ...(entry.otherwise ? { otherwise: entry.otherwise.flatMap(beat => this.beats(beat)) } : {}),
             };
         });
     }
 
-    beat(entry: KeeperBeat): ScenePackBlock {
-        return isKeeperDirection(entry) ? direction(entry) : this.line(entry);
+    /**
+     * A beat as pack blocks: one, except a `{ credits }`, whose roll a pack
+     * has no place for (reported as `credits`): the lines said between its
+     * blocks are kept, as lines.
+     */
+    beats(entry: KeeperBeat): ScenePackBlock[] {
+        if (!isKeeperDirection(entry)) return [this.line(entry)];
+        if ('credits' in entry) return entry.credits.between.map(line => this.line(line));
+        return [direction(entry)];
     }
 
     line(line: KeeperLine): ScenePackBlock {
@@ -344,7 +356,7 @@ class KeeperConverter {
             options: choice.options.map(option => ({
                 id: asId(option),
                 label: { key: `${choice.promptKey}-opt.${option}` },
-                replies: (choice.replies[option] ?? []).map(beat => this.beat(beat)),
+                replies: (choice.replies[option] ?? []).flatMap(beat => this.beats(beat)),
             })),
             ...(choice.skipWhen ? { skipWhen: this.condition(choice.skipWhen, scope) } : {}),
             ...(choice.local ? { local: true as const } : {}),
@@ -382,7 +394,7 @@ function place(offset: { x: number; y: number }): { at: string; step?: { x: numb
 }
 
 /** A Keeper direction as a pack direction: tagged by `do`, every field named. */
-function direction(entry: KeeperDirection): ScenePackDirection {
+function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection>): ScenePackDirection {
     if ('enter' in entry) return { kind: 'direction', do: 'enter', who: entry.enter };
     if ('leave' in entry) return { kind: 'direction', do: 'leave', who: entry.leave };
     if ('black' in entry) {
@@ -412,7 +424,8 @@ function direction(entry: KeeperDirection): ScenePackDirection {
             kind: 'direction',
             do: 'shade',
             id: entry.shade,
-            ...(entry.hop !== undefined ? { hop: entry.hop } : {}),
+            // A pack's shade has no little dance (`dance`); its nearest is one hop.
+            ...(entry.hop !== undefined ? { hop: entry.hop } : entry.dance ? { hop: 1 } : {}),
             ...(entry.to ? { to: { x: entry.to.x, y: entry.to.y } } : {}),
             ...(entry.ms !== undefined ? { ms: entry.ms } : {}),
             ...(entry.out ? { out: true as const } : {}),
@@ -473,6 +486,8 @@ function direction(entry: KeeperDirection): ScenePackDirection {
     if ('anim' in entry) {
         return { kind: 'direction', do: 'anim', who: entry.anim, name: entry.name, ...(entry.fallback ? { fallback: entry.fallback } : {}) };
     }
+    // A pack has no little dance (`{ dance }`, little-dance.ts): its nearest is the dance's own Hop.
+    if ('dance' in entry) return { kind: 'direction', do: 'anim', who: entry.dance, name: 'Hop' };
     return { kind: 'direction', do: 'rings', look: entry.rings, ...(entry.on ? { on: entry.on } : {}) };
 }
 
@@ -484,6 +499,8 @@ function droppedFields(spec: KeeperSceneSpec): KeeperConversionDrop[] {
         dropped.push({ field: 'results', keys: [spec.results.headingKey, ...(spec.results.subheadingKey ? [spec.results.subheadingKey] : [])] });
     }
     if (spec.ambience) dropped.push({ field: 'ambience', keys: [] });
+    // The roll itself (stills, vows, the name list); its lines are kept.
+    if (keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'credits' in beat)) dropped.push({ field: 'credits', keys: [] });
     return dropped;
 }
 

@@ -38,6 +38,24 @@ describe('party story rules', () => {
         expect(partySceneBeat({ beat: null, starter: false }, 'act2.uxie')).toBeNull();
     });
 
+    it('plays no story scene for a follower whose own save is not ready for it (doc 71 §16.1)', () => {
+        const word = { beat: 'act4.pecharunt', starter: false };
+        const before = { beat: 'act4.pecharunt', met: false };
+        const after = { beat: 'act4.pecharunt', met: true };
+        // Before the festival: the wild pair, and `none` for the save.
+        expect(partySceneBeat(word, null, before)).toBeNull();
+        expect(guestStoryOutcome(partySceneBeat(word, null, before), null, { done: 40, total: 40 })).toBe('none');
+        expect(guestStoryWrite('none')).toBe('nothing');
+        // At the festival or past it: the party's scene, as before.
+        expect(partySceneBeat(word, null, after)).toBe('act4.pecharunt');
+        expect(partySceneBeat(word, 'act4.pecharunt', after)).toBe('act4.pecharunt');
+        // The starter is never asked: its own director handed it the beat.
+        expect(partySceneBeat({ beat: 'act4.pecharunt', starter: true }, 'act4.pecharunt', before)).toBe('act4.pecharunt');
+        expect(partySceneBeat(null, 'act4.pecharunt', before)).toBe('act4.pecharunt');
+        // A need is about its own scene: another beat on the word plays.
+        expect(partySceneBeat({ beat: 'act2.uxie', starter: false }, null, before)).toBe('act2.uxie');
+    });
+
     it('decides played, witnessed or none for a guest', () => {
         const full = { done: 4, total: 4 };
         const half = { done: 2, total: 4 };

@@ -20,6 +20,8 @@ import { BOSS_REWARD_GIVEN_KEY } from '../lib/boss-story-reward';
 import { AMBIENCE_TRACKS } from '../../../core/services/ambience/ambience-registry';
 import * as ACT3 from './keeper-scenes.act3';
 import * as ACT4 from './keeper-scenes.act4';
+import { keeperSceneAnimations } from './cutscene-assets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 
 /**
  * The runner's in-dialogue directions (`KeeperStagingDirection`): walk,
@@ -313,6 +315,65 @@ describe('{ face }, { emote }, { anim }', () => {
     });
 });
 
+describe('{ dance } (the little dance, doc 71 §15 item 9)', () => {
+    /** The Keeper's driver as `PMDAnimationDriver` has it: a frame it can hold, and Hop in its manifest. */
+    function dancing(h: ReturnType<typeof harness>) {
+        const holds: string[] = [];
+        Object.assign(h.keeper.driver, {
+            holdFrame: vi.fn((name: string, direction: string, frame: number) => (holds.push(`${name} ${direction} ${frame}`), true)),
+            getWalkFrameCount: () => 4,
+            hasAnimationInManifest: () => true,
+        });
+        return holds;
+    }
+
+    it("is a staging direction with no key of its own; a shade's dance is the block's, not the runner's", () => {
+        expect(isKeeperDirection({ dance: 'hero' })).toBe(true);
+        expect(isKeeperStagingDirection({ dance: 'hero' })).toBe(true);
+        expect(isKeeperStagingDirection({ shade: 'them', dance: true })).toBe(false);
+        expect(keeperSceneKeys(spec([line('a'), { dance: 'keeper' }, line('b')]))).toEqual(['a', 'b']);
+    });
+
+    it('dances a staged body where it stands: two held walk frames, the hop facing the way it faces, then rest', async () => {
+        const h = harness();
+        const holds = dancing(h);
+        await playKeeperIntro(h.ctx, spec([line('a'), { face: 'keeper', to: 'left' }, { dance: 'keeper' }, line('b')]));
+        expect(holds).toEqual(['Walk left 1', 'Walk right 3']);
+        expect(h.keeper.driver.playNamed).toHaveBeenCalledExactlyOnceWith('Hop', 'left');
+        expect(h.keeper.driver.setIdle).toHaveBeenLastCalledWith('left');
+        expect({ x: h.keeper.sprite.x, y: h.keeper.sprite.y }).toEqual({ x: tileToWorld(BOSS_TILE.x), y: tileToWorld(BOSS_TILE.y) });
+        expect(h.batches).toEqual([['a'], ['b']]);
+    });
+
+    it('is the two-step only under Reduce motion: no hop', async () => {
+        const h = harness({ reduced: true });
+        const holds = dancing(h);
+        await playKeeperIntro(h.ctx, spec([{ dance: 'keeper' }]));
+        expect(holds).toEqual(['Walk left 1', 'Walk right 3']);
+        expect(h.keeper.driver.playNamed).not.toHaveBeenCalled();
+    });
+
+    it('hands the hero and the Partner their dance, and the Reduce motion setting with it', async () => {
+        const partner = Object.assign(fakePartner(), { dance: vi.fn(async () => undefined) });
+        const h = harness({ partner, reduced: true });
+        const cinematicDance = vi.fn(async () => undefined);
+        Object.assign(h.player, { cinematicDance });
+        await playKeeperIntro(h.ctx, spec([{ dance: 'hero' }, { dance: 'partner' }]));
+        expect(cinematicDance).toHaveBeenCalledWith(true);
+        expect(partner.dance).toHaveBeenCalledWith({ reducedMotion: true });
+    });
+
+    it('declares Walk and Hop for every body a dance names, and nothing for one it does not', () => {
+        const declared = keeperSceneAnimations(spec([{ dance: 'cub' }, { dance: 'hero' }], { cast: [CUB] }), 'Raikou');
+        expect(declared.stage).toEqual([
+            { species: 'Raikou', animations: [...CUTSCENE_WALK_ANIMATIONS] },
+            { species: CUB.species, animations: [...new Set([...CUTSCENE_WALK_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS])] },
+        ]);
+        expect(declared.hero).toEqual([...LITTLE_DANCE_ANIMATIONS].sort());
+        expect(declared.partner).toEqual([]);
+    });
+});
+
 describe('{ pan }, { shake }, { flash }', () => {
     it('pans onto a body, and the block end hands the camera back', async () => {
         const { ctx, director, keeper, reframe } = harness();
@@ -603,6 +664,52 @@ describe('{ parting } and { ascend }: a goodbye before the white, then the resul
     it('is a direction, never a line, with no key of its own', () => {
         expect(isKeeperDirection({ ascend: 'hero' })).toBe(true);
         expect(isKeeperStagingDirection({ ascend: 'hero' })).toBe(false);
+    });
+});
+
+describe('{ credits } (the credits roll, doc 71 A4-6a)', () => {
+    const credits = {
+        between: [
+            { who: 'partner', key: 'told.1' },
+            { who: 'partner', key: 'told.2', emotion: 'Happy' },
+        ],
+        vows: [{ id: 'vow-1', promptKey: 'vow.ask' }],
+    } as const;
+    const rolled = spec([line('before'), { credits }, line('after')]);
+
+    it('closes the box, opens the roll with what the direction names, and goes on once it is closed', async () => {
+        const { ctx, batches, partyChoice } = harness();
+        const order: string[] = [];
+        let close: () => void = () => undefined;
+        const rollCredits = vi.fn(
+            (given: unknown) =>
+                new Promise<void>(resolve => {
+                    order.push(`roll:${batches.length}`);
+                    expect(given).toBe(credits);
+                    close = resolve;
+                }),
+        );
+        const played = playKeeperIntro({ ...ctx, rollCredits } as BossEncounterContext, rolled);
+        await vi.waitFor(() => expect(rollCredits).toHaveBeenCalledTimes(1));
+        // The box before it was said and closed; nothing after it yet.
+        expect(order).toEqual(['roll:1']);
+        expect(batches).toEqual([['before']]);
+        close();
+        await played;
+        expect(batches).toEqual([['before'], ['after']]);
+        expect(partyChoice).not.toHaveBeenCalled();
+    });
+
+    it('says the lines between its blocks as a box where nothing can open the roll', async () => {
+        const { ctx, batches } = harness();
+        await playKeeperIntro(ctx, rolled);
+        expect(batches).toEqual([['before'], ['told.1', 'told.2'], ['after']]);
+    });
+
+    it('is a direction, and the lines between its blocks are keys its scene can say', () => {
+        expect(isKeeperDirection({ credits })).toBe(true);
+        expect(isKeeperStagingDirection({ credits })).toBe(false);
+        expect(keeperSceneKeys(rolled)).toEqual(['before', 'told.1', 'told.2', 'after']);
     });
 });
 

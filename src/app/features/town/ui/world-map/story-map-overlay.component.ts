@@ -32,6 +32,7 @@ import {
 } from '../../lib/story-map/story-map';
 import { StoryMapService } from '../../services/story-map.service';
 import { WorldMapArtService } from '../../services/world-map-art.service';
+import { ALAKAZAM_HAND_INK, ALAKAZAM_HAND_STYLES } from './alakazam-hand.styles';
 import { documentLocale } from '../../../../shared/lib/util/intl-locale';
 
 /**
@@ -107,8 +108,8 @@ let routeMaskIds = 0;
                                 <path class="route-reveal" [attr.d]="d" pathLength="1" />
                                 }
                             </mask>
-                            <path class="route route-under" [attr.d]="route" />
-                            <path class="route" data-route [attr.d]="route" [attr.mask]="'url(#' + maskId + ')'" />
+                            <path class="hand-road-under" [attr.d]="route" />
+                            <path class="hand-road" data-route [attr.d]="route" [attr.mask]="'url(#' + maskId + ')'" />
                             }
                         </svg>
                         @for (patch of resolved().gray; track patch.id + patch.motion) {
@@ -158,6 +159,7 @@ let routeMaskIds = 0;
         <p class="sr-only" aria-live="polite" data-story-map-summary>{{ summary() }}</p>
     `,
     styles: [
+        ALAKAZAM_HAND_STYLES,
         `
             :host {
                 position: absolute;
@@ -167,7 +169,7 @@ let routeMaskIds = 0;
                 --parchment: #e9d6a8;
                 --parchment-edge: #b98d55;
                 --ink: #5a3a1c;
-                --ink-red: #a8322a;
+                --ink-red: ${ALAKAZAM_HAND_INK};
             }
 
             .frame {
@@ -280,22 +282,7 @@ let routeMaskIds = 0;
                 stroke-dasharray: 9 18;
             }
 
-            /* Alakazam's hand: a dotted red line, drawn from its start to its end. */
-            .route {
-                fill: none;
-                stroke: var(--ink-red);
-                stroke-width: 18;
-                stroke-linecap: round;
-                stroke-dasharray: 2 30;
-            }
-
-            .route-under {
-                stroke: #fff4d6;
-                stroke-width: 30;
-                stroke-opacity: 0.35;
-                stroke-dasharray: none;
-            }
-
+            /* Alakazam's hand (alakazam-hand.styles.ts) is drawn from its start to its end. */
             .route-reveal {
                 fill: none;
                 stroke: #fff;

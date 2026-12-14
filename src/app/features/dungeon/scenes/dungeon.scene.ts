@@ -271,7 +271,7 @@ import {
 } from '../lib/turn-system/unstuck';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { RunResume } from '../services/dungeon-run.service';
-import { MusicService } from '../../../core/services/music/music.service';
+import { MusicService, type PlayOptions } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
@@ -327,11 +327,12 @@ import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor
 import { contentsShinyRoll } from '../lib/floor-contents';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
-import { readKeeperConditions } from './keeper-scene';
+import { readKeeperConditions, WITNESSED_SKIP_OPTIONS, WITNESSED_SKIP_PROMPT_KEY } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
 import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
 import { GraypatchWash } from '../../story/lib/graypatch-wash';
+import { descentSilence, NO_DESCENT_SILENCE, type DescentSilence } from '../lib/descent-silence';
 import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
@@ -1268,6 +1269,8 @@ export class DungeonScene extends BaseScene {
                     id => scene.progress.isCleared(id),
                 ),
             witnessed: beat => scene.storyDirector.witnessed(beat),
+            hasWitnessed: beat => scene.storyState.hasWitnessed(beat),
+            askSkip: () => scene.askFloorEncounterSkip(),
             pickTile: () => scene.floorEncounterTile(),
             roomIndexAt: pos => scene.roomIndexAt(pos),
             leaderAt: () => scene.player?.currentGridPosition ?? null,
@@ -1302,8 +1305,7 @@ export class DungeonScene extends BaseScene {
                     void scene.musicService.stop(600);
                     return;
                 }
-                const def = scene.run.dungeon();
-                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900, crossfadeMs: 900 });
+                scene.playFloorBgm({ fadeInMs: 900, crossfadeMs: 900 });
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
@@ -3571,10 +3573,12 @@ export class DungeonScene extends BaseScene {
 
         // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
         // (play() no-ops when the track is already running, so per-floor
-        // rebuilds don't restart it)
+        // rebuilds don't restart it). A story descent's deep floors lose
+        // their color, then this music (doc 71 §8, `descent-silence.ts`).
         const runDef = this.run.dungeon();
+        this.applyDescentWash(bossFloor);
         if (runDef && !bossFloor) {
-            this.musicService.play(bgmForDungeon(runDef), { crossfadeMs: 500 });
+            this.playFloorBgm({ crossfadeMs: 500 });
         }
         // Full cinematic boss interaction (every dungeon guardian, same
         // script with its own portrait/sprite). In a party each client
@@ -5534,6 +5538,9 @@ export class DungeonScene extends BaseScene {
             this.bossBackdrop = undefined;
             this.testApi.registerBossArenaAmbienceReader(undefined);
         }
+        // Giratina's turned, inverted arena ends with its floor; a same-floor
+        // rebuild keeps it, and it reads the rebuilt board and leader.
+        if (!sameFloor) this.bossFloorController?.dropInvertedArena();
         this.closeSparResult();
         this.retireLeavingQuestion();
         this.clearStairsVote();
@@ -11701,9 +11708,8 @@ export class DungeonScene extends BaseScene {
     private endMonsterHouseAmbush(): void {
         if (!this.monsterHouseAmbush) return;
         this.monsterHouseAmbush = false;
-        const def = this.run.dungeon();
-        if (!def || this.musicService.current() !== MONSTER_HOUSE_BGM) return;
-        this.musicService.play(bgmForDungeon(def), { crossfadeMs: 600 });
+        if (!this.run.dungeon() || this.musicService.current() !== MONSTER_HOUSE_BGM) return;
+        this.playFloorBgm({ crossfadeMs: 600 });
     }
 
     /** Per-frame while an ambush is live — cheap, and only then. */
@@ -14630,6 +14636,53 @@ export class DungeonScene extends BaseScene {
         return new StoryScript(this.trans, bossCutsceneCast(cast, stand), await this.storyState.storyParams());
     }
 
+    // ─── The descent's silence (doc 71 §8) ───
+
+    /** The whole-view wash a story descent's deep floor wears (`descent-silence.ts`). */
+    private descentWash?: GraypatchWash;
+
+    /**
+     * What this floor has lost to the descent: nothing on the Keeper's floor
+     * (its own scene and music), off a story descent, or in another dungeon.
+     * Local presentation only; a party's clients all hold the same descent.
+     */
+    private floorSilence(): DescentSilence {
+        const def = this.run.dungeon();
+        if (!def || !this.run.isActive() || this.run.onBossFloor()) return NO_DESCENT_SILENCE;
+        return descentSilence(def.id, this.dungeonTurnStore.floorNumber(), !!this.run.descent());
+    }
+
+    /**
+     * Put this floor's wash up, from its first frame, or take the last
+     * floor's down. Built afresh each floor: a floor build may rebuild the
+     * camera's filters, and a stale wash would hold filters nobody draws.
+     */
+    private applyDescentWash(bossFloor: boolean): void {
+        this.descentWash?.destroy();
+        this.descentWash = undefined;
+        const silence = bossFloor ? NO_DESCENT_SILENCE : this.floorSilence();
+        if (silence.wash <= 0) return;
+        const wash = new GraypatchWash(this);
+        this.descentWash = wash;
+        void wash.wash(silence.wash, 0);
+    }
+
+    /**
+     * The floor's own track, or none on a floor the descent has silenced.
+     * Every return to the floor's music goes through here (a floor encounter
+     * letting go of it, a Monster House calming down), so nothing brings
+     * the track back on a silent floor.
+     */
+    private playFloorBgm(opts: PlayOptions): void {
+        const def = this.run.dungeon();
+        if (!def) return;
+        if (!this.floorSilence().music) {
+            if (this.musicService.current() !== null) void this.musicService.stop(BALANCE.descentMusicFadeMs);
+            return;
+        }
+        void this.musicService.play(bgmForDungeon(def), opts);
+    }
+
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───
 
     private graypatchArena?: GraypatchWash;
@@ -14788,12 +14841,7 @@ export class DungeonScene extends BaseScene {
                 roomIndexAt: pos => this.roomIndexAt(pos),
                 // The CUT is the point (doc 15): no fade
                 stopMusic: () => void this.musicService.stop(0),
-                resumeMusic: () => {
-                    const runDef = this.run.dungeon();
-                    if (runDef) {
-                        this.musicService.play(bgmForDungeon(runDef), { fadeInMs: 900 });
-                    }
-                },
+                resumeMusic: () => this.playFloorBgm({ fadeInMs: 900 }),
                 emotePartner: () => {
                     const ally = this.entityGrid?.getAllAllies()[0];
                     if (!ally) return;
@@ -15007,6 +15055,30 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A floor encounter's lines as story boxes, holding the input while they are up. */
+    /**
+     * Watch-or-skip before a floor scene this save witnessed early (doc 68
+     * §3.8): the Keeper scene's own question (`WITNESSED_SKIP_PROMPT_KEY`)
+     * in a story box, the input held while it is open. True to skip.
+     */
+    private async askFloorEncounterSkip(): Promise<boolean> {
+        const script = await this.buildDungeonStoryScript();
+        const id = 'witnessed-skip';
+        const line = script.choice(id, WITNESSED_SKIP_PROMPT_KEY, [...WITNESSED_SKIP_OPTIONS]);
+        const held = this.cutsceneActive;
+        this.cutsceneActive = true;
+        try {
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
+                data: { lines: [line] },
+                disableClose: true,
+                ...STORY_DIALOG_BACKDROP,
+            });
+            const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            return result?.[id] === 'skip';
+        } finally {
+            this.cutsceneActive = held;
+        }
+    }
+
     private async sayFloorEncounter(def: FloorEncounterDef, lines: readonly KeeperLine[]): Promise<void> {
         if (lines.length === 0) return;
         const script = await this.buildDungeonStoryScript();

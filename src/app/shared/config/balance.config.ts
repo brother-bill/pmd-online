@@ -602,6 +602,23 @@ export const BALANCE = {
      */
     latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
+     * How long the floor music takes to fade out on the first floor a story
+     * descent silences (doc 71 §8, the Chasm's B30F: `descent-silence.ts`).
+     * A fade, not a cut: the deep floors lose their song, nobody switches it off.
+     */
+    descentMusicFadeMs: 2500,
+    /**
+     * Giratina's turned and inverted arena (doc 70 §14 item 11,
+     * `inverted-arena.ts`; the HP shares that turn it are its config row).
+     * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
+     * so the 90° to 180° step and the turn back from 180° on the last hit
+     * take one and two of these. `invertMs`: the colors going negative as
+     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * `swayDegrees`: one swing of a hanging prop, there and back, and how
+     * far it swings each way.
+     */
+    invertedArena: { quarterTurnMs: 900, invertMs: 500, swayPeriodMs: 5200, swayDegrees: 6 },
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
@@ -1645,6 +1662,34 @@ export const BALANCE = {
     },
 
     /**
+     * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
+     * two Walk frames held as a wiggle and then one Hop.
+     *
+     * - `stepMs`: how long each held frame (left, then right) stays up.
+     * - `hopMaxMs`: the longest the Hop holds the dance; a sprite with no
+     *   timing for it waits this long.
+     */
+    littleDance: {
+        stepMs: 260,
+        hopMaxMs: 900,
+    },
+
+    /**
+     * The credits roll (doc 71 A4-6a, `CreditsRollDialogComponent`), which
+     * Pecharunt's `{ credits }` opens. It scrolls at `scrollPxPerSec` (CSS
+     * px of the roll) after a `startHoldMs` hold on the title; under Reduce
+     * motion it pages instead, one block a page, each held `pageHoldMs`.
+     * Either way it stops while paused, and at its end. A name list longer
+     * than `namesPerPanel` is split across pages (and scrolls as one).
+     */
+    creditsRoll: {
+        scrollPxPerSec: 36,
+        startHoldMs: 2_000,
+        pageHoldMs: 7_000,
+        namesPerPanel: 40,
+    },
+
+    /**
      * The legendaries' ring effects (`legend-rings.ts`, owner R12): a port of
      * the title film's set pieces (`scripts/title-film/page/variants/town-v9/
      * boss.js` `bossShot`, `kit.js` `Burst`), every number the film's own,
@@ -2472,6 +2517,15 @@ export const BALANCE = {
     quickBarWheelGapMs: 180,
     /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
     quickBarSwipeMinPx: 24,
+    /**
+     * A touch or pen swipe over a paged list (a cursor list, an icon grid)
+     * turns ONE page once it travels this far sideways, and further sideways
+     * than up or down (`shared/lib/input/drag-page.ts`, doc 29 R2). CSS px
+     * measured in VIEWPORT px: `clientX` and `clientY` are viewport
+     * coordinates even inside a zoomed CDK pane or the transformed overlay
+     * wrapper, so this is the same distance under the finger at every UI size.
+     */
+    listDragPageMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies, by the
@@ -8932,6 +8986,19 @@ export const BALANCE = {
          * while it waits.
          */
         spriteWaitMs: 1500,
+    },
+
+    /**
+     * The Vow page (doc 68 §3.4, #6487; `story-vow-page.ts`): the player's
+     * answer written into the Team Log letter by letter, slower than the
+     * text crawl's 25ms because a hand is writing it, then the page sliding
+     * away. Reduced motion writes at once and does not slide.
+     */
+    vowPage: {
+        /** One letter of the answer, with one pen stroke. */
+        letterMs: 70,
+        /** The written page sliding away into the Team Log. */
+        slideMs: 600,
     },
 } as const;
 
