@@ -1883,9 +1883,19 @@ the HUD button calls `openJournal('colosseum')`.
   arena's Escape-to-leave never sees it. A bout playing is paused while the
   manual is open and stays paused after (the PAUSED card's Resume does not
   take focus from under the dialog). Focus returns to the button.
-- Not built here: Marowak's "How does this work?" line at the arena.
-- Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual) and
-  `colosseum-hud-how-to.component.spec.ts`.
+- Marowak's line (2026-12-14, #6468): the start step of the phase panel
+  (`colosseum-phase-panel.component.ts`), under the entry fee, carries
+  Marowak's greeting (`story.colosseum.start.marowak`) and a **How does
+  this work?** button (`story.colosseum.start.howTo`). It shows on every
+  start step, a player who cannot pay the fee or has hit the day's cap
+  included, and nowhere else: once a run is under way the top bar's How to
+  play is the way in. It opens the same manual through the HUD's
+  `openHowTo`, so one Journal is up at a time whichever button asked, and
+  focus returns to the button that opened it. Reading it pays nothing and
+  starts nothing.
+- Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual),
+  `colosseum-hud-how-to.component.spec.ts`, and Marowak's line in
+  `colosseum-hud-run.component.spec.ts`.
 
 ### §10.7 Recalibration
 
@@ -2803,9 +2813,8 @@ Checked against the code on 2026-12-12. The #3120 children are built
 - #6467 done **Giant's Belt does nothing in the army run** (§9.4): bouts are
   N v N, so no side is ever outnumbered two to one. Dropped from the army's
   offers on 2026-12-14.
-- #6468 **Marowak's "How does this work?" line at the arena** (§10, the
-  manual's as-built note). The HUD's How to play button opens the manual;
-  Marowak never offers it.
+- #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
+  the manual's as-built note): built on the run's start step, 2026-12-14.
 - #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
   7).
 - #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).

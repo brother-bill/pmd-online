@@ -61,4 +61,73 @@ describe('RequestLeaveOffer (leave after a finished request, owner 2026-12-10)',
         expect(offer.pending).toBe(false);
         expect(offer.take(FREE)).toBeNull();
     });
+
+    describe("a rescue's reward found gone at the stairs (#6019)", () => {
+        it('asks after a finished request, found first, then done, then reward-gone', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('reward-gone', 'player-rescue-42');
+            offer.queue('done');
+            offer.queue('found');
+            expect(offer.take(FREE)).toBe('found');
+            offer.closed();
+            expect(offer.take(FREE)).toBe('reward-gone');
+            offer.closed();
+            expect(offer.pending).toBe(false);
+            expect(offer.take(FREE)).toBeNull();
+        });
+
+        it('is not swallowed by an open completion question, and opens after it', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('done');
+            expect(offer.take(FREE)).toBe('done');
+            offer.queue('reward-gone', 'player-rescue-42');
+            expect(offer.take(FREE)).toBeNull();
+            offer.closed();
+            expect(offer.take(FREE)).toBe('reward-gone');
+        });
+
+        it('does not answer a completion that lands under it: that completion still asks', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('reward-gone', 'player-rescue-42');
+            expect(offer.take(FREE)).toBe('reward-gone');
+            offer.queue('done', 'daily-delivery');
+            offer.closed();
+            expect(offer.take(FREE)).toBe('done');
+        });
+
+        it('is dropped by a done for the same rescue, and kept by a done for another request', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('reward-gone', 'player-rescue-42');
+            offer.queue('done', 'daily-delivery');
+            expect(offer.take(FREE)).toBe('done');
+            offer.closed();
+            expect(offer.take(FREE)).toBe('reward-gone');
+            offer.closed();
+
+            offer.queue('reward-gone', 'player-rescue-42');
+            offer.queue('done', 'player-rescue-42');
+            expect(offer.take(FREE)).toBe('done');
+            offer.closed();
+            expect(offer.take(FREE)).toBeNull();
+        });
+
+        it('folds several rescues found gone into one line', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('reward-gone', 'player-rescue-42');
+            offer.queue('reward-gone', 'player-rescue-43');
+            expect(offer.take(FREE)).toBe('reward-gone');
+            offer.closed();
+            expect(offer.take(FREE)).toBeNull();
+        });
+
+        it('is dropped with the run, and on reset', () => {
+            const offer = new RequestLeaveOffer();
+            offer.queue('reward-gone', 'player-rescue-42');
+            expect(offer.take({ runOpen: false, canAsk: true })).toBeNull();
+            expect(offer.pending).toBe(false);
+            offer.queue('reward-gone', 'player-rescue-42');
+            offer.reset();
+            expect(offer.pending).toBe(false);
+        });
+    });
 });

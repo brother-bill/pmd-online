@@ -20,6 +20,7 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { bankFileName } from '../lib/colosseum-bank';
 import { colosseumSimVersion } from '../lib/colosseum-fingerprint';
 import { PortraitLoaderService } from '../../../shared/lib/portraits/portrait-loader.service';
+import { HANDBOOK } from '../../../core/services/handbook/handbook';
 import { ColosseumHudComponent } from './colosseum-hud.component';
 
 /**
@@ -62,7 +63,7 @@ let profile: PmdProfile;
 
 const FEE = BALANCE.colosseum.entryFee;
 
-async function mount(money = 777, keep = false): Promise<Mounted> {
+async function mount(money = 777, keep = false, extra: unknown[] = []): Promise<Mounted> {
     const bank = readFileSync(join(process.cwd(), 'public/colosseum', bankFileName(colosseumSimVersion())), 'utf8');
     vi.stubGlobal('fetch', () => Promise.resolve(new Response(bank, { status: 200 })));
     vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(<T extends ArrayBufferView | null>(array: T): T => {
@@ -94,6 +95,7 @@ async function mount(money = 777, keep = false): Promise<Mounted> {
             },
             { provide: SyncService, useValue: { markDirty: () => undefined } },
             { provide: ServerClock, useValue: { gameDay: () => '2026-10-29' } },
+            ...(extra as never[]),
         ],
     });
     const translate = TestBed.inject(TranslateService);
@@ -331,6 +333,45 @@ describe('ColosseumHudComponent — the army run (doc 64 v2)', () => {
         expect(q(m.root, 'colosseum-start')).toBeNull();
         expect(q(m.root, 'colosseum-start-short')!.textContent).toContain(`You need ${FEE} P carried to enter.`);
         expect(m.run.receipt()).toBeNull();
+        // Marowak still offers the manual to a player who cannot pay yet.
+        expect(q(m.root, 'colosseum-marowak-how-to')).not.toBeNull();
+    });
+
+    it('Marowak offers How does this work? at the start, into the Colosseum manual, and focus comes back to it (doc 64 §10.6)', async () => {
+        let finish = (): void => undefined;
+        const openJournal = vi.fn(() => new Promise<void>(resolve => (finish = resolve)));
+        const m = await mount(777, false, [{ provide: HANDBOOK, useValue: { openJournal } }]);
+        expect(panelPhase(m.root)).toBe('start');
+        expect(q(m.root, 'colosseum-marowak-line')!.textContent).toContain('First time in my arena?');
+        const ask = q<HTMLButtonElement>(m.root, 'colosseum-marowak-how-to')!;
+        expect(ask.textContent!.trim()).toBe('How does this work?');
+        expect(ask.classList).toContain('lib-game-btn');
+        expect(ask.getAttribute('aria-haspopup')).toBe('dialog');
+        expect(ask.getAttribute('aria-expanded')).toBe('false');
+
+        ask.focus();
+        ask.click();
+        m.fixture.detectChanges();
+        expect(openJournal).toHaveBeenCalledWith('colosseum');
+        expect(ask.getAttribute('aria-expanded')).toBe('true');
+        // One manual at a time, whichever button asks.
+        q<HTMLButtonElement>(m.root, 'colosseum-how-to')!.click();
+        expect(openJournal).toHaveBeenCalledTimes(1);
+
+        (document.activeElement as HTMLElement | null)?.blur();
+        finish();
+        await m.settle();
+        expect(document.activeElement).toBe(ask);
+        expect(ask.getAttribute('aria-expanded')).toBe('false');
+        // Reading the manual starts nothing: the fee is still in hand.
+        expect(m.run.receipt()).toBeNull();
+        expect(m.run.money()).toBe(777);
+
+        // Once the run is under way the line is gone; the top bar's How to play stays.
+        await start(m);
+        expect(panelPhase(m.root)).toBe('place');
+        expect(q(m.root, 'colosseum-marowak-how-to')).toBeNull();
+        expect(q(m.root, 'colosseum-how-to')).not.toBeNull();
     });
 
     it('after a bout, the picker takes one new Pokémon, with no skip', async () => {
