@@ -5,10 +5,13 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { TestRequest } from '@angular/common/http/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
+import type { Provider } from '@angular/core';
+import { AUTH_BROWSER_REDIRECT, SESSION_ACCOUNT_KEY, authInterceptor } from '@singularity/ngx-auth';
+import type { SessionAccountChange } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
+import { AuthFlowHostService } from './auth-flow-host.service';
 import { DISCORD_REDIRECT_PENDING_KEY, GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
 
 /**
@@ -63,7 +66,7 @@ interface Booted {
     take(url: string | ((req: { url: string; method: string }) => boolean)): Promise<TestRequest>;
 }
 
-function boot(options: { legacy?: boolean; hint?: number } = {}): Booted {
+function boot(options: { legacy?: boolean; hint?: number; providers?: Provider[] } = {}): Booted {
     if (options.legacy) {
         localStorage.setItem(LEGACY_TOKEN_STORAGE_KEY, JSON.stringify({ accessToken: 'old.access.jwt', refreshToken: 'old-refresh' }));
     }
@@ -77,6 +80,7 @@ function boot(options: { legacy?: boolean; hint?: number } = {}): Booted {
             provideHttpClientTesting(),
             providePmdAuth(),
             { provide: AUTH_BROWSER_REDIRECT, useValue: redirect },
+            ...(options.providers ?? []),
         ],
     });
     const auth = TestBed.inject(PmdAuthService);
@@ -115,8 +119,8 @@ async function nobody(booted: Booted, hinted = false): Promise<void> {
 }
 
 /** A signed-in session: a returning player whose restore the server answered. */
-async function signedIn(account: object = ACCOUNT): Promise<Booted> {
-    const booted = boot({ hint: 7 });
+async function signedIn(account: object = ACCOUNT, providers: Provider[] = []): Promise<Booted> {
+    const booted = boot({ hint: 7, providers });
     (await booted.take(CURRENT_USER_URL)).flush(account);
     await booted.auth.sessionReady;
     return booted;
@@ -819,5 +823,95 @@ describe('PmdAuthService — identities', () => {
         expect(await action).toBe('stale');
         expect(current.auth.identities()).toBeNull();
         expect(current.auth.user()).toBeNull();
+    });
+});
+
+describe('PmdAuthService — the account menu: Switch account, auto-select, another tab', () => {
+    /** A fake Google Identity Services with only `disableAutoSelect`, and sign-in configured. */
+    function stubGsi(auth: PmdAuthService): ReturnType<typeof vi.fn> {
+        const disableAutoSelect = vi.fn();
+        vi.spyOn(auth, 'signInAvailable', 'get').mockReturnValue(true);
+        vi.stubGlobal('google', { accounts: { id: { initialize: vi.fn(), renderButton: vi.fn(), disableAutoSelect } } });
+        return disableAutoSelect;
+    }
+
+    function switchHost(): { openSwitchAccount: ReturnType<typeof vi.fn>; providers: Provider[] } {
+        const openSwitchAccount = vi.fn(async () => undefined);
+        return { openSwitchAccount, providers: [{ provide: AuthFlowHostService, useValue: { openSwitchAccount } }] };
+    }
+
+    it('Sign out turns Google\'s auto-select off, so One Tap does not sign the same account back in', async () => {
+        current = await signedIn();
+        const disableAutoSelect = stubGsi(current.auth);
+        current.auth.signOut();
+        await vi.waitFor(() => expect(disableAutoSelect).toHaveBeenCalledOnce());
+        (await current.take('/api/auth/logout')).flush(null);
+    });
+
+    it('Switch account ends the session first, then opens the sign-in (never a redirect), once api-time confirmed', async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        const observed = computed(() => auth.accountVersion);
+        const before = observed();
+        auth.switchAccount();
+        expect(observed()).toBe(before + 1);
+        expect(auth.logoutState()).toBe('signing-out');
+        expect(auth.isSignedIn(), 'signed in until api-time clears the cookies').toBe(true);
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+
+        const logout = await current.take('/api/auth/logout');
+        expect(logout.request.method).toBe('POST');
+        logout.flush(null);
+        expect(auth.isSignedIn()).toBe(false);
+        expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBeNull();
+        expect(host.openSwitchAccount).toHaveBeenCalledOnce();
+        // Google Identity Services, not the redirect flow ngx-auth would start by default.
+        expect(current.redirect).not.toHaveBeenCalled();
+    });
+
+    it('a Switch account whose logout api-time never confirmed opens nothing and leaves the player signed in', async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        auth.switchAccount();
+        unreachable(await current.take('/api/auth/logout'));
+        expect(auth.logoutState()).toBe('failed');
+        expect(auth.isSignedIn()).toBe(true);
+        expect(auth.user()).toEqual(USER);
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+        expect(current.redirect).not.toHaveBeenCalled();
+    });
+
+    it('Switch account does nothing signed out', async () => {
+        const host = switchHost();
+        current = boot({ providers: host.providers });
+        await nobody(current);
+        current.auth.switchAccount();
+        current.http.expectNone('/api/auth/logout');
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+    });
+
+    it("forwards ngx-auth's another-tab change once the answer is published, and not this page's own switch", async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        const changes: { change: SessionAccountChange; user: number | null }[] = [];
+        auth.accountChangedElsewhere$.subscribe(change => changes.push({ change, user: auth.user()?.id ?? null }));
+
+        // Another tab of this origin answered for account 8: ngx-auth's key.
+        localStorage.setItem(SESSION_ACCOUNT_KEY, JSON.stringify({ id: 8 }));
+        window.dispatchEvent(new StorageEvent('storage', { key: SESSION_ACCOUNT_KEY, storageArea: localStorage }));
+        expect(changes, 'not before the server has answered').toEqual([]);
+        (await current.take(CURRENT_USER_URL)).flush({ ...CURRENT_USER, id: 8, email: 'other@example.com' });
+        await vi.waitFor(() => expect(changes).toHaveLength(1));
+        expect(changes[0].change.previous?.id).toBe(7);
+        expect(changes[0].change.account).toEqual(expect.objectContaining({ id: 8, email: 'other@example.com' }));
+        expect(changes[0].user, 'user() already names the new account').toBe(8);
+
+        // This page's own Switch account is not "another tab".
+        auth.switchAccount();
+        (await current.take('/api/auth/logout')).flush(null);
+        expect(changes).toHaveLength(1);
     });
 });

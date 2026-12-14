@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import type { ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -10,6 +12,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
 import { HOME_SCREEN_SAVE_HINT } from '../../../../../core/services/storage-persistence/home-screen-hint';
+import { PmdAccountMenuComponent } from '../../../../../shared/components/account-menu/pmd-account-menu.component';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
@@ -34,8 +37,14 @@ describe('Settings → Account section', () => {
         resolving: ReturnType<typeof signal<boolean>>;
         logoutState: ReturnType<typeof signal<'idle' | 'signing-out' | 'failed'>>;
         signOut: ReturnType<typeof vi.fn>;
+        switchAccount: ReturnType<typeof vi.fn>;
     };
-    let dialogs: { open: ReturnType<typeof vi.fn>; confirm: ReturnType<typeof vi.fn> };
+    let dialogs: {
+        open: ReturnType<typeof vi.fn>;
+        confirm: ReturnType<typeof vi.fn>;
+        drivesInput: ReturnType<typeof vi.fn>;
+        claimInput: ReturnType<typeof vi.fn>;
+    };
     let alias: {
         alias: ReturnType<typeof signal<PlayerAlias | null>>;
         load: ReturnType<typeof vi.fn>;
@@ -45,6 +54,7 @@ describe('Settings → Account section', () => {
     let portraits: { getManifest: ReturnType<typeof vi.fn>; preloadTraits: ReturnType<typeof vi.fn>; buildImageUrl: ReturnType<typeof vi.fn> };
     let playtime: { totalSeconds: ReturnType<typeof signal<number>> };
     let host: HTMLElement;
+    let fixture: ComponentFixture<AccountSettingsSectionComponent>;
 
     const status = (): HTMLElement => host.querySelector<HTMLElement>('#account-section-state')!;
     const action = (): HTMLButtonElement => host.querySelector<HTMLButtonElement>('[data-testid="settings-account-action"]')!;
@@ -52,6 +62,11 @@ describe('Settings → Account section', () => {
     const card = (): HTMLElement => host.querySelector<HTMLElement>('[data-testid="settings-player-card"]')!;
     const cardName = (): HTMLElement | null => host.querySelector<HTMLElement>('[data-testid="settings-player-name"]');
     const portrait = (): HTMLImageElement | null => card().querySelector('img');
+    /** The account menu's trigger (ngx-ui's `lib-account-menu`), or null when the button stands instead. */
+    const menuTrigger = (): HTMLButtonElement | null => host.querySelector<HTMLButtonElement>('.lib-account-menu__trigger');
+    /** The account menu, as the section hears it: its two outputs. */
+    const menu = (): PmdAccountMenuComponent =>
+        fixture.debugElement.query(By.directive(PmdAccountMenuComponent)).componentInstance as PmdAccountMenuComponent;
 
     function render(state: {
         signedIn: boolean;
@@ -79,8 +94,15 @@ describe('Settings → Account section', () => {
                 auth.isSignedIn.set(false);
                 auth.user.set(null);
             }),
+            switchAccount: vi.fn(),
         };
-        dialogs = { open: vi.fn(), confirm: vi.fn(async () => true) };
+        dialogs = {
+            open: vi.fn(),
+            confirm: vi.fn(async () => true),
+            // Settings is the top dialog.
+            drivesInput: vi.fn(() => true),
+            claimInput: vi.fn(() => () => undefined),
+        };
         const fetched = signal<PlayerAlias | null>(null);
         alias = {
             alias: fetched,
@@ -110,7 +132,7 @@ describe('Settings → Account section', () => {
                 { provide: HOME_SCREEN_SAVE_HINT, useValue: state.homeScreenHint ?? false },
             ],
         });
-        const fixture = TestBed.createComponent(AccountSettingsSectionComponent);
+        fixture = TestBed.createComponent(AccountSettingsSectionComponent);
         fixture.autoDetectChanges();
         host = fixture.nativeElement as HTMLElement;
         document.body.appendChild(host);
@@ -152,29 +174,50 @@ describe('Settings → Account section', () => {
             expect(auth.signOut).not.toHaveBeenCalled();
         });
 
-        it('turns into the signed-in line on the same button when a sign-in lands', () => {
-            const button = action();
+        it('turns into the account menu when a sign-in lands, and focus left on nothing goes to its trigger', async () => {
+            action().focus();
             auth.isSignedIn.set(true);
             auth.user.set({ id: 7, email: 'player@example.com' });
             TestBed.tick();
-            expect(action()).toBe(button);
+            expect(action()).toBeNull();
             expect(text(status())).toBe(english('authSignIn.signedInAs', { email: 'player@example.com' }));
-            expect(text(button)).toBe(english('authSignIn.signOut'));
+            expect(text(menuTrigger()!)).toBe(english('authSignIn.menu.account'));
+            await vi.waitFor(() => expect(document.activeElement).toBe(menuTrigger()));
+        });
+
+        it('leaves focus alone while another dialog is on top of Settings', async () => {
+            dialogs.drivesInput.mockReturnValue(false);
+            action().focus();
+            auth.isSignedIn.set(true);
+            auth.user.set({ id: 7, email: 'player@example.com' });
+            TestBed.tick();
+            await fixture.whenStable();
+            expect(document.activeElement).not.toBe(menuTrigger());
         });
     });
 
     describe('signed in', () => {
         beforeEach(() => render({ signedIn: true, user: { id: 7, email: 'player@example.com' } }));
 
-        it("shows the sign-in dialog's account line (the email) and offers Sign out", () => {
+        it("shows the sign-in dialog's account line (the email) and the account menu in place of the button", () => {
             expect(status().dataset['state']).toBe('signed-in');
             expect(text(status())).toBe(english('authSignIn.signedInAs', { email: 'player@example.com' }));
-            expect(text(action())).toBe(english('authSignIn.signOut'));
+            expect(action()).toBeNull();
+            expect(menuTrigger()!.tagName).toBe('BUTTON');
+            expect(text(menuTrigger()!)).toBe(english('authSignIn.menu.account'));
         });
 
-        it('asks first, on the safe answer, then signs out and forgets the pseudonym', async () => {
-            const button = action();
-            button.click();
+        it('Switch account asks nothing: it ends the session through the service and forgets the pseudonym', () => {
+            menu().switchAccount.emit();
+            expect(auth.switchAccount).toHaveBeenCalledOnce();
+            expect(alias.reset).toHaveBeenCalledOnce();
+            expect(dialogs.confirm).not.toHaveBeenCalled();
+            expect(auth.signOut).not.toHaveBeenCalled();
+        });
+
+        it('asks first, on the safe answer, then signs out, forgets the pseudonym and hands focus to Sign in', async () => {
+            menuTrigger()!.focus();
+            menu().signOut.emit();
             expect(dialogs.confirm).toHaveBeenCalledWith(expect.objectContaining({
                 title: english('story.settings.account.signOutTitle'),
                 body: english('story.settings.account.signOutBody'),
@@ -185,15 +228,17 @@ describe('Settings → Account section', () => {
             await vi.waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
             expect(alias.reset).toHaveBeenCalledOnce();
             TestBed.tick();
-            // The same element, so focus stays put; the live line says what happened.
-            expect(action()).toBe(button);
-            expect(text(button)).toBe(english('story.settings.account.signIn'));
+            // The menu went with the account: focus moves to the button that
+            // replaced it, and the live line says what happened.
+            expect(menuTrigger()).toBeNull();
+            expect(text(action())).toBe(english('story.settings.account.signIn'));
             expect(text(status())).toBe(english('story.settings.account.signedOut'));
+            await vi.waitFor(() => expect(document.activeElement).toBe(action()));
         });
 
         it('stays signed in when the player says no', async () => {
             dialogs.confirm.mockResolvedValue(false);
-            action().click();
+            menu().signOut.emit();
             await vi.waitFor(() => expect(dialogs.confirm).toHaveBeenCalledOnce());
             await Promise.resolve();
             expect(auth.signOut).not.toHaveBeenCalled();
@@ -204,7 +249,7 @@ describe('Settings → Account section', () => {
         it('does nothing if the session already ended while the prompt was up', async () => {
             let answer!: (yes: boolean) => void;
             dialogs.confirm.mockReturnValue(new Promise<boolean>(resolve => (answer = resolve)));
-            action().click();
+            menu().signOut.emit();
             auth.isSignedIn.set(false);
             auth.user.set(null);
             answer(true);
@@ -217,13 +262,42 @@ describe('Settings → Account section', () => {
     describe('a sign-out api-time has not confirmed', () => {
         beforeEach(() => render({ signedIn: true, user: { id: 7, email: 'player@example.com' } }));
 
-        it('says it is signing out, keeps focus on the button, and ignores a second press meanwhile', () => {
+        it('says it is signing out, keeps the menu (its items disabled), and ignores a second choice meanwhile', () => {
+            auth.logoutState.set('signing-out');
+            TestBed.tick();
+            expect(status().dataset['state']).toBe('signing-out');
+            expect(text(status())).toBe(english('story.settings.account.signingOut'));
+            expect(menuTrigger()).not.toBeNull();
+            menu().signOut.emit();
+            menu().switchAccount.emit();
+            expect(dialogs.confirm).not.toHaveBeenCalled();
+            expect(auth.signOut).not.toHaveBeenCalled();
+            expect(auth.switchAccount).not.toHaveBeenCalled();
+        });
+
+        it('a failed one says the device is still signed in, and the menu\'s Sign out is the retry, with no second prompt', () => {
+            auth.logoutState.set('failed');
+            TestBed.tick();
+            expect(status().dataset['state']).toBe('sign-out-failed');
+            expect(status().getAttribute('role')).toBe('status');
+            expect(text(status())).toBe(english('story.settings.account.signOutFailed'));
+            expect(text(status())).toContain('still signed in');
+            expect(menuTrigger()).not.toBeNull();
+            menu().signOut.emit();
+            expect(dialogs.confirm).not.toHaveBeenCalled();
+            expect(auth.signOut).toHaveBeenCalledOnce();
+        });
+    });
+
+    describe('a sign-out api-time has not confirmed, before the account details arrived', () => {
+        beforeEach(() => render({ signedIn: true, user: null }));
+
+        it('keeps the one button (no email for a menu), aria-disabled so it keeps focus, and ignores a second press', () => {
             const button = action();
             button.focus();
             auth.logoutState.set('signing-out');
             TestBed.tick();
             expect(status().dataset['state']).toBe('signing-out');
-            expect(text(status())).toBe(english('story.settings.account.signingOut'));
             // aria-disabled, never disabled: a disabled button drops focus to the page.
             expect(button.disabled).toBe(false);
             expect(button.getAttribute('aria-disabled')).toBe('true');
@@ -233,21 +307,15 @@ describe('Settings → Account section', () => {
             expect(auth.signOut).not.toHaveBeenCalled();
         });
 
-        it('a failed one says the device is still signed in, and the one button is the retry, with no second prompt', () => {
+        it('a failed one turns the button into the retry, with no second prompt', () => {
             const button = action();
             auth.logoutState.set('failed');
             TestBed.tick();
-            expect(status().dataset['state']).toBe('sign-out-failed');
-            expect(status().getAttribute('role')).toBe('status');
-            expect(text(status())).toBe(english('story.settings.account.signOutFailed'));
-            expect(text(status())).toContain('still signed in');
             expect(action()).toBe(button);
             expect(text(button)).toBe(english('story.settings.account.retrySignOut'));
             expect(button.hasAttribute('aria-disabled')).toBe(false);
             // Native and in the tab order, so a keyboard or pad player reaches and presses it.
             expect(button.tabIndex).toBe(0);
-            button.focus();
-            expect(document.activeElement).toBe(button);
             button.click();
             expect(dialogs.confirm).not.toHaveBeenCalled();
             expect(auth.signOut).toHaveBeenCalledOnce();
@@ -270,11 +338,13 @@ describe('Settings → Account section', () => {
             expect(text(status())).toBe(english('story.settings.account.checking'));
         });
 
-        it('moves to the account line once the profile answers', () => {
+        it('moves to the account line, and the button to the account menu, once the profile answers', () => {
             auth.user.set({ id: 7, email: 'player@example.com' });
             TestBed.tick();
             expect(status().dataset['state']).toBe('signed-in');
             expect(text(status())).toContain('player@example.com');
+            expect(action()).toBeNull();
+            expect(menuTrigger()).not.toBeNull();
         });
     });
 
@@ -293,15 +363,15 @@ describe('Settings → Account section', () => {
             expect(host.querySelector('[data-testid="settings-player-guest-hint"]')).toBeNull();
         });
 
-        it('is decorative apart from its words, and adds nothing focusable ahead of the button', async () => {
+        it('is decorative apart from its words, and adds nothing focusable ahead of the account menu', async () => {
             render({ signedIn: true, user: { id: 7, email: 'player@example.com' }, me });
             await vi.waitFor(() => expect(portrait()).not.toBeNull());
             expect(portrait()!.getAttribute('alt')).toBe('');
             expect(card().querySelector('.card-portrait')!.getAttribute('aria-hidden')).toBe('true');
             const focusable = 'button, a[href], input, select, textarea, [tabindex]';
             expect(card().querySelectorAll(focusable)).toHaveLength(0);
-            // The account button first; the Display name row's Change comes after it.
-            expect(host.querySelector(focusable)).toBe(action());
+            // The account menu's trigger first; the Display name row's Change comes after it.
+            expect(host.querySelector(focusable)).toBe(menuTrigger());
         });
 
         it('signed in before the pseudonym answers: no name yet, and the account line still reads', () => {
@@ -364,7 +434,7 @@ describe('Settings → Account section', () => {
                 team: { teamName: 'Team Tide', leaderSpecies: null, leaderLook: {} },
             });
             await vi.waitFor(() => expect(text(cardName()!)).toBe('Watchful Barboach #9836'));
-            action().click();
+            menu().signOut.emit();
             await vi.waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
             TestBed.tick();
             await vi.waitFor(() => expect(text(cardName()!)).toBe('Team Tide'));
@@ -436,8 +506,8 @@ describe('Settings → Account section', () => {
             expect(change().getAttribute('aria-label')).toBe(english('story.settings.account.name.changeLabel'));
             expect(change().getAttribute('aria-label')!.startsWith(text(change()))).toBe(true);
             expect(change().classList).toContain('lib-game-btn');
-            // The account button stays the first focusable element in the section.
-            expect(host.querySelector('button')).toBe(action());
+            // The account menu's trigger stays the first focusable element in the section.
+            expect(host.querySelector('button')).toBe(menuTrigger());
         });
 
         it('opens the display name form over Settings, starting from the name now', async () => {

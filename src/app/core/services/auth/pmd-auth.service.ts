@@ -6,7 +6,7 @@ import { finalize, map, timeout } from 'rxjs/operators';
 import { DiscordLinkStartResponse } from '@singularity/auth-contract';
 import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/auth-contract';
 import { AUTH_BROWSER_REDIRECT, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
-import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
+import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionAccountChange, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
@@ -72,6 +72,11 @@ interface GsiButtonHost {
                 callback: (response: { credential: string }) => void;
             }): void;
             renderButton(parent: HTMLElement, options: Record<string, string | number>): void;
+            /**
+             * Stops Google choosing an account for this site by itself (One
+             * Tap's auto-select) until the player picks one again.
+             */
+            disableAutoSelect(): void;
         };
     };
 }
@@ -289,6 +294,22 @@ export class PmdAuthService implements PmdApiSession {
     readonly sessionChangedElsewhere$: Observable<void>;
     private readonly sessionChanges = new Subject<void>();
 
+    /**
+     * ngx-auth's `accountChanged$`, forwarded: the restore that followed
+     * another tab's change (or `recheckSession`) has ANSWERED, and named
+     * another account than this page held (`account`), or nobody (null).
+     * Emitted after the new user is published, so `user()` and
+     * `isSignedIn()` already read the new state. Never for this page's own
+     * sign-in, sign-out, switch or expiry, and never for an outage.
+     *
+     * Where `sessionChangedElsewhere$` is the warning (sent before the
+     * restore, so the save stops pushing at once), this is the answer:
+     * what the player is told, and the cue to reload what belongs to the
+     * account (`AccountElsewhereService`).
+     */
+    readonly accountChangedElsewhere$: Observable<SessionAccountChange>;
+    private readonly accountChanges = new Subject<SessionAccountChange>();
+
     /** The signed-in player's profile, or null until the server has named them. */
     readonly user = this._user.asReadonly();
     /**
@@ -362,6 +383,7 @@ export class PmdAuthService implements PmdApiSession {
             this.resolveReady = resolve;
         });
         this.sessionChangedElsewhere$ = this.sessionChanges.asObservable();
+        this.accountChangedElsewhere$ = this.accountChanges.asObservable();
         inject(DestroyRef).onDestroy(() => {
             if (typeof window !== 'undefined') window.removeEventListener('storage', this.onStorage);
         });
@@ -380,6 +402,7 @@ export class PmdAuthService implements PmdApiSession {
         this.store.set(store);
         store.currentUser$.subscribe(user => this.publish(user));
         store.sessionEnded$.subscribe(() => this.forgetAccount());
+        session.flows.accountChanged$.subscribe(change => this.accountChanges.next(change));
         if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage);
         if (!this.legacySignOut) {
             store.init();
@@ -797,6 +820,48 @@ export class PmdAuthService implements PmdApiSession {
     signOut(): void {
         this.advanceAuthIntent();
         this.store()?.logout();
+        // One Tap must not sign the same account straight back in.
+        void this.disableGoogleAutoSelect();
+    }
+
+    /**
+     * Switch account (the account menu's): ends this app's session, then
+     * asks for a sign-in with Google's account chooser. Never signs the
+     * player out of Google itself, and touches no other site's session.
+     *
+     * ngx-auth's `switchAccount` logs out through the store first, so the
+     * old session's refresh token is revoked rather than left valid under a
+     * new sign-in. Once api-time has confirmed it, `PMD_AUTH_CONFIG`'s
+     * `onSwitchAccount` runs instead of leaving for a redirect, because this
+     * app signs in with Google Identity Services: it turns Google's
+     * auto-select off and shows the sign-in dialog, whose button opens
+     * Google's account picker (`AuthFlowHostService.openSwitchAccount`).
+     *
+     * Until then `logoutState` is `signing-out`, as for `signOut`; when
+     * api-time cannot be reached it is `failed`, the player is still signed
+     * in, and nothing opens. `accountVersion` moves at once.
+     */
+    switchAccount(): void {
+        const flows = this.flows;
+        if (!flows || !this.isSignedIn()) return;
+        this.advanceAuthIntent();
+        flows.switchAccount(this.returnUrl());
+    }
+
+    /**
+     * `google.accounts.id.disableAutoSelect()`: Google no longer picks this
+     * site's account for the player by itself. Loads Google Identity
+     * Services first when sign-in is configured and it is not loaded yet;
+     * does nothing (and never rejects) without it.
+     */
+    async disableGoogleAutoSelect(): Promise<void> {
+        if (!this.signInAvailable || typeof window === 'undefined') return;
+        if (!(await this.loadGsi())) return;
+        try {
+            (window as unknown as { google?: GsiButtonHost }).google?.accounts.id.disableAutoSelect();
+        } catch {
+            /* an older or broken GIS: the button still asks */
+        }
     }
 
     // ─── internals ───

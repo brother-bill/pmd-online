@@ -1,3 +1,4 @@
+import { AccountElsewhereService } from './core/services/auth/account-elsewhere.service';
 import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
 import { PlaytimeService } from './core/services/playtime/playtime.service';
@@ -73,6 +74,9 @@ export class AppComponent {
         // provideGameLanguage (app.config.ts), so the first frame is
         // already in the player's language.
         inject(AuthFlowHostService).installHost();
+        // Another tab signed in to another account or signed out: what this
+        // page holds for the old one is reloaded, and the player is told.
+        inject(AccountElsewhereService).start();
         // The e2e hook `__pmdTestApi` (doc 11 §1): a lazy chunk, loaded only
         // in a dev or e2e build or for an admin under ?debug (audit PMD-06).
         inject(DebugToolsService).installTestApi();

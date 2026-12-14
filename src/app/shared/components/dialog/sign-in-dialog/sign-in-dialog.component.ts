@@ -21,6 +21,7 @@ import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.se
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../lib/portraits/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../online-unavailable/online-unavailable.component';
+import { PmdAccountMenuComponent } from '../../account-menu/pmd-account-menu.component';
 import { ONLINE_FEATURES } from '../../../lib/http/online-features';
 
 /**
@@ -59,7 +60,7 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdAccountMenuComponent, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'authSignIn.title' | translate }}</h2>
@@ -108,17 +109,20 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                     }
                     <span class="account">{{ 'authSignIn.signedInAs' | translate: { email: user.email } }}</span>
                 </p>
+                <!-- The account menu: Switch account and Sign out. -->
+                <app-pmd-account-menu class="account-menu" (switchAccount)="switchAccount()" (signOut)="signOut()" />
                 } @else {
                 <p class="body" role="status">
                     {{ 'authSignIn.fetchingAccount' | translate }}
                 </p>
-                }
+                <!-- No email yet, so no menu to show it in: Sign out alone. -->
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="signOut()">
                     {{ 'authSignIn.signOut' | translate }}
                 </button>
+                }
                 } @else {
                 <p class="body">
-                    {{ 'authSignIn.intro' | translate }}
+                    {{ (switching() ? 'authSignIn.switchIntro' : 'authSignIn.intro') | translate }}
                 </p>
                 @if (auth.signInAvailable) {
                 <div #gsiButton class="gsi-host"></div>
@@ -234,6 +238,10 @@ const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twi
                 padding: 8px 14px;
             }
 
+            .account-menu {
+                align-self: flex-start;
+            }
+
             .notice {
                 margin: 0;
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -312,6 +320,12 @@ export class SignInDialogComponent {
     /** Sign out was pressed here; the line below follows it until api-time answers. */
     private readonly signingOut = signal(false);
     /**
+     * Switch account was chosen, here or in the account menu that opened
+     * this dialog (`SignInDialogData.switchAccount`): signed out, the intro
+     * asks for the account to sign in with.
+     */
+    protected readonly switching = signal(false);
+    /**
      * The sign-out's own line while one pressed here is open: "Signing out…",
      * then "Signed out", or, when api-time could not be reached, that this
      * device is still signed in (the Sign out button above is the retry).
@@ -329,6 +343,7 @@ export class SignInDialogComponent {
     protected readonly portraitUrl = signal<string | null>(null);
 
     constructor() {
+        if (this.data?.switchAccount) this.switching.set(true);
         if (this.online) void this.auth.loadAuthProviders();
         const onSignedIn = () => void this.resolveSaves();
         this.auth.onSignedIn = onSignedIn;
@@ -358,7 +373,28 @@ export class SignInDialogComponent {
 
     protected signOut(): void {
         if (this.auth.logoutState() === 'signing-out') return;
+        this.switching.set(false);
         this.auth.signOut();
+        this.afterSignOutStarted();
+    }
+
+    /**
+     * Switch account, from the account menu: this session ends
+     * (`PmdAuthService.switchAccount`), and once api-time confirmed that,
+     * this dialog's signed-out view is the next sign-in: Google's button
+     * opens Google's account picker, with auto-select already off
+     * (`AuthFlowHostService.openSwitchAccount`, which sees this dialog open
+     * and stacks no second one).
+     */
+    protected switchAccount(): void {
+        if (this.auth.logoutState() === 'signing-out') return;
+        this.switching.set(true);
+        this.auth.switchAccount();
+        this.afterSignOutStarted();
+    }
+
+    /** What Sign out and Switch account both leave behind on this dialog. */
+    private afterSignOutStarted(): void {
         // The next account to sign in on this device is a different player
         // with a different pseudonym; a stale one on the account line would
         // be the wrong name on the right email.

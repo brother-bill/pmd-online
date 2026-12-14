@@ -129,8 +129,12 @@ const FOCUSABLE_SELECTOR = [
     'button[data-pmd-frame-close-walk]:not([disabled]):not([tabindex="-1"])',
 ].join(', ');
 
-/** Widgets that handle the arrow keys themselves — see `arrowOwner`. */
-const ARROW_OWNER_SELECTOR = '[role="grid"], [data-pmd-arrow-owner]';
+/**
+ * Widgets that handle the arrow keys themselves — see `arrowOwner`. An ARIA
+ * menu (`role="menu"`: ngx-ui's `lib-menu`, under the account menu) moves
+ * its own roving item on every arrow, Up/Down and Left/Right alike.
+ */
+const ARROW_OWNER_SELECTOR = '[role="grid"], [role="menu"], [data-pmd-arrow-owner]';
 
 /**
  * …and widgets that own Left/Right only: a horizontal toolbar (ngx-ui's
