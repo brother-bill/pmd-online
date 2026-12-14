@@ -11,7 +11,20 @@
         "unlinked": "{{provider}} desvinculado.",
         "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
         "unknown": "No se pueden comprobar tus métodos de inicio de sesión ahora. Inténtalo cuando tengas conexión.",
-        "signedOut": "Inicia sesión para gestionar tus métodos de acceso."
+        "signedOut": "Inicia sesión para gestionar tus métodos de acceso.",
+        "discord": {
+            "linked": "Discord: vinculado",
+            "notLinked": "Discord: sin vincular",
+            "link": "Vincular Discord",
+            "unlink": "Desvincular",
+            "unlinkLabel": "Desvincular Discord",
+            "hint": "Vincula Discord para mostrar tus roles del servidor (SOS Rescuer, Helper, Playtester) como insignias en tu tarjeta de jugador.",
+            "confirmTitle": "¿Desvincular Discord?",
+            "confirmBody": "Al desvincularlo se quitan tus insignias de Discord.",
+            "unlinked": "Discord desvinculado. Se quitaron tus insignias de Discord.",
+            "lastIdentity": "No puedes desvincular tu único método de inicio de sesión.",
+            "notConfigured": "Vincular Discord no está disponible ahora mismo. Inténtalo más tarde."
+        }
     },
     "authSignIn": {
         "label": "Cuenta y partidas en la nube",
@@ -46,7 +59,12 @@
         "syncOffline": "Sesión iniciada. La sincronización en la nube se reintentará cuando haya conexión.",
         "signingOut": "Cerrando sesión…",
         "signOutFailed": "No se pudo cerrar la sesión: no se puede contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Pulsa Cerrar sesión para volver a intentarlo.",
-        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso."
+        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso.",
+        "discord": "Iniciar sesión con Discord",
+        "discordLinked": "Discord vinculado. Tus roles del servidor aparecerán como insignias en tu tarjeta de jugador.",
+        "discordEmailUnverified": "Tu cuenta de Discord no tiene un correo verificado. Inicia sesión con Google o Twitch y luego vincula Discord en Ajustes.",
+        "discordIdentityInUse": "Esa cuenta de Discord ya está vinculada a otro jugador.",
+        "discordNotConfigured": "El inicio de sesión con Discord no está disponible ahora mismo. Usa Google o Twitch, o juega como invitado e inicia sesión más tarde."
     },
     "service_availability": {
         "offline_title": "No tienes conexión",

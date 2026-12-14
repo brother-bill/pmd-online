@@ -3,14 +3,18 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { finalize, map, timeout } from 'rxjs/operators';
+import { DiscordLinkStartResponse } from '@singularity/auth-contract';
 import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/auth-contract';
-import { SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
+import { AUTH_BROWSER_REDIRECT, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
 import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
-import { apiConfigured } from '../../../shared/lib/http/online-features';
-import { clearGoogleRedirect, clearTwitchRedirect, markGoogleRedirect, markTwitchRedirect } from './browser-auth-callback';
+import { apiBase, apiConfigured } from '../../../shared/lib/http/online-features';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
+import { clearDiscordRedirect, clearGoogleRedirect, clearTwitchRedirect, markDiscordRedirect, markGoogleRedirect, markTwitchRedirect } from './browser-auth-callback';
+import type { DiscordRedirect } from './browser-auth-callback';
 import type { PmdAuthApi } from './pmd-auth-api';
 
 /**
@@ -142,6 +146,16 @@ function writeHint(hint: LastUserHint | null): void {
     }
 }
 
+/** An absolute http(s) URL: the only kind a link start may send the page to. */
+function isWebUrl(url: string): boolean {
+    try {
+        const protocol = new URL(url).protocol;
+        return protocol === 'https:' || protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
 function refusalCode(error: unknown): unknown {
     if (!(error instanceof HttpErrorResponse)) return undefined;
     const body = error.error as { code?: unknown } | null | undefined;
@@ -162,6 +176,14 @@ function leaveForTwitch(flows: AuthService): void {
     }
 }
 
+/**
+ * How a Link Discord press ended without leaving the page
+ * (`PmdAuthService.linkDiscord`), or `navigating` when it left for Discord.
+ * `identity_in_use` is api-time refusing the start because that Discord
+ * account is someone else's; it normally says so on the way back instead.
+ */
+export type DiscordLinkStart = 'navigating' | 'not_configured' | 'signed-out' | 'offline' | 'identity_in_use' | 'unavailable';
+
 /** What `start()` runs on: ngx-auth's store and flows, and the session's own auth routes. */
 export interface PmdAuthSession {
     store: SessionStore<CurrentUser>;
@@ -177,7 +199,11 @@ export class PmdAuthService implements PmdApiSession {
     private flows: AuthService | null = null;
 
     readonly twitchAvailable = signal(false);
+    /** `GET /auth/providers` said `discord: true`: Discord sign-in and Link Discord are offered. */
+    readonly discordAvailable = signal(false);
     readonly googleLinkAvailable = signal(false);
+    /** Leaves the page for a browser-redirect flow; a spec provides a spy. */
+    private readonly redirect = inject(AUTH_BROWSER_REDIRECT);
     private googleBrowserAvailable = false;
     private readonly _identities = signal<readonly AuthIdentity[] | null>(null);
     /** Provider profile details belong only in the private Settings list. Null means unknown. */
@@ -431,10 +457,12 @@ export class PmdAuthService implements PmdApiSession {
             this.googleBrowserAvailable = providers.google === true;
             this.googleLinkAvailable.set(this.googleBrowserAvailable);
             this.twitchAvailable.set(providers.twitch === true);
+            this.discordAvailable.set(providers.discord === true);
         } catch {
             this.googleBrowserAvailable = false;
             this.googleLinkAvailable.set(false);
             this.twitchAvailable.set(false);
+            this.discordAvailable.set(false);
         }
     }
 
@@ -442,13 +470,29 @@ export class PmdAuthService implements PmdApiSession {
         if (this.twitchAvailable()) this.leaveFor(leaveForTwitch);
     }
 
+    /**
+     * Leaves for Discord sign-in: the same cookie-mode browser redirect as
+     * Twitch's (`GET /auth/discord?origin&returnUrl`, ngx-auth has no Discord
+     * method of its own), marking the tab first so the result that comes back
+     * is known to be Discord's (`takeDiscordReturn`).
+     */
+    signInWithDiscord(): void {
+        if (this.discordAvailable()) this.leaveFor(() => this.leaveForDiscord('sign-in', this.discordStartUrl('/auth/discord')));
+    }
+
     continuePendingLink(provider: AuthProviderName): void {
         if (!this.pendingLink()?.existingProviders.includes(provider)) return;
-        if (provider === 'google' ? !this.googleBrowserAvailable : !this.twitchAvailable()) {
+        const available = provider === 'google' ? this.googleBrowserAvailable
+            : provider === 'discord' ? this.discordAvailable() : this.twitchAvailable();
+        if (!available) {
             this.flowResult.set('not_configured');
             return;
         }
         this.leaveFor(flows => {
+            if (provider === 'discord') {
+                this.leaveForDiscord('sign-in', this.discordStartUrl('/auth/discord'));
+                return;
+            }
             if (provider !== 'google') {
                 leaveForTwitch(flows);
                 return;
@@ -477,6 +521,64 @@ export class PmdAuthService implements PmdApiSession {
         }
         if (!this.isSignedIn() || !this.user()) return;
         this.leaveFor(flows => flows.linkProvider('google'));
+    }
+
+    /**
+     * Links Discord to the signed-in account, so its server roles can show as
+     * badges on the player card. Asks `GET /auth/discord/link` for the
+     * authorize URL as JSON (`DiscordLinkStartResponse`), then navigates to
+     * it; the flow comes back with `?auth=linked`, or `identity_in_use` when
+     * that Discord account belongs to another player. Resolves to how it
+     * ended when it did not leave the page.
+     */
+    async linkDiscord(): Promise<DiscordLinkStart> {
+        if (!this.discordAvailable()) return 'not_configured';
+        if (!this.isSignedIn()) return 'signed-out';
+        if (this.flowBusy()) return 'unavailable';
+        const answer = await pmdRequest({
+            path: this.discordStartPath('/auth/discord/link'),
+            headers: { Accept: 'application/json' },
+            schema: DiscordLinkStartResponse,
+            timeoutMs: BALANCE.discordLinkStartTimeoutMs,
+            session: this,
+        });
+        if (!answer.ok) {
+            if (answer.status === null) return 'offline';
+            if (answer.refusal === 'signed-out') return 'signed-out';
+            const code = isRecord(answer.body) ? answer.body['code'] : undefined;
+            if (code === 'identity_in_use') return 'identity_in_use';
+            if (code === 'not_configured') return 'not_configured';
+            return 'unavailable';
+        }
+        const { url } = answer.data;
+        if (!isWebUrl(url)) return 'unavailable';
+        try {
+            this.leaveForDiscord('link', url);
+        } catch {
+            return 'unavailable';
+        }
+        return 'navigating';
+    }
+
+    /** `path` on api-time with this page as where the flow returns. */
+    private discordStartPath(path: string): string {
+        const query = new URLSearchParams({ origin: window.location.origin, returnUrl: this.returnUrl() });
+        return `${path}?${query.toString()}`;
+    }
+
+    private discordStartUrl(path: string): string {
+        return `${apiBase()}${this.discordStartPath(path)}`;
+    }
+
+    /** Marks the tab, then leaves; the mark is taken back if leaving throws. */
+    private leaveForDiscord(flow: DiscordRedirect, url: string): void {
+        markDiscordRedirect(flow);
+        try {
+            this.redirect(url);
+        } catch (error) {
+            clearDiscordRedirect();
+            throw error;
+        }
     }
 
     /** Leaves for a browser-redirect flow; the cookies it sets come back with it. */

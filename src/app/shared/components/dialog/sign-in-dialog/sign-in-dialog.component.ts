@@ -24,8 +24,16 @@ import { OnlineUnavailableComponent } from '../../online-unavailable/online-unav
 import { ONLINE_FEATURES } from '../../../lib/http/online-features';
 
 /**
- * Sign-in (Google, and Twitch when api-time offers it: `twitchAvailable`
- * follows `GET /auth/providers`) + save sync (doc 09 §2).
+ * Sign-in (Google, and Twitch and Discord when api-time offers them:
+ * `twitchAvailable` and `discordAvailable` follow `GET /auth/providers`) +
+ * save sync (doc 09 §2).
+ *
+ * Discord is the game's own button (`libGameBtn`), so it wears the one focus
+ * ring and answers Enter, Space and the pad's A like every other button. A
+ * Discord flow that comes back (`data.fromDiscord`) has its own words for an
+ * account with no verified email (sign in another way, then link Discord in
+ * Settings), for a Discord account that is another player's, and for a link
+ * that worked.
  *
  * It is no longer a menu entry of its own: the main menu's Account row was
  * folded into Settings → Account on 2026-11-28 (`AccountSettingsSectionComponent`,
@@ -44,6 +52,9 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
  * no dialog is open — boot, or a 409 on a checkpoint push — still reaches
  * the player.
  */
+/** A provider's own name, the same in every language. */
+const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twitch: 'Twitch', discord: 'Discord' };
+
 @Component({
     selector: 'app-sign-in-dialog',
     standalone: true,
@@ -76,7 +87,7 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 @if (!online) {
                 <app-online-unavailable class="body" />
                 } @else if (!auth.pendingLink() && !auth.flowBusy()) {
-                @if (!auth.signInAvailable && !auth.twitchAvailable()) {
+                @if (!auth.signInAvailable && !auth.twitchAvailable() && !auth.discordAvailable()) {
                 <p class="body">
                     {{ 'authSignIn.unconfigured' | translate }}
                 </p>
@@ -118,6 +129,12 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 <button type="button" class="twitch-button" (click)="auth.signInWithTwitch()">
                     <img src="twitch-glitch-white.svg" alt="" />
                     {{ 'authSignIn.twitch' | translate }}
+                </button>
+                }
+                @if (auth.discordAvailable()) {
+                <button type="button" libGameBtn variant="secondary" class="discord-button"
+                    data-testid="sign-in-discord" (click)="auth.signInWithDiscord()">
+                    {{ 'authSignIn.discord' | translate }}
                 </button>
                 }
                 } } @if (shownNotice(); as key) {
@@ -206,6 +223,13 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 height: 21px;
             }
 
+            /* The same width as the Google and Twitch pills above it. */
+            .discord-button {
+                align-self: center;
+                width: 300px;
+                max-width: 100%;
+            }
+
             .action {
                 padding: 8px 14px;
             }
@@ -231,18 +255,31 @@ export class SignInDialogComponent {
         provider_unavailable: 'authSignIn.providerUnavailable',
     };
 
+    /** A Discord flow's own notices, where Discord needs saying by name. */
+    protected readonly discordFlowKeys: Partial<Record<AuthFlowResult, string>> = {
+        linked: 'authSignIn.discordLinked',
+        email_unverified: 'authSignIn.discordEmailUnverified',
+        identity_in_use: 'authSignIn.discordIdentityInUse',
+        not_configured: 'authSignIn.discordNotConfigured',
+    };
+
     /**
      * The notice for a flow result. A Twitch sign-in that came back
      * `not_configured` (api-time's switch is off, or its Twitch credentials
-     * are missing) says so by name and offers the two ways in that work.
+     * are missing) says so by name and offers the two ways in that work. A
+     * Discord sign-in or link names Discord the same way.
      */
     protected flowKey(result: AuthFlowResult): string {
+        if (this.data?.fromDiscord) {
+            const discordKey = this.discordFlowKeys[result];
+            if (discordKey) return discordKey;
+        }
         if (result === 'not_configured' && this.data?.fromTwitch) return 'authSignIn.twitchNotConfigured';
         return this.flowKeys[result];
     }
 
     protected providerName(provider: AuthProviderName): string {
-        return provider === 'google' ? 'Google' : 'Twitch';
+        return PROVIDER_NAMES[provider];
     }
 
     protected flowParams(): { email: string; provider: string } {
