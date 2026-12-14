@@ -2,7 +2,7 @@ import { ACT4_CAMPAIGN, ACT4_GATE, ACT4_MOVEMENTS, ACT4_TWO_SEATS_AFTER, ACT4_WA
 import { ACT4_EPILOGUE_CAMPAIGN } from './act4-epilogue.campaign';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import { act3CompleteCard } from '../../ui/dialog/act-complete-dialog/act-complete-dialog.component';
-import { DUNGEON_REGISTRY, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, darknessForFloor, dungeonLevel, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { STORY_DESCENTS, descentFloorNote, storyDescentDungeon, storyDescentFor, storyDescentLevel } from '../../config/story-descents.config';
 import { placementFor } from '../../../../shared/config/regions/regions.config';
 import { bossStoryBeatOf } from '../../../dungeon/config/boss-encounters.config';
@@ -225,6 +225,47 @@ describe('story descents (doc 68 §3.9, doc 71 §1)', () => {
             expect(dl, id).toBeGreaterThanOrEqual(50);
             expect(dl, id).toBeLessThanOrEqual(60);
         }
+    });
+
+    describe('the Chasm descent\'s dark floors (doc 71 §8)', () => {
+        const chasm = getDungeonById('silent-chasm')!;
+        const descent = storyDescentFor('silent-chasm', 'act4.pecharunt')!;
+        const floors = (def: Parameters<typeof darknessForFloor>[0], last: number) =>
+            Array.from({ length: last }, (_, i) => darknessForFloor(def, i + 1));
+
+        it('declares B30F to B39F, lit by Terapagos\'s beat, the Lamp (doc 71 §21 item 6)', () => {
+            expect(descent.dark).toEqual({ floors: [30, 39], litBy: 'act4.terapagos' });
+            // The band ends on the last regular floor: the Keeper's B40F is the arena, never dark.
+            expect(descent.dark!.floors[1]).toBe(storyDescentDungeon(chasm, descent).floors);
+        });
+
+        it('without the Lamp, B30F to B39F play dark and every other floor is lit', () => {
+            const capped = storyDescentDungeon(chasm, descent, false);
+            const levels = floors(capped, descent.floors);
+            levels.forEach((level, i) => expect(level, `B${i + 1}F`).toBe(i + 1 >= 30 && i + 1 <= 39 ? 'dark' : 'none'));
+        });
+
+        it('with the Lamp, no floor of the descent is dark', () => {
+            const capped = storyDescentDungeon(chasm, descent, true);
+            expect(capped.darkness).toBeUndefined();
+            expect(new Set(floors(capped, descent.floors))).toEqual(new Set(['none']));
+        });
+
+        it('the Lamp changes nothing else: same length, same crew', () => {
+            // `toEqual` reads an undefined key as absent: everything but the band agrees.
+            const unlit = { ...storyDescentDungeon(chasm, descent, false), darkness: undefined };
+            expect(storyDescentDungeon(chasm, descent, true)).toEqual(unlit);
+        });
+
+        it('off the descent the Chasm is lit, and no other descent darkens', () => {
+            expect(chasm.darkness).toBeUndefined();
+            expect(new Set(floors(chasm, chasm.floors))).toEqual(new Set(['none']));
+            for (const other of STORY_DESCENTS.filter(d => d !== descent)) {
+                expect(other.dark, other.dungeonId).toBeUndefined();
+                const capped = storyDescentDungeon(getDungeonById(other.dungeonId)!, other, false);
+                expect(new Set(floors(capped, other.floors)), other.dungeonId).toEqual(new Set(['none']));
+            }
+        });
     });
 
     it('applies only to the beat it is declared for', () => {

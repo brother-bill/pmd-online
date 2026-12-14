@@ -77,13 +77,6 @@
         "height": 180
     },
     {
-        "key": "feature/story/hill-dusk.png",
-        "bytes": 27233,
-        "sha256": "ba7f652bfc51c1b06023743a4f1cbe9e983864d1b981dfe2f00b59a57a5ad396",
-        "width": 320,
-        "height": 180
-    },
-    {
         "key": "feature/story/pond-morning.png",
         "bytes": 59660,
         "sha256": "d11e0485e463fb05990757076a08f0176f31bef933e3a2b27d9f5f52b08f5d1f",
