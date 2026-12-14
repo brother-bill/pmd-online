@@ -142,8 +142,8 @@
     --pmd-info: #80d8ff;
     --pmd-ok: #a5d6a7;
     --pmd-warn: #ffcc80;
-    // Something waiting on the player: the ONE count badge,
-    // `app-count-badge` (friend requests, unread chat). Gold since the redo
+    // Something waiting on the player: the ONE count badge, ngx-ui's
+    // `lib-game-count` (friend requests, unread chat). Gold since the redo
     // (owner 2026-12-10: the red dot with its white ring read as a phone's
     // notification, not the game's). A fill, never text on the panel: its
     // count is --pmd-alert-text on it, and its frame, the HUD's near-black,
@@ -154,6 +154,12 @@
     --pmd-alert: var(--pmd-gold);
     --pmd-alert-text: #1a1d3a;
     --pmd-alert-frame: #060a16;
+    // The badge reads them through its own tokens, and never draws its text
+    // under the HUD's text floor (raised on a touch screen, below).
+    --lib-game-count-bg: var(--pmd-alert);
+    --lib-game-count-color: var(--pmd-alert-text);
+    --lib-game-count-border-color: var(--pmd-alert-frame);
+    --lib-game-count-text-floor: var(--pmd-hud-text-floor);
     // A key term of the plot in the story box (#5072 R32, story-markup.ts's
     // [key] tag): the Refrain, the Old Well, the Lampkeepers' Guild where the
     // story first names them. A pale aqua, apart from the item gold and the
