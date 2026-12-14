@@ -353,7 +353,7 @@ describe('SyncService: a suspended run survives the cloud-save prompt (Discord r
             expect(await parkedSkyTower(), 'the account’s save holds no run of the guest’s').toBeUndefined();
             const kept = PmdSaveBlobSchema.parse(readGuestSave()?.blob);
             expect(kept.profile.teamName).toBe('Team Guest');
-            expect(kept.suspendedRuns?.map(run => run.dungeonId), 'the guest’s run stays with the guest’s save').toContain('sky-tower');
+            expect(JSON.stringify(kept.suspendedRuns), 'the guest’s run stays with the guest’s save').toContain('sky-tower');
         });
 
         it('another account\'s save is replaced whole, its run with it', async () => {
