@@ -518,6 +518,11 @@ def clear_column_caps(out):
 BOARD = (586, 410, 714, 566)
 
 
+def is_new(row):
+    """A sheet this script drew (`guild-*`), not Ampharos's own `guild-ampharos*`."""
+    return row['id'].startswith('guild-') and not row['id'].startswith('guild-ampharos')
+
+
 def art_board(src, out, night=False, scale=4):
     """
     Only the new pixels, on flat grass: the base's changed pixels and the
@@ -536,14 +541,14 @@ def art_board(src, out, night=False, scale=4):
             if (inside or p != old.getpixel((x, y))) and p[:3] != GRASS:
                 board.putpixel((x - x0, y - y0), p)
     c = json.load(open(os.path.join(out, 'square-v5.json')))
-    mine = sorted((o for o in c['objects'] if o['id'].startswith('guild-') and o.get('kind') != 'lamp'), key=lambda o: o['footY'])
+    mine = sorted((o for o in c['objects'] if is_new(o) and o.get('kind') != 'lamp'), key=lambda o: o['footY'])
     for o in mine:
         board.alpha_composite(Image.open(os.path.join(out, o['sheet'])).convert('RGBA'), (round(o['x']) - x0, round(o['y']) - y0))
     if night:
         dim = Image.new('RGBA', board.size, (20, 28, 60, 150))
         board = Image.alpha_composite(board, dim)
         for w in c['windows']:
-            if w['id'].startswith('guild-'):
+            if is_new(w):
                 board.alpha_composite(Image.open(os.path.join(out, w['sheet'])).convert('RGBA'), (round(w['x']) - x0, round(w['y']) - y0))
     return board.resize((board.width * scale, board.height * scale), Image.NEAREST)
 
