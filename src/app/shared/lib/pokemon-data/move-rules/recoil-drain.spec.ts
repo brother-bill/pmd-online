@@ -1,17 +1,19 @@
 import { BALANCE } from '../../../config/balance.config';
 import { mechanicsOf, moveRuleInput } from '../pmd-move-mechanics';
 import {
+    EOS_CRASH_SHARE,
     EOS_DRAIN_SHARE,
     EOS_RECOIL_MAX_HP_SHARE,
     drainRuleShare,
     recoilDrainRule,
     recoilRuleMaxHpShare,
+    resolveCrash,
     resolveDrain,
     resolveRecoil,
     resolveRecoilMaxHp,
 } from './recoil-drain';
 
-describe('move rules: recoil and drain', () => {
+describe('move rules: recoil, drain and crash', () => {
     it('reads the dex recoil share of the damage, which combat still charges', () => {
         expect(resolveRecoil(moveRuleInput('Brave Bird'))).toEqual({ value: [33, 100], source: 'dex' });
         expect(resolveRecoil(moveRuleInput('Tackle')).value).toBeNull();
@@ -71,8 +73,31 @@ describe('move rules: recoil and drain', () => {
         expect(resolveDrain(drain)).toEqual({ value: [1, 4], source: 'override' });
     });
 
-    it('holds recoil, drain and the HP-share recoils', () => {
-        for (const name of ['Brave Bird', 'Giga Drain', 'Mind Blown', 'Struggle']) {
+    it("gives Jump Kick and High Jump Kick EoS's crash share: half the damage the miss would have dealt", () => {
+        for (const name of ['Jump Kick', 'High Jump Kick']) {
+            expect(resolveCrash(moveRuleInput(name)), name).toEqual({ value: [1, 2], source: 'eos' });
+        }
+        expect(Object.keys(EOS_CRASH_SHARE).sort()).toEqual(['highjumpkick', 'jumpkick']);
+        expect(Object.isFrozen(resolveCrash(moveRuleInput('Jump Kick')).value)).toBe(true);
+    });
+
+    it("puts a crash move EoS never had on EoS's share, not the main series' half of max HP", () => {
+        expect(BALANCE.nonEosCrashShare).toEqual([1, 2]);
+        for (const name of ['Axe Kick', 'Supercell Slam']) {
+            expect(resolveCrash(moveRuleInput(name)), name).toEqual({ value: [1, 2], source: 'rule' });
+        }
+    });
+
+    it('crashes nothing else, and takes an override over EoS', () => {
+        for (const name of ['Tackle', 'Brave Bird', 'Mega Kick']) {
+            expect(resolveCrash(moveRuleInput(name)).value, name).toBeNull();
+        }
+        const input = { ...moveRuleInput('Jump Kick'), mechanics: { crash: null } };
+        expect(resolveCrash(input)).toEqual({ value: null, source: 'override' });
+    });
+
+    it('holds recoil, drain, crash and the HP-share recoils', () => {
+        for (const name of ['Brave Bird', 'Giga Drain', 'Jump Kick', 'High Jump Kick', 'Mind Blown', 'Struggle']) {
             const input = moveRuleInput(name);
             expect(recoilDrainRule.matches(input, mechanicsOf(input)), name).toBe(true);
         }
