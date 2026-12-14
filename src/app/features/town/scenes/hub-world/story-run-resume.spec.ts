@@ -75,18 +75,45 @@ describe('a story run parks and comes back as itself (R73)', () => {
         });
     });
 
-    function hubFor(states: PmdRunState[] = []) {
+    function hubFor(states: PmdRunState[] = [], company = false) {
         const changeScene = vi.fn(async () => undefined);
+        const startPartyRun = vi.fn(async (_id: string, _resume?: { floor: number }) => undefined);
         const hub = {
             run,
             db: { listRunStates: vi.fn(async () => states) },
+            session: { isActive: () => company, hasCompany: () => company },
+            startPartyRun,
             changeScene,
         } as unknown as HubWorldScene;
         const launch = (id: string, state?: PmdRunState) =>
             (HubWorldScene.prototype['launchStoryRun'] as (this: HubWorldScene, id: string, state?: PmdRunState) => Promise<void>)
                 .call(hub, id, state);
-        return { hub, changeScene, launch };
+        return { hub, changeScene, launch, startPartyRun };
     }
+
+    it('solo, nothing is sent to a party', async () => {
+        const { launch, startPartyRun } = hubFor();
+        await launch(RASCAL_CHASE_ID);
+        expect(startPartyRun).not.toHaveBeenCalled();
+        expect(run.partyRun()).toBe(false);
+    });
+
+    it('with company the run start goes to the party, and it is a party run (doc 68 §3.2 item 5b)', async () => {
+        run.notePartyPresence(true);
+        const { launch, startPartyRun, changeScene } = hubFor([], true);
+        await launch(RASCAL_CHASE_ID);
+        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, undefined);
+        expect(run.partyRun()).toBe(true);
+        expect(changeScene).toHaveBeenCalledOnce();
+    });
+
+    it('with company a parked chase is resumed for the party on its parked floor', async () => {
+        run.notePartyPresence(true);
+        const { launch, startPartyRun } = hubFor([], true);
+        await launch(RASCAL_CHASE_ID, parked(RASCAL_CHASE_ID, 2));
+        expect(startPartyRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID, { floor: 2 });
+        expect(run.consumeResume()!.floor).toBe(2);
+    });
 
     it('Resume rebuilds the chase from its parked seed, on its parked floor, through the story run path', async () => {
         const { changeScene, launch } = hubFor();

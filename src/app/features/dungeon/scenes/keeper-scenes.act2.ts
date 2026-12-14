@@ -1,4 +1,5 @@
 import type { KeeperCastMember, KeeperDirection, KeeperFormeChange, KeeperLine, KeeperSceneSpec } from './keeper-scene';
+import { FIRST_VOW_CHOICE_ID, FIRST_VOW_OPTIONS } from '../../story/config/vows.config';
 
 /**
  * Act 2's Keeper scenes (doc 68 §2.3, §2.4), Movements 1 and 2: Ho-Oh,
@@ -851,10 +852,12 @@ export const MESPRIT_REVISIT: KeeperSceneSpec = {
 
 /**
  * The first vow (doc 13 §8, doc 68 §2.7): Pecharunt repeats the question
- * word for word in the finale. The Vow UI (doc 68 §3.4) is not built; the
- * question is asked as a Keeper choice and recorded under this id.
+ * word for word in the finale. Asked on the Vow page (doc 68 §3.4,
+ * `vow: true`) as the party's vote, and recorded under this id; the id and
+ * its options are the vow table's (`vows.config.ts`), which the Team Log
+ * reads back. Re-exported here for the town's scenes that read it.
  */
-export const FIRST_VOW_CHOICE_ID = 'vow-1';
+export { FIRST_VOW_CHOICE_ID };
 
 export const AZELF_FIRST: KeeperSceneSpec = {
     mood: 'swift',
@@ -865,7 +868,8 @@ export const AZELF_FIRST: KeeperSceneSpec = {
     choice: {
         id: FIRST_VOW_CHOICE_ID,
         promptKey: 'story.keeper.azelf.first.vow.ask',
-        options: ['yes', 'later', 'silent'],
+        options: FIRST_VOW_OPTIONS,
+        vow: true,
         replies: {
             yes: [k('story.keeper.azelf.first.vow.yes.1', 'Happy')],
             later: [k('story.keeper.azelf.first.vow.later.1')],

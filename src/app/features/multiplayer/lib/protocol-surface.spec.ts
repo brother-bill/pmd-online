@@ -24,7 +24,9 @@ import { join } from 'node:path';
  *    with a '' default, and `parsePresence` has a row for it — the Zosma
  *    dedupe reads it, and an older peer without it simply shows twice for a
  *    heartbeat. It is party-only: `world-contract.spec.ts` pins it out of
- *    `WORLD_PRESENCE_KEYS`.
+ *    `WORLD_PRESENCE_KEYS`. Beside it rides `wld`, the world the sender is
+ *    seated in (§7a.2), the same way: a '' default, a parse row, party-only.
+ *    `partyWorld` reads it, and an older peer without it counts as in no world.
  *
  * 5. trade-protocol.ts (player trade, doc 54 §3.2) declares exactly its ten
  *    message kinds, on the one `trade` action. It is the app's THIRD wire
@@ -289,6 +291,31 @@ describe('multiplayer surface (pinned protocol growth)', () => {
         // …and the receive gate keeps it rather than dropping it as unknown.
         const parse = readFileSync(join(SRC, 'features/multiplayer/lib/parse.ts'), 'utf8');
         expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wid: /);
+    });
+
+    it('the party presence carries wld, the world the sender is in, with a \'\' default (doc 50 §7a.2)', () => {
+        const source = readFileSync(
+            join(SRC, 'features/multiplayer/services/party-session.service.ts'),
+            'utf8',
+        );
+        const payload = source.slice(
+            source.indexOf('interface PresencePayload'),
+            source.indexOf('interface TableHelloPayload'),
+        );
+        expect(payload).toMatch(/\bwld: string;/);
+        const defaults = source.slice(
+            source.indexOf('private localStatus: PresencePayload'),
+            source.indexOf('private readonly _shareCode'),
+        );
+        expect(defaults).toMatch(/\bwld: '',/);
+        const peer = source.slice(
+            source.indexOf('export interface PeerPresence'),
+            source.indexOf('interface PresencePayload'),
+        );
+        expect(peer).toMatch(/\bwld\?: string;/);
+        // …and the receive gate keeps it rather than dropping it as unknown.
+        const parse = readFileSync(join(SRC, 'features/multiplayer/lib/parse.ts'), 'utf8');
+        expect(parse.slice(parse.indexOf('const PRESENCE_OPTIONAL'))).toMatch(/\n\s+wld: /);
     });
 
     it('presence carries hd, the heading, with a 0 default, and z on receive (doc 73 phase P)', () => {

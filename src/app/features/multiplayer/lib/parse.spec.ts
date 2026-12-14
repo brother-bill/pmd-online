@@ -1420,6 +1420,16 @@ describe('parse gate — presence', () => {
         }
     });
 
+    it('keeps the world a member is seated in (wld), \'\' outside one, and refuses a malformed id (doc 50 §7a.2)', () => {
+        expect(parsePresence({ ...minimal, wld: 'zosma' })).toEqual({ ...minimal, wld: 'zosma' });
+        expect(parsePresence({ ...minimal, wld: '' })).toEqual({ ...minimal, wld: '' });
+        // An older build sends none, and reads as in no world.
+        expect(parsePresence(minimal)).not.toHaveProperty('wld');
+        for (const bad of ['Zosma', 'auto ', '7zosma', 'x'.repeat(33), 'has space', 7, null]) {
+            expect(parsePresence({ ...minimal, wld: bad }), JSON.stringify(bad)).toBeNull();
+        }
+    });
+
     it('reads the seal capability dsv as exactly 1, and absent as legacy (doc 62 §10.2a)', () => {
         expect(parsePresence({ ...minimal, dsv: 1 })).toEqual({ ...minimal, dsv: 1 });
         // A legacy build sends nothing, and reads as no capability.

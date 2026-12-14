@@ -57,6 +57,19 @@ describe('the story staging kit', () => {
         expect(line.chorus?.[3].variant).toEqual({ variantId: '0001' });
     });
 
+    it('resolves a line cut off: the speaker who cuts it, as their own line would name them, and no cut to nobody', () => {
+        const cast = { ...ACT2_SQUARE_CAST, gone: { species: 'Alakazam', dexNo: 65, name: '▯▯▯' } };
+        const [cut, toNobody, toNarrator] = castLines(script(), cast, species => `[${species}]`)([
+            { ...sceneLine('nib')('a', 'Sad'), cutOff: 'gone' },
+            { ...sceneLine('nib')('b'), cutOff: 'nobody' },
+            { ...sceneLine('nib')('c'), cutOff: 'narrator' },
+        ]);
+        expect(cut.speaker?.name).toBe('Nib');
+        expect(cut.cutOff).toMatchObject({ name: '▯▯▯', dexNo: 65, emotion: 'Sad', who: 'gone' });
+        expect(toNobody.cutOff).toBeUndefined();
+        expect(toNarrator.cutOff).toBeUndefined();
+    });
+
     it('says a chorus with nobody to draw as narration', () => {
         const [line] = castLines(script(), ACT2_SQUARE_CAST, species => species)([sceneChorus(['narrator', 'nobody'])('d')]);
         expect(line).toEqual({ text: 'd' });

@@ -6,10 +6,15 @@ import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import { regionVisit } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
 import {
     LASTLIGHT_MAP,
+    REGION_BOARD_LABEL,
     REGION_BOARD_STATION,
     REGION_MAPS,
     REGION_SPRING_STATION,
+    REGION_TRAILHEAD_LABEL,
+    REGION_TRAILHEAD_STATION,
+    regionBoardDialogData,
     regionBoardStation,
+    regionTrailheadStation,
     regionSpringStation,
     regionZoneId,
 } from './region-maps';
@@ -102,39 +107,58 @@ describe('region maps (doc 68 §5)', () => {
         });
     });
 
-    // Doc 71 §15 item 16: Kirlia's board at Lastlight is a station, the bulletin board's.
-    describe("a region's own quest board", () => {
-        it('stands one at Lastlight only, on its painted board, reachable from the road in', () => {
-            expect(REGION_MAPS.filter(region => region.questBoard).map(region => region.regionId)).toEqual([LASTLIGHT_MAP.regionId]);
-            const path = LASTLIGHT_MAP.descriptor.mapJson;
-            const map = mapOf(path);
-            const station = regionBoardStation(LASTLIGHT_MAP)!;
-            expect(station).toEqual({
-                key: REGION_BOARD_STATION,
-                anchor: 'board',
+    // Doc 68 §5: every region map has a board with that region's notices.
+    // Doc 71 §15 item 16: Lastlight's is Kirlia's, painted, and a place's own.
+    // Where each stands, and that it can be walked to: region-station-reach.spec.ts.
+    describe("a region's notice board", () => {
+        it('stands one on every region map, at its map\'s own point', () => {
+            for (const region of REGION_MAPS) {
+                const station = regionBoardStation(region);
+                expect(station, region.regionId).toEqual({
+                    key: REGION_BOARD_STATION,
+                    anchor: 'board',
+                    x: region.board.x,
+                    y: region.board.y,
+                    labelKey: region.board.labelKey,
+                });
+                expect(mapOf(region.descriptor.mapJson).anchors.get('board'), region.regionId).toEqual({ x: region.board.x, y: region.board.y });
+            }
+        });
+
+        it("opens the region's postings, or at Lastlight Kirlia's own board", () => {
+            for (const region of REGION_MAPS.filter(row => row !== LASTLIGHT_MAP)) {
+                expect(region.board, region.regionId).toEqual({ x: region.board.x, y: region.board.y, labelKey: REGION_BOARD_LABEL });
+                expect(regionBoardDialogData(region), region.regionId).toEqual({ regionId: region.regionId });
+            }
+            expect(LASTLIGHT_MAP.board).toEqual({
                 x: 183,
                 y: 112,
                 labelKey: 'story.region.lastlight.board.name',
+                painted: true,
+                place: 'lastlight',
             });
-            expect(LASTLIGHT_MAP.questBoard!.board).toBe('lastlight');
-            const point = map.anchors.get(station.anchor);
-            expect(point).toEqual({ x: station.x, y: station.y });
-            const fixture = fixtureOf(path);
-            const spawn = LASTLIGHT_MAP.descriptor.spawnDefault;
-            expect(mapReach(fixture, spawn).approach(point!).octants.length).toBeGreaterThan(0);
-            // Nothing drawn over it, and Kirlia beside it never takes its
-            // prompt from every spot (`station-unoffered`), nor it hers.
-            const judge = (stations: { key: string; x: number; y: number }[]) =>
-                poiPlacementProblems(LASTLIGHT_MAP.pois, { map: LASTLIGHT_MAP.descriptor.key, fixture, spawn, anchors: map.anchors, stations });
-            expect(judge([{ key: station.key, ...point! }])).toEqual(judge([]));
+            expect(regionBoardDialogData(LASTLIGHT_MAP)).toEqual({ board: 'lastlight' });
         });
 
-        it('replaces the prop that used to stand there: no second prompt at the board', () => {
+        it('replaces the prop that used to stand at Lastlight: no second prompt at the board', () => {
             expect(LASTLIGHT_MAP.pois.map(poi => poi.id)).not.toContain('board');
         });
+    });
 
-        it('has none on a region with no board of its own', () => {
-            for (const region of REGION_MAPS.filter(row => !row.questBoard)) expect(regionBoardStation(region)).toBeNull();
+    // Doc 68 §5's dungeon doors, as one trailhead per map (operator 2026-12-14):
+    // it opens Set Out on the region (region.scene.spec.ts), every dungeon listed.
+    describe("a region's trailhead", () => {
+        it('stands one on every region map, at its map\'s own point, named for the gate it opens', () => {
+            for (const region of REGION_MAPS) {
+                expect(regionTrailheadStation(region), region.regionId).toEqual({
+                    key: REGION_TRAILHEAD_STATION,
+                    anchor: 'trailhead',
+                    x: region.trailhead.x,
+                    y: region.trailhead.y,
+                    labelKey: REGION_TRAILHEAD_LABEL,
+                });
+                expect(mapOf(region.descriptor.mapJson).anchors.get('trailhead'), region.regionId).toEqual(region.trailhead);
+            }
         });
     });
 

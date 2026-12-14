@@ -741,6 +741,16 @@
           "point": true,
           "rotation": 0,
           "visible": true
+        },
+        {
+          "id": 67,
+          "name": "trailhead",
+          "type": "",
+          "x": 396,
+          "y": 156,
+          "point": true,
+          "rotation": 0,
+          "visible": true
         }
       ]
     },
@@ -763,6 +773,6 @@
       ]
     }
   ],
-  "nextobjectid": 67,
+  "nextobjectid": 68,
   "nextlayerid": 5
 }

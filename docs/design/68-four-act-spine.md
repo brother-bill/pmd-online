@@ -2060,10 +2060,14 @@ half) and the old well ends on the act-complete card. The
   written the well was a narrated place, gray only in words. It is drawn
   now: `objects/Well_Old` in the plaza's corner, a gray copy until
   Jirachi's day 7 (see below).
-- **Owed (item 8, #6487): the Vow UI.** Azelf's first vow is a Keeper choice
-  (`vow-1`: yes, later, silent), recorded like any choice; the dimmed
-  screen, the page written letter by letter and the pen sound (§3.4) are
-  not built.
+- **Done (item 8, #6487, 2026-12-14): the Vow UI.** Azelf's first vow
+  (`vow-1`: yes, later, silent) is asked on the Vow page: the screen dims,
+  the prompt sits alone, and the pick is written letter by letter into a
+  Team Log page that slides away while the Partner's face watches
+  (`story-vow-page.ts`, beside the story box; a keeper choice with
+  `vow: true`). It is still the party's vote and records the same answer
+  as before. The pen sound is a stand-in, the text crawl's blip
+  (`vowPen` in `ui-sfx.config.ts`); the real one is #6495's to generate.
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
 - **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
@@ -2163,8 +2167,34 @@ plus reuse, 160 plan generations, $0 of credits):**
     day, and on 2026-12-13 A3-1a onto `HalfturnScene`, A3-7a and A3-7c onto
     `ObservatoryScene`, and A4-2a and Kirlia's masks talk onto
     `LastlightScene` (doc 70 §14.1, doc 71 §15 item 20), each handed over
-    by the square the same way. Region icons are doc 69 §8.2's. No region quest
-    board and no region dungeon doors yet (#6491).
+    by the square the same way. Region icons are doc 69 §8.2's.
+  - **The region's notice board** (2026-12-14, #6491): every region map has
+    a `board` station (`RegionMapDef.board`, a `board` point on each map's
+    Stations layer) that opens the bulletin board with `{ regionId }`, so it
+    posts the square's daily, story and rescue postings for that region's
+    dungeons only (`region-board-scope.ts`). It stands on the shared
+    notice-board prop (`notice-board-prop.ts`), except at Lastlight, whose
+    painting already shows one: that is Kirlia's own board (doc 71 §15 item
+    16), which keeps posting only the quests homed there. #6490 (the
+    `loyal-three-*` quests on Lastlight's board) can build on it.
+    `region-station-reach.spec.ts` walks to every station from every
+    arrival. A region map stages its stations on arrival
+    (`RegionScene.onDistrictCreate` calls `createStations`); before this none
+    did, so the regional Springs had stood with no keeper and no glow.
+  - **The region's dungeons, as one trailhead** (2026-12-14, #6491; operator
+    decision): §5's "that region's dungeons as doors on the map" is one
+    `trailhead` station per map (`RegionMapDef.trailhead`, a signpost on a
+    path leading out), named "Set Out Exploring". It opens the gate on the
+    region, every one of its dungeons listed there (`SetOutDialogData.focus`).
+    A door per dungeon (8 to 13 a map) was measured and does not fit: on
+    Halfturn, the Observatory and Lastlight there is not the open ground for
+    that many separate walk-up prompts. The map starts nothing itself: a run
+    chosen there is carried to the square, which starts it on the gate's one
+    path (`RegionScene.openRegionGate`, `set-out-handoff.ts`); a Visit to
+    another region walks straight there.
+    The later add-on, the owner's to ask for: a door for each of the
+    region's spine dungeons where a map has room (about three to five a map),
+    beside the trailhead, each opening the gate on its dungeon (#6491).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
@@ -2705,7 +2735,8 @@ owner may revisit:
   day 7; the well scene writes the row's beat.
 - **Day 4 is never pushed**, only nudged on the board: a festival is
   something you go to.
-- **The first vow is a Keeper choice** (`vow-1`) until the Vow UI exists.
+- **The first vow is a Keeper choice asked on the Vow page** (`vow-1`,
+  `vow: true`, #6487): the party's vote, as before, with the page as its box.
 - **Groudon's "say it to its face"** is always the hero's line when Kyogre
   came first (no extra choice).
 - **The shore-side question** (who was right, Kyogre or Groudon) offers
@@ -2757,14 +2788,17 @@ question.
   The owner was to decide after playing Act 2; both are built since: the
   Long Walk at the next dusk (`LONG_WALK_CLOCK`) and the Chasm the game day
   after the second festival (`ACT4_WALK_CLOCK`). Awaiting the owner.
-- #6487 **The Vow UI** (§3.4, §3.2 item 8): the dimmed screen, the page
-  written letter by letter and the pen sound. Vow 1 is a Keeper choice
-  (`vow-1`) today; Vows 2 and 3 (docs 70 and 71) share the ticket.
+- #6487 done **The Vow UI** (§3.4, §3.2 item 8): the dimmed screen, the
+  page written letter by letter and the pen, in `story-vow-page.ts` beside
+  the story box. Vows 1 to 3 and "Keep it." (docs 70 and 71) are asked on
+  it; what each records is unchanged. The pen sound is a stand-in, the
+  text crawl's blip (`vowPen`); generating the real one is #6495.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
   party (the Back Lanes chase is solo). The skip for a key scene a guest
   has already witnessed is built (2026-12-14, §3.8).
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room
-  (`WORLD_PUBLIC_ROOMS` and the relay), and a region quest board and
-  dungeon doors on each map.
+  (`WORLD_PUBLIC_ROOMS` and the relay). The notice board and the trailhead
+  on each map are built (2026-12-14, §5); doors for the spine dungeons where
+  a map has room are a later add-on, if the owner asks for them.

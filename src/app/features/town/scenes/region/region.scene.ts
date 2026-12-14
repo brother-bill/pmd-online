@@ -13,6 +13,8 @@ import {
 } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
+import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
+import { ambientPropDepth } from '../../../../core/scenes/hub-props/hub-ambient-props';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT2_LANDING_DEX_NOS, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
@@ -27,7 +29,10 @@ import {
     SKYREACH_MAP,
     REGION_BOARD_STATION,
     REGION_SPRING_STATION,
+    REGION_TRAILHEAD_STATION,
+    regionBoardDialogData,
     regionBoardStation,
+    regionTrailheadStation,
     regionSpringStation,
     regionZoneId,
     type RegionMapDef,
@@ -47,6 +52,14 @@ import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
+import { Scenes } from '../../../../shared/enums/scenes';
+import { isRegionVisit } from '../../services/world-map.service';
+import { isRegionSceneKey } from './region-scene-keys';
+import type { HubSetOutArrival } from '../hub-world/set-out-handoff';
+import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
+
+/** The trailhead's signpost: the square's own sign sheet (`objects/Sign.None`). */
+const TRAILHEAD_SIGN_KEY = 'Sign.None';
 
 /** The Spring's glow: the Luminous Spring's own pale cyan. */
 const SPRING_GLOW = 0x9fe8ff;
@@ -97,21 +110,51 @@ export abstract class RegionScene extends DistrictScene {
     }
 
     /**
-     * The region's Luminous Spring and its own quest board, where it has them
-     * (`RegionMapDef.spring`, `RegionMapDef.questBoard`).
+     * The region's notice board (`RegionMapDef.board`), its trailhead
+     * (`RegionMapDef.trailhead`), and its Luminous Spring where it has one
+     * (`RegionMapDef.spring`).
      */
     protected override districtStations(): readonly DistrictStationDef[] {
-        return [regionSpringStation(this.region), regionBoardStation(this.region)].filter(
+        return [regionSpringStation(this.region), regionBoardStation(this.region), regionTrailheadStation(this.region)].filter(
             (station): station is DistrictStationDef => station !== null,
         );
     }
 
     /**
-     * The Spring's water: a soft pool of light on the ground under its
-     * keeper, so the place reads as a spring on a painting that has none.
-     * It breathes unless the player asked for reduced motion.
+     * The trailhead's signpost (`Sign.None`, the square's own sign sheet),
+     * and the notice board's sheet for a region whose painting has no board
+     * (`notice-board-prop.ts`).
+     */
+    protected override onDistrictPreload(): void {
+        this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
+        if (this.region.board.painted) return;
+        preloadNoticeBoard({ load: this.load, assetUrl: path => this.assetService.getAssetUrl(path) });
+    }
+
+    /**
+     * The board, as the square stands its own (`mountNoticeBoard`), unless
+     * the painting already shows one. The trailhead's signpost, sorted by its
+     * row like the square's signs. The Spring's water: a soft pool of light
+     * on the ground under its keeper, so the place reads as a spring on a
+     * painting that has none. It breathes unless the player asked for
+     * reduced motion.
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        if (station.key === REGION_BOARD_STATION) {
+            if (this.region.board.painted) return;
+            const board = mountNoticeBoard(this, point);
+            if (board) this.registerLightingArt({ sprite: board, kind: 'actor' });
+            return;
+        }
+        if (station.key === REGION_TRAILHEAD_STATION) {
+            // A sheet that never loaded (a 404, an offline CDN) leaves the
+            // station working with no post on it, as the board does.
+            if (!this.textures.exists(TRAILHEAD_SIGN_KEY)) return;
+            const sign = this.add.image(point.x, point.y, TRAILHEAD_SIGN_KEY);
+            sign.setDepth(ambientPropDepth(sign.y + sign.displayHeight / 2));
+            this.registerLightingArt({ sprite: sign, kind: 'surface' });
+            return;
+        }
         if (station.key !== REGION_SPRING_STATION) return;
         this.springGlow = this.add
             .ellipse(point.x, point.y + 10, 44, 18, SPRING_GLOW, 0.4)
@@ -129,17 +172,25 @@ export abstract class RegionScene extends DistrictScene {
     }
 
     /**
-     * The Spring's dialog, told which region it is in: that region's forms are
-     * on offer. The quest board's, told which board it is: only the quests
-     * homed there are posted on it (doc 71 §15 item 16).
+     * The trailhead's gate, opened on this region (`openRegionGate`). The
+     * Spring's dialog, told which region it is in: that region's forms are
+     * on offer. The notice board's, told which region it is in: only the
+     * postings for that region's dungeons are on it, or, on a place's own
+     * board, only the quests homed there (`regionBoardDialogData`).
      */
     protected override openStation(key: string): Promise<void> {
+        if (key === REGION_TRAILHEAD_STATION) {
+            // Returns once the gate is asked for, as the square's gate does;
+            // the gate's answer is taken in `openRegionGate`.
+            void this.openRegionGate(this.region.regionId).catch(this.crashReports.reportRejection('region/trailhead'));
+            return Promise.resolve();
+        }
         const spring = key === REGION_SPRING_STATION && this.region.spring;
-        const board = key === REGION_BOARD_STATION ? this.region.questBoard : undefined;
+        const board = key === REGION_BOARD_STATION;
         if (!spring && !board) return Promise.resolve();
         this.dialogBusy = true;
         const closed = board
-            ? this.dialogService.openDialog(BULLETIN_BOARD_DIALOG, { data: { board: board.board } }).closed
+            ? this.dialogService.openDialog(BULLETIN_BOARD_DIALOG, { data: regionBoardDialogData(this.region) }).closed
             : this.dialogService.open(LuminousSpringDialogComponent, {
                   data: { regionId: this.region.regionId } satisfies LuminousSpringDialogData,
               }).closed;
@@ -147,6 +198,37 @@ export abstract class RegionScene extends DistrictScene {
             this.dialogBusy = false;
         });
         return Promise.resolve();
+    }
+
+    /**
+     * Set Out Exploring, opened from this map on `focus`: one of the
+     * region's dungeons, or the region itself (`SetOutDialogData.focus`).
+     * Nothing starts here (`set-out-handoff.ts`): a place, a story run, a
+     * seeded run, the Pit or the Raid is carried to the square, which takes
+     * it on the gate's one path, so the SOS refusal, a parked run's resume
+     * and a claimed rescue's seed all apply. A visit to another region walks
+     * straight there, as the square would send it; a visit to this one, or
+     * backing out, leaves the player where they stand.
+     */
+    protected async openRegionGate(focus: string): Promise<void> {
+        if (this.worldMap.isOpen()) return;
+        this.dialogBusy = true;
+        let choice: SetOutResult | undefined;
+        try {
+            choice = await this.worldMap.openGate({ focus });
+        } finally {
+            this.dialogBusy = false;
+        }
+        if (!choice || !this.scene.isActive()) return;
+        if (isRegionVisit(choice)) {
+            if (choice.sceneKey === this.scene.key) return;
+            if (isRegionSceneKey(choice.sceneKey)) {
+                await this.transitionToLazy(choice.sceneKey, { from: 'gate' });
+                return;
+            }
+        }
+        const arrival: HubSetOutArrival & { from: string } = { from: 'region', setOut: choice };
+        await this.transitionTo(Scenes.HubWorld, arrival);
     }
 
     protected override onInit(data?: object): void {
@@ -159,11 +241,16 @@ export abstract class RegionScene extends DistrictScene {
      * only hears them when it installs them (`installStationInput`), and the
      * region maps shipped without it: the `[E]` prompt showed and every press
      * fell on the floor (owner 2026-11-04). Installed here, before the region's
-     * own staging, so no region can override it away. The arrival's story
-     * starts once that staging is up.
+     * own staging, so no region can override it away. The stations are
+     * staged here too (`createStations`): the board's prop, the trailhead's
+     * signpost and the Spring's keeper and glow (`decorateStation`). The
+     * region maps never staged them before #6491, so the Spring stood on bare
+     * sand with no keeper. The arrival's story starts once that staging is up.
      */
     protected override async onDistrictCreate(): Promise<void> {
         this.installStationInput();
+        await this.createStations();
+        if (!this.scene.isActive()) return;
         await this.onRegionCreate();
         this.startArrivalStory();
     }

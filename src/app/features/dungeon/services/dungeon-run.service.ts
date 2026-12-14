@@ -449,7 +449,7 @@ export class DungeonRunService implements RunInPlay {
      */
     notePartyPresence(present: boolean): void {
         this._partyPresent = present;
-        if (present && this.isActive() && !this.isTutorial() && !this.isStoryRun() && !this.isSeeded()) this._partyRun.set(true);
+        if (present && this.isActive() && !this.isTutorial() && !this.isSeeded()) this._partyRun.set(true);
     }
 
     /**
@@ -670,11 +670,18 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * Enter a story run (doc 68 §1.2: Team Rascal's chase), solo, like the
-     * tutorial: no missions, no party, no Well rested. It quicksaves under
-     * its own id like an expedition (R73), and a parked one comes back with
-     * its seed here and its floor through `setResume`. False for an id
+     * Enter a story run (doc 68 §1.2: Team Rascal's chase): no missions, no
+     * SOS, no first-clear, no Well rested. It quicksaves under its own id
+     * like an expedition (R73), and a parked one comes back with its seed
+     * here and its floor through `setResume`. False for an id
      * `story-runs.config.ts` does not declare.
+     *
+     * In a party (doc 68 §3.2 item 5b, §3.8) it is a party run like any
+     * other: started with company it latches `partyRun`, the starter's run
+     * start carries it (`startPartyRun`), a follower builds it from that
+     * (`HubWorldScene.followPartyRun`) and a rejoiner from
+     * `describeForParty`. The boss floor credits each follower's own save
+     * (`BossFloor.guestOutcome`).
      */
     startStoryRun(id: string, runSeed?: number): boolean {
         const story = storyRun(id);
@@ -684,7 +691,7 @@ export class DungeonRunService implements RunInPlay {
         this._dungeon.set(story.def);
         this._dojoUnrestricted.set(false);
         this._runSeed.set(this.seedForNewRun(runSeed));
-        this._partyRun.set(false);
+        this._partyRun.set(this._partyPresent);
         this.resetTownCarry(false);
         return true;
     }
@@ -716,13 +723,18 @@ export class DungeonRunService implements RunInPlay {
      * - a seeded run (doc 87 §4.1): solo by rule, so a seeded run never
      *   pulls a teammate in after it, and nobody follows one.
      *
+     * A story run answers (doc 68 §3.2 item 5b) under its own id, so a
+     * rejoiner lands in the chase the party is in. A member on a build from
+     * before party story runs cannot build that id and sits it out as
+     * `unknown-dungeon`.
+     *
      * The mission plan is retained: a late joiner needs the same physical
      * objectives before the floor snapshot tells it which are already done.
      * So is the host's first-clear word: whoever answers, a rejoiner enters
      * under the same cap as the party it is rejoining.
      */
     describeForParty(floor: number): RunStartPayload | null {
-        if (this.isDojo() || this.isTutorial() || this.isStoryRun() || this.isSeeded()) return null;
+        if (this.isDojo() || this.isTutorial() || this.isSeeded()) return null;
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
@@ -736,8 +748,10 @@ export class DungeonRunService implements RunInPlay {
         if (weekKey !== null) payload.raidWeekKey = weekKey;
         if (this.hostFirstClear()) payload.hostFirstClear = true;
         if (this.partyVotesEnabled()) payload.partyVoteVersion = 1;
-        // A rejoiner plays the same scene as the party it rejoins.
-        const story = this.partyStory();
+        // A rejoiner plays the same scene as the party it rejoins. A story
+        // run's word rides along as its run start carried it, though the
+        // boss floor credits a story run's follower by the run's own beat.
+        const story = this.partyStory() ?? (this.isStoryRun() ? this._partyStory : null);
         if (story) payload.storyBeat = story.beat ?? '';
         if (story?.floors) payload.storyFloors = [...story.floors];
         // A solo descent a member joins late: the joiner caps the same way.
