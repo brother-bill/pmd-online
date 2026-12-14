@@ -1,0 +1,31 @@
+import type { ShopCheckoutChoice } from '../kecleon-shop';
+import type { EntityAction } from './entity-types';
+
+/**
+ * The prompts a run puts to the player that are answered yes or no. A null
+ * answer is a prompt withdrawn unanswered (`LeaveAnswer`): the floor moved
+ * on while it stood open.
+ */
+export type PlayerYesNoPrompt =
+    | 'stairs'
+    | 'hidden-stairs'
+    | 'sealed-stairs'
+    | 'leave-mission'
+    | 'delivery'
+    | 'ally-revive'
+    | 'shop-sell';
+
+/**
+ * One command the turn engine accepted from the player (`TurnEngine.onPlayerInput`):
+ * the leader's action at the prompt, or an answer to a prompt the run put to
+ * them. A seeded attempt's input log is built from these (doc 87 §5.3,
+ * SR-6, `seeded-input-recorder.ts`).
+ */
+export type PlayerInput =
+    | { readonly kind: 'action'; readonly action: EntityAction }
+    | { readonly kind: 'choice'; readonly prompt: PlayerYesNoPrompt; readonly answer: boolean | null }
+    /** Learning a move with four known: the one forgotten, or null to keep them. */
+    | { readonly kind: 'choice'; readonly prompt: 'learn-move'; readonly forget: string | null }
+    /** An item stepped on with the bag full: the slot dropped for it, or null to leave it. */
+    | { readonly kind: 'choice'; readonly prompt: 'full-bag'; readonly drop: number | null }
+    | { readonly kind: 'choice'; readonly prompt: 'checkout'; readonly answer: ShopCheckoutChoice };

@@ -218,6 +218,7 @@ import { entityName, who } from './log-ref';
 import { megaHoldHint, megaHoldLogLine } from '../mega-floor-hint';
 import { bellyWarningLevel, type BellyWarningLevel } from './belly-warning';
 import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-round-diagnostics';
+import type { PlayerInput } from './player-input';
 
 /**
  * The two log keys this file says most often (doc 30 §1.7). Named so a
@@ -527,6 +528,15 @@ export class TurnEngine implements TurnEngineContext {
     /** Ask the player before spending a Reviver Seed on a fainted ALLY
      *  (doc 06 §3.4 amendment): resolves true to revive. Unset = never. */
     onConfirmAllyRevive?: (ally: DungeonEntity) => Promise<boolean>;
+    /**
+     * Every command this engine accepts from the player (doc 87 §5.3, SR-6):
+     * the leader's action as the prompt hands it over, and each answer to a
+     * prompt the run puts to them (`PlayerInput`). A seeded attempt's input
+     * log listens here. An observer only: it reads what was decided, draws
+     * nothing and changes nothing, so a run plays the same with it set or not.
+     * Never an MP world tick (`synthetic`), which nobody chose.
+     */
+    onPlayerInput?: (input: PlayerInput) => void;
     /**
      * A Reviver Seed (the bag's, or the ally's own held one) stood a fainted
      * ALLY back up. The faint was already announced (`ENTITY_DEFEATED` goes
@@ -1068,7 +1078,10 @@ export class TurnEngine implements TurnEngineContext {
     onMoveReplacePrompt?: (entity: DungeonEntity, newMove: string) => Promise<string | null>;
 
     async promptMoveReplace(entity: DungeonEntity, newMove: string): Promise<string | null> {
-        return this.onMoveReplacePrompt ? this.onMoveReplacePrompt(entity, newMove) : null;
+        if (!this.onMoveReplacePrompt) return null;
+        const forget = await this.onMoveReplacePrompt(entity, newMove);
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'learn-move', forget });
+        return forget;
     }
 
     /**
@@ -1116,7 +1129,9 @@ export class TurnEngine implements TurnEngineContext {
         missionId?: string,
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
-        const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        const asked = this.onFullBagPrompt;
+        const index = (await asked?.(itemKey)) ?? null;
+        if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'full-bag', drop: index });
         // removeInventorySlot refuses a sticky slot, which is also the
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
@@ -1195,7 +1210,9 @@ export class TurnEngine implements TurnEngineContext {
             amount: sheet.total,
         });
         this.recordShopCheckoutBoundary('checkout-prompt', this.onShopCheckoutPrompt ? 'registered' : 'absent');
-        const choice = (await this.onShopCheckoutPrompt?.(sheet)) ?? 'put-back';
+        const asked = this.onShopCheckoutPrompt;
+        const choice = (await asked?.(sheet)) ?? 'put-back';
+        if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'checkout', answer: choice });
         this.recordShopCheckoutBoundary('checkout-resolved', choice);
 
         if (choice === 'pay' && payShopDebt(this.store)) {
@@ -1274,7 +1291,9 @@ export class TurnEngine implements TurnEngineContext {
         }
         const dungeonLevel = this.shopDungeonLevel();
         const price = dungeonSellPrice(def.sellPrice, dungeonLevel);
-        const accepted = (await this.onShopSellPrompt?.({ itemKey, name, price })) ?? false;
+        const asked = this.onShopSellPrompt;
+        const accepted = (await asked?.({ itemKey, name, price })) ?? false;
+        if (asked) this.onPlayerInput?.({ kind: 'choice', prompt: 'shop-sell', answer: accepted });
         if (!accepted) {
             this.addMessage('dungeon.log.shop.kept', { item: name });
             return;
@@ -1684,6 +1703,7 @@ export class TurnEngine implements TurnEngineContext {
                 // before the sprite commits to a step or a swing.
                 this.atStage('player-prompt');
                 playerAction = await this.playerAdapter.waitForAction(this);
+                if (this.running && !playerAction.synthetic) this.onPlayerInput?.({ kind: 'action', action: playerAction });
                 // The round is timed from the action, not from however long
                 // the prompt stood open.
                 roundFrame = this.playerAdapter.frameNumber?.() ?? null;
@@ -8576,7 +8596,11 @@ export class TurnEngine implements TurnEngineContext {
      * owns the client's tile is the one that clears it.
      */
     private async offerDelivery(offer: DeliveryOffer): Promise<void> {
-        const give = this.onDeliveryOffer ? await this.onDeliveryOffer(offer) : true;
+        let give = true;
+        if (this.onDeliveryOffer) {
+            give = await this.onDeliveryOffer(offer);
+            this.onPlayerInput?.({ kind: 'choice', prompt: 'delivery', answer: give });
+        }
         this.tileHandler.resolveDelivery(offer, give, this);
     }
 
@@ -8615,6 +8639,7 @@ export class TurnEngine implements TurnEngineContext {
     private async offerPlainStairs(at: GridPosition): Promise<boolean> {
         if (this.onConfirmStairs) {
             const answer = await this.onConfirmStairs();
+            this.onPlayerInput?.({ kind: 'choice', prompt: 'stairs', answer });
             if (this.withdrawn(answer)) return false;
             if (!answer) {
                 this.addMessage('dungeon.log.stairs.stayed');
@@ -8659,6 +8684,7 @@ export class TurnEngine implements TurnEngineContext {
     private async confirmLeavingUnfinishedMission(): Promise<boolean> {
         if (!this.floorMissionPending?.() || !this.onLeaveUnfinishedMission) return true;
         const answer = await this.onLeaveUnfinishedMission();
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'leave-mission', answer });
         if (this.withdrawn(answer)) return false;
         if (answer) return true;
         this.addMessage('dungeon.log.stairs.mission-stayed');
@@ -8668,6 +8694,7 @@ export class TurnEngine implements TurnEngineContext {
     private async offerHiddenStairs(): Promise<boolean> {
         if (!this.onHiddenStairs) return false;
         const answer = await this.onHiddenStairs();
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'hidden-stairs', answer });
         if (this.withdrawn(answer)) return false;
         if (!answer) {
             this.addMessage('dungeon.log.stairs.hidden-declined');
@@ -8715,6 +8742,7 @@ export class TurnEngine implements TurnEngineContext {
     private async offerSealedStairs(at?: GridPosition): Promise<boolean> {
         if (!this.onSealedStairs) return false;
         const answer = await this.onSealedStairs();
+        this.onPlayerInput?.({ kind: 'choice', prompt: 'sealed-stairs', answer });
         if (this.withdrawn(answer)) return false;
         if (!answer) {
             this.addMessage('dungeon.log.stairs.sealed-declined');
@@ -9152,6 +9180,7 @@ export class TurnEngine implements TurnEngineContext {
             this.nextReviverSeed() !== null
         ) {
             const useIt = await this.tracked('ally-revive-prompt', this.onConfirmAllyRevive(defeated));
+            this.onPlayerInput?.({ kind: 'choice', prompt: 'ally-revive', answer: useIt });
             const seed = useIt ? this.nextReviverSeed() : null;
             if (seed) {
                 this.store.removeFromInventory(seed.itemKey);

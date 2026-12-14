@@ -962,6 +962,14 @@ export const BALANCE = {
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
+     * How long a recorded seeded attempt's input log (doc 87 §5.3, SR-6) is
+     * kept on the device without its end being answered, in ms. A log is
+     * dropped as soon as the server answers its end; this is for an attempt
+     * abandoned mid-run, whose end never goes. Eight days outlast the
+     * weekly's week, after which the server refuses the attempt anyway.
+     */
+    seededInputLogKeepMs: 8 * 24 * 60 * 60 * 1000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
