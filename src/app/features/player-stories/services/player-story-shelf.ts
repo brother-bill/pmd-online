@@ -1,11 +1,9 @@
 import { Injectable, inject } from '@angular/core';
-import type { Provider } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { firstValueFrom } from 'rxjs';
 import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import {
-    PLAYER_STORY_SHELF,
     type PlayerStoryPlayOutcome,
     type PlayerStoryShelf,
     type PlayerStoryShelfListing,
@@ -27,6 +25,10 @@ import { ScenePackPlayerService } from './scene-pack-player.service';
  *
  * The caller closes its own dialogs first, as the ledger's staged replay
  * does: the painted stage is drawn on the game's canvas, under any dialog.
+ *
+ * Its own chunk: the app provides `LazyPlayerStoryShelf`
+ * (`player-story-shelf.lazy.ts`), which fetches this file on first use, so
+ * nothing here is on the boot path.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerStoryShelfService implements PlayerStoryShelf {
@@ -60,7 +62,8 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
         const findings = validateScenePack(read.stored.pack, gameScenePackRegistries({ english }));
         if (findings.length > 0) return 'unreadable';
         const played = await this.player.play(read.stored.pack);
-        return played.ok ? 'played' : 'unavailable';
+        if (played.ok) return 'played';
+        return played.reason === 'solo' ? 'solo' : 'unavailable';
     }
 
     /** The English pack every key is checked against (doc 90 §1.3): loaded at boot as the default language. */
@@ -74,9 +77,4 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
         const ref = this.dialogs.openDialog(SCENE_EDITOR_DIALOG, id === null ? {} : { data: { packId: id } });
         await firstValueFrom(ref.closed, { defaultValue: undefined });
     }
-}
-
-/** `PLAYER_STORY_SHELF` is this feature's store and editor. Provided once, in `app.config.ts`. */
-export function providePlayerStoryShelf(): Provider {
-    return { provide: PLAYER_STORY_SHELF, useExisting: PlayerStoryShelfService };
 }

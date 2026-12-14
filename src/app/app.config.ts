@@ -55,7 +55,7 @@ import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-g
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
-import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf';
+import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';

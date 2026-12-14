@@ -16989,7 +16989,14 @@
                 "title": "Diálogos de la historia"
             },
             "player": {
-                "pictureMissing": "Aquí va una imagen, pero no está en este dispositivo. Su descripción:"
+                "pictureMissing": "Aquí va una imagen, pero no está en este dispositivo. Su descripción:",
+                "mapStage": {
+                    "title": "Tu historia",
+                    "staging": "Preparando tu historia en el mapa…",
+                    "playing": "Reproduciendo tu historia en el mapa. Nada de esto se guarda.",
+                    "returning": "Volviendo a donde estabas…",
+                    "leave": "Salir de la historia"
+                }
             }
         }
     },

@@ -19,9 +19,9 @@ import { StorySayService } from '../story/services/story-say.service';
 import type { StoryLine, StoryTextResult } from '../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { builtCatalogScenes, catalogSceneToPack, catalogScenePack } from './lib/catalog-to-pack';
 import { keeperSceneToPack, keeperSpeciesOf } from './lib/keeper-to-pack';
-import type { PackStage } from './scenes/scene-pack-player';
+import { SwitchingPackStage, type StandingStage } from './scenes/switching-pack-stage';
 import { PLAYER_STORY_IMAGE_BACKEND } from './services/player-image.store';
-import { PACK_STAGE_FACTORY, ScenePackPlayerService, type PackStageInput } from './services/scene-pack-player.service';
+import { PACK_MAP_STAGES, PACK_STAGE_FACTORY, ScenePackPlayerService, type PackMapStages, type PackStageInput } from './services/scene-pack-player.service';
 
 /**
  * PS-5's acceptance (doc 90 §2): a player's story never writes the real
@@ -119,7 +119,36 @@ function forkPack(): { name: string; pack: ScenePack } {
     };
 }
 
-const PACKS = [...keeperPacks(), ...catalogPacks(), fixturePack(), forkPack()];
+/** A story on two maps and a painting between (doc 90 §1.4, PS-6): the square's board, the Guild Grounds, a painting. */
+function mapPack(): { name: string; pack: ScenePack } {
+    const say = (text: string) => ({ kind: 'line' as const, who: 'cast:nib', say: { text, lang: 'en' } });
+    return {
+        name: 'a walk round town',
+        pack: {
+            format: SCENE_PACK_FORMAT,
+            version: SCENE_PACK_VERSION,
+            id: PACK_ID,
+            title: { text: 'A walk round town' },
+            lang: 'en',
+            cast: [{ id: 'nib', species: 'Bidoof', name: { text: 'Nib' }, present: true, place: { at: 'left' } }],
+            premises: [],
+            images: [],
+            acts: [{
+                id: 'a',
+                title: { text: 'Town' },
+                scenes: [
+                    { id: 'square', title: { text: 'The square' }, stage: { map: 'town:square' }, blocks: [say('The board!'), { kind: 'direction', do: 'walk', who: 'nib', to: { at: 'board', step: { x: -2, y: 0 } } }] },
+                    { id: 'square-again', title: { text: 'Still the square' }, stage: { map: 'town:square' }, blocks: [say('Still here.')] },
+                    { id: 'north', title: { text: 'The Guild Grounds' }, stage: { map: 'town:guild-grounds' }, blocks: [say('The dojo.'), { kind: 'direction', do: 'walk', who: 'nib', to: { at: 'dojo' } }] },
+                    { id: 'after', title: { text: 'After' }, stage: { backdrop: 'pond-morning' }, blocks: [say('What a day.')] },
+                ],
+            }],
+            start: { act: 'a', scene: 'square' },
+        },
+    };
+}
+
+const PACKS = [...keeperPacks(), ...catalogPacks(), fixturePack(), forkPack(), mapPack()];
 
 const roster = [
     { id: 'r-hero', species: 'Pikachu', dexNo: 25, partySlot: 0, recruitedAt: '2026-01-01', shiny: true },
@@ -153,7 +182,7 @@ function translate(key: string, params?: Record<string, unknown>): string {
     }
 }
 
-function setup() {
+function setup(opts: { company?: boolean } = {}) {
     const profile = {
         id: 'main',
         teamName: 'Team Spec',
@@ -188,41 +217,71 @@ function setup() {
         }),
     };
     const staged: string[] = [];
+    const scene = {} as Phaser.Scene;
+    // The real switching stage over recording ones: a painted stage, or a
+    // map stage once the sitting has travelled there.
     const recordingStage = (input: PackStageInput) => {
-        const stage: PackStage = {
-            setScene: async (_act, scene) => {
-                staged.push(`scene:${scene.id}`);
-                const ref = scene.stage;
-                if ('image' in ref) {
-                    const slot = input.pack.images.find(candidate => candidate.id === ref.image) ?? null;
-                    const key = slot ? await input.picture(slot) : null;
-                    return { missingPicture: key ? null : slot };
-                }
-                return { missingPicture: null };
+        const recording = (): StandingStage => ({
+            stage: {
+                setScene: async (_act, scene) => {
+                    staged.push(`scene:${scene.id}`);
+                    const ref = scene.stage;
+                    if ('image' in ref) {
+                        const slot = input.pack.images.find(candidate => candidate.id === ref.image) ?? null;
+                        const key = slot ? await input.picture(slot) : null;
+                        return { missingPicture: key ? null : slot };
+                    }
+                    return { missingPicture: null };
+                },
+                direct: async block => void staged.push(block.do),
+                strike: async () => void staged.push('strike'),
             },
-            direct: async block => void staged.push(block.do),
-            strike: async () => void staged.push('strike'),
-        };
-        return { stage, prepare: async () => undefined, isActive: () => true };
+            isActive: () => true,
+        });
+        const stage = new SwitchingPackStage({
+            sceneNow: () => input.currentScene(),
+            painted: async () => recording(),
+            map: async entryId => ((await input.maps?.goTo(entryId)) ? recording() : null),
+        });
+        return { stage, prepare: async () => undefined, isActive: () => stage.isActive() };
+    };
+    // The map stages: town's park and put back, proved byte for byte in
+    // `town/services/story-stage/map-stage-save.spec.ts`. Here, what the
+    // player asks of them and in what order.
+    const travel: string[] = [];
+    const mapStages: PackMapStages = {
+        open: async () => {
+            if (opts.company) return { ok: false, reason: 'company' };
+            travel.push('open');
+            return {
+                ok: true,
+                visit: {
+                    goTo: async entryId => (travel.push(`go ${entryId}`), true),
+                    left: () => false,
+                    close: async () => void travel.push('close'),
+                },
+            };
+        },
     };
     TestBed.configureTestingModule({
         providers: [
+            { provide: PACK_MAP_STAGES, useValue: mapStages },
             { provide: SaveService, useValue: save },
             { provide: UnlockLedgerStore, useValue: ledger },
             { provide: TranslationService, useValue: { instant: translate } },
             { provide: StorySayService, useValue: storySay },
-            { provide: SceneService, useValue: { getCurrentScene: () => ({}) as Phaser.Scene } },
+            { provide: SceneService, useValue: { getCurrentScene: () => scene } },
             { provide: PLAYER_STORY_IMAGE_BACKEND, useValue: null },
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
             { provide: PACK_STAGE_FACTORY, useValue: recordingStage },
         ],
     });
-    return { service: TestBed.inject(ScenePackPlayerService), writes, box, staged };
+    return { service: TestBed.inject(ScenePackPlayerService), writes, box, staged, travel };
 }
 
 describe('pack-player.no-save-writes: a player\'s story never writes the real save', () => {
     it(`plays every pack the game makes from its own scenes (${PACKS.length}), both ways, with no write`, async () => {
-        const { service, writes, box, staged } = setup();
+        const { service, writes, box, staged, travel } = setup();
         expect(PACKS.length).toBeGreaterThan(400);
         const seen = { lines: 0, choices: 0, directions: 0 };
         for (const answering of ['first', 'last'] as const) {
@@ -247,6 +306,9 @@ describe('pack-player.no-save-writes: a player\'s story never writes the real sa
         }
         expect(writes).toEqual([]);
         expect(box.retired).toBe(PACKS.length * 2);
+        // Only the map pack held the map stages, once a sitting, and gave them back.
+        expect(travel.filter(step => step === 'open')).toHaveLength(2);
+        expect(travel.filter(step => step === 'close')).toHaveLength(2);
         // Not a vacuous sweep: the packs said, asked and staged a great deal.
         expect(seen.lines).toBeGreaterThan(5000);
         expect(seen.choices).toBeGreaterThan(200);
@@ -275,6 +337,23 @@ describe('pack-player.no-save-writes: a player\'s story never writes the real sa
         expect(lines[4]!.choice?.options.map(option => [option.key, option.label, option.lang])).toEqual([['left', 'Left', 'en'], ['right', 'Right', 'en']]);
         expect(lines[5]!.speaker).toMatchObject({ name: 'Pikachu', who: 'hero', variant: { shiny: true } });
         expect(staged).toEqual(['scene:start', 'scene:left', 'scene:end', 'strike']);
+    });
+
+    it('holds the map stages around a sitting that stands on a map, and travels only when the map changes', async () => {
+        const { service, writes, travel } = setup();
+        const outcome = await service.play(mapPack().pack);
+        expect(outcome.ok && outcome.result.reason).toBe('finished');
+        expect(travel).toEqual(['open', 'go town:square', 'go town:guild-grounds', 'close']);
+        expect(writes).toEqual([]);
+    });
+
+    it('refuses a map-stage story in company: it plays alone (doc 90 §9)', async () => {
+        const { service, box, travel } = setup({ company: true });
+        await expect(service.play(mapPack().pack)).resolves.toEqual({ ok: false, reason: 'solo' });
+        expect(box.said).toEqual([]);
+        expect(travel).toEqual([]);
+        // A painted story still plays in company.
+        expect((await service.play(forkPack().pack)).ok).toBe(true);
     });
 
     it('holds this folder to the rule: only the player service touches the save, and only to read for display', () => {

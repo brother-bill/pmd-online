@@ -107,6 +107,8 @@ export type PlayerStoryPlayOutcome =
     | 'missing'
     /** It is stored but cannot be read or does not pass the game's checks. */
     | 'unreadable'
+    /** It stands a scene on a map, which plays only alone (doc 90 §9), and other players are here. */
+    | 'solo'
     /** Nothing can play a pack in this build, or right now. */
     | 'unavailable';
 

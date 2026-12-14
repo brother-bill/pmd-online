@@ -21,7 +21,11 @@ import { FeatureGateService } from '../feature-gate.service';
 import { bossFloorDungeon } from '../../lib/story-stage/story-timeline';
 import { DEFAULT_STAGE_TEAM, StoryStageService, UNWATCHED } from './story-stage.service';
 import type { StageScene, StageTeam, StageWatch } from './story-stage.service';
+import { mapPreviewEntry, mapPreviewRoute, mapStageOf } from '../../../../shared/config/maps/map-preview-registry';
 import type { MapPreviewSceneKey } from '../../../../shared/config/maps/map-preview-registry';
+
+/** The banner's title while a player's story holds the map stages (`SceneReplayStatus.story`). */
+export const MAP_STAGE_TITLE_KEY = 'story.playerStories.player.mapStage.title';
 
 /** How often the end of a replayed scene is looked for. */
 export const REPLAY_POLL_MS = 250;
@@ -46,7 +50,33 @@ export interface ReplayOrigin {
 export interface SceneReplayStatus {
     titleKey: string;
     phase: 'staging' | 'playing' | 'returning';
+    /** A player's own story on a map stage (doc 90 §1.4, PS-6), not one of ours: the banner says so. */
+    story?: true;
 }
+
+/** Why a player's story cannot stand a scene on a map now. */
+export type MapStageRefusal = SceneStageBlock | 'backup';
+
+/**
+ * A player's story holding the map stages (doc 90 §1.4, PS-6): the real
+ * save parked, every map entered in quiet, the save put back at the end.
+ */
+export interface MapStageVisit {
+    /**
+     * Stand on map stage `entryId` (a `MAP_STAGE_ENTRIES` row), entered as
+     * the map browser enters it: no beat is handed out, the square skips its
+     * entry flow, and a camp is drawn on that camp's ground. True once the
+     * walker stands there free; false when it never came up, or Leave was
+     * pressed.
+     */
+    goTo(entryId: string): Promise<boolean>;
+    /** Leave was pressed on the banner: the sitting is over. */
+    left(): boolean;
+    /** The real save back exactly as parked, and the walk to where the player stood. Once. */
+    close(): Promise<void>;
+}
+
+export type MapStageOpening = { readonly ok: true; readonly visit: MapStageVisit } | { readonly ok: false; readonly reason: MapStageRefusal };
 
 /** The slice of a live scene the replay reads beyond the stage's own. */
 interface ReplayScene extends StageScene {
@@ -59,6 +89,12 @@ interface ReplayScene extends StageScene {
 interface ParkedReplay {
     save?: unknown;
     ledgerQueued?: unknown;
+    /**
+     * Each roster entry's quiz nature, by id: local to the device, so the
+     * save blob (`PmdRosterEntrySchema`) does not carry it, and an import
+     * alone would drop it from every starter.
+     */
+    rosterNatures?: unknown;
 }
 
 /**
@@ -163,9 +199,7 @@ export class SceneLedgerStageService implements SceneLedgerStage {
             const profile = await this.save.getProfile();
             const rankTier = rankForRp(profile.rankPoints ?? 0).tier;
             const levels = await this.stage.teamLevels(this.stage.levelFor(step));
-            const blob = await this.sync.buildSaveBlob();
-            const queued = (await this.ledger.queued(Number.MAX_SAFE_INTEGER)).map(row => row.id);
-            if (!this.parked.writeBackup({ save: blob, ledgerQueued: queued }, new Date(), 'replay')) return 'backup';
+            if (!this.parked.writeBackup(await this.parkedRecord(), new Date(), 'replay')) return 'backup';
             let outcome: SceneStageOutcome = 'failed';
             try {
                 this.dialogs.closeAll();
@@ -199,6 +233,86 @@ export class SceneLedgerStageService implements SceneLedgerStage {
             this._status.set(null);
             this.leaving = false;
         }
+    }
+
+    /**
+     * Hold the map stages for a player's story (doc 90 §1.4 and §2, PS-6):
+     * the ledger replay's park and put back, around a sitting rather than
+     * one of our scenes.
+     *
+     * The real save is parked whole (`kind: 'replay'`, so a reload puts it
+     * back at boot and the cloud push, the unlock ledger and the Register
+     * hold meanwhile), and nothing is written over it: the story plays on
+     * the player's own save, and whatever a map writes on arrival, or a
+     * station, a day roll or a gift writes while it stands there, lands on
+     * that copy. `close` imports the parked blob as it was, play time
+     * included, so the real save comes back byte for byte, and the quiet the
+     * maps were entered in (`MapPreviewStateService`) ends only after it.
+     *
+     * Refused in company (§9: a map stage would walk this player away from
+     * the others), on a dungeon floor, and over anything already parked or
+     * previewed.
+     */
+    async openMapStage(): Promise<MapStageOpening> {
+        const blocked = this.blocker();
+        if (blocked) return { ok: false, reason: blocked };
+        const origin = this.origin();
+        if (!origin) return { ok: false, reason: 'busy' };
+        this.leaving = false;
+        this._status.set({ titleKey: MAP_STAGE_TITLE_KEY, phase: 'staging', story: true });
+        let parked = false;
+        try {
+            parked = this.parked.writeBackup(await this.parkedRecord(), new Date(), 'replay');
+        } finally {
+            if (!parked) {
+                this._status.set(null);
+                this.leaving = false;
+            }
+        }
+        if (!parked) return { ok: false, reason: 'backup' };
+        let closed = false;
+        const visit: MapStageVisit = {
+            goTo: async entryId => {
+                if (closed || this.leaving) return false;
+                const entry = mapPreviewEntry(entryId);
+                if (!entry?.target || !mapStageOf(entry)) return false;
+                this._status.set({ titleKey: MAP_STAGE_TITLE_KEY, phase: 'staging', story: true });
+                const route = mapPreviewRoute(entry.target);
+                // A camp stands on its own ground; any other stop keeps the
+                // ground already up, as the map browser does
+                // (`MapPreviewService.preview`): dropped before the handoff,
+                // it restarted the plot being left onto the save's ground.
+                this.mapPreview.begin(entry.id, route.terrain ?? this.mapPreview.terrain());
+                try {
+                    this.dialogs.closeAll();
+                    if (!(await this.stage.enterScene(route.scene, this.watch, route.data))) return false;
+                    return await this.stage.waitForControl(this.watch);
+                } catch (error) {
+                    this.crashReports.reportRejection('map-stage/travel')(error);
+                    return false;
+                } finally {
+                    if (!closed) this._status.set({ titleKey: MAP_STAGE_TITLE_KEY, phase: 'playing', story: true });
+                }
+            },
+            left: () => this.leaving,
+            close: async () => {
+                if (closed) return;
+                closed = true;
+                this._status.set({ titleKey: MAP_STAGE_TITLE_KEY, phase: 'returning', story: true });
+                try {
+                    await this.putBack(origin, { keepPlaytime: false, afterRestore: () => this.mapPreview.end() });
+                } catch (error) {
+                    this.crashReports.reportRejection('map-stage/put-back')(error);
+                } finally {
+                    // Whatever happened above, the quiet ends with the visit.
+                    if (this.mapPreview.active()) this.mapPreview.end();
+                    this._status.set(null);
+                    this.leaving = false;
+                }
+            },
+        };
+        this._status.set({ titleKey: MAP_STAGE_TITLE_KEY, phase: 'playing', story: true });
+        return { ok: true, visit };
     }
 
     // ─── the end of the scene ───
@@ -251,18 +365,23 @@ export class SceneLedgerStageService implements SceneLedgerStage {
 
     // ─── putting it back ───
 
-    /** The real save back, then the walk to where the player stood. */
-    private async putBack(origin: ReplayOrigin): Promise<void> {
+    /**
+     * The real save back, then the walk to where the player stood.
+     * `afterRestore` runs once the save is back and before the walk (a map
+     * stage's quiet ends there, so the origin is entered as in play).
+     */
+    private async putBack(origin: ReplayOrigin, opts: { keepPlaytime?: boolean; afterRestore?: () => void } = {}): Promise<void> {
         this.dialogs.closeAll();
         await this.stage.leaveDungeonIfIn();
         this.dialogs.closeAll();
         this.parked.setApplying(true);
         try {
-            const restored = await this.stage.withLoopAsleep(() => this.restoreParked());
+            const restored = await this.stage.withLoopAsleep(() => this.restoreParked(opts.keepPlaytime ?? true));
             if (!restored) return;
         } finally {
             this.parked.setApplying(false);
         }
+        opts.afterRestore?.();
         if (!(await this.stage.enterScene(origin.key as MapPreviewSceneKey, UNWATCHED, origin.data))) return;
         if (!(await this.stage.waitForControl())) return;
         if (origin.at) this.currentScene()?.player?.sprite?.body?.reset?.(origin.at.x, origin.at.y);
@@ -272,14 +391,16 @@ export class SceneLedgerStageService implements SceneLedgerStage {
      * Import the parked save and drop the backup. Rows the throwaway save
      * queued in the unlock ledger describe a save nobody played, and are
      * settled so they are never sent. False (the backup kept) when the
-     * parked save cannot be read.
+     * parked save cannot be read. `keepPlaytime` keeps the time played on
+     * the throwaway (a ledger replay); a map stage's restore is exact.
      */
-    private async restoreParked(): Promise<boolean> {
+    private async restoreParked(keepPlaytime = true): Promise<boolean> {
         const backup = this.parked.readBackup();
         const parked = backup?.blob as ParkedReplay | undefined;
         if (backup?.kind !== 'replay' || !parked?.save) return false;
         await this.progress.whenLoaded();
-        await this.save.importBlob(parked.save as Parameters<SaveService['importBlob']>[0], { keepPlaytime: true });
+        await this.save.importBlob(parked.save as Parameters<SaveService['importBlob']>[0], keepPlaytime ? { keepPlaytime: true } : {});
+        await this.putBackRosterNatures(parked.rosterNatures);
         const kept = new Set(Array.isArray(parked.ledgerQueued) ? (parked.ledgerQueued as string[]) : []);
         const queued = await this.ledger.queued(Number.MAX_SAFE_INTEGER);
         await this.ledger.settle(queued.filter(row => !kept.has(row.id)).map(row => row.id));
@@ -290,6 +411,25 @@ export class SceneLedgerStageService implements SceneLedgerStage {
     }
 
     // ─── plumbing ───
+
+    /** What a park holds: the save blob, the ledger rows already queued, and what the blob cannot carry. */
+    private async parkedRecord(): Promise<ParkedReplay> {
+        const blob = await this.sync.buildSaveBlob();
+        const queued = (await this.ledger.queued(Number.MAX_SAFE_INTEGER)).map(row => row.id);
+        const rosterNatures: Record<string, string> = {};
+        for (const entry of await this.save.getRoster()) if (entry.quizNature) rosterNatures[entry.id] = entry.quizNature;
+        return { save: blob, ledgerQueued: queued, rosterNatures };
+    }
+
+    /** Each parked starter's quiz nature back on its entry, once the blob is in. */
+    private async putBackRosterNatures(natures: unknown): Promise<void> {
+        if (!natures || typeof natures !== 'object' || Array.isArray(natures)) return;
+        const roster = await this.save.getRoster();
+        for (const entry of roster) {
+            const nature = (natures as Record<string, unknown>)[entry.id];
+            if (typeof nature === 'string' && entry.quizNature !== nature) await this.save.updateRosterEntry(entry.id, { quizNature: nature });
+        }
+    }
 
     private origin(): ReplayOrigin | null {
         const scene = this.currentScene();

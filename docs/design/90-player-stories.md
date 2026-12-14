@@ -230,6 +230,73 @@ stages come later (PS-6 in §11). An image or painting places its cast by
 anchors and wings, which `clampToFrame` (`stage-frame.ts`) already holds
 to the art.
 
+**As built (PS-6, 2026-12-13).** Map stages play, alone:
+
+- **Which maps.** `mapStageOf(entry)` (`map-preview-registry.ts`) says
+  which `MAP_PREVIEW_ENTRIES` rows stand a story up, and `MAP_STAGE_ENTRIES`
+  lists them: the outdoor maps whose ground is the same for every reader.
+  That is the square, the Guild Grounds and the Landing (each under its
+  town row and its story-stage row), the seven base camps (with the house
+  and stall the plot stands on them) and every friend area with a map. The
+  café, the Stadium floor, the player's own house and camp, the beach and
+  every painting are not map stages (a painting is a `{ backdrop }`).
+- **Which anchors.** `MAP_STAGE_ANCHOR_NAMES` (`map-stage-anchors.ts`),
+  `spawn` first on every map, then the map's own points: a district's
+  "Stations" layer, the square's stations. Numbered dressing (`pot_3`), the
+  friend areas' `keep-clear` markers and four points too far from their
+  ground (the Cave Stop's `entrance_north`, the Garden's `start` and
+  `house`, Mt. Cleft's `house`) are left out. The painted names are
+  published on every map too, laid out around `spawn` with one painted
+  tile to one map tile (`BALANCE.playerStories.mapTilePx`, 16 px: the
+  walker's body), so a cast member's `place`, which every scene shares,
+  and a converted Keeper scene's `keeper` steps mean something on a map.
+  `map-anchors.spec.ts` stands every map up from its committed files and
+  holds every published anchor to `station-reach.ts`'s flood: the spot the
+  stage sends a body to (`StageGround.nearest`) is reachable from `spawn`
+  and within `BALANCE.walkUpPromptRadiusPx` of its point. It also fails a
+  map point the table neither publishes nor explains.
+- **The validator** takes a map stage (`unknownMap` for a row that is none;
+  `mapStageNotYet` is gone) and checks a `{ walk }` or `{ fire }` anchor on
+  it against that map's names plus the painted ones. A cast member's
+  `place` stays painted names only.
+- **The scene** lends itself: `DistrictScene.holdForMapStage`
+  (`town/scenes/district/map-stage-host.ts`) holds and hides the walker,
+  builds the director and the cast stage on the map's own `StageGround`
+  and y-sort, adopts them as its story's (so the camp's 3D view draws
+  them), and gives everything back on `release`.
+- **The stage** is `MapPackStage` (`player-stories/scenes/`): the cast at
+  anchor points in world space, `{ walk }` routed round what is solid
+  (`StageActor.walkTo`; set down under Reduce motion), `{ pan }` onto a
+  body and back to `spawn` at the next scene, a cameo or prop placed by
+  painting pixels laid out around `spawn`, and `{ black }` over the map,
+  where silhouettes and shades play. `{ fire }` and `{ chains }` are
+  skipped, as on a painting. `SwitchingPackStage` strings stages together
+  in one sitting: painted scenes over whatever the player stands in, a
+  run of scenes on one map on one map stage, travel only when the map
+  changes.
+- **The save.** `SceneLedgerStageService.openMapStage` is the ledger
+  replay's park and put back around a whole sitting. The real save is
+  parked (`kind: 'replay'`, so a reload puts it back at boot) and nothing
+  is written over it, and every map is entered in the map browser's quiet
+  (`MapPreviewStateService`: no beat, no square entry flow, a camp on its
+  own ground). `close` imports the parked blob without `keepPlaytime`, so
+  the save comes back exact, ends the quiet, and walks the player back.
+  The banner reads "Playing your story on the map. Nothing here is kept."
+  with Leave story. `map-stage-save.spec.ts` proves it over the real
+  `SaveService` and `SyncService`: a sitting on two maps that writes money,
+  a flag, a bag row, the team name and rank leaves the save blob identical
+  to the byte (apart from `buildSaveBlob`'s own `savedAt` stamp) and every
+  row holding the same fields and values.
+  - The save blob does not carry a starter's `quizNature`
+    (`PmdRosterEntrySchema` does not declare it), so every park and put
+    back, the ledger's replays included, used to drop it. The park now
+    keeps each roster entry's nature beside the blob and writes it back
+    after the import. Declaring it in the contract (pmd-shared) would fix
+    the cloud round trip too.
+- **Solo.** `ScenePackPlayerService.play` answers `solo` for a pack with a
+  map scene while other players are here, and `busy` while a replay, a
+  preview or a dungeon floor holds the stage. The shelf answers `solo`.
+
 ### §1.5 Conditions are the pack's own
 
 `Condition` is `{ flag }` (a pack flag, set by a `{ set: flag }` direction
@@ -664,6 +731,16 @@ unreadable packs), `play(id)` and `edit(id | null)`. Its default,
 `SceneEditorDialogComponent` is only the frame and one keyed line saying
 the editor is not built. Nothing opens it before PS-8.
 
+**Off the boot path (PS-6, 2026-12-14).** `providePlayerStoryShelf()`
+(`player-story-shelf.lazy.ts`) provides `LazyPlayerStoryShelf`, a stand-in
+that fetches `PlayerStoryShelfService`'s chunk on the shelf's first list,
+play or edit (`PLAYER_STORY_SHELF_LOADER`), and asks again after a failed
+fetch. The store, validator, player and stages behind it are that chunk,
+so the production boot closure (`scripts/boot-js.mjs`) went from 10,127 KB
+to 10,052 KB of its 10,240 KB cap, and holds 1.5 KB of this feature (the
+stand-in and the editor's frame). Before the chunk is in, `available()`
+answers by the store's own rule (no IndexedDB, no store).
+
 **Option B: put the editor in `town`.** No new `FEATURE_ORDER` entry, and
 `town` already holds the catalog. But `town` is the busiest folder in the
 app, and the player-story code shares nothing with walking the square. A
@@ -945,8 +1022,8 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   from `scripts/audio/` to `shared/config/battle-sfx-keys.ts` so the game
   can read it. **Species** are spelled as the catalog spells them
   (`Nidoran-F`, not `Nidoran♀`).
-- **A map stage is refused** until PS-6: `unknownMap` for a map the preview
-  cannot stand up, `mapStageNotYet` for one it can.
+- **A map stage** was refused until PS-6. Since PS-6, `unknownMap` refuses
+  only a row that is no map stage (§1.4, as built).
 - **Ids**: scene ids are unique across the pack (`{ seen }` names a scene
   alone), and so are choice ids. Option ids are unique within their choice
   or premise. A `{ flag }` must be raised by some `{ set }` in the pack. A

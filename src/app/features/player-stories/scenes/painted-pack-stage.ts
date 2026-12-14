@@ -292,7 +292,7 @@ export class PaintedPackStage implements PackStage {
             const held = await overBlack(scene, inMs, { blankStage: true });
             return { stage: { held, size: PAINTED_STAGE_SIZE }, missingPicture: slot };
         }
-        // `{ blank }`, and a map stage, which the validator refuses until PS-6.
+        // `{ blank }` (a map stage never comes here: `SwitchingPackStage` stands it on its map).
         const held = await overBlack(scene, inMs, { blankStage: true });
         return { stage: { held, size: PAINTED_STAGE_SIZE }, missingPicture: null };
     }
