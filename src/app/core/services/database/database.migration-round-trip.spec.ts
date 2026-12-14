@@ -27,10 +27,10 @@ import { schemaFingerprint } from './schema-fingerprint';
  * is under test with no further work. The generator refuses a schema changed
  * without a version bump (RxDB DB6 for every existing save).
  *
- * Every strategy today is the identity (each version only ADDED optional
+ * Most strategies are the identity (each version only ADDED optional
  * fields), so "intact" means equal. A migration that genuinely reshapes a
- * document needs its expected value written out here — the spec should grow
- * at that point, not be loosened.
+ * document writes its expected value out in `MIGRATED` below — the spec
+ * grows at that point, it is not loosened.
  */
 
 const logger = { info: () => undefined };
@@ -218,8 +218,19 @@ const SAMPLES: Record<string, Doc> = {
         lootedTiles: ['3,4'],
         money: 50,
         raidWeekKey: '2026-W01',
+        publicSeed: 12345,
+        layoutSource: 'offline',
         updatedAt: '2026-01-05T06:00:00.000Z',
     },
+};
+
+/**
+ * What the newest step makes of the previous version's document, for the
+ * collections whose newest strategy is not the identity.
+ */
+const MIGRATED: Record<string, (doc: Doc) => Doc> = {
+    // v18 (doc 87 §9.2.3): every older run played its seed unsalted.
+    pmdRunState: doc => ({ ...doc, publicSeed: doc['runSeed'], layoutSource: 'offline' }),
 };
 
 /** The sample as a save written with `schema` could have held it. */
@@ -303,7 +314,7 @@ describe("save migrations: the previous version of every save opens with today's
             expect(await current.migrationNeeded()).toBe(false);
             const found = await current.findOne(String(doc[previous.primaryKey])).exec();
             expect(found, 'the document survived the migration').not.toBeNull();
-            expect(found!.toJSON()).toEqual(doc);
+            expect(found!.toJSON()).toEqual(MIGRATED[collection]?.(doc) ?? doc);
             expect(reset).toEqual([]);
         } finally {
             await database.close();

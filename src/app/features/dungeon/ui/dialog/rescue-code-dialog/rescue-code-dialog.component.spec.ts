@@ -25,6 +25,11 @@ import {
     normalizeRescueCode,
 } from '../../../lib/rescue-code/rescue-code';
 import type { Mission } from '@singularity/pmd-contracts';
+import { LayoutSeedService, type LayoutSeedRefusal } from '../../../services/layout-seed.service';
+import { offlineSeeds, saltedSeeds, type RunSeeds } from '../../../../../shared/lib/run-seeds/run-seeds';
+
+/** The stand-in server's layout seed for a public seed. */
+const layoutFor = (publicSeed: number) => (publicSeed ^ 0x5a5a5a5a) | 0;
 import { enText } from '../../../../../../testing/en-pack';
 
 /**
@@ -59,14 +64,16 @@ interface MountOptions {
     unlocked?: number;
     /** Runs parked on this save (default: none). */
     states?: PmdRunState[];
+    /** What the server says about a salted code (default: its layout seed). */
+    layout?: 'answers' | LayoutSeedRefusal;
 }
 
 async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}) {
     const missions: Mission[] = [];
     const close = vi.fn();
     const unlocked = options.unlocked ?? 104;
-    let pinned: number | null = null;
-    const launches: { dungeonId: string; seed: number | null }[] = [];
+    let pinned: number | RunSeeds | null = null;
+    const launches: { dungeonId: string; seed: number | RunSeeds | null }[] = [];
     const square = {
         openDebugRun: async (dungeonId: string) => {
             launches.push({ dungeonId, seed: pinned });
@@ -110,7 +117,7 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
                 provide: DungeonRunService,
                 useValue: {
                     isActive: () => false,
-                    pinNextRunSeed: (seed: number | null) => (pinned = seed),
+                    pinNextRunSeed: (seed: number | RunSeeds | null) => (pinned = seed),
                 },
             },
             { provide: SceneService, useValue: { getCurrentScene: () => square } },
@@ -119,6 +126,17 @@ async function mount(data: RescueCodeDialogData = {}, options: MountOptions = {}
             { provide: RescueService, useValue: { cancel: async () => null } },
             { provide: RescueOfferEscrowService, useValue: { setOffer: async () => 'no-sos' } },
             { provide: PmdAuthService, useValue: { accountVersion: 1 } },
+            {
+                provide: LayoutSeedService,
+                useValue: {
+                    salts: () => true,
+                    resolveCode: async (code: { seed: number; offline: boolean }) => {
+                        if (code.offline) return offlineSeeds(code.seed);
+                        const layout = options.layout ?? 'answers';
+                        return layout === 'answers' ? saltedSeeds(code.seed, layoutFor(code.seed)) : layout;
+                    },
+                },
+            },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(RescueCodeDialogComponent);
@@ -274,7 +292,8 @@ describe('acting on a code', () => {
             updatedAt: '2026-12-06T00:00:00.000Z',
         };
         const { fixture, host, close } = await mount({}, { states: [frozen] });
-        type(fixture, host, encodeRescueCode({ kind: 'a-ok', dungeonIndex: MT_THUNDER.index, floor: 4, seed: 7 }));
+        // The frozen run played offline, so its SOS, and the reply, say so.
+        type(fixture, host, encodeRescueCode({ kind: 'a-ok', dungeonIndex: MT_THUNDER.index, floor: 4, seed: 7, offline: true }));
         host.querySelector<HTMLButtonElement>('.entry .field-row button')!.click();
         await fixture.whenStable();
         fixture.detectChanges();
@@ -315,8 +334,25 @@ describe('mission codes', () => {
         type(fixture, host, MISSION);
         useButton(host).click();
         await fixture.whenStable();
-        expect(launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: 0x2c0ffee }]);
+        expect(launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: saltedSeeds(0x2c0ffee, layoutFor(0x2c0ffee)) }]);
         expect(closeAll).toHaveBeenCalled();
+    });
+
+    it('says a salted seed needs the server when it gave no answer, and starts nothing (doc 87 §9.2.3)', async () => {
+        for (const [layout, key] of [
+            ['seed-unreachable', 'story.rescue_code.mission.refusal.seed_unreachable'],
+            ['seed-retired', 'story.rescue_code.mission.refusal.seed_retired'],
+        ] as const) {
+            const { fixture, host, launches, closeAll } = await mount({}, { layout });
+            type(fixture, host, MISSION);
+            useButton(host).click();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            expect(launches).toHaveLength(0);
+            expect(closeAll).not.toHaveBeenCalled();
+            expect(status(host)).toBe(en(key, { dungeon: MT_THUNDER.displayName }));
+            TestBed.resetTestingModule();
+        }
     });
 
     it('says a locked dungeon is locked instead of starting', async () => {
@@ -398,7 +434,7 @@ describe('mission codes', () => {
         shareButton(host, en('story.rescue_code.mission.start')).click();
         await fixture.whenStable();
         expect(launches).toEqual([
-            { dungeonId: DUNGEON_REGISTRY[0].id, seed: seed.code.seed | 0 },
+            { dungeonId: DUNGEON_REGISTRY[0].id, seed: saltedSeeds(seed.code.seed, layoutFor(seed.code.seed)) },
         ]);
     });
 

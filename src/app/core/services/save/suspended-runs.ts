@@ -11,6 +11,7 @@ import {
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
     type PmdPitPartyMember,
@@ -274,6 +275,8 @@ export function carriedRunOf(value: unknown): PmdRunState | null {
         inventory,
         status: 'active',
         rescueJobId: null,
+        ...optional('publicSeed', int32(value['publicSeed'])),
+        ...optional('layoutSource', isLayoutSource(value['layoutSource']) ? value['layoutSource'] : undefined),
         ...optional('party', partyOf(value['party'])),
         ...optional('turnCount', finite(value['turnCount'])),
         ...optional('turnsOnFloor', finite(value['turnsOnFloor'])),
@@ -367,6 +370,8 @@ export function suspendedRunState(
 function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
     const whole: ParkedRunDetail = {
         runSeed: row.runSeed,
+        publicSeed: row.publicSeed,
+        layoutSource: row.layoutSource,
         party: row.party,
         turnCount: row.turnCount,
         turnsOnFloor: row.turnsOnFloor,
@@ -394,6 +399,8 @@ type ParkedRunDetail = Partial<
     Pick<
         PmdRunState,
         | 'runSeed'
+        | 'publicSeed'
+        | 'layoutSource'
         | 'party'
         | 'turnCount'
         | 'turnsOnFloor'
@@ -440,6 +447,10 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         inventory: record.bag.map(row => ({ itemKey: row.itemId, count: row.qty, sticky: false })),
         status: 'active',
         rescueJobId: null,
+        // A record with no seed of its own has no public seed either: the
+        // derived one plays offline (`runSeedsOf` reads the absence so).
+        ...optional('publicSeed', finite(detail['runSeed']) === undefined ? undefined : int32(detail['publicSeed'])),
+        ...optional('layoutSource', finite(detail['runSeed']) !== undefined && isLayoutSource(detail['layoutSource']) ? detail['layoutSource'] : undefined),
         ...optional('party', partyOf(detail['party'])),
         ...optional('turnCount', finite(detail['turnCount'])),
         ...optional('turnsOnFloor', finite(detail['turnsOnFloor'])),
@@ -464,6 +475,11 @@ function optional<K extends string, V>(key: K, value: V | undefined): Partial<Re
 
 function finite(value: unknown): number | undefined {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** A public seed as a run holds it: a whole number in the int32 range. */
+function int32(value: unknown): number | undefined {
+    return wholeIn(value, -0x80000000, 0x7fffffff);
 }
 
 function wholeIn(value: unknown, min: number, max: number): number | undefined {

@@ -14,17 +14,18 @@ import type { SharedSeed } from '../../../lib/share-seed';
 const SEED: SharedSeed = {
     dungeon: 'Tiny Woods',
     seed: 4294967294,
+    offline: false,
     code: 'ABCD-EFGH-JKLM-NPQR',
     version: 'v2026.12.13+abc1234',
-    generator: 16,
+    generator: 17,
 };
 
-function render() {
+function render(seed: SharedSeed = SEED) {
     const close = vi.fn();
     TestBed.configureTestingModule({
         imports: [ShareSeedDialogComponent],
         providers: [
-            { provide: DIALOG_DATA, useValue: SEED },
+            { provide: DIALOG_DATA, useValue: seed },
             { provide: DialogRef, useValue: { close, config: {} } },
             { provide: TranslationService, useValue: enTranslation() },
         ],
@@ -52,9 +53,17 @@ describe('ShareSeedDialogComponent', () => {
         expect(line.readOnly).toBe(true);
         expect(line.value).toBe(
             'Tiny Woods, seed 4294967294. Expedition code: ABCD-EFGH-JKLM-NPQR ' +
-                '(game v2026.12.13+abc1234, dungeon generator v16)',
+                '(game v2026.12.13+abc1234, dungeon generator v17)',
         );
         expect(host.querySelector(`label[for="${line.id}"]`)?.textContent?.trim()).toBe('Seed to share');
+    });
+
+    it('says an offline seed is one (doc 87 §9.2.3)', () => {
+        const line = render({ ...SEED, offline: true }).byId<HTMLTextAreaElement>('share-seed-line');
+        expect(line.value).toBe(
+            'Tiny Woods, offline seed 4294967294. Expedition code: ABCD-EFGH-JKLM-NPQR ' +
+                '(game v2026.12.13+abc1234, dungeon generator v17)',
+        );
     });
 
     it('copies that line, and Close closes', async () => {

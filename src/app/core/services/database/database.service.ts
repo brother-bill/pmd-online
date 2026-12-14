@@ -5,7 +5,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -44,6 +44,7 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
+import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
@@ -575,7 +576,17 @@ export function withParkedFloorInRange(state: PmdRunState): PmdRunState {
 export interface PmdRunState {
     id: string;
     dungeonId: string;
+    /** The LAYOUT seed the run's floors are built from (doc 87 §9.2.1). */
     runSeed: number;
+    /**
+     * The run's public seed (v18): what Share seed shows and an SOS code
+     * carries, an int32. Read with `layoutSource` through `runSeedsOf`
+     * (`shared/lib/run-seeds`). Absent (a row carried in from an older
+     * client) = `runSeed`, played offline.
+     */
+    publicSeed?: number;
+    /** How `runSeed` came from `publicSeed` (v18). Absent = `'offline'`. */
+    layoutSource?: LayoutSource;
     floorNumber: number;
     belly: number;
     /**
@@ -1039,6 +1050,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // owner 2026-12-06 — absent means none, which no older run had)
             // v17 added optional moveRankPoints (unbanked move rank points,
             // doc 87 §5 — absent means none, which no older run earned)
+            // v18 added optional publicSeed + layoutSource (the layout salt,
+            // doc 87 §9.2.3 — every older row played its runSeed unsalted,
+            // so it gets publicSeed = runSeed and 'offline', which it was)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1057,6 +1071,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 15: (d: unknown) => d,
                 16: (d: unknown) => d,
                 17: (d: unknown) => d,
+                18: pmdRunStateSeedsMigration,
             },
         },
     };

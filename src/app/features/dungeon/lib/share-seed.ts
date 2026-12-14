@@ -15,10 +15,18 @@
  * wild Pokémon and the pool each item tile draws from; the items themselves
  * and every shiny coat are rolled again on every run.
  *
+ * The seed shown and carried is the run's PUBLIC seed (doc 87 §9.2.1), never
+ * the layout seed the server's salt turned it into. An offline run's line
+ * says "offline seed" and its code carries the offline bit, so it plays the
+ * same floors with no server. A run that knows only its layout seed (a board
+ * rescue, a follower whose starter predates the field) is offline in the
+ * same way: it shares that seed, which is the same floors.
+ *
  * Free of Angular and Phaser.
  */
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from './progression/first-clear-cap';
+import { codeSeedOf, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { GENERATOR_VERSION } from './dungeon-generator/generator-version';
 import { formatRescueCode } from './rescue-code/rescue-code';
 import { mintMissionCode } from './rescue-code/mint';
@@ -27,8 +35,10 @@ import { mintMissionCode } from './rescue-code/mint';
 export interface SharedSeed {
     /** The dungeon's name in the player's language. */
     dungeon: string;
-    /** The run seed, unsigned, as the code carries it. */
+    /** The run's public seed, unsigned, as the code carries it. */
     seed: number;
+    /** The seed is its own layout seed: the line says "offline seed" (doc 87 §9.2.3). */
+    offline: boolean;
     /** The expedition code that starts a run on the seed, grouped for reading. */
     code: string;
     /** The game build (`BuildVersionService.label()`: `v2026.12.13+abc1234`, `dev` locally). */
@@ -41,7 +51,7 @@ export interface SharedSeed {
 export interface ShareSeedRun {
     capRunKind(): CapRunKind;
     dungeon(): DungeonDef | null;
-    runSeed(): number;
+    runSeeds(): RunSeeds;
 }
 
 /**
@@ -57,12 +67,13 @@ export function sharedSeedFor(
     if (run.capRunKind() !== 'expedition') return null;
     const dungeon = run.dungeon();
     if (!dungeon) return null;
-    const seed = run.runSeed();
+    const seed = codeSeedOf(run.runSeeds());
     const code = mintMissionCode(dungeon.id, seed);
     if (!code) return null;
     return {
         dungeon: name(dungeon),
-        seed: seed >>> 0,
+        seed: seed.seed,
+        offline: seed.offline,
         code: formatRescueCode(code),
         version,
         generator: GENERATOR_VERSION,

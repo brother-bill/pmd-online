@@ -555,7 +555,16 @@ describe('PartyRejoinService', () => {
             session.onWhereRequest?.(FRIEND);
             expect(session.answers[0].payload).toEqual({
                 location: 'dungeon',
-                run: { dungeonId: 'tiny-woods', runSeed: 4242, floor: 4, runId: run.runInstanceId(), contentsSalt: run.contentsSalt() },
+                run: {
+                    dungeonId: 'tiny-woods',
+                    runSeed: 4242,
+                    floor: 4,
+                    runId: run.runInstanceId(),
+                    contentsSalt: run.contentsSalt(),
+                    // The run's public seed, so the rejoiner shares the party's line (doc 87 §9.2.3).
+                    publicSeed: 4242,
+                    layoutSource: 'offline',
+                },
             });
         });
 

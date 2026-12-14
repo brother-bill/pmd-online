@@ -77,15 +77,23 @@ describe('pmdRunStateSchema', () => {
         expect(pmdRunStateSchema.required).not.toContain('maxBellyRaise');
     });
 
-    it('carries the unbanked move rank points at v17 without requiring them on legacy runs', () => {
+    it('carries the unbanked move rank points since v17 without requiring them on legacy runs', () => {
         // Rank points a run earned and has not banked yet ride the quicksave
         // (doc 87 §5), so a reload loses none. A run parked before v17 earned none.
-        expect(pmdRunStateSchema.version).toBe(17);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(17);
         expect(pmdRunStateSchema.properties.moveRankPoints).toEqual({
             type: 'object',
             additionalProperties: { type: 'integer', minimum: 1, maximum: 250 },
         });
         expect(pmdRunStateSchema.required).not.toContain('moveRankPoints');
+    });
+
+    it('carries the public seed and its source at v18 (doc 87 §9.2.3), required of no row', () => {
+        expect(pmdRunStateSchema.version).toBe(18);
+        expect(pmdRunStateSchema.properties.publicSeed).toEqual({ type: 'integer', minimum: -2147483648, maximum: 2147483647 });
+        expect(pmdRunStateSchema.properties.layoutSource).toEqual({ type: 'string', enum: ['salted', 'offline'] });
+        expect(pmdRunStateSchema.required).not.toContain('publicSeed');
+        expect(pmdRunStateSchema.required).not.toContain('layoutSource');
     });
 });
 

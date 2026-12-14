@@ -73,6 +73,7 @@ import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 
 export interface GridPos {
     x: number;
@@ -105,6 +106,16 @@ export interface RunStartPayload {
      * (`freshContentsSalt`).
      */
     contentsSalt?: number;
+    /**
+     * Expeditions only: the run's public seed and how `runSeed` came from it
+     * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
+     * never asks the server; these only give it the starter's Share seed
+     * line. Sent together or not at all; absent (a starter on an older
+     * build, or another run mode) means `runSeed` played offline, and an
+     * `'offline'` word always names `runSeed` as its public seed.
+     */
+    publicSeed?: number;
+    layoutSource?: LayoutSource;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
     /** Union of every party member's compatible accepted missions. */
