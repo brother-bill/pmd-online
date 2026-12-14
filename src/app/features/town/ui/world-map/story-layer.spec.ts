@@ -3,6 +3,7 @@ import { enInstant } from '../../../../../testing/en-pack';
 import { PIT_ID } from '../../../../shared/config/pit-config';
 import { WORLD_MAP, getWorldMapNode } from '../../../../shared/config/town/world-map.config';
 import { CAMPAIGN_ROUTE, routeActStates } from '../../../story/lib/campaigns/campaign-route';
+import { ALAKAZAM_HAND_DASH, STORY_TRAIL_DASH } from './alakazam-hand.styles';
 import { storyLayer, type StoryLayerInput } from './story-layer';
 
 /**
@@ -76,5 +77,25 @@ describe('storyLayer (R3)', () => {
         const done = storyLayer(input({ states: routeActStates(CAMPAIGN_ROUTE, () => true) }));
         expect(done.summary).toContain(t('world_map.story.summary_done'));
         expect(storyLayer(input()).nodeFacts.get(FIRST_REGION)).toContain(t('world_map.story.act_short', { n: 1 }));
+    });
+
+    it("draws Act 4's road in Alakazam's hand once the act is open, and the trail while it is locked", () => {
+        const act4 = CAMPAIGN_ROUTE.find(act => act.act === 4)!;
+        const segment = (opened: boolean) =>
+            storyLayer(
+                input({ states: routeActStates(CAMPAIGN_ROUTE, beat => opened && beat !== act4.completionBeat) }),
+            ).segments.find(entry => entry.act === 4)!;
+        expect(segment(false)).toEqual(expect.objectContaining({ state: 'locked', hand: false }));
+        expect(segment(true)).toEqual(expect.objectContaining({ state: 'current', hand: true }));
+        const done = storyLayer(input({ states: routeActStates(CAMPAIGN_ROUTE, () => true) }));
+        expect(done.segments.find(entry => entry.act === 4)?.hand).toBe(true);
+        // Acts 1 to 3 are never the hand: none of their places is on the map's road.
+        expect(done.segments.filter(entry => entry.hand).map(entry => entry.act)).toEqual([4]);
+        // The act is said in words on its nodes as well as drawn.
+        expect(done.nodeFacts.get(act4.stops[0].regionId)).toContain(t('world_map.story.act_short', { n: 4 }));
+    });
+
+    it('the hand and the trail differ by dash as well as color (WCAG 1.4.1)', () => {
+        expect(ALAKAZAM_HAND_DASH).not.toBe(STORY_TRAIL_DASH);
     });
 });

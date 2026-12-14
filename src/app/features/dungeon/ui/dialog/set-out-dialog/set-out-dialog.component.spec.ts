@@ -1479,7 +1479,7 @@ describe('SetOutDialogComponent', () => {
             const head = heading()!;
             expect(head.tagName).toBe('H3');
             expect(head.textContent).toContain(enText('story.line.main.name'));
-            // Read as two phrases, never run together ("Main StoryAct 2 of 3").
+            // Read as two phrases, never run together ("Main StoryAct 2 of 4").
             expect(head.textContent!.replace(/\s+/g, ' ').trim()).toBe(
                 `${enText('story.line.main.name')} ${enInstant('set_out.story.line_act', { n: 2, total: CAMPAIGN_ROUTE.length })}`,
             );
@@ -2235,7 +2235,7 @@ describe('SetOutDialogComponent', () => {
             tab('set_out.tab.story.name').click();
             await settle();
             const acts = groupButtons().filter(b => b.getAttribute('data-kind') === 'act');
-            expect(acts).toHaveLength(3);
+            expect(acts).toHaveLength(4);
             const fold = acts.find(b => b.getAttribute('aria-expanded') !== null)!;
             const before = fold.getAttribute('aria-expanded');
             const name = (b: HTMLButtonElement) => b.querySelector('.group-name')!.textContent;

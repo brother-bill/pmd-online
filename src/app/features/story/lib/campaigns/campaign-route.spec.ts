@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import { STORY_ROADS } from '../../../../shared/config/regions/regions.config';
 import { BUILT_IN_STORY_CAMPAIGNS } from './index';
 import {
     CAMPAIGN_ROUTE,
@@ -14,13 +15,14 @@ import {
 
 /**
  * `CAMPAIGN_ROUTE` (doc 69 §9, D2): derived from the campaign modules, and
- * held to the approved acts. Act 4 (doc 71) is not approved: adding it here
- * is a product decision, so this spec fails until the owner makes it.
+ * held to the approved acts: 1 to 4 (Act 4, doc 71, approved 2026-11-03).
+ * Adding an act here is a product decision, so this spec fails until the
+ * owner makes it (doc 69 §12 risk 10).
  */
 
 describe('CAMPAIGN_ROUTE (G5, R3)', () => {
-    it('is exactly the three approved acts, in order, each a registered campaign', () => {
-        expect(CAMPAIGN_ROUTE.map(act => act.act)).toEqual([1, 2, 3]);
+    it('is exactly the four approved acts, in order, each a registered campaign', () => {
+        expect(CAMPAIGN_ROUTE.map(act => act.act)).toEqual([1, 2, 3, 4]);
         const ids = BUILT_IN_STORY_CAMPAIGNS.map(c => c.id);
         for (const act of CAMPAIGN_ROUTE) expect(ids).toContain(act.campaignId);
     });
@@ -52,6 +54,27 @@ describe('CAMPAIGN_ROUTE (G5, R3)', () => {
         expect(one - without).toBe(1);
         expect(both).toBe(one);
         expect(routeActOf('wyvern-hill')?.act).toBe(3);
+    });
+
+    it("Act 4 is the map's road: its eight doors, six required, opened by Act 3 and never the epilogue", () => {
+        const act4 = CAMPAIGN_ROUTE[3];
+        expect(act4.campaignId).toBe('act4');
+        expect(act4.released).toBe(true);
+        expect(act4.opensAfter).toBe('act3.complete');
+        expect(act4.completionBeat).toBe('act4.complete');
+        const road = STORY_ROADS.find(entry => entry.id === 'the-map-road')!;
+        expect([...act4.dungeonIds].sort()).toEqual([...road.dungeonIds].sort());
+        expect(act4.requiredGroups).toEqual([
+            ['apple-woods'],
+            ['rock-path'],
+            ['side-path'],
+            ['forest-path'],
+            ['uproar-forest'],
+            ['silent-chasm'],
+        ]);
+        expect(isRouteRequired(act4, 'tiny-meadow')).toBe(false);
+        expect(routeActOf('silent-chasm')?.act).toBe(4);
+        expect(CAMPAIGN_ROUTE.some(act => act.campaignId === 'act4-epilogue')).toBe(false);
     });
 
     it('reads groups from a gate: cleared is one, any of cleared is one, beats are skipped', () => {
