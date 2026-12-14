@@ -3,6 +3,7 @@ import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } f
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictPoi } from '../district/district-poi';
+import type { QuestBoardId } from '../../../../core/dialogs/bulletin-board.dialog';
 import { REGION_PAINTINGS } from './region-paintings';
 
 /**
@@ -36,6 +37,24 @@ export interface RegionMapDef {
      * the keeper who stands at it. Absent on a region with no Spring.
      */
     spring?: RegionSpringDef;
+    /**
+     * This region's own quest board (doc 71 §15 item 16): the map's `board`
+     * point, its fallback, and which board it is. The bulletin board opens
+     * on it with only the quests homed there (`StoryQuestDef.board`).
+     * Absent on a region with no board of its own.
+     */
+    questBoard?: RegionQuestBoardDef;
+}
+
+/** Where a region's quest board stands, and which board it is. */
+export interface RegionQuestBoardDef {
+    /** Fallback point, the map's own `board` point's copy. */
+    x: number;
+    y: number;
+    /** Never `square`: that board is the square's. */
+    board: Exclude<QuestBoardId, 'square'>;
+    /** The walk-up prompt's name for it. */
+    labelKey: string;
 }
 
 /** Where a region's Spring stands, and who keeps it. */
@@ -70,6 +89,20 @@ export function regionSpringStation(region: RegionMapDef): DistrictStationDef | 
         npcName: spring.npcName,
         swappable: true,
     };
+}
+
+/** The station key of a region's own quest board. */
+export const REGION_BOARD_STATION = 'board';
+
+/**
+ * A region's quest board as a station (`DistrictScene.districtStations`), or
+ * null. Nobody keeps it: the board is painted on the map, and the prompt
+ * stands at it.
+ */
+export function regionBoardStation(region: RegionMapDef): DistrictStationDef | null {
+    const board = region.questBoard;
+    if (!board) return null;
+    return { key: REGION_BOARD_STATION, anchor: 'board', x: board.x, y: board.y, labelKey: board.labelKey };
 }
 
 /** The presence `zoneId` a region map sends. */
@@ -498,16 +531,13 @@ export const LASTLIGHT_MAP: RegionMapDef = {
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
+    // Kirlia's board (doc 71 §15 item 16): a station, not a prop to inspect.
+    // It carries the Loyal Three's two quests from A4-2a; before that, and
+    // once they are taken, it says what the prop used to
+    // (`story.region.lastlight.board.1`, the board's empty line).
+    questBoard: { x: 183, y: 112, board: 'lastlight', labelKey: 'story.region.lastlight.board.name' },
     pois: [
         inspectAt('lamp', 'lamp', 'story.region.lastlight.lamp.name', 'story.region.lastlight.lamp.1'),
-        {
-            id: 'board',
-            anchor: 'board',
-            inspect: {
-                label: { key: 'story.region.lastlight.board.name' },
-                response: { kind: 'talk', lines: ['story.region.lastlight.board.1'], faceSpeaker: false },
-            },
-        },
         {
             id: 'kirlia',
             anchor: 'kirlia',

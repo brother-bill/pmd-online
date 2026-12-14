@@ -12258,7 +12258,7 @@
                     "2": "Kirlia: \"Defeat it, and the Paths breathe again.\""
                 },
                 "outro": {
-                    "1": "The enforcer flees toward Uproar Forest, mask cracked.",
+                    "1": "The enforcer flees toward the Chasm, mask cracked.",
                     "2": "Kirlia: \"Ogerpon endures because of teams like yours. Thank you.\""
                 }
             },
@@ -17645,6 +17645,10 @@
             "region": {
                 "title": "{{region}} Notice Board",
                 "empty": "Nothing is posted for {{region}} right now."
+            },
+            "lastlight": {
+                "title": "Lastlight Notice Board",
+                "empty-accepted": "You haven't accepted anything from this board."
             }
         },
         "player-card": {

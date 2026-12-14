@@ -11,6 +11,7 @@ import {
     LuminousSpringDialogComponent,
     type LuminousSpringDialogData,
 } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
+import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT2_LANDING_DEX_NOS, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
@@ -24,7 +25,9 @@ import {
     SALTLIGHT_LAMP_POINT,
     SALTLIGHT_MAP,
     SKYREACH_MAP,
+    REGION_BOARD_STATION,
     REGION_SPRING_STATION,
+    regionBoardStation,
     regionSpringStation,
     regionZoneId,
     type RegionMapDef,
@@ -93,10 +96,14 @@ export abstract class RegionScene extends DistrictScene {
         return this.region.pois;
     }
 
-    /** The region's Luminous Spring, where it has one (`RegionMapDef.spring`). */
+    /**
+     * The region's Luminous Spring and its own quest board, where it has them
+     * (`RegionMapDef.spring`, `RegionMapDef.questBoard`).
+     */
     protected override districtStations(): readonly DistrictStationDef[] {
-        const spring = regionSpringStation(this.region);
-        return spring ? [spring] : [];
+        return [regionSpringStation(this.region), regionBoardStation(this.region)].filter(
+            (station): station is DistrictStationDef => station !== null,
+        );
     }
 
     /**
@@ -121,13 +128,22 @@ export abstract class RegionScene extends DistrictScene {
         });
     }
 
-    /** The Spring's dialog, told which region it is in: that region's forms are on offer. */
+    /**
+     * The Spring's dialog, told which region it is in: that region's forms are
+     * on offer. The quest board's, told which board it is: only the quests
+     * homed there are posted on it (doc 71 §15 item 16).
+     */
     protected override openStation(key: string): Promise<void> {
-        if (key !== REGION_SPRING_STATION || !this.region.spring) return Promise.resolve();
+        const spring = key === REGION_SPRING_STATION && this.region.spring;
+        const board = key === REGION_BOARD_STATION ? this.region.questBoard : undefined;
+        if (!spring && !board) return Promise.resolve();
         this.dialogBusy = true;
-        const data: LuminousSpringDialogData = { regionId: this.region.regionId };
-        const ref = this.dialogService.open(LuminousSpringDialogComponent, { data });
-        void firstValueFrom(ref.closed).then(() => {
+        const closed = board
+            ? this.dialogService.openDialog(BULLETIN_BOARD_DIALOG, { data: { board: board.board } }).closed
+            : this.dialogService.open(LuminousSpringDialogComponent, {
+                  data: { regionId: this.region.regionId } satisfies LuminousSpringDialogData,
+              }).closed;
+        void firstValueFrom(closed).then(() => {
             this.dialogBusy = false;
         });
         return Promise.resolve();
