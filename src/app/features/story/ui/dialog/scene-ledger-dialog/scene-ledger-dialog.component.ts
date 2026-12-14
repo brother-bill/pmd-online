@@ -8,7 +8,13 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/compone
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
-import type { LedgerReplayResult, PlayerStoryPlayOutcome, PlayerStoryShelfEntry, PlayerStoryShelfListing } from '../../../services/scene-ledger.service';
+import type {
+    LedgerReplayResult,
+    PlayerStoryPlayOutcome,
+    PlayerStoryShelfEntry,
+    PlayerStoryShelfListing,
+    PlayerStoryTemplateEntry,
+} from '../../../services/scene-ledger.service';
 import { defaultOpenSections } from '../../../lib/scene-ledger';
 import type { SceneLedgerAct, SceneLedgerEntry } from '../../../lib/scene-ledger';
 
@@ -112,6 +118,10 @@ function writeOpen(open: ReadonlySet<string>): void {
  * read again when it closes. Play closes the dialogs, as a staged replay
  * does (the painted stage draws on the canvas under them), and reopens the
  * ledger on this tab after, saying what went wrong if anything did.
+ * Under the list, "Start from a template" (doc 90 §5) lists the templates
+ * the shelf offers this save (one from the story only once its scene is
+ * seen), with "Lines from the story" folded, as it holds a row per scene;
+ * Use opens the editor on a copy, as New story does.
  */
 @Component({
     selector: 'app-scene-ledger-dialog',
@@ -161,6 +171,58 @@ function writeOpen(open: ReadonlySet<string>): void {
                             @if (listing.unreadable > 0) {
                                 <p class="ledger-hint">{{ t('story.ledger.stories.unreadable', { n: '' + listing.unreadable }) }}</p>
                             }
+                        }
+                        @if (sceneTemplates().length > 0 || lineTemplates().length > 0) {
+                            <section class="templates" data-testid="player-story-templates" aria-labelledby="player-story-templates-head">
+                                <h3 class="templates-head" id="player-story-templates-head">{{ t('story.ledger.stories.templates.heading') }}</h3>
+                                <p class="ledger-hint">{{ t('story.ledger.stories.templates.hint') }}</p>
+                                <ul class="story-rows" role="list">
+                                    @for (entry of sceneTemplates(); track entry.id) {
+                                        <li class="story-row template-row" [attr.data-template]="entry.id">
+                                            <span class="story-name">
+                                                <span class="template-title">{{ titleOf(entry) }}</span>
+                                                <span class="template-about">{{ t(entry.about) }}</span>
+                                            </span>
+                                            <span class="story-actions">
+                                                <button type="button" libGameBtn variant="secondary" data-template-use [disabled]="storyBusy()"
+                                                    [attr.aria-label]="t('story.ledger.stories.templates.use-named', { title: titleOf(entry) })"
+                                                    (click)="useTemplate(entry)">{{ t('story.ledger.stories.templates.use') }}</button>
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                                @if (lineTemplates().length > 0) {
+                                    <button
+                                        type="button"
+                                        libGameBtn
+                                        variant="secondary"
+                                        class="toggle lines-toggle"
+                                        data-testid="player-story-lines-toggle"
+                                        [attr.aria-expanded]="linesOpen()"
+                                        aria-controls="player-story-lines"
+                                        (click)="linesOpen.set(!linesOpen())">
+                                        <span class="chevron" aria-hidden="true">{{ linesOpen() ? '▾' : '▸' }}</span>
+                                        <span class="toggle-name">{{ t('story.ledger.stories.templates.lines', { n: '' + lineTemplates().length }) }}</span>
+                                    </button>
+                                    <div class="templates" id="player-story-lines" [hidden]="!linesOpen()">
+                                        @if (linesOpen()) {
+                                            <p class="ledger-hint">{{ t(lineTemplates()[0]!.about) }}</p>
+                                            <ul class="story-rows" role="list">
+                                            @for (entry of lineTemplates(); track entry.id) {
+                                                <li class="story-row template-row" [attr.data-template]="entry.id">
+                                                    <span class="story-name">{{ titleOf(entry) }}</span>
+                                                    <span class="story-actions">
+                                                        <button type="button" libGameBtn variant="secondary" data-template-use [disabled]="storyBusy()"
+                                                            [attr.aria-label]="t('story.ledger.stories.templates.use-named', { title: titleOf(entry) })"
+                                                            (click)="useTemplate(entry)">{{ t('story.ledger.stories.templates.use') }}</button>
+                                                    </span>
+                                                </li>
+                                            }
+                                            </ul>
+                                        }
+                                    </div>
+                                }
+                            </section>
                         }
                     }
                 </div>
@@ -429,6 +491,38 @@ function writeOpen(open: ReadonlySet<string>): void {
                 gap: 6px;
             }
 
+            .templates {
+                display: flex;
+                flex-direction: column;
+                gap: 6px;
+                margin-top: 8px;
+            }
+
+            .templates-head {
+                margin: 0;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+                color: var(--pmd-gold);
+            }
+
+            .template-title,
+            .template-about {
+                display: block;
+            }
+
+            .template-about {
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                color: var(--pmd-info);
+            }
+
+            .lines-toggle {
+                align-self: flex-start;
+                min-height: var(--ui-target-min, 24px);
+                font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
             .story-actions button {
                 min-height: var(--ui-target-min, 24px);
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
@@ -466,6 +560,12 @@ export class SceneLedgerDialogComponent {
     protected readonly stories = signal<PlayerStoryShelfListing | null>(null);
     /** A story is playing or its editor is open: a second press does nothing. */
     protected readonly storyBusy = signal(false);
+    /** The templates this save is offered (doc 90 §5); empty until the shelf has answered. */
+    protected readonly templates = signal<readonly PlayerStoryTemplateEntry[]>([]);
+    protected readonly sceneTemplates = computed(() => this.templates().filter(entry => !entry.lines));
+    protected readonly lineTemplates = computed(() => this.templates().filter(entry => entry.lines));
+    /** "Lines from the story" is folded until asked for: it holds a row per scene seen. */
+    protected readonly linesOpen = signal(false);
 
     protected readonly tabs = computed<PmdTab<SceneLedgerTab>[]>(() => [
         { key: 'scenes', label: this.t('story.ledger.tab.scenes') },
@@ -509,9 +609,13 @@ export class SceneLedgerDialogComponent {
             .list()
             .then(listing => this.stories.set(listing))
             .catch(this.crashReports.reportRejection('scene-ledger/stories'));
+        void this.shelf
+            .templates()
+            .then(templates => this.templates.set(templates))
+            .catch(this.crashReports.reportRejection('scene-ledger/story-templates'));
     }
 
-    protected titleOf(entry: PlayerStoryShelfEntry): string {
+    protected titleOf(entry: PlayerStoryShelfEntry | PlayerStoryTemplateEntry): string {
         return textOf(entry.title, key => this.t(key));
     }
 
@@ -526,6 +630,21 @@ export class SceneLedgerDialogComponent {
 
     protected editStory(entry: PlayerStoryShelfEntry): void {
         this.openEditor(entry.id);
+    }
+
+    /** The scene editor over the ledger on a new story copied from a template; the list is read again once it closes. */
+    protected useTemplate(entry: PlayerStoryTemplateEntry): void {
+        if (this.storyBusy()) return;
+        this.storyBusy.set(true);
+        this.status.set('');
+        void this.shelf
+            .fromTemplate(entry.id)
+            .then(outcome => {
+                if (outcome === 'missing') this.status.set(this.t('story.ledger.stories.templates.missing'));
+                this.loadStories();
+            })
+            .catch(this.crashReports.reportRejection('scene-ledger/story-template'))
+            .finally(() => this.storyBusy.set(false));
     }
 
     /** The scene editor over the ledger; the list is read again once it closes. */

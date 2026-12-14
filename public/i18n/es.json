@@ -11468,6 +11468,14 @@
                     "unreadable": "Esa historia no se puede jugar. Edítala y mira Revisar.",
                     "unavailable": "Ahora no se pueden jugar historias aquí. Inténtalo desde el pueblo.",
                     "solo": "Esa historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla."
+                },
+                "templates": {
+                    "heading": "Empezar con una plantilla",
+                    "hint": "Una plantilla se abre como una historia nueva y tuya, para cambiarla como quieras. Aparecen más a medida que ves más de la historia.",
+                    "use": "Usar",
+                    "use-named": "Empezar una historia con {{title}}",
+                    "lines": "Diálogos de la historia ({{n}})",
+                    "missing": "Esa plantilla no se puede usar en esta partida."
                 }
             }
         },
@@ -17356,7 +17364,8 @@
                 "notCleared": "Aún sin completar",
                 "guestCame": "Vino alguien de invitado",
                 "noGuest": "No vino ningún invitado",
-                "northDragon": "¿A qué dragón le preguntó el equipo?"
+                "northDragon": "¿A qué dragón le preguntó el equipo?",
+                "none": "Ninguna de estas"
             },
             "catalog": {
                 "title": "Diálogos de la historia"
@@ -17369,6 +17378,95 @@
                     "playing": "Reproduciendo tu historia en el mapa. Nada de esto se guarda.",
                     "returning": "Volviendo a donde estabas…",
                     "leave": "Salir de la historia"
+                }
+            },
+            "templates": {
+                "twoFriends": {
+                    "1": "¡Ahí estás! Te busqué por toda la plaza.",
+                    "2": "¿A mí? ¿Pasó algo?",
+                    "3": "No pasó nada. Esa es la noticia. ¡Un día entero sin nada que hacer!",
+                    "4": "Me preocupaste para nada.",
+                    "5": "Entonces… ¿no hacemos nada juntos?",
+                    "6": "Me encantaría.",
+                    "title": "Dos amigos hablan",
+                    "about": "La escena más pequeña: dos Pokémon en el escenario vacío, unas líneas y una cara para cada uno."
+                },
+                "memory": {
+                    "1": "Mucho antes del gremio, había un estanque, y una mañana como esta.",
+                    "2": "Alguien esperaba junto al agua cada día a un amigo que siempre llegaba tarde.",
+                    "3": "Y una mañana, el amigo llegó.",
+                    "4": "Me acuerdo de esa mañana.",
+                    "title": "Un recuerdo, narrado",
+                    "about": "Una pintura, la voz del narrador, un fundido a negro y de vuelta, y una pausa para que cale."
+                },
+                "fork": {
+                    "title": "Un camino que se bifurca",
+                    "about": "Escenas seguidas: una elección cuyas respuestas llevan a escenas distintas, y una marca que recuerda la última escena.",
+                    "crossroads": {
+                        "1": "El sendero se divide en dos: bosque a la izquierda, un río a la derecha.",
+                        "2": "¿Por dónde vamos?"
+                    },
+                    "way": "¿Por dónde?",
+                    "way-opt": {
+                        "woods": "Por el bosque",
+                        "river": "Hacia el río"
+                    },
+                    "woods": {
+                        "1": "Los árboles se cierran sobre nuestras cabezas. Algo cruje.",
+                        "2": "¿Era un Pokémon? ¿O solo el viento?"
+                    },
+                    "river": {
+                        "1": "El río corre rápido y claro sobre las piedras.",
+                        "2": "¡Mira, se ven los peces!"
+                    },
+                    "home": {
+                        "1": "Al anochecer, el equipo vuelve a casa.",
+                        "woods": "La próxima vez, probemos el río.",
+                        "river": "La próxima vez, probemos el bosque."
+                    },
+                    "scene": {
+                        "crossroads": "El cruce",
+                        "woods": "El bosque",
+                        "river": "El río",
+                        "home": "En casa"
+                    }
+                },
+                "threeAnswers": {
+                    "title": "Una pregunta con tres respuestas",
+                    "about": "Una elección con tres respuestas, y lo que recordaba la partida convertido en una pregunta que respondes antes de jugar."
+                },
+                "burstsIn": {
+                    "title": "Alguien irrumpe",
+                    "about": "Un segundo personaje que entra a mitad de escena, y dos Pokémon colocados alrededor de un punto."
+                },
+                "gangSmoke": {
+                    "title": "La banda y el humo",
+                    "about": "Un reparto de tres, quién está en escena desde el principio, y el Guardián que se va."
+                },
+                "noFight": {
+                    "title": "Esta noche no hay pelea",
+                    "about": "Una escena sin combate: la forma de una escena tranquila."
+                },
+                "bell": {
+                    "title": "La campana",
+                    "about": "Un personaje con nombre propio, una llegada tranquila y una sombra que entra en escena."
+                },
+                "shapesDark": {
+                    "title": "Formas en la oscuridad",
+                    "about": "El negro del recuerdo, siluetas y sombras: poner en escena sin sprites."
+                },
+                "chainsLight": {
+                    "title": "Cadenas de luz",
+                    "about": "La escena más compleja: cadenas, música, sonidos, una subida al cielo y una elección que cada jugador responde a solas."
+                },
+                "lines": {
+                    "about": "Nuestras palabras y elecciones de una escena que ya viste, en el escenario vacío, para que la pongas en escena tú."
+                },
+                "name": {
+                    "chime": "Chime",
+                    "nib": "Nib",
+                    "peachShadow": "Una sombra con forma de melocotón",
+                    "erased": "▯▯▯"
                 }
             }
         }

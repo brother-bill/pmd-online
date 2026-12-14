@@ -227,6 +227,7 @@ const SUBTREE_READS: Readonly<Record<string, string>> = {
     // and the editor dialog); editor-choices.spec.ts walks every key it builds,
     // in all three packs.
     'story.playerStories.editor': 'the scene editor builds its keys from this prefix (doc 90 §4.6)',
+    'story.playerStories.templates': 'the template shelf builds its keys from this prefix; templates.spec.ts resolves every one (doc 90 §5)',
 };
 
 // ─── the families ──────────────────────────────────────────────────────────

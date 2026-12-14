@@ -14,6 +14,7 @@ import { PACK_ID_A, packRowOf, scenePack } from '../../../services/player-storie
 import { PLAYER_STORY_PACK_BACKEND, PlayerStoryStore } from '../../../services/player-story.store';
 import { SceneEditorSession } from '../../../services/scene-editor-session';
 import { ScenePackPlayerService, type ScenePackPlayOutcome } from '../../../services/scene-pack-player.service';
+import { packTemplates, templateCopy } from '../../../lib/templates';
 import { SceneEditorComponent } from './scene-editor.component';
 
 /**
@@ -265,5 +266,20 @@ describe('SceneEditorComponent', () => {
         TestBed.resetTestingModule();
         const gone = await render({ packId: '6a1d0c9e-2b3f-4a5c-9d8e-7f6a5b4c3d21' });
         expect(gone.el.querySelector('[role="alert"]')?.textContent).toContain(enText('story.playerStories.editor.open.missing'));
+    });
+
+    it('opens a template\'s copy as a new story, Check clear, kept once it is changed (doc 90 section 5)', async () => {
+        const copy = templateCopy(packTemplates().find(entry => entry.id === 'two-friends')!, '6a1d0c9e-2b3f-4a5c-9d8e-7f6a5b4c3d22');
+        const { fixture, el, session, backend } = await render({ startFrom: copy });
+        expect(session.pack()).toEqual(copy);
+        expect(rowTexts(el)[0]).toBe(`Story: ${enText('story.playerStories.templates.twoFriends.title')}`);
+        expect(rowTexts(el)).toContain(`Bulbasaur (Happy): ${enText('story.playerStories.templates.twoFriends.1')}`);
+        expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.save.new'));
+        expect(session.check()?.findings ?? []).toEqual([]);
+        expect(backend.rows.size).toBe(0);
+        expect(session.apply(pack => ({ ...pack, title: { text: 'Our day off', lang: 'en' } }))).toBe(true);
+        await settle(fixture);
+        expect(await session.saveNow()).toBe('saved');
+        expect([...backend.rows.keys()]).toEqual([copy.id]);
     });
 });
