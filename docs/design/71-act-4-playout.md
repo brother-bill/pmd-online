@@ -1418,12 +1418,17 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       re-bound three as its crew; each friend's break line is said after it.
       `loyal-mercy` lowers that friend's HP (`BALANCE.loyalMercyHpScale`),
       solo only (a party's HP must match on every client).
-    - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
-      B39F's color, music and footsteps): the Chasm's floors play as
-      ordinary floors at the descent's band. The darkness itself is real
-      since 2026-12-14: without the Lamp (`act4.terapagos` played, read from
-      each client's own save) B30F to B39F play as dark floors, and with it
-      they are lit (`StoryDescentDef.dark` in `story-descents.config.ts`).
+    - **The Stellar Lamp lit floors** are not staged as a set: the Chasm's
+      floors play at the descent's band. The darkness itself is real since
+      2026-12-14: without the Lamp (`act4.terapagos` played, read from each
+      client's own save) B30F to B39F play as dark floors, and with it they
+      are lit (`StoryDescentDef.dark` in `story-descents.config.ts`). The
+      graypatch floors are built since 2026-12-14 (`descent-silence.ts`, its
+      rows in `descent-silence.config.ts`): on the story descent the color
+      washes out from B25F to all gray on B39F, and the floor music is gone
+      from B30F, by §8's floors (§12's sound table cuts it at B25F; §8
+      wins). The dungeon plays no footstep sounds, so B35F has nothing to
+      silence. B40F, the Keeper's floor, and free play are untouched.
     - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
       Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
       silhouette under a lamp's glow (§24); the lifting of the hoard is
@@ -2332,8 +2337,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 - #6491 **Evensong as a visitable district and Zosma room** (item 14), with
   the region maps' world rooms.
 - #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
-  and the hill, and the Chasm's Stellar-Lamp-lit and graypatch floors
-  (B25F to B39F).
+  and the hill, and the Chasm's Stellar-Lamp-lit floors (the graypatch
+  floors, B25F to B39F, are built: `descent-silence.ts`).
 - #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
   Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
   three waves, and the hoard visibly lifting.
