@@ -1345,10 +1345,20 @@ Still owed (everything below is staged on the square or over a painting):
   Each client turns its own view from its own board's HP: nothing goes on
   the wire. The kite, the teapot and the swing have no art, and stay in
   the narrator's line.
-- **Sky of wells** (item 12): told by the narrator in Arceus's scene; no
-  sky layer in play, no online pulses. The `sky-of-wells` painting (gray
-  daytime wells, not the night of lit well mouths the line describes) left
-  `STORY_BACKDROPS` on 2026-11-29; the CDN still serves it.
+- **Sky of wells** (item 12): since 2026-12-14 a layer drawn in code
+  (`features/dungeon/scenes/sky-of-wells.ts`), raised in Arceus's scene by
+  a block-local `{ sky }` direction: `wells` on the narrator's "The night
+  sky over the ruins is full of lights" (the night comes down from above
+  over the top of the view, under the cast), `yours` on Arceus's "That
+  one's yours" (a small light low on the horizon pulses brighter), `away`
+  before Arceus steps forward to ask the vow. The wells are placed from a
+  fixed seed, so every client and every visit draws the same authored sky,
+  offline and online (§15.2). Under Reduce motion the sky is cut in and
+  out, with no pan, flicker or pulse. A pack made from the scene drops the
+  direction and reports it (doc 90 §1.6). No online pulses yet (#6493). The
+  `sky-of-wells` painting (gray daytime wells, not the night of lit well
+  mouths the line describes) left `STORY_BACKDROPS` on 2026-11-29 and stays
+  out; the CDN still serves it.
 - **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
@@ -2204,10 +2214,11 @@ question in doc 68's Open items (#5072).
   choice or a payment (Charizard's letter and the charter are square
   scenes), and the return jobs as board missions rather than a montage.
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout (its stash panel is built, §14.1), and the sky of wells
-  as a layer with its online pulses. Giratina's arena (item 11) is turned
-  and inverted since 2026-12-14; of its hanging things only the kite, the
-  teapot and the swing are left, for want of art.
+  and the hideout (its stash panel is built, §14.1), and the sky of wells'
+  online pulses (the sky itself is drawn since 2026-12-14,
+  `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
+  since 2026-12-14; of its hanging things only the kite, the teapot and
+  the swing are left, for want of art.
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
   square's rare repeat stutter until A3-2a.
