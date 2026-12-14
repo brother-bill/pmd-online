@@ -167,6 +167,24 @@ Shared SOS rules (2026-12-09, parent #6019; the wire contract is
   (`rescueJobToMission`). Rows whose reward is still there sort first
   (`sortRescueJobs`). The time left reads `closesAt` when the server sends
   it, otherwise the post time plus 48 hours.
+- **Mid-run** (2026-12-14, after #6297's check at the entrance). Each stairs
+  re-reads the run's claimed rescue (`DungeonScene.recheckRescueReward`):
+  only this player's own accepted board rescue in that dungeon that still
+  promises an item, only when signed in, through
+  `RescueService.listMine()` (bounded by `RESCUE_REQUEST_TIMEOUT_MS`, never
+  awaited by the floor). When the row's `rewardClaimed` says another
+  rescuer took the item (`rescueRewardGone`, the same rule the entrance
+  reads), the mission is rewritten at once to points only
+  (`refreshAcceptedMission`, and the floor's copy with it), and one line
+  says so: "Another rescuer already finished this rescue. You will earn
+  rescue points only. Continue or leave?" Continue changes nothing. Leave
+  is a live escape exit (the bag comes home, the claim is kept) under the
+  plain escape heading. The rewrite is what makes the line once per
+  rescue: a later stairs and the next entry see no promised item. The
+  ordinary save upload cannot carry this news: it never runs during floor
+  play (`SyncService.armCheckpoint` re-arms while a run is in play, and
+  `flushOnHide` skips one). A missed, failed or late read only costs time;
+  the reward itself is decided at turn-in (`rewardWon`).
 - **At turn-in.** `RescueService.complete` reports
   `reward: 'full' | 'points-only'`, read from `rewardWon`.
   `MissionPayoutService.pay` with `pointsOnly` pays the RP and nothing

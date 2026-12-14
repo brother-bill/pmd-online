@@ -34,6 +34,8 @@
  *   node scripts/mp-two-clients.mjs --dungeon --dupe-probe   # thrown-gift dupe
  *   node scripts/mp-two-clients.mjs --dungeon --revive       # co-op revive
  *   node scripts/mp-two-clients.mjs --headless --dungeon --combat  # one hit, two screens
+ *   node scripts/mp-two-clients.mjs --headless --walk --intent-loss 30       # lossy upstream hop
+ *   node scripts/mp-two-clients.mjs --headless --kill-host --intent-loss 20  # …and a host change in it
  *   node scripts/mp-two-clients.mjs --stadium       # + the wardrobe scenario
  *   node scripts/mp-two-clients.mjs --headless --trade         # A and B swap stacks
  *   node scripts/mp-two-clients.mjs --headless --trade-reload  # B reloads mid hand-over
@@ -84,6 +86,20 @@
  *                   hit it prints the number each screen drew, whether each
  *                   logged it, both screens' HP / alive for the enemy, and
  *                   which client held the floor; exits 1 on any split
+ *   --intent-loss <pct>  run the lossy-channel scenario (doc 39 §4 step 9;
+ *                   implies --dungeon): both clients drop <pct>% of the floor
+ *                   intents they send (`__pmdTestApi.setIntentLoss`), the
+ *                   floor's enemies are cleared and both players walk for
+ *                   --loss-seconds, then the loss is lifted and the scenario
+ *                   asks whether every intent got through anyway: some were
+ *                   dropped, every outbox drained, nothing was given up (at
+ *                   50% or less), no desync, and both clients hash the same
+ *                   state at the same seq. Exits 1 on any of those. With
+ *                   --kill-host the floor host is closed halfway through the
+ *                   lossy walk, while the guest still holds lost intents.
+ *                   It ends the run: --watch, --reload, --revive and the
+ *                   rest are not run after it. --walk is implied
+ *   --loss-seconds <n>  how long --intent-loss walks under loss (default 30)
  *   --reload        reload B and report whether it rejoins on its own
  *   --kill-host     close whichever client holds the floor, and report who
  *                   takes over (use with --dungeon)
@@ -112,6 +128,12 @@
  *  - `--stadium` asks whether a hat is replicated at all — what one client
  *    wears against what the other one DRAWS, which is a question no single
  *    browser can answer (owner 2026-09-22).
+ *  - `--intent-loss` asks whether the floor's intents still all land when
+ *    the peer-to-host hop loses some of them (doc 39 §4 step 9). Unit specs
+ *    prove the outbox over a fake wire; this proves it over two real
+ *    clients, Trystero and the scene's own input, and is the deploy-gate
+ *    check the doc names (`--walk --intent-loss 30`, `--kill-host
+ *    --intent-loss 20`), run where e2e is run.
  *  - `--trade`, `--trade-reload` and `--trade-void` drive one player trade
  *    each (doc 54 §8) and check where every item ended up. "Exactly once
  *    across a reload" is a property of two saves at once, which no unit
@@ -161,7 +183,10 @@ const TRADE_RELOAD = flag('trade-reload');
 const TRADE_VOID = flag('trade-void');
 const TRADE = flag('trade') || TRADE_RELOAD || TRADE_VOID;
 const COMBAT = flag('combat');
-const DUNGEON = flag('dungeon') || ITEMS || BOSS || COMBAT;
+/** `--intent-loss <pct>`: 0 is off, and so is anything that is not a percent (checked in `main`). */
+const INTENT_LOSS = Number(opt('intent-loss', '0'));
+const LOSS_SECONDS = Number(opt('loss-seconds', '30'));
+const DUNGEON = flag('dungeon') || ITEMS || BOSS || COMBAT || INTENT_LOSS > 0;
 const WALK = flag('walk');
 const ADVANCE = Number(opt('advance', '0'));
 const DUPE_PROBE = flag('dupe-probe');
@@ -1441,6 +1466,10 @@ async function main() {
             '--disable-renderer-backgrounding',
         ],
     };
+    if (argv.includes('--intent-loss') && !(INTENT_LOSS > 0 && INTENT_LOSS <= 100)) {
+        throw new Error(`--intent-loss wants a percent above 0 and at most 100, not "${opt('intent-loss', '')}"`);
+    }
+    if (!(LOSS_SECONDS > 0)) throw new Error(`--loss-seconds wants a number of seconds above 0`);
     const browser = await chromium.launch(launchOptions);
     const secondBrowser = STADIUM_DANCE ? await chromium.launch(launchOptions) : browser;
 
@@ -1634,12 +1663,26 @@ async function main() {
             }
             console.log('\n  all boss-spawn steps passed\n');
             if (
-                !WATCH && SECONDS === 0 &&
+                !WATCH && SECONDS === 0 && INTENT_LOSS <= 0 &&
                 !RELOAD && !KILL_HOST && !DUPE_PROBE && !REVIVE && !WALK && ADVANCE <= 0
             ) {
                 await browser.close();
                 return;
             }
+        }
+
+        if (INTENT_LOSS > 0) {
+            // A whole run, like --revive: it walks, kills the host when asked
+            // and lifts the loss itself, so nothing below has a party to use.
+            const failures = await runIntentLossScenario(a, b, INTENT_LOSS);
+            await browser.close();
+            if (failures.length) {
+                console.log(`\n  ✗ ${failures.length} lossy-channel step(s) FAILED\n`);
+                for (const f of failures) console.log(`      ${f}`);
+                process.exit(1);
+            }
+            console.log(`\n  ✓ every floor intent landed through ${INTENT_LOSS}% loss\n`);
+            return;
         }
     }
 
@@ -2479,6 +2522,174 @@ async function throwAndCatch({ thrower, first, second, label }) {
             `${label}: ${second.tag} went from ${loserBaseline} to ${after[second.tag]} ` +
                 `${PROBE_ITEM} by walking over a tile ${first.tag} had already claimed`,
         );
+    }
+    return failures;
+}
+
+// ── the lossy-channel scenario ──────────────────────────────────────────────
+/**
+ * Doc 39 §4 step 9: a lossy upstream hop under a real party. Every floor
+ * intent a non-host sends is numbered and kept in its outbox until the
+ * host's `intentsSeen` watermark passes it, and resent every 2s until then
+ * (give-up after 10 tries, then a snapshot). The unit specs prove that over
+ * a fake wire; this drops a share of the real sends on the real transport
+ * (`__pmdTestApi.setIntentLoss`, after the outbox has counted the try, as a
+ * lost packet would be) and asks whether the floor still ends up agreed.
+ *
+ * Why the verdict reads the OUTBOX and not only the hash: a lost intent is
+ * an event that was never issued, so the 5s state hash cannot see one (doc
+ * 39 §1.3). Two clients can agree perfectly while a step is missing. So:
+ *
+ *   1. some intents were actually dropped (or the run proved nothing)
+ *   2. after the loss is lifted, every live client's outbox drains
+ *   3. no intent was given up (at 50% loss or less, ten lost tries in a
+ *      row is about one in 100,000 at 30%: a give-up there is a bug)
+ *   4. no client is in a desync, or still recovering from a give-up
+ *   5. both clients, once at the same seq, hash the same state, watermarks
+ *      included (`roundState().fingerprint`)
+ *
+ * With --kill-host, the floor host's context is closed halfway through the
+ * lossy walk. The survivor takes the floor with lost intents still in its
+ * outbox, and runs them as host (doc 39 §2.7), so 2–4 are asked of it alone.
+ *
+ * Enemies are cleared first: what is under test is delivery, and a walk
+ * that a fight KOs, or a round gate holds shut, sends nothing to lose.
+ */
+async function runIntentLossScenario(a, b, percent) {
+    const failures = [];
+    const check = (label, ok, detail = '') => {
+        console.log(`  ${ok ? '✓' : '✗'} ${label}${detail ? ` — ${detail}` : ''}`);
+        if (!ok) failures.push(label);
+    };
+    const view = c =>
+        c.page.evaluate(() => {
+            const api = window.__pmdTestApi;
+            const r = api.roundState();
+            return {
+                host: api.isFloorHost(),
+                loss: api.intentLoss(),
+                delivery: r.delivery,
+                fingerprint: r.fingerprint,
+                desync: r.desync,
+                recovering: r.intentRecovering,
+                replaying: r.replaying,
+            };
+        });
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const describe = v =>
+        `dropped ${v.loss.dropped}/${v.loss.sent}, resent ${v.delivery.resends}, ` +
+        `pending ${v.delivery.pending}, gave up ${v.delivery.giveUps}`;
+
+    console.log(`\n  ── lossy channel: ${percent}% of floor intents dropped for ${LOSS_SECONDS}s ──\n`);
+
+    for (const c of [a, b]) {
+        await c.page.evaluate(() => window.__pmdTestApi.clearEnemies());
+    }
+    // Both, not only the guest: a host drops nothing while it hosts (its own
+    // intents never touch the wire), and with --kill-host the guest becomes it.
+    for (const c of [a, b]) {
+        const set = await c.page.evaluate(p => window.__pmdTestApi.setIntentLoss(p), percent);
+        note(`${c.tag}: dropping ${set.percent}% of its floor intents`);
+    }
+
+    let live = [a, b];
+    const KEYS = ['ArrowUp', 'ArrowRight', 'ArrowDown', 'ArrowLeft'];
+    let step = 0;
+    let walking = true;
+    // Opposite phases, as --walk does, so the two never trade `occupied`.
+    const walker = (async () => {
+        while (walking) {
+            const k = step++;
+            await Promise.all(
+                live.map((c, i) => c.page.keyboard.press(KEYS[(k + i * 2) % KEYS.length]).catch(() => {})),
+            );
+            await sleep(700);
+        }
+    })();
+
+    let worstPending = 0;
+    const lossyUntil = Date.now() + LOSS_SECONDS * 1000;
+    const killAt = KILL_HOST ? Date.now() + (LOSS_SECONDS * 1000) / 2 : Infinity;
+    let killed = false;
+    while (Date.now() < lossyUntil) {
+        await sleep(1000);
+        for (const c of live) {
+            const v = await view(c).catch(() => null);
+            if (v) worstPending = Math.max(worstPending, v.delivery.pending);
+        }
+        if (!killed && Date.now() >= killAt) {
+            killed = true;
+            const views = await Promise.all(live.map(view));
+            const hostIndex = views.findIndex(v => v.host);
+            if (hostIndex < 0) {
+                check('somebody holds the floor to kill', false, 'neither client claims it');
+                continue;
+            }
+            const host = live[hostIndex];
+            const survivor = live[1 - hostIndex];
+            const held = views[1 - hostIndex];
+            note(`killing the floor host (${host.tag}); ${survivor.tag} holds ${held.delivery.pending} unacked intent(s), ${describe(held)}`);
+            live = [survivor];
+            await host.context.close();
+            const took = await until(survivor.page, () => window.__pmdTestApi.isFloorHost() === true, {
+                label: `${survivor.tag} takes over the floor`,
+                timeout: 60_000,
+            }).catch(() => false);
+            check(`${survivor.tag} took over the floor`, took === true);
+        }
+    }
+    walking = false;
+    await walker;
+
+    // ── lift the loss, and let the resends finish ───────────────────────
+    for (const c of live) await c.page.evaluate(() => window.__pmdTestApi.setIntentLoss(0));
+    note('loss lifted; waiting for every outbox to drain…');
+    // Ten tries two seconds apart is the outbox's whole budget, and a give-up's
+    // snapshot round trip after it: anything still pending past that is stuck.
+    const drainBy = Date.now() + 45_000;
+    let views = [];
+    for (;;) {
+        views = await Promise.all(live.map(view));
+        if (views.every(v => v.delivery.pending === 0 && !v.recovering)) break;
+        if (Date.now() > drainBy) break;
+        await sleep(500);
+    }
+
+    const dropped = views.reduce((sum, v) => sum + v.loss.dropped, 0);
+    for (const [i, c] of live.entries()) note(`${c.tag}: ${describe(views[i])}`);
+    note(`worst outbox depth while lossy: ${worstPending}`);
+    check('intents were dropped, so the run tested something', dropped > 0,
+        `${dropped} dropped in all`);
+    for (const [i, c] of live.entries()) {
+        const v = views[i];
+        check(`${c.tag}'s outbox drained`, v.delivery.pending === 0 && !v.recovering,
+            `${v.delivery.pending} pending${v.recovering ? ', still recovering from a give-up' : ''}`);
+        if (percent <= 50) {
+            check(`${c.tag} gave up nothing`, v.delivery.giveUps === 0, `${v.delivery.giveUps} give-up(s)`);
+        } else if (v.delivery.giveUps > 0) {
+            note(`${c.tag}: ${v.delivery.giveUps} give-up(s), expected at ${percent}% loss`);
+        }
+        check(`${c.tag} is not in a desync`, v.desync === null, v.desync ?? '');
+    }
+
+    // ── both clients agree, at one seq ──────────────────────────────────
+    if (live.length === 2) {
+        const agreeBy = Date.now() + 20_000;
+        let pair = views;
+        for (;;) {
+            const [fa, fb] = pair.map(v => v.fingerprint);
+            const level = fa && fb && fa.seq === fb.seq && !pair[0].replaying && !pair[1].replaying;
+            if (level || Date.now() > agreeBy) break;
+            await sleep(250);
+            pair = await Promise.all(live.map(view));
+        }
+        const [fa, fb] = pair.map(v => v.fingerprint);
+        check('both clients reached the same seq', !!fa && !!fb && fa.seq === fb.seq,
+            `A ${fa?.seq ?? 'off floor'} · B ${fb?.seq ?? 'off floor'}`);
+        if (fa && fb && fa.seq === fb.seq) {
+            check('…and hash the same state there, watermarks included', fa.hash === fb.hash,
+                `A ${fa.hash} · B ${fb.hash}; seen A ${JSON.stringify(fa.intentSeen)} · B ${JSON.stringify(fb.intentSeen)}`);
+        }
     }
     return failures;
 }

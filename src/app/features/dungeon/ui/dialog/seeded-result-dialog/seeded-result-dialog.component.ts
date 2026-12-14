@@ -5,7 +5,9 @@ import { LibCopyDirective, LibGameButtonDirective } from '@singularity/ngx-ui';
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
-import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededShareLine } from '../../../lib/seeded-entry';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { SEEDED_END_KEYS, formatSeededTime, seededPresetName, seededRecordingLine, seededShareLine } from '../../../lib/seeded-entry';
+import { SeededBoardDialogComponent, type SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 
 /** What the result screen shows: the attempt just finished (or today's, opened again from the gate). */
 export interface SeededResultData {
@@ -15,6 +17,12 @@ export interface SeededResultData {
     readonly best: SeededResult | null;
     /** The week's preset id (`dungeon.seeded.preset.<id>`), or null for the daily. */
     readonly presetId: string | null;
+    /**
+     * Offer the friends board (SR-5): the caller sets it for a signed-in
+     * player in a build with a server. A guest's screen has no button, and
+     * its recording line says why the attempt is on no board.
+     */
+    readonly board?: boolean;
 }
 
 /** One line of the facts list. */
@@ -59,6 +67,7 @@ interface ResultFact {
             @if (note) {
             <p class="note" data-testid="seeded-result-note">{{ note }}</p>
             }
+            <p class="note" data-testid="seeded-result-recording">{{ recordingLine }}</p>
             <label class="label" for="pmd-seeded-result-line">{{ t('dungeon.seeded.result.share_label') }}</label>
             <textarea
                 id="pmd-seeded-result-line"
@@ -86,6 +95,11 @@ interface ResultFact {
                 >
                     {{ t('dungeon.seeded.result.copy') }}
                 </button>
+                @if (data.board) {
+                <button type="button" libGameBtn variant="secondary" data-testid="seeded-result-board" (click)="openBoard()">
+                    {{ t('dungeon.seeded.board.open') }}
+                </button>
+                }
                 <button type="button" libGameBtn variant="secondary" data-testid="seeded-result-close" (click)="close()">
                     {{ t('dungeon.seeded.result.close') }}
                 </button>
@@ -189,6 +203,7 @@ export class SeededResultDialogComponent {
     private readonly dialogRef = inject<DialogRef<void>>(DialogRef);
     protected readonly data = inject<SeededResultData>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
+    private readonly dialogs = inject(DialogService);
 
     protected readonly title = this.t(this.data.mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
 
@@ -219,6 +234,9 @@ export class SeededResultDialogComponent {
      */
     protected readonly note = this.noteLine();
 
+    /** Where the attempt stands with the server (SR-5): recorded and its time, owed, refused, or never recorded. */
+    protected readonly recordingLine = seededRecordingLine((key, params) => this.t(key, params), this.data.result);
+
     /** The line Copy result puts on the clipboard, in the player's language. */
     protected readonly line = seededShareLine((key, params) => this.t(key, params), this.data.mode, this.data.result);
 
@@ -228,6 +246,11 @@ export class SeededResultDialogComponent {
 
     protected close(): void {
         this.dialogRef.close();
+    }
+
+    /** The friends board over this screen, on this run's mode; closing it comes back here. */
+    protected openBoard(): void {
+        this.dialogs.open<SeededBoardDialogComponent, SeededBoardData>(SeededBoardDialogComponent, { data: { mode: this.data.mode } });
     }
 
     protected t(key: string, params?: Record<string, string | number>): string {

@@ -80,7 +80,12 @@ export const CDN_ROOTS: readonly string[] = [
  * this for convenience: a new key is uploaded first. Remove a key once it
  * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
+    // The owner's Rescue Team post office, cropped to the room (368×296);
+    // `public/maps/postoffice.json` is drawn on it 1:1 (doc 87 §2.4). The
+    // operator queued the upload on 2026-12-14; it waits on the owner.
+    'feature/district/pelipper-post-office.png': 'the Pelipper Post Office painting, queued 2026-12-14',
+};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on

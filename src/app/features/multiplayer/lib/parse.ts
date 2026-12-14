@@ -2166,7 +2166,8 @@ export function parseFloorSnapshot(raw: unknown): FloorSimState | null {
     );
     const teams = optional(raw['teams'], v => map(v, MAX_SEATS, entry => id(entry)));
     const match = optional(raw['match'], matchState);
-    // Who resolves strikes (doc 55 §4.11). Absent is the legacy floor.
+    // Every co-op floor's stamp (doc 55 §4.11): hashed, and read by builds
+    // before #6466. Absent on a spar and on a floor an older host stamped.
     const combat = optional(raw['combat'], v => oneOf(v, ['host'] as const));
     // The story scene's phase (owner report 2026-11-28): a client that
     // missed the host's `scenePhase` learns it here. Absent is no scene.

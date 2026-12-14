@@ -1,3 +1,4 @@
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import {
     ChangeDetectionStrategy,
     Component,
@@ -22,6 +23,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import type { PlayerReportReason } from '@singularity/pmd-contracts';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { InputDeviceService } from '../../../../core/services/input/input-device.service';
 import { TouchDeviceService } from '../../../../core/services/touch-device/touch-device.service';
@@ -40,6 +42,12 @@ import {
     type WorldFriendTarget,
 } from '../../../multiplayer/ui/dialog/friend-action/friend-action.component';
 import type { FriendsOutcome } from '../../../multiplayer/services/friends.service';
+import { ChatService } from '../../../multiplayer/services/chat.service';
+import {
+    PARTY_INVITE_OUTCOME_KEYS,
+    PartyInviteService,
+    type PartyInviteOutcome,
+} from '../../../multiplayer/services/party-invite.service';
 import {
     PlayerProfileService,
     type WorldPeerProfileResult,
@@ -61,6 +69,7 @@ import {
     playerCardOrigin,
     playerCardStatRows,
     playerCardTeamLine,
+    playerCardWorldActions,
     REPORT_OUTCOME_KEYS,
     REPORT_REASON_OPTIONS,
     wearInSlot,
@@ -76,7 +85,8 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
 /**
  * The player card (parent #4541): who another player on a town map is.
  * Their Pokémon in what it wears, the name over their ghost, their rescue
- * team, rank and level, the records the server has, and Add friend.
+ * team, rank and level, the records the server has, Add friend, and for a
+ * stranger in the world Invite and Mute & hide.
  *
  * ## Where it stands
  *
@@ -154,6 +164,27 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * the rest of the session (`PlayerReportService`). Escape and B shut the
  * picker first, as they shut Edit look. The report lands in the admin
  * player inspector; nothing about the reported player changes.
+ *
+ * ## Invite and Mute & hide (doc 50 §7a.2, §10.3, #6461)
+ *
+ * A stranger's card (a world between us, not our own party:
+ * `playerCardWorldActions`) carries the world roster row's two actions,
+ * with the roster's words, and neither waits on the server's card:
+ *
+ *  - Invite (`PartyInviteService.invite`, which creates a party first and
+ *    asks the online-play gate for it). The answer (sent, joined, declined,
+ *    busy, party full, no answer) is the roster's line, spoken in the live
+ *    region as it changes on this opening; the button is `aria-disabled`
+ *    while one is out, never `disabled`, so the pad keeps its focus.
+ *  - Mute & hide (`ChatService.toggleMute`, the roster's mute list, keyed on
+ *    the pseudonym the card is headed with). It hides their ghost, so the
+ *    card closes with it, and the page's live region says who was muted and
+ *    that Who's here is where they are unmuted. One press, no confirmation:
+ *    a safety action that asks first is one a player stops using.
+ *
+ * A party-mate's card offers neither (§10.3: hiding never applies to your own
+ * party), nor does the player's own. Both step aside while the reason picker
+ * is open, as Add friend does.
  *
  * ## Focus and closing
  *
@@ -344,6 +375,24 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
             <div class="actions">
                 @if (!reporting() && friendTarget(); as world) {
                 <app-friend-action class="friend" emphasis [world]="world" (outcome)="announce($event)" />
+                }
+                @if (!reporting() && worldActions().invite) {
+                <!-- aria-disabled, not disabled, while an invite is out: a
+                     disabled button would drop the pad's focus. The service
+                     ignores the second press. -->
+                <button type="button" libGameBtn variant="secondary" class="invite pmd-hud-btn"
+                    [attr.aria-disabled]="inviteOutcome() === 'pending' ? 'true' : null"
+                    [attr.aria-label]="t('story.zosma.invite.button-aria', { name: card.target.presence.name })"
+                    (click)="invite()">
+                    {{ t('story.zosma.invite.button') }}
+                </button>
+                }
+                @if (!reporting() && worldActions().mute) {
+                <button type="button" libGameBtn variant="secondary" class="mute pmd-hud-btn"
+                    [attr.aria-label]="t('story.zosma.roster.mute-aria', { name: card.target.presence.name })"
+                    (click)="muteAndHide()">
+                    {{ t('story.zosma.roster.mute') }}
+                </button>
                 }
                 @if (card.target.own) {
                 <button type="button" libGameBtn variant="secondary" class="edit-look pmd-hud-btn"
@@ -795,6 +844,10 @@ export class PlayerCardComponent {
     private readonly looks = inject(OwnLookService);
     private readonly guilds = inject(GuildRollService);
     private readonly reports = inject(PlayerReportService);
+    private readonly chat = inject(ChatService);
+    private readonly invites = inject(PartyInviteService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly announcer = inject(LiveAnnouncer);
     private readonly trans = inject(TranslationService);
     private readonly dialogs = inject(DialogService);
     private readonly inputDevice = inject(InputDeviceService);
@@ -906,6 +959,24 @@ export class PlayerCardComponent {
         return { token: card.token, relation: card.relation, requestId: card.requestId, name: target.presence.name };
     });
 
+    // ─── Invite and Mute & hide (doc 50 §7a.2, §10.3, #6461) ───
+
+    /** Which of the roster row's two actions this card offers (`playerCardWorldActions`). */
+    protected readonly worldActions = computed(() => {
+        const target = this.cardService.target();
+        if (!target) return { invite: false, mute: false };
+        return playerCardWorldActions(target, this.chat.isMuted(target.presence.name), this.card()?.relation ?? null);
+    });
+
+    /** The answer to the invite we sent this peer, as the roster reads it, or none. */
+    protected readonly inviteOutcome = computed<PartyInviteOutcome | null>(() => {
+        const peer = this.cardService.target()?.worldPeerId;
+        return peer ? (this.invites.outcomes().get(peer) ?? null) : null;
+    });
+
+    /** What the live region last heard about this opening's invite: only a change is spoken. */
+    private inviteHeard: { opening: number; outcome: PartyInviteOutcome | null } | null = null;
+
     // ─── Report player (#5820) ───
 
     /**
@@ -937,7 +1008,7 @@ export class PlayerCardComponent {
     /** Send report is live once a reason is chosen, and not while one is out. */
     protected readonly canSend = computed(() => this.reportReason() !== null && !this.sending());
 
-    /** The one polite live region's text: the last friend or report outcome, or a look that would not save, this opening. */
+    /** The one polite live region's text: the last friend, invite or report outcome, or a look that would not save, this opening. */
     protected readonly notice = signal('');
 
     protected readonly closeGlyph = computed(() => this.inputDevice.padGlyph(PLAYER_CARD_PAD_CLOSE));
@@ -1001,6 +1072,12 @@ export class PlayerCardComponent {
             const opening = this.cardService.opening();
             if (anchor) untracked(() => this.lastAnchor.set({ opening, box: anchor }));
         });
+        effect(() => {
+            const outcome = this.inviteOutcome();
+            const opening = this.cardService.opening();
+            const target = this.cardService.target();
+            untracked(() => this.hearInvite(opening, outcome, target?.presence.name ?? ''));
+        });
         inject(DestroyRef).onDestroy(() => this.releasePad());
     }
 
@@ -1063,6 +1140,27 @@ export class PlayerCardComponent {
             if (outcome === 'sent' || outcome === 'already-reported') this.leaveReport();
             this.notice.set(this.t(REPORT_OUTCOME_KEYS[outcome], { name }));
         });
+    }
+
+    /** Invite this stranger to our party; the answer is spoken as it lands (`hearInvite`). */
+    protected invite(): void {
+        const peer = this.cardService.target()?.worldPeerId;
+        if (!peer || !this.worldActions().invite || this.inviteOutcome() === 'pending') return;
+        this.invites.invite(peer).catch(this.crashReports.reportRejection('PlayerCard.invite'));
+    }
+
+    /**
+     * Mute & hide this stranger: their ghost goes, so the card goes with it,
+     * and the page's live region (the card's own goes with the card) says so
+     * and where to undo it.
+     */
+    protected muteAndHide(): void {
+        const target = this.cardService.target();
+        if (!target || !this.worldActions().mute) return;
+        const name = target.presence.name;
+        if (!this.chat.isMuted(name)) this.chat.toggleMute(name);
+        void this.announcer.announce(this.t('story.player-card.muted', { name }), 'polite');
+        this.close();
     }
 
     protected onFocusIn(event: FocusEvent): void {
@@ -1200,6 +1298,18 @@ export class PlayerCardComponent {
             },
             { injector: this.injector },
         );
+    }
+
+    /**
+     * Speak an invite's answer in the live region when it changes on this
+     * opening. An opening only notes the answer it found: the roster is
+     * where a standing answer is read, and the region is for news.
+     */
+    private hearInvite(opening: number, outcome: PartyInviteOutcome | null, name: string): void {
+        const heard = this.inviteHeard;
+        this.inviteHeard = { opening, outcome };
+        if (!heard || heard.opening !== opening || heard.outcome === outcome || outcome === null) return;
+        this.notice.set(this.t(PARTY_INVITE_OUTCOME_KEYS[outcome], { name }));
     }
 
     private releasePad(): void {

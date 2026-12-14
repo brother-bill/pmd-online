@@ -457,30 +457,29 @@ describe('the host is the truth about every enemy (doc 55 §4.6)', () => {
         expect(defeated.enemy.stats.hp).toBe(0);
     });
 
-    it("rebuilds a body we lost even when we thought we killed it — but only on a host-combat floor", async () => {
-        for (const hostCombat of [true, false]) {
-            const s = screen({ strikesViaHost: hostCombat });
-            const place = vi.fn(() => Promise.resolve(null));
-            Object.assign(s.scene, {
-                entityGrid: {},
-                placeSharedEnemy: place,
-                creditedDefeats: new Set(['enemy-1']),
-            });
-            s.enemy.stats.hp = 0;
-            Object.assign(s.turnEngine, { getAllEnemies: () => [] });
-            await call(s.scene, 'repairEnemyRoster', roster(9));
-            expect(place.mock.calls.length).toBe(hostCombat ? 1 : 0);
-        }
+    it("rebuilds a body we lost even when we thought we killed it", async () => {
+        const s = screen();
+        const place = vi.fn(() => Promise.resolve(null));
+        Object.assign(s.scene, {
+            entityGrid: {},
+            placeSharedEnemy: place,
+            creditedDefeats: new Set(['enemy-1']),
+        });
+        s.enemy.stats.hp = 0;
+        Object.assign(s.turnEngine, { getAllEnemies: () => [] });
+        await call(s.scene, 'repairEnemyRoster', roster(9));
+        expect(place).toHaveBeenCalledOnce();
     });
 });
 
-describe('under an older host (doc 55 §4.11)', () => {
+describe('the swing gate, and a strike this screen resolves (doc 55 §4.6, doc 25)', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it('the leader swings as ever, confused or not, and the strike goes out the legacy way', () => {
-        const legacy = screen({ strikesViaHost: false, confused: true });
-        expect(call(legacy.scene, 'swingGate')).toBe('swing');
-        call(legacy.scene, 'mirrorStrikeToParty', {
+    // A spar: its seats resolve their own strikes, which go out as `attack`.
+    it('on a spar the leader swings as ever, confused or not, and the strike goes out as the attack', () => {
+        const spar = screen({ strikesViaHost: false, confused: true });
+        expect(call(spar.scene, 'swingGate')).toBe('swing');
+        call(spar.scene, 'mirrorStrikeToParty', {
             action: { type: 'attack', moveName: 'Tackle', direction: 'down' },
             vfx: VFX,
             sfx: { outcome: 'hit' },
@@ -490,10 +489,10 @@ describe('under an older host (doc 55 §4.11)', () => {
             hits: [],
             log: [],
         });
-        expect(legacy.floorSync.submitIntent).toHaveBeenCalledWith(
+        expect(spar.floorSync.submitIntent).toHaveBeenCalledWith(
             expect.objectContaining({ kind: 'attack', moveName: 'Tackle', direction: 'down' }),
         );
-        expect(legacy.floorSync.submitStrike).not.toHaveBeenCalled();
+        expect(spar.floorSync.submitStrike).not.toHaveBeenCalled();
     });
 
     it('on a host-combat floor the gate defers a confused swing, and refuses one while catching up', () => {

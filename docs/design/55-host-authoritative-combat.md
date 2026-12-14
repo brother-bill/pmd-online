@@ -494,7 +494,7 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
   a desync waits for its resync, while the resync runs, while history is
   recovered, mid-handover and before a cold join's snapshot (exactly the
   windows `submitNumbered` drops in). The scene's `actionsHeld()` reads it
-  for any co-op floor, the floor host's and a legacy floor's included. A step
+  for any co-op floor, the floor host's included. A step
   is refused in `DungeonPlayer` like a wall bump (the leader turns, nothing
   is rolled or spent), a swing by `swingGate` (`'refuse'`), and a menu pick
   (a wait, an item, a throw, an attack) by `DungeonActionService`'s input
@@ -538,8 +538,8 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
   has standing gets back up; one the host has at 0 but not yet defeated is
   left to its defeat. A body gone altogether is the repair's to rebuild,
   now without the exclusion; `placeSharedEnemy` still holds off while our
-  own `defeatEnemy` for it sits unacknowledged in the outbox (a legacy
-  floor's thrown item).
+  own `defeatEnemy` for it sits unacknowledged in the outbox (a trap's
+  kill, the one kill a peer still makes on its own board).
 
 ### §4.7 Level and stat parity (tickets 4–6)
 
@@ -739,6 +739,29 @@ As built (`features/dungeon/lib/ghost-step-queue.ts`, drawn per frame by
   - So no party has to be all-new, and no presence flag is needed.
   - The legacy path is deleted later, not by a child of this plan (Open
     items).
+  - **As built (2026-12-14, #6466): the legacy path is deleted.** The client
+    no longer reads `combat`. `strikesViaHost()` is every co-op non-host and
+    `hostResolvesCombat()` every co-op host, so a floor without the stamp
+    puts nobody back on `attack` and the outcome reports. A co-op host's
+    strike always goes out as `strikeResolved`, so `hostReportStrikeHp` is
+    gone, and so is the roster repair's legacy exclusion of our own unordered
+    kills (§4.6). The specs that drove a legacy floor went with it.
+  - **Still stamped, still on the wire.** Every co-op floor is stamped
+    `combat: 'host'` (never a spar). The hash covers it, and the builds from
+    before #6466 read it to pick the host's path. A build older than the
+    stamp, which only resolved strikes itself, cannot host this one's strikes.
+  - **What the floor host still accepts, and why.** Nothing in it is a
+    strike's outcome report any more:
+    - `attack` from a co-op peer: a cast refused before it reached the wire
+      (sealed, locked, no PP). It resolved nothing and carries no `vfx`, and
+      it is how that spent turn and its swing reach the round.
+    - `damageEnemy`, `defeatEnemy` (with `byPlayer: false`) and
+      `damageEscort`: a trap the peer set off on its own board
+      (`applyTrapDamage`), whose damage and KO still replicate through these
+      reports.
+    - `enemyEffect`: an item's effect on an enemy outside any strike
+      (`reportEnemyItemEffect`), the floor host's own included.
+    - A spar keeps all of them as its owner-authoritative model (doc 25).
 - **Goldens:**
   - `combat-replay.golden.spec.ts` must stay byte-identical. Solo never
     reaches the new path, and the host's peer resolution uses a scoped
@@ -786,8 +809,8 @@ host's enemies hit it.
   `targetEnemyId`, a party one dropped by `replicatedHitsFromResults`), which
   no client's enemy lookup finds; the list carries its HP and its fall. A
   number over a teammate's decoy is not drawn.
-- Sparring and legacy floors (no `combat: 'host'`) are unchanged: each client
-  resolves its own moves there.
+- Sparring floors are unchanged: each client resolves its own moves there.
+  The legacy co-op floor (no `combat: 'host'`) went in #6466 (§4.11).
 
 ## §5 Behavior decided by this run (the owner may override any)
 
@@ -870,9 +893,8 @@ beside it is the pure work (2, 3, 4, 5) and anything off those two files.
 Checked against the code on 2026-12-12. All ten §6 tickets are built (the
 provenance note); this is what the design still leaves undone.
 
-- #6466 **Delete the legacy outcome-report path on co-op floors** (§4.11).
-  It is still in the code: a floor with no `combat` stamp (an older host)
-  puts a peer back on `attack` and its outcome reports
-  (`FloorSyncService.stampHostCombat`, `protocol.ts`'s `strike`), and the
-  floor host still accepts them. A spar keeps its owner-authoritative
-  reports (doc 25), so only the co-op half goes.
+- #6466 done: **Delete the legacy outcome-report path on co-op floors**
+  (§4.11, 2026-12-14). No floor puts a peer back on `attack` and its outcome
+  reports any more. The stamp stays on the wire for older builds, and the
+  intent kinds the floor host still accepts carry no strike's outcome: §4.11
+  lists each and what sends it.

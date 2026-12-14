@@ -9,7 +9,7 @@ import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
     BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
     COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
-    DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
+    DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
@@ -58,6 +58,7 @@ import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE, getEnemyBpCap, isMoveBpAllowedForEnemy } from '../../shared/config/balance.config';
 import { rollEosMoveset } from '../../shared/lib/pokemon-data/pmd-learnset';
+import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { percent } from './lib/wiki-words';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import {
@@ -82,7 +83,7 @@ import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { calculateMatchup, defaultInputs } from './damage-calculator/damage-calculator';
 import { CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
-import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
@@ -279,6 +280,39 @@ describe('battle calculations', () => {
         // immunity reports ×0, a halved one is real half damage.
         expect(calculatePMDDamage('Pikachu', 'Sandshrew', 'Thunder Shock').typeEffectiveness).toBe(0);
         expect(calculatePMDDamage('Sandshrew', 'Pidgey', 'Earthquake').damage[0]).toBeGreaterThan(1);
+    });
+
+    it('says the regular attack hits with its borrowed move’s numbers, contact included (doc 01, row 5)', () => {
+        const gen = pmdGenerations.get(9);
+        const borrowed = gen.moves.get(REGULAR_ATTACK_MOVE)!;
+        expect(REGULAR_ATTACK_MOVE).toBe('Tackle');
+        expect([borrowed.basePower, borrowed.category, Boolean(borrowed.flags.contact)]).toEqual([40, 'Physical', true]);
+        expect(REGULAR_ATTACK_WORDS).toContain('Tackle’s numbers: power 40, physical, and it makes contact');
+        const topic = section('battle').topics.find(t => t.title === 'STAB and the regular attack')!;
+        expect(topic.paragraphs).toContain(REGULAR_ATTACK_WORDS);
+        // The Fluffy example is real: Wooloo (Fluffy) takes about half of what a
+        // Lv 1 foe of its build would without it.
+        const wooloo = new Pokemon(gen, 'Wooloo', { level: 1 });
+        const withoutFluffy = new Pokemon(gen, 'Wooloo', { level: 1, ability: 'Run Away' as never });
+        const hit = (defender: Pokemon) => calculate(gen, new Pokemon(gen, 'Charmander', { level: 5 }), defender,
+            new Move(gen, REGULAR_ATTACK_MOVE), undefined as never).range()[1];
+        expect(wooloo.ability).toBe('Fluffy');
+        expect(hit(wooloo)).toBeLessThanOrEqual(Math.ceil(hit(withoutFluffy) / 2));
+    });
+
+    it('says what taking the middle of 85-100% costs, from a real Tiny Woods hit (doc 01, row 10)', () => {
+        const gen = pmdGenerations.get(9);
+        const { attacker, attackerLevel, defender, defenderLevel, range } = MIDDLE_EXAMPLE;
+        expect(DUNGEON_SPAWN_TABLES['tiny-woods'].some(row => row.species === defender)).toBe(true);
+        expect(calculate(gen,
+            new Pokemon(gen, attacker, { level: attackerLevel }), new Pokemon(gen, defender, { level: defenderLevel }),
+            new Move(gen, REGULAR_ATTACK_MOVE), undefined as never).range()).toEqual([...range]);
+        expect(MIDDLE_COST_ON_PAPER).toBeCloseTo(0.075, 10);
+        expect(Math.round(MIDDLE_COST_EXAMPLE * 100)).toBe(14);
+        expect(MIDDLE_COST_WORDS).toContain('7.5% under the top');
+        expect(MIDDLE_COST_WORDS).toContain('Fomantis in Tiny Woods is 5–7 there, so the middle is 6, about 14% under the 7');
+        const steps = section('battle').topics.find(t => t.title === 'The damage formula, step by step')!;
+        expect(steps.more?.bullets).toContain(MIDDLE_COST_WORDS);
     });
 
     it('quotes the tuning numbers the engine uses', () => {
@@ -1012,8 +1046,8 @@ describe('Marowak’s Colosseum manual', () => {
         });
     });
 
-    it('describes every kit piece, by the name the game gives it', () => {
-        expect(Object.keys(COLOSSEUM_KIT_PIECES).sort()).toEqual(KIT_TEMPLATES.map(t => t.id).sort());
+    it('describes every kit piece the run offers, by the name the game gives it', () => {
+        expect(Object.keys(COLOSSEUM_KIT_PIECES).sort()).toEqual(OFFERED_KIT_TEMPLATES.map(t => t.id).sort());
         for (const [id, piece] of Object.entries(COLOSSEUM_KIT_PIECES)) {
             if (id === 'typeBoost' || id === 'tm') continue;
             expect(piece.name, id).toBe(enText(`story.colosseum.piece.${id}.name`).replace("'", '’'));

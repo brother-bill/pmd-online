@@ -48,7 +48,7 @@ import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter'
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
-import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
@@ -65,6 +65,7 @@ import { reelParamsFor, reelZoneSize } from '../fishing/lib/reel-sim';
 import { defenseStageMultiplier, offenseStageMultiplier, stageToMultiplier } from '../../shared/lib/pokemon-data/pmd-types';
 import { EOS_STAT_STAGES } from '../../shared/lib/pokemon-data/move-rules/stat-stages';
 import { BIDE_RELEASE_MULTIPLIER, REACTIVE_STATE_RULES } from '../../shared/lib/pokemon-data/move-rules/counter';
+import { REGULAR_ATTACK_MOVE } from '../dungeon/lib/turn-system/regular-attack-move';
 import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
@@ -146,6 +147,42 @@ const EXAMPLE_MID = (DAMAGE_EXAMPLE.baseRange[0] + DAMAGE_EXAMPLE.baseRange[1]) 
 export const EXAMPLE_ADJUSTED = EXAMPLE_MID * DAMAGE_EXAMPLE.pmdFactor / DAMAGE_EXAMPLE.mainlineFactor;
 export const EXAMPLE_BOOSTED = EXAMPLE_ADJUSTED * offenseStageMultiplier(DAMAGE_EXAMPLE.boostedStage);
 const round2 = (n: number): string => String(Math.round(n * 100) / 100);
+
+/**
+ * The numbers the regular attack borrows (`REGULAR_ATTACK_MOVE`, cast
+ * typeless): its power, category and whether it makes contact, which is
+ * what lets a contact ability such as Fluffy halve it (doc 01, row 5).
+ */
+const REGULAR_ATTACK_STATS = pmdGenerations.get(9).moves.get(REGULAR_ATTACK_MOVE)!;
+export const REGULAR_ATTACK_WORDS =
+    `It hits with ${REGULAR_ATTACK_MOVE}’s numbers: power ${REGULAR_ATTACK_STATS.basePower}, ${REGULAR_ATTACK_STATS.category.toLowerCase()}` +
+    `${REGULAR_ATTACK_STATS.flags.contact ? ', and it makes contact' : ''}. So whatever weakens a contact or physical move weakens it too: Wooloo’s Fluffy halves it.`;
+
+/** The low end of the main-series damage range, as a share of its top. */
+const MAINLINE_RANGE_LOW = 0.85;
+
+/**
+ * What taking the middle of the 85-100% range costs on a small hit (doc 01,
+ * row 10): a Tiny Woods regular attack, recomputed from the calculator by
+ * `wiki.content.spec.ts`. The 85% end is rounded down before the middle is
+ * taken, so the middle sits further under the top than on paper.
+ */
+export const MIDDLE_EXAMPLE = {
+    attacker: 'Charmander',
+    attackerLevel: 5,
+    defender: 'Fomantis',
+    defenderLevel: 1,
+    /** The calculator's range for `REGULAR_ATTACK_MOVE`. */
+    range: [5, 7],
+} as const;
+const MIDDLE_EXAMPLE_MID = (MIDDLE_EXAMPLE.range[0] + MIDDLE_EXAMPLE.range[1]) / 2;
+/** The middle's distance under the top, on paper and in the example. */
+export const MIDDLE_COST_ON_PAPER = (1 - MAINLINE_RANGE_LOW) / 2;
+export const MIDDLE_COST_EXAMPLE = 1 - MIDDLE_EXAMPLE_MID / MIDDLE_EXAMPLE.range[1];
+export const MIDDLE_COST_WORDS =
+    `The middle is ${percent(MIDDLE_COST_ON_PAPER)} under the top of the range on paper. On a small hit it is further under, because the calculator rounds the ${percent(MAINLINE_RANGE_LOW)} end down first: ` +
+    `a level-${MIDDLE_EXAMPLE.attackerLevel} ${MIDDLE_EXAMPLE.attacker}’s regular attack on a level-${MIDDLE_EXAMPLE.defenderLevel} ${MIDDLE_EXAMPLE.defender} in Tiny Woods is ${MIDDLE_EXAMPLE.range[0]}–${MIDDLE_EXAMPLE.range[1]} there, ` +
+    `so the middle is ${round2(MIDDLE_EXAMPLE_MID)}, about ${Math.round(MIDDLE_COST_EXAMPLE * 100)}% under the ${MIDDLE_EXAMPLE.range[1]}.`;
 
 // ─── Moves ───
 
@@ -1405,7 +1442,7 @@ function kitRolls(rolls: Readonly<Partial<Record<KitRarity, readonly [number, nu
 
 const KIT_ROLLS = COLOSSEUM.pieceRolls;
 
-/** Each kit piece's name and effect. The spec holds ids to `KIT_TEMPLATES` and names to en.json. */
+/** Each offered kit piece's name and effect. The spec holds ids to `OFFERED_KIT_TEMPLATES` and names to en.json. */
 export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effect: string }>> = {
     muscleBand: { name: 'Muscle Band', effect: `Attack ${kitRolls(KIT_ROLLS.stat)}.` },
     wiseGlasses: { name: 'Wise Glasses', effect: `Sp. Atk ${kitRolls(KIT_ROLLS.stat)}.` },
@@ -1415,7 +1452,6 @@ export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effec
     leftovers: { name: 'Leftovers', effect: `Each fighter heals a share of its max HP every turn: ${kitRolls(KIT_ROLLS.regen, '')}.` },
     typeBoost: { name: 'Type items (Charcoal, Mystic Water and the rest)', effect: `Fighters of the item’s type: Attack and Sp. Atk ${kitRolls(KIT_ROLLS.type)}.` },
     rallyFlag: { name: 'Rally Flag', effect: `Attack and Sp. Atk for each fighter past the first ${COLOSSEUM.swarmFrom}: ${kitRolls(KIT_ROLLS.swarm)}.` },
-    giantsBelt: { name: 'Giant’s Belt', effect: `Max HP ${kitRolls(KIT_ROLLS.titan)}, only when the other side fields at least ${1 / COLOSSEUM.titanShare}× as many fighters.` },
     choiceBand: { name: 'Choice Band', effect: `Attack +${COLOSSEUM.choicePct}%, but each fighter repeats its first move.` },
     choiceSpecs: { name: 'Choice Specs', effect: `Sp. Atk +${COLOSSEUM.choicePct}%, but each fighter repeats its first move.` },
     focusSash: { name: 'Focus Sash', effect: 'Each fighter survives its first knockout blow with 1 HP.' },
@@ -1439,7 +1475,7 @@ const RARITY_NAMES: Readonly<Record<KitRarity, string>> = { common: 'Common', un
 export const COLOSSEUM_KIT_TABLE: WikiTable = {
     caption: 'Kit pieces. A plain piece rolls its number when offered. Every piece works on your whole army.',
     headings: ['Piece', 'Rarity', 'What it does'],
-    rows: KIT_TEMPLATES.map(template => {
+    rows: OFFERED_KIT_TEMPLATES.map(template => {
         const piece = COLOSSEUM_KIT_PIECES[template.id];
         const rarities = template.rarities.map(r => RARITY_NAMES[r]);
         return [
@@ -2316,6 +2352,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A critical hit is rolled (below).',
                 'The generation-9 damage calculator works out a range from both Pokémon’s own Attack, Defense, Sp. Atk and Sp. Def (vitamins, held stat items, Aggressor and Defender are already in them), levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
                 'The game takes the middle of that range and swaps the main-series type factor for the PMD one: it multiplies by the PMD factor and divides by the main-series factor. A main-series immunity the chart halves (Normal on a Ghost, Ground on a Flying type) is worked out as if the hit were neutral, then halved, and the log says “It had little effect”.',
+                MIDDLE_COST_WORDS,
                 'If the attacker is not on your team, it divides by 340/256 (about ×0.75).',
                 'Torrent, Blaze, Overgrow and Swarm double a matching move below 25% HP. Guts doubles a physical move while its holder has a condition. Marvel Scale divides incoming physical damage by 1.5 while its holder has one.',
                 `Fog multiplies Electric moves by ${BALANCE.fogElectricScalar}. Cloudy multiplies every move that is not Normal by ${BALANCE.cloudyNonNormalScalar}.`,
@@ -2345,6 +2382,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
                 'The regular attack has no type. It gets no STAB, ignores weaknesses and resistances, and hits Ghosts.',
+                REGULAR_ATTACK_WORDS,
             ] },
             { title: 'Stat stages', paragraphs: [
                 `Attack, Defense, Sp. Atk, Sp. Def, accuracy and evasion stages run from 0 to 20, with 10 neutral, and each multiplies its stat by the table below. Attack and Sp. Atk use Explorers of Sky’s own table: +2 is ${stageFactor(offenseStageMultiplier(12))}, +10 is ${stageFactor(offenseStageMultiplier(20))}, and −10 is ${stageFactor(offenseStageMultiplier(0))}. Defense and Sp. Def use the same table read from the other end, so a −10 Defense lets a hit through at ${stageFactor(1 / defenseStageMultiplier(0))} and +10 Defense halves it.`,

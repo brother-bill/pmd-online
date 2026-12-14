@@ -147,6 +147,7 @@ describe('a click on a peer opens their card, and never walks', () => {
         expect(h.card.target()).toEqual({
             peerId: 'friend',
             worldPeerId: 'w-friend',
+            partyMate: true,
             presence: {
                 name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [],
                 badge: '⭐', rankTier: 3, level: 12, helper: false,
@@ -716,6 +717,7 @@ describe('your own card (#4561): a click, a tap or [E] on your own walker', () =
         expect(h.card.target()).toEqual({
             peerId: 'self',
             worldPeerId: null,
+            partyMate: false,
             presence: { name: 'Team Me', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 2, level: 7, helper: false },
             figure: null,
             own: { rosterId: 'leader-1', origin: null },
