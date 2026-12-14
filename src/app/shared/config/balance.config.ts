@@ -2470,6 +2470,15 @@ export const BALANCE = {
     quickBarWheelGapMs: 180,
     /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
     quickBarSwipeMinPx: 24,
+    /**
+     * A touch or pen swipe over a paged list (a cursor list, an icon grid)
+     * turns ONE page once it travels this far sideways, and further sideways
+     * than up or down (`shared/lib/input/drag-page.ts`, doc 29 R2). CSS px
+     * measured in VIEWPORT px: `clientX` and `clientY` are viewport
+     * coordinates even inside a zoomed CDK pane or the transformed overlay
+     * wrapper, so this is the same distance under the finger at every UI size.
+     */
+    listDragPageMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies, by the
