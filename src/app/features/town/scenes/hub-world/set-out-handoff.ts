@@ -25,7 +25,8 @@ export interface HubSetOutArrival {
 /**
  * The Set Out answer this entry carries, if any. Only the shapes the gate
  * closes with pass: a visit (a region and its scene), a story run (its id),
- * or a place, the Pit, the Raid or a seeded run (an `id`).
+ * a Join of the party's run (its dungeon, or null for "wherever it is"), or
+ * a place, the Pit, the Raid or a seeded run (an `id`).
  */
 export function setOutIn(data: object | undefined): SetOutResult | null {
     const setOut: unknown = (data as Partial<HubSetOutArrival> | undefined)?.setOut;
@@ -37,6 +38,10 @@ export function setOutIn(data: object | undefined): SetOutResult | null {
     }
     if (setOut['kind'] === 'story-run') {
         return typeof setOut['runId'] === 'string' ? (setOut as unknown as SetOutResult) : null;
+    }
+    if (setOut['kind'] === 'join-run') {
+        const dungeonId = setOut['dungeonId'];
+        return dungeonId === null || typeof dungeonId === 'string' ? (setOut as unknown as SetOutResult) : null;
     }
     return typeof setOut['id'] === 'string' ? (setOut as unknown as SetOutResult) : null;
 }

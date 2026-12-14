@@ -10,6 +10,7 @@ import { WorldMapHereService } from './world-map-here.service';
 import {
     SET_OUT_DIALOG_LOADER,
     WorldMapService,
+    isJoinRunChoice,
     isRegionVisit,
     isStoryRunChoice,
     setOutRegion,
@@ -74,6 +75,21 @@ describe('WorldMapService.openGate', () => {
         expect(setOutRegion(result)).toBeNull();
         expect(isStoryRunChoice(DUNGEON_REGISTRY[0])).toBe(false);
         expect(isStoryRunChoice(undefined)).toBe(false);
+    });
+
+    it('joining the party’s run resolves as itself, and sets out to no region (doc 50 §7a.5)', async () => {
+        const pending = service.openGate();
+        await opened(open);
+        closed.next({ kind: 'join-run', dungeonId: 'tiny-woods' });
+        const result = await pending;
+        expect(isJoinRunChoice(result)).toBe(true);
+        expect(isStoryRunChoice(result)).toBe(false);
+        expect(isRegionVisit(result)).toBe(false);
+        expect(setOutRegion(result)).toBeNull();
+        expect(isJoinRunChoice({ kind: 'join-run', dungeonId: null })).toBe(true);
+        expect(isJoinRunChoice(DUNGEON_REGISTRY[0])).toBe(false);
+        expect(isJoinRunChoice({ kind: 'story-run', runId: 'rascal-chase' })).toBe(false);
+        expect(isJoinRunChoice(undefined)).toBe(false);
     });
 
     it('close() takes the gate down with no answer; a second ask reuses the open gate', async () => {
