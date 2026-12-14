@@ -1017,7 +1017,8 @@ design creates, free, for someone else to use.
 ## Open items
 
 Checked against the code on 2026-12-12. Steps 1 to 7, 10 and 12 of §4
-are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`);
+are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`),
+loss hook and `--intent-loss` scenario;
 this is what the design still leaves undone.
 
 - #6481 **Supersede `move` with `via`** (§2.5.1, §4 step 8, Q7). Not
@@ -1031,9 +1032,15 @@ this is what the design still leaves undone.
   not refunded: there is no `consumableRef` and no `dungeon.log.mp.refunded`
   line. §2.12 says Q3's premise changed (a give-up no longer drops a
   payload), so the rule for these kinds is re-decided before it is built.
-- #6483 **The lossy-channel scenario** (§4 step 9, doc 10's Definition
-  of done M8). Neither half exists: no test API hook drops a share of the
-  floor intents, and `scripts/mp-two-clients.mjs` has no `--intent-loss`
-  scenario. Today the resend path is proved by unit specs over a fake
-  transport only. The doc's `?debug` gate is out of date: a new hook goes
-  behind `environment.debugHooks`, like the rest of `__pmdTestApi`.
+- #6483 **The lossy-channel scenario as a deploy-gate check** (§4 step 9,
+  doc 10's Definition of done M8). Both halves are built (2026-12-14):
+  `__pmdTestApi.setIntentLoss(pct)` (`PartySessionService.useTestIntentLoss`,
+  dev or `environment.debugHooks` only, not `?debug`) drops that share of a
+  peer's floor intents after the outbox counted the try, and
+  `scripts/mp-two-clients.mjs --intent-loss <pct>` (with `--kill-host` for
+  the host change) walks both clients under loss, lifts it, and exits 1
+  unless intents were dropped, every outbox drained, nothing was given up
+  at 50% or less, no client desynced, and both hash the same state at one
+  seq (`roundState().fingerprint`). What is left: no workflow runs the two
+  scenarios where e2e runs, and the scenario has not had its first run on
+  a box allowed to launch two browsers.
