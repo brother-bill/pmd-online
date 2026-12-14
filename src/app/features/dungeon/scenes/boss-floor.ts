@@ -4,15 +4,17 @@ import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
-import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossWaveBreak, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
 import type { FloorStage } from './floor-staging';
 import { STORY_GUESTS, isStoryGuestId } from './story-guests';
 import { isKeeperDirection } from './keeper-scene';
-import type { KeeperLine } from './keeper-scene';
-import { crewHpScales, type DescentCrewMember } from '../../story/config/story-descents.config';
+import type { KeeperBlock, KeeperLine } from './keeper-scene';
+import type { DungeonEntity } from '../lib/turn-system/entity-types';
+import { crewHpScales, descentCrewOpening, type DescentCrewMember } from '../../story/config/story-descents.config';
+import { bossWaveId, bossWaveOf, bossWavePlan, waveFall, type BossWavePlan } from '../lib/boss/boss-waves';
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
@@ -368,6 +370,24 @@ export class BossFloor {
     private formeTile: GridPosition | null = null;
     private formeHpScale = 1;
     private formeShiny = false;
+    /**
+     * A descent crew fought in waves (doc 71 A4-5c, `boss-waves.ts`), for
+     * this arena visit, as the formes above: the wave the fight is on
+     * (`waveIndex`, into the plan's members), the one whose body stands
+     * (`waveStanding`: behind only while the next wave loads), the tile the
+     * fallen one stood on, the HP scale every wave is built with before its
+     * own `loyal-mercy` (`waveHpBase`, so a member leaving mid-fight cannot
+     * give two clients two max HPs), each crew member's mercy scale (solo
+     * only, empty in a party), and the change in flight (the next wave
+     * standing, the fallen one's line). Kept across a same-floor rebuild;
+     * cleared by a new arena.
+     */
+    private waveIndex = 0;
+    private waveStanding = 0;
+    private waveTile: GridPosition | null = null;
+    private waveHpBase = 1;
+    private waveMercy: readonly number[] = [];
+    private waveChange: Promise<void> | null = null;
     /**
      * Whether this arena's guardian (spawn 0) rolled the shiny coat: a pure
      * hash of the shared run seed, so every party member holds the same
@@ -899,6 +919,22 @@ export class BossFloor {
         const descentCrew = this.host.run.descent?.()?.crew;
         const storyCrew = this.host.run.storyRun?.()?.crew;
         const crew = storyCrew ?? descentCrew;
+        // A descent crew fought in waves (doc 71 A4-5c, `boss-waves.ts`):
+        // the slots hold the members standing at the start, and the wave
+        // slot the wave the fight is on (the carried one after a rebuild).
+        const waves = this.liveWaves();
+        const slotCrew = storyCrew ?? (descentCrew ? descentCrewOpening(descentCrew) : undefined);
+        const waveOf = (i: number): number | null => {
+            if (!waves || i !== waves.slot) return null;
+            const carried = carry?.map(c => bossWaveOf(c.id)).find(w => w?.slot === i);
+            return Math.min(carried ? carried.wave : this.waveIndex, waves.members.length - 1);
+        };
+        /** The slot's member's place in the whole crew: its `loyal-mercy` scale and its shiny roll. */
+        const crewIndexAt = (i: number): number => {
+            const wave = waveOf(i);
+            if (waves && wave !== null) return waves.crewIndex[wave];
+            return descentCrew && slotCrew ? descentCrew.indexOf(slotCrew[i]) : i;
+        };
         // A `phases` boss (owner R82) stands as the forme the fight is on:
         // the first on a fresh arena, the carried one after a rebuild.
         const phases = bossFloorPhases(def.boss, !!crew);
@@ -907,10 +943,15 @@ export class BossFloor {
             const carried = carry?.map(c => bossFormeOf(c.id)).find(f => f?.slot === i);
             return carried ? carried.forme : this.formeIndex;
         };
-        const speciesAt = (i: number): string =>
-            phases && i === 0 ? phases[Math.min(formeOf(i), phases.length - 1)] : crew?.[i]?.species ?? def.boss.species;
+        const speciesAt = (i: number): string => {
+            if (phases && i === 0) return phases[Math.min(formeOf(i), phases.length - 1)];
+            const wave = waveOf(i);
+            if (waves && wave !== null) return waves.members[wave].species;
+            return slotCrew?.[i]?.species ?? def.boss.species;
+        };
         // `loyal-mercy` (doc 71 A4-5c): a friend the team was kind to comes
-        // in weaker. Solo only: every client of a party must build the same HP.
+        // in weaker, each wave's body alike. Solo only: every client of a
+        // party must build the same HP.
         const hpScales = descentCrew && !this.host.session.isActive() ? await this.crewMercyScales(descentCrew) : [];
         // `latias-home` (doc 68 §2.4): the story fight answers a choice the
         // save made earlier, on every boss of the arena. Solo only, as above.
@@ -952,34 +993,23 @@ export class BossFloor {
         };
         for (let i = 0; i < arena.bossSpawns.length; i++) {
             const forme = formeOf(i);
-            const id = phases && i === 0 ? bossFormeId(i, forme) : `boss-${i}`;
+            const wave = waveOf(i);
+            const id = phases && i === 0 ? bossFormeId(i, forme) : wave !== null ? bossWaveId(i, wave) : `boss-${i}`;
             // Rebuild path: a boss missing from the carry was already defeated
-            // — unless its next forme was still loading when the floor was
-            // rebuilt, and then that forme stands now, on the fallen one's tile.
+            // — unless its next forme or wave was still loading when the
+            // floor was rebuilt, and then that one stands now, on the fallen
+            // one's tile. A wave that fell never stands again.
             const carried = carry?.find(c => c.id === id);
-            const changing = !!phases && i === 0 && this.formeIndex > this.formeStanding;
+            const formeChanging = !!phases && i === 0 && this.formeIndex > this.formeStanding;
+            const waveChanging = wave !== null && this.waveIndex > this.waveStanding;
+            const changing = formeChanging || waveChanging;
+            const changeTile = formeChanging ? this.formeTile : waveChanging ? this.waveTile : null;
             if (carry && !carried && !changing) continue;
 
-            // Pit trials guard SHINY legendaries (guaranteed prize); story
-            // bosses roll BALANCE.shinyBossChance from the run seed under
-            // this visit's contents salt — a pure hash, not the shared rng
-            // stream, so every party member (who all hold the starter's
-            // salt) sees the same coat no matter when their boss floor
-            // builds, while a shared expedition code cannot promise one
-            // (`floor-contents.ts`, owner 2026-12-10).
-            // A legendary story boss rolls the legendary odds instead
-            // (`storyBossShinyChance`, owner 2026-12-12).
-            // `bossAlwaysShiny` is also what the Set Out gate states.
-            const bossShiny =
-                // The weekly raid legendary IS the shiny — never a roll.
-                bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
-                (this.host.run.isActive() &&
-                    storyBossShiny(
-                        this.host.run.contentsRunSeed(),
-                        this.host.dungeonTurnStore.floorNumber(),
-                        i,
-                        storyBossShinyChance(speciesAt(i)),
-                    ));
+            // The coat (`rollBossShiny`, a pure hash of the shared run seed).
+            // A wave rolls under its place in the whole crew, so the waves
+            // after the first never share the first one's roll.
+            const bossShiny = this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid);
             // The coat the revisit offer reads (`maybeRecruitBoss`): only a
             // single guardian can ask, and that is spawn 0.
             if (i === 0) this.guardianShiny = bossShiny;
@@ -989,7 +1019,7 @@ export class BossFloor {
             // this whole narrowing has to not cause.
             const species = speciesAt(i);
             const moves = kits.get(kitKey(i)) ?? [];
-            const hpScale = hpMultiplier * (hpScales[i] ?? 1) * choiceScale;
+            const hpScale = hpMultiplier * (hpScales[crewIndexAt(i)] ?? 1) * choiceScale;
             const boss = await this.buildBossBody({
                 id,
                 species,
@@ -999,7 +1029,7 @@ export class BossFloor {
                 isRaid,
                 hpScale,
                 hp: carried?.hp,
-                position: carried ? carried.position : (changing && this.formeTile) || arena.bossSpawns[i],
+                position: carried ? carried.position : changeTile ?? arena.bossSpawns[i],
                 hearsPerishSong: bossHearsPerishSong(def.boss, { crew: !!crew }),
                 alive: active,
             });
@@ -1015,6 +1045,12 @@ export class BossFloor {
                 this.formeShiny = bossShiny;
                 this.formeStanding = this.formeIndex = forme;
                 this.formeBody = boss;
+            }
+            if (wave !== null) {
+                // Each later wave is built on the same base, with its own mercy.
+                this.waveHpBase = hpMultiplier * choiceScale;
+                this.waveMercy = hpScales;
+                this.waveStanding = this.waveIndex = wave;
             }
             grid.add(boss);
             bosses.push(boss);
@@ -1110,9 +1146,35 @@ export class BossFloor {
         return boss;
     }
 
+    /**
+     * Does the boss in spawn slot `i` (or a crew member rolled under its
+     * place in the crew) wear the shiny coat? Pit trials guard SHINY
+     * legendaries (guaranteed prize); story bosses roll
+     * BALANCE.shinyBossChance from the run seed under this visit's contents
+     * salt — a pure hash, not the shared rng stream, so every party member
+     * (who all hold the starter's salt) sees the same coat no matter when
+     * their boss floor builds, while a shared expedition code cannot promise
+     * one (`floor-contents.ts`, owner 2026-12-10). A legendary story boss
+     * rolls the legendary odds instead (`storyBossShinyChance`, owner
+     * 2026-12-12). `bossAlwaysShiny` is also what the Set Out gate states.
+     */
+    private rollBossShiny(i: number, species: string, isRaid: boolean): boolean {
+        return (
+            // The weekly raid legendary IS the shiny — never a roll.
+            bossAlwaysShiny({ isPit: this.host.run.isPit(), isRaid }) ||
+            (this.host.run.isActive() &&
+                storyBossShiny(
+                    this.host.run.contentsRunSeed(),
+                    this.host.dungeonTurnStore.floorNumber(),
+                    i,
+                    storyBossShinyChance(species),
+                ))
+        );
+    }
+
     // ─── A `phases` boss's formes (owner R82, boss-phases.ts) ───
 
-    /** A new arena, or a fresh spawn on this one: the fight starts on the first forme. */
+    /** A new arena, or a fresh spawn on this one: the fight starts on the first forme, and the first wave. */
     private resetFormes(): void {
         this.formeIndex = 0;
         this.formeStanding = 0;
@@ -1121,6 +1183,12 @@ export class BossFloor {
         this.formeHpScale = 1;
         this.formeShiny = false;
         this.formeChange = null;
+        this.waveIndex = 0;
+        this.waveStanding = 0;
+        this.waveTile = null;
+        this.waveHpBase = 1;
+        this.waveMercy = [];
+        this.waveChange = null;
     }
 
     /** The formes this floor's boss is fought as, or null (`bossFloorPhases`). */
@@ -1221,12 +1289,12 @@ export class BossFloor {
     }
 
     /**
-     * The forme change in flight, or null: what Dev tools' "Defeat every
-     * enemy" waits for between two rounds of faints
+     * The forme change (or a crew's wave change) in flight, or null: what
+     * Dev tools' "Defeat every enemy" waits for between two rounds of faints
      * (`TurnEngine.debugDefeatAllEnemies`' `next`).
      */
     pendingFormeChange(): Promise<void> | null {
-        return this.formeChange;
+        return this.formeChange ?? this.waveChange;
     }
 
     /**
@@ -1265,22 +1333,35 @@ export class BossFloor {
         if (!def || !this.isStoryGuardianRun()) return;
         const change = bossFormeChange(def.id, species);
         if (!change) return;
-        const beats = floorEncounterBeats(change.beats);
-        if (beats.length === 0) return;
-        const script = await this.host.buildDungeonStoryScript();
-        if (!active()) return;
         const form = bossFormeForm(species);
         const coat = form || boss.isShiny ? { ...(form ? { variantId: form } : {}), ...(boss.isShiny ? { shiny: true } : {}) } : undefined;
         const speaker = { species, dexNo: def.boss.dexNo, name: def.boss.species, ...(coat ? { variant: coat } : {}) };
+        await this.sayOnLiveFloor(change.beats, speaker, {
+            origin: { ...boss.position },
+            body: () => (boss.stats.hp > 0 && typeof boss.cinematicTarget === 'function' ? liveEntityBody(boss) : null),
+            active,
+        });
+    }
+
+    /**
+     * A block said on the live floor mid-fight (a forme's change, a wave's
+     * break): its lines as story boxes, its staging directions and `{ sfx }`
+     * between them, holding the input while it is up. A line that is not
+     * the hero's, the Partner's or the narrator's is said as `speaker`.
+     */
+    private async sayOnLiveFloor(
+        block: KeeperBlock,
+        speaker: { species: string; dexNo: number; name: string; variant?: { variantId?: string; shiny?: boolean } },
+        opts: { origin: GridPosition; body: () => CutsceneBody | null; active: () => boolean },
+    ): Promise<void> {
+        const { active } = opts;
+        const beats = floorEncounterBeats(block);
+        if (beats.length === 0) return;
+        const script = await this.host.buildDungeonStoryScript();
+        if (!active()) return;
         const stage = this.host.floorStage?.() ?? null;
         const staging = newStagingState();
-        const host = stage
-            ? floorStagingHost(stage, {
-                  origin: { ...boss.position },
-                  body: () => (boss.stats.hp > 0 && typeof boss.cinematicTarget === 'function' ? liveEntityBody(boss) : null),
-                  displayOnly: false,
-              })
-            : null;
+        const host = stage ? floorStagingHost(stage, { origin: { ...opts.origin }, body: opts.body, displayOnly: false }) : null;
         const release = this.host.playerAdapter?.holdPrompt();
         const held = this.host.cutsceneActive;
         this.host.cutsceneActive = true;
@@ -1315,6 +1396,160 @@ export class BossFloor {
             this.host.cutsceneActive = held;
             release?.();
         }
+    }
+
+    // ─── A descent crew's waves (doc 71 A4-5c, boss-waves.ts) ───
+
+    /** This floor's crew waves, or null: a story descent's crew with `wave` members (never a story run's gang). */
+    private liveWaves(): BossWavePlan | null {
+        if (this.host.run.storyRun?.()?.crew) return null;
+        return bossWavePlan(this.host.run.descent?.()?.crew);
+    }
+
+    /** The waves snapshot, for the test API and the specs. */
+    waveSnapshot(): { members: readonly string[]; index: number; standing: number; changing: boolean } | null {
+        const plan = this.liveWaves();
+        if (!plan) return null;
+        return {
+            members: plan.members.map(member => member.species),
+            index: this.waveIndex,
+            standing: this.waveStanding,
+            changing: this.waveChange !== null,
+        };
+    }
+
+    /**
+     * The engine says a body left the board (`TurnEngine.onEnemyLeftBoard`,
+     * before its annihilation check). When it is the wave the fight is on,
+     * that wave's line is said, and the next wave stands on its tile at full
+     * HP (`loyal-mercy` aside).
+     *
+     * Every client gets here from its own copy of the same defeat (its own
+     * kill, or the host's ordered `enemyDefeated`), whatever path took the
+     * body off, so every client stands the same wave under the same id with
+     * the same HP. Nothing goes on the wire for it.
+     */
+    waveLeftBoard(enemy: DungeonEntity): void {
+        const plan = this.liveWaves();
+        const engine = this.host.turnEngine;
+        if (!plan || !engine || !this.host.bossArena || !engine.isLive()) return;
+        const fall = waveFall(plan, enemy.id, this.waveIndex);
+        if (!fall) return;
+        this.startWaveChange(plan, engine, { ...enemy.position }, fall.next, {
+            member: plan.members[fall.fell],
+            shiny: (enemy as Partial<EnemyEntity>).isShiny === true,
+        });
+    }
+
+    /**
+     * The engine's annihilation gate asks this beside `holdForNextForme`:
+     * the board has emptied. Held (true) while a wave's change is in
+     * flight, its line included, so the outro never starts under the last
+     * wave's break; and when a wave could not stand (its sprite never
+     * loaded) and another comes after it, that one stands on its tile
+     * instead. False otherwise: the fight ends when Pecharunt and the last
+     * wave have fallen.
+     */
+    holdForNextWave(): boolean {
+        if (this.waveChange) return true;
+        const plan = this.liveWaves();
+        const engine = this.host.turnEngine;
+        if (!plan || !engine || !this.host.bossArena) return false;
+        const next = this.waveIndex + 1;
+        if (this.waveStanding >= this.waveIndex || next >= plan.members.length) return false;
+        const tile = this.waveTile ?? { ...this.host.bossArena.bossSpawns[plan.slot] };
+        this.startWaveChange(plan, engine, tile, next, null);
+        return true;
+    }
+
+    /** Stand wave `next` (if any) on `tile` and say the fallen one's line, as one change in flight. */
+    private startWaveChange(
+        plan: BossWavePlan,
+        engine: TurnEngine,
+        tile: GridPosition,
+        next: number | null,
+        fallen: { member: DescentCrewMember; shiny: boolean } | null,
+    ): void {
+        const runId = this.host.run.runInstanceId();
+        const active = () => this.host.turnEngine === engine && this.host.run.runInstanceId() === runId && engine.isLive();
+        if (next !== null) {
+            this.waveIndex = next;
+            this.waveTile = { ...tile };
+        }
+        const standing = next !== null ? this.standWave(plan, next, tile, engine, active) : null;
+        // In a party a teammate can fell the next wave while the last one's
+        // line is still up here: the lines wait their turn, never two boxes.
+        const before = this.waveChange;
+        const say = async (member: DescentCrewMember, shiny: boolean) => {
+            if (before) await before;
+            if (active()) await this.sayWaveBreak(member, shiny, tile, active);
+        };
+        const line = fallen && !this.formeLinesMuted ? say(fallen.member, fallen.shiny) : null;
+        const change: Promise<void> = Promise.all([standing, line])
+            .then(() => undefined)
+            .catch(this.host.crashReports.reportRejection('dungeon/boss-wave'))
+            .finally(() => {
+                if (this.waveChange === change) this.waveChange = null;
+                // The gate held while this was in flight: ask it again, on
+                // whichever engine is live now (a rebuilt floor stands a
+                // wave still loading itself, `spawnBosses`). With the next
+                // wave standing the board is not empty and nothing happens.
+                this.host.turnEngine?.recheckAnnihilation();
+            });
+        this.waveChange = change;
+    }
+
+    /** Build wave `index` and put it on the board. */
+    private async standWave(plan: BossWavePlan, index: number, tile: GridPosition, engine: TurnEngine, active: () => boolean): Promise<void> {
+        const def = this.host.run.dungeon();
+        if (!def) return;
+        const member = plan.members[index];
+        const crewIndex = plan.crewIndex[index];
+        const level = this.host.run.bossLevel();
+        const isRaid = this.host.run.isRaid();
+        const bossBpCap = isRaid
+            ? BALANCE.raidBossMoveBpCap
+            : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
+        const moves = bossUsesLevelKit(def.boss, { crew: true, raid: isRaid, pit: this.host.run.isPit() })
+            ? await getDefaultMoveset(member.species, level)
+            : await getBossMoveset(member.species, level, 9, bossBpCap);
+        if (!active()) return;
+        const boss = await this.buildBossBody({
+            id: bossWaveId(plan.slot, index),
+            species: member.species,
+            level,
+            moves,
+            shiny: this.rollBossShiny(crewIndex, member.species, isRaid),
+            isRaid,
+            hpScale: this.waveHpBase * (this.waveMercy[crewIndex] ?? 1),
+            position: tile,
+            hearsPerishSong: bossHearsPerishSong(def.boss, { crew: true }),
+            alive: active,
+        });
+        if (!boss) return;
+        if (!active()) { boss.destroy(); return; }
+        // The roster repair may have stood a plain copy under this id from
+        // the host's snapshot while ours loaded: ours, the boss, replaces it.
+        const copy = engine.getAllEnemies().find(enemy => enemy.id === boss.id);
+        if (copy) boss.stats.hp = Math.min(boss.stats.maxHp, Math.max(1, copy.stats.hp));
+        if (!(copy ? engine.replaceEnemy(copy, boss) : engine.addReplicatedEnemy(boss))) return;
+        this.waveStanding = index;
+        this.host.enemies = engine.getAllEnemies() as EnemyEntity[];
+        // The shared roster names the wave on every client from its own
+        // stand-up, as the opening seed named the first.
+        this.host.seedFloorSyncEnemies();
+        engine.addMessage('dungeon.log.boss.wave', { name: boss.speciesName });
+    }
+
+    /** The fallen wave's line (`KeeperWaveBreak`), on the live floor, in its own face. Nothing for a member with none. */
+    private async sayWaveBreak(member: DescentCrewMember, shiny: boolean, tile: GridPosition, active: () => boolean): Promise<void> {
+        const def = this.host.run.dungeon();
+        if (!def || !this.isStoryGuardianRun()) return;
+        const wave = bossWaveBreak(def.id, member.species);
+        if (!wave) return;
+        const speaker = { species: member.species, dexNo: member.dexNo, name: member.species, ...(shiny ? { variant: { shiny: true } } : {}) };
+        // The body has fallen: the staging plays at its tile, with no body to move.
+        await this.sayOnLiveFloor(wave.beats, speaker, { origin: tile, body: () => null, active });
     }
 
     /** Each descent crew member's HP scale from this save's `loyal-mercy-*` answers. */

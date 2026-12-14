@@ -690,6 +690,14 @@ export class TurnEngine implements TurnEngineContext {
      */
     onEnemyStruck?: (enemy: DungeonEntity, results: readonly CombatResult[]) => void;
     /**
+     * An enemy left the board, by whatever path took it off (a kill, the
+     * dead-sweep, a recruit, the floor host's ordered defeat), once per
+     * body, before the annihilation check runs. Every client gets it from
+     * its own copy of the same defeat. The boss floor stands a descent
+     * crew's next wave from it (doc 71 A4-5c, `boss-waves.ts`).
+     */
+    onEnemyLeftBoard?: (enemy: DungeonEntity) => void;
+    /**
      * A party ally traded places with the calm shopkeeper (owner 2026-10-05):
      * he stood on `from` and stands on `to` now. MP reports it so the host
      * orders his half (`shopkeeperSwap`); the leader's own trade rides its
@@ -5611,9 +5619,11 @@ export class TurnEngine implements TurnEngineContext {
         if (entity === this.playerAdapter) return;
         this.ppTracker.removeEntity(entity.id);
         this.regularOnlyMarks.delete(entity.id);
+        const wasEnemy = this.enemies.includes(entity);
         this.enemies = this.enemies.filter(e => e.id !== entity.id);
         if (onBoard) this.rallyRetaliators(entity);
         if (!opts.keepBody) entity.destroy();
+        if (wasEnemy) this.onEnemyLeftBoard?.(entity);
         this.checkAnnihilationVictory();
     }
 

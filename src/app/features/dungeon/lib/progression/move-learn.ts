@@ -1,4 +1,4 @@
-import { pmdGenerations, pmdLevelUpMoves, pmdMovesLearnedAt } from '../../../../shared/lib/pokemon-data';
+import { EGG_MOVE_POOL, pmdGenerations, pmdLevelUpMoves, pmdMovesLearnedAt } from '../../../../shared/lib/pokemon-data';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from '../turn-system/entity-types';
 import { moveRankPpBonus } from '../turn-system/body-move-ranks';
@@ -213,36 +213,29 @@ export function ppAfterTm(
 }
 
 /**
- * The egg moves this Pokémon can be taught (doc 30 §1.5).
+ * The egg moves this Pokémon can hatch with or be taught (doc 30 §1.5,
+ * doc 91 §5.1).
  *
- * Explorers of Sky has no egg moves at all, so there is no EoS table to
- * prefer here and nothing to be authentic to — the source is the mainline
- * dex, and the rule is the mainline one: egg moves belong to the BASE form
- * of the line, so an evolved Pokémon is looked up through its `prevo` chain
+ * Explorers of Sky has egg moves, and its lists are its own, not the
+ * mainline games' (EoS Pichu can hatch with Volt Tackle). `EGG_MOVE_POOL`
+ * (`egg-moves.generated.ts`) carries EoS's list for every species EoS has
+ * and the owner's list for newer species and regional forms. One table
+ * serves the hatch and the relearner's egg page, so the two cannot disagree.
+ * A species on neither list has no egg moves.
+ *
+ * The rule is the one EoS's Eggs follow: egg moves belong to the BASE form
+ * of a line, so an evolved Pokémon is looked up through its `prevo` chain
  * (a Charizard is asked about Charmander). `eggMoveBaseSpecies` is exported
  * because the dialog says whose list it is showing.
  *
  * Filtered to implemented moves for the same reason as `relearnableMoves`,
- * and sorted by name — an egg learnset has no order of its own.
+ * and sorted by name: an egg-move list has no order of its own.
  */
-export async function eggMovesFor(speciesName: string, genNum = 9): Promise<string[]> {
-    const gen = pmdGenerations.get(genNum);
-    const base = eggMoveBaseSpecies(speciesName, genNum);
-    try {
-        const learnset = await gen.learnsets.get(base);
-        if (!learnset?.learnset) return [];
-
-        const names: string[] = [];
-        for (const [id, sources] of Object.entries(learnset.learnset)) {
-            if (!sources.some(source => /^\d+E$/.test(source))) continue;
-            const name = gen.moves.get(id)?.name;
-            if (name) names.push(name);
-        }
-        names.sort((a, b) => a.localeCompare(b));
-        return filterImplementedMoves(names, genNum);
-    } catch {
-        return [];
-    }
+export function eggMovesFor(speciesName: string, genNum = 9): string[] {
+    const id = pmdGenerations.get(genNum).species.get(eggMoveBaseSpecies(speciesName, genNum))?.id;
+    const names = [...((id && EGG_MOVE_POOL[id]) || [])];
+    names.sort((a, b) => a.localeCompare(b));
+    return filterImplementedMoves(names, genNum);
 }
 
 /**
