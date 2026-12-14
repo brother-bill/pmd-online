@@ -3742,6 +3742,13 @@
                     },
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
+                    },
+                    "vows": {
+                        "heading": "In your own words",
+                        "lake": "What you said at the lake",
+                        "wells": "What you said on the mountain of wells",
+                        "left": "What you said when you left",
+                        "kept": "What you kept"
                     }
                 },
                 "keys": {
@@ -19873,6 +19880,7 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!",
                 "forme-change": "{{name}} stood back up in a new Forme!",
+                "wave": "{{name}} stepped into the fight!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: Sorry! Sorry. Are you okay?",

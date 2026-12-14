@@ -1965,6 +1965,13 @@
                     },
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    },
+                    "vows": {
+                        "heading": "Con tus propias palabras",
+                        "lake": "Lo que dijiste en el lago",
+                        "wells": "Lo que dijiste en la montaña de los pozos",
+                        "left": "Lo que dijiste al marcharte",
+                        "kept": "Lo que conservaste"
                     }
                 },
                 "keys": {
@@ -19406,6 +19413,7 @@
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!",
                 "forme-change": "¡{{name}} se levantó en una nueva Forma!",
+                "wave": "¡{{name}} entró en el combate!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: ¡Perdón! Perdón. ¿Estás bien?",
