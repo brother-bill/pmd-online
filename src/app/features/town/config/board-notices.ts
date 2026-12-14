@@ -8,7 +8,35 @@ import { getTownFeature } from '../../../shared/config/town/town-features';
  *
  * The note body is the `${keyBase}.notice` i18n key;
  * `validate-story-keys` reads this module and requires it in en/es/ja.
+ *
+ * A notice may carry ONE action (doc 70 item 15, #6490): a button on the
+ * card that hands the board to a story beat whose campaign home is the
+ * board (`{ kind: 'board' }`), as A1-8's wrongness note hands it to the
+ * Partner's reply. The beat's scene is registered in `BOARD_BEAT_SCENES`
+ * (`lib/board-notice/board-beat-scenes.ts`); the board shows the button
+ * only while that beat is due and has a scene.
  */
+
+/**
+ * What a notice's button does.
+ *
+ * - `read`: the beat is read from the board (a letter, a posting's P.S.).
+ * - `pay`: the notice is a fee owed somewhere in town. The board names no
+ *   price and takes no money; it says the fee is paid at the counter the
+ *   notice names, and the payment is the beat's scene's to take.
+ *
+ * `labelKey` is the button's i18n key, in en, es and ja
+ * (`NOTICE_ACTION_LABELS` are the stock ones).
+ */
+export type NoticeAction =
+    | { kind: 'read'; beat: string; labelKey: string }
+    | { kind: 'pay'; beat: string; labelKey: string };
+
+/** The stock button labels, one per action kind. */
+export const NOTICE_ACTION_LABELS: Readonly<Record<NoticeAction['kind'], string>> = {
+    read: 'story.board.notice-action.read',
+    pay: 'story.board.notice-action.pay',
+};
 
 export interface NoticeDef {
     id: string;
@@ -21,6 +49,8 @@ export interface NoticeDef {
     };
     /** Show on one board visit only (seen state rides a story flag). */
     once?: boolean;
+    /** The card's one button, when it has one (see `NoticeAction`). */
+    action?: NoticeAction;
 }
 
 /** storyFlag recording that a `once` notice was displayed. */
@@ -139,13 +169,18 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
 /**
  * The notices a board visit shows, pure: beats are service-level ids
  * (no `spine.` prefix), `seen` holds ids whose `noticeSeenFlag` is set.
+ * `notices` is the shipped list unless the board was given another
+ * (`BOARD_NOTICE_ROWS`, a spec's fixture row).
  */
-export function availableNotices(state: {
-    beats: ReadonlySet<string>;
-    rankTier: number;
-    seen: ReadonlySet<string>;
-}): NoticeDef[] {
-    return BOARD_NOTICES.filter(notice => {
+export function availableNotices(
+    state: {
+        beats: ReadonlySet<string>;
+        rankTier: number;
+        seen: ReadonlySet<string>;
+    },
+    notices: readonly NoticeDef[] = BOARD_NOTICES,
+): NoticeDef[] {
+    return notices.filter(notice => {
         const req = notice.requires;
         if (notice.once && state.seen.has(notice.id)) return false;
         if (req.minRankTier !== undefined && state.rankTier < req.minRankTier) return false;
