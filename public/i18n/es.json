@@ -11471,6 +11471,29 @@
                 "failed": "No se pudo preparar la escena esta vez. Tu partida está como estaba.",
                 "lines-company": "Con otros jugadores cerca, una escena se repite solo con sus diálogos.",
                 "lines-dungeon": "En un piso de mazmorra, una escena se repite solo con sus diálogos."
+            },
+            "tabs": "Páginas del registro de escenas",
+            "tab": {
+                "scenes": "Escenas",
+                "stories": "Tus historias"
+            },
+            "stories": {
+                "hint": "Escenas que escribes tú. Se quedan en este dispositivo y no cambian nada de tu partida.",
+                "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado.",
+                "new": "Nueva historia",
+                "empty": "Aún no hay historias. Nueva historia empieza una.",
+                "scenes": "{{n}} escenas",
+                "play": "Jugar",
+                "edit": "Editar",
+                "play-named": "Jugar {{title}}",
+                "edit-named": "Editar {{title}}",
+                "unreadable": "{{n}} historias de este dispositivo no se pudieron leer. Se conservan sin cambios.",
+                "result": {
+                    "missing": "Esa historia ya no está en este dispositivo.",
+                    "unreadable": "Esa historia no se puede jugar. Edítala y mira Revisar.",
+                    "unavailable": "Ahora no se pueden jugar historias aquí. Inténtalo desde el pueblo.",
+                    "solo": "Esa historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla."
+                }
             }
         },
         "speaker": {
@@ -17001,7 +17024,357 @@
         "playerStories": {
             "editor": {
                 "title": "Editor de escenas",
-                "notBuilt": "El editor de escenas aún está en construcción. Aquí escribirás tus historias."
+                "tabs": "Páginas del editor",
+                "tab": {
+                    "script": "Guion",
+                    "cast": "Reparto",
+                    "check": "Revisar"
+                },
+                "loading": "Abriendo tu historia…",
+                "open": {
+                    "missing": "Esta historia ya no está en este dispositivo.",
+                    "unreadable": "Esta historia no se puede leer en este dispositivo. Se ha conservado sin cambios.",
+                    "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado."
+                },
+                "column": {
+                    "outline": "Esquema",
+                    "entry": "Editar",
+                    "preview": "Vista previa"
+                },
+                "undo": "Deshacer",
+                "redo": "Rehacer",
+                "back": {
+                    "outline": "Volver al esquema",
+                    "entry": "Volver a editar"
+                },
+                "toPreview": "Ver vista previa",
+                "fold": "Plegar",
+                "unfold": "Desplegar",
+                "seconds": "{{seconds}} s",
+                "times": "{{n}} veces",
+                "switch": {
+                    "on": "Activar",
+                    "off": "Desactivar"
+                },
+                "shake": {
+                    "light": "Leve",
+                    "heavy": "Fuerte"
+                },
+                "stage": {
+                    "blank": "el escenario vacío",
+                    "image": "tu imagen"
+                },
+                "new": {
+                    "pack": "Mi historia",
+                    "act": "Acto",
+                    "scene": "Escena",
+                    "option": "Una respuesta"
+                },
+                "speaker": {
+                    "narrator": "Narrador",
+                    "hero": "Tú",
+                    "partner": "Compañero"
+                },
+                "row": {
+                    "pack": "Historia: {{title}}",
+                    "act": "Acto {{n}}: {{title}}",
+                    "scene": "Escena {{n}}: {{title}}",
+                    "sceneStart": "{{scene}} (empieza la historia)",
+                    "then": "Si es así:",
+                    "otherwise": "Si no:",
+                    "option": "Respuesta: {{label}}",
+                    "add": "Añadir…",
+                    "position": "{{n}} de {{total}}. {{reading}}",
+                    "empty": "(aún sin escribir)",
+                    "line": "{{who}}: {{text}}",
+                    "lineEmotion": "{{who}} ({{emotion}}): {{text}}",
+                    "lineThought": "{{who}}, pensando: {{text}}",
+                    "lineThoughtEmotion": "{{who}} ({{emotion}}), pensando: {{text}}",
+                    "choice": "Elección: {{prompt}} ({{n}} respuestas)",
+                    "branch": "Si {{when}}",
+                    "goto": "Ir a la escena {{scene}}",
+                    "end": "Fin",
+                    "direction": "Escena: {{what}}"
+                },
+                "direction": {
+                    "enter": "{{who}} entra en escena",
+                    "leave": "{{who}} sale de escena",
+                    "pan": "la cámara sigue a {{who}}",
+                    "walk": "{{who}} camina hacia {{to}}",
+                    "face": "{{who}} se gira hacia {{to}}",
+                    "emote": "{{who}} muestra {{glyph}}",
+                    "anim": "{{who}} hace {{name}}",
+                    "pause": "una pausa de {{seconds}} s",
+                    "blackOn": "la pantalla se vuelve negra",
+                    "blackOff": "vuelve la luz",
+                    "whiteOn": "la pantalla se vuelve blanca",
+                    "whiteOff": "se va el blanco",
+                    "flash": "un destello, {{n}} veces",
+                    "shakeLight": "un temblor leve",
+                    "shakeHeavy": "un temblor fuerte",
+                    "music": "música: {{track}}",
+                    "musicOff": "para la música",
+                    "sfx": "sonido: {{sound}}",
+                    "set": "marcar el aviso {{flag}}",
+                    "other": "{{kind}}",
+                    "fixed": "Esta dirección vino con una plantilla o un archivo. Aquí se puede mover o borrar, no cambiar.",
+                    "kind": {
+                        "enter": "Entrar",
+                        "leave": "Salir",
+                        "black": "Pantalla negra",
+                        "pause": "Pausa",
+                        "prompt": "Pregunta",
+                        "prop": "Objeto",
+                        "cameo": "Aparición",
+                        "white": "Pantalla blanca",
+                        "music": "Música",
+                        "sfx": "Sonido",
+                        "walk": "Caminar",
+                        "face": "Girarse",
+                        "emote": "Emoción",
+                        "pan": "La cámara sigue",
+                        "shake": "Temblor",
+                        "flash": "Destello",
+                        "anim": "Animación",
+                        "rings": "Anillos",
+                        "fire": "Fuego",
+                        "chains": "Cadenas",
+                        "silhouette": "Silueta",
+                        "shade": "Sombra",
+                        "ascend": "Ascenso",
+                        "set": "Marcar un aviso"
+                    }
+                },
+                "condition": {
+                    "flag": "el aviso {{flag}} está marcado",
+                    "choice": "la respuesta a {{choice}} fue {{option}}",
+                    "premise": "la respuesta a {{premise}} es {{option}}",
+                    "seen": "la escena {{scene}} ya se jugó",
+                    "not": "no ({{what}})",
+                    "and": " y "
+                },
+                "anchor": {
+                    "keeper": "el sitio del guardián",
+                    "center": "el centro",
+                    "left": "la izquierda",
+                    "right": "la derecha",
+                    "front": "el frente",
+                    "back": "el fondo",
+                    "up": "arriba",
+                    "down": "abajo",
+                    "up-left": "arriba a la izquierda",
+                    "up-right": "arriba a la derecha",
+                    "down-left": "abajo a la izquierda",
+                    "down-right": "abajo a la derecha"
+                },
+                "field": {
+                    "packTitle": "Título de la historia",
+                    "actTitle": "Título del acto",
+                    "sceneTitle": "Título de la escena",
+                    "stage": "Escenario: {{stage}}",
+                    "music": "Música: {{track}}",
+                    "speaker": "Quién habla: {{who}}",
+                    "emotion": "Cara: {{emotion}}",
+                    "say": "Lo que dice",
+                    "thought": "Un pensamiento, no dicho en voz alta",
+                    "prompt": "La pregunta",
+                    "option": "Respuesta {{n}}",
+                    "gotoScene": "Ir a: {{scene}}",
+                    "direction": "Dirección: {{kind}}",
+                    "who": "Quién: {{who}}",
+                    "to": "Hacia: {{to}}",
+                    "facing": "Mirando a: {{to}}",
+                    "glyph": "Muestra: {{glyph}}",
+                    "anim": "Animación: {{name}}",
+                    "pause": "Cuánto tiempo",
+                    "flash": "Cuántos destellos",
+                    "shake": "Qué fuerza",
+                    "sound": "Sonido: {{sound}}",
+                    "flag": "Nombre del aviso"
+                },
+                "act": {
+                    "add": "Añadir un acto",
+                    "remove": "Borrar este acto",
+                    "full": "Esta historia ya tiene todos los actos que admite.",
+                    "removed": "Acto borrado. Deshacer lo recupera."
+                },
+                "scene": {
+                    "add": "Añadir una escena",
+                    "addAfter": "Añadir una escena después",
+                    "start": "La historia empieza aquí",
+                    "remove": "Borrar esta escena",
+                    "full": "Este acto ya tiene todas las escenas que admite.",
+                    "removed": "Escena borrada. Deshacer la recupera."
+                },
+                "move": {
+                    "up": "Subir",
+                    "down": "Bajar",
+                    "edge": "No se puede mover más hacia ese lado."
+                },
+                "block": {
+                    "remove": "Borrar esta fila",
+                    "removed": "Fila borrada. Deshacer la recupera."
+                },
+                "add": {
+                    "hint": "¿Qué viene después?",
+                    "kinds": "Tipos de fila",
+                    "line": "Una línea",
+                    "choice": "Una elección",
+                    "branch": "Un «si»",
+                    "direction": "Una dirección de escena",
+                    "goto": "Ir a una escena",
+                    "end": "Fin"
+                },
+                "arm": {
+                    "hint": "Las filas de debajo solo se juegan cuando esto se cumple. Usa Añadir… para escribirlas."
+                },
+                "option": {
+                    "add": "Añadir una respuesta",
+                    "remove": "Quitar la última respuesta"
+                },
+                "branch": {
+                    "when": "Se juega cuando {{when}}.",
+                    "kind": "Qué pregunta",
+                    "seen": "Una escena se jugó",
+                    "flag": "Un aviso está marcado",
+                    "choice": "Se eligió una respuesta",
+                    "pick": "Elegir cuál"
+                },
+                "cast": {
+                    "hint": "Los Pokémon de tu historia, además de ti y tu compañero.",
+                    "add": "Añadir un Pokémon",
+                    "name": "Su nombre (opcional)",
+                    "change": "Cambiar el Pokémon",
+                    "remove": "Quitar del reparto",
+                    "empty": "Todavía nadie.",
+                    "full": "El reparto está completo.",
+                    "removed": "Quitado del reparto. Sus líneas aparecen en Revisar."
+                },
+                "picker": {
+                    "search": "Buscar",
+                    "clear": "Borrar la búsqueda",
+                    "none": "No hay coincidencias.",
+                    "back": "Volver",
+                    "speaker": "Quién habla",
+                    "emotion": "Cara",
+                    "scene": "Escena",
+                    "flag": "Aviso",
+                    "answer": "Respuesta",
+                    "direction": "Dirección de escena",
+                    "who": "Quién",
+                    "anchor": "Dónde",
+                    "facing": "Mirando a",
+                    "glyph": "Qué se muestra",
+                    "anim": "Animación",
+                    "sound": "Sonido",
+                    "stage": "Escenario",
+                    "music": "Música",
+                    "species": "Pokémon"
+                },
+                "music": {
+                    "preview": "Escuchar esta pista",
+                    "silence": "Silencio",
+                    "keep": "Dejarla como está",
+                    "row": "{{track}} ({{use}})",
+                    "use": {
+                        "explore": "explorar",
+                        "reveal": "una revelación",
+                        "danger": "peligro",
+                        "dread": "temor",
+                        "boss": "un jefe",
+                        "legendary": "una leyenda",
+                        "town": "pueblo",
+                        "rest": "descanso",
+                        "night": "noche",
+                        "heartfelt": "emotivo",
+                        "triumph": "triunfo",
+                        "farewell": "despedida",
+                        "sacred": "sagrado",
+                        "sea": "el mar",
+                        "comedy": "comedia",
+                        "festival": "un festival",
+                        "ambience": "ambiente"
+                    }
+                },
+                "check": {
+                    "clear": "Nada que arreglar. Tu historia se puede jugar.",
+                    "count": "{{n}} cosas que arreglar. Elige una para ir a ella.",
+                    "finding": "{{where}}: {{what}}",
+                    "castPlace": "Reparto, {{who}}",
+                    "code": {
+                        "contract": {
+                            "empty": "Está vacío. Escribe algo aquí.",
+                            "tooLong": "Es demasiado largo. Acórtalo.",
+                            "tooMany": "Hay demasiados aquí. Quita algunos.",
+                            "tooLarge": "La historia es demasiado grande para guardarla. Quita escenas o líneas.",
+                            "shape": "No está escrito de forma que una historia pueda guardarlo. Deshaz el último cambio o borra esta fila."
+                        },
+                        "unknownSpecies": "No hay ningún Pokémon llamado {{name}}. Elige otro.",
+                        "unknownTrack": "No hay ninguna pista llamada {{name}}. Elige otra.",
+                        "retiredTrack": "La pista {{name}} ya no se ofrece. Elige otra.",
+                        "unknownBackdrop": "No hay ninguna pintura llamada {{name}}. Elige otro escenario.",
+                        "unknownProp": "No hay ningún objeto llamado {{name}}. Borra esta fila.",
+                        "unknownSound": "No hay ningún sonido llamado {{name}}. Elige otro.",
+                        "unknownAnimation": "No hay ninguna animación llamada {{name}}. Elige otra.",
+                        "unknownRingLook": "No hay anillos llamados {{name}}. Borra esta fila.",
+                        "unknownEmotion": "No hay ninguna cara llamada {{name}}. Elige otra emoción.",
+                        "unknownMap": "No hay ningún mapa llamado {{name}}. Elige otro escenario.",
+                        "mapStageNotYet": "Un mapa todavía no puede ser escenario. Elige una pintura o el escenario vacío.",
+                        "unknownKey": "Una de nuestras líneas falta en el juego. Escribe tus propias palabras.",
+                        "keyRenamed": "Una de nuestras líneas se ha movido. Escribe tus palabras o vuelve a elegirla.",
+                        "keySplit": "Una de nuestras líneas se dividió en dos. Escribe tus propias palabras.",
+                        "keyMerged": "Una de nuestras líneas se unió a otra. Escribe tus propias palabras.",
+                        "keyRemoved": "Una de nuestras líneas se quitó del juego. Escribe tus propias palabras.",
+                        "duplicateId": "El nombre {{name}} se usa dos veces. Borra uno.",
+                        "unknownAct": "Va a un acto que ya no existe. Elige otra escena.",
+                        "unknownScene": "Nombra una escena que se borró. Elige otra escena.",
+                        "unknownCast": "{{name}} no está en el reparto. Añádelo en la pestaña Reparto o elige a otro.",
+                        "unknownBody": "{{name}} no está en escena. Añádelo al reparto o elige a otro.",
+                        "unknownAnchor": "Este escenario no tiene un sitio llamado {{name}}. Elige otro.",
+                        "unknownImage": "La imagen {{name}} no está en esta historia. Elige otro escenario.",
+                        "unknownPremise": "Pregunta por {{name}}, algo que la historia nunca pregunta. Cambia la condición.",
+                        "unknownPremiseOption": "Nombra una respuesta, {{name}}, que la pregunta no tiene. Cambia la condición.",
+                        "unknownChoice": "Pregunta por la elección {{name}}, que ya no existe. Cambia la condición.",
+                        "unknownOption": "Nombra una respuesta, {{name}}, que la elección no tiene. Cambia la condición.",
+                        "unknownFlag": "Pregunta por el aviso {{name}}, que nada marca. Añade una dirección «Marcar un aviso» o cambia la condición.",
+                        "unknownSilhouette": "Nombra una silueta, {{name}}, que no está en escena. Borra esta fila.",
+                        "splitsParty": "Una elección que va a otra escena no se puede jugar en grupo. Saca el «Ir a» de la elección.",
+                        "unsafeText": "Este texto tiene caracteres que una historia no puede mostrar. Escríbelo de nuevo."
+                    }
+                },
+                "preview": {
+                    "line": "Leerla en el cuadro de historia",
+                    "playScene": "Jugar desde esta escena",
+                    "playStory": "Jugar la historia",
+                    "fixFirst": "Primero arregla las {{n}} cosas de Revisar.",
+                    "none": "Elige una línea, una elección o una escena para verla."
+                },
+                "played": {
+                    "played": "De vuelta en el editor.",
+                    "noScene": "Tu historia no se pudo jugar aquí. Inténtalo desde el pueblo.",
+                    "noCast": "Tu historia necesita a tu compañero, que aún no se ha unido.",
+                    "solo": "Esta historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla.",
+                    "busy": "Tu historia no se pudo jugar ahora. Inténtalo de nuevo en un momento, desde el pueblo."
+                },
+                "save": {
+                    "new": "Una historia nueva. Se guarda en este dispositivo en cuanto la cambies.",
+                    "saved": "Guardada en este dispositivo.",
+                    "pending": "Guardando…",
+                    "saving": "Guardando…",
+                    "blocked": "Aún sin guardar: arregla las {{n}} cosas de Revisar.",
+                    "conflict": "Sin guardar: esta historia se cambió en otra pestaña.",
+                    "full": "Sin guardar: este dispositivo no tiene espacio.",
+                    "unavailable": "Sin guardar: este dispositivo no puede guardar historias."
+                },
+                "leave": {
+                    "title": "¿Salir sin guardar?",
+                    "blocked": "Tus últimos cambios no se pueden guardar hasta arreglar las {{n}} cosas de Revisar. Si sales ahora, se pierden.",
+                    "conflict": "Esta historia se cambió en otra pestaña, así que tus últimos cambios no se guardaron. Si sales ahora, se pierden.",
+                    "full": "Este dispositivo no tiene espacio para tus últimos cambios. Si sales ahora, se pierden.",
+                    "yes": "Salir",
+                    "no": "Seguir editando"
+                },
+                "loadFailed": "No se pudo cargar el editor de escenas. Revisa tu conexión, cierra esto y vuelve a abrirlo."
             },
             "premise": {
                 "happened": "Ya pasó",

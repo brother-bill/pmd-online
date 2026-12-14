@@ -728,8 +728,8 @@ unreadable packs), `play(id)` and `edit(id | null)`. Its default,
 `PlayerStoryStore`. Since PS-5 its Play validates the pack and plays it
 (`played`), or answers `missing`, `unreadable` or `unavailable`. `SCENE_EDITOR_DIALOG` takes
 `{ packId? }` (no id is a new story) and closes with nothing.
-`SceneEditorDialogComponent` is only the frame and one keyed line saying
-the editor is not built. Nothing opens it before PS-8.
+`SceneEditorDialogComponent` was only the frame and one keyed line saying
+the editor was not built until PS-8 (§4.7).
 
 **Off the boot path (PS-6, 2026-12-14).** `providePlayerStoryShelf()`
 (`player-story-shelf.lazy.ts`) provides `LazyPlayerStoryShelf`, a stand-in
@@ -871,6 +871,63 @@ contract says.
     keys (§5), and the "blank" templates' sample lines are keys too, so
     `player-stories` gets no `english-literals.json` count. A spec states
     that the shipped templates hold no `text`.
+
+### §4.7 The editor as built (PS-8, 2026-12-14)
+
+`player-stories/ui/dialog/scene-editor-dialog/` is the editor, over the
+pure model in `lib/` (`pack-editing.ts` for every edit, `editor-outline.ts`
+for the rows and their readings, `editor-check.ts` for Check,
+`edit-history.ts` for undo, `editor-choices.ts` for what each picker
+offers) and `services/scene-editor-session.ts` for the draft, its undo and
+its autosave. The ledger's second tab is in `story`'s
+`scene-ledger-dialog`, through `PLAYER_STORY_SHELF`. Where §4.1 to §4.6
+left a choice open, the build chose:
+
+- **The editor is not in the boot closure.** The key's component,
+  `SceneEditorDialogComponent`, is a shell that `app.config.ts` registers;
+  the editor itself (`SceneEditorComponent`, its model and the catalogs its
+  pickers read) is an `@defer` block there and its own lazy chunk (80 KB
+  raw in the 2026-12-14 production build, which measured the boot closure
+  at 10,082 KB of the 10,240 KB cap).
+- **Three tabs, not five**: Script, Cast and Check. A scene's stage and
+  music are pickers in its own entry, and Pictures is PS-11's.
+- **The outline starts with a Story row**, whose entry is the pack's
+  title, so a Check finding about the title has a row to go to.
+- **Selection follows the cursor**: the entry shows the row under it, and
+  Enter, Space or A move focus into the entry. Act, scene, branch and
+  choice rows carry `aria-expanded`, and their entries hold Fold. Escape,
+  and B through a pad claim (`DialogService.claimInput`), go back a picker,
+  then the entry or the phone's column, then close.
+- **Undo and moving rows by key** are Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z)
+  and Alt+↑/↓, handled in the editor: they are modifier chords, which
+  `input-bindings.config.ts` cannot express. Each has a button too, and the
+  buttons are the pad's path.
+- **The close asks only when it must.** Autosave writes every draft the
+  contract accepts, so closing a valid draft writes it and closes. A draft
+  the contract refuses (a line left empty), or one blocked by a conflict or
+  a full device, asks first, through the dialog's `closePredicate`.
+- **Play from here closes the editor.** The painted stage draws on the
+  canvas under every dialog, so the draft is written if it can be, parked
+  in memory either way (`SceneEditorDrafts`), and the editor opens again by
+  key on it afterward, saying how the play went. Play is offered only when
+  Check is clear. A line or a choice previews in the story box over the
+  editor, staging nothing.
+- **A portrait phone gets the whole screen, not the band.** The editor
+  shows one column at a time with a Back row on each, 44px rows and 14px
+  text, in the frame's phone fill mode. Docking it under the canvas was
+  built and measured on the e2e build at 390x844 (2026-12-14): the portrait
+  canvas is now a fill scene 494px tall, so the band held a 285px editor
+  whose outline showed one row a page, and the Team Log and the ledger it
+  opens from fill the screen under it, so no canvas showed anyway.
+  `PmdBandSheetDirective` itself was not used: the editor must stay a CDK
+  dialog for its focus trap, its pad walk (which reads only the topmost
+  dialog's pane) and its close check.
+- **Emotions and animations are listed by their names** (`Happy`, `Nod`),
+  as the contract spells them, not translated. Anchors and music uses have
+  words in all three packs. The emotion list is the game's known portrait
+  emotions, not yet the picked species' own manifest.
+- **Text fields are native** `input` and `textarea`, styled as the issue
+  report's are, not ngx-ui's `libInput`, which is a form-field control.
 
 ## §5 Templates
 

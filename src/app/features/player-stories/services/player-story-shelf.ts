@@ -10,6 +10,7 @@ import {
 } from '../../story/services/scene-ledger.service';
 import { gameScenePackRegistries } from '../lib/pack-registries';
 import { validateScenePack } from '../lib/validate-pack';
+import { loadedEnglishPack } from './english-pack';
 import { PlayerStoryStore } from './player-story.store';
 import { ScenePackPlayerService } from './scene-pack-player.service';
 
@@ -57,20 +58,13 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
     async play(id: string): Promise<PlayerStoryPlayOutcome> {
         const read = await this.store.get(id);
         if (!read.ok) return read.reason;
-        const english = await this.englishPack();
+        const english = await loadedEnglishPack(this.translate);
         if (!english) return 'unavailable';
         const findings = validateScenePack(read.stored.pack, gameScenePackRegistries({ english }));
         if (findings.length > 0) return 'unreadable';
         const played = await this.player.play(read.stored.pack);
         if (played.ok) return 'played';
         return played.reason === 'solo' ? 'solo' : 'unavailable';
-    }
-
-    /** The English pack every key is checked against (doc 90 §1.3): loaded at boot as the default language. */
-    private async englishPack(): Promise<unknown> {
-        const loaded: unknown = this.translate.translations['en'];
-        if (loaded) return loaded;
-        return firstValueFrom(this.translate.getTranslation('en'), { defaultValue: null }).catch(() => null);
     }
 
     async edit(id: string | null): Promise<void> {

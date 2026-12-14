@@ -231,6 +231,12 @@ if (personaBases.length === 0) {
 // from the scanned set or every persona would report as "missing".
 for (const base of personaBases) referenced.delete(base);
 
+// The scene editor (doc 90 §4, PS-8) names its keys off this prefix (`K` in
+// editor-outline.ts and the editor dialog), the same shape as a keyBase:
+// a subtree root, not a key. editor-choices.spec.ts walks every key the
+// editor builds from it, in all three packs.
+referenced.delete('story.playerStories.editor');
+
 /**
  * Rock-paper-scissors opponents (doc 21 §4) — same shape, same reason: the
  * dialog builds every line as `${keyBase}.${suffix}`, so an opponent added

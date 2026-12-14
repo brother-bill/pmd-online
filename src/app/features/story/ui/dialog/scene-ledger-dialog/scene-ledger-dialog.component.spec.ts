@@ -1,10 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
-import { SCENE_LEDGER_OPEN_KEY, SceneLedgerDialogComponent, replayResultKey } from './scene-ledger-dialog.component';
+import { SCENE_LEDGER_OPEN_KEY, SceneLedgerDialogComponent, replayResultKey, storyResultKey } from './scene-ledger-dialog.component';
 import type { SceneLedgerDialogData } from './scene-ledger-dialog.component';
-import { SceneLedgerService } from '../../../services/scene-ledger.service';
-import type { LedgerReplayResult } from '../../../services/scene-ledger.service';
+import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
+import type { LedgerReplayResult, PlayerStoryShelf, PlayerStoryShelfListing } from '../../../services/scene-ledger.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { LEDGER_ACT_KEY } from '../../../lib/scene-ledger';
 import type { SceneLedgerAct } from '../../../lib/scene-ledger';
@@ -50,10 +50,28 @@ const ACTS: SceneLedgerAct[] = [
     },
 ];
 
-async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null = null) {
+const LISTING: PlayerStoryShelfListing = {
+    entries: [
+        { id: 'pack-a', title: { text: 'Nib and the well', lang: 'en' }, scenes: 2, savedAt: 2 },
+        { id: 'pack-b', title: { key: 'story.playerStories.editor.new.pack' }, scenes: 1, savedAt: 1 },
+    ],
+    unreadable: 1,
+};
+
+function shelfStub(available = true) {
+    return {
+        available: () => available,
+        list: vi.fn(async () => LISTING),
+        play: vi.fn(async () => 'unreadable' as const),
+        edit: vi.fn(async () => undefined),
+    } satisfies PlayerStoryShelf;
+}
+
+async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null = null, shelf = shelfStub()) {
     let finish: (value: LedgerReplayResult) => void = () => undefined;
     const replay = vi.fn((_beat: string, _title: string) => new Promise<LedgerReplayResult>(resolve => (finish = resolve)));
     const open = vi.fn();
+    const closeAll = vi.fn();
     await TestBed.configureTestingModule({
         imports: [SceneLedgerDialogComponent],
         providers: [
@@ -61,7 +79,8 @@ async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null
             { provide: DIALOG_DATA, useValue: data },
             { provide: TranslationService, useValue: transStub },
             { provide: SceneLedgerService, useValue: { acts: async () => acts, replay } },
-            { provide: DialogService, useValue: { open } },
+            { provide: DialogService, useValue: { open, closeAll, drivesInput: () => true, hasOpenDialogs: () => true } },
+            { provide: PLAYER_STORY_SHELF, useValue: shelf },
         ],
     }).compileComponents();
     const fixture = TestBed.createComponent(SceneLedgerDialogComponent);
@@ -71,7 +90,7 @@ async function render(acts: SceneLedgerAct[], data: SceneLedgerDialogData | null
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
     const toggle = (id: string) => el.querySelector<HTMLButtonElement>(`[data-toggle="${id}"]`)!;
-    return { fixture, el, replay, open, toggle, finish: (value: LedgerReplayResult) => finish(value) };
+    return { fixture, el, replay, open, closeAll, shelf, toggle, finish: (value: LedgerReplayResult) => finish(value) };
 }
 
 describe('SceneLedgerDialogComponent', () => {
@@ -181,5 +200,59 @@ describe('SceneLedgerDialogComponent', () => {
         expect(replayResultKey({ mode: 'stage', outcome: 'left' })).toBe('story.ledger.replay.done');
         expect(replayResultKey({ mode: 'stage', outcome: 'backup' })).toBe('story.ledger.replay.backup');
         expect(replayResultKey({ mode: 'stage', outcome: 'travel' })).toBe('story.ledger.replay.failed');
+    });
+
+    describe('Your stories (doc 90 §3, Q9)', () => {
+        async function stories(data: SceneLedgerDialogData | null = { tab: 'stories' }, shelf = shelfStub()) {
+            const rendered = await render(ACTS, data, shelf);
+            rendered.fixture.detectChanges();
+            return rendered;
+        }
+
+        it('is the second tab, and lists the player\'s stories with their scenes, Play and Edit', async () => {
+            const { el } = await stories();
+            expect([...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent?.replace(/\s+/g, ' ').trim())).toEqual(['Scenes', 'Your stories 2']);
+            const rows = [...el.querySelectorAll('[data-story]')];
+            expect(rows.map(row => row.querySelector('.story-name')?.textContent?.trim())).toEqual(['Nib and the well', enText('story.playerStories.editor.new.pack')]);
+            expect(rows[0]!.querySelector('.story-name')?.getAttribute('lang')).toBe('en');
+            expect(rows[1]!.querySelector('.story-name')?.hasAttribute('lang')).toBe(false);
+            expect(rows[0]!.querySelector('[data-story-play]')?.getAttribute('aria-label')).toBe('Play Nib and the well');
+            expect(el.textContent).toContain('1 stories on this device could not be read');
+            expect(el.querySelector('[data-testid="scene-ledger"]')).toBeNull();
+        });
+
+        it('opens the editor on a new story or a listed one, and reads the list again when it closes', async () => {
+            const { fixture, el, shelf } = await stories();
+            el.querySelector<HTMLButtonElement>('[data-testid="player-story-new"]')!.click();
+            await new Promise(resolve => setTimeout(resolve));
+            fixture.detectChanges();
+            el.querySelector<HTMLButtonElement>('[data-story="pack-a"] [data-story-edit]')!.click();
+            await new Promise(resolve => setTimeout(resolve));
+            expect(shelf.edit.mock.calls).toEqual([[null], ['pack-a']]);
+            expect(shelf.list).toHaveBeenCalledTimes(3);
+        });
+
+        it('plays a story with the dialogs closed, then opens the ledger again on this tab saying how it went', async () => {
+            const { el, shelf, closeAll, open } = await stories();
+            el.querySelector<HTMLButtonElement>('[data-story="pack-a"] [data-story-play]')!.click();
+            await new Promise(resolve => setTimeout(resolve));
+            expect(closeAll).toHaveBeenCalled();
+            expect(shelf.play).toHaveBeenCalledWith('pack-a');
+            expect(open).toHaveBeenCalledWith(SceneLedgerDialogComponent, { data: { tab: 'stories', storyResult: 'unreadable' } });
+            TestBed.resetTestingModule();
+            const again = await stories({ tab: 'stories', storyResult: 'unreadable' });
+            expect(again.el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.stories.result.unreadable'));
+        });
+
+        it('says so on a device that keeps no stories', async () => {
+            const { el } = await stories({ tab: 'stories' }, shelfStub(false));
+            expect(el.querySelector('[data-testid="player-stories-unavailable"]')?.textContent).toContain(enText('story.ledger.stories.unavailable'));
+            expect(el.querySelector('[data-testid="player-story-new"]')).toBeNull();
+        });
+
+        it('words a play that went wrong, and nothing for one that played', () => {
+            expect(storyResultKey('played')).toBeNull();
+            expect(storyResultKey('missing')).toBe('story.ledger.stories.result.missing');
+        });
     });
 });
