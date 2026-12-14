@@ -11,10 +11,10 @@ import type {
     StoryTextResult,
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { fadeCameraOut } from '../../../../core/scenes/base/camera-fade';
 import { CAMERA_FADE_EVENTS } from '../../../../core/scenes/base/camera-fade-events';
 import { BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { HILL_SET, raiseHillSet } from './hill-set';
 
 /** Everything the bell vignette needs from the hub scene. */
 export interface VignetteBellContext {
@@ -112,39 +112,16 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     const { scene, stage, director, script } = ctx;
     const camera = scene.cameras.main;
 
-    // ─── The evening hill (Tier 1: live map + palette tint + framing) ───
-    await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
+    // ─── The evening hill (Tier 1: live map + palette tint + framing, `hill-set.ts`) ───
+    const set = await raiseHillSet({ scene, stage, hill: ctx.hillWaypoint() });
     ctx.setPlayerVisible(false);
-    const evening = scene.add
-        .rectangle(camera.width / 2, camera.height / 2, camera.width * 2, camera.height * 2, 0xff8a4a)
-        .setScrollFactor(0)
-        .setDepth(9000)
-        .setAlpha(0.22);
-    const dusk = scene.add
-        .rectangle(camera.width / 2, camera.height / 2, camera.width * 2, camera.height * 2, 0x2a1a4a)
-        .setScrollFactor(0)
-        .setDepth(9001)
-        .setAlpha(0.25);
+    const hill = set.hill;
 
-    const hill = ctx.hillWaypoint();
-    camera.stopFollow();
-    // Frame up-slope: the pair sits high in frame, town reads as backdrop
-    camera.centerOn(hill.x, hill.y + 28);
-
-    // Seated pair, facing down toward town, backs mostly to camera
-    const hero = await stage.spawn(script.cast.hero.species, { x: hill.x - 12, y: hill.y }, {
-        facing: 'down',
-        depth: 40,
-        variant: spriteVariantFor(script.cast.hero),
-    });
-    const partner = await stage.spawn(
-        script.cast.partner.species,
-        { x: hill.x + 12, y: hill.y },
-        { facing: 'down', depth: 40, variant: spriteVariantFor(script.cast.partner) },
-    );
+    // Seated pair, facing down toward town
+    const { hero, partner } = await set.seatPair(script);
 
     ctx.playEveningTheme();
-    camera.fadeIn(900, 0, 0, 0);
+    set.reveal();
     await director.wait(1400);
 
     // The way in (#5072 R41): the evening first, and a quiet that sounds a
@@ -190,7 +167,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     const tone = picks[BELL_CHOICE_ID] ?? 'wait';
     if (tone === 'sit-closer' && hero) {
         await hero.walkTo({ x: hill.x - 4, y: hill.y });
-        hero.face('down');
+        hero.face(HILL_SET.facing);
     }
     await ctx.say([script.partner(`story.act1.bell.reply.${tone}`)]);
 
@@ -208,8 +185,7 @@ export async function playVignetteBell(ctx: VignetteBellContext): Promise<StoryT
     await fadeCameraOut(camera, 1200, CAMERA_FADE_EVENTS);
 
     bell?.destroy();
-    evening.destroy();
-    dusk.destroy();
+    set.destroy();
     stage.destroyAll();
     ctx.setPlayerVisible(true);
     ctx.crossfadeToHubTheme();

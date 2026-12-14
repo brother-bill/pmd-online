@@ -12,6 +12,7 @@ import {
     bossSceneSource,
     bossFirstMetFlag,
     bossStoryBeatOf,
+    bossStoryPartyNeed,
     bossVisitFor,
     isGuardianTemplate,
     storyChoiceHpScale,
@@ -298,6 +299,14 @@ describe('every campaign boss has its own lines (#3355)', () => {
                 }
             }
         }
+    });
+
+    it('asks a party follower for the festival before Pecharunt’s finale, and nobody else for anything (doc 71 §16.1)', () => {
+        expect(bossStoryPartyNeed('silent-chasm')).toEqual({ beat: 'act4.pecharunt', needs: 'act4.festival' });
+        expect(Object.keys(BOSS_ENCOUNTERS).filter(id => bossStoryPartyNeed(id))).toEqual(['silent-chasm']);
+        // A follower without it is handed no beat: the wild Pecharunt.
+        expect(bossSceneSource('silent-chasm', 'first', { storyGuardian: true, storyState: BLANK_SAVE, storyBeat: null })).toBe('row-with-save');
+        expect(bossEncounter('silent-chasm').first).not.toBe(GUARDIAN_TEMPLATE_SHORT);
     });
 
     it('meets a story Keeper off its beat with its own off-story lines', async () => {

@@ -11,9 +11,11 @@ import {
     ACT4_SQUARE_DEX_NOS,
     ACT4_SQUARE_LINES,
     RETURN_CROSSING_CHOICE,
+    RETURN_HILL_MARKS,
     RETURN_WELL_STAGING,
     act4SquareLines,
     playReturn,
+    returnHillAnimations,
     returnPathStart,
     returnWellAnimations,
     type Act4SquareContext,
@@ -22,6 +24,7 @@ import {
 import { oldWellMark } from './act2-well-cutscene';
 import { OLD_WELL_POINT } from './square-old-well';
 import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { HILL_SET } from './hill-set';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 
 /**
@@ -30,7 +33,8 @@ import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../s
  * hidden from the first line, the Partner sits alone on the Old Well's rim,
  * the town's voices are said by name, the hero's kitchen asks the choice
  * to go back, the bell is heard before the hero is seen, and the hero comes
- * down the hill path to the well with it ringing.
+ * down the hill path to the well with it ringing. Then the pair sit on the
+ * square's own hill, A1-6's set (`hill-set.ts`, doc 71 §15 item 13).
  *
  * The cast is held to the square's ground on both squares and from every
  * arrival point (`squareSceneFaults`, this file's `stage-audit` marker in
@@ -58,6 +62,8 @@ interface Recorded {
     /** Was the walker visible as each line showed? */
     walkerAtLine: Map<string, boolean>;
     actors: Map<string, StageActor>;
+    /** Every body staged, in order, with its spawn's options. */
+    bodies: { species: string; actor: StageActor; opts: Record<string, unknown> }[];
 }
 
 async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, opts: { still?: boolean } = {}): Promise<Recorded> {
@@ -67,6 +73,7 @@ async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, op
     const partnerFacing = new Map<string, string>();
     const walkerAtLine = new Map<string, boolean>();
     const actors = new Map<string, StageActor>();
+    const bodies: Recorded['bodies'] = [];
     const sprites = new Map<unknown, string>();
     let walker = true;
     const director = {
@@ -90,6 +97,7 @@ async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, op
                     sprites.set(actor.sprite, species);
                     // The latest body of a species: the hero's in the square comes after the kitchen's silhouette.
                     actors.set(species, actor);
+                    bodies.push({ species, actor, opts: { ...spawnOpts } });
                     const walkTo = actor.walkTo.bind(actor);
                     actor.walkTo = async (target, speed) => {
                         order.push(`walk ${species}`);
@@ -125,7 +133,7 @@ async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, op
             playSfx: (key: string) => void order.push(`sfx ${key}`),
         },
     );
-    return { answer: result, order, spawns, lines, partnerFacing, walkerAtLine, actors };
+    return { answer: result, order, spawns, lines, partnerFacing, walkerAtLine, actors, bodies };
 }
 
 const [LIVE] = SQUARE_CASES;
@@ -149,7 +157,8 @@ describe('A4-6c "The Return": staged at the Old Well', () => {
             const hero = run.spawns.find(entry => entry.species === 'Pikachu' && entry.opts['walkSpeed'] === RETURN_WELL_STAGING.walkPxPerSec)!;
             expect(hero.at).toEqual(start);
             expect(onGround(squareGrid(square), start)).toBe(true);
-            expect(run.actors.get('Pikachu')?.position).toEqual(oldWellMark(OLD_WELL_POINT, 'beside'));
+            const walker = run.bodies.find(body => body.species === 'Pikachu' && body.opts['walkSpeed'] === RETURN_WELL_STAGING.walkPxPerSec);
+            expect(walker?.actor.position).toEqual(oldWellMark(OLD_WELL_POINT, 'beside'));
             // Toward the hill: up and to the left of the well, and never further than the reach.
             expect(start.x).toBeLessThan(OLD_WELL_POINT.x);
             expect(start.y).toBeLessThan(OLD_WELL_POINT.y);
@@ -233,7 +242,7 @@ describe('A4-6c "The Return": staged at the Old Well', () => {
 
     it('under reduced motion sets the hero down beside the well with no walk', async () => {
         const run = await recordedRun(LIVE, 'go', { still: true });
-        const hero = run.spawns.filter(entry => entry.species === 'Pikachu').at(-1)!;
+        const hero = run.spawns.find(entry => entry.species === 'Pikachu' && entry.opts['walkSpeed'] === RETURN_WELL_STAGING.walkPxPerSec)!;
         expect(hero.at).toEqual(oldWellMark(OLD_WELL_POINT, 'beside'));
         expect(run.order).not.toContain('walk Pikachu');
     });
@@ -267,5 +276,55 @@ describe('A4-6c "The Return": staged at the Old Well', () => {
                 expect(said[i].speaker, line.key).toBeDefined();
             });
         }
+    });
+});
+
+describe('A4-6c "The Return": the hill, on the square as A1-6 set it (doc 71 §15 item 13)', () => {
+    const L = ACT4_SQUARE_LINES.return;
+    const hillOf = (square: SquareCase) => square.anchors.get('hill') ?? square.layout.hillPoint;
+    const seatOn = (square: SquareCase, mark: StagePoint): StagePoint => ({ x: hillOf(square).x + mark.x, y: hillOf(square).y + mark.y });
+
+    for (const square of SQUARE_CASES) {
+        it(`sits the pair in A1-6's two seats on the hill, facing the town, after the well, on ${square.name}`, async () => {
+            const run = await recordedRun(square, 'go');
+            const hero = run.spawns.filter(entry => entry.species === 'Pikachu').at(-1)!;
+            const partner = run.spawns.filter(entry => entry.species === 'Eevee').at(-1)!;
+            expect(hero.at).toEqual(seatOn(square, HILL_SET.hero));
+            expect(partner.at).toEqual(seatOn(square, HILL_SET.partner));
+            for (const body of [hero, partner]) expect(body.opts['facing']).toBe(HILL_SET.facing);
+            const seated = run.order.lastIndexOf('spawn Pikachu');
+            expect(seated).toBeGreaterThan(at(run.order, `say ${L.arrive.at(-1)!.key}`));
+            expect(seated).toBeLessThan(at(run.order, `say ${L.hill[0].key}`));
+        });
+    }
+
+    it('turns the Partner to the hero for the first thing on the hill and the vow, and leans in on the dance', async () => {
+        const run = await recordedRun(LIVE, 'go');
+        expect(run.partnerFacing.get(L.hill[0].key)).toBe(HILL_SET.facing);
+        expect(run.partnerFacing.get(L.seen[0].key)).toBe('left');
+        expect(run.partnerFacing.get(L.remember[0].key)).toBe('left');
+        // "{{partner}} leans on you": a step toward the hero, after the line shows.
+        const lean = run.order.lastIndexOf('walk Eevee');
+        expect(lean).toBeGreaterThan(at(run.order, `say ${L.dance[1].key}`));
+        expect(run.actors.get('Eevee')?.position).toEqual(seatOn(LIVE, RETURN_HILL_MARKS.lean));
+        expect(run.actors.get('Eevee')?.direction).toBe('left');
+    });
+
+    it('under reduced motion the lean is a cut, and nobody on the hill walks', async () => {
+        const run = await recordedRun(LIVE, 'go', { still: true });
+        expect(run.order).not.toContain('walk Eevee');
+        expect(run.actors.get('Eevee')?.position).toEqual(seatOn(LIVE, RETURN_HILL_MARKS.lean));
+        expect(run.lines.map(line => line.key)).toEqual((await recordedRun(LIVE, 'go')).lines.map(line => line.key));
+    });
+
+    it('declares the hill\'s pair: the hero sits, the Partner walks (the lean)', () => {
+        const script = new StoryScript({ instant: (key: string) => key }, {
+            hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+            partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+        } as never);
+        expect(returnHillAnimations(script)).toEqual([
+            { species: 'Pikachu', animations: [...SPRITE_STILL_ANIMATIONS] },
+            { species: 'Eevee', animations: [...CUTSCENE_WALK_ANIMATIONS] },
+        ]);
     });
 });

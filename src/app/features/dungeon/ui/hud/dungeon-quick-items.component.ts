@@ -4,10 +4,12 @@ import {
     Component,
     DestroyRef,
     ElementRef,
+    afterNextRender,
     computed,
     inject,
     output,
     signal,
+    viewChild,
 } from '@angular/core';
 import { Directionality } from '@angular/cdk/bidi';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -25,6 +27,7 @@ import { keyName, padButtonName } from '../../../../shared/lib/controls-labels/c
 import { ItemIconComponent } from '../../../../shared/components/item-icon/item-icon.component';
 import { HudIconComponent } from '../../../../shared/components/hud-icon/hud-icon.component';
 import { PmdPagerDirective } from '../../../../shared/components/cursor-list/pmd-pager.directive';
+import { DragPage } from '../../../../shared/lib/input/drag-page';
 import { PhoneLayoutService } from '../../services/phone-layout/phone-layout.service';
 import { HudAnnouncerService } from './hud-announcer.service';
 import {
@@ -120,15 +123,13 @@ import {
     },
     template: `
         <div
+            #strip
             class="strip"
             data-hud-obstacle
             data-hud-group="items"
             appPmdPager
             (pmdPageTurn)="pageBy($event)"
-            (wheel)="onWheel($event)"
-            (pointerdown)="onPointerDown($event)"
-            (pointerup)="onPointerUp($event)"
-            (pointercancel)="onPointerCancel()">
+            (wheel)="onWheel($event)">
             <button
                 type="button"
                 libGameBtn
@@ -539,6 +540,7 @@ export class DungeonQuickItemsComponent {
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly dir = inject(Directionality, { optional: true });
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
+    private readonly strip = viewChild.required<ElementRef<HTMLElement>>('strip');
 
     protected readonly INPUT_ACTIONS = INPUT_ACTIONS;
 
@@ -568,11 +570,18 @@ export class DungeonQuickItemsComponent {
         // Capture, so it runs before the roving toolbar's own keydown: an
         // arrow off a page's end turns the page first (onStripKeydownCapture).
         this.host.addEventListener('keydown', this.onStripKeydownCapture, true);
-        this.host.addEventListener('click', this.onClickCapture, true);
-        inject(DestroyRef).onDestroy(() => {
-            this.host.removeEventListener('keydown', this.onStripKeydownCapture, true);
-            this.host.removeEventListener('click', this.onClickCapture, true);
+        const destroyRef = inject(DestroyRef);
+        destroyRef.onDestroy(() => this.host.removeEventListener('keydown', this.onStripKeydownCapture, true));
+        // The sideways swipe (doc 86 §4, doc 29 R2): on the strip alone, as
+        // the wheel is, so a finger dragged off the Bag or Menu pages nothing.
+        // The strip follows the finger, flipped for right to left.
+        const swipe = new DragPage({
+            pageBy: step => this.pageBy(step),
+            minPx: BALANCE.quickBarSwipeMinPx,
+            axis: 'x',
+            rightToLeft: () => this.dir?.value === 'rtl',
         });
+        afterNextRender(() => destroyRef.onDestroy(swipe.attach(this.strip().nativeElement)));
     }
 
     protected t(key: string, params?: object): string {
@@ -799,7 +808,7 @@ export class DungeonQuickItemsComponent {
         });
     }
 
-    // ─── wheel and swipe (doc 86 §4) ───
+    // ─── wheel (doc 86 §4; the swipe is DragPage's, in the constructor) ───
 
     /** When the last wheel event over the strip came (performance.now()). */
     private lastWheelAt = Number.NEGATIVE_INFINITY;
@@ -814,39 +823,6 @@ export class DungeonQuickItemsComponent {
         this.lastWheelAt = now;
         if (fresh) this.pageBy(delta > 0 ? 1 : -1);
     }
-
-    private swipe: { id: number; x: number; y: number } | null = null;
-    /** A swipe turned the page: the click its lift may still send is not a cell press. */
-    private swallowClick = false;
-
-    protected onPointerDown(event: PointerEvent): void {
-        this.swallowClick = false;
-        this.swipe = event.pointerType === 'mouse' ? null : { id: event.pointerId, x: event.clientX, y: event.clientY };
-    }
-
-    protected onPointerUp(event: PointerEvent): void {
-        const from = this.swipe;
-        this.swipe = null;
-        if (!from || from.id !== event.pointerId) return;
-        const dx = event.clientX - from.x;
-        const dy = event.clientY - from.y;
-        if (Math.abs(dx) < BALANCE.quickBarSwipeMinPx || Math.abs(dx) <= Math.abs(dy)) return;
-        this.swallowClick = true;
-        // The strip follows the finger: a swipe to the left brings the next page in
-        const rtl = this.dir?.value === 'rtl';
-        this.pageBy((dx < 0) !== rtl ? 1 : -1);
-    }
-
-    protected onPointerCancel(): void {
-        this.swipe = null;
-    }
-
-    private readonly onClickCapture = (event: MouseEvent): void => {
-        if (!this.swallowClick) return;
-        this.swallowClick = false;
-        event.preventDefault();
-        event.stopPropagation();
-    };
 
     /**
      * What a cell is called: a quick slot with the key that presses it

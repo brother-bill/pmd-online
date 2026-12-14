@@ -1,4 +1,5 @@
 import type { Mission } from '@singularity/pmd-contracts';
+import { isRecord } from '../../../shared/lib/util/is-record';
 import { migrateStoryRecord } from '../lib/story-record';
 
 /**
@@ -22,6 +23,12 @@ export interface StoryQuestDef {
         dungeonCleared?: string;
         rankTier?: number;
         quest?: string;
+        /**
+         * A story beat that must have played: a service-level id WITHOUT the
+         * `spine.` prefix (`act1.tutorial`), the convention `availableNotices`
+         * uses (`town/config/board-notices.ts`) and `StoryStateService` takes.
+         */
+        beat?: string;
     };
     /**
      * Shown when accepting (StoryTextDialog): i18n keys, one per box, named
@@ -35,6 +42,13 @@ export interface StoryQuestDef {
     reward: { money: number; rp: number; item?: string };
     /** Profile story flags written on claim (doc 05 §3). */
     setsFlags: string[];
+    /**
+     * A story beat recorded on claim (`StoryQuestService.recordClaim`), as a
+     * service-level id without the `spine.` prefix. It belongs to no
+     * campaign, like `square.post-intro`, and is what lets a story scene's
+     * gate (`evaluateGate`'s beat kind) wait on a claimed quest.
+     */
+    setsBeat?: string;
 }
 
 /** A quest's title in the player's language, or undefined with no quest. */
@@ -483,7 +497,6 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     }),
 ];
 
-/** Quest availability (pure — spec'd): unlocked target, prereqs met, unclaimed. */
 /**
  * Has this save finished or skipped the tutorial rescue? Both record
  * `act1.tutorial` (the square's settle, `TutorialSkipService`), and a record
@@ -495,6 +508,27 @@ export function tutorialSettled(story: object | null | undefined): boolean {
     return migrateStoryRecord(story).beats['spine.act1.tutorial'] === true;
 }
 
+/**
+ * The beats a profile's `story` record has played, as service-level ids
+ * without the `spine.` prefix: the set `availableStoryQuests` and
+ * `availableNotices` read. Takes a profile's `story` as stored.
+ */
+export function storyBeatIds(story: object | null | undefined): ReadonlySet<string> {
+    // A record newer than this client is passed through unread, so its
+    // `beats` is not guaranteed to be a map.
+    const beats: unknown = migrateStoryRecord(story).beats;
+    if (!isRecord(beats)) return new Set();
+    return new Set(
+        Object.keys(beats)
+            .filter(key => beats[key] === true)
+            .map(key => (key.startsWith('spine.') ? key.slice('spine.'.length) : key)),
+    );
+}
+
+/**
+ * Quest availability (pure — spec'd): unlocked target, prereqs met,
+ * unclaimed. `quests` is the catalog to filter, `STORY_QUESTS` outside specs.
+ */
 export function availableStoryQuests(input: {
     /**
      * `tutorialSettled(profile.story)`. Until the tutorial rescue is finished
@@ -508,9 +542,14 @@ export function availableStoryQuests(input: {
     unlockedIds?: readonly string[];
     rankTier: number;
     storyFlags: Record<string, boolean>;
+    /**
+     * The beats played, as service-level ids without the `spine.` prefix
+     * (`storyBeatIds(profile.story)`), for `requires.beat`.
+     */
+    beats: ReadonlySet<string>;
     claimedQuestIds: readonly string[];
     acceptedQuestIds: readonly string[];
-}): StoryQuestDef[] {
+}, quests: readonly StoryQuestDef[] = STORY_QUESTS): StoryQuestDef[] {
     const claimed = new Set(input.claimedQuestIds);
     const accepted = new Set(input.acceptedQuestIds);
     // Keep the pure helper friendly to pre-unlock callers while every runtime
@@ -519,14 +558,15 @@ export function availableStoryQuests(input: {
     const unlocked = new Set(input.unlockedIds ?? input.clearedIds);
     if (!input.tutorialSettled) return [];
     const flagFor = (questId: string) =>
-        STORY_QUESTS.find(q => q.id === questId)?.setsFlags[0] ?? '';
+        quests.find(q => q.id === questId)?.setsFlags[0] ?? '';
 
-    return STORY_QUESTS.filter(questDef => {
+    return quests.filter(questDef => {
         if (claimed.has(questDef.id) || accepted.has(questDef.id)) return false;
         if (!unlocked.has(questDef.mission.dungeonId)) return false;
         const r = questDef.requires;
         if (r.dungeonCleared && !input.clearedIds.includes(r.dungeonCleared)) return false;
         if (r.rankTier && input.rankTier < r.rankTier) return false;
+        if (r.beat && !input.beats.has(r.beat)) return false;
         if (r.quest) {
             // A prerequisite quest counts once claimed (its first flag is set)
             const flag = flagFor(r.quest);

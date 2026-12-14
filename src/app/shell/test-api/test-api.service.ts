@@ -98,6 +98,7 @@ import { RpsDialogComponent } from '../../features/town/ui/dialog/rps-dialog/rps
 import { HomeVisitDialogComponent } from '../../features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { FriendAreasDialogComponent } from '../../features/town/ui/dialog/friend-areas-dialog/friend-areas-dialog.component';
 import type { FriendAreasMode } from '../../core/dialogs/friend-areas.dialog';
+import { CREDITS_ROLL_DIALOG } from '../../core/dialogs/credits-roll.dialog';
 import { CampsService } from '../../features/home/services/camps.service';
 import { isFriendAreaSlug } from '../../shared/lib/camp-housing/camps.config';
 import type { RosterOrigin } from '../../core/services/database/database.service';
@@ -135,7 +136,7 @@ import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dial
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
 import { HANDBOOK } from '../../core/services/handbook/handbook';
-import { SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { SAMPLE_CREDITS_ROLL, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
@@ -3124,6 +3125,9 @@ export class TestApiService implements TestApiHookSink {
                         break;
                     case 'wiki':
                         void this.handbook.openJournal();
+                        break;
+                    case 'credits':
+                        this.dialogs.openDialog(CREDITS_ROLL_DIALOG, { data: SAMPLE_CREDITS_ROLL });
                         break;
                 }
                 return true;

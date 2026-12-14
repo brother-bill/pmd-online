@@ -3,7 +3,8 @@ vi.mock('phaser', async () =>
     (await import('../../../testing/phaser.mock')).phaserModuleMock(),
 );
 import { TestApiService } from './test-api.service';
-import { AUDIT_DIALOGS, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { AUDIT_DIALOGS, SAMPLE_CREDITS_ROLL, SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-dialogs';
+import { CREDITS_ROLL_DIALOG } from '../../core/dialogs/credits-roll.dialog';
 import { ExpeditionResultsDialogComponent } from '../../features/dungeon/ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { RestaurantLobbyDialogComponent } from '../../features/restaurant/ui/restaurant-lobby/restaurant-lobby-dialog.component';
 import { STORY_DIALOG_BACKDROP } from '../../features/dungeon/scenes/story-dialog-backdrop';
@@ -33,7 +34,7 @@ function install(fields: Record<string, unknown>): AuditHooks {
 }
 
 function hooks() {
-    const dialogs = { open: vi.fn() };
+    const dialogs = { open: vi.fn(), openDialog: vi.fn() };
     const worldMap = { openGate: vi.fn().mockResolvedValue(undefined) };
     const handbook = { openJournal: vi.fn().mockResolvedValue(undefined) };
     return { dialogs, worldMap, handbook, api: install({ dialogs, worldMap, handbook }) };
@@ -70,6 +71,14 @@ describe('__pmdTestApi.openAuditDialog', () => {
         expect(api.openAuditDialog('wiki')).toBe(true);
         expect(handbook.openJournal).toHaveBeenCalledWith();
         expect(dialogs.open).not.toHaveBeenCalled();
+    });
+
+    it('opens the credits roll by its key, with a save that finished two acts and answered every vow', () => {
+        const { api, dialogs } = hooks();
+        expect(api.openAuditDialog('credits')).toBe(true);
+        expect(dialogs.openDialog).toHaveBeenCalledWith(CREDITS_ROLL_DIALOG, { data: SAMPLE_CREDITS_ROLL });
+        expect(SAMPLE_CREDITS_ROLL.acts.map(act => act.stills.length)).toEqual([3, 3]);
+        expect(SAMPLE_CREDITS_ROLL.vows.map(vow => vow.ordinal)).toEqual([1, 2, 3]);
     });
 
     it('is false for a name it does not know, and opens nothing', () => {

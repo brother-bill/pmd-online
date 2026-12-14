@@ -2,8 +2,10 @@ import {
     STORY_QUESTS,
     availableStoryQuests,
     getStoryQuest,
+    storyBeatIds,
     storyQuestToMission,
     tutorialSettled,
+    type StoryQuestDef,
 } from './story-quests';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
@@ -53,6 +55,7 @@ describe('story quests (doc 05 §3)', () => {
             clearedIds: [] as string[],
             rankTier: 1,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [] as string[],
             acceptedQuestIds: [] as string[],
         };
@@ -90,6 +93,7 @@ describe('story quests (doc 05 §3)', () => {
             unlockedIds: ['tiny-woods', 'mt-blaze'],
             rankTier: 5,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [],
             acceptedQuestIds: [],
         };
@@ -117,6 +121,7 @@ describe('story quests (doc 05 §3)', () => {
             clearedIds: ['mt-blaze'],
             rankTier: 1,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [],
             acceptedQuestIds: [],
         };
@@ -132,5 +137,64 @@ describe('story quests (doc 05 §3)', () => {
                 acceptedQuestIds: ['torchic-blaze-walk'],
             }).map(q => q.id),
         ).not.toContain('torchic-blaze-walk');
+    });
+
+    describe('a beat requirement (requires.beat)', () => {
+        // No shipped quest asks for a beat yet: the fixture is the catalog.
+        const gated: StoryQuestDef = {
+            ...STORY_QUESTS[0]!,
+            id: 'fixture-beat-gated',
+            titleKey: 'story.quest-title.fixture-beat-gated',
+            requires: { beat: 'square.post-intro' },
+            setsFlags: ['fixture_beat_gated'],
+            setsBeat: 'quest.fixture-beat-gated',
+        };
+        const sequel: StoryQuestDef = {
+            ...gated,
+            id: 'fixture-beat-sequel',
+            titleKey: 'story.quest-title.fixture-beat-sequel',
+            requires: { beat: 'quest.fixture-beat-gated' },
+            setsFlags: ['fixture_beat_sequel'],
+            setsBeat: undefined,
+        };
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [gated.mission.dungeonId],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set<string>(),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const ids = (beats: readonly string[]) =>
+            availableStoryQuests({ ...input, beats: new Set(beats) }, [gated, sequel]).map(q => q.id);
+
+        it('hides the quest until its beat has played, and shows it once it has', () => {
+            expect(ids([])).toEqual([]);
+            expect(ids(['act1.tutorial'])).toEqual([]);
+            expect(ids(['square.post-intro'])).toEqual(['fixture-beat-gated']);
+        });
+
+        it('opens a quest on the beat an earlier claim recorded (setsBeat)', () => {
+            expect(ids(['square.post-intro', 'quest.fixture-beat-gated'])).toEqual([
+                'fixture-beat-gated',
+                'fixture-beat-sequel',
+            ]);
+        });
+
+        it('reads the beats from a stored story record, without the spine prefix', () => {
+            const beats = storyBeatIds({
+                v: 3,
+                beats: { 'spine.square.post-intro': true, 'spine.act1.awakening': false },
+            });
+            expect([...beats]).toEqual(['square.post-intro']);
+            expect(ids([...beats])).toEqual(['fixture-beat-gated']);
+            expect(storyBeatIds(undefined).size).toBe(0);
+            // A record from before the tutorial is stamped on read, as
+            // `tutorialSettled` reads it.
+            expect(storyBeatIds({ v: 2, beats: { 'spine.act1.awakening': true } }).has('act1.tutorial')).toBe(true);
+            // A record newer than this client is read as having no beats.
+            expect(storyBeatIds({ v: 99, beats: 'unreadable' }).size).toBe(0);
+        });
     });
 });

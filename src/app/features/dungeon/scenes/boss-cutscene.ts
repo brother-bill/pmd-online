@@ -16,7 +16,7 @@ import type {
 } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM, bossOutroTrack } from '../../../shared/config/music-registry';
 import type { CutsceneActor, CutsceneBody } from './floor-staging';
-import type { KeeperSceneSpec } from './keeper-scene';
+import type { KeeperCreditsDirection, KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
 import { bossStoryRewardMoney, GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
@@ -193,6 +193,29 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * stand-in context): no bed.
      */
     placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
+    /**
+     * Roll the credits (a Keeper `{ credits }`, doc 71 A4-6a): read this
+     * client's save, open the roll, and resolve when the player closes it.
+     * Absent (a stand-in context): the runner says the lines between its
+     * blocks as boxes.
+     */
+    rollCredits?: (credits: KeeperCreditsDirection['credits']) => Promise<void>;
+    /**
+     * The skip for a key scene this save witnessed early (doc 68 §3.8):
+     * present only when the scene's beat is due on this save, witnessed and
+     * not played, and the run is solo. A Keeper scene asks watch-or-skip
+     * before it starts (`offerWitnessedSkip`) and keeps the answer here, so
+     * the outro (a second context, built after the fight) reads the same
+     * one. The boss floor holds it for the visit. Absent: no offer, the
+     * scene plays in full (every party, every scene not witnessed).
+     */
+    witnessedSkip?: WitnessedSceneSkip;
+}
+
+/** A witnessed scene's skip, for one boss-floor visit (`BossEncounterContext.witnessedSkip`). */
+export interface WitnessedSceneSkip {
+    /** The player's answer: true to skip the lines, false to watch; null until asked. */
+    skipped: boolean | null;
 }
 
 /**
