@@ -4,7 +4,7 @@ import { StoryScript } from '../../story/lib/story-script';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { BOSS_CUTSCENE_BGM, BOSS_INTRO_BGM } from '../../../shared/config/music-registry';
-import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
+import { DUNGEON_ACTOR_DEPTH, DUNGEON_ACTOR_DEPTH_SPAN, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import type { BossEncounterContext, CutsceneBody } from './boss-cutscene';
 import {
     isKeeperDirection,
@@ -443,7 +443,7 @@ function drawable(h: ReturnType<typeof harness>, opts: { textures?: readonly str
     const drawn: Drawn[] = [];
     const object = (kind: string) => {
         const o = { kind, calls: [] as string[], active: true } as Drawn & Record<string, unknown>;
-        for (const name of ['setPosition', 'setScale', 'setScrollFactor', 'setDepth', 'setBlendMode', 'setOrigin', 'setAlpha', 'clear', 'fillStyle', 'fillCircle', 'fillEllipse', 'fillRect', 'fillTriangle', 'lineStyle', 'strokeEllipse', 'beginPath', 'moveTo', 'lineTo', 'strokePath']) {
+        for (const name of ['setPosition', 'setScale', 'setScrollFactor', 'setDepth', 'setBlendMode', 'setOrigin', 'setAlpha', 'setAngle', 'clear', 'fillStyle', 'fillCircle', 'fillEllipse', 'fillRect', 'fillTriangle', 'lineStyle', 'lineBetween', 'strokeEllipse', 'beginPath', 'moveTo', 'lineTo', 'strokePath']) {
             o[name] = (...args: unknown[]) => {
                 o.calls.push(`${name}(${args.join(',')})`);
                 return o;
@@ -573,6 +573,50 @@ describe('{ fire }', () => {
         expect(keeperSceneKeys(spec([{ fire: 'lit' }, line('a'), { fire: 'out' }]))).toEqual(['a']);
         const { ctx, batches } = harness();
         await playKeeperIntro(ctx, spec([{ fire: 'lit' }, line('a'), { fire: 'out' }, line('b')]));
+        expect(batches).toEqual([['a'], ['b']]);
+    });
+});
+
+describe('{ hoard } (doc 71 A4-5c, §15 item 10)', () => {
+    const DOOR = 'story-prop-Door_Dusk.None';
+    const LANTERN = 'story-lantern-paper';
+    const MOTE_DEPTH = DUNGEON_ACTOR_DEPTH + DUNGEON_ACTOR_DEPTH_SPAN + 0.01;
+
+    it('hangs the hoard above the Keeper through the challenge, and it goes with the stage', async () => {
+        const h = harness();
+        const drawn = drawable(h, { textures: [DOOR, LANTERN] });
+        const hanging: boolean[] = [];
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            hanging.push(drawn.some(o => o.kind.startsWith(`image:${DOOR}`) && o.active));
+            return say(lines);
+        };
+        await playKeeperIntro(h.ctx, spec([{ hoard: 'hang' }, line('a')], { challenge: [line('c')] }));
+        expect(hanging).toEqual([true, true]);
+        const door = BALANCE.keeperHoard.things.find(thing => thing.art === 'door')!;
+        expect(drawn.find(o => o.kind.startsWith(`image:${DOOR}`))?.kind).toBe(
+            `image:${DOOR}@${tileToWorld(BOSS_TILE.x + door.at.x)},${tileToWorld(BOSS_TILE.y + door.at.y)}`,
+        );
+        expect(drawn.filter(o => o.kind.startsWith(`image:${LANTERN}`))).toHaveLength(BALANCE.keeperHoard.things.filter(thing => thing.art === 'lantern').length);
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('lifts with a sweep of motes, hung first when the stage has none, and the scene goes on at once', async () => {
+        const h = harness();
+        const drawn = drawable(h, { textures: [DOOR, LANTERN] });
+        await playKeeperOutro(h.ctx, spec([], { outro: [line('o1'), { hoard: 'lift' }, line('o2')] }));
+        expect(h.batches).toEqual([['o1'], ['o2']]);
+        expect(drawn.some(o => o.kind.startsWith(`image:${DOOR}`))).toBe(true);
+        expect(drawn.some(o => o.kind === 'graphics' && o.calls.includes(`setDepth(${MOTE_DEPTH})`) && o.calls.includes('setBlendMode(ADD)'))).toBe(true);
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('is a stage direction: no key, no box, and a scene with no way to draw still says its lines', async () => {
+        expect(isKeeperDirection({ hoard: 'hang' })).toBe(true);
+        expect(isKeeperStagingDirection({ hoard: 'lift' })).toBe(false);
+        expect(keeperSceneKeys(spec([{ hoard: 'hang' }, line('a'), { hoard: 'lift' }]))).toEqual(['a']);
+        const { ctx, batches } = harness();
+        await playKeeperIntro(ctx, spec([{ hoard: 'hang' }, line('a'), { hoard: 'lift' }, line('b')]));
         expect(batches).toEqual([['a'], ['b']]);
     });
 });
