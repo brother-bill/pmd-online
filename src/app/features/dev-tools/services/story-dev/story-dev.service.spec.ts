@@ -28,6 +28,7 @@ import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-ac
 import { GUARDIAN_VOICES } from '../../../dungeon/config/guardian-voices.config';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
+import { STORY_QUESTS, getStoryQuest, type StoryQuestDef } from '../../../story/config/story-quests';
 
 /**
  * Play in the story browser: the save written, then the REAL scene code
@@ -1015,6 +1016,42 @@ describe('StoryDevService — a story quest, started or set', () => {
         expect(service.quest()).toBe('whismur-frosty-echo');
         expect(service.arrival()).toBeNull();
         expect(service.lastChange()?.lines.find(line => line.startsWith('Flags set'))).toContain('whismur_arc_started');
+    });
+
+    it('stamps the beats a quest chain needs: its own requires.beat and a prerequisite\'s setsBeat', async () => {
+        // No shipped quest uses beats yet: two fixtures join the catalog for
+        // this test only (the dev service reads the catalog itself).
+        const base = getStoryQuest('whismur-lost-sibling')!;
+        const first: StoryQuestDef = {
+            ...base,
+            id: 'fixture-beat-first',
+            requires: {},
+            setsFlags: ['fixture_beat_first'],
+            setsBeat: 'quest.fixture-beat-first',
+        };
+        const second: StoryQuestDef = {
+            ...base,
+            id: 'fixture-beat-second',
+            requires: { quest: first.id, beat: 'square.post-intro' },
+            setsFlags: ['fixture_beat_second'],
+        };
+        const catalog = STORY_QUESTS as StoryQuestDef[];
+        catalog.push(first, second);
+        try {
+            const fixture = make();
+            dispose = fixture.dispose;
+            const { service, record } = fixture;
+
+            const result = await settle(service.jumpToQuest(second.id, { mode: 'set' }));
+
+            expect(result).toBeNull();
+            expect(record.beats.has('square.post-intro')).toBe(true);
+            expect(record.beats.has('quest.fixture-beat-first')).toBe(true);
+            // The quest's own setsBeat is the claim's, not the setup's.
+            expect(service.lastChange()?.lines.join('\n')).not.toContain('fixture-beat-second');
+        } finally {
+            catalog.splice(catalog.indexOf(first), 2);
+        }
     });
 
     it('a quest nobody declares is the no-point refusal', async () => {

@@ -69,7 +69,7 @@ import {
 } from '../../../../story/lib/campaigns/campaign-route';
 import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
-import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
+import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { playableStoryCampaigns } from '../../../../story/lib/campaign-registry';
@@ -2795,6 +2795,7 @@ export class SetOutDialogComponent {
                     clearedIds,
                     rankTier: rankForRp(profile.rankPoints).tier,
                     storyFlags: profile.storyFlags,
+                    beats: storyBeatIds(profile.story),
                     claimedQuestIds: storyIds(status => status === 'claimed'),
                     acceptedQuestIds: storyIds(status => status !== 'claimed'),
                 }),

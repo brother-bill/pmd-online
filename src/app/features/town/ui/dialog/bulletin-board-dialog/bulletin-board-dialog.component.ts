@@ -35,6 +35,7 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import {
     availableStoryQuests,
     getStoryQuest,
+    storyBeatIds,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
@@ -2085,21 +2086,12 @@ export class BulletinBoardDialogComponent {
         // drain, so the scene below plays either way.
         await this.grants.drain({ interactive: true });
 
-        // Story quests write their flags (doc 05 §3)
+        // Story quests write their flags and beat (doc 05 §3)
         const quest =
             mission.kind === 'story'
                 ? getStoryQuest(mission.id.replace(/^story-/, ''))
                 : undefined;
-        if (quest) {
-            // Read inside the lock: the RP award above and the notice
-            // flags written on board open are profile writes too, and a
-            // spread of a stale flag map would undo them.
-            await this.save.mutateProfile(current => {
-                const storyFlags = { ...current.storyFlags };
-                for (const flag of quest.setsFlags) storyFlags[flag] = true;
-                return { patch: { storyFlags }, result: null };
-            });
-        }
+        if (quest) await this.storyQuestService.recordClaim(quest);
         await this.refresh();
 
         // The reward scene (owner brief 2026-10-13): the client steps up,
@@ -2188,6 +2180,7 @@ export class BulletinBoardDialogComponent {
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
+                beats: storyBeatIds(profile.story),
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
                 acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
             }),
