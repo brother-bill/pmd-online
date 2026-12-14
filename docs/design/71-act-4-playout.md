@@ -1320,8 +1320,8 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
 3. **`the-map-road`**: a story road (`STORY_ROADS` in `regions.config.ts`,
    not doc 21's `ThreadDef`, §19) gated on the beat `act3.map`, listing this
    act's eight dungeons, drawn on the Dungeon Gate as a dotted line in
-   Alakazam's hand (§17 Q3). **Built** (part 1), except the dotted line on
-   the Gate (UI-owned; item 20). Each door opens with its movement (R59,
+   Alakazam's hand (§17 Q3). **Built** (part 1); the dotted line on the
+   Gate since 2026-12-14 (item 20). Each door opens with its movement (R59,
    §1).
 4. **Story descents** (doc 68 §3.9) for all eight dungeons at Act 4's band,
    with the "keeps going" bottom and "Story: N of M floors" on the gate,
@@ -1422,8 +1422,12 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
       3 and 4): the Dungeon Gate is the UI lane's. The floor count is on
       the Gate since 2026-11-04 (doc 69 G11), beside the Keeper floor's log
-      line. The Gate map's dotted story route stops at Act 3
-      (`CAMPAIGN_ROUTE`); Act 4's road is drawn only on the cutscene map.
+      line. Since 2026-12-14 Act 4 is on `CAMPAIGN_ROUTE`, and the Gate
+      map's story layer draws its segment, once the act is open, as the
+      road in Alakazam's hand: the cutscene map's dotted red line, one
+      shared style (`alakazam-hand.styles.ts`), its dash and weight unlike
+      the other acts' trail as well as its color. Locked, it is the plain
+      locked trail, since the road is not on the map before Act 3 ends.
     - **The quest move** (item 16): quests cannot gate on a beat yet, and
       Lastlight has no board; `loyal-three-rumor` and `loyal-three-hunt` are
       unchanged.
@@ -2411,15 +2415,14 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
   generating (the bell sourced) and uploading the files, and flipping each
   row.
-- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13, 15, and item 3's
-  road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
-  Found's count); the bells ringing when their holder emotes (item 15; the
-  masks, the lamp, the ribbon and the bells are listed as key items since
+- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13 and 15):
+  Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and Found's
+  count); the bells ringing when their holder emotes (item 15; the masks,
+  the lamp, the ribbon and the bells are listed as key items since
   2026-12-14); the little dance as a hero emote; the choral oath box
   and the lantern wall's closed vocabulary (designed in doc 92); the
-  Return's rising subtitles; Act 4's dotted road on the Gate map
-  (`CAMPAIGN_ROUTE` stops at Act 3). The credits roll is built (2026-12-14,
-  §9).
+  Return's rising subtitles. The credits roll is built (2026-12-14, §9),
+  and item 3's dotted road on the Gate map is drawn (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
   lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
   bargain and the chalk star.

@@ -10,6 +10,8 @@ import { BALANCE } from '../../config/balance.config';
 import { cameraRumbleShape, type CameraRumbleStrength } from '../rendering/camera-rumble-curve';
 import { playCameraRumble, type RumbleCamera } from '../rendering/camera-rumble';
 import { CutsceneCancelledError, cutsceneRunFor, type CutsceneRun } from './cutscene-run';
+import { littleDance, type LittleDanceDriver, type LittleDanceResult } from './little-dance';
+import type { Direction8 } from '../../types/grid';
 
 /**
  * Awaitable screen-effect primitives for scripted boss/story sequences
@@ -51,6 +53,15 @@ interface LiveEmote {
     readonly glyph: string;
     readonly color: string;
     readonly mark: Phaser.GameObjects.Text;
+}
+
+/**
+ * A body `CutsceneDirector.dance` plays on: a stage's `StageActor`, a
+ * dungeon's `CutsceneActor`, anything with a sprite and an animation driver.
+ */
+export interface DancingActor {
+    readonly sprite: { readonly active: boolean };
+    readonly driver?: LittleDanceDriver & { readonly facing?: Direction8 };
 }
 
 /** The reward sparkle's gold (`CutsceneDirector.sparkle`'s default look). */
@@ -212,6 +223,27 @@ export class CutsceneDirector {
             this.lastRumbleAt = now;
         }
         return ms;
+    }
+
+    /**
+     * The little dance (`little-dance.ts`, doc 71 §15 item 9) on one body:
+     * two Walk frames held as a wiggle, then one Hop, then at rest facing the
+     * way it faced (`facing`, else what its driver says, else down). Under
+     * reduced motion the two-step only, with no hop. A body with no driver
+     * does nothing; one gone mid-dance stops there. Resolves at rest, or
+     * rejects with the run as every step does.
+     */
+    dance(actor: DancingActor, opts: { facing?: Direction8; reducedMotion?: boolean } = {}): Promise<LittleDanceResult> {
+        return this.run.step(async () => {
+            const driver = actor.driver;
+            if (!driver || !actor.sprite.active) return { hopped: false };
+            return littleDance(driver, {
+                facing: opts.facing ?? driver.facing ?? 'down',
+                reducedMotion: opts.reducedMotion ?? prefersReducedMotion(),
+                wait: ms => this.wait(ms),
+                alive: () => actor.sprite.active,
+            });
+        });
     }
 
     /**

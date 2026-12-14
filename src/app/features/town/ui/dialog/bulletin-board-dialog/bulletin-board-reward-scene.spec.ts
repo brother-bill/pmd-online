@@ -16,6 +16,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { RewardSceneService } from '../../../../story/services/reward-scene.service';
+import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { getStoryQuest, storyQuestToMission } from '../../../../story/config/story-quests';
@@ -155,6 +156,17 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         expect(play.mock.calls[0][0].grant).toBeUndefined();
     });
 
+    it('records the quest\'s claim (its flags and beat) through StoryQuestService, before the scene', async () => {
+        const recordClaim = vi
+            .spyOn(TestBed.inject(StoryQuestService), 'recordClaim')
+            .mockImplementation(async () => void order.push('record'));
+
+        await claim(doc(storyQuestToMission(quest)));
+
+        expect(recordClaim).toHaveBeenCalledExactlyOnceWith(quest);
+        expect(order).toEqual(['item', 'money', 'rp', 'record', 'close', 'scene']);
+    });
+
     it('a double press pays and plays once', async () => {
         const target = doc(storyQuestToMission(quest));
         const board = TestBed.createComponent(BulletinBoardDialogComponent).componentInstance;
@@ -186,5 +198,14 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
         expect(earnMoney).toHaveBeenCalledTimes(1);
         expect(play).not.toHaveBeenCalled();
         expect(close).not.toHaveBeenCalled();
+    });
+
+    it('a daily job records no story claim', async () => {
+        const recordClaim = vi.spyOn(TestBed.inject(StoryQuestService), 'recordClaim');
+
+        await claim(doc({ ...storyQuestToMission(quest), id: 'daily-1', kind: 'daily' }));
+
+        expect(earnMoney).toHaveBeenCalledTimes(1);
+        expect(recordClaim).not.toHaveBeenCalled();
     });
 });

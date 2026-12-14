@@ -509,6 +509,7 @@ function silhouetteWords(figure: KeeperSilhouette): string {
 function shadeWords(entry: KeeperShadeDirection): string {
     if (entry.out) return `The silhouette (${entry.shade}) fades away.`;
     if (entry.to) return `The silhouette (${entry.shade}) walks toward the far light.`;
+    if (entry.dance) return `The silhouette (${entry.shade}) does the little dance: a two-step wiggle and a hop.`;
     return `The silhouette (${entry.shade}) does the little dance in place (${entry.hop ?? 1} hops).`;
 }
 
@@ -551,6 +552,7 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
     if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
     if ('rings' in entry) return legendRingWords(entry.rings, who(entry.on ?? 'keeper'));
+    if ('dance' in entry) return `${who(entry.dance)} does the little dance.`;
     return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
@@ -2239,7 +2241,7 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('Black.'),
                 ...t3(A3.stash.open),
-                stage("The labels, one by one (a list panel with portraits is doc 70 §14 item 7)."),
+                stage("The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."),
                 ...t3(A3.stash.labels),
                 ...t3(A3.stash.bell),
                 ...t3(A3.stash.why),
@@ -2305,7 +2307,9 @@ const ACT3: ScriptSection = {
                 ...t3(A3.nib.shadow.slice(0, 1)),
                 stage('The shadow fades; "!" over the hero.'),
                 ...t3(A3.nib.shadow.slice(1)),
-                ...t3(A3.nib.shelf),
+                ...t3(A3.nib.shelf.slice(0, 7)),
+                stage("As ▯▯▯ looks along the shelves, the labels' panel comes up (A3-3b's four tags), and goes on the next line."),
+                ...t3(A3.nib.shelf.slice(7)),
                 ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
                 choice(NIB_NICKNAME_CHOICE.id, NIB_NICKNAME_CHOICE.prompt, {
