@@ -11,6 +11,7 @@ import { DojoSessionService } from '../../../services/dojo-session.service';
 import { TurnCredentialsService } from '../../../services/turn-credentials.service';
 import { WorldDirectoryService } from '../../../services/world-directory.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
+import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
 import { AuthFlowHostService } from '../../../../../core/services/auth/auth-flow-host.service';
 import { PartyDialogComponent } from './party-dialog.component';
 import { PartyStatusDialogComponent } from '../party-status-dialog/party-status-dialog.component';
@@ -91,7 +92,11 @@ class FakeTrades {
     }
 }
 
-async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedIn?: boolean } = {}) {
+/**
+ * `consent`: what the online-play gate answers when it has to be asked
+ * (`OnlineConsentService`); left out, going online needs nothing asked.
+ */
+async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedIn?: boolean; consent?: boolean } = {}) {
     const session = new FakeSession();
     const signedIn = signal(opts.signedIn ?? false);
     const openSignIn = vi.fn(async () => undefined);
@@ -99,6 +104,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
     const confirm = vi.fn(async () => opts.confirm ?? false);
     const close = vi.fn();
     const prefetch = vi.fn();
+    const consent = { allowedNow: () => opts.consent === undefined, gate: vi.fn(async () => opts.consent ?? true) };
     await TestBed.configureTestingModule({
         imports: [PartyDialogComponent],
         providers: [
@@ -109,6 +115,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
             // The Zosma row's services; with no world configured it renders nothing.
             { provide: WorldDirectoryService, useValue: { load: async () => null, worlds: signal(null), stale: signal(false) } },
             { provide: PmdAuthService, useValue: { isSignedIn: signedIn } },
+            { provide: OnlineConsentService, useValue: consent },
             { provide: AuthFlowHostService, useValue: { openSignIn } },
             { provide: GAME_CLOCK, useValue: { deviceOffsetMs: () => opts.deviceOffsetMs ?? null, ensureSynced: async () => false } },
             { provide: DialogRef, useValue: { close } },
@@ -147,7 +154,7 @@ async function setup(opts: { confirm?: boolean; deviceOffsetMs?: number; signedI
         Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(
             b => (b.textContent ?? '').trim() === name,
         );
-    return { fixture, root, session, trades, confirm, close, prefetch, button, signedIn, openSignIn };
+    return { fixture, root, session, trades, confirm, close, prefetch, button, signedIn, openSignIn, consent };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -234,6 +241,40 @@ describe('PartyDialogComponent — Create a party', () => {
  * `joinRoom`: a TURN set that lands after the join's bound never reaches
  * them (#1406 audit §3.4). So the fetch starts when the dialog opens.
  */
+describe('PartyDialogComponent — the online-play gate', () => {
+    it('opens no party when the notice is declined, and says nothing more', async () => {
+        const ui = await setup({ consent: false });
+        const create = vi.spyOn(ui.session, 'createParty');
+        ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.consent.gate).toHaveBeenCalledTimes(1);
+        expect(create).not.toHaveBeenCalled();
+        expect(ui.session.isActive()).toBe(false);
+        expect(ui.root.textContent).not.toContain('story.party.dialog.no-signaling');
+    });
+
+    it('joins no room when the notice is declined', async () => {
+        const ui = await setup({ consent: false });
+        const join = vi.spyOn(ui.session, 'joinParty');
+        ui.fixture.componentInstance['joinCode'].set('qk7pw3');
+        ui.button('Join')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.consent.gate).toHaveBeenCalledTimes(1);
+        expect(join).not.toHaveBeenCalled();
+    });
+
+    it('creates the party once the notice is accepted', async () => {
+        const ui = await setup({ consent: true });
+        ui.button('Create a party')!.click();
+        await ui.fixture.whenStable();
+        ui.fixture.detectChanges();
+        expect(ui.consent.gate).toHaveBeenCalledTimes(1);
+        expect(ui.session.isActive()).toBe(true);
+    });
+});
+
 describe('PartyDialogComponent — the TURN set', () => {
     it('is asked for the moment the dialog opens, before any button is pressed', async () => {
         const ui = await setup();

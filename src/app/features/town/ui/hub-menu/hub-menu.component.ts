@@ -25,6 +25,8 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../../core/services/input/page-owner.service';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { HudDockItemDirective } from '../../../../shared/components/overlays/hud-dock/hud-dock-item.directive';
@@ -39,12 +41,16 @@ import { zosmaShown } from '../../../restaurant/ui/dialog/zosma-row/zosma-row-vi
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
+import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
+import { travelStopDetailKey, travelStopNameKey, type TownTravelId } from '../../config/town-travel';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../shared/config/item-registry';
-import { describeMove } from '../../../../shared/lib/pokemon-data';
+import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
@@ -73,6 +79,8 @@ interface MenuEntry {
     label: string;
     /** The right-hand column: a stack count, or '' for a move. */
     aside: string;
+    /** A move's rank chip and exp bar (doc 87 §7); none for an item or a move that does not rank. */
+    rank?: MoveRankProgress;
 }
 
 /**
@@ -80,7 +88,7 @@ interface MenuEntry {
  * cursor list); `main`, `team`, `online` and `friends` are short fixed pages
  * of buttons driven by `selectedIndex`, which wrap.
  */
-type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'online' | 'friends';
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'travel' | 'online' | 'friends';
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -98,7 +106,7 @@ const PAD_ACTIONS = {
  * be skipped, so the rows are indexed by key, never by a number that would
  * shift under it.
  */
-const MAIN_ROWS = ['bag', 'team', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'team', 'travel', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
@@ -125,9 +133,11 @@ type FriendsRow = (typeof FRIENDS_ROWS)[number];
 /**
  * The Reports & Connection page's rows, in order (keyed `online` inside:
  * the row's old name). Zosma is there only while a world is configured and
- * the beta gate has not shut it (`zosmaShown`).
+ * the beta gate has not shut it (`zosmaShown`), and Report a bug (the issue
+ * report, `ISSUE_REPORT_DIALOG`) only in a build with a server
+ * (`ONLINE_FEATURES`), since a report is sent to api-time.
  */
-const ONLINE_ROWS = ['coop', 'zosma'] as const;
+const ONLINE_ROWS = ['coop', 'zosma', 'bug'] as const;
 type OnlineRow = (typeof ONLINE_ROWS)[number];
 
 /**
@@ -138,6 +148,7 @@ type OnlineRow = (typeof ONLINE_ROWS)[number];
 const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     items: 'bag',
     team: 'team',
+    travel: 'travel',
     online: 'online',
     friends: 'friends',
 };
@@ -165,10 +176,29 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Reports & Connection (keyed `online`, and called Multiplayer until the
  * owner's rename on 2026-12-02: with Friends a row of its own, what it opens
  * is the party status screen, whose Connection diagnostics and Send a report
- * work in a party or not) is that screen and, while the world is shown,
- * Zosma; with Zosma hidden it is one action, so the row opens the screen
- * itself rather than a page of one row. The screen's title, its accessible
- * name and every row that opens it carry the same name, in en, es and ja.
+ * work in a party or not) is that screen, then Zosma while the world is
+ * shown, then Report a bug (the one issue report dialog, the same one the
+ * Options dialog and Party Status open) in a build with a server. Report a
+ * bug is a row of this page, not a seventh main row, so the main page stays
+ * six and the report is still two steps away. In a build with no server and
+ * no world the page would be one row, so the main row opens the screen
+ * itself. The screen's title, its accessible name and every row that opens
+ * it carry the same name, in en, es and ja.
+ *
+ * ## Travel (fast travel, `town-travel.ts`)
+ *
+ * After Team, on a town map that can be left that way right now (the
+ * square, the Guild Grounds, the Landing, the guild hall, the camp and its
+ * house; not a region, the café or the Stadium, and not while visiting
+ * another player's home), Travel is a page of the places a road or door
+ * would take the player: the square, the camp, the Guild Grounds, the
+ * guild hall's door, the café's door and the Landing. A stop is listed when
+ * its road or door is open, the one the player stands at says You are here,
+ * and the line under the list says what is at the stop under the cursor
+ * (the Kecleon Shop in the square, Whiscash Pond on the Landing). Picking
+ * one closes the menu and the map leaves by the same fade as a road
+ * (`DistrictScene.travelTo`). When shown it is a seventh main row beside
+ * doc 59 §3.2's six, and a stop is still two steps from the main page.
  *
  * ## Friends, and the count badge
  *
@@ -241,7 +271,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * Bag and Moves are one `appPmdCursorList` — one entry, one row, nothing
  * else on it — rendering the bag slice that fits (`pageSize="auto"`) under an
  * `app-pmd-cursor-rail`. The main page is six fixed entries (seven with
- * Skip), Team is the party plus two and Online and Friends are two each,
+ * Skip), Team is the party plus two, Online up to three and Friends two,
  * and all four are left alone: there is nothing to window. Moves use the same cursor but show the
  * whole moveset in a content-sized panel, just like the dungeon menu.
  *
@@ -306,6 +336,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         LibGameCountComponent,
         HudDockItemDirective,
         BagSortButtonComponent,
+        MoveRankMeterComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -370,6 +401,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openTeamPage()">
                 {{ t('story.hub_menu.team') }}
             </button>
+            <!-- Fast travel (town-travel.ts): on a town map that can be left
+                 that way right now, a page of the places it can reach. -->
+            @if (travelShown()) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-travel"
+                [class.selected]="selectedIndex() === row('travel')"
+                (mouseenter)="selectIndex(row('travel'))"
+                (click)="openTravelPage()">
+                {{ t('story.hub_menu.travel') }}
+            </button>
+            }
             <!-- Reports & Connection and, with a world, Zosma. One action
                  without one, so then the row opens that screen itself. -->
             <button type="button" libGameBtn variant="ghost"
@@ -469,6 +512,26 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.hub_menu.rename') }}
             </button>
             <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
+            } @case ('travel') {
+            <div class="menu-title">{{ t('story.hub_menu.travel') }}</div>
+            <!-- Every open stop, in the table's order. The one the player is
+                 standing at says so and cannot be picked; the line under the
+                 list says what is at the stop under the cursor. -->
+            @for (stop of travelRows(); track stop.stop.id; let i = $index) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item item-entry"
+                [attr.data-testid]="'hub-menu-travel-' + stop.stop.id"
+                [class.selected]="selectedIndex() === i"
+                [disabled]="stop.here"
+                (mouseenter)="selectIndex(i)"
+                (click)="travelTo(stop)">
+                <span class="item-name">{{ t(stopNameKey(stop.stop.id)) }}</span>
+                @if (stop.here) {
+                <span class="item-count">{{ t('story.hub_menu.travel_here') }}</span>
+                }
+            </button>
+            }
+            <div class="menu-info">{{ travelInfo() }}</div>
             } @case ('online') {
             <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
             <!-- The party status screen: teammates' HP, conditions and
@@ -491,6 +554,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(onlineRow('zosma'))"
                 (click)="openWorldRoster()">
                 {{ t('story.zosma.menu') }}
+            </button>
+            }
+            <!-- Report a bug: the one issue report dialog. Last, and only
+                 in a build with a server, where a report can be sent. -->
+            @if (online) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-bug-report"
+                [class.selected]="selectedIndex() === onlineRow('bug')"
+                (mouseenter)="selectIndex(onlineRow('bug'))"
+                (click)="openIssueReport()">
+                {{ t('bugReport.menu.label') }}
             </button>
             }
             } @case ('friends') {
@@ -563,6 +638,12 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
                             <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
+                            <!-- A move's rank (doc 87 §7). The button takes
+                                 its name from its content, so the meter's
+                                 hidden words join it. -->
+                            @if (entry.rank; as rank) {
+                            <app-move-rank-meter [progress]="rank" />
+                            }
                             @if (entry.aside) {
                             <span class="item-count">{{ entry.aside }}</span>
                             }
@@ -777,6 +858,8 @@ export class HubMenuComponent {
     private readonly partySession = inject(PartySessionService);
     private readonly friends = inject(FriendsService);
     protected readonly signedIn = inject(PmdAuthService).isSignedIn;
+    /** A build with a server: the Report a bug row (a report goes to api-time). */
+    protected readonly online = inject(ONLINE_FEATURES);
     /**
      * Enter and Space confirm the CURSOR row, which is a value here rather
      * than DOM focus, so the menu answers them itself, by the button rule a
@@ -787,6 +870,7 @@ export class HubMenuComponent {
     private readonly chat = inject(ChatService);
     private readonly worldMap = inject(WorldMapService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly townTravel = inject(TownTravelService);
     /**
      * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
      * the Co-op, Zosma and Last Expedition rows already had), the rank line
@@ -833,11 +917,14 @@ export class HubMenuComponent {
         MAIN_ROWS.filter(
             key =>
                 (key !== 'skip' || this.tutorialSkip.eligible()) &&
-                (key !== 'devTools' || this.devTools.canUseDevTools()),
+                (key !== 'devTools' || this.devTools.canUseDevTools()) &&
+                (key !== 'travel' || this.travelShown()),
         ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
-        ONLINE_ROWS.filter(key => key !== 'zosma' || this.zosmaShown()),
+        ONLINE_ROWS.filter(
+            key => (key !== 'zosma' || this.zosmaShown()) && (key !== 'bug' || this.online),
+        ),
     );
     protected readonly friendsRows = computed<readonly FriendsRow[]>(() =>
         FRIENDS_ROWS.filter(key => key !== 'card' || this.hubMenu.canOpenOwnCard()),
@@ -903,6 +990,8 @@ export class HubMenuComponent {
         max: this.bagCap(),
     }));
     protected readonly moves = signal<string[]>([]);
+    /** The team's move rank points (the profile's `moveRanks`), read with the moves on open. */
+    private readonly rankPoints = signal<Record<string, number>>({});
     /**
      * The leader and the party (`SaveService.getParty`, leader first), kept
      * as whole roster rows: the Team page's Status builds its subject from
@@ -911,6 +1000,25 @@ export class HubMenuComponent {
      * date with the rest of this menu, which is a snapshot taken on open).
      */
     protected readonly party = signal<PmdRosterEntry[]>([]);
+
+    /**
+     * The Travel row: the map we stand on can fast travel right now
+     * (`HubMenuService.canTravel`), read when the menu opens, like the rest
+     * of this panel. Every map that registers travel has at least two stops
+     * it is not standing at (the square, the Guild Grounds and the Landing
+     * are always open), so the page is never empty.
+     */
+    protected readonly travelShown = signal(false);
+    /** The Travel page's rows (`TownTravelService.rows`), read on open. */
+    protected readonly travelRows = signal<readonly TownTravelRow[]>([]);
+    /** Bumped by every rows read, so a slow one never lands over a newer one. */
+    private travelRead = 0;
+
+    /** What is at the stop under the cursor, for the Travel page's info line. */
+    protected readonly travelInfo = computed(() => {
+        const stop = this.travelRows()[this.selectedIndex()];
+        return stop ? this.t(travelStopDetailKey(stop.stop.id)) : this.t('story.hub_menu.travel_hint');
+    });
 
     /** The windowed browse pages (Bag, Moves) — the cursor list's pages. */
     protected readonly browsing = computed(() => {
@@ -947,7 +1055,13 @@ export class HubMenuComponent {
             }));
         }
         if (this.menuState() === 'moves') {
-            return this.moves().map(move => ({ key: move, label: move, aside: '' }));
+            const points = this.rankPoints();
+            return this.moves().map(move => ({
+                key: move,
+                label: move,
+                aside: '',
+                rank: moveRankProgressFor(move, points[moveRankKey(move)] ?? 0) ?? undefined,
+            }));
         }
         return [];
     });
@@ -964,7 +1078,11 @@ export class HubMenuComponent {
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        if (state === 'moves') return describeMove(entry.key, (key, params) => this.t(key, params));
+        if (state === 'moves') {
+            const t = (key: string, params?: Record<string, string | number>): string => this.t(key, params);
+            const detail = moveRankDetail(entry.key, this.rankPoints()[moveRankKey(entry.key)] ?? 0, t);
+            return `${detail} — ${describeMove(entry.key, t)}`;
+        }
         // A usable item says so FIRST, so the 4-line box never clips the cue.
         if (!isTownUsable(entry.key)) return describeItem(entry.key);
         const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
@@ -1223,9 +1341,11 @@ export class HubMenuComponent {
     private toggleMenu(): void {
         if (this.menuState() === 'closed') {
             if (!this.canOpen()) return;
+            this.travelShown.set(this.hubMenu.canTravel());
             this.menuState.set('main');
             this.selectedIndex.set(0);
             void this.refreshData();
+            if (this.travelShown()) void this.loadTravelRows();
             // The Friends count, re-read on open unless it is fresh already.
             void this.friends.refreshIfStale();
             this.playSound('menuSelect');
@@ -1252,6 +1372,7 @@ export class HubMenuComponent {
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);
+            this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
         } catch {
             /* menu still opens; lists stay empty */
@@ -1286,9 +1407,57 @@ export class HubMenuComponent {
     }
 
     /**
-     * The Reports & Connection page: the party status screen, then Zosma.
-     * Without Zosma it would be a page of one row, so the row opens the
-     * screen itself instead.
+     * The Travel page: the open stops, the cursor on the first one the
+     * player is not standing at. The rows were read as the menu opened; a
+     * page opened before that read landed puts the cursor there when it does.
+     */
+    protected openTravelPage(): void {
+        if (!this.travelShown()) return;
+        this.menuState.set('travel');
+        this.selectedIndex.set(this.firstTravelPick(this.travelRows()));
+        this.playSound('menuConfirm');
+    }
+
+    /** Read the open stops for the map we stand on. */
+    private async loadTravelRows(): Promise<void> {
+        const read = ++this.travelRead;
+        const pending = this.travelRows().length === 0;
+        try {
+            const rows = await this.townTravel.rows(this.sceneKey());
+            if (read !== this.travelRead) return;
+            this.travelRows.set(rows);
+            if (pending && this.menuState() === 'travel') this.selectedIndex.set(this.firstTravelPick(rows));
+        } catch {
+            /* the page stays as it was; a stop is never offered on a guess */
+        }
+    }
+
+    /** The first row a player can pick (not the stop they stand at). */
+    private firstTravelPick(rows: readonly TownTravelRow[]): number {
+        return Math.max(0, rows.findIndex(stop => !stop.here));
+    }
+
+    protected stopNameKey(id: TownTravelId): string {
+        return travelStopNameKey(id);
+    }
+
+    /**
+     * Go to a stop. The menu closes first, and the seam hears it at once
+     * (as Your card does), so the map is the player's for the fade; the map
+     * refuses a pick it could not act on (`DistrictScene.mayTravel`).
+     */
+    protected travelTo(stop: TownTravelRow | undefined): void {
+        if (!stop || stop.here) return;
+        this.playSound('menuConfirm');
+        this.menuState.set('closed');
+        this.hubMenu.setOpen(false);
+        this.hubMenu.travel(stop.stop.id);
+    }
+
+    /**
+     * The Reports & Connection page: the party status screen, then Zosma,
+     * then Report a bug. Without either it would be a page of one row, so
+     * the row opens the screen itself instead.
      */
     protected openOnline(): void {
         if (this.onlineRows().length === 1) return this.openPartyStatus();
@@ -1332,6 +1501,12 @@ export class HubMenuComponent {
     protected openWorldRoster(): void {
         this.closeMenu();
         openWorldRoster(this.dialogService);
+    }
+
+    /** Report a bug: the menu closes first, so the dialog has the keys and the pad. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
     }
 
     /**
@@ -1452,6 +1627,7 @@ export class HubMenuComponent {
     private pageRowCount(): number {
         switch (this.menuState()) {
             case 'team': return this.party().length + TEAM_ROWS.length;
+            case 'travel': return Math.max(1, this.travelRows().length);
             case 'online': return this.onlineRows().length;
             case 'friends': return this.friendsRows().length;
             default: return this.mainRows().length;
@@ -1501,6 +1677,7 @@ export class HubMenuComponent {
             switch (this.mainRows()[this.selectedIndex()]) {
                 case 'bag': return this.openItems();
                 case 'team': return this.openTeamPage();
+                case 'travel': return this.openTravelPage();
                 case 'online': return this.openOnline();
                 case 'friends': return this.openFriendsPage();
                 case 'wiki': return this.openWiki();
@@ -1519,6 +1696,7 @@ export class HubMenuComponent {
             }
             return;
         }
+        if (this.menuState() === 'travel') return this.travelTo(this.travelRows()[this.selectedIndex()]);
         if (this.menuState() === 'friends') {
             switch (this.friendsRows()[this.selectedIndex()]) {
                 case 'card': return this.openOwnCard();
@@ -1530,6 +1708,7 @@ export class HubMenuComponent {
             switch (this.onlineRows()[this.selectedIndex()]) {
                 case 'coop': return this.openPartyStatus();
                 case 'zosma': return this.openWorldRoster();
+                case 'bug': return this.openIssueReport();
             }
             return;
         }

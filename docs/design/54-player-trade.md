@@ -1,7 +1,5 @@
 # 54 — Player trade: handing items to a partied player, exactly once
 
-<!-- doc-followups-baseline: 2 -->
-
 _Provenance: written 2026-10-04 by the planning run of ticket #1467,
 from the owner's decision of 2026-10-04 recorded in
 [doc 53 §13](53-crafting.md) ("materials should not be tradeable on the
@@ -705,8 +703,9 @@ What it decided, for TR-4 and TR-5:
   kept as its first four characters; items and counts never.
 - **`BALANCE.trade.tickMs` (1 s)** drives the timeouts and resends, and the
   timer runs only while a trade is negotiating or escrowed.
-- **The invite does not count cutscenes yet** (§11.5 stays a follow-up):
-  `injectActivityBusy()` takes `{ cutscene: true }` for the trade only.
+- **The invite counts cutscenes too** (§11.5, #6465, 2026-12-13):
+  `injectActivityBusy()` takes `{ cutscene: true }`, and the trade and the
+  invite both pass it.
 
 **TR-5 landed 2026-10-05** (`features/multiplayer/services/trade-prompt.service.ts`,
 `trade-request-dialog/**`, the Play Together rows). What it decided, for
@@ -856,8 +855,15 @@ The build ships the default for each one. Each answer is a one-row change.
    unrelated to trade, and noted because the sweep passed it.
 5. **`PartyInviteService.isBusy()` does not count cutscenes**
    (`party-invite.service.ts:170-180`). A party invite can open over a
-   cutscene. TR-4's shared busy test adds `inCutscene` for trade. Whether the
-   invite should use it too is a one-line follow-up for whoever owns doc 50.
+   cutscene. TR-4's shared busy test adds `inCutscene` for trade.
+   **Landed 2026-12-13 (#6465):** the invite passes `{ cutscene: true }`
+   too, so one that finds us in a cutscene is answered `busy`.
 6. **The party dialog's member rows have no actions at all**
    (`party-dialog.component.ts:83-93`). TR-5 is their first. A later "visit
    home" or "view" belongs in the same row.
+
+## Open items
+
+Checked against the code on 2026-12-13. TR-1…TR-6 are built (the provenance
+note), and the last open item, the invite counting a cutscene as busy
+(#6465), landed that day (§11.5). Nothing in the design is left undone.

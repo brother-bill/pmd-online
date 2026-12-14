@@ -1,7 +1,5 @@
 # Wild move variance audit
 
-<!-- doc-followups-baseline: 3 -->
-
 Phase 1 of the "wild Pokémon movesets" player request: a report only, no
 code change. Players reported on Discord (2026-12-08) that dungeon Pokémon
 all know the same moves. One proposal was 1-2 support moves, 1-2 strong (not
@@ -12,16 +10,17 @@ The owner's call (2026-12-09): the complaint is that the same Pokémon on the
 same floor have exactly the same moves and use them the same way (all of
 them spamming the area move, say). Explain why Explorers of Sky (EoS) feels
 like it has more variance, compare it with what this game does, measure it,
-and recommend, EoS-faithful first. #6106 (enemy AI move choice) waits on
-this report.
+and recommend, EoS-faithful first. #6106 (enemy AI move choice) waited on
+this report, and phase 2 built its enemy half (§7, Open items).
 
 Every claim about EoS below cites its source. [P] is pmdsky-debug's symbol
 notes and [D] is the pret/pmd-sky decompilation, both pinned to the commits
 listed under [Sources](#sources). Claims about this game cite files in this
 repository as of `f3776df24`.
 
-Phase 2 (the owner's approval of §6, the same day) shipped both halves; §7
-says what changed and what it measured.
+Phase 2 (#6278, the owner's approval of §6, the same day) shipped both
+halves; §7 says what changed and what it measured. §8 is the measured
+retune it also approved (#6025, 2026-12-13).
 
 ## Summary
 
@@ -111,7 +110,7 @@ match it byte for byte. The tables cited are matched data.
    `CanAiUseMove(monster, i, has_exclusive_move_user)` passes that flag as
    `extra_checks`, and only `extra_checks` checks PP ([P] `CanMonsterUseMove`,
    `CanAiUseMove`). What the use path does with a dry move is not in the
-   matched code. That is an open question, and it does not bear on
+   matched code, so this report does not say. It does not bear on
    variance.
 3. **One weight per move.** A usable move (enabled for the AI, which
    `InitMove` sets on every move, [P] arm9) weighs `GetMoveAiWeight(move)`,
@@ -343,7 +342,7 @@ as a promise. The late dungeon's sample is its first floor.
    level-up (Tackle, Growl, Defense Curl, Odor Sleuth, Flail, Take Down
    …), so the report is about the starter's learnset, not wild movesets.
 
-## 7. Phase 2: what shipped (owner 2026-12-09)
+## 7. Phase 2: what shipped (owner 2026-12-09, #6278)
 
 The owner approved §6 as proposed: Explorers of Sky's random wild movesets,
 and its per-turn draw between the moves and the regular attack for wild
@@ -484,6 +483,201 @@ out:
 - The §7 measurements, which were taken with the flat weight.
 
 The retune measures again.
+
+## 8. The measured retune (#6025, 2026-12-13)
+
+The owner's target: bring each measured dungeon back to its difficulty
+before the move draw by `pnpm sim:wild-moves` (the probe team's mean floor), keep
+`pnpm sim:opening`'s clear rates within noise, and keep the move variety
+(no named move above about 25% of a species' attack turns in the mid and
+late dungeons). The knobs, in order: the enemy damage scalar (or a stand-in
+that scales with depth), the base-power cap, and the fallback move weight.
+Bosses' scalars and the draw itself are not touched.
+
+**What changed.** `BALANCE.enemyDamageScalar` (0.9) became
+`enemyDamageScalarByLevel`, read off the attacking wild Pokémon's level
+(`enemyDamageScalarFor`, `applyEnemyDamageTuning`):
+
+| Attacker level | Scalar | Was | What the sims asked for |
+|---|---|---|---|
+| up to 15 | 0.9 | 0.9 | 0.9 |
+| 16-35 | 1.2 | 0.9 | 1.2 |
+| 36-50 | 1.5 | 0.9 | 1.5 |
+| 51 and up | 0.9 | 0.9 | 2 |
+
+**The 51-and-up row stays 0.9 pending a playtest** (owner 2026-12-13,
+option B). The sweep below fitted ×2 there, and the owner kept the late
+dungeons as they are until someone plays them. Every number below is
+measured with the table as shipped; the "×2 at 51 and up" column of §8.2
+is the option that was not taken.
+
+The ranged penalty (×0.85), the boss and raid scalars, the base-power cap
+and every move weight are as they were.
+
+- **Why the attacker's level and not the dungeon level.** A floor's level
+  runs from its DL to DL + 4, so the two pick nearly the same row, and the
+  level is on every hit: the combat resolver and the wiki's damage
+  calculator (which has no dungeon) work a hit out the same way, and the
+  wiki quotes the rows from `BALANCE`.
+- **Why not one flat number.** Lush Prairie needed about ×2.2 flat to get
+  back. That much took Frosty Forest's solo clear rate with the tutorial
+  from 66% to 43%, and its party rate from 96% to 87% (`sim:opening`, 4 runs
+  per pair, every sixth partner). ×1.3 flat left it at 63% and 95%.
+- **The base-power cap stays.** Taking it off moved Lush Prairie from 19.9
+  to 19.6 (120 runs, ×0.9) and cannot touch Deep Limestone Cavern, whose
+  DL is past the cap already. It is not the lever, so there was no
+  checkpoint to post.
+- **The fallback weight stays at 20.** Since §7.1 it weighs only moves
+  after Generation IV, which EoS has no weight for.
+- **No golden moved.** `combat-replay.golden.spec.ts` and
+  `party-strike.golden.spec.ts` pass unchanged, and the Colosseum tunes
+  nothing on its `neutralSides` board, so its fingerprint and bank stand.
+
+**How the target was measured.** `WILD_MOVE_SIM_RULE=level-kit` plays the
+rule from before the move draw on today's tree: every spawn knows its last four
+level-up moves, and the tuned picker chooses (`OpeningRunSim`'s
+`wildRule`). That is the reference below, at ×0.9. §4's 6.3 for Lush
+Prairie was taken at `f3776df24`; today's tree, with the old rule, reads
+10.6 there, so the target is the same-tree number and the difference is
+not the move draw's.
+
+### 8.1 `pnpm sim:wild-moves`, the three dungeons
+
+Defaults: 40 runs of Mew and Celebi at the dungeon's level plus 6, run seed
+1, 1,000 spawns per species and floor. Deep Limestone Cavern's wild Pokémon
+are all above Lv 50, so its row is unchanged and so is its report.
+
+| Dungeon | Reference: before the move draw | Before this change | After |
+|---|---|---|---|
+| Tiny Woods (DL 3), mean floor / clears | 3.0 / 100% | 3.0 / 100% | 3.0 / 100% |
+| Lush Prairie (DL 40), mean floor / clears | 10.6 / 0% | 19.9 / 73% | 16.1 / 15% |
+| Deep Limestone Cavern (DL 94), mean floor / clears | 1.1 / 0% | 2.3 / 0% | 2.3 / 0% |
+| Tiny Woods: top move's share / regular attack | 74% / 0% | 40% / 43% | 40% / 43% |
+| Lush Prairie: top move's share / regular attack | 59% / 0% | 17% / 52% | 17% / 53% |
+| Deep Limestone Cavern: top move's share / regular attack | 92% / 0% | 22% / 41% | 22% / 41% |
+
+With ×2 at 51 and up, Deep Limestone Cavern read a mean floor of 1.6 (0% clears),
+and its top move 26% and regular attack 40% of turns.
+
+The moveset columns of the table (§7's "pairs with more than one moveset")
+do not move: 0 of 60, 184 of 226 (median 77 movesets) and 884 of 884
+(median 133), before and after.
+
+### 8.2 The sweep the rows were fitted to
+
+Mean floor reached, 60 runs each, the same team. The rows from Treeshroud
+Forest on were rerun with the table as shipped; the dungeons above it have
+no wild Pokémon past Lv 50, so their two After columns are one run. A
+row's scalar is about the median of what each sampled dungeon in it needed
+to match its own reference. They do not agree with each other: at almost the same depth
+Lush Prairie needed about ×2.1 and Treeshroud Forest ×0.9 or less, because
+the reference itself depended on which species carried a room move that
+the old first-match rule fired every turn.
+
+| Dungeon | DL | Reference | Before | After, as shipped | After with ×2 at 51 and up (not taken) |
+|---|---|---|---|---|---|
+| Tiny Woods | 3 | 3.0 | 3.0 | 3.0 | 3.0 |
+| Frosty Forest | 4 | 4.0 | 4.0 | 4.0 | 4.0 |
+| Western Cave | 7 | 5.0 | 5.0 | 5.0 | 5.0 |
+| Northwind Field | 11 | 8.3 | 9.0 | 9.0 | 9.0 |
+| Stormy Sea | 19 | 16.0 | 17.0 | 17.0 | 17.0 |
+| Meteor Cave | 23 | 6.3 | 13.2 | 10.2 | 10.2 |
+| Crystal Crossing | 26 | 10.3 | 11.9 | 10.0 | 10.0 |
+| Concealed Ruins | 30 | 9.5 | 12.0 | 9.2 | 9.2 |
+| Dark Crater | 34 | 9.2 | 13.4 | 8.2 | 8.2 |
+| Great Canyon | 39 | 9.6 | 16.4 | 8.2 | 8.2 |
+| Lush Prairie | 40 | 10.2 | 19.9 | 15.7 | 15.7 |
+| Northern Desert | 45 | 12.6 | 17.4 | 11.4 | 11.4 |
+| Treeshroud Forest | 50 | 17.3 | 16.9 | 9.2 | 8.8 |
+| Steam Cave | 54 | 3.4 | 9.8 | 9.8 | 4.0 |
+| Sky Peak 7th Pass | 59 | 1.8 | 3.8 | 3.8 | 1.9 |
+| Thunderwave Cave | 66 | 1.3 | 2.1 | 2.1 | 1.3 |
+| Murky Cave | 69 | 1.1 | 2.3 | 2.3 | 1.4 |
+| Howling Forest Depths | 80 | 1.3 | 2.1 | 2.1 | 1.3 |
+| Snow Path | 87 | 1.1 | 1.6 | 1.6 | 1.1 |
+| Golden Chamber | 93 | 1.1 | 1.3 | 1.3 | 1.1 |
+| Deep Limestone Cavern | 94 | 1.2 | 2.4 | 2.4 | 1.6 |
+
+**Where it misses.**
+
+- **Lush Prairie stays easier than it was** (16.1 against 10.6). Fitting it
+  would take ×2.1 at Lv 36-50. A flat sweep put Great Canyon at 5.3 and
+  Treeshroud Forest at 5.9 at that number, against 9.6 and 17.3.
+- **Treeshroud Forest is now harder than it was** (9.2 against 17.3), the
+  same row's other end.
+- **Meteor Cave stays easier** (10.2 against 6.3).
+- **Every dungeon from Steam Cave on is as easy as before this change**,
+  by the owner's call (above): Steam Cave 9.8 against 3.4, Sky Peak 7th
+  Pass 3.8 against 1.8, Deep Limestone Cavern 2.4 against 1.2. With ×2
+  they came back to within 0.6 of the reference, apart from Deep
+  Limestone Cavern and Murky Cave, which could not reach theirs at any
+  scalar: the measure bottoms out (a team that falls on floor 1 reads 1.0;
+  ×4.0 flat still read 1.3 on Deep Limestone Cavern, 120 runs), and the
+  team here is level 100, so it cannot be raised to make the late rows say
+  more.
+
+Flat scalars on the two measured dungeons, for scale (120 runs each):
+
+| Scalar | 0.9 | 1.0 | 1.2 | 1.5 | 1.8 | 2.0 | 2.4 | 2.8 | 4.0 |
+|---|---|---|---|---|---|---|---|---|---|
+| Lush Prairie | 19.8 | 19.5 | 18.5 | 15.8 | 14.0 | 11.7 | 9.1 | 7.1 | 5.1 |
+| Deep Limestone Cavern | 2.3 | 2.1 | 2.0 | 1.8 | 1.6 | 1.6 | 1.5 | 1.5 | 1.3 |
+
+### 8.3 `pnpm sim:opening`
+
+The opening dungeons' wild Pokémon are all below Lv 15, so their row is
+×0.9 as before, and their bosses keep their own scalar. The tables are
+identical before and after, byte for byte (4 runs per pair, every sixth
+partner):
+
+| Condition | Tiny Woods clear | Frosty Forest clear |
+|---|---|---|
+| solo, tutorial played | 100% | 66% |
+| solo, tutorial skipped | 100% | 6% |
+| solo, skipped, no items used | 99% | 2% |
+| party of 2, tutorial played | 100% | 96% |
+| party of 2, tutorial skipped | 100% | 19% |
+
+### 8.4 Move variety
+
+The scalar does not enter the draw, so the shares move only with the
+sample: harder fights end runs sooner and on earlier floors.
+
+- **Lush Prairie:** no species with 100 or more attack turns spends more
+  than 23% of them on one move (200 runs). With the default 40, Kirlia
+  reads 25% on 40 turns.
+- **Deep Limestone Cavern:** its row did not change, so neither did its
+  shares. Probopass spends 28% of its turns on Earth Power (579 turns, 200
+  runs) and Nidoking 24% (361); with ×2 at 51 and up the shorter fights
+  sampled them at 41% and 26%. That is EoS's rule, not the scalar: the
+  latest level-up move is in every moveset, Earth Power's EoS weight is 30
+  (the top of the table), and it is the move that reaches from across the
+  room, where a drawn melee move gives no attack. Every other species with
+  100 or more turns is at 22% or less.
+
+## Open items
+
+Checked against the code on 2026-12-13. Phase 2's movesets, move draw and
+per-move weights are built (§7, §7.1), and the retune is done (§8); this is
+what the work still leaves undone.
+
+- #6025 done: **the measured retune** (§8, 2026-12-13). Wild Pokémon at
+  Lv 16-50 hit harder (`enemyDamageScalarByLevel`); the cap and the draw
+  are unchanged. Lush Prairie and Meteor Cave stay easier than before
+  phase 2, and Treeshroud Forest is harder (§8.2).
+- #6025 **The Lv 51-and-up row waits on a playtest** (owner 2026-12-13,
+  option B). It stays ×0.9, so every dungeon from Steam Cave on is as easy
+  as after phase 2 (§8.2); the sims asked for ×2.
+- #6025 **Probopass's Earth Power on Deep Limestone Cavern** takes 28% of
+  its attack turns (§8.4), over the ~25% the retune was to keep. EoS's
+  rule produces it (latest move always known, weight 30, reaches at
+  range), so a fix is a change to the draw, which the owner kept out of
+  the retune.
+- #6106 superseded by #6025: **enemy move choice.** Its enemy half is built:
+  `EnemyAI.eosMoveDraw` (§7) shipped with phase 2 in `d8190dfad` (squashed
+  as `64e8d04f1`), and `84e2894d1` moved the ally-status-moves spec onto
+  it. Bosses keep the tuned picker by the owner's approval, and the partner
+  half is #6042, outside this report.
 
 ## Sources
 

@@ -15,7 +15,7 @@ import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { CLOUD_SAVE_PAUSED_NOTICE, SyncService } from './sync.service';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
-const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false };
+const NOTHING_KEPT: ImportBlobResult = { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
 
 /**
  * The cloud save refused with a 401 after a failed renewal (production,

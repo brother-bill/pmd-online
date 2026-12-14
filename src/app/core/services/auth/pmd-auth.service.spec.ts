@@ -5,11 +5,14 @@ import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import type { TestRequest } from '@angular/common/http/testing';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
+import type { Provider } from '@angular/core';
+import { AUTH_BROWSER_REDIRECT, SESSION_ACCOUNT_KEY, authInterceptor } from '@singularity/ngx-auth';
+import type { SessionAccountChange } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
-import { GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
+import { AuthFlowHostService } from './auth-flow-host.service';
+import { DISCORD_REDIRECT_PENDING_KEY, GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
 
 /**
  * pmd-online's account session is ngx-auth's cookie session (owner,
@@ -63,7 +66,7 @@ interface Booted {
     take(url: string | ((req: { url: string; method: string }) => boolean)): Promise<TestRequest>;
 }
 
-function boot(options: { legacy?: boolean; hint?: number } = {}): Booted {
+function boot(options: { legacy?: boolean; hint?: number; providers?: Provider[] } = {}): Booted {
     if (options.legacy) {
         localStorage.setItem(LEGACY_TOKEN_STORAGE_KEY, JSON.stringify({ accessToken: 'old.access.jwt', refreshToken: 'old-refresh' }));
     }
@@ -77,6 +80,7 @@ function boot(options: { legacy?: boolean; hint?: number } = {}): Booted {
             provideHttpClientTesting(),
             providePmdAuth(),
             { provide: AUTH_BROWSER_REDIRECT, useValue: redirect },
+            ...(options.providers ?? []),
         ],
     });
     const auth = TestBed.inject(PmdAuthService);
@@ -115,8 +119,8 @@ async function nobody(booted: Booted, hinted = false): Promise<void> {
 }
 
 /** A signed-in session: a returning player whose restore the server answered. */
-async function signedIn(account: object = ACCOUNT): Promise<Booted> {
-    const booted = boot({ hint: 7 });
+async function signedIn(account: object = ACCOUNT, providers: Provider[] = []): Promise<Booted> {
+    const booted = boot({ hint: 7, providers });
     (await booted.take(CURRENT_USER_URL)).flush(account);
     await booted.auth.sessionReady;
     return booted;
@@ -585,6 +589,129 @@ describe('PmdAuthService — browser-redirect flows through the cookie session',
         sessionStorage.removeItem(TWITCH_REDIRECT_PENDING_KEY);
     });
 
+    it('offers Discord only when GET /auth/providers says discord: true, and forgets it when the read fails', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, twitch: true });
+        expect(current.auth.discordAvailable()).toBe(false);
+        await providers(current, { google: true, twitch: true, discord: true });
+        expect(current.auth.discordAvailable()).toBe(true);
+        const loading = current.auth.loadAuthProviders();
+        unreachable(await current.take('/api/auth/providers'));
+        await loading;
+        expect(current.auth.discordAvailable()).toBe(false);
+    });
+
+    it('Discord sign-in leaves for the same cookie flow as Twitch, marking the tab as Discord sign-in', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, twitch: true, discord: false });
+        current.auth.signInWithDiscord();
+        expect(current.redirect).not.toHaveBeenCalled();
+
+        await providers(current, { google: true, twitch: true, discord: true });
+        current.auth.signInWithDiscord();
+        const url = new URL(current.redirect.mock.calls[0][0] as string, window.location.origin);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.pathname).toBe('/api/auth/discord');
+        expect(url.searchParams.get('origin')).toBe(window.location.origin);
+        expect(url.searchParams.get('returnUrl')).toBe(window.location.pathname + window.location.search + window.location.hash);
+        expect(url.searchParams.has('responseMode')).toBe(false);
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('sign-in');
+        sessionStorage.clear();
+    });
+
+    it('a Discord sign-in that cannot leave takes its mark back and says so', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { discord: true });
+        current.redirect.mockImplementation(() => { throw new Error('blocked'); });
+        current.auth.signInWithDiscord();
+        expect(current.auth.flowResult()).toBe('provider_unavailable');
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBeNull();
+    });
+
+    it('continues a pending link through Discord when the account signs in with Discord', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, discord: true });
+        const handling = current.auth.handleAuthFlowResult('link_required');
+        const pending = { provider: 'google', displayName: 'Private name', emailHint: 'b•••@gmail.com',
+            existingProviders: ['discord'], expiresAt: '2099-01-01T00:00:00Z' };
+        (await current.take('/api/auth/link/pending')).flush(pending);
+        await handling;
+        current.auth.continuePendingLink('discord');
+        expect(new URL(current.redirect.mock.calls[0][0] as string, window.location.origin).pathname).toBe('/api/auth/discord');
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('sign-in');
+        sessionStorage.clear();
+    });
+
+    describe('Link Discord: GET /auth/discord/link as JSON, then navigate to its url', () => {
+        const DISCORD_AUTHORIZE = 'https://discord.com/oauth2/authorize?client_id=1&state=s';
+        const answer = (status: number, body: unknown): Response =>
+            new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            sessionStorage.clear();
+        });
+
+        it('asks with credentials for JSON, then leaves for the authorize URL, marking the tab as a Discord link', async () => {
+            current = await signedIn();
+            await providers(current, { google: true, discord: true });
+            const fetch = vi.fn(async () => answer(200, { url: DISCORD_AUTHORIZE }));
+            vi.stubGlobal('fetch', fetch);
+            expect(await current.auth.linkDiscord()).toBe('navigating');
+            const [requested, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+            const url = new URL(requested, window.location.origin);
+            expect(url.pathname).toBe('/api/auth/discord/link');
+            expect(url.searchParams.get('origin')).toBe(window.location.origin);
+            expect(url.searchParams.get('returnUrl')).toBe(window.location.pathname + window.location.search + window.location.hash);
+            expect(init.credentials).toBe('include');
+            expect((init.headers as Record<string, string>)['Accept']).toBe('application/json');
+            expect(Object.keys(init.headers as Record<string, string>).map(name => name.toLowerCase())).not.toContain('authorization');
+            expect(current.redirect).toHaveBeenCalledExactlyOnceWith(DISCORD_AUTHORIZE);
+            expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('link');
+        });
+
+        it('asks nothing when Discord is switched off', async () => {
+            const fetch = vi.fn();
+            vi.stubGlobal('fetch', fetch);
+            current = await signedIn();
+            await providers(current, { google: true, discord: false });
+            expect(await current.auth.linkDiscord()).toBe('not_configured');
+            expect(fetch).not.toHaveBeenCalled();
+            expect(current.redirect).not.toHaveBeenCalled();
+        });
+
+        it('asks nothing when nobody is signed in', async () => {
+            const fetch = vi.fn();
+            vi.stubGlobal('fetch', fetch);
+            current = boot();
+            await nobody(current);
+            await providers(current, { discord: true });
+            expect(await current.auth.linkDiscord()).toBe('signed-out');
+            expect(fetch).not.toHaveBeenCalled();
+            expect(current.redirect).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['an unreachable server', () => Promise.reject(new TypeError('offline')), 'offline'],
+            ['a Discord account that is another player\'s', () => Promise.resolve(answer(409, { code: 'identity_in_use' })), 'identity_in_use'],
+            ['a server with Discord switched off', () => Promise.resolve(answer(503, { code: 'not_configured' })), 'not_configured'],
+            ['a server error', () => Promise.resolve(answer(500, { message: 'boom' })), 'unavailable'],
+            ['an answer with no url', () => Promise.resolve(answer(200, { link: DISCORD_AUTHORIZE })), 'unavailable'],
+            ['a url that is not a web address', () => Promise.resolve(answer(200, { url: 'javascript:alert(1)' })), 'unavailable'],
+        ] as const)('stays on the page for %s', async (_, reply, outcome) => {
+            current = await signedIn();
+            await providers(current, { discord: true });
+            vi.stubGlobal('fetch', vi.fn(reply));
+            expect(await current.auth.linkDiscord()).toBe(outcome);
+            expect(current.redirect).not.toHaveBeenCalled();
+            expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBeNull();
+        });
+    });
+
     it('linking Google is the cookie link flow, signed in only', async () => {
         current = await signedIn();
         await providers(current, { google: false, twitch: false });
@@ -696,5 +823,95 @@ describe('PmdAuthService — identities', () => {
         expect(await action).toBe('stale');
         expect(current.auth.identities()).toBeNull();
         expect(current.auth.user()).toBeNull();
+    });
+});
+
+describe('PmdAuthService — the account menu: Switch account, auto-select, another tab', () => {
+    /** A fake Google Identity Services with only `disableAutoSelect`, and sign-in configured. */
+    function stubGsi(auth: PmdAuthService): ReturnType<typeof vi.fn> {
+        const disableAutoSelect = vi.fn();
+        vi.spyOn(auth, 'signInAvailable', 'get').mockReturnValue(true);
+        vi.stubGlobal('google', { accounts: { id: { initialize: vi.fn(), renderButton: vi.fn(), disableAutoSelect } } });
+        return disableAutoSelect;
+    }
+
+    function switchHost(): { openSwitchAccount: ReturnType<typeof vi.fn>; providers: Provider[] } {
+        const openSwitchAccount = vi.fn(async () => undefined);
+        return { openSwitchAccount, providers: [{ provide: AuthFlowHostService, useValue: { openSwitchAccount } }] };
+    }
+
+    it('Sign out turns Google\'s auto-select off, so One Tap does not sign the same account back in', async () => {
+        current = await signedIn();
+        const disableAutoSelect = stubGsi(current.auth);
+        current.auth.signOut();
+        await vi.waitFor(() => expect(disableAutoSelect).toHaveBeenCalledOnce());
+        (await current.take('/api/auth/logout')).flush(null);
+    });
+
+    it('Switch account ends the session first, then opens the sign-in (never a redirect), once api-time confirmed', async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        const observed = computed(() => auth.accountVersion);
+        const before = observed();
+        auth.switchAccount();
+        expect(observed()).toBe(before + 1);
+        expect(auth.logoutState()).toBe('signing-out');
+        expect(auth.isSignedIn(), 'signed in until api-time clears the cookies').toBe(true);
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+
+        const logout = await current.take('/api/auth/logout');
+        expect(logout.request.method).toBe('POST');
+        logout.flush(null);
+        expect(auth.isSignedIn()).toBe(false);
+        expect(localStorage.getItem(LAST_USER_HINT_KEY)).toBeNull();
+        expect(host.openSwitchAccount).toHaveBeenCalledOnce();
+        // Google Identity Services, not the redirect flow ngx-auth would start by default.
+        expect(current.redirect).not.toHaveBeenCalled();
+    });
+
+    it('a Switch account whose logout api-time never confirmed opens nothing and leaves the player signed in', async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        auth.switchAccount();
+        unreachable(await current.take('/api/auth/logout'));
+        expect(auth.logoutState()).toBe('failed');
+        expect(auth.isSignedIn()).toBe(true);
+        expect(auth.user()).toEqual(USER);
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+        expect(current.redirect).not.toHaveBeenCalled();
+    });
+
+    it('Switch account does nothing signed out', async () => {
+        const host = switchHost();
+        current = boot({ providers: host.providers });
+        await nobody(current);
+        current.auth.switchAccount();
+        current.http.expectNone('/api/auth/logout');
+        expect(host.openSwitchAccount).not.toHaveBeenCalled();
+    });
+
+    it("forwards ngx-auth's another-tab change once the answer is published, and not this page's own switch", async () => {
+        const host = switchHost();
+        current = await signedIn(ACCOUNT, host.providers);
+        const { auth } = current;
+        const changes: { change: SessionAccountChange; user: number | null }[] = [];
+        auth.accountChangedElsewhere$.subscribe(change => changes.push({ change, user: auth.user()?.id ?? null }));
+
+        // Another tab of this origin answered for account 8: ngx-auth's key.
+        localStorage.setItem(SESSION_ACCOUNT_KEY, JSON.stringify({ id: 8 }));
+        window.dispatchEvent(new StorageEvent('storage', { key: SESSION_ACCOUNT_KEY, storageArea: localStorage }));
+        expect(changes, 'not before the server has answered').toEqual([]);
+        (await current.take(CURRENT_USER_URL)).flush({ ...CURRENT_USER, id: 8, email: 'other@example.com' });
+        await vi.waitFor(() => expect(changes).toHaveLength(1));
+        expect(changes[0].change.previous?.id).toBe(7);
+        expect(changes[0].change.account).toEqual(expect.objectContaining({ id: 8, email: 'other@example.com' }));
+        expect(changes[0].user, 'user() already names the new account').toBe(8);
+
+        // This page's own Switch account is not "another tab".
+        auth.switchAccount();
+        (await current.take('/api/auth/logout')).flush(null);
+        expect(changes).toHaveLength(1);
     });
 });

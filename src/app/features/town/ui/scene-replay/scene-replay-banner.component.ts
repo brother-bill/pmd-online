@@ -8,7 +8,9 @@ import { SceneLedgerStageService } from '../../services/story-stage/scene-ledger
  * A Team Log scene ledger replay's banner: which scene is being replayed,
  * that it changes nothing, and Leave replay, which ends it at once and
  * walks the player back to where they stood (`SceneLedgerStageService`).
- * The replay also ends by itself when its scene does.
+ * The replay also ends by itself when its scene does. A player's own story
+ * standing on a map (doc 90 §1.4, PS-6) is held the same way and shows the
+ * same banner, in its own words, with Leave story.
  *
  * Screen space, a sibling of the canvas like the story browser's banner, in
  * the top-left corner so the scene stays clear. It steps aside while a
@@ -21,6 +23,13 @@ import { SceneLedgerStageService } from '../../services/story-stage/scene-ledger
  * length in `em` off it. The 24px button floor stays real px: it is a floor
  * on the rendered target (WCAG 2.5.8).
  */
+/** A player's story on a map stage: the banner's line in each phase. */
+const STORY_LINES = {
+    staging: 'story.playerStories.player.mapStage.staging',
+    playing: 'story.playerStories.player.mapStage.playing',
+    returning: 'story.playerStories.player.mapStage.returning',
+} as const;
+
 @Component({
     selector: 'app-scene-replay-banner',
     standalone: true,
@@ -33,7 +42,7 @@ import { SceneLedgerStageService } from '../../services/story-stage/scene-ledger
                     <span class="text">{{ line() }}</span>
                     @if (replay.phase !== 'returning') {
                         <button type="button" libGameBtn variant="secondary" class="action" data-testid="scene-replay-leave" (click)="stage.leave()">
-                            {{ t('story.ledger.replay.leave') }}
+                            {{ t(replay.story ? 'story.playerStories.player.mapStage.leave' : 'story.ledger.replay.leave') }}
                         </button>
                     }
                 </div>
@@ -91,6 +100,7 @@ export class SceneReplayBannerComponent {
     protected readonly line = computed(() => {
         const replay = this.status();
         if (!replay) return '';
+        if (replay.story) return this.t(STORY_LINES[replay.phase]);
         const title = this.t(replay.titleKey);
         if (replay.phase === 'staging') return this.t('story.ledger.replay.staging', { title });
         if (replay.phase === 'returning') return this.t('story.ledger.replay.returning');

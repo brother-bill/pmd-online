@@ -94,7 +94,7 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   and Pokémon, while the items and shiny coats (`contentsShinyRoll`) roll
   again. A seeded run is a fixed seed plus a **fresh salt for each attempt**.
   That is the owner's rule with no new mechanism.
-- **The generator has a version** (`GENERATOR_VERSION`, 15 today,
+- **The generator has a version** (`GENERATOR_VERSION`, 15 on 2026-12-10 and 16 since 2026-12-12,
   `dungeon-generator/generator-version.ts`), and a change to any floor draw
   bumps it. The same seed under another version builds other floors. Rescue
   codes already carry the version and refuse a code from one they cannot
@@ -232,6 +232,7 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   Its known limit: anyone can compute tomorrow's seed. With nothing ranked,
   that costs nothing.
 - **Phase 2 and later:** the seed is `HMAC(server secret, 'daily:' + dayKey)`,
+  where the server secret is the day's generator salt (§9.2.4),
   given out by `GET /pmd/seeded/today` only from the day's start. The rest
   of the day's definition (segments, preset, generator version) can stay
   public and pure, since only the seed needs to stay secret.
@@ -278,6 +279,77 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
 - **What it buys for later phases:** the run mode, the generator pin, the
   result screen and real play data (where runs end, how long a floor takes)
   to set phase 2's pace rule from, instead of guessing it.
+
+#### §5.1.1 The run mode as built (SR-2, fleet job 9551, 2026-12-13)
+
+`DungeonRunService.startSeededRun(run)` plays a `seededRunFor` day or a
+`seededWeekFor` week. What it decided beyond §4.1:
+
+- **The synced level is the Pit's entry level** (`BALANCE.seededRunEntryLevel`,
+  5), because the floors use the Pit's enemy ramp. The daily's team is copies of your
+  own at that level, with that level's moves and no held items. The weekly's
+  team is the preset as written.
+- **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
+  Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
+- **No boss floors.** The 99th floor's stairs end the run as a clear.
+- **Rest gives the attempt up.** A seeded run never parks and is never
+  quicksaved. The ground menu's Rest row asks first and then ends the run as a
+  walk-out. A reload resumes the attempt through SR-3's record instead
+  (§5.1.2), not through a parked run.
+- **Nothing reaches the save.** That covers held-item equips, vitamins and
+  Gummis eaten in the run (no effect there), taught moves, move rank points,
+  recruits, missions, story floors, money and loot. The run ends on a results
+  dialog and writes nothing. SR-3's result screen replaces that dialog.
+- **The refusal** is `dungeon.seeded.refuse.daily-generator` (or
+  `weekly-generator`), with the build's and the run's generator versions.
+  The caller shows it. A segment this registry lacks is refused as well.
+
+#### §5.1.2 Entry, record and result as built (SR-3, fleet job 9557, 2026-12-14)
+
+- **The entry.** Two rows on Set Out Exploring's Events tab, after the Pit
+  and the raid, under a "Seeded" type chip: the Daily Descent and the Weekly
+  Trial (`gate-rows.ts`, `seeded-gate.ts`). Each has its own map node beside
+  the Pit and the raid (`WORLD_MAP_NODES`: `daily` at (138, 705), `weekly` at
+  (276, 573)) and its own emblem (a calendar page, a trophy). They open with
+  the Pit, once Tiny Woods is cleared (`SPECIALS_OPEN_AFTER`). A row says
+  where the attempt stands ("Today's attempt is open", "Attempt in progress:
+  B12F", "Played today: B47F · 38:12", the weekly's best) and the time left.
+  The detail's event panel names the day's seed (its day key and number),
+  counts down to the next one and says what the run is. The weekly row names
+  the week's preset. Enter closes the gate with `SEEDED_DAILY_ID` or
+  `SEEDED_WEEKLY_ID`, and the square launches it (`HubWorldScene.launchSeeded`).
+- **The board notice.** A pinned card on the daily board, from the same
+  unlock, says today's seed is posted and where today's attempt stands. Its
+  button closes the board and opens the gate on the Daily Descent's row
+  (`OPEN_SEEDED_ENTRY`, `SetOutDialogData.focus`).
+- **The record** is `townRecords.daily.seeded` (`seeded-records.ts`, pure),
+  beside the Dig's row. `daily` is an opaque object in the schema, so no
+  schema bump. Per mode it keeps the attempt in play, the last result, and
+  for the weekly the best of its week (deeper, then a clear, then the faster
+  time). `beginSeededAttempt` refuses a second daily on the same game day,
+  in play or finished (§7 Q4). An attempt from a day or week that has rolled
+  over is not resumed; today's begins over it.
+- **A reload resumes the attempt.** The attempt is begun before its first
+  floor, with the contents salt it rolls items from. Each floor it reaches
+  writes a checkpoint: the bag, belly, HP and PP, the copies' levels, moves
+  and held items, the turns and the time. Entering the run again while it is
+  in play starts the run with that salt and arms the checkpoint as the run's
+  resume (`seededResumeOf`; the copies ride in the Pit's `pitParty` slot). It
+  comes back on the floor it reached, as that floor stood on arrival. The
+  floor is laid again from the seed, so what was done on it before the
+  reload is not kept, as with any parked run.
+- **The time** is play time from the first floor coming up. A resume adds the
+  time banked at its last checkpoint (`DungeonRunService.seededElapsedMs`).
+- **The result screen** (`SeededResultDialogComponent`) replaces SR-2's
+  expedition results dialog: the deepest floor, the turns, the time, how it
+  ended, and a read-only share line with Copy result (ngx-ui's `libCopy`).
+  The line is `Daily Descent 2026-12-11 · B47F · 38:12 · Pikachu, Togepi,
+  Mudkip`, in the player's language. The result is written before the
+  screen opens. Entering a spent daily from the gate shows today's result
+  again instead of starting anything.
+- **Solo.** Launching broadcasts nothing, and neither the pending-SOS block
+  nor the "unfinished run elsewhere" offer applies, because the copies and
+  the preset never touch the team or a parked run (the Pit's rule).
 
 ### §5.2 Phase 2: recorded attempts, friends-only board
 
@@ -381,8 +453,326 @@ on the ones in its "After" column.
 | SR-1 | 1 | `seeded-gen.ts`: the day's and the week's seed, segment order, generator version and weekly preset table, with shared golden vectors | pmd-contracts | — |
 | SR-2 | 1 | The seeded run mode: a `capRunKind` of `'seeded'`, the Pit's no-persist gates, solo only, the level sync and starting kit, the fresh contents salt for each attempt (the weekly pins its contents instead, Q6), and the generator pin's refusal | `features/dungeon` | SR-1 |
 | SR-3 | 1 | Entry and records: the gate map's node, the board notice, the one-attempt record in `townRecords`, the result screen and Copy result, and keys in en, es and ja | `features/town`, `shared/lib/records` | SR-2 |
-| SR-4 | 2 | Attempt tickets, checkpoints with a pace rule, end, and the server-held seed | api-time + pmd-contracts routes | SR-3, #5940 |
+| SR-4 | 2 | Attempt tickets, checkpoints with a pace rule, end, and the server-held seed (the version's salt, §9.2.4) | api-time + pmd-contracts routes | SR-3, #5940, salt-api (§9.2.6) |
 | SR-5 | 2 | The client side of SR-4 and the friends board | `features/dungeon`, `features/town` | SR-4 |
 | SR-6 | 3 | The input log: capture, size bound and upload | `features/dungeon`, pmd-contracts | SR-5 |
 | SR-7 | 3 | The public weekly board, the review hold, Report, and the admin review view | api-time, client-time's admin (`feature/admin/pmd`), `features/town` | SR-6 |
 | SR-8 | 3 | The public daily board, gated on #5940's team check | api-time, `features/town` | SR-7, #5940 |
+
+## §9 Sharing seeds (owner decision 2026-12-12)
+
+From the Discord thread on sharing seeds (2026-12-07 to 2026-12-08), which
+#6031 does not track. A player plays his runs seeded to find interesting
+seeds and share them, and asked for a place to post them. The owner's
+answer, 2026-12-12: a shared seed fixes the floor layouts, the Pokémon and
+**which item pool each floor draws from**, but the items themselves are
+**always** rolled again on the same seed, as the shiny coats are, so a seed
+cannot be used to farm or copy items. The salt is held by the server, one
+per game version. Seeds are shared in a Discord forum channel named `seeds`,
+one post per seed, with no pings.
+
+### §9.1 What a shared seed fixes (built, fleet job 9289)
+
+- **Kept from the seed:** the layout (terrain, rooms, stairs, traps, the
+  bonus Wonder Tile, which tiles hold items), the wild Pokémon (species,
+  levels, tiles, movesets), and now the **pool** each item tile draws from:
+  a Poké pile, a treasure row (`TREASURE_SUBPOOL`: the Key or a floor box)
+  or the floor's theme × band pool. `DungeonStateManager.rollFloorItem`
+  records the pool per tile when the floor is built, and `rerollFloorItems`
+  keeps it.
+- **Rolled again on every run** (the contents salt, `floor-contents.ts`):
+  the item inside each pool, its count or a pile's amount, the buried items,
+  the Kecleon stall, a sealed chamber's box, the Secret Bazaar and every
+  shiny coat.
+- **No generator bump.** The pool is read off the unsalted gameplay stream,
+  which did not move, so every v16 expedition code still lays the same pools
+  on the same tiles (`generator-version.ts`).
+- **Share seed**, a row on the dungeon menu during an expedition
+  (`share-seed.ts`, `ShareSeedDialogComponent`): one line to paste, with the
+  dungeon, the seed, the expedition code that starts a run on it and the game
+  and generator versions. The pit, a raid, a dojo bout, a story run and the
+  tutorial list no row, because a code cannot carry their floors.
+
+### §9.2 The server-held salt (planned by fleet job 9471; client built by fleet job 9553)
+
+**Client status (fleet job 9553, 2026-12-14).** salt-client is built:
+`LayoutSeedService` (`features/dungeon/services/`, its request a lazy chunk,
+`layout-seed-fetch.ts`), the run's seeds as `RunSeeds`
+(`shared/lib/run-seeds/`), `PmdRunState` v18 (`publicSeed`, `layoutSource`),
+the rescue code's offline bit (reserved bit 0), and `GENERATOR_VERSION` 17
+with its `SEEDED_GENERATOR_PINS` row from 2026-12-15. A rescue code the
+rescuer types in resolves at the gate (`claimedRescueSeed`), and a mission
+code in the code dialog before it closes. `floor-purity.spec.ts` kept every
+hash; only its `PINNED_GENERATOR_VERSION` moved with the version.
+
+The owner's pick (2026-12-12): the visible seed stays public, and a salt the
+server holds for each game version makes a run reproducible by the server,
+so it can verify a run later, and a version change retires old seeds. This
+section is the plan for it, written on 2026-12-13 against the code of that
+day. It settles the route (§9.2.2), what a run started offline plays on
+(§9.2.3), and the generator bump and how it relates to SR-4 and #5940
+(§9.2.4). The tickets are in §9.2.6.
+
+#### §9.2.1 What the salt can and cannot keep
+
+- **A client that plays a floor holds its seed.** Floors are built on the
+  client (doc 10 §2), so whatever the salt turns a public seed into reaches
+  every player who plays it. What the server can keep to itself is the salt,
+  not the result. Nobody can turn a public seed **they chose** into its
+  floors without asking the server, and nobody can do it in bulk.
+- **Two seeds, from here on:**
+  - The **public seed** is the number a player sees and shares: the
+    `seed` field of an expedition code and of an SOS code, and the number on
+    the Share seed line (§9.1).
+  - The **layout seed** is the number the floors are built from. It is what
+    `DungeonRunService.runSeed()` holds today, and it keeps that name and
+    meaning, so `floorSeed(floor)`, the contents salt, the parked-run guard
+    and the party's rejoin all read it unchanged. Today the two seeds are the
+    same number.
+- **A layout seed travels freely once a run exists.** A party follower gets
+  it from the starter, and a rescuer from the rescue board (§9.2.3). That
+  gives away nothing the salt protects: the pair belongs to a run somebody
+  already played, and the rule is about a public seed somebody chose.
+- **It does not stop a modified client.** Such a client can build floors
+  from any layout seed it likes. What it cannot do is say which public seed
+  those floors belong to. That is the property a later check relies on: a
+  recorded run names its public seed and its generator version, and the
+  server derives the layout seed itself.
+
+#### §9.2.2 The route: `GET /pmd/seeds/layout`
+
+- **Request:** `GET /api/pmd/seeds/layout?generator=<V>&seed=<P>`.
+  - `V` is the client's own `GENERATOR_VERSION`. A client only ever asks
+    for its own version.
+  - `P` is the public seed, an unsigned 32-bit integer in decimal.
+  - It is one seed per request. There is no batch form, now or later.
+- **Answer:** `200 { generator: V, seed: P, layoutSeed: L }`, where `L` is
+  unsigned. The client starts the run from `L | 0`, as `seedFor` does for a
+  code.
+- **The derivation.** pmd-contracts owns the formats, and api-time owns the
+  key, the same split as `pseudonymMessage` / `pseudonymFromDigest` and
+  `PseudonymService`:
+  - **The salt for version V** is `HMAC-SHA256(master, "pmd-layout-salt:v1:" + V)`.
+    `master` is one env secret, `PMD_LAYOUT_SALT_SECRET`. This gives one
+    salt per version without a new secret at every bump. Every version's
+    salt can still be derived later, so an old recorded run can be checked
+    long after its version stopped being played.
+  - **The layout seed** is `L = HMAC-SHA256(salt_V, "pmd-layout:v1:expedition:" + P)`,
+    taking the first four bytes of the digest, big-endian.
+  - **The `expedition` tag is a domain.** `daily:<dayKey>` and
+    `weekly:<weekKey>` are reserved for SR-4 (§9.2.4). The route only ever
+    builds the `expedition` message, so it cannot be asked for a day's
+    floors.
+- **"Game version" means the generator version.** The owner said "one salt
+  per game version", and this plan reads that as `GENERATOR_VERSION`, not
+  the build stamp (`version.json`). The build changes several times a day
+  while floors stay the same, and a salt per build would retire every shared
+  seed at every deploy. The generator version moves exactly when a seed's
+  floors move, and rescue codes and the seeded runs' pins
+  (`SEEDED_GENERATOR_PINS`) already treat it as the version that matters.
+- **Which versions it answers.** It answers any `V` from the **oldest live
+  version** up to 255 (the code's 8-bit field).
+  - The oldest live version is the generator pinned for yesterday's game day
+    (`seededGeneratorVersionFor`, read from the pmd-contracts api-time was
+    built with). A client that has not reloaded since the last bump keeps
+    working for one game day, and nothing older does.
+  - A version newer than api-time knows of is answered too. Its salt can be
+    derived like any other, so a pmd-online deploy never has to wait for
+    api-time to learn the new number.
+  - An older version gets `410 generator_retired` with the oldest live
+    version. That is how "a version change retires old seeds" happens: an
+    old build gets no answer for any public seed, including the ones it
+    shared.
+- **Who may ask:** anyone, guests too. Guests play expeditions, and a route
+  that required an account would make every guest's run an offline seed
+  (§9.2.3).
+  - It uses `UserThrottlerGuard` with a named bucket `seed-layout` in
+    `app/throttlers.ts`, keyed by user id, or by IP for a guest, like the
+    market's.
+  - The bucket is the "nobody computes them in bulk" half. It allows a
+    burst of a few runs a minute and a few hundred a day. The api-time
+    ticket sets the exact numbers, and a player who reaches them still
+    plays (§9.2.3).
+- **Errors:**
+  - `400` for a malformed `V` or `P`.
+  - `410 generator_retired`, as above.
+  - `429` with `Retry-After`.
+  - `503 layout_salt_unconfigured` when the secret is not set.
+- **What api-time stores:** nothing. The route is a pure function of the
+  secret, `V` and `P`. It keeps no table and logs no seeds. A recorded
+  attempt (SR-4) keeps its own rows.
+- **No secret, no boot failure.** In production, with the secret unset, the
+  route answers 503 and logs one error at boot. Nothing else in api-time
+  depends on it, and clients fall back to the offline rule. Outside
+  production, a fixed development secret applies, as
+  `PSEUDONYM_DEV_SECRET` does. Creating the production secret is the owner's
+  step at deploy time (a credential). The tickets prepare everything
+  around it.
+
+#### §9.2.3 What a run started offline plays on
+
+**The rule:** a run that gets no answer plays its public seed **unsalted**
+(`L = P`) and is marked as an **offline seed** for its whole life. That
+mark goes into every code it mints. An offline seed is never ranked or
+recorded (SR-4 already refuses an attempt it did not issue), and anyone can
+replay it with no server. The cases:
+
+| Situation | What happens |
+|---|---|
+| A fresh run (no code), and the route answers | The client drew `P` (`freshSeed()`) and plays `L`. A salted run |
+| A fresh run, no answer | It plays `L = P`. An offline run. "No answer" means a build with no api-time (the community build, `apiBaseUrl: ''`), a network error, a 5xx, a 429, or no reply within `BALANCE.layoutSeedTimeoutMs` (about 3 s; the client ticket sets it). A timeout is reported to `ConnectionHealthService.record`. A `410` here (the client is a retired build) also plays offline: those are this build's own floors |
+| A salted code (an expedition code or an SOS code), and the route answers | The run plays `L` |
+| A salted code, no answer | **Refused, by name:** "This seed needs a connection to the game's server. Try again when you are online." It never plays other floors under the code's name. That is the rescue code's own rule (`generator-version.ts`). A `410` is refused as an out-of-date build ("Reload for the update") |
+| An offline code (its offline bit is set) | `L = P`, no request, works for everyone, online or not |
+| A party follower | Never asks. The starter's `RunStartPayload.runSeed` is already the layout seed. Two optional fields, `publicSeed` and `layoutSource`, give the follower the starter's Share seed line. An offline starter's party plays offline |
+| A rescuer from the rescue board | Never asks. The job's `seed` stays the fallen run's layout seed (`PostRescueRequestSchema.seed`, unchanged), so a board rescue works as it does today |
+| A reload or a resume | Never asks again. The run state holds the layout seed (`runSeed`), the public seed and the mark |
+| A run that knows only its layout seed (a board rescue, or a follower whose starter is on an older build) | Shares `L` as an offline seed. That is the same floors, and it is honest about having no public seed |
+
+- **Why unsalted and not something cleverer.**
+  - The alternative is a stock of server-minted `(P, L)` pairs fetched
+    while online and spent offline. It would make offline runs salted too.
+    It costs a stored stock, a batch the route otherwise never serves, and
+    it still fails on a first launch offline.
+  - Offline runs rank nothing either way. So the cheapest rule that never
+    blocks play, and never builds the wrong floors under a code, is the
+    rule.
+- **No waiting at the gate.** The Set Out gate asks for a fresh run's
+  layout seed as soon as it opens, while the player is still choosing, so
+  a run start normally finds the answer already there. The bound only
+  matters when the network is down.
+- **The run never changes mid-run.** An offline run whose connection comes
+  back stays offline to its end. Its floors were already built from `P`.
+- **What "retires" means for an offline seed.** Nothing about an offline
+  seed is server-held, so a version change retires it the way it retires
+  codes today: the code names its generator, and a newer build refuses it.
+
+#### §9.2.4 The generator bump, SR-4 and #5940
+
+- **Applying the salt needs one `GENERATOR_VERSION` bump** (16 → 17, or the
+  next number if another bump lands first). From the same public seed, the
+  salted build builds other floors than v16 did. Without the bump, a v16
+  expedition code would decode on the new build and walk the wrong floors
+  under its own name: the hazard `generator-version.ts` exists to prevent.
+  The bump retires every outstanding code, including the posts in the
+  `seeds` channel (§9.1). That is the cost, and it is the same cost every
+  generator bump has.
+- **`floor-purity.spec.ts` will not catch it.** That spec pins the floors
+  built from a layout seed, and the salt changes how a public seed becomes
+  a layout seed, which happens before any floor is built. So the client
+  ticket bumps the version by hand. It writes the history entry ("17: a
+  public seed is no longer the layout seed"). It adds a spec that pins the
+  derivation's identity (the contracts' `v1` message format and its
+  `expedition` tag) next to the version, so a later change to the
+  derivation goes red pointing at `generator-version.ts`.
+- **The pin row.** The bump appends a `SEEDED_GENERATOR_PINS` row, as §4.3
+  asks: version 17 from the game day after it ships.
+  - The table is already one row behind. The v16 bump on 2026-12-12
+    appended none, so the table still ends at 15. No spec holds the newest
+    pin equal to `GENERATOR_VERSION`.
+  - That matters before the salt does. SR-2's refusal would turn every
+    current build away from the daily, and the oldest-live rule (§9.2.2)
+    reads the same table. The first ticket in §9.2.6 fixes it on its own.
+- **The codes need no new format.** The offline mark is one of the 10
+  reserved bits, so the code stays the same length. A v16 build that reads
+  a v17 offline code fails on the reserved bit ("a newer rescue-code
+  feature"). It reads a v17 salted code as from another generator. Both
+  tell the player to update, so `RESCUE_CODE_FORMAT_VERSION` stays 1.
+- **SR-4's server-held seed is this salt.**
+  - §4.2 gives the daily's server-held seed as an HMAC of the day key under
+    a server secret. That secret is `salt_V` for the day's pinned version.
+    The daily is `HMAC(salt_V, "pmd-layout:v1:daily:" + dayKey)` and the
+    weekly is `HMAC(salt_V, "pmd-layout:v1:weekly:" + weekKey)`. SR-4's
+    `GET /pmd/seeded/today` releases them from the day's start. The route
+    above cannot be asked for them (§9.2.2).
+  - So SR-4 adds no second secret and **no generator bump of its own**.
+    Moving the daily onto the server-held seed changes which floors a
+    **day** has, from a stated game day, under the pin table's own rule.
+    No code carries a daily, so nothing outstanding is retired.
+  - SR-4 therefore depends on the salt's api-time ticket as well as on
+    SR-3 and #5940 (§8).
+- **#5940 gates SR-4, not the salt.**
+  - The salt ranks nothing, reads no save, signature or plausibility flag,
+    and needs nothing from save verification. By the owner's own rule for
+    phase 1 ("build it only if it needs nothing from #5940"), its tickets
+    start without waiting.
+  - Landing it early also retires fewer of the `seeds` channel's posts than
+    landing it beside SR-4 would.
+  - If the owner would rather hold it for SR-4's release, nothing in this
+    plan changes except the tickets' order.
+
+#### §9.2.5 Behavior (decided)
+
+- The salt is per **generator** version, derived from one master secret
+  (§9.2.2).
+- Offline means the public seed unsalted, marked, never ranked. A salted
+  code with no answer is refused, never played unsalted (§9.2.3).
+- The run seed keeps meaning the layout seed. The public seed and the mark
+  are new fields beside it (§9.2.1).
+- Board rescues and party followers carry the layout seed and never ask
+  (§9.2.3).
+- One generator bump, made by the client ticket. SR-4 reuses the salt and
+  needs no bump. The salt does not wait for #5940 (§9.2.4).
+
+#### §9.2.6 Tickets
+
+Four, in order. These are proposals by fleet job 9471. They are filed from
+the job's final message, and they have no ids yet (Open items).
+
+```
+FLEET_TICKET_BEGIN
+Seeded runs: append the missing v16 generator pin, and hold the newest pin equal to GENERATOR_VERSION
+key: pin-drift
+touches: libs/pmd-shared/pmd-contracts/src/seeded-gen.ts, libs/pmd-shared/pmd-contracts/test/seeded-gen.spec.ts, apps/pmd-online/src/app/features/dungeon/lib/dungeon-generator/generator-pin.spec.ts
+apps: pmd-online, singularity
+pmd-online doc 87 §9.2.4. GENERATOR_VERSION went 15 → 16 on 2026-12-12 (87c5a7fe7) and SEEDED_GENERATOR_PINS (pmd-contracts seeded-gen.ts) still ends at version 15, so SR-2's generator pin would refuse the daily on every current build. Append { fromDay: <the game day after this lands>, version: 16 } (append only; no seeded run has been played yet, so no day is re-pinned). Add a pmd-online spec (generator-pin.spec.ts beside generator-version.ts) asserting the newest SEEDED_GENERATOR_PINS row's version equals GENERATOR_VERSION, so the next bump that forgets the row goes red; say so in generator-version.ts's "When to bump". Acceptance: pmd-contracts build and node tests; pmd-online eslint on the changed files, typecheck, test:dir src/app/features/dungeon/lib/dungeon-generator.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+pmd-contracts: the layout-seed derivation formats, the GET /pmd/seeds/layout schemas and golden vectors
+key: salt-contracts
+depends_on: pin-drift
+touches: libs/pmd-shared/pmd-contracts/src/layout-seed.ts, libs/pmd-shared/pmd-contracts/src/core.ts, libs/pmd-shared/pmd-contracts/src/index.ts, libs/pmd-shared/pmd-contracts/test/layout-seed.spec.ts
+apps: singularity
+pmd-online doc 87 §9.2.2. A new layout-seed.ts, browser-safe and with no crypto of its own (api-time owns the HMAC, as with pseudonymMessage / pseudonymFromDigest): layoutSaltMessage(version) = "pmd-layout-salt:v1:" + version; layoutSeedMessage(domain, input) for the domains 'expedition' (input: the public seed, unsigned decimal), 'daily' (a day key) and 'weekly' (a week key), "pmd-layout:v1:<domain>:<input>"; layoutSeedFromDigest(bytes) = the first four bytes big-endian as an unsigned 32-bit integer; oldestLiveGeneratorVersion(dayKey) = seededGeneratorVersionFor(the game day before dayKey); LAYOUT_SEED_MAX_GENERATOR = 255. Zod schemas for the query { generator, seed } (integers, seed 0..2^32-1, generator 1..255) and the 200 body { generator, seed, layoutSeed }, plus the error codes generator_retired (with oldestLive) and layout_salt_unconfigured. Golden vectors: a fixed test master secret, three versions and five public seeds per domain → their salts and layout seeds, computed once with node:crypto in the spec and exported as LAYOUT_SEED_VECTORS so api-time's spec checks its HMAC against the same numbers. Acceptance: pmd-contracts build and node tests; the browser tsconfig accepts the file.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+api-time: GET /pmd/seeds/layout, the layout seed under each generator version's salt
+key: salt-api
+depends_on: salt-contracts
+touches: apps/api-time/src/app-modules/pmd/seeds/**, apps/api-time/src/app-modules/pmd/pmd.module.ts, apps/api-time/src/app/throttlers.ts, apps/api-time/env.schema.json
+apps: api-time
+pmd-online doc 87 §9.2.2. A LayoutSeedService beside PseudonymService's pattern: master = env PMD_LAYOUT_SALT_SECRET (trimmed); outside production a fixed development constant; in production with it unset the route answers 503 layout_salt_unconfigured and the service logs one error at boot, and nothing else fails. salt_V = HMAC-SHA256(master, layoutSaltMessage(V)), memoized per version; L = layoutSeedFromDigest(HMAC-SHA256(salt_V, layoutSeedMessage('expedition', P))). The controller: GET /pmd/seeds/layout?generator&seed, open to guests, UserThrottlerGuard with a named bucket seed-layout in app/throttlers.ts (keyed by user id, by IP for a guest; a burst of a few a minute and a few hundred a day, the numbers in config with a comment); 400 on a bad query, 410 generator_retired below oldestLiveGeneratorVersion(today's game day), 200 for any V from there to 255. One seed per request, no batch form, no table, no seed in any log. Expose the service's daily/weekly derivation as methods for SR-4 but route nothing for them. Specs: LAYOUT_SEED_VECTORS reproduce; the retired and future-version cases; the 503 path; the throttle bucket is attached (as no-save-to-vault.spec.ts checks the market's). Creating PMD_LAYOUT_SALT_SECRET in production is the owner's step at deploy and is not part of this ticket. Acceptance: api-time lint, both typechecks, unit + integration.
+FLEET_TICKET_END
+```
+
+```
+FLEET_TICKET_BEGIN
+pmd-online: salted layout seeds for expeditions, the offline rule, the offline code bit and GENERATOR_VERSION 17
+key: salt-client
+depends_on: salt-api
+touches: apps/pmd-online/src/app/features/dungeon/**, apps/pmd-online/src/app/features/town/scenes/hub-world/**, apps/pmd-online/src/app/features/multiplayer/lib/protocol.ts, apps/pmd-online/src/app/features/multiplayer/lib/parse.ts, apps/pmd-online/src/app/core/services/database/**, apps/pmd-online/src/app/core/services/save/suspended-runs.ts, apps/pmd-online/src/app/shared/config/balance.config.ts, apps/pmd-online/public/i18n/**, apps/pmd-online/i18n/translation-state.json, libs/pmd-shared/pmd-contracts/src/seeded-gen.ts
+apps: pmd-online, singularity
+pmd-online doc 87 §9.2.3 and §9.2.4. A LayoutSeedService in features/dungeon/services: resolve(P) → { publicSeed, layoutSeed, layoutSource: 'salted' | 'offline' } over pmdApiFetch to GET /pmd/seeds/layout with the client's GENERATOR_VERSION, bounded by BALANCE.layoutSeedTimeoutMs (about 3000; a timeout goes to ConnectionHealthService.record); started from the Set Out gate's opening so a fresh run usually has its answer ready. Expedition starts (capRunKind() === 'expedition') only: the pit, a raid, a dojo bout, a story run, the tutorial and the seeded runs keep L = P. The doc's table is the spec: a fresh run with no answer plays L = P as offline; a salted code with no answer is refused by name, and a 410 as an out-of-date build (keys in en, es and ja, pnpm run i18n:state); an offline code plays L = P with no request. runSeed keeps meaning the layout seed; PmdRunState gains publicSeed and layoutSource (schema bump, one migration strategy: old rows get publicSeed = runSeed and 'offline', which is what they were; pnpm run generate:save-schema-fixture), mirrored in suspended-runs.ts. RunStartPayload gains optional publicSeed and layoutSource (parse.ts validates them); followers never ask. The rescue code spends reserved bit 0 as offline (RESCUE_CODE_FORMAT_VERSION stays 1); mission and SOS codes carry the public seed and the bit; share-seed.ts shows the public seed and says "offline seed" when marked, and a run with no public seed shares its layout seed as offline. pinNextRunSeed pins an offline seed, so e2e-floor-seeds.ts is unchanged; the e2e build's /api routes stay stubbed. Bump GENERATOR_VERSION to 17 with its history entry, add the spec pinning the derivation's identity beside it, and append the v17 SEEDED_GENERATOR_PINS row (the game day after the deploy). combat-replay.golden.spec.ts and floor-purity.spec.ts stay green unchanged. Acceptance: eslint on the changed files, typecheck, test:dir on every changed folder, the AOT run for a changed template's folder, validate:story-keys, lint:spelling; the full suite runs in the pointer-bump gate.
+FLEET_TICKET_END
+```
+
+## Open items
+
+- none (owner's answer needed before SR-2 is built): §7 Q6 pins the
+  weekly's contents, so a preset team meets the same items, while the
+  2026-12-12 rule in §9 says items are always rolled again on the same seed.
+  The weekly brings nothing home (§7 Q3), so pinning cannot be used to farm,
+  but the two read as a conflict. SR-2 should not be built until the owner
+  says which one governs the weekly.
+- none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
+  forum channel in `apps/discord-bot/servers/home.yaml`.
+- none (planned by fleet job 9471 on 2026-12-13, four tickets proposed in
+  its final message, ids not yet assigned): the server-held salt of §9.2,
+  as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's
+  filed ticket also needs salt-api added to its dependencies (§8).

@@ -76,7 +76,7 @@ function setup(opts: { company?: boolean; sceneKey?: string; runActive?: boolean
     };
     const importBlob = vi.fn(async (blob: unknown, options: object) => {
         calls.push(`restore ${JSON.stringify(blob)} ${JSON.stringify(options)}`);
-        return { recipesKept: 0, playtimeRaised: false };
+        return { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
     });
     const queued = [{ id: 'kept' }];
     const settle = vi.fn(async () => undefined);

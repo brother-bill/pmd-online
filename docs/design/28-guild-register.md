@@ -204,6 +204,20 @@ dungeon is not in the catalog, or the account has spent its run grants for
 the game day (60, a design value whose only job is to bound rows). `partyRunId` is `RunStartPayload.runId` (`protocol.ts:86`). It is
 stored for the audit trail and is never evidence of anything.
 
+Since #6247 the run grant also carries `loadout`, the bag the run carried
+in (one `{ itemId, qty }` row per bag slot, `runItemRows`), and `saveSlot`
+when it is not slot 1. It is not a second request: once a run starts, its
+bag is in no uploaded save, and this is the one request every expedition
+entry already makes, a resume and a party join included. A retry carries
+the same loadout. Neither field can refuse or slow the grant, and neither is
+in the idempotency hash: api-time compares the loadout with the slot's last
+save after the grant is written, as a report-only signal. The entries that
+ask no grant (a raid, the Pit, a dojo bout, the tutorial, a story run, a
+dungeon outside the catalog, signed out) carry no loadout, and
+`run-grant-entry.ts` says why for each. Rest and leave uploads the bag of
+whatever it parks, with the save, as `PutSaveRequest.suspendedRun`
+(`SyncService.pushSuspendedRun`).
+
 **2. Slot grant** — `POST /pmd/registry/acquisition/runs/:runKey/slots`
 `{ protocolVersion, catalogVersion, floor, species }` →
 `{ runKey, slotKey, acquisitionKey, species, dexNo, shiny, gender, floor,

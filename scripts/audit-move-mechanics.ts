@@ -82,7 +82,14 @@ import { PMD_NEUTRAL } from '../src/app/shared/lib/pokemon-data/pmd-type-effecti
 import { reflectedShare } from '../src/app/shared/lib/pokemon-data/move-rules/counter';
 import { mapDexStatus } from '../src/app/shared/lib/pokemon-data/move-rules/dex-status';
 import type { MoveMechanicCategory } from '../src/app/shared/lib/pokemon-data/move-rules/move-rule';
-import { MD_REFERENCE, type ReferenceOwner } from './audit-move-mechanics.reference.ts';
+import {
+    AUDIT_TRACKING,
+    CATEGORY_TICKETS,
+    MD_REFERENCE,
+    UNCHECKED_GROUP,
+    type ReferenceOwner,
+    type Tracking,
+} from './audit-move-mechanics.reference.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const AUDIT_DOC_PATH = 'docs/design/83-move-balance-audit.md';
@@ -758,8 +765,13 @@ export function uncheckedReason(name: string, mechanics: MoveMechanics, handled:
     return desc;
 }
 
-/** Every row of the table, sorted by move name. */
-export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
+/**
+ * Every row of the table, sorted by move name. `asPriority` classifies every
+ * row as if it were in the priority subset, which a TM disc alone does not
+ * put a move in: that is how a move's Check is read before anything reaches
+ * it (`checkIfReached`).
+ */
+export function classify(usage: Map<string, MoveUsage>, asPriority = false): MoveRow[] {
     const handled = handledNames();
     const rows: MoveRow[] = [];
     for (const [name, use] of usage) {
@@ -767,7 +779,7 @@ export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
         const eos = Object.hasOwn(PMD_MOVE_DATA, mechanics.id);
         const risks = riskFlags(name, mechanics);
         const used = use.enemies.size + use.bosses.size + use.dojo.size + use.starters.size > 0;
-        const priority = used || risks.length > 0;
+        const priority = asPriority || used || risks.length > 0;
         const gaps = priority ? ruleGaps(name, mechanics, eos) : [];
         const reference = MD_REFERENCE[mechanics.id];
         if (priority && reference?.differs) {
@@ -787,6 +799,25 @@ export function classify(usage: Map<string, MoveUsage>): MoveRow[] {
         });
     }
     return rows.sort((a, b) => a.name.localeCompare(b.name, 'en'));
+}
+
+/** A priority row's Check column, without the owners a `differs` names. */
+export type MoveCheck = 'same' | 'differs' | 'unchecked';
+
+/**
+ * The Check each move would read once a route reaches it: `same` when the
+ * audit finds no difference from Bulbapedia's Mystery Dungeon data or the
+ * doc-83 rule, `differs` or `unchecked` otherwise. Doc 06's TM rule (section
+ * 3.11) sells a Scarlet and Violet TM's move only when it reads `same`
+ * (`tm-rule.spec.ts`).
+ */
+export function checkIfReached(moves: readonly string[]): Map<string, MoveCheck> {
+    const usage = new Map(moves.map(move => [move, emptyUsage()]));
+    const checks = new Map<string, MoveCheck>();
+    for (const row of classify(usage, true)) {
+        checks.set(row.name, row.gaps.length > 0 ? 'differs' : row.unchecked ? 'unchecked' : 'same');
+    }
+    return checks;
 }
 
 // ─── Rendering ─────────────────────────────────────────────────────────────
@@ -824,8 +855,109 @@ function checkCell(row: MoveRow): string {
     return 'same';
 }
 
+/** The tracking `renderAudit` reads: by default the reference file's tables. */
+export interface AuditTracking {
+    /** Each Needs a decision candidate by dex id, or `UNCHECKED_GROUP` for the unchecked moves without a row. */
+    readonly candidates: Readonly<Record<string, Tracking>>;
+    /** The category ticket under #5461 that owns each category's differences. */
+    readonly categories: Readonly<Partial<Record<GapOwner, Tracking>>>;
+}
+
+const SHIPPED_TRACKING: AuditTracking = { candidates: AUDIT_TRACKING, categories: CATEGORY_TICKETS };
+
+const TRACKING_FILE = 'scripts/audit-move-mechanics.reference.ts';
+
+/** An Open items bullet's opening: the ticket id, or `none (<reason>)`. */
+function trackingHead(tracking: Tracking): string {
+    return 'ticket' in tracking ? tracking.ticket : `none (${tracking.none})`;
+}
+
+/** A row's differences as one clause, each gap with its file and source. */
+function gapsClause(gaps: readonly MoveGap[]): string {
+    return gaps
+        .map(gap => {
+            const source = gap.source.startsWith('http') ? `[Bulbapedia](${gap.source})` : gap.source;
+            return `${gap.gap} (\`${gap.file}\`, ${source})`;
+        })
+        .join('; ');
+}
+
+/**
+ * The `## Needs a decision` and `## Open items` sections (docs/design/README.md,
+ * "Open items"). The candidates are the differences no category ticket owns and
+ * the unchecked moves, one bullet each with the move's name first. Open items
+ * names every candidate: under its own tracking row, the unchecked moves
+ * without one under the `UNCHECKED_GROUP` row, and a candidate with no row at
+ * all in a bullet with no ticket, which `lint:doc-followups` fails. Then one
+ * bullet per category ticket for the differences it owns.
+ */
+export function renderTracking(rows: readonly MoveRow[], tracking: AuditTracking = SHIPPED_TRACKING): string[] {
+    const priority = rows.filter(row => row.priority);
+    const differing = priority.filter(row => row.gaps.length > 0);
+    const unowned = differing.filter(row => row.gaps.some(gap => gap.owner === 'none'));
+    const unchecked = priority.filter(row => row.gaps.length === 0 && row.unchecked);
+    const lines: string[] = [];
+    lines.push('## Needs a decision');
+    lines.push('');
+    lines.push(
+        `The candidates this audit cannot settle by itself: each difference no category ticket under #5461 owns, and each priority move not yet checked against Bulbapedia. Their tracking is \`AUDIT_TRACKING\` in \`${TRACKING_FILE}\`.`,
+    );
+    lines.push('');
+    if (unowned.length + unchecked.length === 0) {
+        lines.push('None today.');
+    }
+    for (const row of unowned) {
+        lines.push(`- **${row.name}**: differs, with no category ticket: ${gapsClause(row.gaps.filter(gap => gap.owner === 'none'))}.`);
+    }
+    for (const row of unchecked) {
+        lines.push(`- **${row.name}**: not yet checked against Bulbapedia; plays as plain damage today (the dex says "${row.unchecked?.trim()}").`);
+    }
+    lines.push('');
+    lines.push('## Open items');
+    lines.push('');
+    const missing = (row: MoveRow, what: string) =>
+        `- **${row.name}** (${what}) has no tracking row: add its ticket id, or none (<reason>), to \`AUDIT_TRACKING\` in \`${TRACKING_FILE}\`.`;
+    for (const row of unowned) {
+        const own = tracking.candidates[row.id];
+        lines.push(own ? `- ${trackingHead(own)} **${row.name}**: ${gapsClause(row.gaps.filter(gap => gap.owner === 'none'))}.` : missing(row, 'a difference with no category ticket'));
+    }
+    const grouped: MoveRow[] = [];
+    for (const row of unchecked) {
+        const own = tracking.candidates[row.id];
+        if (own) lines.push(`- ${trackingHead(own)} **${row.name}**: check it against Bulbapedia's Mystery Dungeon data.`);
+        else grouped.push(row);
+    }
+    const group = tracking.candidates[UNCHECKED_GROUP];
+    if (grouped.length > 0 && group) {
+        lines.push(
+            `- ${trackingHead(group)} Check the ${grouped.length} moves not yet checked against Bulbapedia: ${grouped.map(row => row.name).join(', ')}. Each check adds the move to \`MD_REFERENCE\`.`,
+        );
+    } else {
+        for (const row of grouped) lines.push(missing(row, 'not yet checked against Bulbapedia'));
+    }
+    const owners = [...new Set(differing.flatMap(row => row.gaps.map(gap => gap.owner)))]
+        .filter(owner => owner !== 'none')
+        .sort((a, b) => OWNER_LABEL[a].localeCompare(OWNER_LABEL[b], 'en'));
+    for (const owner of owners) {
+        const moves = differing
+            .filter(row => row.gaps.some(gap => gap.owner === owner))
+            .map(row => `${row.name} (${row.gaps.filter(gap => gap.owner === owner).map(gap => gap.gap).join('; ')})`)
+            .join(', ');
+        const ticket = tracking.categories[owner];
+        lines.push(
+            ticket
+                ? `- ${trackingHead(ticket)} The ${OWNER_LABEL[owner]} category's differences: ${moves}.`
+                : `- The ${OWNER_LABEL[owner]} category has no ticket in \`CATEGORY_TICKETS\` (\`${TRACKING_FILE}\`) for: ${moves}.`,
+        );
+    }
+    if (unowned.length + unchecked.length + owners.length === 0) {
+        lines.push('- none (the audit finds no difference and no unchecked move)');
+    }
+    return lines;
+}
+
 /** The whole document, as `--write` writes it. */
-export function renderAudit(rows: readonly MoveRow[]): string {
+export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = SHIPPED_TRACKING): string {
     const priority = rows.filter(row => row.priority);
     const differing = priority.filter(row => row.gaps.length > 0);
     const unowned = differing.filter(row => row.gaps.some(gap => gap.owner === 'none'));
@@ -866,7 +998,7 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('');
     lines.push('## Differences');
     lines.push('');
-    lines.push('Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is proposed as a ticket of its own.');
+    lines.push('Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.');
     const owners = [...new Set(differing.flatMap(row => row.gaps.map(gap => gap.owner)))].sort((a, b) =>
         a === 'none' ? -1 : b === 'none' ? 1 : OWNER_LABEL[a].localeCompare(OWNER_LABEL[b], 'en'),
     );
@@ -888,11 +1020,17 @@ export function renderAudit(rows: readonly MoveRow[]): string {
     lines.push('');
     lines.push('Damaging priority moves in no doc-83 category whose dex effect (quoted) no turn-system or pokemon-data file names. Each plays as plain damage today. A check adds the move to `audit-move-mechanics.reference.ts` with the page it read.');
     lines.push('');
-    lines.push('| Move | EoS | Dex says | Enemies | Starters by Lv 20 |');
-    lines.push('|---|---|---|---|---|');
-    for (const row of unchecked) {
-        lines.push(`| ${cell(row.name)} | ${row.eos ? '✓' : ''} | ${cell(row.unchecked ?? '')} | ${cell(enemiesCell(row.usage))} | ${cell(names(row.usage.starters))} |`);
+    if (unchecked.length === 0) {
+        lines.push('None today.');
+    } else {
+        lines.push('| Move | EoS | Dex says | Enemies | Starters by Lv 20 |');
+        lines.push('|---|---|---|---|---|');
+        for (const row of unchecked) {
+            lines.push(`| ${cell(row.name)} | ${row.eos ? '✓' : ''} | ${cell(row.unchecked ?? '')} | ${cell(enemiesCell(row.usage))} | ${cell(names(row.usage.starters))} |`);
+        }
     }
+    lines.push('');
+    lines.push(...renderTracking(rows, tracking));
     lines.push('');
     lines.push('## Every move');
     lines.push('');

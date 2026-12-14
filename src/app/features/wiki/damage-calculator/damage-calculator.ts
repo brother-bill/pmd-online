@@ -152,7 +152,8 @@ export function speciesNames(): string[] {
  */
 const SHOWN_RULES: ReadonlySet<MoveDamageRule | undefined> = new Set<MoveDamageRule | undefined>([
     undefined, 'punishment', 'user-hp', 'user-hp-falloff', 'target-hp', 'target-half-hp', 'target-weight', 'weight-ratio',
-    'half-speed', 'faster-user', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user', 'pp', 'fixed', 'ohko', 'iq',
+    'half-speed', 'faster-user', 'moves-first', 'last-move-failed', 'empty-hand', 'poisoned-target', 'lowered-user',
+    'raised-user', 'user-type', 'pp', 'fixed', 'ohko', 'iq',
 ]);
 const ROLLED_FIXED_MOVES: ReadonlySet<string> = new Set(['psywave']);
 
@@ -323,7 +324,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         burnWeakened: pmdMove.category === 'Physical' && inputs.burned
             && !hasActiveAbility(attackerBody, 'Guts'),
         enemyTuning: foeAttacks
-            ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1 }
+            ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,
         screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category),
         floorScalar: 1,

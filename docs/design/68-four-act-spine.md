@@ -1,7 +1,5 @@
 # 68: The four-act spine, and Act 2 "The Toll"
 
-<!-- doc-followups-baseline: 13 -->
-
 _Provenance: written 2026-11-03 in an operator session, from the owner's
 answers to the doc 61 story audit the same day; revised the same day with
 the owner's review (§0.1). **Act 2 is APPROVED with the owner's edits
@@ -1987,31 +1985,44 @@ directions, `outroChoice`, an `all` condition, the `unseen` mood and a
 graypatch `wash`), `story-runs.config.ts` (the Back Lanes),
 `story-guests.ts` (Chime on Northern Range) and the shared staging kit
 `base/story-staging.ts` (line tables, dawn/dusk/night tint, rain, a black
-screen with a flare). What is still missing, as TODOs:
+screen with a flare). What is still missing (each under Open items):
 
-- **TODO (item 2): A2-1a's home on the Saltlight map.** The map exists
-  (`SaltlightScene`, art pass 1 and 2 below), and A2-1a is told from the
-  Landing, the visit after the sea sound, over the `saltlight-dusk`
-  painting (published 2026-11-18). Still owed: move the beat's home to the
-  map's descriptor and stage Lanturn on the lighthouse; the line table
-  (`ACT2_LANDING_LINES.saltlight`) carries over.
+- **Done (item 2, R85, 2026-11-28): A2-1a on the Saltlight map.** The
+  beat's home is still the Landing, the visit after the sea sound, which
+  now hands it to `SaltlightScene` (`region/region-story-handoff.ts`,
+  `saltlight-region-cutscenes.ts`): the region plays it with Lanturn
+  keeping the lighthouse, and the player goes back to the Landing after.
+  While the region's own painting does not load, the Landing tells it over
+  the `saltlight-dusk` painting as before. The line table
+  (`ACT2_LANDING_LINES.saltlight`) carried over.
 - **Done (item 5b, art pass 2, 2026-11-04): the back lanes' own look.**
   The chase wears `BackLanes`, a night tileset composed into the DTEF
   layout from PixelLab textures (rooftops for walls, lit house fronts where
   a wall meets the lane, wet cobbles, a canal for the secondary terrain;
   `~/pokemon-assets/pipeline/pixellab/art2/dtef.py`). Until it is on the CDN
   the run falls back to ConcealedRuins (`StoryRunDef.fallbackTileset`).
-- **TODO (item 5b): party story runs.** The chase is solo (a party gets the
+- **Owed (item 5b, #6488): party story runs.** The chase is solo (a party gets the
   Partner's "that chase is ours" line). A host-driven story run in a party
   (§3.8) is the next step.
-- **TODO (item 5b): the fight's tells.** Zangoose apologizing after every
-  hit it lands, Sableye's brag lines and Nib never targeting the Partner
-  are not in the boss AI yet; the scene around the fight says them instead.
-- **TODO (item 3): Latios's harder or easier fight by `latias-home`.** The
-  scene varies by the choice (Latias enters and fights beside you, or
-  Latios fights alone); the fight's numbers do not yet.
-- **TODO (item 3): Lugia's cameo** is a narrated line after Ho-Oh's
-  reward, not the title-screen staging.
+- **Done (item 5b, #6489, 2026-12-13): the fight's tells.** Each crew member
+  of the Back Lanes run carries a `tell` (`story-runs.config.ts`), played by
+  the boss floor (`lib/boss/crew-tells.ts`): Zangoose says one of four
+  apologies in the dungeon log after every strike that lands a hit on the
+  team, Sableye one of four brags the same way (each member's lines in
+  turn, no RNG), and Nib never targets the Partner and never fires a move
+  that would catch them (`DungeonEntity.spares`, read by the enemy AI's
+  target search and its friendly-fire check). The lines are
+  `dungeon.log.boss.tell.*`, in all three packs.
+- **Done (item 3, #6489, 2026-12-13): Latios's harder or easier fight by
+  `latias-home`.** The row's `hpByChoice` (`boss-encounters.config.ts`)
+  brings Latios in with `BALANCE.latiasHomeHpScale` of his HP: 1.2 when
+  Latias stayed home (he holds the mountain alone), 0.8 when she came (she
+  reached him first). Only on `act2.latios`'s own fight, never a revisit,
+  and solo only, as `loyal-mercy` is: a party's clients must agree on every
+  boss's HP.
+- **Done (item 3, art pass 2): Lugia's cameo** is its own sprite gliding
+  small over the `faraway-sea` painting after Ho-Oh's reward (see below),
+  not the title-screen staging.
 - **Done: the Charter's Old Well row** (item 7, see below).
 - **Done (item 5a): Sky Tower** is Chime's second guest run (see below).
 - **Art gaps** (no new art was made): Team Rascal and Chime use their
@@ -2036,7 +2047,7 @@ from Team Alakazam's visit and remembered by Jirachi's day 7; the well
 scene writes its beat. The Team Log has a **Story** tab (item 8, the page
 half) and the old well ends on the act-complete card. The
 `act2.rayquaza-summons` beat is gone: Legendary Island opens on
-`act2.clash`. What is still missing, as TODOs:
+`act2.clash`. What is still missing (each under Open items):
 
 - **Done (item 3, art pass 2): the Clash staging.** There is no walkable
   Sealed Coast map and the title film is a video, so A2-3d is told over the
@@ -2045,21 +2056,25 @@ half) and the old well ends on the act-complete card. The
   the surf, Groudon on the rocks, Rayquaza down the light). A walkable
   coast is still not planned; the line table (`ACT2_SHORE_LINES.clash`)
   would carry over.
-- **TODO (item 7): the Old Well's look.** No art was made: the well is a
-  narrated place at the crossroads stone, gray until day 7 only in words.
-  It needs a POI sprite in the square and the "gray until Movement 4"
-  treatment.
-- **TODO (item 8): the Vow UI.** Azelf's first vow is a Keeper choice
+- **Done (item 7, art pass 1): the Old Well's look.** When this was
+  written the well was a narrated place, gray only in words. It is drawn
+  now: `objects/Well_Old` in the plaza's corner, a gray copy until
+  Jirachi's day 7 (see below).
+- **Owed (item 8, #6487): the Vow UI.** Azelf's first vow is a Keeper choice
   (`vow-1`: yes, later, silent), recorded like any choice; the dimmed
   screen, the page written letter by letter and the pen sound (§3.4) are
   not built.
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
-- **TODO (§3.9): story beacons** on Wish Cave's and the lake trio's floors
-  are not built; the scenes play on the boss floor.
+- **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
+  Wish Cave's and the lake trio's dungeons. The beacons this note asked for
+  are the Dungeon Gate's and the world map's "Story waits" lamps (doc 69
+  G5 and R3), which already light all four while their scene waits. The
+  scenes stay on the boss floor by the owner's call: no mid-run scene is
+  added, and the four dungeons (12 to 16 floors) are no story descent.
 - **Done for boss floors (§3.8): party witnessing and 75% credit** (see
   below and §3.8). Hub scenes still play per client.
-- **Done (item 5c), but for Mewtwo: the epilogue (A2-5e)** (see below).
+- **Done (item 5c): the epilogue (A2-5e)** (see below; Mewtwo since 2026-12-13).
 
 **Built 2026-11-03 (the last non-art pieces of Act 2):**
 
@@ -2081,13 +2096,22 @@ half) and the old well ends on the act-complete card. The
   Story page lists it as "The Toll: Epilogue". Spec: `act2-epilogue.spec.ts`.
 - **Festival crowd lines**: fourteen townsfolk say one lantern line each on
   the pier, in the festival scene itself (`ACT2_FESTIVAL_LINES.crowd`).
-- **TODO (A2-5e): Mewtwo pays off** is still planned: it needs a revisit
-  home in Western Cave, long cleared by Act 2.
-- **TODO (item 5c): the Kecleon board quest** (`kecleon-messages`) is not
+- **Done (A2-5e, #6489, 2026-12-13): Mewtwo pays off.** A third epilogue beat,
+  `act2.epilogue.mewtwo`, whose home is Western Cave's boss floor (requires
+  `act1.mewtwo`). The director hands it to the next VISIT, so a long-cleared
+  cave is its home after all: the row's `story` plays `MEWTWO_PAYOFF` (R34's
+  "So. You found who called you." lines, then a new outro, "The small ones
+  are always the loudest."), and `MEWTWO_HEARD` every visit after. The plain
+  revisit no longer says the called lines itself. The square nudges
+  (`story.campaign.nudge.mewtwo-epilogue`). The beat is required for the
+  epilogue, so a save whose epilogue was stamped complete before it existed
+  still has it due. The story line (`story-timeline.ts`) plays a due beat
+  whose dungeon is already cleared on a revisit step.
+- **Owed (item 5c, #6490): the Kecleon board quest** (`kecleon-messages`) is not
   built; when it is, gate the dinner on it (doc: "if the team carried both
   messages"). Until then the dinner is gated on `square.post-intro`, the
   save having opened Kecleon's trade post (2026-11-18).
-- **TODO (§3.8): the skip for a witnessed scene.** A guest who witnessed a
+- **Owed (§3.8, #6488): the skip for a witnessed scene.** A guest who witnessed a
   key scene early still plays it in full when their own save reaches it
   (the beat is theirs to play; the act gate already counts it).
 
@@ -2128,10 +2152,15 @@ plus reuse, 160 plan generations, $0 of credits):**
     party cards name the region and ghosts stay on their map. **Not a Zosma
     world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
     (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay.
-  - **TODO:** A2-1a and the epilogue still play from the Landing (now over
-    the Saltlight backdrop); moving their home to `SaltlightScene` and
-    staging Lanturn on the lighthouse is the next step. No region board, no
-    region dungeon doors, no animated region icons yet.
+  - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
+    `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
+    and tells them over the Saltlight backdrop only while the region's
+    painting does not load. A4-1a moved onto `HarrowfieldScene` the same
+    day, and on 2026-12-13 A3-1a onto `HalfturnScene`, A3-7a and A3-7c onto
+    `ObservatoryScene`, and A4-2a and Kirlia's masks talk onto
+    `LastlightScene` (doc 70 §14.1, doc 71 §15 item 20), each handed over
+    by the square the same way. Region icons are doc 69 §8.2's. No region quest
+    board and no region dungeon doors yet (#6491).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
@@ -2311,8 +2340,12 @@ that must not stop us making mechanics that use one.
      day after** the second Lantern Festival, so the town's last night
      together is a real night (doc 71 §16.3).
 
-  Waits 2 and 3 stay proposals until the owner has played Act 2 and judged
-  whether Jirachi's Week makes a wait feel meaningful (owner, 2026-11-03).
+  Waits 2 and 3 were to stay proposals until the owner had played Act 2
+  and judged whether Jirachi's Week makes a wait feel meaningful (owner,
+  2026-11-03). Both were built with their acts: the Long Walk's
+  `LONG_WALK_CLOCK` (the next dusk, a banner on the Set Out gate, #1485) and
+  the Chasm's `ACT4_WALK_CLOCK` (the next game day, doc 71 §21 item 12).
+  Whether to keep them is still the owner's call (§8, #5072).
 
 ### §3.8 Story in multiplayer
 
@@ -2593,9 +2626,10 @@ Chimecho** (§1.1); **Charizard leaves Team Alakazam for good** (Act 3);
 the new-player experience without losing their own save); **a later
 campaign wakes Jirachi**, its favorite, on a lunar rhythm (§4).
 
-The proposed real-time waits for Acts 3 and 4 (§3.7) stay proposals: the
-owner will decide after playing Act 2's flow whether a wait adds anything
-(owner, 2026-11-03).
+The real-time waits for Acts 3 and 4 (§3.7) were left to the owner, to
+decide after playing Act 2's flow whether a wait adds anything (owner,
+2026-11-03). Both are built since; keeping them is still the owner's
+call.
 
 Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
 - **The campaign stays four acts.** The older docs (13, 14, 15, 20, 60,
@@ -2606,7 +2640,8 @@ Answered 2026-11-03 (fourth pass, after the continuity audit, §1.3):
 - **Acts 3 and 4 may be trimmed** if needed; the owner decides after
   testing Act 2.
 
-Open: none right now.
+Open: whether to keep the real-time waits for Acts 3 and 4 (above; #5072,
+under Open items).
 
 Decided by the builder while building Movements 0 to 2 (2026-11-03), the
 owner may revisit:
@@ -2617,8 +2652,9 @@ owner may revisit:
   leaks.
 - **The café is Spinda's Café** in the Guild Grounds (doc 45), so the "café's
   Marowak" in A2-2a is Spinda.
-- **Saltlight plays from the Landing**, after the sea sound (§3.2 TODO),
-  over the `saltlight-dusk` painting since it was published (2026-11-18).
+- **Saltlight's home is the Landing**, after the sea sound, which hands
+  the scene to Saltlight's own map since R85 (2026-11-28, §3.2); over the
+  `saltlight-dusk` painting while that map's painting does not load.
 - **The chase is a story run** with its own id: solo, no quicksave, no SOS,
   no clear record, no first-clear reward. The heist ends on "after them?"
   (now, or later); each square entry after a "later" asks again until the
@@ -2686,3 +2722,26 @@ the owner may revisit:
   overhead line, and the chatter's keys live under `story.chatter.*`.
   Fourteen lines, one per townsfolk.
 
+## Open items
+
+Checked against the code on 2026-12-12. Act 2 is built and released (§3.2);
+#6489 (Team Rascal's tells, Latios by `latias-home`, Mewtwo's pay-off, the
+story beacons) was closed on 2026-12-13;
+this is what the design still leaves undone, and the owner's one open
+question.
+
+- #5072 **Keep or drop the real-time waits for Acts 3 and 4** (§3.7, §8).
+  The owner was to decide after playing Act 2; both are built since: the
+  Long Walk at the next dusk (`LONG_WALK_CLOCK`) and the Chasm the game day
+  after the second festival (`ACT4_WALK_CLOCK`). Awaiting the owner.
+- #6487 **The Vow UI** (§3.4, §3.2 item 8): the dimmed screen, the page
+  written letter by letter and the pen sound. Vow 1 is a Keeper choice
+  (`vow-1`) today; Vows 2 and 3 (docs 70 and 71) share the ticket.
+- #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
+  party (the Back Lanes chase is solo), and the skip for a key scene a guest
+  has already witnessed.
+- #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
+  dinner gated on it instead of `square.post-intro`.
+- #6491 **Region maps, the rest** (§5): each region a Zosma world room
+  (`WORLD_PUBLIC_ROOMS` and the relay), and a region quest board and
+  dungeon doors on each map.

@@ -72,9 +72,10 @@ describe('the cut of the camp painting under the yard', () => {
         expect(yardMarginBands(size, 0)).toEqual([]);
     });
 
-    it('cuts, frames and dims a 13×9 yard by its own width and depth (#4606)', () => {
-        const size = { w: 13, h: 9 };
-        const [w, h] = [13 * CELL_PX, 9 * CELL_PX];
+    // 13×9 from #4606; 17×17 and 19×19 before any camp sells them (#6142).
+    it.each([[13, 9], [17, 17], [19, 19]])('cuts, frames and dims a %i×%i yard by its own width and depth', (cols, rows) => {
+        const size = { w: cols, h: rows };
+        const [w, h] = [cols * CELL_PX, rows * CELL_PX];
         expect(yardGroundCut({ x: 100, y: 120 }, size, { w: 504, h: 552 })).toEqual({
             region: { x: 100 - MARGIN, y: 120 - MARGIN, w: w + 2 * MARGIN, h: h + 2 * MARGIN },
             at: { x: -MARGIN, y: -MARGIN },

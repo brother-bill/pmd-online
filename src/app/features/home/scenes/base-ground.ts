@@ -6,6 +6,7 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { cellKey, exteriorSize, footprintCells, validatePlacement, yardDoorCell } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import type { ColliderSpec, DistrictObject, MapPoint } from '../../../core/scenes/district-kit/district-map';
+import { yardLimitSquare } from '../../../shared/lib/home-layout/camp-yard-limit';
 
 /**
  * The ground a base actually owns (design doc 33 §3, W5a) — a PURE module.
@@ -108,8 +109,8 @@ function rectsOverlap(
     return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 }
 
-/** Does this world rect touch any of the map's collision shapes? */
-function hitsColliders(
+/** Does this world rect touch any of the map's collision shapes? A yard cell that does is refused (`blockedYardCells`). */
+export function hitsColliders(
     rect: { x: number; y: number; w: number; h: number },
     colliders: readonly ColliderSpec[],
 ): boolean {
@@ -139,22 +140,34 @@ export interface YardGroundOptions {
     /** Map bounds; a cell hanging off the edge is not ground either. */
     mapWidthPx: number;
     mapHeightPx: number;
+    /**
+     * The largest yard the camp holds (`campYardLimit`, #6142). A cell outside
+     * that square round the door is refused, so a yard bigger than its camp
+     * keeps its size but builds only on the camp's ground. Absent: no limit.
+     */
+    limit?: { w: number; h: number };
 }
 
 /**
  * Which yard cells the TERRAIN refuses — `"x,y"` keys for `blockedGround`.
  *
  * A cell is refused when it overlaps the map's own collision, hangs off the
- * map, or stands inside the structure. Measured on the cell's full 16px
+ * map, stands inside the structure, or lies outside the camp's yard limit
+ * (`limit`: a yard moved onto a camp that holds less, #6142). Measured on the cell's full 16px
  * square rather than its centre: a flowerbed half inside a boulder reads as a
  * bug whichever half you sample.
  */
 export function blockedYardCells(options: YardGroundOptions): Set<string> {
-    const { size, origin, door, house, colliders, mapWidthPx, mapHeightPx } = options;
+    const { size, origin, door, house, colliders, mapWidthPx, mapHeightPx, limit } = options;
     const solid = houseSolidBox(door, house);
+    const square = limit ? yardLimitSquare(size, limit) : null;
     const blocked = new Set<string>();
     for (let y = 0; y < size.h; y++) {
         for (let x = 0; x < size.w; x++) {
+            if (square && (x < square.x0 || x > square.x1 || y < square.y0 || y > square.y1)) {
+                blocked.add(cellKey(x, y));
+                continue;
+            }
             const rect = {
                 x: origin.x + x * CELL_PX,
                 y: origin.y + y * CELL_PX,

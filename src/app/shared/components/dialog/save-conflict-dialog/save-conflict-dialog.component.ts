@@ -69,17 +69,23 @@ function suspendedRunPlace(dungeonId: string, t: FactText): string {
 
 /**
  * What becomes of each parked run on the device (`SaveConflict.suspendedRuns`),
- * one line each: kept whichever save is chosen, or ended with its bag by "Use
- * the cloud save" (a guest's or another account's save is replaced whole).
+ * one line each: kept whichever save is chosen, ended with its bag by "Use
+ * the cloud save" (a guest's or another account's save is replaced whole),
+ * or already ended on another device, as the cloud save says.
  */
 export function suspendedRunLines(notes: readonly SuspendedRunNote[] | undefined, t: FactText): string[] {
     return (notes ?? []).map(note =>
-        t(note.keptOnCloudChoice ? 'save_recovery.conflict.suspended.kept' : 'save_recovery.conflict.suspended.lost', {
+        t(suspendedRunLineKey(note), {
             dungeon: suspendedRunPlace(note.dungeonId, t),
             floor: note.floor,
             items: note.items,
         }),
     );
+}
+
+function suspendedRunLineKey(note: SuspendedRunNote): string {
+    if (note.keptOnCloudChoice) return 'save_recovery.conflict.suspended.kept';
+    return note.endedElsewhere ? 'save_recovery.conflict.suspended.ended' : 'save_recovery.conflict.suspended.lost';
 }
 
 /**

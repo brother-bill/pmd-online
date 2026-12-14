@@ -801,9 +801,6 @@
             {"kind":"direction","depth":0,"text":"Mewtwo arrives (solemn)."},
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.intro.1"},
             {"kind":"condition","depth":0,"text":"If the beat act2.old-well has played"},
-            {"kind":"line","depth":1,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.called.1"},
-            {"kind":"line","depth":1,"speaker":"hero","key":"story.keeper.mewtwo.revisit.called.2"},
-            {"kind":"line","depth":1,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.called.3"},
             {"kind":"condition","depth":0,"text":"Otherwise"},
             {"kind":"line","depth":1,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.intro.2"},
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.challenge.1"},
@@ -2791,6 +2788,27 @@
             {"kind":"line","depth":0,"speaker":"Azelf","key":"story.keeper.azelf.revisit.outro.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.reward.revisit"}
         ]},
+        {"id": "act2-epilogue-mewtwo", "title": "Epilogue: Mewtwo pays off", "where": "Western Cave boss floor, the next visit after the act card (A2-5e, the epilogue campaign; MEWTWO_PAYOFF). Pushed on the boss floor, nudged in the square.", "rows": [
+            {"kind":"direction","depth":0,"text":"Mewtwo arrives (calm)."},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.intro.1"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.called.1"},
+            {"kind":"line","depth":0,"speaker":"hero","key":"story.keeper.mewtwo.revisit.called.2"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.called.3"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.challenge.1"},
+            {"kind":"direction","depth":0,"text":"The fight."},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.payoff.outro.1"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.payoff.outro.2"},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.reward.revisit"}
+        ]},
+        {"id": "revisit-mewtwo-heard", "title": "Mewtwo, after the pay-off", "where": "Western Cave boss floor, every visit after the pay-off (MEWTWO_HEARD).", "rows": [
+            {"kind":"direction","depth":0,"text":"Mewtwo arrives (solemn)."},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.intro.1"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.intro.1"},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.challenge.1"},
+            {"kind":"direction","depth":0,"text":"The fight."},
+            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.outro.1"},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.reward.revisit"}
+        ]},
         {"id": "act2-epilogue-kecleon-dinner", "title": "Epilogue: the Kecleon brothers' dinner", "where": "The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.", "rows": [
             {"kind":"direction","depth":0,"text":"Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.open.1"},
@@ -2896,16 +2914,20 @@
         {"id": "act3-corsola-notice", "title": "Corsola has stopped selling", "where": "The board, from the Refrain until Palkia (A3-0c, a notice; board-notices.ts).", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.corsola.notice"}
         ]},
-        {"id": "act3-halfturn", "title": "Halfturn", "where": "The square, the entry after the Refrain, told over the Halfturn painting (A3-1a, trimmable).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act3-halfturn", "title": "Halfturn", "where": "The square, the entry after the Refrain (A3-1a, trimmable). The square hands it to Halfturn's own map, which tells it at noon and sends the player back to where they stood (halfturn-region-cutscene.ts). Told on the square over the Halfturn painting only when the village's painting will not load (act3-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; Halfturn at noon. The pair stand on the jetty where Lapras set them down, Lapras in the river beside it: …"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.halfturn.open.1"},
+            {"kind":"direction","depth":0,"text":"Lapras turns to the pair."},
             {"kind":"line","depth":0,"speaker":"Lapras","key":"story.act3.halfturn.lapras.1"},
             {"kind":"line","depth":0,"speaker":"Lapras","key":"story.act3.halfturn.lapras.2"},
+            {"kind":"direction","depth":0,"text":"The pair walk up from the river to the sundial. Hoothoot turns to them: …"},
             {"kind":"line","depth":0,"speaker":"Hoothoot","key":"story.act3.halfturn.hoothoot.1"},
+            {"kind":"direction","depth":0,"text":"Slowpoke turns to them."},
             {"kind":"line","depth":0,"speaker":"Slowpoke","key":"story.act3.halfturn.slowpoke.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.halfturn.board.1"},
+            {"kind":"direction","depth":0,"text":"The Partner looks up at the sundial: !"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.halfturn.partner.1"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act3-dialga", "title": "Dialga", "where": "Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene).", "rows": [
             {"kind":"direction","depth":0,"text":"Dialga arrives (loud)."},
@@ -3609,11 +3631,12 @@
             {"kind":"direction","depth":0,"text":"Shaymin is gone."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.keeper.shaymin.first.after.1"}
         ]},
-        {"id": "act3-road-north", "title": "The Observatory", "where": "Told over the Observatory painting with snow light from the square (A3-7a, key scene).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black, a cold white flare."},
+        {"id": "act3-road-north", "title": "The Observatory", "where": "The square entry after Arceus (A3-7a, key scene). The square hands it to the Observatory's own map, which tells it by day and sends the player back to where they stood (observatory-region-cutscenes.ts). Told on the square over the Observatory painting with snow light only when the camp's painting will not load (act3-north-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the Observatory by day. The pair walk in by the west path to the fire: Alakazam and Tyranitar by the telescope, Charizard across the fire under the map wall, Cubchoo at the wall, Deino by the fire."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.observatory.open.1"},
             {"kind":"direction","depth":0,"text":"The map on screen (Alakazam's map): a flag on the Northern Reach; a \"?\" over the World's Edge; gray over the Northern Reach, the Lantern Marches, the Riftfall Isles, the Sunless Span, the Hollow Crown, the World's Edge. The lines go on over it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.observatory.open.2"},
+            {"kind":"direction","depth":0,"text":"Charizard: 💢 at every \"not you\". Tyranitar turns to him on \"…Boss.\"; Alakazam looks up as the spoon stops, then turns to the pair."},
             {"kind":"direction","depth":0,"text":"The map on screen (Alakazam's map): a flag on the Northern Reach; the Riven Hours ringed in gold; a \"?\" over the World's Edge; gray over the Northern Reach, the Lantern Marches, the Riftfall Isles, the Sunless Span, the Hollow Crown, the World's Edge. The lines go on over it."},
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.observatory.report"},
             {"kind":"direction","depth":0,"text":"The map on screen (Alakazam's map): a flag on the Northern Reach; the Northern Reach ringed in gold; a \"?\" over the World's Edge; gray over the Lantern Marches, the Riftfall Isles, the Sunless Span, the Hollow Crown, the World's Edge. The lines go on over it."},
@@ -3632,8 +3655,10 @@
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.observatory.9b"},
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.observatory.10"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.observatory.11"},
+            {"kind":"direction","depth":0,"text":"Cubchoo turns to the pair: …"},
             {"kind":"line","depth":0,"speaker":"Cubchoo","key":"story.act3.observatory.12"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.observatory.doors.1"}
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.observatory.doors.1"},
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act3-reshiram", "title": "Reshiram", "where": "Wyvern Hill boss floor, if it is the first door taken (A3-7b).", "rows": [
             {"kind":"direction","depth":0,"text":"Reshiram arrives (solemn)."},
@@ -3682,12 +3707,14 @@
             {"kind":"line","depth":0,"speaker":"Zekrom","key":"story.act3.dragon.outro"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.zekrom.first.reward"}
         ]},
-        {"id": "act3-charizard-goes", "title": "Charizard goes", "where": "The square under a dawn grade (A3-7c, key scene). Records north-dragon from the dragon that played.", "rows": [
-            {"kind":"direction","depth":0,"text":"Dawn tint."},
+        {"id": "act3-charizard-goes", "title": "Charizard goes", "where": "The square entry after the dragon (A3-7c, key scene). Records north-dragon from the dragon that played, then hands the scene to the Observatory's own map, which tells it at dawn and sends the player back to where they stood (observatory-region-cutscenes.ts). Told on the square over the Observatory painting under a dawn flare only when the camp's painting will not load (act3-north-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; the Observatory at dawn. The pair are at the fire with the team."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.charizard-goes.open.1"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.1"},
+            {"kind":"direction","depth":0,"text":"Alakazam looks away."},
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.charizard-goes.2"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.3"},
+            {"kind":"direction","depth":0,"text":"He looks back at Charizard."},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.3b"},
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.charizard-goes.3c"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.3d"},
@@ -3708,9 +3735,12 @@
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act3.charizard-goes.7"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.8"},
             {"kind":"line","depth":0,"speaker":"Charizard","key":"story.act3.charizard-goes.9"},
+            {"kind":"direction","depth":0,"text":"Charizard rises over the fire and flies off the top of the map. Tyranitar watches him go."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.charizard-goes.gone.1"},
             {"kind":"line","depth":0,"speaker":"Alakazam","key":"story.act3.charizard-goes.10"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.charizard-goes.stay.1"}
+            {"kind":"direction","depth":0,"text":"The pair turn and walk away west."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.charizard-goes.stay.1"},
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act3-kyurem", "title": "Kyurem", "where": "Vast Ice Mountain boss floor (A3-7d, key scene).", "rows": [
             {"kind":"direction","depth":0,"text":"Kyurem arrives (solemn)."},
@@ -4143,18 +4173,23 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.enamorus.first.outro.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.enamorus.first.reward"}
         ]},
-        {"id": "act4-lastlight", "title": "Lastlight", "where": "The square, the entry after Hold it for me, told over the Lastlight painting (A4-2a, trimmable).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act4-lastlight", "title": "Lastlight", "where": "The square, the entry after Hold it for me (A4-2a, trimmable). The square hands it to Lastlight's own map, which tells it at dusk and sends the player back to where they stood (lastlight-region-cutscenes.ts); the lamp burns on the map from then on. Told on the square over the Lastlight painting only when the outpost's painting will not load (act4-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; Lastlight at dusk. The pair walk in by the west road to Kirlia's board, Kirlia beside it. The camera goes on down the road to the unlit lamp, Lampent floating by it, Spiritomb below."},
             {"kind":"direction","depth":0,"text":"The map on screen (Alakazam's map): a flag on the World's Edge; the World's Edge ringed in gold; a dotted road drawn from the Northern Reach to the World's Edge. The lines go on over it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.lastlight.open.1"},
             {"kind":"direction","depth":0,"text":"The map goes."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.lastlight.letter.1"},
+            {"kind":"direction","depth":0,"text":"Lampent: …"},
             {"kind":"line","depth":0,"speaker":"Lampent","key":"story.act4.lastlight.1"},
+            {"kind":"direction","depth":0,"text":"The lamp comes up on its post. Up the road, Kirlia: !"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.lastlight.2"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.3"},
+            {"kind":"direction","depth":0,"text":"Spiritomb: ♪"},
             {"kind":"line","depth":0,"speaker":"Spiritomb","key":"story.act4.lastlight.4"},
+            {"kind":"direction","depth":0,"text":"Back at the board: Kirlia turns to the pair."},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.5"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.6"},
+            {"kind":"direction","depth":0,"text":"Kirlia, to the hero: ?"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.7"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.8"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.8b"},
@@ -4166,7 +4201,7 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.lastlight.10"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.11"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.12"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act4-okidogi", "title": "Okidogi", "where": "Rock Path boss floor (A4-2b, key scene). The chain snap is narrated: no overlay yet.", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 15 of 75 floors. The stairs below the Keeper are roped off."},
@@ -4285,13 +4320,15 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.fezandipiti.first.mask"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.fezandipiti.first.after.1"}
         ]},
-        {"id": "act4-masks", "title": "Kirlia and the three masks", "where": "The square, the entry after the third Path, told over the Lastlight painting, the masks on its road (doc 71 §5, trimmable).", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act4-masks", "title": "Kirlia and the three masks", "where": "The square, the entry after the third Path (doc 71 §5, trimmable). The square hands it to Lastlight's own map, which tells it at dusk and sends the player back to where they stood (lastlight-region-cutscenes.ts). Told on the square over the Lastlight painting, the masks on its road, only when the outpost's painting will not load (act4-square-cutscenes.ts).", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades out; Lastlight at dusk, the lamp burning down the road. The pair walk in to Kirlia's board and lay the three masks before it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.masks.open.1"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.masks.1"},
+            {"kind":"direction","depth":0,"text":"Kirlia looks down at the masks: …"},
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.masks.2"},
+            {"kind":"direction","depth":0,"text":"The Partner: !"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.masks.3"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
         {"id": "act4-ogerpon", "title": "Ogerpon", "where": "Uproar Forest boss floor (A4-3a, key scene). The hiding is narrated: no boss-less boss floor yet.", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 20 of 85 floors. The stairs below the Keeper are roped off."},

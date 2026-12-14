@@ -470,8 +470,19 @@ describe('damage claims: the resolver\'s layers (combat-resolver.ts, landed-dama
         expect(gutsSuppressed.damage).toBe(burnedPlain.damage);
     });
 
-    it(`enemy tuning: ×${BALANCE.enemyDamageScalar}, ×${BALANCE.enemyRangedPenalty} more at range, ROUNDED (doc 01 says 0.8/0.7 and round down)`, () => {
-        expect(BALANCE.enemyDamageScalar).toBe(0.9);
+    it(`enemy tuning: ×0.9 / ×1.2 / ×1.5 / ×0.9 by the attacker's level, ×${BALANCE.enemyRangedPenalty} more at range, ROUNDED (doc 01 says 0.8/0.7 and round down)`, () => {
+        // The retune after Explorers of Sky's move draw (docs/audit/wild-move-variance.md §8).
+        expect(BALANCE.enemyDamageScalarByLevel).toEqual([
+            { maxLevel: 15, scalar: 0.9 },
+            { maxLevel: 35, scalar: 1.2 },
+            { maxLevel: 50, scalar: 1.5 },
+            // Lv 51 and up stays 0.9 pending a playtest (owner 2026-12-13, option B).
+            { maxLevel: Infinity, scalar: 0.9 },
+        ]);
+        // 10 × 1.5 at Lv 40; 10 × 0.9 at Lv 60; 10 × 1.2 × 0.85 = 10.2 at Lv 20, ranged.
+        expect(applyEnemyDamageTuning(10, { range: 'front-1', attackerLevel: 40 })).toBe(15);
+        expect(applyEnemyDamageTuning(10, { range: 'front-1', attackerLevel: 60 })).toBe(9);
+        expect(applyEnemyDamageTuning(10, { range: 'front-10', attackerLevel: 20 })).toBe(10);
         expect(BALANCE.bossDamageScalar).toBe(0.8);
         expect(applyEnemyDamageTuning(10, { range: 'front-1' })).toBe(9);
         // 5 × 0.9 × 0.85 = 3.825: rounding gives 4, rounding down would give 3.

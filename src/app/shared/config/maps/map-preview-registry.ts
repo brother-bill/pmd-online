@@ -4,6 +4,7 @@ import { CAMPS } from '../terrain-registry';
 import type { BaseTerrainId } from '../terrain-registry';
 import { ZONE_REGISTRY } from '../zones/zone-registry';
 import { friendAreaOfMap, mapsOfKind } from './map-kinds';
+import { mapStageAnchorNames, type MapStageMapKey } from './map-stage-anchors';
 
 /**
  * Every non-dungeon map the game can show, for the developer map browser
@@ -331,3 +332,41 @@ export function mapPreviewRoute(target: MapPreviewTarget): MapPreviewRoute {
             return { scene: Scenes.MapPreview, data: { image: target.image }, terrain: null };
     }
 }
+
+/**
+ * A map a player's story can stand a scene on (doc 90 §1.4, PS-6): which
+ * map it is, and the anchors it publishes (`map-stage-anchors.ts`).
+ */
+export interface MapStageSpec {
+    readonly map: MapStageMapKey;
+    readonly anchors: readonly string[];
+}
+
+/** The map each town scene a row enters stands up; a scene not here is no map stage. */
+const SCENE_MAP_STAGES: Partial<Readonly<Record<MapPreviewSceneKey, MapStageMapKey>>> = {
+    [Scenes.HubWorld]: 'square',
+    [Scenes.DistrictNorth]: 'north',
+    [Scenes.DistrictSouth]: 'south',
+};
+
+/**
+ * The map stage `entry` stands up, or null when it is none. A map stage is
+ * an outdoor map whose ground is the same for every reader and whose
+ * anchors this build publishes: the square, the Guild Grounds, the Landing
+ * (each also under its story-stage row), the seven base camps and the
+ * friend areas. Not the café (an interior run from its own counter), the
+ * house or "your camp" (each reader's own), the beach (its own scene, no
+ * ground of the town's), and no painting: a painting is a `{ backdrop }`.
+ */
+export function mapStageOf(entry: MapPreviewEntry): MapStageSpec | null {
+    const target = entry.target;
+    let map: MapStageMapKey | null = null;
+    if (target?.kind === 'scene' && !target.data) map = SCENE_MAP_STAGES[target.scene] ?? null;
+    else if (target?.kind === 'base-camp') map = target.terrain;
+    else if (target?.kind === 'friend-area') map = `zone-${target.slug}`;
+    const anchors = map ? mapStageAnchorNames(map) : [];
+    return map && anchors.length > 0 ? { map, anchors } : null;
+}
+
+/** Every row that is a map stage, in list order. */
+export const MAP_STAGE_ENTRIES: readonly MapPreviewEntry[] = MAP_PREVIEW_ENTRIES.filter(entry => mapStageOf(entry) !== null);

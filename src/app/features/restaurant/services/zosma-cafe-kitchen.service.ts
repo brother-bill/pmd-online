@@ -5,6 +5,7 @@ import { crewRoomStep } from '../lib/kitchen/zosma-cafe-kitchen';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PartySessionService } from '../../multiplayer/services/party-session.service';
+import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 import { CafeKitchenDriver } from './cafe-kitchen-driver';
 import { RestaurantLobbyService } from './restaurant-lobby.service';
 import { RestaurantSessionService } from './restaurant-session.service';
@@ -42,6 +43,7 @@ export class ZosmaCafeKitchenService {
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
     private readonly crashReports = inject(CrashReportService);
+    private readonly consent = inject(OnlineConsentService);
 
     /** The crew room this client joined and follows, or `null`. */
     private readonly joined = signal<string | null>(null);
@@ -93,6 +95,12 @@ export class ZosmaCafeKitchenService {
      * Go to the crew's kitchen: join the room the relay gave the crew, after
      * a confirm when that means leaving a party with other people in it.
      * Resolves whether this client is in it now.
+     *
+     * The press goes through the online-play gate (`OnlineConsentService`)
+     * first, as every P2P room a player opens does. Following the crew
+     * between services (`follow`) does not ask: it only runs for a player
+     * standing in Zosma, whose world ticket api-time minted only after the
+     * notice was accepted.
      */
     async joinCrew(): Promise<boolean> {
         const code = this.cafeSvc.crewCode();
@@ -111,6 +119,7 @@ export class ZosmaCafeKitchenService {
             });
             if (!yes || this.cafeSvc.crewCode() !== code) return false;
         }
+        if (!this.consent.allowedNow() && (!(await this.consent.gate()) || this.cafeSvc.crewCode() !== code)) return false;
         return this.move(code);
     }
 

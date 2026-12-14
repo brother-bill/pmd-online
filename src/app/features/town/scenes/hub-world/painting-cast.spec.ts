@@ -22,7 +22,7 @@ import {
     playThreeSeats,
     type Act4SquareContext,
 } from './act4-square-cutscenes';
-import { SILHOUETTE_LOOK } from '../../../dungeon/scenes/keeper-memory';
+import { SILHOUETTE_LOOK } from '../../../../shared/lib/cutscene-stage/memory-shades';
 import { SALTLIGHT_STAGING, playSaltlight, type Act2LandingContext } from '../district/act2-landing-cutscenes';
 
 /**

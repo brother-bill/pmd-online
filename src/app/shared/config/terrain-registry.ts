@@ -166,7 +166,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.forest.name',
         blurbKey: 'story.home.terrain.forest.blurb',
         water: false,
-        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 304 }),
+        descriptor: camp('forest', FOREST_BGM, { x: 350, y: 384 }),
     },
     {
         id: 'cliff',
@@ -180,7 +180,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.cavestop.name',
         blurbKey: 'story.home.terrain.cavestop.blurb',
         water: false,
-        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 366, y: 304 }),
+        descriptor: camp('cavestop', CAVESTOP_BGM, { x: 388, y: 304 }),
     },
     {
         id: 'snow',
@@ -202,7 +202,7 @@ export const CAMPS: readonly TerrainDef[] = [
         nameKey: 'story.home.terrain.spring.name',
         blurbKey: 'story.home.terrain.spring.blurb',
         water: true,
-        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 320 }),
+        descriptor: camp('spring', SPRING_BGM, { x: 374, y: 316 }),
     },
     {
         id: 'garden',

@@ -3,12 +3,13 @@ import { LOG_SIDES, type LogLine, type LogParamValue } from '../../../shared/lib
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import type { DojoStartPayload, RunStartPayload } from '../../multiplayer/lib/protocol';
 import type { DojoRuleset as ArenaRuleset } from '../../../shared/config/dojo/dojo.config';
-import type { Mission } from '@singularity/pmd-contracts';
+import type { Mission, SeededKitItem, SeededRun } from '@singularity/pmd-contracts';
 import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-missions';
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
 import type { CapRunKind } from '../lib/progression/first-clear-cap';
 import type { PmdRunState } from '../../../core/services/database/database.service';
 import { parkedRunResume, type RunResume } from './parked-resume';
+import { MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { RUN_IN_PLAY, type RunInPlay } from '../../../core/services/sync/run-in-play';
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
@@ -31,7 +32,10 @@ import {
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
+import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
+import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
+import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
 import type { WeightedPokemonConfig } from '../../../shared/config/pokemon.config';
 import {
     isPitBossFloor,
@@ -249,6 +253,17 @@ function isParam(value: unknown, depth: number): value is LogParamValue {
     return depth < MAX_PARAM_DEPTH && isLogLine(value, depth + 1);
 }
 
+/**
+ * A seeded attempt the save already holds (doc 87 §4.1, SR-3), handed to
+ * `startSeededRun`: the contents salt it rolled its items from, the
+ * checkpoint a reload resumes, and the play time it had banked.
+ */
+export interface SeededRunAttempt {
+    readonly salt: number | null;
+    readonly resume?: RunResume | null;
+    readonly elapsedMs?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DungeonRunService implements RunInPlay {
     /**
@@ -266,8 +281,16 @@ export class DungeonRunService implements RunInPlay {
     private readonly _descent = signal<StoryDescentDef | null>(null);
     readonly descent = this._descent.asReadonly();
     private readonly _onBossFloor = signal(false);
-    /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
+    /**
+     * Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10).
+     * It is the LAYOUT seed (doc 87 §9.2.1): for a salted expedition, the
+     * server's answer for the public seed below, and otherwise the public
+     * seed itself.
+     */
     private readonly _runSeed = signal<number>(0);
+    /** The seed the player sees and shares (`publicSeed`), and how the layout seed came from it. */
+    private _publicSeed = 0;
+    private _layoutSource: LayoutSource = 'offline';
     /**
      * This visit's contents salt (`floor-contents.ts`): a fresh number for
      * every run start, so a shared seed (an expedition code, a rescue, a
@@ -280,6 +303,12 @@ export class DungeonRunService implements RunInPlay {
     private _contentsSalt: number | null = null;
     /** Endless-mode state (pit-config): 0 = not a pit run. */
     private readonly _pitFloor = signal(0);
+    /** Seeded-run state (doc 87 §4.1, `startSeededRun`): the day's or the week's run, or null. */
+    private readonly _seeded = signal<SeededRun | null>(null);
+    /** The seeded run's floor, for its skin and its ramp (`seededAdvanceTo`); 0 outside one. */
+    private readonly _seededFloor = signal(0);
+    /** The seeded run's clock (`seededElapsedMs`): time banked by a resume, and when this visit's started. */
+    private _seededClock: { baseMs: number; from: number | null } = { baseMs: 0, from: null };
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -325,6 +354,13 @@ export class DungeonRunService implements RunInPlay {
      * run start or end clears it: the meal ends on leaving the dungeon.
      */
     private _mealArmed = false;
+    /**
+     * The run's move rank points (doc 87 §5, `MoveRankLedger`): a fresh one
+     * at every run start and end, the parked run's unbanked points on a
+     * resume (`setResume`). Read through `moveRankLedger`, which hides it
+     * outside a run and in a dojo bout or a spar.
+     */
+    private _moveRanks = new MoveRankLedger();
     private readonly _cafeMeal = signal<{ dish: string; lastFloor: number } | null>(null);
     /**
      * A seed the NEXT seedless run start must take, then forget (e2e).
@@ -343,7 +379,7 @@ export class DungeonRunService implements RunInPlay {
      * Everything else about entry stays the real thing: the dungeon list,
      * the party panel, the scene, the tileset.
      */
-    private _pinnedSeed: number | null = null;
+    private _pinnedSeed: RunSeeds | null = null;
 
     /**
      * Is this a PARTY run (doc 10 §1: leader-only, no local allies)? A latch,
@@ -367,6 +403,8 @@ export class DungeonRunService implements RunInPlay {
         return this.isActive();
     }
     readonly isPit = computed(() => this._pitFloor() > 0);
+    /** A Daily Descent or a Weekly Trial (doc 87 §4.1, `startSeededRun`). */
+    readonly isSeeded = computed(() => this._seeded() !== null);
     readonly isTutorial = computed(() => this._tutorial());
     readonly isRaid = computed(() => this._raidWeekKey() !== null);
     readonly isDojo = computed(() => this._dojoBoutId() !== null || this._sparring() !== null);
@@ -385,6 +423,7 @@ export class DungeonRunService implements RunInPlay {
     capRunKind(): CapRunKind {
         if (this.isTutorial()) return 'tutorial';
         if (this.isStoryRun()) return 'story';
+        if (this.isSeeded()) return 'seeded';
         if (this.isPit()) return 'pit';
         if (this.isRaid()) return 'raid';
         if (this.isDojo()) return 'dojo';
@@ -399,15 +438,23 @@ export class DungeonRunService implements RunInPlay {
      */
     notePartyPresence(present: boolean): void {
         this._partyPresent = present;
-        if (present && this.isActive() && !this.isTutorial() && !this.isStoryRun()) this._partyRun.set(true);
+        if (present && this.isActive() && !this.isTutorial() && !this.isStoryRun() && !this.isSeeded()) this._partyRun.set(true);
     }
 
     /**
-     * Force the seed the next run started WITHOUT one will use (e2e only —
-     * `__pmdTestApi.pinNextRunSeed`). Pass null to drop an unused pin.
+     * Force the seed the next run started WITHOUT one will use: a mission
+     * code's resolved seeds (`RescueCodeService.startMissionRun`), or a bare
+     * number from e2e (`__pmdTestApi.pinNextRunSeed`), which is an OFFLINE
+     * seed: its own layout seed, no request (doc 87 §9.2.3), so the e2e floor
+     * seeds build what they always built. Pass null to drop an unused pin.
      */
-    pinNextRunSeed(seed: number | null): void {
-        this._pinnedSeed = seed;
+    pinNextRunSeed(seed: number | RunSeeds | null): void {
+        this._pinnedSeed = typeof seed === 'number' ? offlineSeeds(seed) : seed;
+    }
+
+    /** Is a seed pinned for the next seedless run start? The gate then asks for no fresh one. */
+    hasPinnedSeed(): boolean {
+        return this._pinnedSeed !== null;
     }
 
     /**
@@ -427,18 +474,32 @@ export class DungeonRunService implements RunInPlay {
     /**
      * `contents` is whether the run rolls its items and shiny coats on a
      * salt of its own (`floor-contents.ts`): every run but the authored ones.
+     *
+     * A bare number is a layout seed played as given, offline (every mode
+     * but a fresh expedition, and a run that knows only its layout seed);
+     * `RunSeeds` carry the public seed beside it. Returns the layout seed.
      */
-    private seedForNewRun(runSeed?: number, contents: 'salted' | 'replayed' = 'salted'): number {
+    private seedForNewRun(runSeed?: number | RunSeeds, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
-        return runSeed ?? pinned ?? freshSeed();
+        const given = typeof runSeed === 'number' ? offlineSeeds(runSeed) : runSeed;
+        const seeds = given ?? pinned ?? offlineSeeds(freshSeed());
+        this._publicSeed = seeds.publicSeed;
+        this._layoutSource = seeds.layoutSource;
+        return seeds.layoutSeed;
     }
 
-    startRun(def: DungeonDef, runSeed?: number): void {
+    /**
+     * Start an expedition (a registry dungeon entered as itself). `runSeed`
+     * is the layout seed as a bare number (a party follower's, a board
+     * rescue's: offline), or the run's `RunSeeds` (a fresh run's or a code's,
+     * `LayoutSeedService`; a resume's, `runSeedsOf`).
+     */
+    startRun(def: DungeonDef, runSeed?: number | RunSeeds): void {
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
@@ -448,6 +509,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
@@ -474,6 +536,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(bout.id);
         this._sparring.set(null);
@@ -496,6 +559,8 @@ export class DungeonRunService implements RunInPlay {
         this._sharedMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
+        this._publicSeed = payload.seed | 0;
+        this._layoutSource = 'offline';
         this._contentsSalt = null;
         this._sparring.set(payload);
         this._partyRun.set(this._partyPresent);
@@ -567,6 +632,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this.clearSeeded();
         this._dojoBoutId.set(null);
         this._sparring.set(null);
         this._raidWeekKey.set(week.weekKey);
@@ -635,7 +701,9 @@ export class DungeonRunService implements RunInPlay {
      * - a DOJO bout or a SPAR: both are authored, seated matches. A bout is
      *   a solo ladder fight and a spar's seats were agreed in the lobby, so
      *   neither has a seat for someone who just walked in,
-     * - the solo, authored tutorial.
+     * - the solo, authored tutorial,
+     * - a seeded run (doc 87 §4.1): solo by rule, so a seeded run never
+     *   pulls a teammate in after it, and nobody follows one.
      *
      * The mission plan is retained: a late joiner needs the same physical
      * objectives before the floor snapshot tells it which are already done.
@@ -643,10 +711,12 @@ export class DungeonRunService implements RunInPlay {
      * under the same cap as the party it is rejoining.
      */
     describeForParty(floor: number): RunStartPayload | null {
-        if (this.isDojo() || this.isTutorial() || this.isStoryRun()) return null;
+        if (this.isDojo() || this.isTutorial() || this.isStoryRun() || this.isSeeded()) return null;
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
+        // The run's public seed, so a rejoiner's Share seed line is the party's.
+        if (this.capRunKind() === 'expedition') Object.assign(payload, this.seedRecord());
         // A rejoiner rolls the same contents as the party it rejoins.
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
@@ -671,6 +741,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(1);
+        this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
@@ -695,8 +766,159 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
     }
 
+    /**
+     * Enter a seeded run (doc 87 §4.1 and §4.3, SR-2): the Daily Descent
+     * (`seededRunFor`) or the Weekly Trial (`seededWeekFor`), 99 floors in
+     * the Pit's shape, each 5-floor segment wearing the registry dungeon the
+     * day drew for it (`seededSegmentDef`).
+     *
+     * Returns why this build refuses the run (`seededRunRefusal`: another
+     * floor generator, or a segment this registry lacks), with nothing
+     * changed, or null once the run is set. The caller says the refusal; it
+     * is an i18n line (`dungeon.seeded.refuse.*`).
+     *
+     * What the mode is, and where each rule lives:
+     * - **The day's floors.** The run seed is the day's (`run.seed`, signed
+     *   as `seedFor` takes a code's), so every attempt and every player lays
+     *   the same floors and the same wild Pokémon.
+     * - **Contents per `run.contents`** (doc 87 §4.1, §7 Q6). `'rerolled'`
+     *   (the daily): a fresh contents salt for this attempt, the owner's
+     *   rule, so items and shiny coats roll again. `'pinned'` (the weekly):
+     *   no salt, so a preset team meets the same items too. pmd-contracts
+     *   decides which a run is; this only obeys it.
+     * - **Solo.** It never latches `partyRun` (`notePartyPresence`), never
+     *   answers a teammate's whereabouts (`describeForParty`), and starting
+     *   it broadcasts nothing (the town's launch is the caller, and no run
+     *   start is sent for it).
+     * - **Nothing persists.** No Well rested or café meal (town carry is
+     *   never armed), no move rank points (`moveRankLedger`), no first-clear
+     *   cap (`capRunKind` is `'seeded'`), and the scene's writes are gated
+     *   on `isSeeded` (`keepsNothing`): no recruits, levels, clear, money or
+     *   items carried out, and no parked run.
+     */
+    startSeededRun(run: SeededRun, generatorVersion = GENERATOR_VERSION, attempt?: SeededRunAttempt): LogLine | null {
+        const refusal = seededRunRefusal(run, generatorVersion);
+        if (refusal) return refusal;
+        const def = seededSegmentDef(run, 1);
+        if (!def) return { key: SEEDED_REFUSAL_KEYS.unknownDungeon, params: { dungeon: run.segments[0]?.dungeonId ?? '' } };
+        this.endRun();
+        this._joinFloor = null;
+        this._seeded.set(run);
+        this._seededFloor.set(1);
+        this._dungeon.set(def);
+        this._dojoUnrestricted.set(false);
+        const rerolled = run.contents === 'rerolled';
+        this._runSeed.set(this.seedForNewRun(run.seed | 0, rerolled ? 'salted' : 'replayed'));
+        this._partyRun.set(false);
+        this.resetTownCarry(false);
+        // An attempt the save already holds (SR-3, `seeded-records.ts`):
+        // its own salt, so a reload rolls the same items it rolled before,
+        // and its checkpoint, so the run comes back on the floor it reached.
+        if (attempt) {
+            if (rerolled && attempt.salt !== null) this._contentsSalt = attempt.salt;
+            if (attempt.resume) {
+                this.setResume(attempt.resume);
+                this.seededAdvanceTo(attempt.resume.floor);
+            }
+        }
+        this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
+        return null;
+    }
+
+    /**
+     * Start the seeded run's clock (doc 87 §4.4: "the time from the first
+     * floor to the last"): the scene calls it once its first floor is up.
+     * A second call is a no-op, so a floor rebuild never restarts it.
+     */
+    startSeededClock(now = performance.now()): void {
+        if (this._seeded() && this._seededClock.from === null) this._seededClock = { ...this._seededClock, from: now };
+    }
+
+    /**
+     * The seeded run's play time so far, in ms: what a resumed attempt had
+     * banked plus the time since its first floor came up here. Zero outside
+     * a seeded run.
+     */
+    seededElapsedMs(now = performance.now()): number {
+        if (!this._seeded()) return 0;
+        const { baseMs, from } = this._seededClock;
+        return Math.max(0, Math.round(baseMs + (from === null ? 0 : now - from)));
+    }
+
+    /** The seeded run being played (doc 87 §4.1), or null outside one. */
+    seededRun(): SeededRun | null {
+        return this._seeded();
+    }
+
+    /**
+     * Seeded floor bookkeeping, as `pitAdvanceTo` is the Pit's: the scene
+     * calls it for every floor it advances to. Re-skins the run with that
+     * floor's segment and moves the depth ramp (`dl`).
+     */
+    seededAdvanceTo(floor: number): void {
+        const run = this._seeded();
+        if (!run) return;
+        const at = Math.min(run.floors, Math.max(1, Math.floor(floor)));
+        this._seededFloor.set(at);
+        const def = seededSegmentDef(run, at);
+        if (def) this._dungeon.set(def);
+    }
+
+    /**
+     * Do this floor's stairs END a seeded run (doc 87 §4.1: reaching the
+     * 99th floor ends it)? The last floor has no boss arena and no floor
+     * below: its stairs are the run's clear.
+     */
+    endsSeededRun(currentFloor: number): boolean {
+        const run = this._seeded();
+        return run !== null && currentFloor >= run.floors;
+    }
+
+    /** The fixed kit a seeded run starts with (`seededKit`); none outside one. */
+    seededKit(): readonly SeededKitItem[] {
+        const run = this._seeded();
+        return run ? seededKit(run) : [];
+    }
+
+    /**
+     * Does this run write NOTHING home: no roster, bag, storage or wallet?
+     * A dojo bout (its entrants are copies and its bag a kit or a copy) and
+     * a seeded run (doc 87 §4.1: the bag stays in town and nothing comes
+     * out). The scene's item and roster writes ask this rather than each
+     * mode by name.
+     */
+    keepsNothing(): boolean {
+        return this.isDojo() || this.isSeeded();
+    }
+
+    private clearSeeded(): void {
+        this._seeded.set(null);
+        this._seededFloor.set(0);
+        this._seededClock = { baseMs: 0, from: null };
+    }
+
     runSeed(): number {
         return this._runSeed();
+    }
+
+    /** The run's public seed (doc 87 §9.2.1): what Share seed shows and a code carries. */
+    publicSeed(): number {
+        return this._publicSeed;
+    }
+
+    /** `'salted'` when api-time turned the public seed into the layout seed; `'offline'` when it is the layout seed. */
+    layoutSource(): LayoutSource {
+        return this._layoutSource;
+    }
+
+    /** The run's public seed, layout seed (`runSeed`) and how the one became the other. */
+    runSeeds(): RunSeeds {
+        return { publicSeed: this._publicSeed, layoutSeed: this._runSeed(), layoutSource: this._layoutSource };
+    }
+
+    /** The two fields a parked run and a run start carry beside `runSeed`. */
+    seedRecord(): RunSeedRecord {
+        return runSeedRecord(this.runSeeds());
     }
 
     /** Deterministic seed for a floor of the active run: its LAYOUT. */
@@ -787,6 +1009,7 @@ export class DungeonRunService implements RunInPlay {
         this._onBossFloor.set(false);
         this._tutorial.set(false);
         this._pitFloor.set(0);
+        this.clearSeeded();
         this._raidWeekKey.set(null);
         this._dojoBoutId.set(null);
         this._sparring.set(null);
@@ -814,6 +1037,23 @@ export class DungeonRunService implements RunInPlay {
         this._restedBellyBonus = expedition ? (resume.restedBellyBonus ?? 0) : 0;
         const meal = expedition ? cafeMealRunOf(resume.cafeMeal) : undefined;
         this._cafeMeal.set(meal ? { dish: meal.dish, lastFloor: cafeMealLastFloor(resume.floor, meal.floorsLeft) } : null);
+        // The rank points the run earned before it was parked and had not
+        // banked yet come back with it (doc 87 §5).
+        this._moveRanks = new MoveRankLedger({}, resume.moveRankPoints);
+    }
+
+    /**
+     * The run's move rank ledger (doc 87 §4, §5): what the team's roster
+     * Pokémon fight with and earn into. Null outside a run, and in a dojo
+     * bout or a spar, where no body carries a rank or earns one. The Pit, a
+     * raid, a story run and the tutorial all keep the team's ranks. A seeded
+     * run (doc 87 §4.1) is null too: its team is synced copies or a preset
+     * that own no ranks, and points earned there would be progression
+     * carried out of a run that keeps nothing.
+     */
+    moveRankLedger(): MoveRankLedger | null {
+        if (!this.isActive() || this.isDojo() || this.isSeeded()) return null;
+        return this._moveRanks;
     }
 
     /**
@@ -845,6 +1085,7 @@ export class DungeonRunService implements RunInPlay {
         this._restedBellyBonus = 0;
         this._mealArmed = armed;
         this._cafeMeal.set(null);
+        this._moveRanks = new MoveRankLedger();
     }
 
     /**
@@ -1112,16 +1353,23 @@ export class DungeonRunService implements RunInPlay {
         return this.modeDungeonId();
     }
 
-    /** The id a run goes by in the party room and in leftRuns: the mode's for the Pit and a raid, else the dungeon's. */
+    /**
+     * The id a run goes by in the party room and in leftRuns: the mode's for
+     * the Pit, a raid and a seeded run (whose floors wear borrowed skins),
+     * else the dungeon's.
+     */
     private modeDungeonId(): string | undefined {
         const def = this._dungeon();
         if (!def) return undefined;
+        if (this.isSeeded()) return SEEDED_RUN_ID;
         return this.isPit() ? PIT_ID : this.isRaid() ? RAID_ID : def.id;
     }
 
     /** Dungeon level (DL) for the active run; the pit's scales with depth. */
     dl(): number {
         if (this.isPit()) return pitDungeonLevel(this._pitFloor());
+        // A seeded run is the Pit's shape (doc 87 §4.1): its depth ramp too.
+        if (this.isSeeded()) return pitDungeonLevel(this._seededFloor());
         // The dojo's "depth" is its ruleset level cap: it drives the AI's
         // base-power cap and nothing else, because a bout has no floors to
         // scale, no loot to weight and no penalty to compute. The open mat
@@ -1140,7 +1388,7 @@ export class DungeonRunService implements RunInPlay {
     }
 
     enemyLevelFor(floorNumber: number): number {
-        if (this.isPit()) return pitEnemyLevel(floorNumber);
+        if (this.isPit() || this.isSeeded()) return pitEnemyLevel(floorNumber);
         if (this.isRaid()) return raidEnemyLevel(floorNumber);
         const ramp = enemyLevelForFloor(this.dl(), floorNumber, this.totalFloors());
         // The opening ease (`dungeonEnemyLevel`) belongs to the dungeon it
@@ -1159,7 +1407,7 @@ export class DungeonRunService implements RunInPlay {
      * quest's `BALANCE.eosExpLadderScale`.
      */
     expLadderScale(): number {
-        if (this.isTutorial() || this.isPit() || this.isRaid()) return BALANCE.eosExpLadderScale;
+        if (this.isTutorial() || this.isPit() || this.isRaid() || this.isSeeded()) return BALANCE.eosExpLadderScale;
         const def = this._dungeon();
         if (!def || this._descent()) return BALANCE.eosExpLadderScale;
         return dungeonExpLadderScale(def);
@@ -1168,11 +1416,14 @@ export class DungeonRunService implements RunInPlay {
     /** Run depth: tutorial floor plus room; the pit is endless with no ramp. */
     totalFloors(): number {
         if (this.isTutorial()) return 2;
+        const seeded = this._seeded();
+        if (seeded) return seeded.floors;
         return this._dungeon()?.floors ?? DEFAULT_RAMP_FLOORS;
     }
 
     bossLevel(): number {
         if (this.isPit()) return pitEnemyLevel(this._pitFloor()) + 5;
+        if (this.isSeeded()) return pitEnemyLevel(this._seededFloor()) + 5;
         if (this.isRaid()) return raidBossLevel();
         // The boss's opening ease (`dungeonBossLevel`) belongs to its
         // dungeon, as the floors' does; a story descent keeps the plain level.
@@ -1186,6 +1437,8 @@ export class DungeonRunService implements RunInPlay {
         // Dojo arenas have no stairs; tutorial stairs lead to the authored room.
         if (this.isDojo() || this.isTutorial()) return false;
         if (this.isPit()) return isPitBossFloor(currentFloor + 1);
+        // A seeded run has no arena: its last floor's stairs end it (`endsSeededRun`).
+        if (this.isSeeded()) return false;
         const def = this._dungeon();
         return !!def && currentFloor >= def.floors;
     }
@@ -1225,7 +1478,9 @@ export class DungeonRunService implements RunInPlay {
         // across the segment's floors (`pitFloorInBand`), and its levels are
         // the Pit's depth ramp alone, so an entry's EoS `level` is dropped
         // (it would be fitted to the segment dungeon's curve, not the Pit's).
-        const pit = this.isPit();
+        // A seeded run's segments are the Pit's 5 floors (pmd-contracts'
+        // `SEEDED_SEGMENT_FLOORS`), so the same reading fits them.
+        const pit = this.isPit() || this.isSeeded();
         const inBand = (entry: SpawnEntry): boolean => {
             if (!entry.floors || floor === undefined) return true;
             if (pit) return pitFloorInBand(floor, entry.floors, def.floors);

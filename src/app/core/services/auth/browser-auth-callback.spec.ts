@@ -1,9 +1,16 @@
 import {
-    TWITCH_REDIRECT_PENDING_KEY, captureBrowserAuthCallback, clearTwitchRedirect, markTwitchRedirect, takeBrowserAuthCallback,
-    takeTwitchReturn,
+    DISCORD_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY, captureBrowserAuthCallback, clearDiscordRedirect, clearTwitchRedirect,
+    markDiscordRedirect, markTwitchRedirect, takeBareGoogleReturn, takeBrowserAuthCallback, takeDiscordReturn, takeTwitchReturn,
 } from './browser-auth-callback';
 
-afterEach(() => { takeBrowserAuthCallback(); takeTwitchReturn(); window.history.replaceState({}, '', '/'); });
+afterEach(() => {
+    takeBrowserAuthCallback();
+    takeTwitchReturn();
+    takeDiscordReturn();
+    takeBareGoogleReturn();
+    sessionStorage.clear();
+    window.history.replaceState({}, '', '/');
+});
 
 it('removes the flow result before bootstrap and keeps unrelated query, route and fragment', () => {
     window.history.replaceState({}, '', '/wiki?auth=signed_in&keep=yes#part');
@@ -49,4 +56,41 @@ it('knows a result came back from Twitch only when the tab was marked as it left
     window.history.replaceState({}, '', '/?auth=not_configured');
     captureBrowserAuthCallback();
     expect(takeTwitchReturn()).toBe(false);
+});
+
+it('knows a result came back from Discord, signing in or linking, only when the tab was marked as it left', () => {
+    markDiscordRedirect('link');
+    expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('link');
+    window.history.replaceState({}, '', '/?auth=identity_in_use');
+    captureBrowserAuthCallback();
+    expect(window.location.search).toBe('');
+    expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY), 'the mark is spent').toBeNull();
+    expect(takeDiscordReturn()).toBe(true);
+    expect(takeDiscordReturn()).toBe(false);
+    expect(takeTwitchReturn()).toBe(false);
+    takeBrowserAuthCallback();
+
+    markDiscordRedirect('sign-in');
+    window.history.replaceState({}, '', '/?auth=email_unverified');
+    captureBrowserAuthCallback();
+    expect(takeDiscordReturn()).toBe(true);
+    takeBrowserAuthCallback();
+
+    // Unmarked: not Discord's. A flow that never left clears its mark.
+    markDiscordRedirect('sign-in');
+    clearDiscordRedirect();
+    window.history.replaceState({}, '', '/?auth=email_unverified');
+    captureBrowserAuthCallback();
+    expect(takeDiscordReturn()).toBe(false);
+});
+
+it('checks the session after a bare return from Discord sign-in, never from a Discord link', () => {
+    markDiscordRedirect('sign-in');
+    captureBrowserAuthCallback();
+    expect(takeBareGoogleReturn()).toBe(true);
+
+    markDiscordRedirect('link');
+    captureBrowserAuthCallback();
+    expect(takeBareGoogleReturn()).toBe(false);
+    expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY), 'the mark is spent').toBeNull();
 });

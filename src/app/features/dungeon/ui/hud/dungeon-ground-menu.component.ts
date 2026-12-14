@@ -60,6 +60,7 @@ import type {
 } from '../../../../shared/lib/items/item-target';
 import { megaEligibility } from '../../../../shared/lib/pokemon-data';
 import { canLearnMove, chainBlockAt, joinMoves, joinRefusal, linkBoxRequiredAt } from '../../lib/progression';
+import { dropFloorGains } from '../../lib/floor-gains';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonActionService } from '../../services/dungeon-action.service';
 import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
@@ -70,6 +71,13 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { SaveService } from '../../../../core/services/save/save.service';
 import { PokePurseComponent } from '../../../../shared/components/poke-purse/poke-purse.component';
 import { AUDIO_SETTINGS_DIALOG } from '../../../../core/dialogs/audio-settings.dialog';
+import { openIssueReport } from '../../../../core/dialogs/issue-report.dialog';
+import { BuildVersionService } from '../../../../core/services/build-version/build-version.service';
+import { dungeonName } from '../../../../shared/config/dungeon-registry';
+import { sharedSeedFor } from '../../lib/share-seed';
+import type { SharedSeed } from '../../lib/share-seed';
+import { openShareSeed } from '../dialog/share-seed-dialog/share-seed-dialog.component';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
 import { openStatusPanel } from '../dialog/status-panel-dialog/status-panel-dialog.component';
 import { openPartyStatus } from '../../../multiplayer/ui/dialog/party-status-dialog/party-status-dialog.component';
 import { PARTY_ROSTER } from '../../../multiplayer/services/party-roster';
@@ -81,7 +89,9 @@ import {
     getItemDef,
     isThrowOnlyItem,
 } from '../../../../shared/config/item-registry';
-import { describeMove } from '../../../../shared/lib/pokemon-data';
+import { describeMove, moveRankAria, moveRankDetail, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { AppEvents, EventBus } from '../../../../shared/events';
 import { UI_SFX_VOLUME } from '../../../../shared/config/ui-sfx.config';
 import {
@@ -89,6 +99,7 @@ import {
     DIALOG_PAGE_ACTIONS,
     DUNGEON_MENU_ACTIONS,
     INPUT_ACTIONS,
+    floorFreeButtons,
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
 import { virtualStickDeflected } from '../../../../shared/lib/input/virtual-pad';
@@ -242,6 +253,11 @@ interface GroundRow {
     readonly mark?: string;
     /** A room-wide move: listed, or armed (someone is in the blast now). */
     readonly allyWarn?: 'listed' | 'armed';
+    /**
+     * A move's rank chip and exp bar (doc 87 §7, `MoveRankMeterComponent`),
+     * before the fact. Its words are in the row's `ariaLabel` too.
+     */
+    readonly rank?: MoveRankProgress;
 }
 
 type GroundOption = LibGameMenuOption<GroundRow>;
@@ -291,6 +307,7 @@ function groundRow(
         MoveReorderListComponent,
         PokePurseComponent,
         BagSortButtonComponent,
+        MoveRankMeterComponent,
     ],
     template: `
         @if (menuState() !== 'closed') {
@@ -426,6 +443,11 @@ function groundRow(
                     <span class="item-name">@if (row.value?.mark; as mark) {<span
                         class="link-mark" aria-hidden="true">{{ mark }}</span>}{{ row.label }}@if (row.value?.allyWarn; as warn) {<span
                         class="ally-warn" [class.armed]="warn === 'armed'">{{ t('dungeon.hud.menu.hits-allies') }}</span>}</span>
+                    <!-- A move's rank (doc 87 §7): drawn here, and in words
+                         in the row's aria-label, which names the row. -->
+                    @if (row.value?.rank; as rank) {
+                    <app-move-rank-meter [progress]="rank" />
+                    }
                     @if (row.value?.fact; as fact) {
                     <span
                         [class]="row.value?.factClass ?? 'item-count'"
@@ -609,6 +631,8 @@ export class DungeonGroundMenuComponent {
     private readonly uiSfx = inject(UiSfxService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly dialogService = inject(DialogService);
+    /** Whether this build has api-time; offline, Report a bug is not listed. */
+    private readonly online = inject(ONLINE_FEATURES);
     private readonly friendlyFire = inject(FriendlyFireGuardService);
     /**
      * Enter/Space on a page whose cursor this menu keeps (not the list
@@ -617,6 +641,8 @@ export class DungeonGroundMenuComponent {
      */
     private readonly activation = new LibKeyActivation();
     private readonly runService = inject(DungeonRunService);
+    /** The build a shared seed was played on (Share seed). */
+    private readonly buildVersion = inject(BuildVersionService);
     /** Who is online, for the Party page. */
     private readonly session = inject(PARTY_ROSTER);
     /**
@@ -786,7 +812,7 @@ export class DungeonGroundMenuComponent {
         if (state === 'moves') {
             const slot = this.moveSlots()[idx];
             if (!slot) return this.canArrangeLinks() ? this.linkHint() : '';
-            return describeMove(slot.name, (key, params) => this.t(key, params));
+            return this.withRankDetail(slot, describeMove(slot.name, (key, params) => this.t(key, params)));
         }
         if (state === 'link-moves') {
             const row = this.linkRows()[idx];
@@ -840,7 +866,10 @@ export class DungeonGroundMenuComponent {
             if (extra >= 0 && this.allyMoveArrangeRows()[extra] === 'reorder') {
                 return this.t('story.moves.reorder.hint');
             }
-            return this.t('story.party.moves.hint', { name: this.selectedMemberName() });
+            return this.withRankDetail(
+                this.selectedMember()?.moveSlots?.[idx],
+                this.t('story.party.moves.hint', { name: this.selectedMemberName() }),
+            );
         }
         if (state === 'party-member') {
             const action = this.memberActions()[idx]?.id;
@@ -1206,6 +1235,19 @@ export class DungeonGroundMenuComponent {
             groundRow(this.t('dungeon.hud.menu.coop'), () => this.openPartyStatus()),
             groundRow(this.t('dungeon.hud.menu.options'), () => this.openAudioSettings()),
         ];
+        // Report a bug (#6342): the floor and the run are what a report
+        // attaches, so the pause menu on a floor is where it matters most.
+        // A build with no api-time has nowhere to send one.
+        if (this.online) {
+            rows.push(groundRow(this.t('bugReport.menu.label'), () => this.openIssueReport()));
+        }
+        // Share seed (owner 2026-12-12): the run's seed, as a line to paste
+        // where players trade seeds. Only an expedition has one to share
+        // (`share-seed.ts`); the pit, a raid, a dojo bout, a story run and
+        // the tutorial list no row.
+        if (this.canShareSeed()) {
+            rows.push(groundRow(this.t('dungeon.hud.menu.share_seed'), () => this.openShareSeed()));
+        }
         // The staircase under the leader asks again from here (#5511 part 2,
         // EoS's own route, and the pad's: Start, then Stairs). Only while
         // the leader stands on one that would ask.
@@ -1257,6 +1299,7 @@ export class DungeonGroundMenuComponent {
                 fact: `${slot.currentPp}/${slot.maxPp}`,
                 factClass: 'move-pp',
                 factEmpty: slot.currentPp <= 0,
+                rank: moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined,
             }),
         );
         if (this.canArrangeLinks()) {
@@ -1503,10 +1546,12 @@ export class DungeonGroundMenuComponent {
             const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.BAG_SORT);
             untracked(() => this.gamepad.registerAction(PAD_ACTIONS.SORT, { gamepad: { buttons: [...buttons] } }));
         });
-        // So are the bag key's (none ship, `dhud.bag`): a bound button works at once
+        // So are the bag key's (none ship, `dhud.bag`): a bound button works at
+        // once, except one of the floor's own (a binding saved before the
+        // Controls dialog refused those gives way to the floor, #6105)
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG);
-            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons: [...buttons] } }));
+            const buttons = floorFreeButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_BAG));
+            untracked(() => this.gamepad.registerAction(PAD_ACTIONS.BAG, { gamepad: { buttons } }));
         });
     }
 
@@ -2265,7 +2310,28 @@ export class DungeonGroundMenuComponent {
         if (slot.sealed) parts.push(this.t('story.moves.link.aria.sealed'));
         if (slot.lockedBy) parts.push(this.t(MOVE_LOCK_REASON_KEYS[slot.lockedBy]));
         if (this.linkGlyph(index)) parts.push(this.t('story.moves.link.aria.in-chain'));
+        const rank = this.rankAria(slot);
+        if (rank) parts.push(rank);
         return parts.join(', ');
+    }
+
+    /** A slot's rank in words for its row's name ("Rank 2 of 5, 32 of 50 points"), or '' with no rank shown. */
+    private rankAria(slot: MoveSlotSnapshot | undefined): string {
+        const rank = slot ? moveRankProgressFor(slot.name, slot.rankPoints) : null;
+        if (!rank) return '';
+        const { key, params } = moveRankAria(rank);
+        return this.t(key, params);
+    }
+
+    /**
+     * The info line for a move row: its rank in words with each bonus (doc
+     * 87 §7, "Doesn't rank" for a move that does not), then `rest`. Just
+     * `rest` where the list shows no rank.
+     */
+    private withRankDetail(slot: MoveSlotSnapshot | undefined, rest: string): string {
+        if (!slot) return rest;
+        const detail = moveRankDetail(slot.name, slot.rankPoints, (key, params) => this.t(key, params));
+        return detail ? `${detail} — ${rest}` : rest;
     }
 
     /**
@@ -2680,6 +2746,8 @@ export class DungeonGroundMenuComponent {
             // The partner's own chain bracket (owner 2026-12-06), in words
             // too: a glyph alone is not a name.
             if (mark) aria.push(this.t('story.moves.link.aria.in-chain'));
+            const rankAria = this.rankAria(slot);
+            if (rankAria) aria.push(rankAria);
             return groundRow(move, () => this.toggleAllyMove(move), {
                 // A space, not a dot: the game font has no middle dot.
                 fact: pp ? `${pp.current}/${pp.max} ${state}` : state,
@@ -2687,6 +2755,7 @@ export class DungeonGroundMenuComponent {
                 factEmpty: isOff || pp?.current === 0,
                 mark: mark || undefined,
                 ariaLabel: aria.join(', '),
+                rank: slot ? (moveRankProgressFor(slot.name, slot.rankPoints) ?? undefined) : undefined,
             });
         });
         for (const extra of this.allyMoveArrangeRows()) {
@@ -2798,6 +2867,34 @@ export class DungeonGroundMenuComponent {
     }
 
     /**
+     * Whether this run has a seed to share: an expedition in a registry
+     * dungeon (`sharedSeedFor`). Free-roam debug has no run, so no seed.
+     */
+    protected readonly canShareSeed = computed(() => this.runService.isActive() && this.sharedSeed() !== null);
+
+    private sharedSeed(): SharedSeed | null {
+        return sharedSeedFor(
+            this.runService,
+            dungeon => dungeonName(key => this.t(key), dungeon),
+            this.buildVersion.label(),
+        );
+    }
+
+    /** Share seed: the run's seed, its expedition code and the versions. */
+    protected openShareSeed(): void {
+        const seed = this.sharedSeed();
+        if (!seed) return;
+        this.closeMenu();
+        openShareSeed(this.dialogService, seed);
+    }
+
+    /** Report a bug: by key, since the dialog is the settings feature's. */
+    protected openIssueReport(): void {
+        this.closeMenu();
+        openIssueReport(this.dialogService);
+    }
+
+    /**
      * Status for the open party member (owner 2026-11-03: Status moved off
      * the top page into Party, "including online multiplayer with
      * friends"). The leader or one of this game's allies opens the Status
@@ -2847,10 +2944,62 @@ export class DungeonGroundMenuComponent {
         this.actionService.offerStairs();
     }
 
-    /** Park the run on the expedition board and head home (doc 05 §4). */
+    /**
+     * Park the run on the expedition board and head home (doc 05 §4), after
+     * saying what a park keeps (owner ruling 2026-12-09/10): nothing gained
+     * on this floor, so the prompt names what would stay behind and opens on
+     * the answer that costs nothing when anything would. A tutorial run, a
+     * dojo bout and a spar take the row too, and none of them parks, so they
+     * leave as before, unasked.
+     */
     protected doRest(): void {
         this.closeMenu();
-        EventBus.emit(AppEvents.SUSPEND_RUN, {});
+        if (this.runService.isTutorial() || this.runService.isDojo()) {
+            EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            return;
+        }
+        // A seeded run never parks (doc 87 §4.1): the row gives the attempt
+        // up, so it asks first, and opens on the answer that keeps playing.
+        if (this.runService.isSeeded?.()) {
+            void this.dialogService
+                .confirm({
+                    title: this.t('dungeon.seeded.give-up.title'),
+                    body: this.t('dungeon.seeded.give-up.body'),
+                    confirmLabel: this.t('dungeon.seeded.give-up.yes'),
+                    cancelLabel: this.t('dungeon.seeded.give-up.no'),
+                    defaultTo: 'cancel',
+                })
+                .then(go => {
+                    if (go) EventBus.emit(AppEvents.SUSPEND_RUN, {});
+                })
+                .catch(this.crashReports.reportRejection('dungeon/seeded-give-up-confirm'));
+            return;
+        }
+        const player = this.store.playerEntity();
+        // A teammate's mirror is never in the store's entities
+        // (`snapshotEntities`), so these are this player's own team
+        const holders = [...(player ? [player] : []), ...this.store.allyEntities()]
+            .map(member => ({ rosterId: member.id, heldItem: member.heldItem ?? null }));
+        const { leftBehind } = dropFloorGains(this.store.floorArrivalItems(), this.store.inventory(), holders);
+        const items = leftBehind
+            .map(({ itemKey, count }) => {
+                const name = this.getItemName(itemKey);
+                return count > 1 ? `${name} ×${count}` : name;
+            })
+            .join(', ');
+        void this.dialogService
+            .confirm({
+                title: this.t('dungeon.hud.rest.title'),
+                body: this.t('dungeon.hud.rest.body'),
+                ...(items ? { note: this.t('dungeon.hud.rest.left', { items }) } : {}),
+                confirmLabel: this.t('dungeon.hud.rest.yes'),
+                cancelLabel: this.t('dungeon.hud.rest.no'),
+                defaultTo: items ? 'cancel' : 'confirm',
+            })
+            .then(go => {
+                if (go) EventBus.emit(AppEvents.SUSPEND_RUN, {});
+            })
+            .catch(this.crashReports.reportRejection('dungeon/rest-confirm'));
     }
 
     protected selectMove(moveName: string): void {

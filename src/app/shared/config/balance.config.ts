@@ -585,13 +585,22 @@ export const BALANCE = {
      */
     storyGuestCreditShare: 0.75,
     /**
-     * `loyal-mercy` (doc 71 §13, the campaign's one mechanical ripple): a
-     * Loyal Three member the team told "It wasn't your fault." comes into
-     * the Chasm's finale with this share of its HP, so its wave breaks
-     * sooner (`crewHpScales`, `story-descents.config.ts`). Solo only: a
-     * party's clients must agree on every boss's HP.
+     * `loyal-mercy` (doc 71 §13, one of the campaign's two mechanical
+     * ripples): a Loyal Three member the team told "It wasn't your fault."
+     * comes into the Chasm's finale with this share of its HP, so its wave
+     * breaks sooner (`crewHpScales`, `story-descents.config.ts`). Solo only:
+     * a party's clients must agree on every boss's HP.
      */
     loyalMercyHpScale: 0.7,
+    /**
+     * `latias-home` (doc 68 §2.4, #6489, the other ripple): Latios's HP on
+     * the Act 2 summit, by what the team told Latias at Pitfall Valley.
+     * `stay` leaves him holding the mountain alone, and the rescue costs
+     * more; `come` brings her to him first, and his grip is already
+     * loosening when the fight starts. Only the beat's own fight
+     * (`BossEncounter.story.hpByChoice`), and solo only, as `loyalMercyHpScale`.
+     */
+    latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
@@ -915,6 +924,30 @@ export const BALANCE = {
      * be the same one.
      */
     turnCredentialsMissingRetryMs: [5_000, 15_000, 30_000] as readonly number[],
+    /**
+     * The online-play gate (`OnlineConsentService`): `GET /pmd/online/standing`
+     * and `POST /pmd/online/consent` each give up after
+     * `onlineStandingTimeoutMs`. A standing that allowed online play is
+     * trusted for `onlineStandingFreshMs` before the next online mode asks
+     * again; a ban or a missing consent is never kept, so it is read afresh
+     * every time.
+     */
+    onlineStandingTimeoutMs: 8_000,
+    onlineStandingFreshMs: 10 * 60_000,
+    /**
+     * Settings → Account → Display name (`PlayerAliasService.setName`):
+     * `PUT /pmd/players/me/name` gives up after this long, renewal included.
+     */
+    playerNameTimeoutMs: 10_000,
+    /**
+     * Salted layout seeds (`LayoutSeedService`, doc 87 §9.2.3): how long an
+     * expedition start waits for `GET /pmd/seeds/layout`. The Set Out gate
+     * asks as it opens, so a run start usually finds the answer there and
+     * this only binds when the network is down. A fresh run that gets no
+     * answer by then plays its public seed offline; a salted code is refused.
+     * A timeout is reported to `ConnectionHealthService.record`.
+     */
+    layoutSeedTimeoutMs: 3_000,
     /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
@@ -1246,20 +1279,12 @@ export const BALANCE = {
      */
     reviverSeedSupply: {
         /**
-         * The seed's weight in `FLOOR_LOOT_POOL` (it was its `shopWeight`, 3).
-         * Half as common on the floor (owner 2026-11-04). The pool is an
-         * array indexed by a seeded draw, so a fractional weight is spelled
-         * with `floorLootPoolResolution` below.
+         * The seed's base weight in the floor-loot pools (it was its
+         * `shopWeight`, 3). Half as common on the floor (owner 2026-11-04).
+         * A pool is an array indexed by a seeded draw, so a fractional
+         * weight is spelled with `floorLoot.poolResolution`.
          */
         floorLootWeight: 1.5,
-        /**
-         * Entries per unit of loot weight in `FLOOR_LOOT_POOL`. 2 so the
-         * seed's 1.5 is a whole 3 entries while every other row doubles:
-         * each other item's share is unchanged and the seed's halves
-         * (3/240 → 3/477). Changing it remaps every floor draw: bump
-         * `GENERATOR_VERSION` with it.
-         */
-        floorLootPoolResolution: 2,
         /**
          * Boss drops: the seed entry of a DL-tier pool pays only on the FIRST
          * defeat of that dungeon's boss (owner 2026-11-04). On a revisit the
@@ -1306,9 +1331,15 @@ export const BALANCE = {
      * team is home without the rescuer doing anything (owner 2026-12-06).
      * Twelve tries twenty seconds apart outlast the minute with room for a
      * dropped request or two; after that the next return to town asks again.
+     *
+     * A request with no answer at all (offline, a 5xx, api-time's
+     * `rescue-write` throttle) is asked again from `retryMs`, doubling up to
+     * `maxRetryMs` (`rescueConfirmBackoffMs`): twelve of those span about
+     * eighty minutes, past the throttle's hour.
      */
     rescueConfirm: {
         retryMs: 20_000,
+        maxRetryMs: 600_000,
         attempts: 12,
     },
     /** Regular-floor level range above the dungeon's recommended level. */
@@ -1511,11 +1542,15 @@ export const BALANCE = {
      * The bug report's diagnostics (#6342). `recentErrors` is how many of
      * the client's latest errors `CrashReportService.recentErrors()` keeps,
      * in memory only, and `recentErrorMessageChars` the most characters of
-     * each one's "name: message" it keeps. Not balance.
+     * each one's "name: message" it keeps. `sendTimeoutMs` is how long
+     * `BugReportService.send` waits for api-time's answer before it tells
+     * the player the report did not go (`offline`). Not balance: a give-up
+     * bound.
      */
     bugReport: {
         recentErrors: 5,
         recentErrorMessageChars: 300,
+        sendTimeoutMs: 15_000,
     },
 
     /**
@@ -1537,6 +1572,13 @@ export const BALANCE = {
      * not balance.
      */
     legacyLogoutTimeoutMs: 8_000,
+    /**
+     * How long Settings' Link Discord waits for `GET /auth/discord/link` to
+     * answer with the authorize URL (`PmdAuthService.linkDiscord`) before
+     * saying the service could not be reached. One api-time hop. A give-up
+     * bound, not balance.
+     */
+    discordLinkStartTimeoutMs: 8_000,
 
     /**
      * How long a cutscene awaits one piece of staged theater (a pan, a walk,
@@ -2016,6 +2058,72 @@ export const BALANCE = {
     },
 
     /**
+     * The device-local store of the player's own stories (doc 90 §6, §8),
+     * `pmd-player-stories`. Each pack is already held to
+     * `SCENE_PACK_LIMITS.packBytes` (256 KiB) by the contract; these bound
+     * the stores as a whole, checked inside the write's own transaction so
+     * two tabs cannot both squeeze under them.
+     */
+    playerStories: {
+        /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
+        packStoreBytes: 16 * 1024 * 1024,
+        /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
+        imageStoreBytes: 32 * 1024 * 1024,
+        /**
+         * The silence a converted Keeper scene holds where its fight was,
+         * before the flash that cuts to "after the battle" (doc 90 §1.6,
+         * `keeper-to-pack.ts`).
+         */
+        keeperFightCutMs: 1200,
+        /**
+         * A whole tile on a painted stage, in the painting's own pixels (doc
+         * 90 §1.4, `painted-anchors.ts`): how far a `step` moves a body. A
+         * Pokémon sprite is drawn at the painting's scale, about one and a
+         * half of these tall, so a step reads as a body's width.
+         */
+        paintedTilePx: 20,
+        /** A cast member stepping on or off a painted stage: its fade (Reduce motion: a cut). */
+        paintedEnterMs: 300,
+        /** A painted stage coming up, or the next scene's taking its place. */
+        paintedStageInMs: 600,
+        /** The last painted stage lifting at the sitting's end, back to the room. */
+        paintedStageOutMs: 700,
+        /** A `{ black }` over a painted stage, down and back up. */
+        paintedBlackInMs: 700,
+        paintedBlackOutMs: 900,
+        /** `{ white }`: the fade to white, and back (a Keeper scene's own lengths). */
+        paintedWhiteInMs: 1600,
+        paintedWhiteOutMs: 900,
+        /** A `{ music }` crossfade, and the room's own track coming back after. */
+        musicFadeMs: 900,
+        /** A cameo's glide when its direction names no length. */
+        cameoGlideMs: 4000,
+        /**
+         * A whole tile on a map stage, in world px (doc 90 §1.4, PS-6,
+         * `map-anchors.ts`): how far a `step` moves a body there. The town's
+         * maps are authored on 1, 8, 16 and 24 px grids, so the step is the
+         * walker's own body (16 px wide, `walker-body.ts`), the same on all.
+         */
+        mapTilePx: 16,
+        /** A cast member stepping on or off a map stage: its fade (Reduce motion: a cut). */
+        mapEnterMs: 300,
+        /**
+         * The longest one `{ walk }` on a map stage may take before the story
+         * goes on (the walk is left to finish): a route round the square's
+         * far side is about 1,200 px, 17 s at the walk's 72 px a second.
+         */
+        mapWalkDeadlineMs: 20_000,
+        /**
+         * The scene editor's autosave (doc 90 §4.4, 2.2.1): this long after
+         * the last edit, the draft is written if the contract accepts it.
+         * Typing a line saves once the player stops, not on every key.
+         */
+        editorAutosaveMs: 800,
+        /** Undo steps the scene editor keeps (doc 90 §4.2); the oldest goes first. */
+        editorUndoSteps: 200,
+    },
+
+    /**
      * A screen notice (`ScreenNoticeService`, owner 2026-11-30: Auto's
      * step-down line sat under the chat). One at a time, placed clear of
      * everything that wears `data-screen-notice-avoid`.
@@ -2052,6 +2160,19 @@ export const BALANCE = {
          */
         hubOnlineBadge: { shownMs: 5_000, fadeMs: 800 },
         /** A heartbeat, an install or a count that has not answered by then has failed. */
+        requestTimeoutMs: 8_000,
+    },
+
+    /**
+     * The player's online standing (`PlayerNoticesService`): what admins told
+     * them, and whether a ban is in force. Read at every account session's
+     * start and then this often while the tab is visible; a hidden tab stops
+     * reading at once and reads again the moment it is shown. A notice is
+     * rare and never urgent to the second, so the poll is slow.
+     */
+    playerNotices: {
+        pollIntervalMs: 5 * 60_000,
+        /** A read or an acknowledgement that has not answered by then has failed. */
         requestTimeoutMs: 8_000,
     },
 
@@ -2117,6 +2238,12 @@ export const BALANCE = {
          * the navigation, but never longer than this (`AppUpdateService.reload`).
          */
         reloadWaitMs: 5_000,
+        /**
+         * An old tab that met a missing chunk saves before it reloads itself
+         * (`AppUpdateService.reloadForStaleChunk`, PMD-ONLINE-7), but never
+         * waits longer than this for the save: the reload goes ahead.
+         */
+        chunkReloadSaveMs: 3_000,
     },
 
     /**
@@ -2315,17 +2442,37 @@ export const BALANCE = {
     quickBarSwipeMinPx: 24,
 
     /**
-     * Applied to all regular enemy outgoing damage vs player/allies; a story
-     * boss reads bossDamageScalar and a raid boss raidBossDamageScalar
-     * instead (`applyEnemyDamageTuning`).
+     * Applied to all regular enemy outgoing damage vs player/allies, by the
+     * attacker's LEVEL (`enemyDamageScalarFor`): the first row whose
+     * `maxLevel` is at or above it. A story boss reads bossDamageScalar and a
+     * raid boss raidBossDamageScalar instead (`applyEnemyDamageTuning`).
      * 2026-07-15 rebalance: 0.65 → 0.8; 2026-09-27 owner playtest: 0.8 →
      * 0.9 — walking regen (naturalRegen) came
      * back, so between-fight attrition is largely recoverable; regular
      * floors were trivial next to on-curve bosses ("Lv15 Piplup destroys
      * Western Cave mobs, boss feels right"). Mob pressure has to land
      * DURING fights now that HP recovers between them.
+     * 2026-12-13, the measured retune after Explorers of Sky's move draw
+     * (#6025, docs/audit/wild-move-variance.md §8): the draw gives the
+     * regular attack 40-53% of a wild Pokémon's turns and a drawn move that
+     * cannot reach no attack at all, so deeper wild Pokémon lost most of
+     * their pressure (the probe team's mean floor on Lush Prairie went from
+     * about 10 to 20 of 20). Up to Lv 15, the opening dungeons, stays 0.9:
+     * the draw barely moved them. Lv 16-50, the rows are the median of
+     * what each sampled dungeon needed to reach its own pre-draw floor in
+     * `pnpm sim:wild-moves`. Lv 51 and up also stays 0.9 for now (owner
+     * 2026-12-13, option B): the sims asked for ×2 there, which waits on
+     * a playtest. A row keys on the attacker's level rather
+     * than the dungeon's so the damage calculator, which has no dungeon,
+     * works a hit out the same way; a floor's level runs from its DL to
+     * DL + 4, so a row's level is roughly a dungeon level.
      */
-    enemyDamageScalar: 0.9,
+    enemyDamageScalarByLevel: [
+        { maxLevel: 15, scalar: 0.9 },
+        { maxLevel: 35, scalar: 1.2 },
+        { maxLevel: 50, scalar: 1.5 },
+        { maxLevel: Infinity, scalar: 0.9 },
+    ] as readonly { readonly maxLevel: number; readonly scalar: number }[],
     /**
      * Extra multiplier when the attacking move's PMD range is beyond melee
      * (front-2, front-10, front-10-piercing, room…). Compounds with the scalar.
@@ -2516,9 +2663,9 @@ export const BALANCE = {
      * resisted / low-roll hit CAN still tickle for 1 (just not permanently).
      * The variance is restored by rounding (not flooring) the scalar in
      * applyEnemyDamageTuning: floor systematically under-delivered the enemy
-     * scalar (enemyDamageScalar, 0.8 at the time, 0.9 since 2026-09-27) and
-     * crushed every low roll to a flat 1, which is what read as "all enemies
-     * do 1." With rounding (measured at that 0.8), a resisted Ice move on an
+     * scalar (enemyDamageScalar, 0.8 at the time, 0.9 since 2026-09-27,
+     * enemyDamageScalarByLevel since 2026-12-13) and crushed every low roll
+     * to a flat 1, which is what read as "all enemies do 1." With rounding (measured at that 0.8), a resisted Ice move on an
      * over-leveled Piplup rolls 1–2, its neutral moves 3–4 — 1 is possible
      * but the spread is alive.
      */
@@ -3389,6 +3536,14 @@ export const BALANCE = {
     floorSportDamageScale: 0.5,
     terrainBoostScale: 1.5,
     terrainWeakenScale: 0.5,
+    /**
+     * Terrain Pulse under a grounded user on any terrain: the main series
+     * doubles its power (and retypes it, `TERRAIN_PULSE_TYPES`). Expanding
+     * Force under a grounded user on Psychic Terrain: ×1.5, the main series'
+     * own boost. Neither is in a Mystery Dungeon game.
+     */
+    terrainPulseScale: 2,
+    expandingForceScale: 1.5,
     /** Grassy Terrain triples the team's natural recovery (Super). */
     grassyTerrainRegenScale: 3,
     /**
@@ -3533,9 +3688,11 @@ export const BALANCE = {
      * `floorLootPool(key)` (`shared/lib/items/floor-loot-pool.ts`): every
      * non-treasure `floorLoot` row's base weight times its theme multiplier,
      * its band multiplier and, on a namesake's signature range, the
-     * signature boost. NOTHING DRAWS FROM IT YET: `rollFloorItem` still reads
-     * `FLOOR_LOOT_POOL`, and the switch is its own ticket (a
-     * `GENERATOR_VERSION` bump). Tuning values, held by
+     * signature boost. `DungeonStateManager.rollFloorItem` draws from it
+     * since generator v16: a Poké pile at `moneyPileChance`, else a
+     * treasure row at `treasureShare`, else one draw of the floor's pool.
+     * Changing any number here remaps seeded floors: bump
+     * `GENERATOR_VERSION` with it. Tuning values, held by
      * `floor-loot-pool.spec.ts`.
      */
     floorLoot: {
@@ -3686,25 +3843,30 @@ export const BALANCE = {
          * (Poké piles and the treasure share counted as tiles that feed
          * nobody, the basis of §4's 6.0 today) may not go under this.
          * Apples 50, Big Apple 100, Huge Apple `maxBellyCeiling`, Grimy Food
-         * 30, Gummis and Nectar `gummiDungeonBelly`. PROVISIONAL: 75% of
-         * today's 6.0, until #6022 sets its target.
+         * 30, Gummis and Nectar `gummiDungeonBelly` (`bellyPerItemTile`).
+         * 75% of the one pre-v16 pool's 6.0. #6022 (food supply, owner
+         * 2026-12-09) left the floor pool and its food weights as they were
+         * and set no target of its own, so 4.5 stands. A pool under it gets
+         * the fewest extra Apple entries that clear it (`buildFloorLootPool`):
+         * only EoS signature ranges ever fall short.
          */
         minBellyPerItemTile: 4.5,
         /**
-         * Entries per unit of weight in a theme × band pool. 4, twice
-         * `reviverSeedSupply.floorLootPoolResolution`, so a 0.75 or 0.4
-         * multiplier on a weight-1 row still lands on a whole entry.
+         * Entries per unit of weight in a theme × band pool (and in the
+         * treasure sub-pool). 4, twice the single pool's old 2, so a 0.75 or
+         * 0.4 multiplier on a weight-1 row still lands on a whole entry, and
+         * the Reviver Seed's 1.5 is a whole 6.
          */
         poolResolution: 4,
         /**
          * The share of the non-pile floor draws that go to the treasure
          * sub-pool (`TREASURE_SUBPOOL`: the Key and the four `onFloors`
          * deposit boxes), so a treasure's odds stay one number in every
-         * dungeon. TODAY's combined share of those rows in `FLOOR_LOOT_POOL`:
-         * 10 of its 491 entries (the Key's 2, each box's 2). Spelled as the
-         * ratio because this file cannot import the registry (it imports
-         * this file); `floor-loot-pool.spec.ts` recounts it from the live
-         * weights and fails when they move.
+         * dungeon. It is the combined share those rows had in the one pool
+         * every floor drew from until generator v16: 10 of its 491 entries
+         * (the Key's 2, each box's 2), so every published treasure odd kept
+         * its number through the switch. Spelled as that ratio, a constant
+         * now: the pool it was counted from is gone.
          */
         treasureShare: 10 / 491,
     },
@@ -4673,6 +4835,16 @@ export const BALANCE = {
      * this number is the whole rarity. Bosses and decoys never sing.
      */
     pitFaintPerishSongChance: 0.01,
+    /**
+     * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
+     * member a copy at exactly this level, with that level's learnset
+     * (`seededCopyOf`), so the team you own decides who walks in and never
+     * how strong they are. The Pit's entry level (`PIT_ENTRY_LEVEL`), because
+     * a seeded run is the Pit's shape and plays the Pit's enemy ramp
+     * (`pitEnemyLevel`), which is tuned against a level-5 start. A Weekly
+     * Trial's preset members carry their own authored level instead.
+     */
+    seededRunEntryLevel: 5,
     /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
@@ -5806,6 +5978,42 @@ export const BALANCE = {
      * call stack and the board would jump straight to the result.
      */
     yardNpcMoveDelayMs: 700,
+    // ─── Sentry Duty (doc 87 §5) ───
+    /** Visitors at the gate in one round (one round a day, on the day's seed). */
+    sentryDutyVisitors: 10,
+    /** Species offered for each visitor: the answer and three wrong ones. */
+    sentryDutyChoices: 4,
+    /**
+     * Points for naming the visitor right after this many wrong picks
+     * (index = wrong picks). Past the end it pays 0: by then the last choice
+     * standing is the answer, and naming it is not a guess.
+     */
+    sentryDutyPointsByClue: [3, 2, 1],
+    /**
+     * Upper bounds (kg, exclusive) of the first four weight bands; anything
+     * heavier is the fifth. `@pkmn/data` has no height, so weight is the
+     * size clue. Chosen so each band holds a fair share of the dex.
+     */
+    sentryDutyWeightBandsKg: [5, 20, 50, 120],
+    /**
+     * What one Play Yard ticket counts as in Poké when the purse below is
+     * bounded. A day of the yard pays at most `yardTicketCapPerDay` tickets,
+     * so a perfect Sentry Duty round may pay at most that many tickets'
+     * worth, and at most a day's wins (`yardTicketCapPerDay /
+     * yardTicketsPerWin`) in rank points. `balance.config.spec.ts` holds it.
+     */
+    sentryDutyPokePerYardTicket: 25,
+    /**
+     * The purse by round score (out of `sentryDutyVisitors` × 3): the band
+     * with the highest `minScore` the score reaches. Each band pays Poké, one
+     * item and a small rank point grant.
+     */
+    sentryDutyRewards: [
+        { minScore: 0, poke: 40, itemId: 'oran_berry', rankPoints: 0 },
+        { minScore: 10, poke: 100, itemId: 'apple_red', rankPoints: 1 },
+        { minScore: 18, poke: 180, itemId: 'sitrus_berry', rankPoints: 2 },
+        { minScore: 25, poke: 300, itemId: 'reviver_seed', rankPoints: 3 },
+    ],
     /**
      * How long a seat is held after its peer disappears (doc 26 §3.3). Board
      * games are slow and a refresh costs a few seconds; dropping someone's
@@ -6217,7 +6425,12 @@ export const BALANCE = {
      *   would cut a route. Coarser than the specs' 2px flood, which only ever
      *   errs toward calling a gap closed (a skipped piece, never a sealed
      *   camp). Measured on Forest at 4 (2026-11-02): ~2ms for a twelve-piece
-     *   yard, ~22ms for 169 crates tried one at a time.
+     *   yard, ~22ms for 169 crates tried one at a time. Re-measured for the
+     *   19×19 yard (#6142, 2026-12-13, fleet box, a crate on every one of the
+     *   361 cells, so the pieces go one at a time): Canyon, the largest map
+     *   (1152×624), ~80ms; Snow ~74ms; Cliff ~47ms; Forest's 169 ~17ms on
+     *   the same box. Kept at 4: only a yard crated wall to wall pays it,
+     *   once each time the yard changes (`PlotScene.refreshPropColliders`).
      * - `houseFitScales`: the sizes a house's 3D model may stand at, largest
      *   first (`fitHouseModel`, owner 2026-11-21). The walker collides with
      *   the ground the model stands on, so on a camp where the full-size
@@ -6897,6 +7110,25 @@ export const BALANCE = {
         tokenTimeoutMs: 5_000,
         requestTimeoutMs: 6_000,
         cacheMs: 30_000,
+    },
+    /**
+     * The Guild Roll (doc 87 §6), the right-hand board in the Lampkeepers'
+     * hall (`GuildRollService`, `/pmd/guilds/*`).
+     *
+     *  - `requestTimeoutMs`: every guild route, one hop, like `FRIENDS`; also
+     *    a guild's Report (`POST /pmd/players/report`, reason `guild`).
+     *  - `pageSize`: guilds a page of the roll shows. Under the contract's
+     *    `PAGE_LIMIT_MAX`, and short enough that a page fits the dialog
+     *    without a scroll on a 1080p view.
+     *  - `foundMinRankTier`: the team rank a player needs to found a guild
+     *    (Silver), beside the Charter (`square.charter`). The server's own
+     *    bar is the account's age (`GUILD_TIMERS.foundMinAccountAgeDays`);
+     *    this one is the game's, so the form is never offered before it.
+     */
+    guildRoll: {
+        requestTimeoutMs: 6_000,
+        pageSize: 8,
+        foundMinRankTier: 3,
     },
     /**
      * The Zosma café (#4189, doc 75 §2.7): the client reads and sends the
@@ -7716,6 +7948,72 @@ export const BALANCE = {
      * Pokémon already had.
      */
     eggMoveRankTier: 3,
+    /**
+     * Where a TM's move comes from besides the purple Kecleon's counter
+     * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM
+     * stall, by depth, and Electivire's counter, for crafted materials
+     * (`tm-stall.config.ts`, `features/town/lib/tm-tutor.ts`).
+     *
+     * A TM's TIER is stated per disc in `TM_LIST` (`ItemDef.tmTier`, read
+     * through `tmTier`): 1 a status disc (and two of the launch ten's
+     * attacks, Dig and Rock Slide), 2 a workhorse attack, 3 a finisher. It
+     * was read off the counter price until the counter took Explorers of
+     * Sky's per-move prices (owner, 2026-12-12), which do not follow power.
+     */
+    tmSupply: {
+        /**
+         * What a counter pays for a disc, as a share of its price (owner,
+         * 2026-12-12): a 6,500 disc sells for 650. Was about 30%, the
+         * share the other items sell at.
+         */
+        sellShare: 0.1,
+        /**
+         * The shallowest dungeon level whose TM stall can stock a tier. A
+         * disc on a starter floor is a move thirty levels early, so the first
+         * stall opens at DL 10 (about the eighth dungeon) with status discs
+         * only, attacks join at 20 and the finishers at 40.
+         */
+        minDungeonLevel: { 1: 10, 2: 20, 3: 40 },
+        /**
+         * Share of an expedition's Kecleon stalls that are TM stalls once the
+         * dungeon is deep enough for tier 1. A floor builds a stall 20% of
+         * the time, so 0.25 puts one on about 5% of floors: one every couple
+         * of mid-length trips. An evolution stall's roll comes first, so a
+         * dungeon with those keeps its share of them.
+         */
+        stallShare: 0.25,
+        /** Distinct discs on a TM stall (inclusive, seeded per floor). */
+        stallStockSize: { min: 2, max: 4 },
+        /**
+         * What a TM stall prices a disc from before the depth markup
+         * (`dungeonBuyPrice`), by tier. Far below the counter's 6,000 to
+         * 9,000, like the evolution stall's 1,000, because run money is
+         * only what the run found: at DL 40 a finisher costs 2,640.
+         *
+         * Never below what the counter pays back for a disc of that tier at
+         * the tier's first dungeon level, or a stall's disc is a profit in
+         * town. Tier 1 was 600, 780 at DL 10, under the 800 a Calm Mind or
+         * Bulk Up sells for once those took Sky's 8,000; 650 is 845 there
+         * (`tm-stall.config.spec.ts` holds every tier to it).
+         */
+        stallBasePrice: { 1: 650, 2: 800, 3: 1200 },
+        /** Electivire teaches TM moves (a third page at his counter). OFF hides the page. */
+        tutorEnabled: true,
+        /**
+         * What Electivire asks to teach a TM's move, by tier: CRAFTED
+         * materials only, never a raw find or Poké, so the tutor is a use
+         * for a workshop rather than a second counter. Tier 1 is a starter
+         * table's output (planks, and nails from one ingot); tier 2 needs an
+         * anvil and a loom; tier 3 a potter's wheel as well. The raw cost is
+         * 10 wood and 3 iron ore, then 9 ore and 8 fiber, then 15 ore, 12
+         * fiber and 9 sand.
+         */
+        tutorCost: {
+            1: [{ itemId: 'plank', qty: 5 }, { itemId: 'nails', qty: 5 }],
+            2: [{ itemId: 'iron_ingot', qty: 3 }, { itemId: 'cloth', qty: 2 }],
+            3: [{ itemId: 'iron_ingot', qty: 5 }, { itemId: 'cloth', qty: 3 }, { itemId: 'glass', qty: 3 }],
+        },
+    },
     /**
      * Move linking (doc 30 §1.6): a run of adjacent move slots fires in
      * sequence on ONE turn, paying PP from each. OFF leaves saved links in
@@ -8895,6 +9193,13 @@ export const SAVE_SYNC = {
      */
     resetTimeoutMs: 20_000,
     /**
+     * `POST /pmd/save/export` (parent #5690): Settings → Download save for a
+     * signed-in player, who waits on it with the button pressed. Past this
+     * the file is written from the device's own copy, unsigned, as it is
+     * offline (`SyncService.exportSignedSave`).
+     */
+    exportTimeoutMs: 20_000,
+    /**
      * How long the title's Play waits for a signed-in session's cloud save
      * (`SyncService.readyForPlay`) before it says the server has not answered.
      * A device with a game of its own then plays it; a device with a new
@@ -8960,6 +9265,14 @@ export interface EnemyDamageTuningContext {
     isRaidBoss?: boolean;
     /** Attacker's current HP fraction — drives the raid enrage phase. */
     attackerHpFraction?: number;
+    /** Attacker's level: picks the regular enemy's `enemyDamageScalarByLevel` row (absent: the first). */
+    attackerLevel?: number;
+}
+
+/** A regular (not boss) enemy's damage scalar at this level (`enemyDamageScalarByLevel`). */
+export function enemyDamageScalarFor(level: number): number {
+    const rows = BALANCE.enemyDamageScalarByLevel;
+    return (rows.find(row => level <= row.maxLevel) ?? rows[rows.length - 1]!).scalar;
 }
 
 /**
@@ -8978,7 +9291,7 @@ export function applyEnemyDamageTuning(raw: number, ctx: EnemyDamageTuningContex
             ? BALANCE.raidBossDamageScalar
             : ctx.isBoss
               ? BALANCE.bossDamageScalar
-              : BALANCE.enemyDamageScalar);
+              : enemyDamageScalarFor(ctx.attackerLevel ?? 1));
     if (!boss && !isMeleeRange(ctx.range)) {
         damage *= BALANCE.enemyRangedPenalty;
     }

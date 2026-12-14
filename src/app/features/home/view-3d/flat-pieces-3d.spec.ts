@@ -108,6 +108,18 @@ describe('the room\'s spot for a flat row that stands', () => {
         ]);
     });
 
+    it('stands the three cushions with no model yet as a shipped set\'s floor cushion meanwhile (#6016)', () => {
+        const pieces = [item('cushion', 1, 1), item('yarn_cushion', 3, 1), item('pokeball_cushion', 5, 1)];
+        const layout = room(...pieces);
+        expect(home3dModelSpots(layout).map(spot => [spot.modelId, spot.flat])).toEqual([
+            ['ember_floor_cushion', true], ['ember_floor_cushion', true], ['burrow_floor_cushion', true],
+        ]);
+        // Each held to its own row's cap, the cushions' 0.25 cells, not the stand-in's.
+        for (const piece of pieces) {
+            expect(home3dModelSpot(layout, piece)!.maxH, piece.furnitureId).toBeCloseTo(FURNITURE_3D_HEIGHTS.flatModelCells[piece.furnitureId]! * cell, 12);
+        }
+    });
+
     it('fills its footprint with the model and no more, no taller than its cap allows', () => {
         const cushion = item('cushion', 2, 2);
         const spot = home3dModelSpot(room(cushion), cushion)!;
@@ -148,6 +160,20 @@ describe('the camp\'s slot for a flat row that stands', () => {
         // A truly flat rug: its picture, no slot.
         expect(m.model).toBeNull();
         expect('pictureless' in m.piece).toBe(false);
+    });
+
+    it('stands a cushion with no model yet as its stand-in, fitted and held to the cushion\'s own cap (#6016)', () => {
+        // The cushions are indoor rows, so the placement rule keeps them out of a yard today; this is the slot one would stand.
+        const pieces = [item('cushion', 0, 0), item('yarn_cushion', 2, 0), item('pokeball_cushion', 4, 0)];
+        const entries = camp3dYardPieces(yard(...pieces), FLAT_YARD_ORIGIN, field);
+        expect(entries.map(entry => entry.model?.id)).toEqual(['ember_floor_cushion', 'ember_floor_cushion', 'burrow_floor_cushion']);
+        for (const [i, entry] of entries.entries()) {
+            const id = pieces[i].furnitureId;
+            expect(camp3dPieceModelId(pieces[i], null), id).toBe(entry.model!.id);
+            expect(entry.model, id).toMatchObject({ fitted: true, spot: { flat: true, w: cell, d: cell } });
+            expect(entry.model!.spot!.maxH, id).toBeCloseTo(furniture3dFlatModelWorld({ id })!, 12);
+            expect(entry.piece, id).toMatchObject({ pictureless: true });
+        }
     });
 
     it('stands the model on the footprint\'s middle, its base on the ground, no taller than its cap allows', () => {
@@ -297,24 +323,24 @@ describe('Home3dRoom — a flat row stands its model or nothing', () => {
     };
 
     it('holds the picture hidden from the first frame, while the model loads and after a miss, and draws a hidden row nothing', async () => {
-        const cushion = item('cushion', 1, 2);
+        const ring = item('fairy_ring', 1, 2);
         const blossom = item('carpet_blossom', 4, 2);
         const rug = item('rug_round', 6, 3);
-        const layout: RoomLayout = { id: 'main', w: 10, h: 8, placed: [cushion, blossom, rug] };
+        const layout: RoomLayout = { id: 'main', w: 10, h: 8, placed: [ring, blossom, rug] };
         const view = buildRoom(layout);
         let open!: () => void;
         const source = roomSource([], new Promise<void>(resolve => (open = resolve)));
         try {
-            expect(pictureShown(view, cushion.instanceId)).toBe(false);
+            expect(pictureShown(view, ring.instanceId)).toBe(false);
             expect(pictureShown(view, blossom.instanceId)).toBe(false);
             view.syncModels(home3dModelSpots(layout), source);
-            expect(pictureShown(view, cushion.instanceId)).toBe(false);
+            expect(pictureShown(view, ring.instanceId)).toBe(false);
             open();
             await settle();
-            expect(source.asked).toEqual(['cushion']);
+            expect(source.asked).toEqual(['fairy_ring']);
             expect(view.modelled()).toEqual([]);
-            expect(pictureShown(view, cushion.instanceId)).toBe(false);
-            expect(view.pieceObjects(cushion.instanceId)).toEqual([]);
+            expect(pictureShown(view, ring.instanceId)).toBe(false);
+            expect(view.pieceObjects(ring.instanceId)).toEqual([]);
             expect(view.pieceObjects(blossom.instanceId)).toEqual([]);
             // A truly flat rug is its picture, as ever (it shows once its art is in).
             expect(view.group.getObjectByName(`home-3d-floor:${rug.instanceId}`)).toBeDefined();
@@ -329,7 +355,8 @@ describe('Home3dRoom — a flat row stands its model or nothing', () => {
         const room: RoomLayout = { id: 'main', w: 10, h: 8, placed: [cushion] };
         const weeds = item('weeds', 2, 2);
         const yard: RoomLayout = { id: EXTERIOR_ID, w: 8, h: 8, placed: [weeds] };
-        for (const [layout, piece, slot] of [[room, cushion, 'cushion'], [yard, weeds, 'scenery_grass_clump']] as const) {
+        // The cushion stands its stand-in, the ember set's floor cushion (#6016).
+        for (const [layout, piece, slot] of [[room, cushion, 'ember_floor_cushion'], [yard, weeds, 'scenery_grass_clump']] as const) {
             const view = buildRoom(layout);
             const source = roomSource([slot]);
             try {
@@ -435,7 +462,10 @@ describe('the coverage list reads the flat rows as the views stand them', () => 
 
     it('names the slot each flat row stands as, its picture never drawn, and the hidden row\'s nothing', () => {
         expect(rows.get('picnic_blanket')!.yard).toMatchObject({ kind: 'model-pending', modelId: 'picnic_blanket', pictureless: true });
-        expect(rows.get('cushion')!.room).toMatchObject({ kind: 'model-pending', modelId: 'cushion', slot: 'room', pictureless: true });
+        expect(rows.get('fairy_ring')!.room).toMatchObject({ kind: 'model-pending', modelId: 'fairy_ring', slot: 'room', pictureless: true });
+        expect(rows.get('cushion')!.room).toMatchObject({ kind: 'model', modelId: 'ember_floor_cushion', pictureless: true });
+        expect(rows.get('yarn_cushion')!.room).toMatchObject({ kind: 'model', modelId: 'ember_floor_cushion', pictureless: true });
+        expect(rows.get('pokeball_cushion')!.room).toMatchObject({ kind: 'model', modelId: 'burrow_floor_cushion', pictureless: true });
         expect(rows.get('weeds')!.yard).toMatchObject({ kind: 'model', modelId: 'scenery_grass_clump', pictureless: true });
         expect(rows.get('weeds_clover')!.yard).toMatchObject({ kind: 'model', modelId: 'scenery_grass_clump', pictureless: true });
         expect(rows.get('carpet_blossom')!.room).toEqual({ kind: 'floor-decal', slotless: false, pictureless: true });

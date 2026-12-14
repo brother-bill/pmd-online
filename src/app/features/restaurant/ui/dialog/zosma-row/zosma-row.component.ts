@@ -13,6 +13,7 @@ import {
 import { TranslationService } from '@singularity/ngx-utils';
 import type { WorldDirectory } from '@singularity/pmd-contracts';
 import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
+import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
 import { WorldDirectoryService } from '../../../../multiplayer/services/world-directory.service';
 import { WorldConfigService } from '../../../../multiplayer/services/world-config.service';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
@@ -419,6 +420,7 @@ interface WorldCount {
 export class ZosmaRowComponent {
     private readonly trans = inject(TranslationService);
     private readonly session = inject(PartySessionService);
+    private readonly consent = inject(OnlineConsentService);
     private readonly directory = inject(WorldDirectoryService);
     private readonly auth = inject(PmdAuthService);
     private readonly dialogs = inject(DialogService);
@@ -582,11 +584,17 @@ export class ZosmaRowComponent {
     }
 
     protected choose(world: WorldListEntry): void {
-        if (this.actionable(world)) this.join(world.id);
+        if (this.actionable(world)) void this.join(world.id);
     }
 
-    protected join(world: string): void {
+    /**
+     * Join goes through the online-play gate (`OnlineConsentService`) before
+     * the room opens: the notice when it is not accepted, the ban when one is
+     * in force. Declining stays offline and opens nothing.
+     */
+    protected async join(world: string): Promise<void> {
         this.requested.set(world);
+        if (!this.consent.allowedNow() && (!(await this.consent.gate()) || this.requested() !== world)) return;
         this.session.joinWorld(world);
     }
 

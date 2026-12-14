@@ -31,6 +31,8 @@ import { PmdReadService } from '../../../core/services/pmd-read/pmd-read.service
 import type { PmdProfile, PmdRosterEntry, PmdTownRecords } from '../../../core/services/database/database.service';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
 import type { CapRunKind } from '../lib/progression';
+import { PIT_ID } from '../../../shared/config/pit-config';
+import { RAID_ID } from '../../../shared/config/raid-config';
 import { enNode } from '../../../../testing/en-pack';
 import { campOwnedFlag, habitatOf } from '../../../shared/lib/camp-housing/camp-housing';
 
@@ -345,6 +347,8 @@ function scene(
         account?: number;
         /** A party run: this client is one member, the floor host or not. */
         party?: { hosting?: boolean; runId?: string };
+        /** The run bag once the home bag is carried in: what the entry's grant carries (#6247). */
+        bag?: { itemKey: string; count: number }[];
     } = {},
 ) {
     let cookie: () => number | null = () => null;
@@ -368,6 +372,7 @@ function scene(
         dungeonTurnStore: {
             addMessage: (key: string) => log.push(key),
             floorNumber: () => opts.floor ?? 1,
+            inventory: () => opts.bag ?? [],
         },
         dialogService: {
             confirm: async (data: ConfirmData) => {
@@ -379,6 +384,9 @@ function scene(
         run: {
             isActive: () => true,
             capRunKind: () => opts.kind ?? 'expedition',
+            // What the run parks under (`savedRunIdFor`): the Pit's and a raid's own ids.
+            isPit: () => opts.kind === 'pit',
+            raidWeekKey: () => (opts.kind === 'raid' ? '2026-W50' : null),
             runInstanceId: () => runId,
             dungeon: () => ({ id: DUNGEON }),
             // The run's latch: it holds through a link blip (coop-allies.ts).
@@ -596,6 +604,19 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(await s.queue()).toEqual([]);
     });
 
+    it('the entry\'s run grant carries the bag the run took in (#6247)', async () => {
+        const server = fakeServer();
+        const s = scene({ bag: [{ itemKey: 'oran_berry', count: 6 }, { itemKey: 'power_band', count: 1 }] });
+        await s.enter();
+
+        expect(server.runCalls()).toHaveLength(1);
+        expect(server.runCalls()[0].body['loadout']).toEqual([
+            { itemId: 'oran_berry', qty: 6 },
+            { itemId: 'power_band', qty: 1 },
+        ]);
+        expect(s.runGrant()).not.toBeNull();
+    });
+
     it('signed out asks nothing at all', async () => {
         const server = fakeServer();
         const s = scene();
@@ -666,9 +687,30 @@ describe('wild recruit — server-authored identity in a solo run (doc 28 §3.1.
         expect(s.log).toEqual(['story.register.cap.wild']);
     });
 
-    it.each(['raid', 'pit', 'dojo', 'tutorial'] as const)('a %s run asks for no run grant', async kind => {
+    it.each([
+        ['story', DUNGEON],
+        ['pit', PIT_ID],
+        ['raid', RAID_ID],
+        ['dojo', DUNGEON],
+    ] as const)('a %s run asks a loadout-only run grant under its activity id, and never a recruit slot (job 9023)', async (kind, activity) => {
         const server = fakeServer();
-        const s = scene({ kind });
+        const s = scene({ kind, bag: [{ itemKey: 'oran_berry', count: 6 }] });
+        await s.enter();
+
+        expect(server.runCalls()).toHaveLength(1);
+        expect(server.runCalls()[0].body).toMatchObject({
+            dungeonId: activity,
+            entryKind: kind,
+            loadout: [{ itemId: 'oran_berry', qty: 6 }],
+        });
+        await s.offer();
+        expect(server.slotCalls()).toEqual([]);
+        expect((await s.roster())[0].acquisitionKey).toBeUndefined();
+    });
+
+    it('a tutorial run asks for no run grant: its bag is not the save\'s', async () => {
+        const server = fakeServer();
+        const s = scene({ kind: 'tutorial' });
         await s.enter();
 
         expect(server.runCalls()).toEqual([]);
@@ -794,7 +836,8 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
         expect(await member.offer()).toBe('party');
 
         // One run grant each, under each one's own session, linked by the
-        // party's run id for the audit and by nothing else.
+        // party's run id for the audit and by nothing else. Each carries its
+        // own member's bag (#6247), empty here.
         expect(server.runCalls().map(c => [c.token, c.body])).toEqual(
             [HOST, MEMBER].map(account => [
                 tokenFor(account),
@@ -803,6 +846,7 @@ describe('wild recruit — party runs, per account under the shared seed (doc 28
                     catalogVersion: ACQUISITION_CATALOG_VERSION,
                     dungeonId: DUNGEON,
                     partyRunId: PARTY_RUN,
+                    loadout: [],
                 },
             ]),
         );

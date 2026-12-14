@@ -5,7 +5,7 @@ import {
     provideCheckNoChangesConfig,
     provideZonelessChangeDetection,
 } from '@angular/core';
-import { provideRouter } from '@angular/router';
+import { provideRouter, withNavigationErrorHandler } from '@angular/router';
 import { appRoutes } from './app.routes';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import {
@@ -27,6 +27,7 @@ import { provideFocusZoomReset } from './shared/providers/focus-zoom-reset.provi
 import { provideGameLanguage } from './shared/providers/game-language.provider';
 import { BuildVersionService } from './core/services/build-version/build-version.service';
 import { provideOfflineShell } from './core/services/app-update/worker-registration';
+import { staleChunkNavigationError } from './core/services/app-update/app-update.service';
 import { provideCrashReporting } from './core/services/crash-report/crash-reporting-error-handler';
 import { CONNECTION_STATUS_URL } from './shared/config/connection.config';
 import { provideInputGlyphDevice } from './core/services/input/input-glyph-device';
@@ -53,12 +54,15 @@ import { provideIssueReportDialog } from './features/settings/ui/dialog/issue-re
 import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-guide-dialog/planting-guide-dialog.component';
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
+import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
+import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
 import { providePartyRoster } from './features/multiplayer/services/party-roster';
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
+import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
 import { provideWorldRoom } from './features/multiplayer/services/party-session.service';
 import { provideHelperBadge } from './features/multiplayer/services/helper-badge.service';
@@ -82,7 +86,9 @@ export const appConfig: ApplicationConfig = {
             interval: 2500, // run change detection every
             exhaustive: true, // check all components
         }),
-        provideRouter(appRoutes),
+        // A lazy route whose chunk a deploy removed reloads an old tab
+        // onto the new build (PMD-ONLINE-7, AppUpdateService.chunkFailed).
+        provideRouter(appRoutes, withNavigationErrorHandler(staleChunkNavigationError)),
         // The offline app shell (ngsw-config.json): a returning player boots
         // from local cache even when the CDN is slow. Registered once the app
         // is stable, or after 30s at most, so its prefetch never competes
@@ -159,6 +165,8 @@ export const appConfig: ApplicationConfig = {
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
         provideSceneLedgerStage(),
+        // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
+        providePlayerStoryShelf(),
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),
@@ -176,6 +184,7 @@ export const appConfig: ApplicationConfig = {
         providePlantingGuideDialog(),
         provideMoveReplaceDialog(),
         provideLastRunLogDialog(),
+        provideSceneEditorDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),
         // Menus list the live party's members (`PARTY_ROSTER`).
@@ -199,6 +208,8 @@ export const appConfig: ApplicationConfig = {
         provideMissionPlanAnswers(),
         // Zosma world rooms over the relay (`WORLD_ROOM`).
         provideWorldRoom(),
+        // Online play closes for a notice to acknowledge or a ban (`ONLINE_PLAY_GATE`).
+        providePlayerNotices(),
         // The owner-granted Helper badge follows the account session (`/pmd/players/me`'s `helper`).
         provideHelperBadge(),
         // Shared Stadium runs play over the party and the world (`RHYTHM_ROOMS`).

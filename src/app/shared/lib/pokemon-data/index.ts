@@ -114,6 +114,24 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
 
+// Move ranks (doc 87 §3): the rules combat and the move lists read
+export type { MoveRank, MoveRankPoints, MoveRankStep, MoveRankRule, MoveRankExclusion } from './move-ranks';
+export {
+    MOVE_RANK_MAX,
+    MOVE_RANK_POINTS_CAP,
+    addMoveRankPoints,
+    clampMoveRank,
+    moveRankKey,
+    moveRankOf,
+    moveRankPointsOf,
+    moveRankRule,
+    moveRankStep,
+    moveRanksFromPoints,
+    rankedPower,
+} from './move-ranks';
+export type { MoveRankProgress, MoveRankText, MoveRankTranslate } from './move-rank-progress';
+export { moveRankAria, moveRankDetail, moveRankProgress, moveRankProgressFor } from './move-rank-progress';
+
 // Damage calculator
 export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';
 export type { PMDDamageExplanation, PMDDamageModifierId, PMDDamageTrace } from './pmd-damage';
@@ -136,7 +154,7 @@ export { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 
 // Move mechanics: the one record combat reads instead of the dex (doc 83 §2)
 export type { MechanicField, MoveMechanics } from './pmd-move-mechanics';
-export { getMoveMechanics, MOVE_CATEGORY_RULES } from './pmd-move-mechanics';
+export { getMoveMechanics, MOVE_CATEGORY_RULES, moveIgnoresAbilities } from './pmd-move-mechanics';
 export type {
     DamageFraction,
     GuardPunishment,

@@ -254,6 +254,9 @@ describe('team & guild register — the party as the first cells of one box of i
                     partnerRosterId: 'mon-0002',
                     rankPoints: 0,
                     settings: { ...settings },
+                    // The team's move rank points (doc 87 §5), for the Info
+                    // panel's rank meters.
+                    moveRanks: { tackle: 32, bite: 250 },
                 }),
             // Writes through, as the real one does: an id, or no key at all.
             setTownLook: vi.fn((id: string | null) => {
@@ -936,6 +939,29 @@ describe('team & guild register — the party as the first cells of one box of i
         expect(text).toContain('+2 from vitamins');
         // Under the panel's own h3, so its sections are level 4.
         expect(sheet.querySelector('[role="heading"]')!.getAttribute('aria-level')).toBe('4');
+    });
+
+    it('gives each rankable move on the Info panel a rank meter of its own, and every move its rank in words (doc 87 §7)', async () => {
+        await chooseFromMenu(cell('mon-0004'), 'Info');
+        const item = (move: string) =>
+            [...pane().querySelectorAll<HTMLElement>('.detail-moves li')].find(
+                li => li.querySelector('strong')!.textContent!.trim() === move,
+            )!;
+        // The list item is not a control, so the meter is a meter.
+        const tackle = item('Tackle').querySelector('[role="meter"]')!;
+        expect(tackle.getAttribute('aria-label')).toBe('Tackle rank');
+        expect(tackle.getAttribute('aria-valuenow')).toBe('32');
+        expect(tackle.getAttribute('aria-valuetext')).toBe('Rank 2 of 5, 32 of 50 points');
+        expect(item('Tackle').querySelector('.chip')!.textContent!.trim()).toBe('R2');
+        expect(item('Tackle').querySelector('.rank-detail')!.textContent!.trim()).toBe('Rank 2 (32 / 50): Power 41 (+1), PP 30');
+        expect(item('Bite').querySelector('.max-word')!.textContent!.trim()).toBe('Max');
+        // A move the team never used: rank 1, an empty bar.
+        expect(item('Quick Attack').querySelector('[role="meter"]')!.getAttribute('aria-valuetext')).toBe(
+            'Rank 1 of 5, 0 of 15 points',
+        );
+        // A status move: no chip, no bar, and says so in words.
+        expect(item('Sand Attack').querySelector('app-move-rank-meter')).toBeNull();
+        expect(item('Sand Attack').querySelector('.rank-detail')!.textContent!.trim()).toBe("Doesn't rank");
     });
 
     // ─── IQ skills on and off (owner 2026-12-10) ───

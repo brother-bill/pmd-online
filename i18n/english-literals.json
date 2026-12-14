@@ -52,7 +52,7 @@
         },
         "src/app/core/services/crash-report/expected-network.ts": {
             "count": 19,
-            "reason": "internal 19: Sentry degradation message prefixes matched to budget kinds; never rendered"
+            "reason": "internal 14: Sentry degradation message prefixes matched to budget kinds; never rendered"
         },
         "src/app/core/services/crash-report/foreign-reports.ts": {
             "count": 2,
@@ -68,11 +68,11 @@
         },
         "src/app/core/services/database/save-database-closed.ts": {
             "count": 6,
-            "reason": "internal 6: degradation report message (CrashReportService), never rendered"
+            "reason": "internal 5: degradation report message (CrashReportService), never rendered"
         },
         "src/app/core/services/database/save-database-deleted.ts": {
             "count": 4,
-            "reason": "internal 4: browser and Dexie error text matched to detect a deleted database or a bare transaction abort"
+            "reason": "internal 3: browser error text matched to detect a deleted database"
         },
         "src/app/core/services/database/save-storage-unavailable.ts": {
             "count": 2,
@@ -111,7 +111,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts": {
-            "count": 189,
+            "count": 191,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-diff.ts": {
@@ -217,6 +217,10 @@
         "src/app/features/dungeon/lib/turn-system/faint-song.ts": {
             "count": 1,
             "reason": "internal 1: move name passed to the move lookup"
+        },
+        "src/app/features/dungeon/lib/turn-system/floor-condition-type.ts": {
+            "count": 3,
+            "reason": "internal 3: move name compared with the move being resolved"
         },
         "src/app/features/dungeon/lib/turn-system/iq-skills.ts": {
             "count": 41,
@@ -398,6 +402,14 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-stories/lib/keeper-to-pack.ts": {
+            "count": 4,
+            "reason": "internal 4: a converted Keeper scene's premise wording, a working description nothing shows a player yet; PS-9 keys it before a template ships, since no template may hold inline text (doc 90 §1.6, as built by PS-2)"
+        },
+        "src/app/features/player-stories/lib/validate-pack.ts": {
+            "count": 36,
+            "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
+        },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
             "count": 8,
             "reason": "dev-only 8: click trace for the test API / debugging (restaurant clickTrace)"
@@ -451,11 +463,11 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 627,
+            "count": 648,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
-            "count": 15,
+            "count": 17,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-stage/story-stage-catalog.ts": {
@@ -587,7 +599,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1379,
+            "count": 1397,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -610,6 +622,18 @@
             "count": 102,
             "reason": "internal 102: English source of dungeon.name.<id> (already translated en/es/ja); displayName is the no-pack fallback, rea…"
         },
+        "src/app/shared/config/exclusive-items/eos-exclusive-items.generated.ts": {
+            "count": 1219,
+            "reason": "data-known 1219: Explorers of Sky exclusive item source table (doc 88): item, species, dungeon and episode names under #5348; nothing renders it yet"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-effects.ts": {
+            "count": 42,
+            "reason": "internal 42: EXCLUSIVE_EFFECT_ENGINE path notes, read only by the exclusive item audit (docs/audit), never rendered"
+        },
+        "src/app/shared/config/exclusive-items/exclusive-item-additions.ts": {
+            "count": 14,
+            "reason": "data-known 14: the Fairy exclusive item family (doc 88 §2.5): item names under #5348 and the addition note; nothing renders it yet"
+        },
         "src/app/shared/config/flat-furniture-3d.config.ts": {
             "count": 1,
             "reason": "internal 1: reason doc field of a hidden 3D row, never rendered"
@@ -623,8 +647,8 @@
             "reason": "data-known 344: keyed already: furniture surfaces render story.home.furniture.sign (nameKey); label is only the ItemDef/bag…"
         },
         "src/app/shared/config/item-registry.ts": {
-            "count": 205,
-            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348"
+            "count": 347,
+            "reason": "data-known 125: item name/description text (registry rows, describeItem), the Tunnel Wand's name and Info line, the apples' max-belly line and the Stamina Band's held line included: #5348; TM_LIST's and SCARLET_VIOLET_TM_LIST's move names, which stay English (owner)"
         },
         "src/app/shared/config/maps/map-preview-registry.ts": {
             "count": 72,
@@ -659,8 +683,8 @@
             "reason": "internal 3: doc field why (why the NPC has no talk), never rendered"
         },
         "src/app/shared/config/town/world-map.config.ts": {
-            "count": 2,
-            "reason": "internal 2: terrain is the painter's brief (interface says not UI text), never rendered"
+            "count": 3,
+            "reason": "internal 3: terrain is the painter's brief (interface says not UI text), never rendered"
         },
         "src/app/shared/config/trap-table.ts": {
             "count": 2,

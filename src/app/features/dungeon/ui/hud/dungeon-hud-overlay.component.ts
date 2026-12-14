@@ -42,6 +42,7 @@ import {
 import { EMPTY_HUD_WATCH, hudAnnouncements, type HudWatch, type HudWatchMember } from './hud-announcements';
 import {
     HUD_FOCUS_GROUPS,
+    focusFromKeyboard,
     hudFocusTarget,
     logLineSpoken,
     nextHudFocusGroup,
@@ -87,6 +88,14 @@ import {
     type InputAction,
 } from '../../../../shared/config/input-bindings.config';
 import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
+import {
+    HUD_PAD_ACTIONS,
+    hudActionForPadName,
+    hudInputLive,
+    hudPadActionName,
+    hudPadButtons,
+    type HudInputState,
+} from './hud-pad-actions';
 
 /**
  * Who answers a `dhud.*` key right now (doc 69 §6.2): nobody while the
@@ -94,13 +103,8 @@ import { acceptsTypedText } from '../../../../shared/lib/input/typed-text';
  * owns input, or the key is typed into a text field, or carries a modifier
  * other than Shift (Shift+digit is a quick item).
  */
-export function hudKeysLive(
-    event: KeyboardEvent,
-    state: { dungeonActive: boolean; dialogOpen: boolean; groundMenuOpen: boolean; moveWheelOpen: boolean; cutscene: boolean },
-): boolean {
-    if (!state.dungeonActive || state.dialogOpen || state.groundMenuOpen || state.moveWheelOpen || state.cutscene) {
-        return false;
-    }
+export function hudKeysLive(event: KeyboardEvent, state: HudInputState): boolean {
+    if (!hudInputLive(state)) return false;
     if (event.defaultPrevented || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return false;
     return !acceptsTypedText(event.target);
 }
@@ -153,6 +157,8 @@ const PAD_ARROWS: Readonly<Record<string, string>> = {
     host: {
         '(document:keydown)': 'onKeydown($event)',
         '(document:focusin)': 'onFocusIn($event)',
+        '(document:focusout)': 'onFocusOut($event)',
+        '(document:pointerdown)': 'onPointerDown($event)',
         '[class.side-compact]': 'sideCompact()',
         '[class.phone]': 'layout.phone()',
     },
@@ -724,6 +730,7 @@ export class DungeonHudOverlayComponent {
 
     constructor() {
         this.registerFocusPad();
+        this.registerActionPad();
         this.answerQuickSlotPresses();
         this.answerWheelRestores();
         this.watchForAnnouncements();
@@ -893,16 +900,49 @@ export class DungeonHudOverlayComponent {
             this.leaveFocusMode(true);
             return;
         }
-        const live = hudKeysLive(event, {
+        if (!hudKeysLive(event, this.inputState())) return;
+        const action = this.bindings.actionFor(event, DUNGEON_ACTIONS);
+        if (action && this.runAction(action)) event.preventDefault();
+    }
+
+    /** What the keys' and the buttons' one guard reads (`hudInputLive`). */
+    private inputState(): HudInputState {
+        return {
             dungeonActive: this.store.dungeonActive(),
             dialogOpen: this.dialogs.hasOpenDialogs(),
             groundMenuOpen: this.store.groundMenuOpen(),
             moveWheelOpen: this.store.moveWheelOpen(),
             cutscene: this.store.cutsceneActive(),
+        };
+    }
+
+    /**
+     * The pad's half of the direct keys (#6105): every `dhud.*` action in
+     * `HUD_PAD_ACTIONS` registered on its bound buttons, re-registered when
+     * the player remaps, minus the floor's own buttons (`hudPadButtons`). A
+     * down press runs the action under the keys' own guard. No auto-repeat:
+     * a held button is one cast or one item, as a held key is
+     * (`event.repeat`).
+     */
+    private registerActionPad(): void {
+        for (const action of HUD_PAD_ACTIONS) {
+            effect(() => {
+                const buttons = hudPadButtons(this.bindings.buttonsFor(action));
+                untracked(() =>
+                    this.gamepad.registerAction(hudPadActionName(action), { gamepad: { buttons }, repeat: false }),
+                );
+            });
+        }
+        inject(DestroyRef).onDestroy(() => {
+            for (const action of HUD_PAD_ACTIONS) this.gamepad.unregisterAction(hudPadActionName(action));
         });
-        if (!live) return;
-        const action = this.bindings.actionFor(event, DUNGEON_ACTIONS);
-        if (action && this.runAction(action)) event.preventDefault();
+    }
+
+    /** One pad press of a bound HUD action. Public for specs; false when nothing answered. */
+    onActionPad(name: string): boolean {
+        const action = hudActionForPadName(name);
+        if (!action || !hudInputLive(this.inputState())) return false;
+        return this.runAction(action);
     }
 
     /** Run one HUD action; false when it is not one this build answers. */
@@ -1192,15 +1232,82 @@ export class DungeonHudOverlayComponent {
         this.leaveFocusMode(true);
     }
 
-    /** Focus leaving every HUD group (a click on the game, a dialog) ends the mode. */
+    /**
+     * Focus leaving every HUD group (a click on the game, a dialog) ends the
+     * mode. Keyboard focus ARRIVING in a group with the mode off starts it
+     * (owner 2026-12-09: "I can't tab through the HUD UI"): a Tab or
+     * Shift+Tab from the game onto a move card, a quick slot or the map is
+     * the F6 press without the F6, so the walker lets go of the arrows,
+     * which the roving toolbar there answers instead. Leaving is the same
+     * as ever: Escape, a click on the game, or Tab out of every group.
+     */
     protected onFocusIn(event: FocusEvent): void {
-        if (!this.store.hudFocusActive()) return;
         const target = event.target;
+        if (!this.store.hudFocusActive()) {
+            if (target instanceof HTMLElement) this.enterOnKeyboardFocus(target);
+            return;
+        }
         if (target instanceof HTMLElement && this.inAnyGroup(target)) {
             this.focusGroup = this.groupOf(target) ?? this.focusGroup;
             return;
         }
         this.leaveFocusMode(false);
+    }
+
+    /**
+     * The mode, from a Tab rather than F6: only for keyboard focus (a
+     * pointer press on a HUD button takes none, and the walker keeps its
+     * keys), only where F6 itself would enter, and never for the log: the
+     * chat panel holds the game's keys itself while it has focus
+     * (`ChatService.inputCaptured`), and a click on its field is keyboard
+     * focus too, by the browser's rule for a text field.
+     */
+    private enterOnKeyboardFocus(target: HTMLElement): void {
+        const group = this.groupOf(target);
+        if (group === null || group === 'log' || !this.focusIsKeyboard(target)) return;
+        if (!this.store.dungeonActive() || this.store.cutsceneActive()) return;
+        if (this.dialogs.hasOpenDialogs() || this.store.groundMenuOpen() || this.store.moveWheelOpen()) return;
+        this.returnFocus = null;
+        this.store.setHudFocusActive(true);
+        this.focusGroup = group;
+    }
+
+    /** Whether `el` took focus from the keyboard. A seam for specs (jsdom has no focus modality). */
+    protected focusIsKeyboard(el: HTMLElement): boolean {
+        return focusFromKeyboard(el);
+    }
+
+    /**
+     * Focus going nowhere in the mode: Tab past the page's last control, or
+     * the focused control removed under it. Once the dispatch is over, a
+     * page that still has the window's focus with nothing focused hands the
+     * game its keys back. The window losing focus (another app, the
+     * browser's own toolbar) is not that: the control is still focused
+     * when the player comes back.
+     */
+    protected onFocusOut(event: FocusEvent): void {
+        if (!this.store.hudFocusActive() || event.relatedTarget !== null) return;
+        setTimeout(() => {
+            if (!this.store.hudFocusActive() || !this.document.hasFocus()) return;
+            const active = this.document.activeElement;
+            if (active === null || active === this.document.body) this.leaveFocusMode(false);
+        });
+    }
+
+    /**
+     * A press on the game in the mode ends it. Phaser cancels the canvas's
+     * mousedown, so the browser moves focus nowhere and `onFocusIn` never
+     * hears it: without this, a player who Tabbed onto a move card and
+     * clicked the floor could not walk until Escape. A press on the HUD
+     * itself (a group) or in an overlay pane is not on the game.
+     */
+    protected onPointerDown(event: PointerEvent): void {
+        if (!this.store.hudFocusActive()) return;
+        const target = event.composedPath()[0] ?? event.target;
+        const element = target instanceof Element ? target : target instanceof Node ? target.parentElement : null;
+        if (!element) return;
+        if (element.closest('[data-hud-group], .cdk-overlay-container')) return;
+        this.leaveFocusMode(true);
     }
 
     private focusTarget(group: HudFocusGroup): HTMLElement | null {
@@ -1226,17 +1333,17 @@ export class DungeonHudOverlayComponent {
 
     /**
      * The pad's half of the mode: R3 (or whatever `dhud.hud-focus` is bound
-     * to) steps it like F6; inside it the d-pad walks the focused group as
+     * to, minus the floor's own buttons) steps it like F6; inside it the d-pad walks the focused group as
      * arrow keys, A presses the focused control and B leaves.
      */
     private registerFocusPad(): void {
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS);
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons: [...buttons] } }));
+            const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_HUD_FOCUS));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.TOGGLE, { gamepad: { buttons } }));
         });
         effect(() => {
-            const buttons = this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK);
-            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons: [...buttons] } }));
+            const buttons = hudPadButtons(this.bindings.buttonsFor(INPUT_ACTIONS.DUNGEON_MAP_WALK));
+            untracked(() => this.gamepad.registerAction(HUD_FOCUS_PAD.MAP, { gamepad: { buttons } }));
         });
         const fixed: [string, number][] = [
             [HUD_FOCUS_PAD.UP, LibGamepadButton.DPAD_UP],
@@ -1252,6 +1359,7 @@ export class DungeonHudOverlayComponent {
             .pipe(takeUntilDestroyed(inject(DestroyRef)))
             .subscribe(event => {
                 if (event.type !== 'down') return;
+                if (this.onActionPad(event.action)) return;
                 this.onFocusPad(event.action);
             });
     }

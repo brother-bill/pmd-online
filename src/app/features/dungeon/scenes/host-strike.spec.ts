@@ -101,6 +101,22 @@ describe('resolveHostedStrike (doc 55 ticket 6)', () => {
         expect(typeof struggle !== 'string' && struggle.moveName).toBe('Tackle');
     });
 
+    it('resolves at the sheet’s move ranks, and names the moves that hurt a foe for the attacker to earn from (doc 87 §6)', () => {
+        const ranked: CombatSheet = { ...SHEET, moveRanks: [5, 1, 1, 1] };
+        const plain = resolveHostedStrike(hosted(partyStrikeWorld()).host, PEER_ID, 2, strike({ moveName: 'Thunder Shock' }));
+        const world = partyStrikeWorld(ranked);
+        const up = resolveHostedStrike(hosted(world).host, PEER_ID, 2, strike({ moveName: 'Thunder Shock', sheet: ranked }));
+        if (typeof plain === 'string' || typeof up === 'string') throw new Error('refused');
+        // Thunder Shock 40 → 44 at rank 5, on the same draws.
+        expect(up.strikes[0].hits[0].damage).toBeGreaterThan(plain.strikes[0].hits[0].damage);
+        expect(world.mirror.moveRanks).toEqual({ thundershock: 5 });
+        // It heads a link to Quick Attack, and each move that hurt a foe is named once.
+        const hurtBy = up.foeHurtBy ?? [];
+        expect(hurtBy[0]).toBe('Thunder Shock');
+        expect(hurtBy.every(move => ['Thunder Shock', 'Quick Attack'].includes(move))).toBe(true);
+        expect(new Set(hurtBy).size).toBe(hurtBy.length);
+    });
+
     it('resolves an uncapped sheet at the run cap, and says so on the mp log', () => {
         const capped: CombatSheet = { ...SHEET, level: 60 };
         const world = partyStrikeWorld(capped);

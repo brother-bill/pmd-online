@@ -4,6 +4,7 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from './balance.config';
 import { DEPOSIT_BOXES } from './deposit-box.config';
 import type { EvolutionBand } from './evolution-band.config';
+import type { EosExclusiveItem } from './exclusive-items/exclusive-item-source';
 import { COMPOST_ITEM_ID, LUCKY_CHARM_ITEM_ID, SHOVEL_ITEM_ID } from './flower-genetics';
 import { FURNITURE_REGISTRY, furniturePrice, getFurnitureDef } from './furniture-registry';
 import { SWATCH_LIST, getSwatchDef, swatchPrice, swatchTexture } from './swatch-registry';
@@ -293,11 +294,11 @@ export interface ItemDef {
     /** Appears in dungeon floor loot pools. */
     floorLoot?: boolean;
     /**
-     * Weight inside FLOOR_LOOT_POOL when it differs from `shopWeight`
+     * Base weight in the floor-loot pools when it differs from `shopWeight`
      * (furniture, doc 22 §5.2: a common shop row but a rare drop). Absent =
      * `shopWeight`, which is what every consumable used until the Reviver
      * Seed's 1.5 (owner 2026-11-04). May be fractional in steps of
-     * 1 / `BALANCE.reviverSeedSupply.floorLootPoolResolution`
+     * 1 / `BALANCE.floorLoot.poolResolution`
      * (`floorLootEntries`).
      */
     lootWeight?: number;
@@ -306,6 +307,13 @@ export interface ItemDef {
     stackable?: boolean;
     /** Particle base name (particle/manifest.json) played on use (doc 06 §3.6). */
     particle?: string;
+    /**
+     * An Explorers of Sky exclusive item (doc 88): it works from the bag. The
+     * name of its row in `EOS_EXCLUSIVE_ITEMS`, and the facts this row
+     * implements, which `exclusive-items-fidelity.spec.ts` holds equal to
+     * that row. No registry row carries one yet (doc 88 §8).
+     */
+    exclusive?: { eosName: string } & Pick<EosExclusiveItem, 'stars' | 'appliesTo' | 'effect'>;
     /**
      * Mega stone (2026-07-16): held by its own species, it lets the LEADER
      * Mega Evolve from the dungeon menu. A party ally holding it stays in
@@ -344,7 +352,29 @@ export interface ItemDef {
      * changing this flag.
      */
     vaultEligible?: boolean;
+    /**
+     * Retired (owner, 2026-12-12; Heat Wave's TM was the first, and was
+     * back on sale the same day, so none is today): no longer sold or found
+     * anywhere. Its definition stays so a saved bag holding it still
+     * loads, the player can still use it, and a counter still buys it back at
+     * `sellPrice`. A retired row carries `shopWeight: 0` and `stallWeight: 0`
+     * (no counter roll, no dungeon stall) and never `floorLoot`; it is left
+     * out of the dungeon TM stalls and Electivire's list (`allTms`), the
+     * wiki's item tables, and the Vault and board reward pools (the market
+     * table's `vaultEligible`, `generate-market-items.ts`).
+     * `retired-items.spec.ts` holds every one of those.
+     */
+    retired?: true;
+    /**
+     * A TM's tier (`TM_LIST`): which dungeon level a TM stall first stocks
+     * it at and what Electivire asks to teach it (`BALANCE.tmSupply`). Set
+     * on every `tm` row and on nothing else.
+     */
+    tmTier?: TmTier;
 }
+
+/** A TM's tier: 1 status disc, 2 workhorse attack, 3 finisher. */
+export type TmTier = 1 | 2 | 3;
 
 /**
  * Key / rescue-reward items (doc 24 §5): the non-stone, non-evolution items
@@ -445,8 +475,8 @@ const GUMMI_DEFS: ItemDef[] = [
 /**
  * One row per teachable move. Generated rather than hand-listed because a TM
  * is entirely described by three facts — which move, what it costs, and what
- * the disc looks like — and thirty-eight copies of the same object literal is
- * thirty-eight chances to mistype one.
+ * the disc looks like — and a hundred copies of the same object literal is
+ * a hundred chances to mistype one.
  *
  * **The disc colour carries the move's TYPE** (2026-10-04): every type has
  * its own `TM_Disc_<Type>` icon, so a Fire TM reads as fire before its Info
@@ -493,67 +523,386 @@ const TM_DISC_BY_TYPE: Partial<Record<TmType, string>> = {
     Dark: 'TM_Disc_Dark.None',
     Fairy: 'TM_Disc_Fairy.None',
 };
-/** `[move, damage class, type, buy, sell]`. Ids are `tm_` + the slugged move name. */
-const TM_LIST: readonly [string, TmKind, TmType, number, number][] = [
-    // The launch ten — ids and prices unchanged, so every saved bag and every
-    // mirrored reference price still resolves.
-    ['Dig', 'phys', 'Ground', 1000, 300],
-    ['Thunderbolt', 'spec', 'Electric', 1500, 450],
-    ['Ice Beam', 'spec', 'Ice', 1500, 450],
-    ['Flamethrower', 'spec', 'Fire', 1500, 450],
-    ['Surf', 'spec', 'Water', 1500, 450],
-    ['Shadow Ball', 'spec', 'Ghost', 1500, 450],
-    ['Earthquake', 'phys', 'Ground', 2500, 750],
-    ['Psychic', 'spec', 'Psychic', 1500, 450],
-    ['Rock Slide', 'phys', 'Rock', 1200, 350],
-    ['Swords Dance', 'stat', 'Normal', 1200, 350],
-    // The catalogue pass. Priced by what they do: a status disc 1,200, a
-    // workhorse attack 1,500, and the 100+ base-power finishers 2,500.
-    ['Aerial Ace', 'phys', 'Flying', 1500, 450],
-    ['Brick Break', 'phys', 'Fighting', 1500, 450],
-    ['Poison Jab', 'phys', 'Poison', 1500, 450],
-    ['Shadow Claw', 'phys', 'Ghost', 1500, 450],
-    ['X-Scissor', 'phys', 'Bug', 1500, 450],
-    ['Dragon Claw', 'phys', 'Dragon', 1500, 450],
-    ['Drain Punch', 'phys', 'Fighting', 1500, 450],
-    ['Iron Tail', 'phys', 'Steel', 2500, 750],
-    ['Stone Edge', 'phys', 'Rock', 2500, 750],
-    ['Energy Ball', 'spec', 'Grass', 1500, 450],
-    ['Sludge Bomb', 'spec', 'Poison', 1500, 450],
-    ['Dark Pulse', 'spec', 'Dark', 1500, 450],
-    ['Dazzling Gleam', 'spec', 'Fairy', 1500, 450],
-    ['Flash Cannon', 'spec', 'Steel', 1500, 450],
-    ['Air Slash', 'spec', 'Flying', 1500, 450],
-    ['Bug Buzz', 'spec', 'Bug', 1500, 450],
-    ['Blizzard', 'spec', 'Ice', 2500, 750],
-    ['Fire Blast', 'spec', 'Fire', 2500, 750],
-    ['Solar Beam', 'spec', 'Grass', 2500, 750],
-    ['Calm Mind', 'stat', 'Psychic', 1200, 350],
-    ['Bulk Up', 'stat', 'Fighting', 1200, 350],
-    ['Agility', 'stat', 'Psychic', 1200, 350],
-    ['Toxic', 'stat', 'Poison', 1200, 350],
-    ['Thunder Wave', 'stat', 'Electric', 1200, 350],
-    ['Will-O-Wisp', 'stat', 'Fire', 1200, 350],
-    ['Protect', 'stat', 'Normal', 1200, 350],
-    ['Light Screen', 'stat', 'Psychic', 1200, 350],
-    ['Reflect', 'stat', 'Psychic', 1200, 350],
+/**
+ * The Scarlet and Violet TMs (owner, 2026-12-12: rule A of doc 06 section
+ * 3.11), in `TM_LIST`'s shape and sold at the end of it. A move gets a disc
+ * here when Scarlet and Violet teach it by TM (a `9M` source in the dex), no
+ * Mystery Dungeon table in `TM_LIST` already decides it, the engine performs
+ * it (`isMoveImplemented`, nothing in `WITHHELD_MOVE_REASONS`) and its
+ * doc-83 check reads `same`. Each is 6,500, what Sky asks for every TM past
+ * TM50. Tier is 1 for a status move, 2 under 100 base power, 3 for 100 or
+ * more. Rows run by the generation that introduced the move, then tier,
+ * then how many species learn it. `scripts/tm-rule.spec.ts` derives the
+ * list from the dex and fails on a move the rule admits that has no row
+ * here, and on a row the rule does not admit.
+ */
+const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
+    // Generation 1.
+    ['Confuse Ray', 'stat', 'Ghost', 1, 6500],
+    ['Amnesia', 'stat', 'Psychic', 1, 6500],
+    ['Metronome', 'stat', 'Normal', 1, 6500],
+    ['Haze', 'stat', 'Ice', 1, 6500],
+    ['Take Down', 'phys', 'Normal', 2, 6500],
+    ['Body Slam', 'phys', 'Normal', 2, 6500],
+    ['Swift', 'spec', 'Normal', 2, 6500],
+    ['Low Kick', 'phys', 'Fighting', 2, 6500],
+    ['Mega Punch', 'phys', 'Normal', 2, 6500],
+    ['Thunder Punch', 'phys', 'Electric', 2, 6500],
+    ['Ice Punch', 'phys', 'Ice', 2, 6500],
+    ['Fire Punch', 'phys', 'Fire', 2, 6500],
+    ['Fire Spin', 'spec', 'Fire', 2, 6500],
+    ['Psybeam', 'spec', 'Psychic', 2, 6500],
+    ['Night Shade', 'spec', 'Ghost', 2, 6500],
+    ['Super Fang', 'phys', 'Normal', 2, 6500],
+    ['Double-Edge', 'phys', 'Normal', 3, 6500],
+    ['Hydro Pump', 'spec', 'Water', 3, 6500],
+    // Generation 2.
+    ['Scary Face', 'stat', 'Normal', 1, 6500],
+    ['Curse', 'stat', 'Ghost', 1, 6500],
+    ['Charm', 'stat', 'Fairy', 1, 6500],
+    ['Encore', 'stat', 'Normal', 1, 6500],
+    ['Spite', 'stat', 'Ghost', 1, 6500],
+    ['Pain Split', 'stat', 'Normal', 1, 6500],
+    ['Mud-Slap', 'spec', 'Ground', 2, 6500],
+    ['Icy Wind', 'spec', 'Ice', 2, 6500],
+    ['Crunch', 'phys', 'Dark', 2, 6500],
+    ['Reversal', 'phys', 'Fighting', 2, 6500],
+    ['Whirlpool', 'spec', 'Water', 2, 6500],
+    ['Metal Claw', 'phys', 'Steel', 2, 6500],
+    ['Outrage', 'phys', 'Dragon', 3, 6500],
+    ['Future Sight', 'spec', 'Psychic', 3, 6500],
+    // Generation 3.
+    ['Helping Hand', 'stat', 'Normal', 1, 6500],
+    ['Iron Defense', 'stat', 'Steel', 1, 6500],
+    ['Imprison', 'stat', 'Psychic', 1, 6500],
+    ['Fake Tears', 'stat', 'Dark', 1, 6500],
+    ['Dragon Dance', 'stat', 'Dragon', 1, 6500],
+    ['Charge', 'stat', 'Electric', 1, 6500],
+    ['Metal Sound', 'stat', 'Steel', 1, 6500],
+    ['Feather Dance', 'stat', 'Flying', 1, 6500],
+    ['Uproar', 'spec', 'Normal', 2, 6500],
+    ['Endeavor', 'phys', 'Normal', 2, 6500],
+    ['Knock Off', 'phys', 'Dark', 2, 6500],
+    ['Mud Shot', 'spec', 'Ground', 2, 6500],
+    ['Hyper Voice', 'spec', 'Normal', 2, 6500],
+    ['Weather Ball', 'spec', 'Normal', 2, 6500],
+    ['Magical Leaf', 'spec', 'Grass', 2, 6500],
+    ['Rock Blast', 'phys', 'Rock', 2, 6500],
+    ['Air Cutter', 'spec', 'Flying', 2, 6500],
+    // Heat Wave's disc, retired on 2026-12-12 and back since (owner,
+    // 2026-12-12): Scarlet and Violet sell it. Same id, so a saved bag's
+    // disc is the same item.
+    ['Heat Wave', 'spec', 'Fire', 2, 6500],
+    ['Muddy Water', 'spec', 'Water', 2, 6500],
+    ['Sand Tomb', 'phys', 'Ground', 2, 6500],
+    ['Icicle Spear', 'phys', 'Ice', 2, 6500],
+    ['Poison Tail', 'phys', 'Poison', 2, 6500],
+    ['Frenzy Plant', 'spec', 'Grass', 3, 6500],
+    ['Blast Burn', 'spec', 'Fire', 3, 6500],
+    ['Hydro Cannon', 'spec', 'Water', 3, 6500],
+    // Generation 4.
+    ['Nasty Plot', 'stat', 'Dark', 1, 6500],
+    ['Tailwind', 'stat', 'Flying', 1, 6500],
+    ['Gravity', 'stat', 'Psychic', 1, 6500],
+    ['Zen Headbutt', 'phys', 'Psychic', 2, 6500],
+    ['Iron Head', 'phys', 'Steel', 2, 6500],
+    ['Earth Power', 'spec', 'Ground', 2, 6500],
+    ['Seed Bomb', 'phys', 'Grass', 2, 6500],
+    ['Fire Fang', 'phys', 'Fire', 2, 6500],
+    ['Bug Bite', 'phys', 'Bug', 2, 6500],
+    ['Ice Fang', 'phys', 'Ice', 2, 6500],
+    ['Thunder Fang', 'phys', 'Electric', 2, 6500],
+    ['Power Gem', 'spec', 'Rock', 2, 6500],
+    ['Vacuum Wave', 'spec', 'Fighting', 2, 6500],
+    ['Aura Sphere', 'spec', 'Fighting', 2, 6500],
+    ['Close Combat', 'phys', 'Fighting', 3, 6500],
+    ['Gunk Shot', 'phys', 'Poison', 3, 6500],
+    ['Leaf Storm', 'spec', 'Grass', 3, 6500],
+    ['Flare Blitz', 'phys', 'Fire', 3, 6500],
+    ['Draco Meteor', 'spec', 'Dragon', 3, 6500],
+    ['Brave Bird', 'phys', 'Flying', 3, 6500],
+    // Generation 5.
+    ['Foul Play', 'phys', 'Dark', 2, 6500],
+    ['Heavy Slam', 'phys', 'Steel', 2, 6500],
+    ['Hex', 'spec', 'Ghost', 2, 6500],
+    ['Electroweb', 'spec', 'Electric', 2, 6500],
+    ['Electro Ball', 'spec', 'Electric', 2, 6500],
+    ['Acid Spray', 'spec', 'Poison', 2, 6500],
+    ['Drill Run', 'phys', 'Ground', 2, 6500],
+    ['Heat Crash', 'phys', 'Fire', 2, 6500],
+    // The three Pledges, Flip Turn, Temper Flare and Tera Blast passed
+    // their doc-83 checks on 2026-12-13 (doc 06 section 3.11, build item 2).
+    ['Grass Pledge', 'spec', 'Grass', 2, 6500],
+    ['Fire Pledge', 'spec', 'Fire', 2, 6500],
+    ['Water Pledge', 'spec', 'Water', 2, 6500],
+    ['Hurricane', 'spec', 'Flying', 3, 6500],
+    // Generation 6.
+    ['Grassy Terrain', 'stat', 'Grass', 1, 6500],
+    ['Electric Terrain', 'stat', 'Electric', 1, 6500],
+    ['Eerie Impulse', 'stat', 'Electric', 1, 6500],
+    ['Misty Terrain', 'stat', 'Fairy', 1, 6500],
+    ['Play Rough', 'phys', 'Fairy', 2, 6500],
+    ['Draining Kiss', 'spec', 'Fairy', 2, 6500],
+    ['Disarming Voice', 'spec', 'Fairy', 2, 6500],
+    ['Phantom Force', 'phys', 'Ghost', 2, 6500],
+    ['Petal Blizzard', 'phys', 'Grass', 2, 6500],
+    // Generation 7.
+    ['Psychic Terrain', 'stat', 'Psychic', 1, 6500],
+    ['Stomping Tantrum', 'phys', 'Ground', 2, 6500],
+    ['Liquidation', 'phys', 'Water', 2, 6500],
+    ['High Horsepower', 'phys', 'Ground', 2, 6500],
+    ['Lunge', 'phys', 'Bug', 2, 6500],
+    ['Pollen Puff', 'spec', 'Bug', 2, 6500],
+    ['Solar Blade', 'phys', 'Grass', 3, 6500],
+    // Generation 8.
+    ['Coaching', 'stat', 'Fighting', 1, 6500],
+    ['Body Press', 'phys', 'Fighting', 2, 6500],
+    ['Lash Out', 'phys', 'Dark', 2, 6500],
+    ['Skitter Smack', 'phys', 'Bug', 2, 6500],
+    ['Dual Wingbeat', 'phys', 'Flying', 2, 6500],
+    ['Scale Shot', 'phys', 'Dragon', 2, 6500],
+    ['Scorching Sands', 'spec', 'Ground', 2, 6500],
+    ['Breaking Swipe', 'phys', 'Dragon', 2, 6500],
+    ['Flip Turn', 'phys', 'Water', 2, 6500],
+    ['Triple Axel', 'phys', 'Ice', 2, 6500],
+    ['Meteor Beam', 'spec', 'Rock', 3, 6500],
+    ['Steel Beam', 'spec', 'Steel', 3, 6500],
+    ['Misty Explosion', 'spec', 'Fairy', 3, 6500],
+    // Generation 9.
+    ['Snowscape', 'stat', 'Ice', 1, 6500],
+    ['Tera Blast', 'spec', 'Normal', 2, 6500],
+    ['Trailblaze', 'phys', 'Grass', 2, 6500],
+    ['Chilling Water', 'spec', 'Water', 2, 6500],
+    ['Pounce', 'phys', 'Bug', 2, 6500],
+    ['Temper Flare', 'phys', 'Fire', 2, 6500],
+    ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
+    ['Upper Hand', 'phys', 'Fighting', 2, 6500],
+    ['Hard Press', 'phys', 'Steel', 2, 6500],
 ];
+/** The Scarlet and Violet rows' moves, which `scripts/tm-rule.spec.ts` holds to the rule. */
+export const SCARLET_VIOLET_TM_MOVES: readonly string[] = SCARLET_VIOLET_TM_LIST.map(([move]) => move);
+/**
+ * `[move, damage class, type, tier, buy]`. Ids are `tm_` + the slugged move
+ * name.
+ *
+ * **Buy is Explorers of Sky's Kecleon price, per move** (owner, 2026-12-12):
+ * TM01 to TM50 as Sky's table lists them (6,000 to 9,000), 6,500 for every
+ * TM from TM51 up, and 7,500 for the HMs. A disc Sky's shop does not price
+ * (its weather TMs, Double Team, Rock Tomb, and every disc from the later
+ * games) takes the 6,500 Sky gives every TM past TM50. Sell is
+ * `BALANCE.tmSupply.sellShare` (10%) of buy. Before that every disc sat on a
+ * ladder of our own: 1,200 a status disc, 1,500 an attack, 2,500 a finisher.
+ *
+ * **Tier is the disc's, not its price's** (owner, 2026-12-12): 1 a status
+ * disc, 2 a workhorse attack, 3 a 100+ base-power finisher. Sky's prices do
+ * not follow power (Earthquake 6,500, Dragon Claw 8,000), so the tier a TM
+ * stall and Electivire read is stated here; every disc kept the tier the
+ * old ladder gave it (Dig, a launch disc priced under the ladder, is 1).
+ */
+const TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [
+    // The launch ten — ids unchanged, so every saved bag still resolves.
+    ['Dig', 'phys', 'Ground', 1, 6500],
+    ['Thunderbolt', 'spec', 'Electric', 2, 8000],
+    ['Ice Beam', 'spec', 'Ice', 2, 8000],
+    ['Flamethrower', 'spec', 'Fire', 2, 8000],
+    ['Surf', 'spec', 'Water', 2, 7500],
+    ['Shadow Ball', 'spec', 'Ghost', 2, 6500],
+    ['Earthquake', 'phys', 'Ground', 3, 6500],
+    ['Psychic', 'spec', 'Psychic', 2, 6000],
+    ['Rock Slide', 'phys', 'Rock', 1, 6500],
+    ['Swords Dance', 'stat', 'Normal', 1, 6500],
+    // The catalogue pass.
+    ['Aerial Ace', 'phys', 'Flying', 2, 7500],
+    ['Brick Break', 'phys', 'Fighting', 2, 6500],
+    ['Poison Jab', 'phys', 'Poison', 2, 6500],
+    ['Shadow Claw', 'phys', 'Ghost', 2, 6500],
+    ['X-Scissor', 'phys', 'Bug', 2, 6500],
+    ['Dragon Claw', 'phys', 'Dragon', 2, 8000],
+    ['Drain Punch', 'phys', 'Fighting', 2, 6500],
+    ['Iron Tail', 'phys', 'Steel', 3, 8000],
+    ['Stone Edge', 'phys', 'Rock', 3, 6500],
+    ['Energy Ball', 'spec', 'Grass', 2, 6500],
+    ['Sludge Bomb', 'spec', 'Poison', 2, 7500],
+    ['Dark Pulse', 'spec', 'Dark', 2, 6500],
+    ['Dazzling Gleam', 'spec', 'Fairy', 2, 6500],
+    ['Flash Cannon', 'spec', 'Steel', 2, 6500],
+    // Air Slash, Bug Buzz and Agility (below) are in no Mystery Dungeon
+    // table. They are Scarlet and Violet TMs, so that list's rule keeps
+    // them on sale (#6499, owner 2026-12-12).
+    ['Air Slash', 'spec', 'Flying', 2, 6500],
+    ['Bug Buzz', 'spec', 'Bug', 2, 6500],
+    ['Blizzard', 'spec', 'Ice', 3, 9000],
+    ['Fire Blast', 'spec', 'Fire', 3, 9000],
+    ['Solar Beam', 'spec', 'Grass', 3, 7000],
+    ['Calm Mind', 'stat', 'Psychic', 1, 8000],
+    ['Bulk Up', 'stat', 'Fighting', 1, 8000],
+    ['Agility', 'stat', 'Psychic', 1, 6500],
+    ['Toxic', 'stat', 'Poison', 1, 6000],
+    ['Thunder Wave', 'stat', 'Electric', 1, 6500],
+    ['Will-O-Wisp', 'stat', 'Fire', 1, 6500],
+    ['Protect', 'stat', 'Normal', 1, 6000],
+    ['Light Screen', 'stat', 'Psychic', 1, 6500],
+    ['Reflect', 'stat', 'Psychic', 1, 6500],
+    // The Explorers of Sky pass (Discord, owner-approved 2026-12-10, epic
+    // #84): every Sky TM and HM the list above lacked. Left out, each for the reason `WITHHELD_MOVE_REASONS` gives:
+    // Skill Swap, Snatch, Recycle, Stealth Rock and Sleep Talk (the engine
+    // cannot perform them), and Cut, Vacuum-Cut and Wide Slash, which the
+    // dex does not carry (doc 06 section 3.10). Dive came in the later-games
+    // pass below.
+    ['Focus Punch', 'phys', 'Fighting', 3, 6000],
+    ['Water Pulse', 'spec', 'Water', 2, 7500],
+    ['Roar', 'stat', 'Normal', 1, 6000],
+    ['Hail', 'stat', 'Ice', 1, 6500],
+    ['Bullet Seed', 'phys', 'Grass', 2, 6000],
+    ['Hidden Power', 'spec', 'Normal', 2, 6500],
+    ['Sunny Day', 'stat', 'Fire', 1, 6500],
+    ['Taunt', 'stat', 'Dark', 1, 6000],
+    ['Hyper Beam', 'spec', 'Normal', 3, 9000],
+    ['Rain Dance', 'stat', 'Water', 1, 6500],
+    ['Giga Drain', 'spec', 'Grass', 2, 7000],
+    ['Safeguard', 'stat', 'Normal', 1, 6500],
+    ['Frustration', 'phys', 'Normal', 2, 6000],
+    ['Thunder', 'spec', 'Electric', 3, 9000],
+    ['Return', 'phys', 'Normal', 2, 6500],
+    ['Double Team', 'stat', 'Normal', 1, 6500],
+    ['Shock Wave', 'spec', 'Electric', 2, 7500],
+    ['Sandstorm', 'stat', 'Rock', 1, 6500],
+    ['Rock Tomb', 'phys', 'Rock', 2, 6500],
+    ['Torment', 'stat', 'Dark', 1, 6000],
+    ['Facade', 'phys', 'Normal', 2, 6000],
+    ['Secret Power', 'phys', 'Normal', 2, 6500],
+    ['Rest', 'stat', 'Psychic', 1, 6500],
+    ['Attract', 'stat', 'Normal', 1, 6500],
+    ['Thief', 'phys', 'Dark', 2, 6500],
+    ['Steel Wing', 'phys', 'Steel', 2, 7000],
+    ['Overheat', 'spec', 'Fire', 3, 6500],
+    ['Roost', 'stat', 'Flying', 1, 6500],
+    ['Focus Blast', 'spec', 'Fighting', 3, 6500],
+    ['False Swipe', 'phys', 'Normal', 2, 6500],
+    ['Brine', 'spec', 'Water', 2, 6500],
+    ['Fling', 'phys', 'Dark', 2, 6500],
+    ['Charge Beam', 'spec', 'Electric', 2, 6500],
+    ['Endure', 'stat', 'Normal', 1, 6500],
+    ['Dragon Pulse', 'spec', 'Dragon', 2, 6500],
+    ['Silver Wind', 'spec', 'Bug', 2, 6500],
+    ['Embargo', 'stat', 'Dark', 1, 6500],
+    ['Explosion', 'phys', 'Normal', 3, 6500],
+    ['Payback', 'phys', 'Dark', 2, 6500],
+    ['Giga Impact', 'phys', 'Normal', 3, 6500],
+    ['Rock Polish', 'stat', 'Rock', 1, 6500],
+    ['Flash', 'stat', 'Normal', 1, 6500],
+    ['Avalanche', 'phys', 'Ice', 2, 6500],
+    ['Gyro Ball', 'phys', 'Steel', 2, 6500],
+    ['Psych Up', 'stat', 'Normal', 1, 6500],
+    ['Captivate', 'stat', 'Normal', 1, 6500],
+    ['Natural Gift', 'phys', 'Normal', 2, 6500],
+    ['Dream Eater', 'spec', 'Psychic', 3, 6500],
+    ['Grass Knot', 'spec', 'Grass', 2, 6500],
+    ['Swagger', 'stat', 'Normal', 1, 6500],
+    ['Pluck', 'phys', 'Flying', 2, 6500],
+    ['U-turn', 'phys', 'Bug', 2, 6500],
+    ['Substitute', 'stat', 'Normal', 1, 6500],
+    ['Trick Room', 'stat', 'Psychic', 1, 6500],
+    // Sky's HMs are TMs in a dungeon game (no field moves to keep).
+    ['Fly', 'phys', 'Flying', 2, 7500],
+    ['Strength', 'phys', 'Normal', 2, 7500],
+    ['Defog', 'stat', 'Flying', 1, 7500],
+    ['Rock Smash', 'phys', 'Fighting', 2, 7500],
+    ['Waterfall', 'phys', 'Water', 2, 7500],
+    ['Rock Climb', 'phys', 'Normal', 2, 7500],
+    // Asked for by name in the same thread. Work Up is a Rescue Team DX TM;
+    // Heat Wave, the other, is in no Mystery Dungeon table and is sold as a
+    // Scarlet and Violet TM (below).
+    ['Work Up', 'stat', 'Normal', 1, 6500],
+    // The later games (owner, 2026-12-12, doc 06 section 3.10): Sky's Dive,
+    // missed by the pass above, and every TM Super Mystery Dungeon or Rescue
+    // Team DX sells that this list lacked. Nature Power
+    // is left out for the reason `WITHHELD_MOVE_REASONS` gives.
+    ['Dive', 'phys', 'Water', 2, 6500],
+    // In both Super Mystery Dungeon and Rescue Team DX.
+    ['Acrobatics', 'phys', 'Flying', 2, 6500],
+    ['Bulldoze', 'phys', 'Ground', 2, 6500],
+    ['Confide', 'stat', 'Normal', 1, 6500],
+    ['Dragon Tail', 'phys', 'Dragon', 2, 6500],
+    ['Echoed Voice', 'spec', 'Normal', 2, 6500],
+    ['Flame Charge', 'phys', 'Fire', 2, 6500],
+    ['Frost Breath', 'spec', 'Ice', 2, 6500],
+    ['Infestation', 'spec', 'Bug', 2, 6500],
+    ['Low Sweep', 'phys', 'Fighting', 2, 6500],
+    ['Psyshock', 'spec', 'Psychic', 2, 6500],
+    ['Quash', 'stat', 'Dark', 1, 6500],
+    ['Round', 'spec', 'Normal', 2, 6500],
+    ['Scald', 'spec', 'Water', 2, 6500],
+    ['Sky Drop', 'phys', 'Flying', 2, 6500],
+    ['Sludge Wave', 'spec', 'Poison', 2, 6500],
+    ['Smack Down', 'phys', 'Rock', 2, 6500],
+    ['Snarl', 'spec', 'Dark', 2, 6500],
+    ['Venoshock', 'spec', 'Poison', 2, 6500],
+    ['Volt Switch', 'spec', 'Electric', 2, 6500],
+    ['Wild Charge', 'phys', 'Electric', 2, 6500],
+    // Super Mystery Dungeon only.
+    ['Hone Claws', 'stat', 'Dark', 1, 6500],
+    ['Incinerate', 'spec', 'Fire', 2, 6500],
+    ['Power-Up Punch', 'phys', 'Fighting', 2, 6500],
+    ['Retaliate', 'phys', 'Normal', 2, 6500],
+    ['Struggle Bug', 'spec', 'Bug', 2, 6500],
+    // Rescue Team DX only.
+    ['Aurora Veil', 'stat', 'Ice', 1, 6500],
+    ['Brutal Swing', 'phys', 'Dark', 2, 6500],
+    ['Leech Life', 'phys', 'Bug', 2, 6500],
+    ['Smart Strike', 'phys', 'Steel', 2, 6500],
+    // Scarlet and Violet: `SCARLET_VIOLET_TM_LIST` above.
+    ...SCARLET_VIOLET_TM_LIST,
+];
+/**
+ * TMs no longer sold or found (`ItemDef.retired`), in `TM_LIST`'s shape.
+ * None today. Heat Wave's was the first (owner, 2026-12-12: no Mystery
+ * Dungeon game has a Heat Wave TM), and came back the same day as a
+ * Scarlet and Violet TM (doc 06 sections 3.10 and 3.11).
+ */
+const RETIRED_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][] = [];
 /** `Will-O-Wisp` → `will_o_wisp`. Stable for every launch id (`Dig` → `dig`). */
 export function tmItemId(move: string): string {
     return `tm_${move.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}`;
 }
-const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, buyPrice, sellPrice]) =>
+/** What a counter pays for a disc: `BALANCE.tmSupply.sellShare` of its price. */
+function tmSellPrice(buyPrice: number): number {
+    return Math.round(buyPrice * BALANCE.tmSupply.sellShare);
+}
+const TM_DEFS: ItemDef[] = TM_LIST.map(([move, kind, type, tmTier, buyPrice]) =>
     def({
         id: tmItemId(move),
         name: `TM ${move}`,
+        // "a TM Acrobatics": the article belongs to "TM", never to a move
+        // name that ends like a plural (`indefinite-item.spec.ts`).
+        article: 'a',
         category: 'tm',
         texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
         buyPrice,
-        sellPrice,
+        sellPrice: tmSellPrice(buyPrice),
+        tmTier,
         effect: { kind: 'teach-move', move },
-        // Shop-only, like every TM before them: a disc on the floor of a
-        // starter dungeon is a move thirty levels early.
+        // Never floor loot: a disc on the floor of a starter dungeon is a
+        // move thirty levels early. A dungeon sells them instead, by depth
+        // (`tm-stall.config.ts`), and Electivire teaches them for crafted
+        // materials (`tm-tutor.ts`).
         shopWeight: 1,
+    }),
+);
+const RETIRED_TM_DEFS: ItemDef[] = RETIRED_TM_LIST.map(([move, kind, type, tmTier, buyPrice]) =>
+    def({
+        id: tmItemId(move),
+        name: `TM ${move}`,
+        article: 'a',
+        category: 'tm',
+        texture: TM_DISC_BY_TYPE[type] ?? TM_DISC[kind],
+        buyPrice,
+        sellPrice: tmSellPrice(buyPrice),
+        tmTier,
+        effect: { kind: 'teach-move', move },
+        shopWeight: 0,
+        stallWeight: 0,
+        retired: true,
     }),
 );
 
@@ -1082,8 +1431,8 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         def({ id: 'pierce_band', name: 'Pierce Band', category: 'held', texture: 'Belt_Brown.None', buyPrice: 1500, sellPrice: 450, effect: { kind: 'held' }, held: { thrownPierce: true }, shopWeight: 1, maxPerStock: 1 }),
         // ─── the Specs (doc 06 §3.7–§3.8) ───
         // Both are shop-only on purpose: `floorLoot` would widen
-        // FLOOR_LOOT_POOL, and every seeded floor in the game draws its items
-        // from that array by index. Adding a row shifts every subsequent draw
+        // the floor-loot pools, and every seeded floor in the game draws its
+        // items from one of those arrays by index. Adding a row shifts every subsequent draw
         // on every existing seed — a determinism change smuggled in with a
         // content addition. Putting them in the catalogue lane's hands is the
         // right place for that decision, not this one.
@@ -1261,6 +1610,7 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
         // Generated from TM_LIST above — the disc colour is the move's
         // damage class. Add a TM by adding a row there, not here.
         ...TM_DEFS,
+        ...RETIRED_TM_DEFS,
         // ─── mega stones ───
         // GENERATED by scripts/generate-mega-stones.ts — do not hand-edit.
         // Inlined (not imported) so item-registry stays a self-contained
@@ -1322,12 +1672,6 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 );
 
 /**
- * Floor loot pool (dungeon pickups roll from this). Weighted: each floorLoot
- * item appears `max(1, shopWeight)` times, so staples (Apple, Oran Berry)
- * roll far more often than rare orbs. A uniform pick over 30+ items made
- * apples a ~3% event — whole runs went by without a food drop.
- */
-/**
  * Poké money pile (doc 06): a floor pickup that credits RUN MONEY directly —
  * it never enters the bag (tile-interaction special-cases the id), never
  * shops (shopWeight 0), and never rolls from FLOOR_LOOT_POOL (floorLoot
@@ -1337,20 +1681,55 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
 export const POKE_MONEY_ITEM_ID = 'poke_money';
 
 /**
- * How many entries an item takes in `FLOOR_LOOT_POOL`: its loot weight
- * (`lootWeight`, else `shopWeight`, at least 1) times
- * `BALANCE.reviverSeedSupply.floorLootPoolResolution`, so a half weight (the
- * Reviver Seed's 1.5, owner 2026-11-04) is still a whole number of entries.
+ * How many entries an item takes in a floor-loot pool: its base weight
+ * (`lootWeight`, else `shopWeight`, at least 1) times `multiplier` (the
+ * pool's theme, band and signature multipliers, multiplied together) times
+ * `BALANCE.floorLoot.poolResolution`, rounded and at least 1, so a half
+ * weight (the Reviver Seed's 1.5, owner 2026-11-04) or a 0.4 multiplier is
+ * still a whole number of entries. A `multiplier` of 0 is none at all: a
+ * gated row (a Golden Seed below its band) is out of the pool, not rare.
  */
-export function floorLootEntries(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>): number {
-    return Math.round(
-        Math.max(1, item.lootWeight ?? item.shopWeight) * BALANCE.reviverSeedSupply.floorLootPoolResolution,
+export function floorLootEntries(item: Pick<ItemDef, 'lootWeight' | 'shopWeight'>, multiplier = 1): number {
+    if (multiplier === 0) return 0;
+    return Math.max(
+        1,
+        Math.round(Math.max(1, item.lootWeight ?? item.shopWeight) * multiplier * BALANCE.floorLoot.poolResolution),
     );
 }
 
-export const FLOOR_LOOT_POOL: readonly string[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.floorLoot)
-    .flatMap(item => Array<string>(floorLootEntries(item)).fill(item.id));
+/**
+ * The floor treasure rows: the Key and every deposit box that lies on floors
+ * (`onFloors`). They are never in a theme pool. A floor item draws them from
+ * their own sub-pool (`TREASURE_SUBPOOL`, `shared/lib/items/floor-loot-pool.ts`)
+ * at `BALANCE.floorLoot.treasureShare`, so a treasure's odds are one number in
+ * every dungeon.
+ */
+const FLOOR_TREASURE_IDS: ReadonlySet<string> = new Set([
+    SEALED_KEY_ITEM_ID,
+    ...DEPOSIT_BOXES.filter(box => box.onFloors).map(box => box.id),
+]);
+
+/** Whether `itemId` is a floor treasure row (the Key or an `onFloors` box). */
+export function isFloorTreasure(itemId: string): boolean {
+    return FLOOR_TREASURE_IDS.has(itemId);
+}
+
+/**
+ * The neutral beginner floor-loot pool, for readers that want "the" pool: a
+ * floor of a run with no theme tags at DL 14 or below. It is exactly
+ * `floorLootPool(NEUTRAL_LOOT_KEY)` (`shared/lib/items/floor-loot-pool.ts`,
+ * which the floors draw from since generator v16, and whose spec holds the
+ * two equal): every non-treasure `floorLoot` row in `ITEM_REGISTRY` order,
+ * at its base weight and the beginner band's multipliers, so it holds no
+ * Golden or Joy Seed and no Key or box.
+ */
+export const FLOOR_LOOT_POOL: readonly string[] = Object.freeze(
+    Object.values(ITEM_REGISTRY)
+        .filter(item => item.floorLoot && !isFloorTreasure(item.id))
+        .flatMap(item =>
+            Array<string>(floorLootEntries(item, BALANCE.floorLoot.bandMultipliers.beginner[item.id] ?? 1)).fill(item.id),
+        ),
+);
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];

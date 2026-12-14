@@ -36,6 +36,27 @@ describe('save content comparison (doc 09 §2)', () => {
         expect(saveContentJson(blob())).not.toContain('savedAt');
     });
 
+    it('ignores the lineage stamp, which every PUT answers anew (parent #5690)', () => {
+        const stamped = blob({
+            verifiedBase: {
+                v: 1,
+                origin: 'cloud-save',
+                accountId: 1,
+                slot: 1,
+                revision: 3,
+                savedAt: '2026-09-20T10:00:00.000Z',
+                blobHash: 'a'.repeat(64),
+                stampedAt: '2026-09-20T10:00:00.000Z',
+                figures: { storyBeats: 0, clearedDungeons: 1, rosterSize: 0, money: 900, bankMoney: 0, rankPoints: 40, totalXp: 0, shinyCount: 0, highestUnlockedIndex: 4 },
+                keyId: '2026-12',
+                signature: 'c2lnbmF0dXJl',
+            },
+        });
+        expect(sameSaveContent(blob(), stamped)).toBe(true);
+        expect(saveContentHash(stamped)).toBe(saveContentHash(blob()));
+        expect(saveContentJson(stamped)).not.toContain('verifiedBase');
+    });
+
     it('sees a save that has actually moved', () => {
         const played = blob({
             profile: { ...blob().profile, money: 901 },
@@ -50,6 +71,13 @@ describe('save content comparison (doc 09 §2)', () => {
         const { profile, ...rest } = blob();
         const reordered = JSON.parse(JSON.stringify({ ...rest, profile })) as PmdSaveBlob;
         expect(sameSaveContent(blob(), reordered)).toBe(true);
+    });
+
+    it('no parked runs is one save whether sent as [] or left out by an older client (job 9023)', () => {
+        expect(sameSaveContent(blob(), blob({ suspendedRuns: [] }))).toBe(true);
+        expect(saveContentHash(blob({ suspendedRuns: [] }))).toBe(saveContentHash(blob()));
+        // A parked run is part of the save, and moves it.
+        expect(sameSaveContent(blob(), blob({ suspendedRuns: [{ dungeonId: 'sky-tower' }] }))).toBe(false);
     });
 
     it('refuses to claim a match it cannot serialise', () => {

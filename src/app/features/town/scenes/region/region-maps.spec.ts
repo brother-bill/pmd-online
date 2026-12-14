@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
-import { regionsHaveMaps } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
+import { regionVisit } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
 import { REGION_MAPS, REGION_SPRING_STATION, regionSpringStation, regionZoneId } from './region-maps';
 import { REGIONAL_SPRINGS } from '../../../dungeon/lib/progression/regional-evolution';
 import { mapReach, type ObstacleFixture } from '../../../../../testing/station-reach';
@@ -94,8 +94,13 @@ describe('region maps (doc 68 §5)', () => {
         });
     });
 
-    it('lights up the gate\'s Regions tab', () => {
-        expect(regionsHaveMaps()).toBe(true);
+    it('gives each mapped region a Visit on the Set Out gate\'s region strip, once it is reached', () => {
+        expect(REGION_MAPS.length).toBeGreaterThan(0);
+        for (const region of REGION_MAPS) {
+            const def = REGIONS.find(r => r.id === region.regionId);
+            expect(regionVisit(def, true), region.regionId).toEqual({ regionId: region.regionId, sceneKey: region.descriptor.key });
+            expect(regionVisit(def, false), region.regionId).toBeNull();
+        }
     });
 
     it('every region with a map scene key names a region scene (the catalog holds its class)', () => {

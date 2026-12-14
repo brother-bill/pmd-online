@@ -1,5 +1,8 @@
 // stage-audit: features/town/scenes/region/saltlight-region-cutscenes.spec.ts
 // stage-audit: features/town/scenes/region/harrowfield-region-cutscene.spec.ts
+// stage-audit: features/town/scenes/region/halfturn-region-cutscene.spec.ts
+// stage-audit: features/town/scenes/region/observatory-region-cutscenes.spec.ts
+// stage-audit: features/town/scenes/region/lastlight-region-cutscenes.spec.ts
 import type Phaser from 'phaser';
 import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneStage, StageActor, StageFooting, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -9,6 +12,8 @@ import { bounded } from '../../../../core/scenes/base/camera-fade';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { STORY_LIGHT_DEPTH } from '../../../story/scenes/story-staging';
+import { loadStoryProp, storyPropTextureKey, type StoryProp } from '../../../story/scenes/story-backdrops';
+import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
 import { poiNpcPoint } from '../district/district-poi';
 import type { RegionMapDef } from './region-maps';
 import type { StoryMapStage } from '../../lib/story-map/story-map';
@@ -18,8 +23,8 @@ import type { StoryMapStage } from '../../lib/story-map/story-map';
  * inside the district's story host `runStoryScene`), and the few moves
  * every one of them makes: a pan that is a cut under reduced motion, a walk
  * that is a placing under it, a body stood on the map that is left out when
- * its sprite will not load, a townsfolk's own spot, and a lamp lit on the
- * map. The Long Walk (`skyreach-long-walk-cutscene.ts`) predates the kit and
+ * its sprite will not load, a townsfolk's own spot, a prop laid on the
+ * ground, and a lamp lit on the map. The Long Walk (`skyreach-long-walk-cutscene.ts`) predates the kit and
  * takes the same context.
  */
 export interface RegionStoryContext {
@@ -104,13 +109,17 @@ export interface RegionStoryKit {
     move(actor: StageActor | null, to: StagePoint): Promise<void>;
     /** Stand a body on the map; null (and its lines still play) when its sprite will not load. */
     stand(species: string, at: StagePoint, opts: { facing: Direction8; footing: StageFooting; variant?: SpriteVariant }): Promise<StageActor | null>;
-    /** Take every body off the stage. */
+    /** Lay a story prop on the ground at a point (its middle); false (and the line that names it still plays) when it will not load. */
+    prop(prop: StoryProp, at: StagePoint, opts?: { scale?: number }): Promise<boolean>;
+    /** Take every body and every prop off the stage. */
     strike(): void;
 }
 
 export function regionStoryKit(ctx: RegionStoryContext): RegionStoryKit {
     const still = ctx.reducedMotion();
     const cast: StageActor[] = [];
+    const props: { destroy(): void }[] = [];
+    let struck = false;
     const camera = ctx.scene.cameras.main;
     return {
         still,
@@ -133,10 +142,39 @@ export function regionStoryKit(ctx: RegionStoryContext): RegionStoryKit {
             if (actor) cast.push(actor);
             return actor ?? null;
         },
+        async prop(prop, at, opts) {
+            const image = await placeMapProp(ctx.scene, prop, at, opts);
+            if (!image) return false;
+            // A prop that loaded after the set was struck goes at once.
+            if (struck) image.destroy();
+            else props.push(image);
+            return !struck;
+        },
         strike() {
+            struck = true;
             for (const actor of cast.splice(0)) ctx.stage.remove(actor);
+            for (const image of props.splice(0)) image.destroy();
         },
     };
+}
+
+/**
+ * A story prop (`STORY_PROPS`) lying on a region's ground at `at`, world px,
+ * its middle there, at `scale` of its art: above the painting, under
+ * everyone standing on it (`DISTRICT_DEPTHS.prop`). Null when it will not load in a story painting's
+ * wait. The caller destroys it.
+ */
+export async function placeMapProp(
+    scene: Phaser.Scene,
+    prop: StoryProp,
+    at: StagePoint,
+    opts: { scale?: number } = {},
+): Promise<Phaser.GameObjects.Image | null> {
+    if (!(await loadStoryProp(scene, prop))) return null;
+    return scene.add
+        .image(at.x, at.y, storyPropTextureKey(prop))
+        .setScale(opts.scale ?? 1)
+        .setDepth(DISTRICT_DEPTHS.prop);
 }
 
 /** A lamp lit on a region's map: a glow over the painted lamp, above the scene's grade. */

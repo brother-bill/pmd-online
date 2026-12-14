@@ -54,9 +54,10 @@ describe('world-map.config (doc 41 §2.4)', () => {
         for (const node of REGION_NODES) {
             expect(REGIONS.some(region => region.id === node.id), node.id).toBe(true);
         }
-        // …plus the two specials, once each, FIRST in focus order (§2.3).
-        expect(WORLD_MAP_NODES.slice(0, 2).map(node => node.kind)).toEqual(['pit', 'raid']);
-        expect(WORLD_MAP_NODES).toHaveLength(REGIONS.length + 2);
+        // …plus the four specials, once each, FIRST in focus order (§2.3):
+        // the Pit, the Raid and the seeded runs (doc 87 §4.4).
+        expect(WORLD_MAP_NODES.slice(0, 4).map(node => node.kind)).toEqual(['pit', 'raid', 'daily', 'weekly']);
+        expect(WORLD_MAP_NODES).toHaveLength(REGIONS.length + 4);
     });
 
     it('2. the derived roads over the shipped config are the §2.1 chain', () => {

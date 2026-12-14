@@ -1,2 +1,3 @@
 public/i18n/*.json merge=json-keys
 i18n/translation-state.json merge=json-keys
+i18n/english-literals.json merge=json-keys

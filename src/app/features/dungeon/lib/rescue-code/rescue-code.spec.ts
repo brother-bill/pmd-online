@@ -59,6 +59,7 @@ describe('round trip', () => {
             floor: 7,
             seed: 0xdeadbeef,
             species: 448,
+            offline: false,
         });
     });
 
@@ -199,6 +200,19 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
         expect(result.message).toContain(String(GENERATOR_VERSION + 1));
     });
 
+    it('refuses a v16 code on v17 by name: the layout salt moved what every public seed names', () => {
+        // v17 (doc 87 §9.2.4): a v16 expedition code's seed was its layout
+        // seed; here it is a public seed the server salts into other floors.
+        expect(GENERATOR_VERSION).toBe(17);
+        const v16 = encodeRescueCode({ ...SAMPLE, generator: 16 });
+        const result = decodeRescueCode(v16);
+        expect(result.ok).toBe(false);
+        if (result.ok) return;
+        expect(result.error).toBe('generator');
+        expect(result.code?.dungeonIndex).toBe(SAMPLE.dungeonIndex);
+        expect(result.message).toMatch(/\b16\b/);
+    });
+
     it('accepts the stale code when asked to read that generation', () => {
         const stale = encodeRescueCode({ ...SAMPLE, generator: 9 });
         expect(decodeRescueCode(stale, 9).ok).toBe(true);
@@ -206,6 +220,29 @@ describe('versioning refuses cleanly (doc 16: "so a code reproduces byte-identic
 
     it('embeds this build’s generator version by default', () => {
         expect(decoded(encodeRescueCode(SAMPLE)).generator).toBe(GENERATOR_VERSION);
+    });
+});
+
+describe('the offline bit (reserved bit 0, doc 87 §9.2.3)', () => {
+    it('round-trips: set on an offline code, clear on a salted one', () => {
+        expect(decoded(encodeRescueCode({ ...SAMPLE, offline: true })).offline).toBe(true);
+        expect(decoded(encodeRescueCode({ ...SAMPLE, offline: false })).offline).toBe(false);
+        expect(decoded(encodeRescueCode(SAMPLE)).offline).toBe(false);
+    });
+
+    it('keeps the code its length and changes it: an offline seed is another code', () => {
+        const salted = encodeRescueCode(SAMPLE);
+        const offline = encodeRescueCode({ ...SAMPLE, offline: true });
+        expect(offline).toHaveLength(RESCUE_CODE_LENGTH);
+        expect(offline).not.toBe(salted);
+    });
+
+    it('needs no new format: an offline code is still format 1', () => {
+        // A generator 16 build refused ANY set reserved bit as `reserved`
+        // ("a newer rescue-code feature"), and a salted v17 code as
+        // `generator`: both tell its player to update, so the format stays.
+        expect(RESCUE_CODE_FORMAT_VERSION).toBe(1);
+        expect(decoded(encodeRescueCode({ ...SAMPLE, offline: true })).format).toBe(1);
     });
 });
 
@@ -224,6 +261,7 @@ describe('mission codes ride the same format', () => {
             floor: 1,
             seed: 0x2468ace,
             species: 0,
+            offline: false,
         });
         // …and through the grouped form a player actually copies.
         expect(decoded(formatRescueCode(text).toLowerCase()).kind).toBe('mission');

@@ -1,6 +1,6 @@
 /** Player profile singleton (doc 09 §1): quiz result, currencies, story flags, settings. */
 export const pmdProfileSchema = {
-    version: 6,
+    version: 7,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -59,6 +59,17 @@ export const pmdProfileSchema = {
         },
         rankPoints: {
             type: 'number',
+        },
+        /**
+         * v7 (2026-12-13): move ranks (doc 87 §5), the team's rank points
+         * per move dex id. Only points are stored; the rank is computed from
+         * `BALANCE.moveRanks.thresholds`, so re-tuning them needs no
+         * migration. Points stop at rank 5's threshold, the bound here and
+         * pmd-contracts' `SAVE_LIMITS.moveRankPointsMax`. Absent = no points.
+         */
+        moveRanks: {
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 0, maximum: 250 },
         },
         storyFlags: {
             type: 'object',
@@ -414,6 +425,21 @@ export const pmdBagSchema = {
  * layout is derived from it — so a v0 bag needs no reshaping. It simply
  * arrives with nothing stuck, which is what it was.
  */
+/**
+ * pmdRunState v18 (doc 87 §9.2.3): a parked run's public seed and how its
+ * layout seed came from it. Every row before it was played unsalted, so its
+ * public seed is its `runSeed` and its source is `'offline'`, which is what
+ * it was. Exported so a spec runs a real v17 row through the exact function
+ * the database registers.
+ */
+export function pmdRunStateSeedsMigration(doc: unknown): unknown {
+    if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return doc;
+    const row = doc as Record<string, unknown>;
+    const runSeed = row['runSeed'];
+    if (typeof runSeed !== 'number' || !Number.isFinite(runSeed)) return doc;
+    return { ...row, publicSeed: runSeed | 0, layoutSource: 'offline' };
+}
+
 export const pmdBagMigrations = {
     2: (d: unknown) => d,
     1: (doc: unknown) => doc,
@@ -895,7 +921,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 16,
+    version: 18,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -908,6 +934,19 @@ export const pmdRunStateSchema = {
         },
         runSeed: {
             type: 'number',
+        },
+        /** The run's public seed (v18, doc 87 §9.2.1): what Share seed shows
+         *  and an SOS code carries. `runSeed` is the layout seed. */
+        publicSeed: {
+            type: 'integer',
+            minimum: -2147483648,
+            maximum: 2147483647,
+        },
+        /** How `runSeed` came from `publicSeed` (v18): 'salted' by the
+         *  server's layout salt, 'offline' when it is the public seed. */
+        layoutSource: {
+            type: 'string',
+            enum: ['salted', 'offline'],
         },
         floorNumber: {
             type: 'number',
@@ -1010,6 +1049,13 @@ export const pmdRunStateSchema = {
             type: 'integer',
             minimum: 0,
             maximum: 1000,
+        },
+        /** Move rank points the run earned and has not banked into the
+         *  profile yet (v17, doc 87 §5), by move dex id, so a reload loses
+         *  none. Absent = none. */
+        moveRankPoints: {
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 1, maximum: 250 },
         },
         /** The Zosma café meal the run took (v14, doc 75 §4.3): its dish and
          *  the buff's floors left on the parked floor. Absent = no meal. */

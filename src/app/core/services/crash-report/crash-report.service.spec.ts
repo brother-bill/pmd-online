@@ -638,6 +638,18 @@ describe('CrashReportService (pmd-online)', () => {
         reports.reportRejection('dungeon/turn-loop')(new TypeError('x is undefined'));
         expect(chunkFailed).toHaveBeenCalledOnce();
     });
+
+    it('a missing chunk a call site sends itself asks too: the road out between two maps did not (PMD-ONLINE-7)', () => {
+        const reports = withLoader(deferredLoader().load);
+        const chunkFailed = vi.spyOn(TestBed.inject(AppUpdateService), 'chunkFailed').mockResolvedValue();
+        const stale = new TypeError('Failed to fetch dynamically imported module: https://pmd-online.com/chunk-XYKI4HOH.js');
+
+        reports.captureException(stale, { tags: { where: 'district/road-out' } });
+        expect(chunkFailed).toHaveBeenCalledOnce();
+
+        reports.captureException(new TypeError('x is undefined'), { tags: { where: 'district/road-out' } });
+        expect(chunkFailed).toHaveBeenCalledOnce();
+    });
     describe("an uncaught error that is not the game's (PMD-ONLINE-16, -17)", () => {
         /** A throw whose only frames are another origin's script, as a browser would give it. */
         const foreign = (message: string) =>
@@ -733,6 +745,32 @@ describe('CrashReportService (pmd-online)', () => {
                     data: { where: 'tutorial-skip/recovery', level: 'info' } },
             ]);
             expect(sentry.captureException).toHaveBeenCalledOnce();
+        });
+
+        it("a degradation's extra (the orphaned frame's freeing stack) rides on its event, and on no later one", () => {
+            quiet();
+            configure();
+            const reports = withLoader(deferredLoader().load);
+            // The shared service's: what the game's override hands on, extra merged.
+            const message = vi.spyOn(SharedCrashReportService.prototype, 'captureMessage');
+            reports.captureDegradation(
+                'rendering/orphaned-frame', 'A texture was removed under a live Sprite in HubWorldScene',
+                { scene: 'HubWorldScene', via: 'removeKey' }, 'warning', { stack: 'at unloadAllExcept (sprites.js:1:2)' },
+            );
+            expect(message).toHaveBeenCalledOnce();
+            expect(message.mock.calls[0][1]).toEqual(expect.objectContaining({
+                tags: expect.objectContaining({ where: 'rendering/orphaned-frame', via: 'removeKey' }),
+                extra: { stack: 'at unloadAllExcept (sprites.js:1:2)' },
+            }));
+
+            // Deduplicated: nothing sent, and the extra is not left for the next message.
+            reports.captureDegradation(
+                'rendering/orphaned-frame', 'A texture was removed under a live Sprite in HubWorldScene',
+                {}, 'warning', { stack: 'second' },
+            );
+            reports.captureMessage('explicit', { tags: { where: 'x' }, level: 'error' });
+            expect(message).toHaveBeenCalledTimes(2);
+            expect(message.mock.calls[1][1]).toEqual({ tags: { where: 'x' }, level: 'error' });
         });
 
         it('the save closed by a versionchange (a deploy retired it) is counted and a breadcrumb, never an event (2026-12-12)', () => {

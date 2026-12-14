@@ -49,6 +49,11 @@ import { WorldMapService } from '../../services/world-map.service';
 import { TranslationService } from '@singularity/ngx-utils';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { runDeparture, type DepartureFailure } from './district-departure';
+import { townTravelStop } from '../../config/town-travel';
+import { faceInPlaceRoutes, type FaceInPlaceRoutes } from '../../../../core/scenes/hub-props/face-in-place';
+import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
+import { InputBindingsService } from '../../../../core/services/input/input-bindings.service';
+import type { InputAction } from '../../../../shared/config/input-bindings.config';
 import { emotePortraitIcon } from '../../../multiplayer/lib/emote/emote-portrait';
 import { PokemonLoaderService } from '../../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
@@ -75,6 +80,8 @@ import { TalkFraming } from './talk-framing';
 import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
+import type { MapStageHold, MapStageHost } from './map-stage-host';
+import type { CutsceneDirectorSfx } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
@@ -301,7 +308,7 @@ export interface DistrictArrivalStory {
  * and a walker loaded scoped to the leader's own moves) are descriptor flags
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
-export abstract class DistrictScene extends BaseScene implements RewardSceneHost {
+export abstract class DistrictScene extends BaseScene implements RewardSceneHost, MapStageHost {
     protected readonly inputDevice = inject(InputDeviceService);
 
     protected readonly assetService = inject(AssetService);
@@ -349,6 +356,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     private peerCard: { opening: number; peerId: string; own?: { rosterId: string }; footprint?: GhostBox } | null = null;
     /** Takes this visit's own-card opener back off the Tab menu (`HubMenuService.setOwnCardOpener`). */
     private releaseOwnCardOpener?: () => void;
+    /** Releases this map's peer cards from the chat line menu's View profile (`HubMenuService.setPeerCardOpener`). */
+    private releasePeerCardOpener?: () => void;
+    /** Takes this visit's fast travel back off the Tab menu (`HubMenuService.setTraveler`). */
+    private releaseTraveler?: () => void;
+    private readonly inputBindings = inject(InputBindingsService);
+    private readonly faceHold = inject(TownFaceHoldService);
     /**
      * Bumped by every own-card ask and by shutdown: an ask that waited on a
      * leader read (`openOwnCard`) puts the card up only while it is still
@@ -1005,10 +1018,27 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // Any open dialog / the Tab menu owns input: the walker stops (Phaser
             // reads key STATE, so only a shared gate can stop it).
             this.player.isUiCaptured = () => this.isUiCaptured();
+            // Turn in place: the dungeon's hold, less what this map binds.
+            const face = this.faceInPlaceRoutes();
+            this.player.enableFaceInPlace?.(face.keys, face.button);
+            this.faceHold?.set(this, face.button !== null);
             // Friends → Your card in the Tab menu, on a map whose walker opens it.
             this.releaseOwnCardOpener?.();
             this.releaseOwnCardOpener = this.ownCardEnabled()
                 ? this.hubMenu.setOwnCardOpener(() => this.openOwnCardFromMenu())
+                : undefined;
+            // A chat line's View profile, for whoever is standing on this map.
+            this.releasePeerCardOpener?.();
+            this.releasePeerCardOpener = this.peerCardsEnabled()
+                ? this.hubMenu.setPeerCardOpener({
+                    has: peerId => this.peerCardOpenable(peerId),
+                    open: peerId => this.peerCardOpenable(peerId) && this.openPeerCard(peerId),
+                })
+                : undefined;
+            // The menu's Travel page, on a town map that can be left that way.
+            this.releaseTraveler?.();
+            this.releaseTraveler = this.townTravelEnabled()
+                ? this.hubMenu.setTraveler({ ready: () => this.mayTravel(), travel: stopId => this.travelTo(stopId) })
                 : undefined;
 
             if (this.debugMarkers) this.setupClickLogger();
@@ -2993,6 +3023,101 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         return true;
     }
 
+    // ─── turn in place (`face-in-place.ts`) ───
+
+    /**
+     * The actions this map binds itself while its walker walks, whose keys
+     * and buttons the turn-in-place hold leaves alone (the camp's editor on
+     * Ⓨ, its 3D camera's recenter on C). None by default.
+     */
+    protected faceInPlaceTakenBy(): readonly InputAction[] {
+        return [];
+    }
+
+    /** The turn-in-place hold this map's walker is armed with: the dungeon's, less `faceInPlaceTakenBy`. */
+    protected faceInPlaceRoutes(): FaceInPlaceRoutes {
+        const taken = this.faceInPlaceTakenBy();
+        return faceInPlaceRoutes(
+            taken.flatMap(action => this.inputBindings?.keysFor(action) ?? []),
+            taken.flatMap(action => this.inputBindings?.buttonsFor(action) ?? []),
+        );
+    }
+
+    // ─── fast travel (the town menu's Travel page, `town-travel.ts`) ───
+
+    /**
+     * Whether the Tab menu's Travel page can leave from this map. Off by
+     * default; the town's own maps (the square, the Guild Grounds, the
+     * Landing, the guild hall and the camp) turn it on. A region is out of
+     * town, and the café's and the Stadium's ways out are their doors.
+     */
+    protected townTravelEnabled(): boolean {
+        return false;
+    }
+
+    /** Subclass veto over fast travel right now (the camp: an interior open, a visit). */
+    protected travelAllowed(): boolean {
+        return true;
+    }
+
+    /**
+     * Fast travel to a stop (`TOWN_TRAVEL_STOPS`): false, and nothing done,
+     * for an unknown stop or while this map could not be left by a road
+     * either (`mayTravel`). A stop on another map is a road out with no road
+     * (`depart`: the fade, the handoff, the give-back if it fails), landing
+     * where that map's road or door lands. A stop on THIS map is a fade in
+     * place to that arrival (`warpTo`), since a scene cannot hand off to
+     * itself.
+     */
+    travelTo(stopId: string): boolean {
+        const stop = townTravelStop(stopId);
+        if (!stop || !this.mayTravel()) return false;
+        if (stop.scene === this.scene.key) {
+            this.warpTo(stop.from);
+            return true;
+        }
+        this.depart({ to: stop.scene, spawnOnArrival: stop.from });
+        return true;
+    }
+
+    /** The gates a road out has, without a road: nothing leaving, scripted, open or vetoed. */
+    protected mayTravel(): boolean {
+        if (!this.townTravelEnabled() || !this.player?.sprite || !this.map) return false;
+        if (this.departing || this.dialogBusy || this.cutsceneActive || !this.acceptsInput) return false;
+        if (this.dialogService.hasOpenDialogs()) return false;
+        return this.travelAllowed();
+    }
+
+    /**
+     * Stand at this map's arrival for `from`, behind a fade: out, put the
+     * walker down where that road or door lands it (facing as it would),
+     * and back in. The walker is locked for the fade, as on a road out, and
+     * `departing` keeps a second pick or an exit from starting meanwhile.
+     */
+    private warpTo(from: string): void {
+        this.departing = true;
+        this.player.inputLocked = true;
+        this.clickWalk.cancel();
+        void this.fadeOut(300)
+            .then(() => {
+                if (!this.scene.isActive()) return;
+                const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | undefined;
+                if (body && this.map) {
+                    const { spawn, facing } = arrivalPoint(this.descriptor, this.map, from);
+                    body.reset(spawn.x, spawn.y);
+                    this.player.face(facing);
+                    this.cameras.main.centerOn(spawn.x, spawn.y);
+                }
+            })
+            .catch(this.crashReports.reportRejection('district/travel-warp'))
+            .finally(() => {
+                this.departing = false;
+                if (!this.scene.isActive()) return;
+                if (this.player) this.player.inputLocked = false;
+                this.cameras.main.fadeIn(BALANCE.sceneLoading.fadeInMs, 0, 0, 0);
+            });
+    }
+
     // ─── presence and ghosts (doc 10 §2) ───
 
     protected syncPresence(deltaMs?: number): void {
@@ -3320,6 +3445,16 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         if (!body) return null;
         const labelTop = this.peerGhostLabelTop(peerId) ?? body.y - GHOST_LABEL_DY_PX - GHOST_LABEL_FALLBACK_HEIGHT_PX;
         return { x: body.x, y: labelTop - PEER_PROMPT_GAP_PX + PROMPT_LIFT_PX.target };
+    }
+
+    /**
+     * Can `peerId`'s card go up from outside the map (a chat line's View
+     * profile)? They stand here, no cutscene or other card holds the map, and
+     * the map is not on its way out.
+     */
+    private peerCardOpenable(peerId: string): boolean {
+        if (this.handingOff || this.cutsceneActive || this.playerCard.isOpen()) return false;
+        return this.peersHere().some(peer => peer.peerId === peerId);
     }
 
     /**
@@ -3875,31 +4010,33 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Apply `beat`'s opening (`story-score.config.ts`) as its scene starts:
-     * a `track` crossfades in, `silence` fades the map's track out and holds
-     * the row's ambient bed (unless the map already holds it). Returns how to
-     * end it: the bed let go, and, while the visit is still the scene's, the
-     * map's own track back. Null when there is nothing to undo (no row, or a
-     * `map` / `scene` row with no cue: the scene manages its own music).
+     * a `track` crossfades in, `silence` fades the map's track out, and any
+     * row's ambient bed is held for the scene (unless the map already holds
+     * it; under a track it is a pure loop, ducked). Returns how to end it:
+     * the bed let go, and, while the visit is still the scene's, the map's
+     * own track back when the row took the music. Null when there is nothing
+     * to undo (no row, or a `map` / `scene` row with no cue and no bed: the
+     * scene manages its own music).
      */
     private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
         // Falsy, not just null: a scene double built from the prototype has no field initializers.
         const score = beat ? this.storyScoreRow(beat) : undefined;
         if (!score) return null;
         const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
+        const takesMusic = score.kind === 'track' || score.kind === 'silence' || score.cue !== undefined;
+        if (!takesMusic && !score.ambience) return null;
         if (score.kind === 'track') {
             void this.musicService.play(score.track, { fadeInMs, crossfadeMs });
         } else if (score.kind === 'silence') {
             void this.musicService.stop(crossfadeMs);
-            if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
-                this.placeSound.play(score.ambience);
-                this.scoreClaim = score.ambience;
-            }
-        } else if (!score.cue) {
-            return null;
+        }
+        if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
+            this.placeSound.play(score.ambience);
+            this.scoreClaim = score.ambience;
         }
         return ownsVisit => {
             this.releaseScoreClaim();
-            if (ownsVisit) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
+            if (ownsVisit && takesMusic) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
         };
     }
 
@@ -3991,6 +4128,52 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 }),
             animations,
         );
+    }
+
+    /**
+     * `MapStageHost` (doc 90 §1.4, PS-6): this map lent to a player's story.
+     * The walker is held and hidden, as a story scene holds it, and the
+     * story's cast stands on this map's ground with this map's y-sort; the
+     * stage and director are adopted as the scene's story's (`sceneStage`),
+     * so the camp's 3D view draws them too. The camera stays where the
+     * walker stands until the story pans it. Null while another scene holds
+     * the stage, or before there is a walker.
+     */
+    holdForMapStage(sfx?: CutsceneDirectorSfx): MapStageHold | null {
+        if (!this.scene.isActive() || this.cutsceneActive || !this.player?.sprite || !this.map) return null;
+        const player = this.player;
+        const visit = this.currentVisit();
+        const director = new CutsceneDirector(this, sfx);
+        const stage = new CutsceneStage(this, this.pokemonLoader, this.stageGround(), sortMonByFeet);
+        this.sceneDirector = director;
+        this.sceneStage = stage;
+        this.cutsceneActive = true;
+        player.inputLocked = true;
+        this.setPlayerVisible(false);
+        let held = true;
+        return {
+            scene: this,
+            director,
+            stage,
+            points: new Map([...this.map.anchors, ...this.stationPoints]),
+            spawn: { ...this.spawnPoint },
+            isLive: () => held && visit() && !director.cancelled,
+            release: () => {
+                if (!held) return;
+                held = false;
+                stage.destroyAll();
+                director.clearStripes();
+                if (!visit() || this.sceneStage !== stage) return;
+                this.sceneDirector = undefined;
+                this.sceneStage = undefined;
+                this.cutsceneActive = false;
+                if (this.player === player) {
+                    player.inputLocked = false;
+                    this.setPlayerVisible(true);
+                }
+                this.restoreCameraFollow();
+            },
+        };
     }
 
     /**
@@ -4231,6 +4414,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
         this.releaseHubMenuGate = undefined;
         this.releaseOwnCardOpener?.();
         this.releaseOwnCardOpener = undefined;
+        this.releasePeerCardOpener?.();
+        this.releasePeerCardOpener = undefined;
+        this.releaseTraveler?.();
+        this.releaseTraveler = undefined;
+        // A scene double built from the prototype has no injected service.
+        this.faceHold?.set(this, false);
         // A story scene cut short by leaving (a party's run start followed
         // mid-line) ends as nobody's visit, so its own cleanup skips the
         // presence bit. Left at 1, it rode into the dungeon: the floor host

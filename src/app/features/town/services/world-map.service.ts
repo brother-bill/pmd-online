@@ -1,13 +1,15 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, InjectionToken, inject, signal } from '@angular/core';
 import type { DialogRef } from '@angular/cdk/dialog';
 import { firstValueFrom } from 'rxjs';
 import { placementFor } from '../../../shared/config/regions/regions.config';
-import {
+import type {
     SetOutDialogComponent,
-    type SetOutResult,
-    type SetOutStoryRun,
-    type SetOutVisit,
+    SetOutDialogData,
+    SetOutResult,
+    SetOutStoryRun,
+    SetOutVisit,
 } from '../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { WorldMapArtService } from './world-map-art.service';
 import { WorldMapHereService } from './world-map-here.service';
@@ -35,6 +37,32 @@ export function setOutRegion(result: SetOutResult | undefined): string | null {
 }
 
 /**
+ * Set Out Exploring's component, fetched on first use. It is a chunk of its
+ * own (with the gate's map, tabs and route cards, ~145 KB) so it is off the
+ * boot path the title screen downloads (PMD-04, 2026-12-13, when the boot
+ * closure went over `BOOT_JS_BUDGET`). The square starts the fetch on
+ * arrival ({@link WorldMapService.prefetch}), so the gate does not wait on it.
+ */
+let setOutDialogLoad: Promise<typeof SetOutDialogComponent> | null = null;
+function loadSetOutDialog(): Promise<typeof SetOutDialogComponent> {
+    setOutDialogLoad ??= import('../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component').then(
+        module => module.SetOutDialogComponent,
+        (error: unknown) => {
+            // A failed fetch (a deploy mid-session) is asked for again next time.
+            setOutDialogLoad = null;
+            throw error;
+        },
+    );
+    return setOutDialogLoad;
+}
+
+/** How the gate gets its component: the lazy chunk above (a spec hands in a stand-in). */
+export const SET_OUT_DIALOG_LOADER = new InjectionToken<() => Promise<typeof SetOutDialogComponent>>(
+    'SET_OUT_DIALOG_LOADER',
+    { providedIn: 'root', factory: () => loadSetOutDialog },
+);
+
+/**
  * The square's gate door: Set Out Exploring (doc 69 §4).
  *
  * Since the owner's playtest of 2026-11-03 the world map is the gate's own
@@ -46,8 +74,10 @@ export function setOutRegion(result: SetOutResult | undefined): string | null {
  * `openGate()` resolves with what the gate closes with: the chosen
  * `DungeonDef`, the Pit/Raid id-only sentinel, a `SetOutVisit` (R2), a
  * `SetOutStoryRun` (R74), or undefined for "backed out". `isOpen` stays true while the gate is up, for
- * the scenes that OR it into their input gates; `close()` takes it down (a
- * scene handoff). The region an answer sets out to is stamped on
+ * the scenes that OR it into their input gates, and from the moment it is
+ * asked for, while its component is still being fetched; `close()` takes it
+ * down (a scene handoff), and a gate closed before its component landed
+ * never opens. The region an answer sets out to is stamped on
  * `WorldMapHereService`, the map's "You are here" for the next open.
  */
 @Injectable({ providedIn: 'root' })
@@ -55,39 +85,71 @@ export class WorldMapService {
     private readonly dialogs = inject(DialogService);
     private readonly art = inject(WorldMapArtService);
     private readonly here = inject(WorldMapHereService);
+    private readonly crashReports = inject(CrashReportService);
+    private readonly loadDialog = inject(SET_OUT_DIALOG_LOADER);
 
     private readonly _isOpen = signal(false);
     readonly isOpen = this._isOpen.asReadonly();
 
+    /** The gate being asked for or up: a second ask waits on the same one. */
+    private gate: Promise<SetOutResult | undefined> | null = null;
     private ref: DialogRef<SetOutResult, SetOutDialogComponent> | null = null;
+    /** `close()` came while the component was still being fetched. */
+    private closedWhileLoading = false;
 
-    /** Open Set Out Exploring; resolves with its answer. A second ask while it is up waits on the same gate. */
-    async openGate(): Promise<SetOutResult | undefined> {
+    /** Start fetching the gate's component (the square, on arrival). A no-op once started. */
+    prefetch(): void {
+        this.loadDialog().catch(() => undefined); // openGate asks again, and reports
+    }
+
+    /**
+     * Open Set Out Exploring; resolves with its answer. A second ask while it
+     * is up waits on the same gate. `data.focus` opens it on one row (the
+     * board's Daily Descent notice, doc 87 §4.4).
+     */
+    openGate(data?: SetOutDialogData): Promise<SetOutResult | undefined> {
+        this.gate ??= this.runGate(data);
+        return this.gate;
+    }
+
+    private async runGate(data?: SetOutDialogData): Promise<SetOutResult | undefined> {
         // The Map view's painting, in flight before anyone presses Map. The
         // square starts it on arrival; this covers a gate opened before that
         // landed (a cold cache, a slow CDN). A no-op once started.
         this.art.ensureLoaded();
-        const ref =
-            this.ref ??
-            this.dialogs.open<SetOutDialogComponent, never, SetOutResult>(SetOutDialogComponent, {
-                ariaModal: true,
-            });
-        this.ref = ref;
         this._isOpen.set(true);
+        this.closedWhileLoading = false;
         try {
-            const result = await firstValueFrom(ref.closed);
+            let component: typeof SetOutDialogComponent;
+            try {
+                component = await this.loadDialog();
+            } catch (error) {
+                // The chunk did not come (offline, a deploy mid-session): the
+                // gate answers "backed out", so the door can be tried again.
+                this.crashReports.reportRejection('world-map/set-out-dialog')(error);
+                return undefined;
+            }
+            let result: SetOutResult | undefined;
+            if (!this.closedWhileLoading) {
+                const ref = this.dialogs.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(component, {
+                    ariaModal: true,
+                    ...(data ? { data } : {}),
+                });
+                this.ref = ref;
+                result = await firstValueFrom(ref.closed);
+            }
             this.here.setOutTo(setOutRegion(result));
             return result;
         } finally {
-            if (this.ref === ref) {
-                this.ref = null;
-                this._isOpen.set(false);
-            }
+            this.ref = null;
+            this.gate = null;
+            this._isOpen.set(false);
         }
     }
 
     /** Take the gate down with no answer (a scene handoff). */
     close(): void {
+        if (this.gate && !this.ref) this.closedWhileLoading = true;
         this.ref?.close();
     }
 }

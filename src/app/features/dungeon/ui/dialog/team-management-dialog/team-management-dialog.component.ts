@@ -88,8 +88,13 @@ import {
     speciesFormeToggle,
     storedFormeValue,
     townFormeChoices,
+    moveRankDetail,
+    moveRankKey,
+    moveRankPointsOf,
+    moveRankProgressFor,
 } from '../../../../../shared/lib/pokemon-data';
-import type { BattleForme, BattleFormeToggle } from '../../../../../shared/lib/pokemon-data';
+import type { BattleForme, BattleFormeToggle, MoveRankProgress } from '../../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../../shared/components/move-rank/move-rank-meter.component';
 import type { TypeName } from '@pkmn/data';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
@@ -107,6 +112,10 @@ interface MemberMoveDetail {
     name: string;
     pp: string;
     info: string;
+    /** The rank chip and exp bar (doc 87 §7); null for a move that does not rank. */
+    rank: MoveRankProgress | null;
+    /** The rank in words with each bonus, or "Doesn't rank". */
+    rankDetail: string;
 }
 
 /** Expanded per-member card (doc 08 §5 info panels). */
@@ -311,6 +320,7 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
         StatusSheetComponent,
         MoveReorderListComponent,
         TravellingPokemonPaneComponent,
+        MoveRankMeterComponent,
     ],
     template: `
         <!-- The box windows its cells and nothing scrolls (doc 29); the two
@@ -481,9 +491,19 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 <ul class="detail-moves">
                     @for (mv of d.moves; track mv.name) {
                     <li>
-                        <strong>{{ mv.name }}</strong>
-                        <span class="pp">{{ mv.pp }}</span>
-                        <br />
+                        <span class="move-head">
+                            <strong>{{ mv.name }}</strong>
+                            <span class="pp">{{ mv.pp }}</span>
+                            <!-- A move's rank (doc 87 §7). The item is not a
+                                 control, so the meter is a meter of its own. -->
+                            @if (mv.rank; as rank) {
+                            <app-move-rank-meter
+                                [progress]="rank"
+                                [meter]="true"
+                                [label]="t('story.moveRank.meter_label', { move: mv.name })" />
+                            }
+                        </span>
+                        <span class="rank-detail">{{ mv.rankDetail }}</span>
                         {{ mv.info }}
                     </li>
                     } @empty {
@@ -1431,6 +1451,18 @@ const FORME_NAME_KEYS: Readonly<Record<string, string>> = {
                 opacity: 0.85;
             }
 
+            /* The name, PP and rank on one line; the meter keeps to the
+               line's end (its own auto margin), clear of a long name. */
+            .move-head {
+                display: flex;
+                align-items: center;
+                gap: var(--ui-space-2);
+            }
+
+            .rank-detail {
+                display: block;
+            }
+
             .pp {
                 color: #9fe8a8;
                 margin-left: var(--ui-space-3);
@@ -1753,6 +1785,8 @@ export class TeamManagementDialogComponent {
     private readonly capUsed = signal(0);
     /** The two roster ids the story is anchored to — never freeable. */
     private readonly anchors = signal<ReadonlySet<string>>(new Set());
+    /** The team's move rank points (the profile's `moveRanks`, doc 87 §5), read with the profile. */
+    private readonly rankPoints = signal<Record<string, number>>({});
 
     /**
      * The Pokémon the save names as the Town look, or null with none set
@@ -2724,10 +2758,18 @@ export class TeamManagementDialogComponent {
             else if (eff < 1) resist.push(entry);
         }
 
+        const rankPoints = this.rankPoints();
         const moves = member.moves.map((name, i) => {
             const move = getPMDMove(name);
             const pp = member.pp?.[i] ?? move.maxPp;
-            return { name, pp: `${pp}/${move.maxPp} PP`, info: describeMove(name, (key, params) => this.t(key, params)) };
+            const points = rankPoints[moveRankKey(name)] ?? 0;
+            return {
+                name,
+                pp: `${pp}/${move.maxPp} PP`,
+                info: describeMove(name, (key, params) => this.t(key, params)),
+                rank: moveRankProgressFor(name, points),
+                rankDetail: moveRankDetail(name, points, (key, params) => this.t(key, params)),
+            };
         });
 
         const held = member.heldItem
@@ -3175,6 +3217,7 @@ export class TeamManagementDialogComponent {
     private async refresh(): Promise<void> {
         this.sync.markDirty(); // hub checkpoint (doc 09 §2)
         const profile = await this.save.getProfile();
+        this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
         this.anchors.set(
             new Set(
                 [profile.heroRosterId, profile.partnerRosterId].filter(

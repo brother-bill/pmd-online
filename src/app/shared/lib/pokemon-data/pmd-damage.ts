@@ -25,8 +25,28 @@ import { isHalvedImmunity, toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } 
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
+import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
 import { getPMDAbilityMechanic } from './pmd-ability-effects';
+
+/**
+ * The rankable moves whose power `@smogon/calc` works out from the move's
+ * NAME and never reads from its base power (Stored Power's boosts, Dragon
+ * Energy's HP, Triple Kick's hit count, Water Shuriken's forme, Tera
+ * Blast's Tera type). A move rank (doc 87 §3.1) cannot reach them through
+ * the power, so it scales their damage by the same step instead.
+ * `pmd-damage-move-rank.spec.ts` sweeps every rankable move and fails on
+ * one missing here, or one here that no longer needs it.
+ */
+export const CALC_OWN_POWER: ReadonlySet<string> = new Set([
+    'dragonenergy',
+    'powertrip',
+    'storedpower',
+    'terablast',
+    'tripleaxel',
+    'triplekick',
+    'watershuriken',
+]);
 
 /**
  * Calculate PMD-style damage using @smogon/calc as the base engine.
@@ -64,7 +84,7 @@ export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
-    | 'move-rule';
+    | 'move-rule' | 'move-rank';
 
 /**
  * The numbers one `calculatePMDDamage` call worked with, in the order it
@@ -225,23 +245,41 @@ function computePMDDamage(
         attacker.species.weightkg,
     );
     const rule = PMD_MOVE_OVERRIDES[adapted.id]?.damageRule;
+    // A move rank (doc 87 §3.1) scales the power this use resolved to, its
+    // rule's for a variable move and each hit's for a multi-hit one, rounded
+    // to a whole number. Rank 1 (and every move that does not rank) leaves
+    // `power` the very number it was, so nothing below changes for it.
+    const rank = clampMoveRank(context.moveRank);
+    const rankStep = rank > 1 ? moveRankStep(adapted.id, rank) : null;
+    // The few moves whose power the calc works out by name never see this
+    // power; their rank is a factor on the damage instead (step 6 below).
+    const calcOwnPower = CALC_OWN_POWER.has(adapted.id);
+    const power = rankStep && !calcOwnPower && resolved.power !== undefined
+        ? rankedPower(resolved.power, rankStep)
+        : resolved.power;
+    // A move with no rule is the calc's own (its name-keyed rules, Facade's
+    // doubling among them, still apply), so a rank hands it only the power.
+    const rankedOnly = !rule && power !== resolved.power;
     const move = new Move(gen, moveName, {
         // A renamed override prevents Smogon's name-based variable-power
         // switch from replacing EoS power with the mainline rule. Store it in
         // overrides too: calculate() clones the Move before using it.
-        ...(rule && resolved.power !== undefined ? {
+        ...(rule && power !== undefined ? {
             overrides: {
                 name: 'PMD resolved move' as Move['name'],
-                basePower: resolved.power,
+                basePower: power,
                 category: adapted.category,
                 // Hidden Power / Natural Gift: this use's type, which every
                 // type-keyed step below (STAB, the PMD chart) then reads.
                 ...(resolved.type ? { type: resolved.type } : {}),
             },
-        } : context.moveType ? {
+        } : context.moveType || rankedOnly ? {
             // Ion Deluge (dungeon moves 2/2): the floor retypes a Normal
             // move, read by the same type-keyed steps.
-            overrides: { type: context.moveType },
+            overrides: {
+                ...(context.moveType ? { type: context.moveType } : {}),
+                ...(rankedOnly ? { basePower: power } : {}),
+            },
         } : {}),
         isCrit: context.isCritical ?? false,
         ...(context.hitsOverride !== undefined ? { hits: context.hitsOverride } : {}),
@@ -587,6 +625,12 @@ function computePMDDamage(
     if (resolved.scalar !== 1) {
         penalizedDamage *= resolved.scalar;
         traced('move-rule', resolved.scalar);
+    }
+    // A rank on a move whose power the calc works out by name (above): the
+    // rank's power scale, on the damage the calc gave.
+    if (rankStep && calcOwnPower && rankStep.powerScale !== 1) {
+        penalizedDamage *= rankStep.powerScale;
+        traced('move-rank', rankStep.powerScale);
     }
     if (trace) trace.beforeSpread = penalizedDamage;
     const rolls = generatePMDRolls(penalizedDamage);

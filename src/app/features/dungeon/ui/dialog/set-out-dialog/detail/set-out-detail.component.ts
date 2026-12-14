@@ -1,19 +1,36 @@
-import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, output } from '@angular/core';
-import { LibGameButtonDirective, LibGameGlyphComponent, LibGamepadButton } from '@singularity/ngx-ui';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, inject, input, linkedSignal, output } from '@angular/core';
+import {
+    LibExpansionPanelComponent,
+    LibExpansionPanelHeaderComponent,
+    LibGameButtonDirective,
+    LibGameGlyphComponent,
+    LibGamepadButton,
+    LibPanelTitleComponent,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { InputDeviceService } from '../../../../../../core/services/input/input-device.service';
 import { RegionIconComponent } from '../../../../../../shared/components/region-icon/region-icon.component';
-import { gateDetailIcon, type GateDetail } from './gate-detail';
+import { gateDetailIcon, kickerGlyph, type GateDetail } from './gate-detail';
 import { SetOutWildlifeComponent } from './set-out-wildlife.component';
 import type { GateWildlife } from './wildlife';
 import type { PlaceRequest } from './place-requests';
 import type { EventPanel } from './event-panel';
 import { provideInputGlyphDevice } from '../../../../../../core/services/input/input-glyph-device';
 
+/** The detail pane's sections that open (#6365 item 2). */
+export type SetOutSection = 'requests' | 'wildlife' | 'rules';
+
 /**
- * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2):
- * banner, fact tiles, flag chips, story quests, requests and rules for the
- * selected row. Selection, not activation, updates it.
+ * The Set Out Exploring gate's detail pane (doc 69 §4 [P], ticket G2) for
+ * the selected row. Selection, not activation, updates it.
+ *
+ * Less at once (owner, #6365 item 2): always open are the banner (its
+ * kickers icon + word), Why go, the one at-a-glance line, the event panel
+ * and the story quests with Take. Requests (with its count), Local wildlife
+ * and Rules are ngx-ui expansion panels: each header a native button, so the
+ * app-wide game ring draws on it, Enter and Space press it, and the dialog's
+ * pad A clicks it like any other focused control. Which are open is this
+ * component's, and every new place starts with all three closed.
  *
  * Presentational: `gateDetail()` decides every word. The scroll region it
  * sits in is the DIALOG's (`dialog-scroll-ownership.spec.ts` reads the
@@ -29,7 +46,15 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
     selector: 'app-set-out-detail',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, LibGameGlyphComponent, RegionIconComponent, SetOutWildlifeComponent],
+    imports: [
+        LibExpansionPanelComponent,
+        LibExpansionPanelHeaderComponent,
+        LibGameButtonDirective,
+        LibGameGlyphComponent,
+        LibPanelTitleComponent,
+        RegionIconComponent,
+        SetOutWildlifeComponent,
+    ],
     // The glyph follows InputDeviceService (touch draws none), in a spec too.
     providers: [provideInputGlyphDevice()],
     template: `
@@ -42,7 +67,9 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
             @if (d.kickers.length > 0) {
             <ul class="kickers">
                 @for (kicker of d.kickers; track kicker.key) {
-                <li class="kicker" [attr.data-kicker]="kicker.key">{{ kicker.text }}</li>
+                <li class="kicker" [attr.data-kicker]="kicker.key">
+                    <span class="kicker-glyph" aria-hidden="true">{{ kickerGlyph(kicker.key) }}</span>{{ kicker.text }}
+                </li>
                 }
             </ul>
             }
@@ -80,30 +107,9 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
         </section>
         }
 
-        @if (d.actions; as actions) {
-        <div class="actions">
-            @if (actions.visit; as visit) {
-            <button
-                type="button"
-                libGameBtn
-                class="visit"
-                data-set-out-visit
-                [attr.aria-label]="visit.aria"
-                (click)="visitRegion.emit(actions.regionId)">
-                {{ visit.label }}{{ visitPadHint() }}
-            </button>
-            }
-            <button
-                type="button"
-                libGameBtn
-                variant="secondary"
-                class="browse"
-                data-set-out-browse
-                [attr.aria-label]="actions.browse.aria"
-                (click)="browseRegion.emit(actions.regionId)">
-                {{ actions.browse.label }}
-            </button>
-        </div>
+        @if (d.glance) {
+        <!-- One line of words where the fact tiles and flag chips were. -->
+        <p class="glance" data-set-out-glance>{{ d.glance }}</p>
         }
 
         @if (eventPanel(); as ev) {
@@ -139,49 +145,24 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
             @for (paragraph of ev.paragraphs; track $index) {
             <p class="event-text">{{ paragraph }}</p>
             }
+            @if (ev.wiki; as wiki) {
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 class="event-wiki"
                 data-set-out-event-wiki
-                [attr.aria-label]="ev.wiki.aria"
-                (click)="openWiki.emit(ev.wiki.section)">
-                <span aria-hidden="true">▤</span> {{ ev.wiki.label }}
+                [attr.aria-label]="wiki.aria"
+                (click)="openWiki.emit(wiki.section)">
+                <span aria-hidden="true">▤</span> {{ wiki.label }}
             </button>
+            }
         </section>
         }
 
-        @if (d.tiles.length > 0) {
-        <ul class="tiles" [attr.aria-label]="t('set_out.detail.tiles_label')">
-            @for (tile of d.tiles; track tile.key) {
-            <li class="tile" [attr.data-tile]="tile.key">
-                <span class="tile-glyph" aria-hidden="true">{{ tile.glyph }}</span>
-                <span class="tile-text">
-                    <span class="tile-value">{{ tile.value }}</span>
-                    <span class="tile-label">{{ tile.label }}</span>
-                </span>
-            </li>
-            }
-        </ul>
-        }
-
-        @if (wildlife(); as w) {
-        <app-set-out-wildlife [wildlife]="w" />
-        }
-
-        @if (d.flags.length > 0) {
-        <ul class="flags" [attr.aria-label]="t('set_out.detail.flags_label')">
-            @for (flag of d.flags; track flag.key) {
-            <li class="flag" [attr.data-flag]="flag.key">
-                <span class="flag-glyph" aria-hidden="true">{{ flag.glyph }}</span>{{ flag.text }}
-            </li>
-            }
-        </ul>
-        }
-
         <!-- Story quests first: they are this place's requests too, and the
-             row's gold "!" marks them apart from the board's. -->
+             row's gold "!" marks them apart from the board's. They stay
+             open, with Take, above the sections. -->
         @if (d.storyQuests.length > 0) {
         <h4 class="section"><span aria-hidden="true">!</span> {{ t('dungeon_select.info.story_quests_heading') }}</h4>
         <ul class="quests">
@@ -215,48 +196,118 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
         <p class="notice" role="status">{{ storyNotice() }}</p>
         }
 
+        <!-- The rest opens by section (#6365 item 2): each header is a
+             button (the game ring, Enter / Space / pad A), closed for every
+             new place. A closed section's body is not in the DOM, so the
+             wildlife faces load when it is first opened. -->
         @if (requestsShown()) {
-        <h4 class="section" id="set-out-requests-heading">{{ t('set_out.requests.heading') }}</h4>
-        @if (requests().length > 0) {
-        <ul class="place-requests" aria-labelledby="set-out-requests-heading">
-            @for (request of requests(); track request.id) {
-            <li>
-                <button
-                    type="button"
-                    libGameBtn
-                    variant="secondary"
-                    class="request"
-                    [attr.data-state]="request.state"
-                    [attr.aria-label]="request.aria"
-                    (click)="openRequest.emit(request)">
-                    <span class="request-glyph" aria-hidden="true">▤</span>
-                    <span class="request-text">
-                        <span class="request-title">{{ request.title }}</span>
-                        <span class="request-detail">{{ request.detail }}</span>
-                    </span>
-                    <span class="request-state">{{ request.stateText }}</span>
-                </button>
-            </li>
+        <lib-expansion-panel
+            class="disclosure"
+            data-set-out-section="requests"
+            [expanded]="isOpen('requests')"
+            (expandedChange)="setOpen('requests', $event)">
+            <lib-expansion-panel-header>
+                <lib-panel-title class="disclosure-title">
+                    <span>{{ t('set_out.detail.section.requests') }}</span>
+                    <span class="disclosure-count" aria-hidden="true">({{ requests().length }})</span>
+                    <span class="sr-only" data-set-out-section-count>{{ requestsCount() }}</span>
+                    <!-- The team's count, the same on every place (#6365 item 2):
+                         it left the gate's header for here. Its words are read
+                         with the header, never as a live region. -->
+                    <span class="disclosure-sep" aria-hidden="true">·</span>
+                    <span class="disclosure-taken" data-set-out-taken-overall>{{
+                        t('set_out.detail.section.requests_taken', { taken: takenOverall(), max: takenMax() })
+                    }}</span>
+                </lib-panel-title>
+            </lib-expansion-panel-header>
+            @if (requests().length > 0) {
+            <ul class="place-requests">
+                @for (request of requests(); track request.id) {
+                <li>
+                    <button
+                        type="button"
+                        libGameBtn
+                        variant="secondary"
+                        class="request"
+                        [attr.data-state]="request.state"
+                        [attr.aria-label]="request.aria"
+                        (click)="openRequest.emit(request)">
+                        <span class="request-glyph" aria-hidden="true">▤</span>
+                        <span class="request-text">
+                            <span class="request-title">{{ request.title }}</span>
+                            <span class="request-detail">{{ request.detail }}</span>
+                        </span>
+                        <span class="request-state">{{ request.stateText }}</span>
+                    </button>
+                </li>
+                }
+            </ul>
+            } @else if (d.storyQuests.length > 0) {
+            <p class="note">{{ t('set_out.requests.none_board') }}</p>
+            } @else {
+            <p class="note">{{ t('set_out.requests.none') }}</p>
             }
-        </ul>
-        } @else if (d.storyQuests.length > 0) {
-        <p class="note">{{ t('set_out.requests.none_board') }}</p>
-        } @else {
-        <p class="note">{{ t('set_out.requests.none') }}</p>
-        }
+        </lib-expansion-panel>
         }
 
-
-        @if (d.rules.length > 0) {
-        <h4 class="section">{{ t('dungeon_select.info.rules_heading') }}</h4>
-        <ul class="rules">
-            @for (rule of d.rules; track rule) {
-            <li>{{ rule }}</li>
+        @if (wildlife() || d.wildFacts.length > 0) {
+        <lib-expansion-panel
+            class="disclosure"
+            data-set-out-section="wildlife"
+            [expanded]="isOpen('wildlife')"
+            (expandedChange)="setOpen('wildlife', $event)">
+            <lib-expansion-panel-header>
+                <lib-panel-title class="disclosure-title">
+                    <span>{{ wildlife()?.heading ?? t('set_out.wildlife.heading') }}</span>
+                </lib-panel-title>
+            </lib-expansion-panel-header>
+            @if (d.wildFacts.length > 0) {
+            <dl class="facts">
+                @for (fact of d.wildFacts; track fact.key) {
+                <div class="fact" [attr.data-fact]="fact.key">
+                    <dt><span class="fact-glyph" aria-hidden="true">{{ fact.glyph }}</span>{{ fact.label }}</dt>
+                    <dd>{{ fact.value }}</dd>
+                </div>
+                }
+            </dl>
             }
-        </ul>
+            @if (wildlife(); as w) {
+            <app-set-out-wildlife [wildlife]="w" [headed]="false" />
+            }
+        </lib-expansion-panel>
         }
-        @if (d.partyCapNote) {
-        <p class="note">{{ d.partyCapNote }}</p>
+
+        @if (d.rules.length > 0 || d.flags.length > 0 || d.partyCapNote) {
+        <lib-expansion-panel
+            class="disclosure"
+            data-set-out-section="rules"
+            [expanded]="isOpen('rules')"
+            (expandedChange)="setOpen('rules', $event)">
+            <lib-expansion-panel-header>
+                <lib-panel-title class="disclosure-title">
+                    <span>{{ t('dungeon_select.info.rules_heading') }}</span>
+                </lib-panel-title>
+            </lib-expansion-panel-header>
+            @if (d.flags.length > 0) {
+            <ul class="flags">
+                @for (flag of d.flags; track flag.key) {
+                <li class="flag" [attr.data-flag]="flag.key">
+                    <span class="flag-glyph" aria-hidden="true">{{ flag.glyph }}</span>{{ flag.text }}
+                </li>
+                }
+            </ul>
+            }
+            @if (d.rules.length > 0) {
+            <ul class="rules">
+                @for (rule of d.rules; track rule) {
+                <li>{{ rule }}</li>
+                }
+            </ul>
+            }
+            @if (d.partyCapNote) {
+            <p class="note">{{ d.partyCapNote }}</p>
+            }
+        </lib-expansion-panel>
         }
         } @else {
         <p class="empty">{{ emptyText() }}</p>
@@ -297,7 +348,6 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
             }
 
             .kickers,
-            .tiles,
             .flags,
             .quests,
             .lines {
@@ -362,76 +412,98 @@ import { provideInputGlyphDevice } from '../../../../../../core/services/input/i
                 margin-bottom: var(--ui-space-2);
             }
 
-            .tiles {
-                display: grid;
-                grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
-                gap: var(--ui-space-2);
-                margin-bottom: var(--ui-space-3);
+
+
+            .kicker-glyph {
+                margin-right: 0.35em;
             }
 
-            .tile {
-                display: flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-                padding: calc(3px * var(--ui-chrome, 1)) var(--ui-space-3);
-                border: 1px solid rgba(255, 255, 255, 0.22);
-                border-radius: var(--ui-radius-sm);
-                background: rgba(255, 255, 255, 0.05);
-            }
-
-            .tile-glyph,
+            .fact-glyph,
             .flag-glyph {
                 flex: none;
                 line-height: 1;
                 color: var(--pmd-info);
             }
 
-            .tile-text {
-                display: flex;
-                flex-direction: column;
-                min-width: 0;
-            }
 
-            .tile-value {
+
+
+            .glance {
+                margin: 0 0 var(--ui-space-3);
                 font-weight: bold;
             }
 
-            .tile-label {
-                font-size: max(var(--ui-text-floor, 0px), 11px);
-                opacity: 0.8;
+            /* The sections that open: ngx-ui's panel, given the pane's
+               card look through its own tokens (the chevron reads
+               --ui-on-surface-variant, the panel --ui-surface-container). */
+            .disclosure {
+                --ui-surface-container: rgba(255, 255, 255, 0.04);
+                --ui-on-surface-variant: var(--pmd-gold-bright);
+                margin-bottom: var(--ui-space-2);
+                border: 1px solid rgba(255, 255, 255, 0.22);
+                border-radius: var(--ui-radius-sm);
+            }
+
+            .disclosure-title {
+                flex-wrap: wrap;
+                gap: 0.4em;
+                line-height: 1.25;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--pmd-gold-bright);
+            }
+
+            .disclosure-count {
+                color: var(--pmd-info);
+            }
+
+            /* The team's count: a quieter note, not a heading word. */
+            .disclosure-sep,
+            .disclosure-taken {
+                color: var(--pmd-info);
+                text-transform: none;
+                letter-spacing: normal;
+            }
+
+            .facts {
+                margin: 0 0 var(--ui-space-3);
+            }
+
+            .fact {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                justify-content: space-between;
+                gap: 0 var(--ui-space-3);
+                padding: var(--ui-space-1, 2px) 0;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+            }
+
+            .fact dt {
+                display: inline-flex;
+                align-items: baseline;
+                gap: var(--ui-space-3);
+                opacity: 0.85;
+            }
+
+            .fact dd {
+                margin: 0;
+                font-weight: bold;
             }
 
             .flags {
-                display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-3);
-                margin-bottom: calc(10px * var(--ui-chrome, 1));
+                margin-bottom: var(--ui-space-3);
             }
 
             .flag {
-                display: inline-flex;
-                align-items: center;
-                gap: var(--ui-space-3);
-                padding: calc(3px * var(--ui-chrome, 1)) calc(10px * var(--ui-chrome, 1));
-                border: 1px solid rgba(255, 255, 255, 0.3);
-                border-radius: 999px;
-                font-size: 12px;
-            }
-
-            .flag[data-flag='story'] {
-                border-color: var(--pmd-gold-bright);
-            }
-
-            .actions {
                 display: flex;
-                flex-wrap: wrap;
-                gap: var(--ui-space-4);
-                margin-bottom: calc(10px * var(--ui-chrome, 1));
+                align-items: baseline;
+                gap: var(--ui-space-3);
+                margin-bottom: var(--ui-space-1);
             }
 
-            .actions button {
-                min-height: max(var(--ui-target-min), calc(44px * var(--ui-chrome, 1)));
-                padding: var(--ui-space-3) calc(14px * var(--ui-chrome, 1));
+            .flag[data-flag='story'] .flag-glyph {
+                color: var(--pmd-gold-bright);
             }
 
             /* The event panel: one bordered block, its countdowns as a
@@ -641,11 +713,9 @@ export class SetOutDetailComponent {
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);
-    /** Visit [region] (R2) and Enter a dungeon, from a region's actions. */
-    readonly visitRegion = output<string>();
-    readonly browseRegion = output<string>();
-    /** " (Y)" on a pad, '' otherwise: the Visit button's pad prompt. */
-    readonly visitPadHint = input('');
+    /** Requests taken across every place, and the team's limit: the Requests header's "3 of 8 taken overall". */
+    readonly takenOverall = input(0);
+    readonly takenMax = input(0);
     /** A request row was pressed: the dialog opens the board on its tab. */
     readonly openRequest = output<PlaceRequest>();
     /** What the pane says with nothing selected (an empty tab's sentence). */
@@ -657,6 +727,43 @@ export class SetOutDetailComponent {
     protected t(key: string, params?: Record<string, string | number>): string {
         return String(this.trans.instant(key, params));
     }
+
+    protected readonly kickerGlyph = kickerGlyph;
+
+    /**
+     * The place the open sections belong to. A detail is recomputed for the
+     * same place (a tick, a refreshed request), and that must not close what
+     * the player opened; another place starts closed.
+     */
+    private readonly placeKey = computed(() => {
+        const d = this.detail();
+        return d ? `${d.kind}|${d.placeId ?? d.title}` : '';
+    });
+
+    private readonly openSections = linkedSignal<string, ReadonlySet<SetOutSection>>({
+        source: this.placeKey,
+        computation: () => new Set<SetOutSection>(),
+    });
+
+    protected isOpen(section: SetOutSection): boolean {
+        return this.openSections().has(section);
+    }
+
+    protected setOpen(section: SetOutSection, open: boolean): void {
+        const next = new Set(this.openSections());
+        if (open) next.add(section);
+        else next.delete(section);
+        this.openSections.set(next);
+    }
+
+    /** The Requests header's count in words, for a screen reader ("2 requests"). */
+    protected readonly requestsCount = computed(() => {
+        const count = this.requests().length;
+        if (count === 0) return this.t('set_out.detail.section.requests_count_none');
+        return count === 1
+            ? this.t('set_out.detail.section.requests_count_one')
+            : this.t('set_out.detail.section.requests_count_many', { count });
+    });
 
     private readonly inputDevice = inject(InputDeviceService);
     /**
@@ -684,13 +791,6 @@ export class SetOutDetailComponent {
         // The glyph's own margin is the gap, so a space in the sentence does not double it.
         return { before: before.trimEnd(), after: after.trimStart(), glyph: true, spoken: this.t('set_out.detail.group_hint', { key }) };
     });
-
-    /** Focus the region's first action (Visit, else Enter a dungeon). */
-    focusAction(): boolean {
-        const button = this.host.nativeElement.querySelector<HTMLElement>('.actions button');
-        button?.focus();
-        return !!button;
-    }
 
     /** Park focus on the banner heading (the narrow layout's detail page). */
     focusHeading(): void {

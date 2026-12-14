@@ -15,14 +15,18 @@ export class PPTracker {
     /**
      * Register an entity's moves. `maxPpBonus` (the Multitalent IQ skill, doc 16)
      * raises every slot's max PP and starts it topped off at the new maximum.
+     * `slotPpBonus` is the same per slot, parallel to `moveNames`: a move
+     * rank's (doc 87 §3.3, `moveRankPpBonuses`). The two add up; a slot
+     * the list does not reach gets none.
      */
-    initEntity(entityId: string, moveNames: string[], maxPpBonus = 0): void {
-        const slots: MoveSlot[] = moveNames.map(name => {
+    initEntity(entityId: string, moveNames: string[], maxPpBonus = 0, slotPpBonus: readonly number[] = []): void {
+        const slots: MoveSlot[] = moveNames.map((name, i) => {
             const move = getPMDMove(name);
+            const bonus = maxPpBonus + (slotPpBonus[i] ?? 0);
             return {
                 name,
-                currentPp: move.pp + maxPpBonus,
-                maxPp: move.maxPp + maxPpBonus,
+                currentPp: move.pp + bonus,
+                maxPp: move.maxPp + bonus,
             };
         });
         this.entityMoves.set(entityId, slots);
@@ -59,22 +63,26 @@ export class PPTracker {
         return slots?.map(s => ({ ...s }));
     }
 
-    /** Swap a forgotten move's slot for a newly learned one (keep-4 flow). */
-    replaceMove(entityId: string, forgetName: string, learnName: string): void {
+    /**
+     * Swap a forgotten move's slot for a newly learned one (keep-4 flow).
+     * `maxPpBonus` raises the new slot's max PP, and starts it full: the
+     * team's rank in the learned move (doc 87 §4, `moveRankPpBonus`).
+     */
+    replaceMove(entityId: string, forgetName: string, learnName: string, maxPpBonus = 0): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots) return;
         const index = slots.findIndex(s => s.name === forgetName);
         if (index === -1) return;
         const move = getPMDMove(learnName);
-        slots[index] = { name: learnName, currentPp: move.pp, maxPp: move.maxPp };
+        slots[index] = { name: learnName, currentPp: move.pp + maxPpBonus, maxPp: move.maxPp + maxPpBonus };
     }
 
-    /** Track a newly learned move (level-up learning) without resetting PP. */
-    addMove(entityId: string, moveName: string): void {
+    /** Track a newly learned move (level-up learning) without resetting PP. `maxPpBonus` as `replaceMove`'s. */
+    addMove(entityId: string, moveName: string, maxPpBonus = 0): void {
         const slots = this.entityMoves.get(entityId);
         if (!slots || slots.some(s => s.name === moveName)) return;
         const move = getPMDMove(moveName);
-        slots.push({ name: moveName, currentPp: move.pp, maxPp: move.maxPp });
+        slots.push({ name: moveName, currentPp: move.pp + maxPpBonus, maxPp: move.maxPp + maxPpBonus });
     }
 
     /**
@@ -107,7 +115,21 @@ export class PPTracker {
         });
     }
 
-    /** PP-Zero Trap (doc 30 §1.2): empty one slot outright. */
+    /**
+     * A move rank's PP (doc 87 §3.3, §4): raise one slot's max PP by
+     * `amount`, and its current PP by the same, so a rank-up mid-run never
+     * reads as PP lost. A move the entity does not hold, or an amount of 0
+     * or less, changes nothing.
+     */
+    raiseMaxPp(entityId: string, moveName: string, amount: number): void {
+        if (!(amount > 0)) return;
+        const slot = this.entityMoves.get(entityId)?.find(s => s.name === moveName);
+        if (!slot) return;
+        slot.maxPp += amount;
+        slot.currentPp += amount;
+    }
+
+        /** PP-Zero Trap (doc 30 §1.2): empty one slot outright. */
     drainPP(entityId: string, moveName: string): void {
         const slot = this.entityMoves.get(entityId)?.find(s => s.name === moveName);
         if (slot) slot.currentPp = 0;

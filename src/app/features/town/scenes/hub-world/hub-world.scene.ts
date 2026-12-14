@@ -330,9 +330,11 @@ import { firstValueFrom } from 'rxjs';
 import { DatabaseService } from '../../../../core/services/database/database.service';
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../../../dungeon/services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
+import { LayoutSeedService, type LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
+import { offlineSeeds, runSeedsOf, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
 import { RescueCodeDialogComponent } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -350,6 +352,11 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
+import type { SeededRunMode } from '@singularity/pmd-contracts';
+import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
+import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
+import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -371,6 +378,25 @@ const MISSION_BOARD_KEY = 'Mission_Board.None';
 const MISSION_BOARD_FEET = 54 / 72;
 /** Frame size on screen — a visible board of ~36×28 world px. */
 const MISSION_BOARD_PX = 40;
+
+/** What `claimedRescueSeed` read before a run (see there). */
+interface ClaimedRescueSeed {
+    /**
+     * The fallen run's seeds: a code's, resolved (`LayoutSeedService.resolveCode`),
+     * or a board job's layout seed, played offline (doc 87 §9.2.3). A salted
+     * code nothing answered for is the refusal instead.
+     */
+    seeds: RunSeeds | LayoutSeedRefusal;
+    startJobId: number | null;
+    rewardGone: boolean;
+    job: RescueJob | null;
+}
+
+/** What the square says when a salted code's run cannot start (doc 87 §9.2.3). */
+const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
+    'seed-unreachable': 'story.hub.seed.unreachable.1',
+    'seed-retired': 'story.hub.seed.retired.1',
+};
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
@@ -431,6 +457,8 @@ export class HubWorldScene extends DistrictScene {
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
+    /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
+    private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
@@ -979,8 +1007,10 @@ export class HubWorldScene extends DistrictScene {
         this.installGateStepIn();
         // The gate's world map waits for its painting before it shows
         // anything (doc 41), so fetch it now, while the player walks over —
-        // ~64 KB, once a session; every later call is a no-op.
+        // ~64 KB, once a session; every later call is a no-op. The gate's
+        // component is a chunk off the boot path (PMD-04): fetched now too.
         this.worldMapArt.ensureLoaded();
+        this.worldMap.prefetch();
         if (isDevMode()) this.setupDevZoomKeys();
 
         // Reload → rejoin (doc 10 §2). The hub is where this runs, not boot:
@@ -1065,6 +1095,14 @@ export class HubWorldScene extends DistrictScene {
         this.onBus(AppEvents.OPEN_EXPEDITION_REVIEW, () => {
             if (this.scene.isActive() && !this.run.isActive()) {
                 void this.resolveFrozenRun();
+            }
+        });
+
+        // The board's Daily Descent notice (doc 87 §4.4) → the gate, open on
+        // that run's row: the same entry the gate's own row and map node are.
+        this.onBus(AppEvents.OPEN_SEEDED_ENTRY, ({ mode }) => {
+            if (this.scene.isActive() && !this.run.isActive()) {
+                void this.openDungeonSelect(seededGateId(mode));
             }
         });
 
@@ -2557,6 +2595,11 @@ export class HubWorldScene extends DistrictScene {
         return true;
     }
 
+    /** The Tab menu's Travel page leaves from here (`town-travel.ts`). */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
     protected override peerGhostAt(at: { x: number; y: number }): string | null {
         return ghostAtPoint(at, [...this.hubGhosts].map(([peerId, ghost]) => [peerId, ghost.sprite] as const));
     }
@@ -3629,6 +3672,13 @@ export class HubWorldScene extends DistrictScene {
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act3.halfturn':
+                        // A3-1a: Lapras ferries the team across. Told on
+                        // Halfturn's own map: the square hands it off, and the
+                        // village plays it, records the beat and sends the
+                        // player back here (`HalfturnScene`). Over the Halfturn
+                        // painting, here, only when the village's own painting
+                        // will not load.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.halfturn }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playHalfturn(ctx), script, ACT3_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -3705,16 +3755,25 @@ export class HubWorldScene extends DistrictScene {
                         return beat;
                     }
                     case 'act3.the-road-north':
-                        // A3-7a: the Observatory; both dragon doors open.
+                        // A3-7a: the Observatory; both dragon doors open. Told
+                        // on the Observatory's own map: the square hands it
+                        // off, and the camp plays it, records the beat and
+                        // sends the player back here (`ObservatoryScene`). Over
+                        // the Observatory painting, here, only when the camp's
+                        // own painting will not load.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.theRoadNorth }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playObservatory(ctx), script, ACT3_NORTH_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act3.charizard-goes': {
                         // A3-7c: `north-dragon` is the dragon whose beat played
-                        // (only one can: each excludes the other).
+                        // (only one can: each excludes the other). Recorded
+                        // here before the scene, which reads it; told on the
+                        // Observatory's map as A3-7a is.
                         const dragon = await this.northDragon();
                         if (!alive()) return null;
                         await this.storyState.setChoice(NORTH_DRAGON_CHOICE_ID, dragon);
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.charizardGoes, dragon }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playCharizardGoes(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS, CHARIZARD_GOES_ANIMATIONS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -3773,12 +3832,20 @@ export class HubWorldScene extends DistrictScene {
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act4.lastlight':
-                        // A4-2a, over the Lastlight painting: the farthest lamp, Kirlia's board.
+                        // A4-2a: the farthest lamp, Kirlia's board. Told on
+                        // Lastlight's own map: the square hands it off, and the
+                        // outpost plays it, records the beat and sends the
+                        // player back here (`LastlightScene`). Over the
+                        // Lastlight painting, here, only when the outpost's own
+                        // painting will not load.
+                        if (await this.handOffRegionStory({ beat: ACT4_BEATS.lastlight }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playLastlight(ctx), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     case 'act4.masks':
-                        // After the third Path: Kirlia sends the team to the ogre's forest.
+                        // After the third Path: Kirlia sends the team to the
+                        // ogre's forest. Told on Lastlight's map as A4-2a is.
+                        if (await this.handOffRegionStory({ beat: ACT4_BEATS.masks }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playMasks(ctx), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -4774,7 +4841,8 @@ export class HubWorldScene extends DistrictScene {
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
         rescued ||= thawedByAllClear(state);
-        this.run.startRun(def, state.runSeed);
+        // The parked run's own seeds: its layout seed, never asked again.
+        this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
         // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
         // one that parked beside a shiny, does not find the same box or the
@@ -4840,7 +4908,7 @@ export class HubWorldScene extends DistrictScene {
         this.onFrame('update', onUpdate);
     }
 
-    private async openDungeonSelect(): Promise<void> {
+    private async openDungeonSelect(focus?: string): Promise<void> {
         if (
             this.selectOpen ||
             this.cutsceneActive ||
@@ -4855,11 +4923,15 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         this.selectOpen = true;
+        // The next fresh expedition's public seed, asked for now while the
+        // player chooses, so its start finds the salted answer already in
+        // (doc 87 §9.2.3).
+        this.layoutSeeds.prepareFresh();
         await this.progress.whenLoaded();
         // Not awaited: this returns once the gate is UP — `openStation` and
         // the test hooks await it. The door is Set Out Exploring (doc 69 G1),
         // whose Map view is the world map (decided 2026-11-03).
-        void this.worldMap.openGate().then(def => {
+        void this.worldMap.openGate(focus ? { focus } : undefined).then(def => {
             this.selectOpen = false;
             // Visit [region] (doc 69 R2): the region's own map, as a door.
             if (isRegionVisit(def)) {
@@ -4872,7 +4944,10 @@ export class HubWorldScene extends DistrictScene {
                 void this.launchStoryRunFromGate(def.runId);
                 return;
             }
-            if (def?.id === PIT_ID) {
+            const seeded = seededModeOfGateId(def?.id);
+            if (seeded) {
+                void this.launchSeeded(seeded);
+            } else if (def?.id === PIT_ID) {
                 void this.launchPit();
             } else if (def?.id === RAID_ID) {
                 void this.launchRaid();
@@ -4880,6 +4955,94 @@ export class HubWorldScene extends DistrictScene {
                 void this.launchRun(def);
             }
         });
+    }
+
+    /**
+     * The Daily Descent or the Weekly Trial from the gate (doc 87 §4.4,
+     * SR-3), on the one-attempt record (`seeded-records.ts`):
+     *
+     * - **Open:** the run starts (SR-2's `startSeededRun`) and the attempt
+     *   is begun in the record, with the contents salt it rolls its items
+     *   from, before the first floor. A record that refuses it (another tab
+     *   just began today's) or fails to write starts nothing.
+     * - **In play:** the attempt comes back, a reload's way back in (doc 87
+     *   §4.1): its salt, its floor's checkpoint and its time so far.
+     * - **The daily, spent:** today's result screen again, so its line can
+     *   be copied; no second attempt.
+     *
+     * Solo by rule: nothing is broadcast, and the copies or the preset never
+     * touch a team awaiting rescue, so neither the SOS block nor a parked
+     * run's offer applies (the Pit's rule). The generator pin's refusal is
+     * said, and nothing is begun.
+     */
+    private async launchSeeded(mode: SeededRunMode): Promise<void> {
+        // Fetched on the first press, not with the square: the boot closure
+        // has little headroom, and nothing here is needed until a seeded run
+        // is chosen.
+        const entry = await import('../../../dungeon/lib/seeded-entry').catch((error: unknown) => {
+            this.crashReports.reportRejection('hub/seeded-entry-chunk')(error);
+            return null;
+        });
+        if (!entry) {
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        const { seededKeyFor, seededResumeOf, seededRunForKey } = entry;
+        const key = seededKeyFor(mode, this.storyClock);
+        const run = seededRunForKey(mode, key);
+        if (!run) {
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        let record: PmdSeededRecord;
+        try {
+            record = await this.townRecords.seeded();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/seeded-record')(error);
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        const status = seededStatus(record, mode, key);
+        if (status.kind === 'done') {
+            const data: SeededResultData = { mode, result: status.result, best: null, presetId: null };
+            await import('../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component')
+                .then(({ SeededResultDialogComponent }) => this.dialogService.open(SeededResultDialogComponent, { data }))
+                .catch(this.crashReports.reportRejection('hub/seeded-result-chunk'));
+            return;
+        }
+        const attempt = status.kind === 'in-progress' ? status.attempt : null;
+        const refusal = this.run.startSeededRun(
+            run,
+            GENERATOR_VERSION,
+            attempt ? { salt: attempt.salt, resume: seededResumeOf(attempt), elapsedMs: attempt.elapsedMs } : undefined,
+        );
+        if (refusal) {
+            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
+            await this.sayStory([this.storyText(refusal.key, params)]);
+            return;
+        }
+        if (!attempt) {
+            const began = await this.townRecords
+                .beginSeededAttempt(mode, {
+                    key,
+                    salt: this.run.contentsSalt(),
+                    startedAt: new Date().toISOString(),
+                    floor: 1,
+                    turns: 0,
+                    elapsedMs: 0,
+                    team: [],
+                })
+                .catch((error: unknown) => {
+                    this.crashReports.reportRejection('hub/seeded-begin')(error);
+                    return false;
+                });
+            if (!began) {
+                this.run.endRun();
+                await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+                return;
+            }
+        }
+        void this.changeScene();
     }
 
     /**
@@ -4981,7 +5144,9 @@ export class HubWorldScene extends DistrictScene {
                 return 'raid-unreachable';
             }
         } else {
-            this.run.startRun(def!, payload.runSeed);
+            // `runSeed` is the starter's layout seed, so a follower never
+            // asks the server; the public seed only feeds Share seed.
+            this.run.startRun(def!, runSeedsOf(payload));
         }
         // Resumed expedition: land on the resumer's floor (same seed +
         // different floor was the "we see different dungeons" split-brain).
@@ -5125,8 +5290,24 @@ export class HubWorldScene extends DistrictScene {
         // fainting on purpose. Every run start rolls its own salt, the
         // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
-        const rescueSeed = rescue?.seed ?? null;
-        this.run.startRun(def, rescueSeed ?? undefined);
+        // A salted SOS code with no answer from the server is refused by
+        // name, never played on other floors under the code's name (doc 87
+        // §9.2.3).
+        const rescueSeed = rescue?.seeds ?? null;
+        if (typeof rescueSeed === 'string') {
+            await this.sayStory([this.storyText(SEED_REFUSAL_LINES[rescueSeed])]);
+            return;
+        }
+        // A shared SOS whose reward item another rescuer took while this
+        // claim was carried: say so before the run, not at the turn-in. The
+        // job read above is the one answer used; nothing new is asked.
+        if (rescue?.rewardGone && rescue.job && !(await this.continueWithoutRescueReward(rescue.job))) return;
+        // A fresh run's public seed goes through the server's salt (doc 87
+        // §9.2.3: salted when it answers, offline when it does not). A
+        // pinned seed (a mission code's, already resolved; e2e's) is taken
+        // by the run start as it is.
+        const seeds = rescueSeed ?? (this.run.hasPinnedSeed() ? undefined : await this.layoutSeeds.takeFresh());
+        this.run.startRun(def, seeds);
         // Setting out on a board rescue we hold the live claim on: the server
         // moves its deadline from the start-by time to the claim's cap, and
         // the poster's board reads "on the way". Once per claim (a claim
@@ -5138,7 +5319,7 @@ export class HubWorldScene extends DistrictScene {
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
-        if (rescueSeed === null || rescueSeed === undefined) {
+        if (rescueSeed === null) {
             this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
         }
         // Party sessions share the seed so everyone generates the
@@ -5192,11 +5373,43 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * The reward item of a carried rescue is gone (another rescuer finished
+     * the shared SOS first): Continue or Leave, one line. Leave starts
+     * nothing and keeps the claim. Continue rewrites the accepted mission to
+     * the job as it stands now (rescue points only), so the Accepted tab
+     * drops the item and the next entry does not ask again. A box closed
+     * without an answer (a scene teardown) is Leave: no run nobody chose.
+     */
+    private async continueWithoutRescueReward(job: RescueJob): Promise<boolean> {
+        const result = await this.sayStory([
+            {
+                text: this.storyText('story.hub.rescue.reward-gone.line'),
+                choice: {
+                    id: 'rescue-reward-gone',
+                    options: [
+                        { key: 'continue', label: this.storyText('story.hub.rescue.reward-gone.continue') },
+                        { key: 'leave', label: this.storyText('story.hub.rescue.reward-gone.leave') },
+                    ],
+                },
+            },
+        ]);
+        if (result['rescue-reward-gone'] !== 'continue') return false;
+        await this.save.refreshAcceptedMission(rescueJobToMission(job));
+        return true;
+    }
+
+    /**
      * Seed of my claimed rescue job in this dungeon, if I carry its mission,
      * and the job to signal set-out for (`startJobId`): only a board job
      * whose live claim is mine and has not started yet.
+     *
+     * `rewardGone` says the carried mission still promises a reward item
+     * the job just read has already paid out (`rewardClaimed`, a shared SOS
+     * another rescuer finished), and `job` is that read, for the mission's
+     * rewrite. A code rescue has no server, so it never has a job and its
+     * reward is never gone.
      */
-    private async claimedRescueSeed(dungeonId: string): Promise<{ seed: number; startJobId: number | null } | null> {
+    private async claimedRescueSeed(dungeonId: string): Promise<ClaimedRescueSeed | null> {
         const missions = await this.save.getMissions();
         // A CODE rescue (doc 16 tier 3) carries its own seed in the mission
         // id, so this resolves with no network at all — which is the whole
@@ -5206,14 +5419,21 @@ export class HubWorldScene extends DistrictScene {
             const code = rescueCodeFrom(mission.id);
             if (!code) continue;
             const reading = this.rescueCodes.read(code);
-            if (reading.ok && reading.dungeon.id === dungeonId) return { seed: reading.seed, startJobId: null };
+            if (reading.ok && reading.dungeon.id === dungeonId) {
+                // An offline code is its own layout seed; a salted one asks
+                // the server for it, the one request a code rescue makes.
+                const seeds = await this.layoutSeeds.resolveCode({ seed: reading.seed, offline: reading.code.offline });
+                return { seeds, startJobId: null, rewardGone: false, job: null };
+            }
         }
-        const carried = new Set(missions
-            .filter(m =>
-                m.status === 'accepted' &&
-                (m.missionJson as unknown as Mission).dungeonId === dungeonId)
-            .map(m => rescueJobIdFrom(m.id))
-            .filter((id): id is number => id !== null));
+        const carriedMissions = new Map<number, Mission>();
+        for (const m of missions) {
+            const mission = m.missionJson as unknown as Mission;
+            if (m.status !== 'accepted' || mission.dungeonId !== dungeonId) continue;
+            const id = rescueJobIdFrom(m.id);
+            if (id !== null) carriedMissions.set(id, mission);
+        }
+        const carried = new Set(carriedMissions.keys());
         if (carried.size === 0) return null;
         const mine = await this.rescue.listMine();
         // A claim past its 6 hours drops out of `mine` (api-time clears the
@@ -5226,7 +5446,10 @@ export class HubWorldScene extends DistrictScene {
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        return { seed: seed | 0, startJobId };
+        const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
+        // The job's seed is the fallen run's LAYOUT seed: the floors with no
+        // public seed to go with them, so the run plays it offline.
+        return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };
     }
 
     /**

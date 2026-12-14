@@ -2,11 +2,10 @@ import { rescueCodeClient } from '../lib/rescue-code/rescue-code-client';
 import { Injectable, inject } from '@angular/core';
 import type { Mission } from '@singularity/pmd-contracts';
 import type { DungeonDef } from '../../../shared/config/dungeon-registry';
-import { getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
+import { getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { getPMDSpecies, pmdGenerations } from '../../../shared/lib/pokemon-data';
 import {
     decodeRescueCode,
-    encodeRescueCode,
     formatRescueCode,
     normalizeRescueCode,
     seedFor,
@@ -34,6 +33,10 @@ import {
 } from './rescue.service';
 import { rescueDifficulty, rescueRewardItem } from '../lib/rescue-reward/rescue-reward';
 import { freshSeed } from '../../../shared/lib/util/rng';
+import { mintMissionCode, mintRescueCode } from '../lib/rescue-code/mint';
+import type { CodeSeed } from '../lib/rescue-code/mint';
+import { codeSeedOf, runSeedsOf } from '../../../shared/lib/run-seeds/run-seeds';
+import { LayoutSeedService } from './layout-seed.service';
 
 /**
  * The offline half of the rescue board (doc 16 tier 3, doc 05 §4).
@@ -71,7 +74,11 @@ export interface RescueCodeReading {
     dungeon: DungeonDef;
     /** Species name for the dex number in the code, when we know it. */
     speciesName: string | null;
-    /** The run seed a run started from this code must use. */
+    /**
+     * The code's PUBLIC seed, as the int32 a run holds it (`seedFor`). An
+     * offline code (`code.offline`) is its own layout seed; a salted code's
+     * layout seed is the server's answer for it (`LayoutSeedService`).
+     */
     seed: number;
     /** The 20 bare symbols — the code's identity (and its mission id). */
     normalized: string;
@@ -128,7 +135,11 @@ export type MissionRunRefusal =
     /** A parked expedition here would be resumed instead, on ITS seed. */
     | 'parked'
     /** A carried rescue here pins the rescue's seed over the code's. */
-    | 'rescue-here';
+    | 'rescue-here'
+    /** A salted code, and the server gave no layout seed for it (doc 87 §9.2.3). */
+    | 'seed-unreachable'
+    /** A salted code, and the server says this build is too old to play it. */
+    | 'seed-retired';
 
 export type StartMissionOutcome = 'started' | MissionRunRefusal;
 
@@ -155,6 +166,16 @@ export interface RescueCodeOutboxEntry {
 const OUTBOX_KEY = 'pmd.rescueCode.outbox';
 /** Plenty for a play session; the oldest fall off the end. */
 const OUTBOX_MAX = 12;
+
+/**
+ * Does a code name this parked run? Its public seed and offline bit against
+ * the run's (`runSeedsOf`): a salted and an offline run on the same number
+ * are different floors.
+ */
+function namesRun(reading: RescueCodeReading, run: Pick<PmdRunState, 'runSeed' | 'publicSeed' | 'layoutSource'>): boolean {
+    const own = codeSeedOf(runSeedsOf(run));
+    return own.seed === reading.code.seed && own.offline === reading.code.offline;
+}
 
 /** Lazy dex-number → species-name index (derived data, built once). */
 let dexNames: Map<number, string> | null = null;
@@ -192,19 +213,22 @@ export class RescueCodeService {
     private readonly rescue = inject(RescueService);
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly auth = inject(PmdAuthService);
+    private readonly layoutSeeds = inject(LayoutSeedService);
 
     // ─── minting ────────────────────────────────────────────────────────
 
     /**
      * The SOS code for a frozen run — what the fallen player hands out when
      * the board isn't there (signed out, offline, or a friend across the
-     * room who doesn't want an account).
+     * room who doesn't want an account). It carries the run's PUBLIC seed
+     * and its offline bit (doc 87 §9.2.3): a rescuer's game turns a salted
+     * one into the same layout seed through the server.
      */
     sosCodeFor(
-        run: Pick<PmdRunState, 'dungeonId' | 'floorNumber' | 'runSeed'>,
+        run: Pick<PmdRunState, 'dungeonId' | 'floorNumber' | 'runSeed' | 'publicSeed' | 'layoutSource'>,
         leaderSpecies?: string | null,
     ): string | null {
-        return this.mint('sos', run.dungeonId, run.floorNumber, run.runSeed, leaderSpecies);
+        return this.mint('sos', run.dungeonId, run.floorNumber, codeSeedOf(runSeedsOf(run)), leaderSpecies);
     }
 
     /**
@@ -217,19 +241,25 @@ export class RescueCodeService {
             'a-ok',
             getDungeonByIndex(code.dungeonIndex)?.id ?? '',
             code.floor,
-            seedFor(code),
+            // The SOS code's own public seed and offline bit, so the fallen
+            // player's game matches it to the frozen run (`redeemAokCode`).
+            { seed: code.seed, offline: code.offline },
             rescuerSpecies,
         );
     }
 
     /**
-     * A mission code: a dungeon and the seed a run there will use, so a
-     * friend who starts from it walks the same floors (doc 16 "mission
+     * A mission code: a dungeon and the public seed a run there will use, so
+     * a friend who starts from it walks the same floors (doc 16 "mission
      * share"). Floor 1 because a run starts at the top; no species because
      * a mission is not about anybody.
+     *
+     * A seed nobody has run yet is salted (whoever starts from it asks the
+     * server for its layout seed), except in a build with no server, whose
+     * codes are offline: nothing there could ever salt one (doc 87 §9.2.3).
      */
-    missionCodeFor(dungeonId: string, seed: number): string | null {
-        return this.mint('mission', dungeonId, 1, seed);
+    missionCodeFor(dungeonId: string, seed: number, offline = !this.layoutSeeds.salts()): string | null {
+        return mintMissionCode(dungeonId, { seed: seed >>> 0, offline });
     }
 
     /**
@@ -246,20 +276,10 @@ export class RescueCodeService {
         kind: RescueCodeKind,
         dungeonId: string,
         floor: number,
-        seed: number,
+        seed: CodeSeed,
         speciesName?: string | null,
     ): string | null {
-        const dungeon = dungeonId ? getDungeonById(dungeonId) : undefined;
-        if (!dungeon) return null;
-        return encodeRescueCode({
-            kind,
-            dungeonIndex: dungeon.index,
-            // A run frozen on the boss floor reports floor 6 of a 5-floor
-            // dungeon; the code is about a PLACE, so clamp it to one.
-            floor: Math.max(1, Math.min(dungeon.floors + 1, Math.floor(floor) || 1)),
-            seed,
-            species: dexNoForSpecies(speciesName),
-        });
+        return mintRescueCode(kind, dungeonId, floor, seed, dexNoForSpecies(speciesName));
     }
 
     // ─── reading ────────────────────────────────────────────────────────
@@ -310,12 +330,7 @@ export class RescueCodeService {
             this.db.listRunStates(),
         ]);
         if (reading.dungeon.index > progress.highestUnlockedIndex) return 'locked';
-        if (
-            states.some(
-                s =>
-                    s.dungeonId === reading.dungeon.id && (s.runSeed | 0) === (reading.seed | 0),
-            )
-        ) {
+        if (states.some(s => s.dungeonId === reading.dungeon.id && namesRun(reading, s))) {
             return 'own-run';
         }
         const accepted = await this.save.acceptMission(this.missionFor(reading));
@@ -359,10 +374,7 @@ export class RescueCodeService {
         if (reading.code.kind !== 'a-ok') return 'wrong-kind';
         const states = await this.db.listRunStates();
         const frozen = states.find(
-            s =>
-                s.dungeonId === reading.dungeon.id &&
-                (s.runSeed | 0) === (reading.seed | 0) &&
-                s.status === 'awaiting-rescue',
+            s => s.dungeonId === reading.dungeon.id && namesRun(reading, s) && s.status === 'awaiting-rescue',
         );
         if (!frozen) return 'no-match';
         if (frozen.rescueJobId == null) {
@@ -459,10 +471,15 @@ export class RescueCodeService {
         if (reading.code.kind !== 'mission') return 'wrong-kind';
         const refusal = await this.missionRunRefusal(reading.dungeon);
         if (refusal) return refusal;
+        // The layout seed, before the dialogs close: a salted code with no
+        // answer is a sentence here, never a run on other floors under the
+        // code's name (doc 87 §9.2.3). An offline code asks nothing.
+        const seeds = await this.layoutSeeds.resolveCode({ seed: reading.seed, offline: reading.code.offline });
+        if (typeof seeds === 'string') return seeds;
         const launcher = this.launcher();
         if (!launcher) return 'not-in-town';
         this.dialogs.closeAll();
-        this.run.pinNextRunSeed(reading.seed);
+        this.run.pinNextRunSeed(seeds);
         try {
             await launcher.openDebugRun(reading.dungeon.id);
         } finally {

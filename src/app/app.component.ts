@@ -1,3 +1,4 @@
+import { AccountElsewhereService } from './core/services/auth/account-elsewhere.service';
 import { AuthFlowHostService } from './core/services/auth/auth-flow-host.service';
 import { InputDeviceService } from './core/services/input/input-device.service';
 import { PlaytimeService } from './core/services/playtime/playtime.service';
@@ -19,12 +20,14 @@ import { BootNoticeComponent } from './shared/components/overlays/boot-notice/bo
 import { BootWatchService } from './core/services/boot-watch/boot-watch.service';
 import { AppUpdatePromptComponent } from './shared/components/overlays/app-update/app-update-prompt.component';
 import { AppUpdateService } from './core/services/app-update/app-update.service';
+import { RUN_IN_PLAY } from './core/services/sync/run-in-play';
 import { OWNS_BOOT_SPLASH, retireBootSplash } from './core/boot/boot-splash';
 import { prefersReducedMotion } from './shared/lib/motion/reduced-motion';
 import { UI_SCALE_VARS, computeUiScaleVars } from './shared/config/ui-scale.config';
 import { UiSettingsService } from './core/services/ui-settings/ui-settings.service';
 import { InstallIdService } from './features/multiplayer/services/install-id.service';
 import { PresenceHeartbeatService } from './features/multiplayer/services/presence-heartbeat.service';
+import { PlayerNoticesHostService } from './features/player-notices/services/player-notices-host.service';
 import { StoragePersistenceService } from './core/services/storage-persistence/storage-persistence.service';
 
 @Component({
@@ -52,15 +55,28 @@ export class AppComponent {
         this.bootWatch.start();
         // The offline shell's update checks, and its way out of a cached
         // build that can no longer be served (app-update.service.ts).
-        inject(AppUpdateService).start();
+        const appUpdate = inject(AppUpdateService);
+        appUpdate.start();
         inject(InputDeviceService).start();
         // Active play time (#5150): counted from the input above, written
         // to the save at a low cadence (playtime.service.ts).
-        inject(PlaytimeService).start();
+        const playtime = inject(PlaytimeService);
+        playtime.start();
+        // An old tab that meets a chunk the deploy removed reloads itself
+        // once (PMD-ONLINE-7), after writing the play time it counted, but
+        // never in the middle of a dungeon floor: that gets the prompt.
+        const runInPlay = inject(RUN_IN_PLAY);
+        appUpdate.reloadForStaleChunksWith({
+            held: () => runInPlay.inPlay(),
+            save: () => playtime.saveNow(),
+        });
         // The language packs are initialised before bootstrap, by
         // provideGameLanguage (app.config.ts), so the first frame is
         // already in the player's language.
         inject(AuthFlowHostService).installHost();
+        // Another tab signed in to another account or signed out: what this
+        // page holds for the old one is reloaded, and the player is told.
+        inject(AccountElsewhereService).start();
         // The e2e hook `__pmdTestApi` (doc 11 §1): a lazy chunk, loaded only
         // in a dev or e2e build or for an admin under ?debug (audit PMD-06).
         inject(DebugToolsService).installTestApi();
@@ -100,6 +116,9 @@ export class AppComponent {
         // title screen.
         inject(InstallIdService).start();
         inject(PresenceHeartbeatService).start();
+        // What admins told this player (the online standing) and the values the
+        // server corrected in a pushed save, put in front of them past the title.
+        inject(PlayerNoticesHostService).installHost();
         // Persistent storage, asked once the first save exists (iPhone audit
         // A2/T5): Safari otherwise deletes a guest's save after 7 days away.
         inject(StoragePersistenceService).start();

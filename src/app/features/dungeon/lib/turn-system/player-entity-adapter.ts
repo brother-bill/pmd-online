@@ -17,6 +17,8 @@ export class PlayerEntityAdapter implements DungeonEntity {
     readonly isPlayer = true;
     readonly isAlly = false;
     moves: string[] = ['Tackle'];
+    /** The team's move ranks the leader fights with (`DungeonEntity.moveRanks`, doc 87). */
+    moveRanks?: Readonly<Record<string, number>>;
     statuses?: EntityStatus[];
     heldItem?: string | null;
     /** The leader's held item is stuck (Sticky Trap, doc 30 §1.4). */

@@ -58,6 +58,8 @@ import { DungeonItemWheelComponent } from '../../features/dungeon/ui/hud/dungeon
 import { TouchControlsComponent } from '../../features/dungeon/ui/touch-controls/touch-controls.component';
 import { ChatWidgetComponent } from '../../features/multiplayer/ui/chat/chat-widget.component';
 import { DebugMenuComponent } from '../../features/dev-tools/ui/debug-menu/debug-menu.component';
+import { DebugToolsService } from '../../features/dev-tools/services/debug-tools.service';
+import { environment } from '../../../environments/environment';
 import { HudDockComponent } from '../../shared/components/overlays/hud-dock/hud-dock.component';
 import { RestaurantCompactHudComponent } from '../../features/restaurant/ui/hud/restaurant-compact-hud.component';
 import { EmoteWheelComponent } from '../../features/multiplayer/ui/emote-wheel/emote-wheel.component';
@@ -304,6 +306,19 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
     private game?: Phaser.Game;
 
     readonly uiOverlayReady: Signal<boolean>;
+
+    private readonly devTools = inject(DebugToolsService);
+    /**
+     * May the Dev tools hub be mounted? Its component is deferred on this
+     * (PMD-04, 2026-12-13: a chunk off the boot path), and behind a closed
+     * gate it renders nothing and F3 is the browser's, so a player never
+     * fetches it. The test is the hub's own asset-gallery gate
+     * (`DebugMenuComponent.galleryAllowed`): the gate, or a dev or e2e build,
+     * where the gallery opens from `__pmdTestApi` with no flag.
+     */
+    protected readonly devToolsMountable = computed(
+        () => isDevMode() || environment.debugHooks || this.devTools.canUseDevTools(),
+    );
 
     constructor() {
         inject(SparArenaEntryService).start();
@@ -729,12 +744,13 @@ export class PhaserGameComponent implements OnInit, AfterViewInit, OnDestroy {
         // throws inside Phaser's step and stops the game for good (Sentry
         // PMD-ONLINE-M, -N, -31; "frozen in town", dec7). A running scene's
         // loss is still a fault in whatever freed the art: reported once per
-        // scene and object type a page (orphaned-frames.ts).
+        // scene and object type a page, with the object's name, the removal
+        // path and the freeing call's stack (orphaned-frames.ts).
         this.releaseOrphanGuard = installOrphanedFrameGuard(this.game, orphan => {
             const report = orphanedFrameReport(orphan);
             if (this.orphansReported.has(report.message)) return;
             this.orphansReported.add(report.message);
-            this.crashReports.captureDegradation(report.where, report.message, report.tags);
+            this.crashReports.captureDegradation(report.where, report.message, report.tags, 'warning', report.extra);
         });
         // …and a sprite whose art cannot be drawn falls back (base coat →
         // Substitute → placeholder) through the asset base every other load

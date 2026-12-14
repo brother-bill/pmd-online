@@ -366,6 +366,35 @@ describe('the floor conditions (dungeon moves 2/2)', () => {
         expect(grounded.damage).toBeGreaterThan(airborne.damage);
     });
 
+    it('Terrain Pulse takes the terrain\'s type and doubles under a grounded user (main series)', () => {
+        const walker = makeEntity({ id: 'a', speciesName: 'Smoliv' });
+        const bird = makeEntity({ id: 'bird', speciesName: 'Pidgey' });
+        const b = makeEntity({ id: 'b', speciesName: 'Rattata' });
+        expect(floorMoveType('Normal', [], 'Terrain Pulse', walker)).toBeUndefined();
+        expect(floorMoveType('Normal', ['electricTerrain'], 'Terrain Pulse', walker)).toBe('Electric');
+        expect(floorMoveType('Normal', ['grassyTerrain'], 'Terrain Pulse', walker)).toBe('Grass');
+        expect(floorMoveType('Normal', ['mistyTerrain'], 'Terrain Pulse', walker)).toBe('Fairy');
+        expect(floorMoveType('Normal', ['psychicTerrain'], 'Terrain Pulse', walker)).toBe('Psychic');
+        // Off the ground it stays Normal, and Ion Deluge then makes it Electric.
+        expect(floorMoveType('Normal', ['grassyTerrain'], 'Terrain Pulse', bird)).toBeUndefined();
+        expect(floorMoveType('Normal', ['grassyTerrain', 'ionDeluge'], 'Terrain Pulse', bird)).toBe('Electric');
+        // ×2, and the terrain's own ×1.5 for its type on top; Misty powers up no type.
+        expect(floorConditionDamageScale(['grassyTerrain'], 'Grass', 'Terrain Pulse', walker, b)).toBe(3);
+        expect(floorConditionDamageScale(['mistyTerrain'], 'Fairy', 'Terrain Pulse', walker, b)).toBe(2);
+        expect(floorConditionDamageScale(['grassyTerrain'], 'Normal', 'Terrain Pulse', bird, b)).toBe(1);
+        expect(floorConditionDamageScale([], 'Normal', 'Terrain Pulse', walker, b)).toBe(1);
+    });
+
+    it('Expanding Force is half again as strong on Psychic Terrain under a grounded user (main series)', () => {
+        const walker = makeEntity({ id: 'a', speciesName: 'Armarouge' });
+        const bird = makeEntity({ id: 'bird', speciesName: 'Natu' });
+        const b = makeEntity({ id: 'b', speciesName: 'Rattata' });
+        // ×1.5 for the move, ×1.5 for Psychic on Psychic Terrain.
+        expect(floorConditionDamageScale(['psychicTerrain'], 'Psychic', 'Expanding Force', walker, b)).toBe(2.25);
+        expect(floorConditionDamageScale(['electricTerrain'], 'Psychic', 'Expanding Force', walker, b)).toBe(1);
+        expect(floorConditionDamageScale(['psychicTerrain'], 'Psychic', 'Expanding Force', bird, b)).toBe(1);
+    });
+
     it('Electric and Misty Terrain keep the grounded clear of their statuses', () => {
         const a = makeEntity({ id: 'a', speciesName: 'Rattata' });
         expect(terrainBlocksStatus(a, 'sleep', true, ['electricTerrain'])).toBe(true);

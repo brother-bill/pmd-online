@@ -87,6 +87,8 @@ import {
     getPMDSpecies,
     getPMDMove,
     getMoveMechanics,
+    moveRankKey,
+    moveRankStep,
 } from '../../../../shared/lib/pokemon-data';
 import {
     abilityBellyDrainSteps,
@@ -179,12 +181,13 @@ import {
     hitsAllySide,
     isHealBlockedMove,
     strikesOnCast,
+    TERRAIN_ENDING_MOVE,
     TERRAINS,
     TOGGLED_CONDITIONS,
     WEATHER_SETTING_MOVES,
     type FloorConditionType,
 } from './move-support';
-import { floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
+import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
 /** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
@@ -202,6 +205,8 @@ import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
 import { PPTracker } from './pp-tracker';
+import { moveRankPpBonuses } from './body-move-ranks';
+import type { MoveRankLedger } from '../progression/move-rank-ledger';
 import { TileInteractionHandler } from './tile-interaction-handler';
 import type { DeliveryOffer, StairsOffer } from './tile-interaction-handler';
 import { TrapEffectHandler } from './trap-effect-handler';
@@ -677,6 +682,13 @@ export class TurnEngine implements TurnEngineContext {
      */
     onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
     /**
+     * One enemy strike resolved on THIS client (never a puppet's replay):
+     * what it did to each target. The boss floor reads it for a story
+     * crew's tells (doc 68 §2.4: Zangoose apologizes after every hit it
+     * lands, Sableye brags). Words only: it must never change an outcome.
+     */
+    onEnemyStruck?: (enemy: DungeonEntity, results: readonly CombatResult[]) => void;
+    /**
      * A party ally traded places with the calm shopkeeper (owner 2026-10-05):
      * he stood on `from` and stands on `to` now. MP reports it so the host
      * orders his half (`shopkeeperSwap`); the leader's own trade rides its
@@ -1121,8 +1133,13 @@ export class TurnEngine implements TurnEngineContext {
             this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
             return;
         }
+        // A full bag reaches a ware only on a hostile carpet (a calm one
+        // refuses with its own line): swapped off the shelf, it is stolen
+        // all the same (`TileInteractionHandler.pickUpTileItem`).
+        const stolenPrice = this.dungeonState.getTileStateAt(pos.x, pos.y)?.hasItem?.shopPrice;
         this.dungeonState.pickUpItem(pos.x, pos.y);
         this.dungeonState.setItemAt(pos.x, pos.y, slot.itemKey, slot.count);
+        if (stolenPrice !== undefined) this.store.bookStolenWare(stolenPrice);
         const dropName = getItemDef(slot.itemKey)?.name ?? slot.itemKey;
         this.addMessage('dungeon.log.bag.swapped', { dropped: dropName, item: itemName });
         EventBus.emit(AppEvents.ITEM_PICKED_UP, {
@@ -1520,14 +1537,16 @@ export class TurnEngine implements TurnEngineContext {
         // enemies need no line here because a new floor spawns new ones.
         this.clearFloorScopedPartyState();
 
-        // Init PP tracking for player + allies (Multitalent IQ raises max PP)
+        // Init PP tracking for player + allies (Multitalent IQ raises max PP,
+        // and so does each move's rank, doc 87 §3.3)
         this.ppTracker.initEntity(
             this.playerAdapter.id,
             this.playerAdapter.moves,
             iqMultitalentBonus(this.playerAdapter),
+            moveRankPpBonuses(this.playerAdapter),
         );
         for (const ally of this.entityGrid.getAllAllies()) {
-            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally));
+            this.ppTracker.initEntity(ally.id, ally.moves, iqMultitalentBonus(ally), moveRankPpBonuses(ally));
         }
         // Resumed runs restore saved PP over the fresh init (doc 05 §4)
         for (const [entityId, pp] of this.pendingPpRestore) {
@@ -2143,6 +2162,7 @@ export class TurnEngine implements TurnEngineContext {
             // authoritative outcome (doc 10 §2) — puppets apply
             // these numbers, they never re-roll locally
             this.onEnemyActed?.(enemy, action, this.buildReplicatedHits(struggleResults));
+            this.onEnemyStruck?.(enemy, struggleResults);
             await this.tracked('defeat', this.handleDefeatedEntities(struggleResults, enemy));
         } else if (action.moveName === undefined) {
             // The regular attack (a wild Pokémon's draw, `EnemyAI.eosMoveDraw`):
@@ -3879,7 +3899,7 @@ export class TurnEngine implements TurnEngineContext {
                 await this.playCombatStrikes(this.playerAdapter, playerAction, animDone, results => {
                     this.reportEnemyEffects(results);
                     this.reportPeerFriendlyFire(this.playerAdapter, results, moveName);
-                });
+                }, repeat);
                 animationHandled = true;
                 cast = true;
             }
@@ -4318,8 +4338,12 @@ export class TurnEngine implements TurnEngineContext {
         action: EntityAction,
         firstAnimation: Promise<void>,
         onResolved?: (results: CombatResult[]) => void,
+        repeat = false,
     ): Promise<void> {
         let first = true;
+        // One rank point per use at most (doc 87 §3.4), however many strikes
+        // or targets it has; a weather repeat is the same use (`repeat`).
+        let rankEarned = repeat;
         for (const resolve of CombatResolver.strikes(attacker, action, this)) {
             let animation = firstAnimation;
             if (!first) {
@@ -4352,6 +4376,9 @@ export class TurnEngine implements TurnEngineContext {
                 action.direction ?? attacker.direction,
             );
             await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+            // After its lines and flashes, before anyone it felled leaves the
+            // board: a story crew's tell follows the hit it is about.
+            if (isEnemy(attacker)) this.onEnemyStruck?.(attacker, results);
             // `action.moveName` and not the REGULAR_ATTACK_MOVE fallback used
             // for the particles above: spacebar is not a move and has no PP
             // slot, so a Grudge must not name Tackle and drain it.
@@ -4360,8 +4387,84 @@ export class TurnEngine implements TurnEngineContext {
                 animation, attacker.isPlayer ? 'player-attack' : isEnemy(attacker) ? 'enemy-attack' : 'entity-attack',
             );
             this.playSwapWalks();
+            if (!rankEarned && this.earnsMoveRank(attacker, action) && this.damagedFoe(attacker, results)) {
+                rankEarned = true;
+                this.earnMoveRankPoint(action.moveName!);
+            }
             first = false;
         }
+    }
+
+    /**
+     * Does this use of `action` earn its move a rank point if it hurts a foe
+     * (doc 87 §3.4, §4)? Only a cast move (not the regular attack, not a
+     * move another one called), only on a run with a ledger, and only by a
+     * body carrying the team's ranks: the leader and the player's own roster
+     * partners. A story guest, an escort, a peer's mirror, a decoy and every
+     * foe carry none, so they never earn.
+     */
+    private earnsMoveRank(attacker: DungeonEntity, action: EntityAction): boolean {
+        if (!this.moveRankLedger || !action.moveName || action.calledMove) return false;
+        if (!attacker.moveRanks || attacker.isRemotePeer || attacker.isDecoy) return false;
+        return attacker === this.playerAdapter || attacker.isPlayer || attacker.isAlly;
+    }
+
+    /**
+     * Our own strike, resolved by the floor host (doc 87 §6): the owner earns
+     * its own rank points, never the host. `foeHurtBy` is the host's word on
+     * which of the action's moves took HP off a foe (`strikeResolved.
+     * foeHurtBy`); each earns one point here, through the same ledger, cap
+     * and rank-up as a strike this engine resolved. Only the moves this
+     * action cast count (the move, or the linked chain it heads), so a list
+     * naming anything else earns nothing for it. An older host sends no list,
+     * and the strike earns nothing.
+     */
+    earnHostStrikeRanks(action: EntityAction, foeHurtBy: readonly string[] | undefined): void {
+        if (!foeHurtBy?.length || !this.earnsMoveRank(this.playerAdapter, action)) return;
+        const cast = new Set(this.linkedChainFor(action));
+        for (const moveName of new Set(foeHurtBy)) {
+            if (cast.has(moveName)) this.earnMoveRankPoint(moveName);
+        }
+    }
+
+    /**
+     * Did one strike deal damage to a foe of `attacker`? A miss, a guard, an
+     * immunity, a heal and damage only to allies did not (doc 87 §3.4). Read
+     * before the strike's knockouts leave the board.
+     */
+    private damagedFoe(attacker: DungeonEntity, results: readonly CombatResult[]): boolean {
+        return results.some(result => {
+            if (!result.hit || result.damage <= 0 || !result.targetId) return false;
+            const target = this.getEntitiesById(result.targetId);
+            return !!target && target !== attacker && isEnemy(target) !== isEnemy(attacker);
+        });
+    }
+
+    /**
+     * One rank point for `moveName` (doc 87 §3.4), and a rank-up at once
+     * when it crosses a threshold (§4): every body carrying the team's ranks
+     * fights at the new rank from its next use, the max PP the rank adds
+     * rises on each body that knows the move, its current PP by the same
+     * amount (a rank-up never feels like losing PP), and the log says so.
+     * No RNG is drawn.
+     */
+    private earnMoveRankPoint(moveName: string): void {
+        const earned = this.moveRankLedger?.earn(moveName);
+        if (!earned || earned.toRank === earned.fromRank) return;
+        const ranks = this.moveRankLedger!.ranks();
+        const ppGain =
+            moveRankStep(moveName, earned.toRank).ppBonus - moveRankStep(moveName, earned.fromRank).ppBonus;
+        const team: DungeonEntity[] = [this.playerAdapter, ...this.entityGrid.getAllAllies()];
+        for (const body of team) {
+            if (!body.moveRanks || body.isRemotePeer || body.isDecoy) continue;
+            body.moveRanks = ranks;
+            if (ppGain <= 0) continue;
+            for (const slot of this.ppTracker.getMoveSlotsForEntity(body.id) ?? []) {
+                if (moveRankKey(slot.name) === earned.moveId) this.ppTracker.raiseMaxPp(body.id, slot.name, ppGain);
+            }
+        }
+        this.addMessage('dungeon.log.move.rank-up', { move: moveName, rank: earned.toRank });
+        this.store.syncEntities(this.snapshotEntities());
     }
 
     /**
@@ -4601,8 +4704,9 @@ export class TurnEngine implements TurnEngineContext {
             direction: this.playerAdapter.direction,
             stats: { ...this.playerAdapter.stats, hp: player.hp },
             moves: [...this.playerAdapter.moves],
-            moveSlots: this.annotateFriendlyFire(
-                this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id),
+            moveSlots: this.withRankPoints(
+                this.annotateFriendlyFire(this.ppTracker.getMoveSlotsForEntity(this.playerAdapter.id)),
+                this.playerAdapter,
             ),
             isPlayer: true,
             isAlly: false,
@@ -4650,7 +4754,7 @@ export class TurnEngine implements TurnEngineContext {
                 direction: ally.direction,
                 stats: { ...ally.stats, hp: shown.hp },
                 moves: [...ally.moves],
-                moveSlots: this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id),
+                moveSlots: this.withRankPoints(this.withLinkFlags(this.ppTracker.getMoveSlotsForEntity(ally.id), ally.id), ally),
                 isPlayer: false,
                 isAlly: true,
                 isShiny: ally.isShiny === true,
@@ -6105,6 +6209,18 @@ export class TurnEngine implements TurnEngineContext {
     }
 
     /**
+     * The run's move rank ledger (doc 87 §3.4, `DungeonRunService.moveRankLedger`),
+     * set on every floor's engine as Well rested is. Null (the default, and
+     * a dojo bout's or a spar's) earns nothing, so the combat goldens and
+     * every engine a spec builds run as before.
+     */
+    private moveRankLedger: MoveRankLedger | null = null;
+
+    setMoveRankLedger(ledger: MoveRankLedger | null): void {
+        this.moveRankLedger = ledger;
+    }
+
+    /**
      * One-shot: start this floor with the belly full at its max, raise or
      * not. A run another team rescued resumes fed (`applyResumedVitals`):
      * the SOS snapshot may have been taken starving. The belly is per client
@@ -7221,6 +7337,19 @@ export class TurnEngine implements TurnEngineContext {
         if (!slots) return slots;
         const links = this.getMoveLinks(entityId);
         return slots.map((slot, index) => (links[index] ? { ...slot, linkedToNext: true } : slot));
+    }
+
+    /**
+     * A team body's move slots with the team's rank points on each
+     * (`MoveSlotSnapshot.rankPoints`, doc 87 §7): the move lists' rank chip
+     * and exp bar. Only a body carrying the team's ranks, on a run with a
+     * ledger, the same bodies `earnsMoveRank` lets earn; every other slot
+     * is returned as it was, and reads as "no rank on this list".
+     */
+    private withRankPoints(slots: MoveSlotSnapshot[] | undefined, body: DungeonEntity): MoveSlotSnapshot[] | undefined {
+        const ledger = this.moveRankLedger;
+        if (!slots || !ledger || !body.moveRanks || body.isRemotePeer || body.isDecoy) return slots;
+        return slots.map(slot => ({ ...slot, rankPoints: ledger.points(slot.name) }));
     }
 
     /**
@@ -8682,9 +8811,19 @@ export class TurnEngine implements TurnEngineContext {
      * Dungeon moves 2/2: lay the floor condition a move names, on the same
      * paths the weather moves take (every screen on a shared floor runs this
      * for every cast it sees). A room already standing ENDS instead (Gates to
-     * Infinity); a terrain replaces any other terrain.
+     * Infinity); a terrain replaces any other terrain, and Ice Spinner ends it.
      */
     private checkFloorConditionMove(moveName: string): void {
+        // Ice Spinner (main series, in no Mystery Dungeon game) ends the
+        // terrain, on the same cast-level path as the moves that lay one.
+        if (moveName === TERRAIN_ENDING_MOVE) {
+            const terrain = activeTerrain(this.getFloorConditions());
+            if (terrain) {
+                this.store.clearFloorCondition(terrain);
+                this.addMessage('dungeon.log.weather.condition.ended', { condition: floorConditionLabel(terrain) });
+            }
+            return;
+        }
         const condition = FLOOR_CONDITION_MOVES[moveName];
         if (!condition) return;
         if (TOGGLED_CONDITIONS.has(condition) && this.getFloorConditions().includes(condition)) {
@@ -9151,6 +9290,7 @@ export class TurnEngine implements TurnEngineContext {
                     recruit.id,
                     recruit.moves,
                     iqMultitalentBonus(recruit),
+                    moveRankPpBonuses(recruit),
                 );
         } else if (placement === 'storage') {
             this.addMessage('dungeon.log.recruit.stored', { name: entityRef('neutral', candidate.species) });

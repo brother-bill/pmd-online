@@ -25,7 +25,9 @@
  *    depth, and nothing asks for them. A beat that lives on one of its floors plays on the way, and a
  *    beat that lives at its boss IS the boss fight (that step also records
  *    the clear). A dungeon with a story boss but no beat is a `boss` step,
- *    and any other dungeon a plain `clear`.
+ *    and any other dungeon a plain `clear`. A due beat whose dungeon was
+ *    cleared earlier is played on a REVISIT of it, before any new clear
+ *    (Mewtwo's pay-off in Western Cave, #6489): a beat step with no clear.
  * 3. It stops when every beat has played, or when nothing left can make the
  *    rest due (those beats come back as `unreached`, with why).
  *
@@ -394,6 +396,18 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
         if (town.length > 0) {
             const { campaign, beat } = town[0];
             push({ kind: 'beat', index: steps.length, campaignId: campaign.id, beat, adds: beatAdds(beat, null) });
+            continue;
+        }
+        // 1b. A due beat whose dungeon is already cleared: the director
+        // hands it to that dungeon's next VISIT, the boss floor of a revisit
+        // (Mewtwo's pay-off in Western Cave, A2-5e, #6489). No new clear.
+        const revisit = due(beat => {
+            const home = beatDungeon(beat);
+            return home !== null && sim.clears.has(home);
+        })[0];
+        if (revisit) {
+            const home = beatDungeon(revisit.beat)!;
+            push({ kind: 'beat', index: steps.length, campaignId: revisit.campaign.id, beat: revisit.beat, dungeonId: home, adds: beatAdds(revisit.beat, null) });
             continue;
         }
         if (pending().length === 0) break;

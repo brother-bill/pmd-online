@@ -1,11 +1,11 @@
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { placementFor } from '../../../../../shared/config/regions/regions.config';
-import type { CampaignRouteAct } from '../../../../story/lib/campaigns/campaign-route';
+import type { CampaignRouteAct, StoryLineRoute } from '../../../../story/lib/campaigns/campaign-route';
 import type { StoryJournalLine, StoryJournalRow } from '../../../../story/lib/story-journal';
 import { storyRun, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import { plainStoryText } from '../../../../story/ui/dialog/story-text-dialog/story-markup';
 import type { GateTranslate } from '../dungeon-select-dialog/gate-rows';
-import type { SetOutItem } from './set-out-rows';
+import { actItemId, type SetOutItem } from './set-out-rows';
 
 /**
  * The gate's "next for the story" marker (owner 2026-12-09: players got
@@ -71,9 +71,9 @@ export function storyNextTarget(
  * Is this item the target itself? On the Story tab, only under the
  * target's own act when the route places it in one.
  */
-function isTargetItem(item: SetOutItem, target: StoryNextTarget, acts: ReadonlySet<number>): boolean {
+function isTargetItem(item: SetOutItem, target: StoryNextTarget, acts: ReadonlySet<string>): boolean {
     const row = item.row;
-    if (item.act !== null && acts.size > 0 && !acts.has(item.act)) return false;
+    if (item.campaignId !== null && acts.size > 0 && !acts.has(item.campaignId)) return false;
     if (target.kind === 'dungeon') return row.kind === 'dungeon' && row.def.id === target.dungeonId;
     return row.kind === 'story-run' && row.runId === target.runId;
 }
@@ -83,11 +83,22 @@ function holderIds(target: StoryNextTarget, acts: readonly CampaignRouteAct[]): 
     const out: string[] = [];
     if (target.kind === 'dungeon') {
         const placement = placementFor(target.dungeonId);
+        // A region is not a list row (Free Exploration's strip picks it); its strip button carries the marker instead.
         if (placement?.threadId) out.push(`route:${placement.threadId}`);
-        if (placement) out.push(`region:${placement.regionId}`);
     }
-    for (const act of acts) out.push(`act:${act.act}`);
+    for (const act of acts) out.push(actItemId(act));
     return out;
+}
+
+/** The target's own acts, in every story line: its campaign's, holding the place when it is one. */
+function targetActs(target: StoryNextTarget, lines: readonly StoryLineRoute[]): CampaignRouteAct[] {
+    return lines.flatMap(line =>
+        line.acts.filter(
+            act =>
+                act.campaignId === target.campaignId &&
+                (target.kind === 'story-run' || act.dungeonIds.includes(target.dungeonId)),
+        ),
+    );
 }
 
 /**
@@ -96,27 +107,30 @@ function holderIds(target: StoryNextTarget, acts: readonly CampaignRouteAct[]): 
  * the target is folded away, the CLOSED header that opens onto it, so the
  * player still sees where to press. An open header never takes it (the
  * filter can leave a header open with the place left out). Null when the
- * list shows neither.
+ * list shows neither (the Story tab showing another story line among them:
+ * `storyNextLineId` names the picker button that carries it then).
  */
 export function storyNextItemId(
     items: readonly SetOutItem[],
     target: StoryNextTarget | null,
-    route: readonly CampaignRouteAct[],
+    lines: readonly StoryLineRoute[],
 ): string | null {
     if (!target) return null;
-    const acts = route.filter(
-        act =>
-            act.campaignId === target.campaignId &&
-            (target.kind === 'story-run' || act.dungeonIds.includes(target.dungeonId)),
-    );
-    const actNumbers = new Set(acts.map(act => act.act));
-    const own = items.find(item => isTargetItem(item, target, actNumbers));
+    const acts = targetActs(target, lines);
+    const campaignIds = new Set(acts.map(act => act.campaignId));
+    const own = items.find(item => isTargetItem(item, target, campaignIds));
     if (own) return own.id;
     for (const id of holderIds(target, acts)) {
         const header = items.find(item => item.id === id);
         if (header && 'expanded' in header.row && header.row.expanded === false) return header.id;
     }
     return null;
+}
+
+/** The story line the target's act belongs to, or null when no playable line holds it. */
+export function storyNextLineId(target: StoryNextTarget | null, lines: readonly StoryLineRoute[]): string | null {
+    if (!target) return null;
+    return lines.find(line => line.acts.some(act => act.campaignId === target.campaignId))?.line.id ?? null;
 }
 
 /**

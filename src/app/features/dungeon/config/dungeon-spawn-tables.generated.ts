@@ -2032,6 +2032,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Cetoddle",
             "weight": 1
+        },
+        {
+            "species": "Vulpix-Alola",
+            "weight": 6,
+            "floors": [
+                6,
+                11
+            ]
         }
     ],
     "purity-forest": [
@@ -2250,6 +2258,10 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Frigibax",
             "weight": 1
+        },
+        {
+            "species": "Sandshrew-Alola",
+            "weight": 3
         }
     ],
     "aegis-cave-steel": [
@@ -2312,6 +2324,10 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Mudbray",
             "weight": 1
+        },
+        {
+            "species": "Diglett-Alola",
+            "weight": 3
         }
     ],
     "pitfall-valley": [
@@ -3017,6 +3033,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Lampent",
             "weight": 1
+        },
+        {
+            "species": "Rattata-Alola",
+            "weight": 7
+        },
+        {
+            "species": "Raticate-Alola",
+            "weight": 5,
+            "floors": [
+                7,
+                13
+            ]
         }
     ],
     "quicksand-cave": [
@@ -10190,6 +10218,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Shelgon",
             "weight": 1
+        },
+        {
+            "species": "Meowth-Alola",
+            "weight": 3
+        },
+        {
+            "species": "Persian-Alola",
+            "weight": 2,
+            "floors": [
+                9,
+                17
+            ]
         }
     ],
     "miracle-sea": [
@@ -14848,6 +14888,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Zweilous",
             "weight": 1
+        },
+        {
+            "species": "Marowak-Alola",
+            "weight": 7,
+            "floors": [
+                14,
+                26
+            ]
         }
     ],
     "sky-peak-summit": [
@@ -15439,6 +15487,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Hakamo-o",
             "weight": 1
+        },
+        {
+            "species": "Dugtrio-Alola",
+            "weight": 3,
+            "floors": [
+                10,
+                18
+            ]
         }
     ],
     "great-canyon": [
@@ -16470,6 +16526,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Dolliv",
             "weight": 1
+        },
+        {
+            "species": "Geodude-Alola",
+            "weight": 7
+        },
+        {
+            "species": "Graveler-Alola",
+            "weight": 7,
+            "floors": [
+                12,
+                22
+            ]
         }
     ],
     "wyvern-hill": [
@@ -16586,6 +16654,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Quilladin",
             "weight": 1
+        },
+        {
+            "species": "Golem-Alola",
+            "weight": 3,
+            "floors": [
+                13,
+                24
+            ]
         }
     ],
     "northern-desert": [
@@ -17134,6 +17210,18 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Grapploct",
             "weight": 1
+        },
+        {
+            "species": "Sandslash-Alola",
+            "weight": 4
+        },
+        {
+            "species": "Ninetales-Alola",
+            "weight": 5,
+            "floors": [
+                18,
+                26
+            ]
         }
     ],
     "craggy-coast": [
@@ -20671,6 +20759,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Charjabug",
             "weight": 1
+        },
+        {
+            "species": "Raichu-Alola",
+            "weight": 3,
+            "floors": [
+                16,
+                30
+            ]
         }
     ],
     "joyous-tower": [
@@ -20729,6 +20825,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Dubwool",
             "weight": 1
+        },
+        {
+            "species": "Exeggutor-Alola",
+            "weight": 3,
+            "floors": [
+                18,
+                34
+            ]
         }
     ],
     "grass-maze": [
@@ -21182,6 +21286,10 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Golisopod",
             "weight": 1
+        },
+        {
+            "species": "Grimer-Alola",
+            "weight": 3
         }
     ],
     "southern-jungle": [
@@ -24393,6 +24501,14 @@ export const DUNGEON_SPAWN_TABLES: Record<string, SpawnEntry[]> = {
         {
             "species": "Mudsdale",
             "weight": 1
+        },
+        {
+            "species": "Muk-Alola",
+            "weight": 3,
+            "floors": [
+                21,
+                40
+            ]
         }
     ],
     "dark-hill": [

@@ -111,7 +111,25 @@ export const PMD_MOVE_OVERRIDES: Record<string, PMDMoveOverride> = {
     venoshock: { damageRule: 'poisoned-target' }, // the dex's 65, ×2 on a poisoned or badly poisoned target (GtI, SMD)
     hardpress: { pmdPower: 100, damageRule: 'target-hp' }, // Wring Out's EoS tiers; 100 at full HP
     stompingtantrum: { damageRule: 'last-move-failed' }, // ×BALANCE.stompingTantrumFailedScalar after the user's last move failed (RTDX); its own power otherwise
+    temperflare: { damageRule: 'last-move-failed' }, // Stomping Tantrum's rule (no Mystery Dungeon row; the main series doubles it the same way)
     lashout: { damageRule: 'lowered-user' }, // Gyro Ball's ×2, on a lowered stage; 75 when none is
+    // The move audit's unchecked moves (doc 83a; #6320). Each row's reading is
+    // in scripts/audit-move-mechanics.reference.ts with the page it cites.
+    // Dragon Energy is Eruption's main-series formula, so it takes
+    // Eruption's EoS falloff on the user's HP, on the dex's 150.
+    dragonenergy: { damageRule: 'user-hp-falloff' },
+    // "Power doubles if the user moves before the target": Electro Ball's
+    // dungeon reading of moving first (the user's travel speed is above the
+    // target's), with the main series' ×2. No Mystery Dungeon game has them.
+    boltbeak: { damageRule: 'moves-first' },
+    fishiousrend: { damageRule: 'moves-first' },
+    // +20 power for each raised stage (Gates to Infinity and Super Mystery
+    // Dungeon: "the more you have powered up with stat changes, the more
+    // powerful it will be"); Power Trip is the same move in Dark.
+    storedpower: { damageRule: 'raised-user' },
+    powertrip: { damageRule: 'raised-user' },
+    // The user's primary type (main series; no Mystery Dungeon game has it).
+    revelationdance: { damageRule: 'user-type' },
     // Fixed damage (pmd-move-power.ts `FIXED_DAMAGE`), read off the real
     // bodies rather than @smogon/calc's species-built ones: the calc's
     // Final Gambit spent an HP total the user does not have, and Dragon Rage
@@ -751,6 +769,13 @@ export const PMD_VARIABLE_DAMAGE = {
      */
     fasterUserScalar: 1.5,
     /**
+     * Bolt Beak and Fishious Rend, which no Mystery Dungeon game has: the
+     * main series doubles them when the user moves before the target, read
+     * here the way Electro Ball reads speed (the user's travel speed above
+     * the target's).
+     */
+    movesFirstScalar: 2,
+    /**
      * Acrobatics, which EoS never had: Super Mystery Dungeon doubles its
      * damage when the user holds no item, and only then (Bulbapedia; Gates
      * to Infinity gave +50%). Read off the dungeon body's `heldItem`.
@@ -774,6 +799,14 @@ export const PMD_VARIABLE_DAMAGE = {
      * turn" to lower a stat in, so a lowered stage counts while it lasts.
      */
     loweredUserScalar: 2,
+    /**
+     * Stored Power and Power Trip: +20 power for each raised stage, on the
+     * dex's 20 (the main series' rule; Gates to Infinity and Super Mystery
+     * Dungeon raise Stored Power with every stat change too). A stage counts
+     * up to the main series' +6, though this game's stages reach +10.
+     */
+    raisedUserPowerPerStep: 20,
+    raisedUserMaxStepsPerStat: 6,
     /**
      * Heavy Slam and Heat Crash, which EoS never had: the Mystery Dungeon
      * games that have them read both weights (Bulbapedia: "the lighter the

@@ -284,18 +284,18 @@ describe('ChatWidgetComponent — the handles (#6128 items 1 and 2)', () => {
         expect(ui.resize()!.classList).toContain('lib-game-drag-handle--resize');
     });
 
-    it('keeps them out of the tab order at rest, and in it composing or in HUD focus mode', async () => {
+    it('makes them tab stops in every state: resting, composing and HUD focus mode (owner 2026-12-09)', async () => {
         const ui = await setup();
-        expect(ui.move()!.getAttribute('tabindex')).toBe('-1');
-        expect(ui.resize()!.getAttribute('tabindex')).toBe('-1');
+        expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
+        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
         ui.store.setHudFocusActive(true);
         await ui.detect();
         expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
-        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
         ui.store.setHudFocusActive(false);
         ui.open();
         await ui.detect();
         expect(ui.move()!.hasAttribute('tabindex')).toBe(false);
+        expect(ui.resize()!.hasAttribute('tabindex')).toBe(false);
     });
 
     it('makes the whole panel the HUD log group, landing on the log', async () => {
@@ -332,6 +332,9 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         expect(ui.docked()).toBeNull();
         const panel = ui.panel()!;
         expect(panel.classList).toContain('floating');
+        // The corner-docked panel's head and body rules, written once for both.
+        expect(panel.classList).toContain('tabbed');
+        expect(panel.classList).not.toContain('dock-start');
         expect(panel.classList).not.toContain('layout-dragging');
         expect(ui.drawn().left).toBeCloseTo(expected.left, 1);
         expect(ui.drawn().bottom).toBeCloseTo(expected.bottom, 1);

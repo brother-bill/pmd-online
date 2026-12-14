@@ -3,6 +3,7 @@ import type { DungeonPlayer } from '../lib/dungeon-player/dungeon-player';
 import type { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type { MusicService } from '../../../core/services/music/music.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
+import type { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import type {
     StoryLine,
     StoryTextResult,
@@ -186,6 +187,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * Starts the loads and waits for none; never throws.
      */
     declareKeeperAnimations?: (spec: KeeperSceneSpec) => void;
+    /**
+     * The place's ambient bed (`AmbienceService`), for a Keeper scene's
+     * `ambience`: claimed for the talk and let go after it. Absent (a
+     * stand-in context): no bed.
+     */
+    placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
 }
 
 /**

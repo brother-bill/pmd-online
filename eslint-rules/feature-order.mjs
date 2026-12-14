@@ -20,7 +20,10 @@
 import { dirname, posix, relative, sep } from 'node:path';
 
 export const FEATURE_ORDER = [
+    // The online-play gate: every online mode (multiplayer, the café) asks it first.
+    'online-consent',
     'multiplayer',
+    'player-notices',
     'story',
     'dungeon',
     'home',
@@ -29,6 +32,8 @@ export const FEATURE_ORDER = [
     'fishing',
     'colosseum',
     'town',
+    // The player's own stories (doc 90 §3): its converters read story, dungeon and town.
+    'player-stories',
     'settings',
     'wiki',
     'dev-tools',

@@ -332,6 +332,8 @@ describe('PartyInviteService (doc 50 §7a.2)', () => {
             ['on a kitchen shift', h => {
                 h.busy.kitchen = true;
             }],
+            // A prompt would open over the cutscene (doc 54 §11.5, #6465).
+            ['watching a cutscene', h => h.session.updateLocalStatus({ inCutscene: 1 })],
         ];
         for (const [where, makeBusy] of busyCases) {
             it(`answers busy ${where}`, async () => {
@@ -351,6 +353,16 @@ describe('PartyInviteService (doc 50 §7a.2)', () => {
             h.inviteFrom('w-eve', 'QK7PW3');
             expect(h.prompts).toEqual([]);
             expect(h.repliesSent()).toEqual([{ t: 'msg', a: 'pInviteRe', d: { r: 'busy' }, to: 'w-eve' }]);
+        });
+
+        it('prompts again once the cutscene is over', async () => {
+            const h = harness();
+            await h.enterWorld();
+            h.session.updateLocalStatus({ inCutscene: 1 });
+            h.session.updateLocalStatus({ inCutscene: 0 });
+            h.inviteFrom('w-eve', 'QK7PW3');
+            expect(h.prompts).toHaveLength(1);
+            expect(h.repliesSent()).toEqual([]);
         });
 
         it('checks the mute before busy: a muted inviter never learns we are busy', async () => {

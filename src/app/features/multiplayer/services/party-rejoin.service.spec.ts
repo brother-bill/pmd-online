@@ -10,6 +10,7 @@ import { MpEventLogService } from './mp-event-log.service';
 import { RELAY_RECONNECT } from './relay-reconnect';
 import { forgetParty, recallParty, rememberParty } from '../../../shared/lib/net/remembered-party';
 import { TurnCredentialsService } from './turn-credentials.service';
+import { OnlineConsentService } from '../../online-consent/services/online-consent.service';
 import { SignalingClock } from '../lib/signaling-clock';
 
 const SELF = 'aaa-self';
@@ -554,7 +555,16 @@ describe('PartyRejoinService', () => {
             session.onWhereRequest?.(FRIEND);
             expect(session.answers[0].payload).toEqual({
                 location: 'dungeon',
-                run: { dungeonId: 'tiny-woods', runSeed: 4242, floor: 4, runId: run.runInstanceId(), contentsSalt: run.contentsSalt() },
+                run: {
+                    dungeonId: 'tiny-woods',
+                    runSeed: 4242,
+                    floor: 4,
+                    runId: run.runInstanceId(),
+                    contentsSalt: run.contentsSalt(),
+                    // The run's public seed, so the rejoiner shares the party's line (doc 87 §9.2.3).
+                    publicSeed: 4242,
+                    layoutSource: 'offline',
+                },
             });
         });
 
@@ -1116,5 +1126,81 @@ describe('PartyRejoinService — the TURN set is fetched before the rejoin', () 
     it('asks for nothing when no party is remembered', () => {
         build();
         expect(prefetch).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The online-play gate in front of a rejoin (`OnlineConsentService`): the
+ * rejoin a reload starts by itself asks nothing and is simply skipped when
+ * online play would need asking (the notice changed since, or a ban), with
+ * the code kept for the party dialog. Try again is the player's own press,
+ * so it asks.
+ */
+describe('PartyRejoinService — the online-play gate', () => {
+    let rejoin: PartyRejoinService;
+    let session: FakeSession;
+    let consent: { allowedNow: () => boolean; gate: ReturnType<typeof vi.fn>; allowedWithoutAsking: ReturnType<typeof vi.fn> };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        consent = {
+            allowedNow: () => false,
+            gate: vi.fn(async () => true),
+            allowedWithoutAsking: vi.fn(async () => false),
+        };
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: PartySessionService, useClass: FakeSession },
+                { provide: RELAY_RECONNECT, useValue: new FakeRelayLock() },
+                { provide: RELAY_SOCKETS, useValue: () => ({}) },
+                {
+                    provide: MpEventLogService,
+                    useValue: { system: vi.fn(), rejoin: vi.fn(), page: vi.fn(), relaySockets: vi.fn(), pairingInProgress: vi.fn(() => false) },
+                },
+                { provide: TurnCredentialsService, useValue: { prefetch: vi.fn() } },
+                { provide: OnlineConsentService, useValue: consent },
+            ],
+        });
+        session = TestBed.inject(PartySessionService) as unknown as FakeSession;
+        rejoin = TestBed.inject(PartyRejoinService);
+        rejoin.start();
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        vi.useRealTimers();
+    });
+
+    it('skips the rejoin a reload starts, without asking, when online play is not allowed, and keeps the code', async () => {
+        rememberParty('QK7PW3');
+        rejoin.attemptRejoin();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(consent.allowedWithoutAsking).toHaveBeenCalledTimes(1);
+        expect(consent.gate).not.toHaveBeenCalled();
+        expect(session.joined).toEqual([]);
+        expect(rejoin.status()).toBe('idle');
+        expect(recallParty()?.code).toBe('QK7PW3');
+    });
+
+    it('rejoins without a word when the quiet check allows it', async () => {
+        consent.allowedWithoutAsking.mockResolvedValue(true);
+        rememberParty('QK7PW3');
+        rejoin.attemptRejoin();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(consent.gate).not.toHaveBeenCalled();
+        expect(session.joined).toEqual(['QK7PW3']);
+        expect(rejoin.status()).toBe('rejoining');
+    });
+
+    it('asks on Try again, the player\'s own press', async () => {
+        consent.allowedWithoutAsking.mockResolvedValue(true);
+        rememberParty('QK7PW3', Date.now() - 60_000);
+        rejoin.attemptRejoin();
+        await vi.advanceTimersByTimeAsync(BALANCE.partyRejoinWindowMs);
+        expect(rejoin.status()).toBe('empty');
+        rejoin.tryAgain();
+        await vi.advanceTimersByTimeAsync(0);
+        expect(consent.gate).toHaveBeenCalledTimes(1);
+        expect(session.joined).toEqual(['QK7PW3', 'QK7PW3']);
     });
 });

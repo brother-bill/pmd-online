@@ -1,6 +1,7 @@
 import { IQ_SKILLS, isStoringMove } from '../../../../shared/lib/pokemon-data';
 import type { CombatSheet } from '../../../multiplayer/lib/protocol';
 import type { DungeonEntity } from './entity-types';
+import { bodyMoveRank } from './body-move-ranks';
 import { active } from './iq-skills';
 
 /** What the body itself does not carry, which a `strike` still owes the host. */
@@ -70,5 +71,9 @@ export function combatSheetOf(entity: DungeonEntity, extras: CombatSheetExtras =
     if (stats.lastMoveFailed) sheet.lastMoveFailed = true;
     if (extras.belly !== undefined) sheet.belly = Math.max(0, Math.round(extras.belly));
     if (extras.movePp) sheet.pp = extras.movePp.map(slot => ({ current: slot.currentPp, max: slot.maxPp }));
+    // The body's own move ranks, slot for slot (doc 87 §6), and only when one
+    // stands above rank 1: a sheet without them is every move at rank 1.
+    const moveRanks = entity.moves.map(move => bodyMoveRank(entity, move));
+    if (moveRanks.some(rank => rank > 1)) sheet.moveRanks = moveRanks;
     return sheet;
 }

@@ -12,7 +12,7 @@ import { capQueuedFileTimeouts } from '../../boot/boot-file-retry';
  * to preserve the move mapping). The rip itself is Ogg (759 files); the 307
  * keys the game can ask for were encoded to MP3 on 2026-12-02, so every
  * browser decodes them, Safari on iOS before 18.4 included.
- * `scripts/audio/battle-sfx-keys.ts` lists them, and a new one is encoded
+ * `src/app/shared/config/battle-sfx-keys.ts` lists them, and a new one is encoded
  * with `scripts/audio/encode-mp3.ts`.
  *
  * SFX are Phaser-scene-scoped on purpose (unlike MusicService): a stray

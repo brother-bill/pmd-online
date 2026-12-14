@@ -1,6 +1,6 @@
 import { LibGamepadButton } from '@singularity/ngx-ui';
 import { INPUT_ACTIONS, PAD_STICK } from '../../config/input-bindings.config';
-import type { InputAction, InputActionGroupId } from '../../config/input-bindings.config';
+import type { FloorPadUse, InputAction, InputActionGroupId } from '../../config/input-bindings.config';
 import type { PadFamily } from '../../../core/services/input/pad-glyphs';
 
 /**
@@ -93,6 +93,24 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
 };
 
 /**
+ * What a dungeon floor does with one of its fixed pad buttons
+ * (`DUNGEON_FLOOR_PAD_BUTTONS`), as the Controls dialog's refusal names it:
+ * "RT opens the quick-item wheel on a dungeon floor." `{{button}}` is the
+ * button's name in the pad in hand's printing.
+ */
+export const FLOOR_USE_KEYS: Readonly<Record<FloorPadUse, string>> = {
+    attack: 'story.controls.floorUse.attack',
+    menu: 'story.controls.floorUse.menu',
+    aim: 'story.controls.floorUse.aim',
+    moveWheel: 'story.controls.floorUse.moveWheel',
+    itemWheel: 'story.controls.floorUse.itemWheel',
+    emote: 'story.controls.floorUse.emote',
+    quickChat: 'story.controls.floorUse.quickChat',
+    chat: 'story.controls.floorUse.chat',
+    walk: 'story.controls.floorUse.walk',
+};
+
+/**
  * What a section says above its rows, where a surface has more to it than
  * its bindable keys: the home editor's loop in one sentence and its touch
  * route, and the 3D view's pointer and touch gestures (and, on a yard over
@@ -102,6 +120,10 @@ export const GROUP_LABEL_KEYS: Readonly<Record<InputActionGroupId, string>> = {
  * dialog at the section.
  */
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
+    // Turn in place (`face-in-place.ts`, wiki comments 2026-12-09): the
+    // dungeon's fixed hold, live on every town map too, so it has no row to
+    // remap; this line is where a player finds it.
+    walking: ['story.controls.intro.walkingTurn'],
     homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
     // The second line: the camp's turns, live beside the docked editor once
     // the yard is drawn on the 3D camp (doc 77 §2.3).

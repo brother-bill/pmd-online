@@ -5,7 +5,7 @@ import { TutorialSkipState } from '../../../story/services/tutorial-skip-control
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Subject } from 'rxjs';
-import { LibGamepadService, LibSoundFxService } from '@singularity/ngx-ui';
+import { LibGamepadService, LibSoundFxService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enInstant } from '../../../../../testing/en-pack';
 import { HubMenuComponent } from './hub-menu.component';
@@ -39,6 +39,10 @@ import { HudDockService } from '../../../../shared/components/overlays/hud-dock/
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
+import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
+import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
+import { TOWN_TRAVEL_STOPS, isTravelStopHere } from '../../config/town-travel';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -80,6 +84,8 @@ function harness(options: {
     /** The saved bag rows; one Oran Berry when absent. */
     bag?: { itemId: string; qty: number; stickyQty?: number }[];
     rankPoints?: number;
+    /** The profile's move rank points (doc 87 §5); none when absent. */
+    moveRanks?: Record<string, number>;
     /** The profile's wallet and Persian Bank balance; absent (a save from before the bank) when unset. */
     money?: number;
     bankMoney?: number;
@@ -99,6 +105,10 @@ function harness(options: {
     signedIn?: WritableSignal<boolean>;
     /** The friends lists' stand-in; no requests waiting when absent. */
     friends?: Partial<{ pendingCount: () => number; watch: () => () => void; refreshIfStale: () => Promise<void> }>;
+    /** A build with a server (the Report a bug row); true, as shipped, when absent. */
+    online?: boolean;
+    /** The Travel page's rows; none when absent. */
+    travelRows?: (sceneKey: string | undefined) => Promise<readonly TownTravelRow[]>;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -107,6 +117,7 @@ function harness(options: {
         { provide: SaveService, useValue: {
             getProfile: async () => ({
                 teamName: 'Team', rankPoints: options.rankPoints ?? 0, money: options.money, bankMoney: options.bankMoney,
+                moveRanks: options.moveRanks,
             }),
             getBag: async () => options.bag ?? [{ itemId: 'oran-berry', qty: 1 }],
             getParty: async () => PARTY,
@@ -115,7 +126,7 @@ function harness(options: {
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, canOpenOwnCard: signal(false), openOwnCard: vi.fn(() => false),
-            setFriendRequests: vi.fn(), cutscene: signal(false),
+            setFriendRequests: vi.fn(), cutscene: signal(false), canTravel: () => false, travel: vi.fn(() => false),
             ...options.hubMenu,
         } },
         { provide: SceneService, useValue: {
@@ -155,6 +166,8 @@ function harness(options: {
             isTouchDevice: options.portrait ?? signal(false),
             isPortraitTouch: options.portrait ?? signal(false),
         } },
+        { provide: ONLINE_FEATURES, useValue: options.online ?? true },
+        { provide: TownTravelService, useValue: { rows: options.travelRows ?? (async () => []) } },
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -1493,10 +1506,10 @@ describe('hub menu — Reports & Connection', () => {
         [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
     const zosmaRow = (root: HTMLElement) => button(root, 'story.zosma.menu');
 
-    it('opens the Reports & Connection screen straight away with no world configured', async () => {
+    it('opens the Reports & Connection screen straight away with no world configured, in a build with no server', async () => {
         const pad = new Subject<{ type: string; action: string }>();
         const openDialog = vi.fn();
-        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog });
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), pad, openDialog, online: false });
         const root = fixture.nativeElement as HTMLElement;
         const key = (value: string) => {
             fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
@@ -1550,7 +1563,7 @@ describe('hub menu — Reports & Connection', () => {
             // Opening the page opens nothing else.
             expect(openDialog).not.toHaveBeenCalled();
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.online');
-            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu']);
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu', 'bugReport.menu.label']);
             expect(button(root, 'story.party.status.open')?.classList).toContain('selected');
             key('ArrowDown');
             expect(zosmaRow(root)?.classList).toContain('selected');
@@ -1609,15 +1622,18 @@ describe('hub menu — Reports & Connection', () => {
                 walked.push(selected());
             }
             expect(walked).toEqual([...rows, 'Bag']);
-            // Into the page: its title and both rows, each reached by keyboard.
+            // Into the page: its title and its three rows, each reached by keyboard.
             for (let i = 0; i < 2; i++) key('ArrowDown');
             key('Enter');
             expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('Reports & Connection');
-            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma']);
+            expect(mainLabels(root)).toEqual(['Reports & Connection', 'Zosma', 'Report a bug']);
             expect(selected()).toBe('Reports & Connection');
             key('ArrowDown');
             expect(selected()).toBe('Zosma');
-            key('ArrowUp');
+            key('ArrowDown');
+            expect(selected()).toBe('Report a bug');
+            key('ArrowDown');
+            expect(selected()).toBe('Reports & Connection');
             key('Enter');
             expect(openDialog).toHaveBeenLastCalledWith(PartyStatusDialogComponent);
             await fixture.whenStable();
@@ -1627,13 +1643,14 @@ describe('hub menu — Reports & Connection', () => {
         }
     });
 
-    it('drops Zosma once the beta gate refuses, and the row opens the screen again', async () => {
+    it('drops Zosma once the beta gate refuses, and with no server the row opens the screen again', async () => {
         environment.worldUrl = 'wss://world.test';
         const openDialog = vi.fn();
         const fixture = harness({
             scene: sceneStream(Scenes.HubWorld),
             openDialog,
             worldState: () => ({ state: 'refused', reason: 'closed' }),
+            online: false,
         });
         const root = fixture.nativeElement as HTMLElement;
         try {
@@ -1648,6 +1665,156 @@ describe('hub menu — Reports & Connection', () => {
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();
+        }
+    });
+});
+
+/**
+ * Report a bug (#6342): the last row of the Reports & Connection page, never
+ * a seventh main row, so the report is two steps away. It opens the one issue
+ * report dialog (`ISSUE_REPORT_DIALOG`), and only in a build with a server.
+ */
+describe('hub menu — Report a bug', () => {
+    const worldUrl = environment.worldUrl;
+    afterEach(() => {
+        environment.worldUrl = worldUrl;
+        TestBed.resetTestingModule();
+    });
+
+    function bugHarness(options: { online?: boolean; world?: boolean; pad?: Subject<{ type: string; action: string }> } = {}) {
+        if (options.world) environment.worldUrl = 'wss://world.test';
+        const openDialog = vi.fn();
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), openDialog, pad: options.pad, online: options.online });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value, cancelable: true }));
+            fixture.detectChanges();
+        };
+        const button = (label: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === label);
+        const title = () => root.querySelector('.menu-title')?.textContent?.trim();
+        /** Escape, then down two to Reports & Connection, then Enter. */
+        const openPage = () => {
+            fixture.detectChanges();
+            key('Escape');
+            for (let i = 0; i < 2; i++) key('ArrowDown');
+            key('Enter');
+        };
+        return { fixture, root, key, button, title, openPage, openDialog };
+    }
+
+    it('is the page\'s last row, after Reports & Connection and Zosma, and the main page stays six', async () => {
+        const { fixture, root, key, openPage, title } = bugHarness({ world: true });
+        try {
+            fixture.detectChanges();
+            key('Escape');
+            expect(mainLabels(root)).toEqual(MAIN_LABELS);
+            key('Escape');
+            openPage();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu', 'bugReport.menu.label']);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('with no world, makes Reports & Connection a page of the screen and Report a bug', async () => {
+        const { fixture, root, openPage, title, openDialog } = bugHarness();
+        try {
+            openPage();
+            // Two rows now, so the main row opens the page, not the screen
+            expect(openDialog).not.toHaveBeenCalled();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'bugReport.menu.label']);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    for (const [name, press] of [['Enter', 'Enter'], ['Space', ' ']] as const) {
+        it(`opens the issue report on ${name}, and closes the menu first`, async () => {
+            const { fixture, root, key, button, openPage, openDialog } = bugHarness({ world: true });
+            try {
+                openPage();
+                key('ArrowDown');
+                key('ArrowDown');
+                expect(button('bugReport.menu.label')?.classList).toContain('selected');
+                // The menu listens on the document: the cursor is a value, not focus
+                pressActivationKey(document.body, press);
+                fixture.detectChanges();
+                expect(openDialog).toHaveBeenCalledTimes(1);
+                expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+                expect(root.querySelector('.ground-menu')).toBeNull();
+                await fixture.whenStable();
+            } finally {
+                fixture.destroy();
+            }
+        });
+    }
+
+    it('opens the issue report on the pad\'s A, and by pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const { fixture, root, key, button, openDialog } = bugHarness({ pad });
+        try {
+            fixture.detectChanges();
+            // Pad: START, down two, A (the page), down one, A
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            for (let i = 0; i < 2; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(1);
+            expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+            // Pointer / touch: Reports & Connection, then Report a bug
+            key('Escape');
+            button('story.hub_menu.online')!.click();
+            fixture.detectChanges();
+            button('bugReport.menu.label')!.click();
+            fixture.detectChanges();
+            expect(openDialog).toHaveBeenCalledTimes(2);
+            expect(openDialog).toHaveBeenLastCalledWith(ISSUE_REPORT_DIALOG);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('Back from the page lands on the Reports & Connection main row', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const { fixture, key, button, openPage, title } = bugHarness({ pad });
+        try {
+            openPage();
+            key('ArrowDown');
+            expect(button('bugReport.menu.label')?.classList).toContain('selected');
+            key('Backspace');
+            expect(title()).not.toBe('story.hub_menu.online');
+            expect(button('story.hub_menu.online')?.classList).toContain('selected');
+            // And by the pad's B
+            key('Enter');
+            key('ArrowDown');
+            pad.next({ type: 'down', action: 'hubMenuBack' });
+            fixture.detectChanges();
+            expect(button('story.hub_menu.online')?.classList).toContain('selected');
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+        }
+    });
+
+    it('is hidden in a build with no server', async () => {
+        const { fixture, root, openPage, title } = bugHarness({ world: true, online: false });
+        try {
+            openPage();
+            expect(title()).toBe('story.hub_menu.online');
+            expect(mainLabels(root)).toEqual(['story.party.status.open', 'story.zosma.menu']);
+            expect(root.querySelector('[data-testid="hub-menu-bug-report"]')).toBeNull();
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
         }
     });
 });
@@ -2004,6 +2171,188 @@ describe('hub menu — Friends', () => {
             host = render();
             expect(dockButton(host)).toBeNull();
             expect(root.querySelector('[data-testid="hub-dock-friends"]')).toBeNull();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+});
+
+describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87 §7)', () => {
+    async function openMoves() {
+        const fixture = harness({
+            scene: sceneStream(Scenes.HubWorld),
+            hubMenu: { onUseMove: vi.fn() },
+            instant: enInstant,
+            moveRanks: { tackle: 32, ember: 250, growl: 99 },
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+        await fixture.whenStable();
+        fixture.detectChanges();
+        [...root.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === 'Team')!.click();
+        fixture.detectChanges();
+        const movesRow = () => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-moves"]');
+        await vi.waitFor(() => {
+            fixture.detectChanges();
+            expect(movesRow()?.disabled).toBe(false);
+        });
+        movesRow()!.click();
+        fixture.detectChanges();
+        const row = (name: string) =>
+            [...root.querySelectorAll<HTMLButtonElement>('.item-entry')].find(
+                b => b.querySelector('.item-name')?.textContent?.trim() === name,
+            )!;
+        return { fixture, root, row };
+    }
+
+    it('draws the chip and bar from the profile\'s points, and puts the words in the button\'s name', async () => {
+        const { row } = await openMoves();
+        const tackle = row('Tackle').querySelector('app-move-rank-meter')!;
+        expect(tackle.querySelector('.chip')!.textContent!.trim()).toBe('R2');
+        expect((tackle.querySelector('.fill') as HTMLElement).style.width).toBe('48.6%');
+        // The button is named by its content: the move, then the rank in words.
+        expect(row('Tackle').textContent!.replace(/\s+/g, ' ')).toContain('Tackle');
+        expect(tackle.querySelector('.sr-only')!.textContent!.trim()).toBe(', Rank 2 of 5, 32 of 50 points');
+        expect(tackle.querySelector('[role="meter"]')).toBeNull();
+        const ember = row('Ember').querySelector('app-move-rank-meter')!;
+        expect(ember.querySelector('.max-word')!.textContent!.trim()).toBe('Max');
+        // A move the team never used is rank 1, an empty bar.
+        const quick = row('Quick Attack').querySelector('app-move-rank-meter')!;
+        expect(quick.querySelector('.chip')!.textContent!.trim()).toBe('R1');
+        expect((quick.querySelector('.fill') as HTMLElement).style.width).toBe('0%');
+    });
+
+    it('gives a move that does not rank no chip and no bar, and its detail says so', async () => {
+        const { root, row, fixture } = await openMoves();
+        expect(row('Growl').querySelector('app-move-rank-meter')).toBeNull();
+        row('Growl').dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse' }));
+        fixture.detectChanges();
+        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith("Doesn't rank — ")).toBe(true);
+    });
+
+    it('lists the rank and each bonus first in the info line', async () => {
+        const { root } = await openMoves();
+        // The cursor starts on Tackle.
+        expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith('Rank 2 (32 / 50): Power 41 (+1), PP 30 — ')).toBe(true);
+    });
+});
+
+/**
+ * Fast travel (`town-travel.ts`): a Travel row after Team on a town map that
+ * can travel right now, opening a page of the open stops. The stop the
+ * player stands at says so and cannot be picked; a pick closes the menu
+ * first and hands the stop to the map.
+ */
+describe('hub menu — Travel', () => {
+    /** Every stop open, as a save past the camp and the café has them. */
+    const allOpen = async (sceneKey: string | undefined): Promise<readonly TownTravelRow[]> =>
+        TOWN_TRAVEL_STOPS.map(stop => ({ stop, here: isTravelStopHere(stop, sceneKey) }));
+    const travelRow = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-travel"]');
+    const stopRow = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="hub-menu-travel-${id}"]`);
+
+    it('has no Travel row where the map cannot travel, and one after Team where it can', async () => {
+        const none = harness({ scene: sceneStream(Scenes.HubWorld) });
+        try {
+            none.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            none.detectChanges();
+            expect(travelRow(none.nativeElement)).toBeNull();
+            expect(mainLabels(none.nativeElement)).toEqual(MAIN_LABELS);
+        } finally {
+            none.destroy();
+            TestBed.resetTestingModule();
+        }
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), hubMenu: { canTravel: () => true }, travelRows: allOpen });
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            expect(mainLabels(fixture.nativeElement)).toEqual([
+                'story.hub_menu.bag', 'story.hub_menu.team', 'story.hub_menu.travel', ...MAIN_LABELS.slice(2),
+            ]);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('lists the open stops with the one here marked and unpickable, and travels by keyboard, pad and pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const travel = vi.fn(() => true);
+        const setOpen = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.DistrictNorth), pad,
+            hubMenu: { canTravel: () => true, travel, setOpen },
+            travelRows: allOpen,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const openPage = async () => {
+            key('Escape');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(travelRow(root)).not.toBeNull();
+            });
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(travelRow(root)?.classList).toContain('selected');
+            key('Enter');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(stopRow(root, 'square')).not.toBeNull();
+            });
+        };
+        try {
+            await openPage();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.travel');
+            expect(mainLabels(root)).toEqual(TOWN_TRAVEL_STOPS.map(stop => `story.hub_menu.travel_stop.${stop.id}.name`));
+            // The Guild Grounds is where we stand: marked, and not pickable.
+            expect(stopRow(root, 'grounds')?.disabled).toBe(true);
+            expect(stopRow(root, 'grounds')?.textContent).toContain('story.hub_menu.travel_here');
+            expect(stopRow(root, 'cafe')?.disabled).toBe(false);
+            // The cursor starts on the first stop we are not at, and the info line says what is there.
+            expect(stopRow(root, 'square')?.classList).toContain('selected');
+            expect(root.querySelector('.menu-info')?.textContent?.trim()).toBe('story.hub_menu.travel_stop.square.detail');
+            // Enter on the stop here does nothing; Down to the hall, Enter goes.
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(stopRow(root, 'grounds')?.classList).toContain('selected');
+            key('Enter');
+            expect(travel).not.toHaveBeenCalled();
+            key('ArrowDown');
+            expect(root.querySelector('.menu-info')?.textContent?.trim()).toBe('story.hub_menu.travel_stop.guild.detail');
+            key('Enter');
+            expect(travel).toHaveBeenLastCalledWith('guild');
+            expect(setOpen).toHaveBeenLastCalledWith(false);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+
+            // Back from the page lands on the Travel row.
+            await openPage();
+            key('Backspace');
+            expect(travelRow(root)?.classList).toContain('selected');
+            key('Escape');
+
+            // Pad: START, down two, A, down to the café (past the square, camp, grounds and hall), A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            expect(travel).toHaveBeenLastCalledWith('cafe');
+
+            // Pointer: the Travel row, then the Landing.
+            key('Escape');
+            travelRow(root)!.click();
+            fixture.detectChanges();
+            stopRow(root, 'landing')!.click();
+            expect(travel).toHaveBeenLastCalledWith('landing');
+            expect(travel).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
         } finally {
             fixture.destroy();
             TestBed.resetTestingModule();

@@ -34,6 +34,8 @@ import type { Subscription } from 'rxjs';
 
 /** The slice of a `Dexie` the reopen uses. */
 export interface SaveConnection {
+    /** The IndexedDB database's name (`Dexie.name`). */
+    readonly name?: string;
     /** The IndexedDB connection held now, or null (`Dexie.backendDB`). */
     backendDB(): unknown;
     close(options: { disableAutoOpen: boolean }): void;
@@ -69,6 +71,8 @@ type AnyInstance = RxStorageInstance<unknown, unknown, unknown>;
 /** A storage instance and the revisions the tab knows it holds. */
 interface TrackedInstance {
     instance: AnyInstance;
+    /** What its documents are read through: the instance's own calls, never ones that wait for a reopen. */
+    reader: AnyInstance;
     /** Id → revision, deleted documents included. Null until the first read has landed. */
     revisions: Map<string, string> | null;
     /** What the change stream said before that read landed; it wins over the read. */
@@ -144,12 +148,31 @@ export class SaveReopen {
     }
 
     /**
+     * Mark every connection Dexie no longer holds (`backendDB()` null) as
+     * closed, for `reopen` to open again: what a call that met Dexie's
+     * `DatabaseClosedError` asks for, when no `close` event named the
+     * connection (PMD-ONLINE-G). `include` leaves out databases this tab is
+     * done with (one it deleted after a migration). Returns how many.
+     */
+    markDisconnected(include: (connection: SaveConnection) => boolean = () => true): number {
+        let marked = 0;
+        for (const connection of this.connections) {
+            if (this.closed.has(connection) || connection.backendDB() !== null || !include(connection)) continue;
+            this.closed.set(connection, null);
+            marked += 1;
+        }
+        return marked;
+    }
+
+    /**
      * Keep `instance`'s revisions from now on: its change stream from this
      * moment, and a full read when `readAll` is called. Untracked when it is
-     * closed (a migration's old version, a recreate).
+     * closed (a migration's old version, a recreate). `reader` is the
+     * instance with its own calls (`closedSaveGuard`'s `unguarded`): the
+     * guard's wait for a reopen, met by the reopen's own check, would never end.
      */
-    track(instance: AnyInstance): void {
-        const tracked: TrackedInstance = { instance, revisions: null, early: new Map(), subscription: null };
+    track(instance: AnyInstance, reader: AnyInstance = instance): void {
+        const tracked: TrackedInstance = { instance, reader, revisions: null, early: new Map(), subscription: null };
         tracked.subscription = instance.changeStream().subscribe(bulk => {
             for (const event of bulk.events) {
                 const rev = (event.documentData as { _rev?: string } | null)?._rev;
@@ -183,7 +206,7 @@ export class SaveReopen {
     async readAll(): Promise<void> {
         await Promise.all(
             [...this.instances].filter(tracked => tracked.revisions === null).map(async tracked => {
-                const found = await readRevisions(tracked.instance, primaryPathOf(tracked.instance)).catch(() => null);
+                const found = await readRevisions(tracked.reader, primaryPathOf(tracked.instance)).catch(() => null);
                 if (!found || !this.instances.has(tracked)) return;
                 const revisions = new Map([...found].map(([id, row]) => [id, row.rev]));
                 for (const [id, rev] of tracked.early) revisions.set(id, rev);
@@ -232,7 +255,7 @@ export class SaveReopen {
         const reads = await Promise.all(
             tracked.map(entry =>
                 entry.revisions
-                    ? readRevisions(entry.instance, primaryPathOf(entry.instance)).then(
+                    ? readRevisions(entry.reader, primaryPathOf(entry.instance)).then(
                           found => ({ found }),
                           (error: unknown) => ({ error }),
                       )

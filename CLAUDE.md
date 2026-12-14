@@ -41,6 +41,7 @@ cd e2e && npx playwright test             # MUST run from e2e/ — from the app 
                                           # playwright discovers vitest *.spec.ts instead
 pnpm run validate:story-keys              # whenever story content / i18n keys changed
 pnpm run lint:spelling                    # AGAIN after the handoff note is written (below)
+pnpm run lint:doc-followups               # whenever a doc under docs/audit or docs/design changed
 ```
 
 - **`lint`, `typecheck`, `test` and `validate:content` run through turbo**
@@ -663,13 +664,14 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
 - A feature is one folder: `src/app/features/<feature>/` with `config/`,
   `lib/`, `scenes/`, `services/`, `ui/`, `ui/dialog/` and `view-3d/` (only
   the ones it needs). The features are colosseum, dev-tools, dungeon,
-  fishing, home, multiplayer, restaurant, rhythm, settings, story, town and
-  wiki. A new file for one of them goes in its folder, never in `core/` or
-  `shared/`.
+  fishing, home, multiplayer, online-consent, player-notices,
+  player-stories, restaurant, rhythm, settings, story, town and wiki. A new file for one of them goes in
+  its folder, never in `core/` or `shared/`.
 - Features import each other in one direction (`pmd/feature-order`): a
   feature may import the ones listed before it in `FEATURE_ORDER`
-  (`eslint-rules/feature-order.mjs`: multiplayer, story, dungeon, home,
-  restaurant, rhythm, fishing, colosseum, town, settings, wiki, dev-tools).
+  (`eslint-rules/feature-order.mjs`: online-consent, multiplayer, player-notices,
+  story, dungeon, home, restaurant, rhythm, fishing, colosseum, town,
+  player-stories, settings, wiki, dev-tools).
   The back edges that predate the rule are counted in
   `eslint-suppressions.json` and only shrink.
 - `src/app/core/` and `src/app/shared/` are the platform: what several
@@ -764,6 +766,21 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   multiplayer timings too (`partyPresenceIntervalMs`, `floorHashIntervalMs`,
   `yard*`, `homeVisitHostTickMs`); `multiplayer/protocol.ts` keeps only
   wire-semantic constants. `BALANCE.starterLevel` is THE starting level.
+- The online-play gate: `OnlineConsentService` (`features/online-consent/`).
+  Every online mode a player starts (a P2P party, so tables, spars, the café
+  and home visits too, and Zosma) asks it before opening the room:
+  `if (!consent.allowedNow() && !(await consent.gate())) return;`. It reads
+  `GET /pmd/online/standing`, shows the notice until `POST
+  /pmd/online/consent` lands, and shows a ban with its appeal link. What
+  starts by itself (a reload's rejoin) uses `allowedWithoutAsking()`, which
+  never opens a dialog. Guests, offline play and a build with no server are
+  never asked. `online-gate-callers.spec.ts` fails a new room opener that
+  skips it; `online-consent-notice.spec.ts` pins the notice's English to
+  `ONLINE_CONSENT_VERSION` (pmd-contracts), so editing the text means a bump.
+  Behind it, inside `joinParty` / `joinWorld`, `ONLINE_PLAY_GATE`
+  (`core/services/online/`, filled by `features/player-notices/`) closes
+  online play for an admin notice the player has not acknowledged, or a ban
+  in its polled standing.
 - Multiplayer: `electHost()` (`features/multiplayer/lib/host-election.ts`) is
   the one election — the channel owns only its candidate set. Every party
   channel's payload goes through a `parse*` validator in
@@ -945,6 +962,24 @@ pnpm run lint:spelling                    # AGAIN after the handoff note is writ
   same SpriteCollab form numbers), passed as `arrivedAs` to the portrait
   lookups and the cache and picked up by `spriteVariantFor`; its words are
   `arrivedAsLine`, in the row's accessible name, never art alone.
+  - **The lookups take a `PortraitSubject`, never a species string**
+    (owner 2026-12-10: a shiny Groudon in the Set Out footer showed the
+    plain portrait under a ✨, because the footer asked for the species).
+    `portraitOf(pokemon)` for any Pokémon somebody has (a roster entry, a
+    peer's presence, a vault or market row, a Minecraft arrival: its coat and
+    arrived form come along), `speciesPortrait(species)` for a face that is
+    nobody's (a wild list, a boss, an NPC, a dex page, a species being
+    picked). Carry the subject on the row's data (`SettingOutMember.portrait`,
+    `VaultPick.portrait`, a `TradeSummaryLine`'s), so the template never
+    rebuilds it from a species. A shiny keeps its ✨ badge beside its own
+    shiny face (the cue that is not color, WCAG 1.4.1); the base portrait
+    under it is only the fallback for a species with no recolor.
+    `portrait-subject.guard.spec.ts` lists every `speciesPortrait` caller
+    with its reason, and every file that builds a portrait by hand
+    (`buildImageUrl`, `getFace`, `portraitVariantsFor`, ...) with how it
+    resolves the coat; a new one fails it until it is listed. A canvas
+    portrait (the emote bubble) takes the body's coat from
+    `PMDAnimationDriver.portraitCoat`.
 - Sprite loads: never ask for a FULL variant. Every `loadPokemon` /
   `PokemonSpriteManager` call passes a set from
   `shared/config/sprite-animation-sets.ts` — `animationsForMoves(moves)`
@@ -1272,6 +1307,33 @@ bug, because it hand-rolled its buttons and focus CSS. So:
     hits names the files and the fix: `pnpm run lint:spelling:fix -- <file>`
     rewrites them in place (no path: the whole app). A word that is
     American too comes out of `scripts/american-spelling/british-words.mjs`.
+- **Work a doc leaves undone goes under its `## Open items`, with its
+  ticket** (#6319, 2026-12-12). Any doc under `docs/audit/` or
+  `docs/design/` that leaves work undone has that section, and every bullet
+  there starts with a ticket id (`#1234`, or `api-time#620`) or with
+  `none (<reason>)`, and may add `done` or `superseded by #id` after the id.
+  A generated audit emits a `## Needs a decision` section (one bullet per
+  candidate, its name first) and an Open items bullet naming each candidate.
+  `pnpm run lint:doc-followups` (`scripts/doc-followups/check.mjs`, right
+  after the spelling guard in `pnpm run lint`) holds it:
+  - It fails on an Open items bullet with neither, and on a generated
+    audit's candidate that no Open items bullet names.
+  - It fails on a block anywhere else (a paragraph, list item, table row or
+    heading, read whole) holding `phase 2`, `deferred`, `follow-up`, `TODO`,
+    `not yet checked` or `open question` with no ticket id in that block.
+    Code spans and fences are not read, nor a generated region (from the
+    heading over a `<!-- GENERATED` comment to the next heading at its level;
+    the whole file under the H1), whose words its generator owns.
+  - A marker word that is a NAME (the move category `mechanic:deferred`)
+    goes in `scripts/doc-followups/allowlist.mjs` with a reason. Never
+    an entry for undone work: file the ticket.
+  - A doc that broke the rule before the check carries
+    `<!-- doc-followups-baseline: N -->` under its H1. It fails above N,
+    and below N asks you to lower it, like `eslint-rules/lib-allowlist.mjs`:
+    a doc you fix gets its count lowered in the same PR, and a new
+    follow-up never rides on an old count.
+  - `readOpenItems(file)` there is the parser for anything that reads the
+    bullets (`{ line, ids, status, reason }`); never a second one.
 - Dev server: `pnpm dev` (`scripts/dev.mjs`: `ng serve --port 4201`, with
   the game's assets served at `/assets-local` from `assets-local/` or
   `PMD_ASSETS_DIR`, a local copy of the CDN; README.md, "Assets"). The dev

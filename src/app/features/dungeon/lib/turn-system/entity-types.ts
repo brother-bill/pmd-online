@@ -192,6 +192,13 @@ export interface EntityAction {
      */
     damageScale?: number;
     /**
+     * This cast was called by another move (Metronome, Assist, Copycat,
+     * Mimic, Me First: `MOVE_CALLERS`), set by the resolver when it calls
+     * one. A called move fights at rank 1 (doc 87 §4), whatever the team's
+     * rank in it. Never sent, for the same reason as `damageScale`.
+     */
+    calledMove?: boolean;
+    /**
      * The swing was committed without its animation (`SwingGate` 'defer'):
      * the floor host rolls where it goes, and the leader plays it when the
      * outcome arrives (doc 55 §4.4).
@@ -423,6 +430,16 @@ export interface DungeonEntity {
     direction: Direction8;
     stats: EntityStats;
     moves: string[];
+    /**
+     * The team's move ranks this body fights with (doc 87 §3, §4), by move
+     * dex id (`moveRankKey`): 2 to 5. A move that is absent is rank 1, and
+     * so is every move of a body with no record, which is every body but a
+     * roster Pokémon on the player's team (a wild body, a boss, a story
+     * guest, an escort, a Colosseum fighter, a dojo spar's seat). Read only
+     * through `body-move-ranks.ts`, which also holds a called move and any
+     * body off the player's team at rank 1, whatever this says.
+     */
+    moveRanks?: Readonly<Record<string, number>>;
     isPlayer: boolean;
     isAlly: boolean;
     /** Boss-floor entities take the bossDamageScalar instead of the mob scalar. */
@@ -435,6 +452,14 @@ export interface DungeonEntity {
      * Read only through `statusRefused`; meaningless without `isBoss`.
      */
     hearsPerishSong?: boolean;
+    /**
+     * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
+     * the Partner). The AI's target search walks past them and refuses any
+     * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
+     * Set by the boss floor on a story crew member; absent on everything
+     * else, which therefore decides exactly as before.
+     */
+    spares?: ReadonlySet<string>;
     /**
      * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
      * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
@@ -986,6 +1011,15 @@ export interface MoveSlotSnapshot {
      * wheel's (#471 owns the wheel's rendering — this is the state it reads).
      */
     linkedToNext?: boolean;
+    /**
+     * The team's rank points for this move (doc 87 §7, MR-6): banked and
+     * earned this run, off the run's ledger, so the move lists draw its rank
+     * chip and exp bar live. Set on the leader's and a roster partner's
+     * slots only, the bodies that carry the team's ranks; absent on a story
+     * guest's, an escort's and a foe's, and on every slot when the run keeps
+     * no ledger (a dojo bout, a spar), where no row shows a rank.
+     */
+    rankPoints?: number;
 }
 
 export interface DungeonEntitySnapshot {

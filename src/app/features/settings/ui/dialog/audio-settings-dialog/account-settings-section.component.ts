@@ -1,4 +1,7 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, effect, inject, signal } from '@angular/core';
+import { Dialog } from '@angular/cdk/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { mergeMap } from 'rxjs';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 
@@ -7,6 +10,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { PlaytimeService } from '../../../../../core/services/playtime/playtime.service';
 import { HOME_SCREEN_SAVE_HINT } from '../../../../../core/services/storage-persistence/home-screen-hint';
+import { PmdAccountMenuComponent } from '../../../../../shared/components/account-menu/pmd-account-menu.component';
 import { SignInDialogComponent } from '../../../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component';
 import { OnlineUnavailableComponent } from '../../../../../shared/components/online-unavailable/online-unavailable.component';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
@@ -15,6 +19,7 @@ import { loadSpeciesPortraitUrl, portraitOf, speciesPortrait } from '../../../..
 import type { PortraitSubject } from '../../../../../shared/lib/portraits/species-portrait';
 import { LOCAL_TEAM_CARD } from '../../../services/local-team-card';
 import type { LocalTeamCard } from '../../../services/local-team-card';
+import { openDisplayNameDialog } from '../display-name-dialog/display-name-dialog.component';
 
 /**
  * What the section says about this device's account.
@@ -61,16 +66,30 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * after an interactive sign-in. Sign out, and its Try again when api-time
  * could not be reached, are here.
  *
- * One button, whose words and action follow the state. Focus therefore stays
- * on it across a sign-out, or a sign-in finished in the stacked dialog, and
- * the line it is described by is a polite live region, so the change is
- * spoken. The card itself holds nothing focusable, so the button is still the
- * first focusable element in the dialog and where its initial focus lands,
- * and Sign out asks first: an A or Enter carried in from the menu that
+ * Beside the card, one control, which follows the state. With the account
+ * known (its email), it is the shared account menu (`PmdAccountMenuComponent`,
+ * ngx-ui's `lib-account-menu`): "Account", and in it "Signed in as" the
+ * email, Switch account and Sign out. Otherwise it is one button: Sign in
+ * signed out, and Sign out while the account details are still being
+ * fetched or cannot be (`checking`, `unreachable`), when there is no email
+ * for a menu to show. When the one gives way to the other (a sign-out
+ * finished, a sign-in finished in the stacked dialog) and focus was left on
+ * nothing, it lands on the new control; the line the control sits beside is
+ * a polite live region, so the change is spoken. The card itself holds
+ * nothing focusable, so the control is still the first focusable element in
+ * the dialog and where its initial focus lands. Sign out asks first, from
+ * the menu as from the button: an A or Enter carried in from the menu that
  * opened Settings must not sign anybody out. A sign-out api-time never
- * confirmed turns it into Try again, which does not ask again (the player
- * already said yes); while one is in flight it is `aria-disabled`, never
- * `disabled`, so it keeps focus.
+ * confirmed turns it into Try again (the menu's "Try signing out again"),
+ * which does not ask again (the player already said yes); while one is in
+ * flight the button is `aria-disabled`, never `disabled`, so it keeps focus,
+ * and the menu's items are disabled.
+ *
+ * Switch account does not ask: choosing it in the menu is already the
+ * second step. It ends this session (`PmdAuthService.switchAccount`), and
+ * once api-time confirmed that, the sign-in dialog opens over Settings with
+ * Google's button, which offers Google's account picker. What happens to
+ * the save is the same as for a sign-out and then a sign-in.
  *
  * The card also says how long this save has been played ("Time played:
  * 1 h 5 min", #5150), from `PlaytimeService.totalSeconds`, in every state: a
@@ -85,13 +104,21 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
  * the game to the Home Screen keeps the save
  * (`HOME_SCREEN_SAVE_HINT`).
  *
+ * Signed in, a Display name row sits under the card: the name other
+ * players see, and Change, which opens `DisplayNameDialogComponent` over
+ * Settings (`PUT /pmd/players/me/name`). The dialog's answer is the new card,
+ * stored by `PlayerAliasService`, so the card's headline and the row both
+ * move with it. The row needs the card fetched (the dialog starts from the
+ * name now) and is not drawn while a sign-out is pending. It comes after the
+ * account button, which stays the first focusable element.
+ *
  * Screen space inside a CDK pane, so real px, like the dialog's own rows.
  */
 @Component({
     selector: 'app-account-settings-section',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, OnlineUnavailableComponent],
+    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdAccountMenuComponent],
     template: `
         <section aria-labelledby="account-section-title">
             <h2 id="account-section-title" class="title">{{ t('story.settings.account.title') }}</h2>
@@ -130,6 +157,12 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                         <p class="card-time" data-testid="settings-time-played">{{ timePlayed() }}</p>
                     </div>
                 </div>
+                @if (menuShown()) {
+                <app-pmd-account-menu
+                    class="account-action"
+                    (switchAccount)="switchAccount()"
+                    (signOut)="onAction()" />
+                } @else {
                 <button
                     type="button"
                     libGameBtn
@@ -141,7 +174,26 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                     (click)="onAction()">
                     {{ actionLabel() }}
                 </button>
+                }
             </div>
+            @if (displayName(); as name) {
+            <div class="account-row name-row" data-testid="settings-display-name">
+                <p class="name-text">
+                    <span class="name-label">{{ t('story.settings.account.name.row') }}</span>
+                    <span class="name-value" data-testid="settings-display-name-value">{{ name }}</span>
+                </p>
+                <button
+                    type="button"
+                    libGameBtn
+                    variant="secondary"
+                    class="name-change"
+                    data-testid="settings-display-name-change"
+                    [attr.aria-label]="t('story.settings.account.name.changeLabel')"
+                    (click)="changeName(name)">
+                    {{ t('story.settings.account.name.change') }}
+                </button>
+            </div>
+            }
             }
         </section>
     `,
@@ -225,6 +277,29 @@ export type AccountSectionState = 'signed-out' | 'checking' | 'signed-in' | 'unr
                 flex: none;
             }
 
+            /* The label above the name, both in the card's text size. */
+            .name-text {
+                flex: 1 1 16em;
+                min-width: 0;
+                margin: 0;
+                display: flex;
+                flex-direction: column;
+                overflow-wrap: anywhere;
+            }
+
+            .name-label {
+                font-size: max(var(--ui-text-floor, 0px), calc(12px * var(--ui-font-scale, 1)));
+                opacity: 0.8;
+            }
+
+            .name-value {
+                font-weight: bold;
+            }
+
+            .name-change {
+                flex: none;
+            }
+
             /* The community build's time line, under the notice: the card's
                text size and line box, as a row of its own. */
             .time-played-line {
@@ -247,6 +322,8 @@ export class AccountSettingsSectionComponent {
     private readonly playtime = inject(PlaytimeService);
     /** iOS in a browser tab: the guest line about keeping the save shows. */
     protected readonly homeScreenHint = inject(HOME_SCREEN_SAVE_HINT);
+    private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly injector = inject(Injector);
 
     protected readonly signedIn = computed(() => this.auth.isSignedIn());
 
@@ -289,6 +366,18 @@ export class AccountSettingsSectionComponent {
                     if (read === this.guestRead) this.guestCard.set(card);
                 });
         });
+        // The button and the menu swap places when the state moves; focus on
+        // the one that went is left on nothing, so it goes to the new one.
+        // The swap usually happens under a dialog stacked over Settings (the
+        // sign-in dialog), whose focus restore then aims at the control that
+        // is gone: so it is checked again whenever a dialog closes.
+        effect(() => {
+            this.menuShown();
+            afterNextRender(() => this.refocusIfLost(), { injector: this.injector });
+        });
+        inject(Dialog)
+            .afterOpened.pipe(mergeMap(ref => ref.closed), takeUntilDestroyed())
+            .subscribe(() => setTimeout(() => this.refocusIfLost()));
         effect(() => {
             const face = this.face();
             const load = ++this.portraitLoad;
@@ -312,6 +401,25 @@ export class AccountSettingsSectionComponent {
         if (this.auth.isSignedIn()) return this.aliases.alias()?.name ?? null;
         return this.guestCard()?.teamName || this.t('story.settings.account.guest');
     }
+
+    /**
+     * The Display name row's name: the card's `alias` (a chosen name or the
+     * pseudonym), signed in with the card fetched; null hides the row.
+     */
+    protected readonly displayName = computed(() => {
+        if (this.state() !== 'signed-in') return null;
+        return this.aliases.alias()?.name ?? null;
+    });
+
+    /**
+     * The account menu, not the button: signed in (or signing out) with the
+     * account known, since the menu shows its email.
+     */
+    protected readonly menuShown = computed(() => {
+        const state = this.state();
+        const signedIn = state === 'signed-in' || state === 'signing-out' || state === 'sign-out-failed';
+        return signedIn && this.auth.user() !== null;
+    });
 
     readonly state = computed<AccountSectionState>(() => {
         if (!this.auth.isSignedIn()) return 'signed-out';
@@ -383,6 +491,36 @@ export class AccountSettingsSectionComponent {
             default:
                 void this.signOut();
         }
+    }
+
+    /**
+     * Switch account: this session ends, and the sign-in dialog then opens
+     * over Settings (`PmdAuthService.switchAccount`). The pseudonym goes
+     * with the session, as on Sign out.
+     */
+    protected switchAccount(): void {
+        if (!this.auth.isSignedIn() || this.state() === 'signing-out') return;
+        this.auth.switchAccount();
+        this.aliases.reset();
+    }
+
+    /**
+     * Focus on nothing (the control that held it is gone) while this section
+     * is in the top dialog: the account control takes it.
+     */
+    private refocusIfLost(): void {
+        const active = document.activeElement;
+        if (active && active !== document.body) return;
+        if (!this.dialogs.drivesInput(this.host.nativeElement)) return;
+        const control = this.host.nativeElement.querySelector<HTMLElement>(
+            '[data-testid="settings-account-action"], .lib-account-menu__trigger',
+        );
+        control?.focus();
+    }
+
+    /** Change: the display name form, over Settings; its answer updates the card here. */
+    protected changeName(current: string): void {
+        openDisplayNameDialog(this.dialogs, { current });
     }
 
     /** The existing sign-in dialog, over Settings, so closing it lands back here. */

@@ -101,7 +101,7 @@ describe('SyncService: the save Play routes from', () => {
                         importBlob: (next: PmdSaveBlob): Promise<ImportBlobResult> => {
                             imported.push(next);
                             state = structuredClone(next);
-                            return Promise.resolve({ recipesKept: 0, playtimeRaised: false });
+                            return Promise.resolve({ recipesKept: 0, playtimeRaised: false, runsKept: 0 });
                         },
                     },
                 },

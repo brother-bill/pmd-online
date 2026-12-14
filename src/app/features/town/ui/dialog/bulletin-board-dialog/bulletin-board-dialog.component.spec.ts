@@ -31,6 +31,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
@@ -85,6 +86,8 @@ describe('BulletinBoardDialogComponent', () => {
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: TranslationService, useValue: { instant: boardInstant } },
+                // The seeded runs' record (doc 87 §4.4): none played.
+                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -126,7 +129,7 @@ describe('BulletinBoardDialogComponent', () => {
                 },
                 {
                     provide: ProgressService,
-                    useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set() },
+                    useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false },
                 },
             ],
         }).compileComponents();
@@ -1004,11 +1007,34 @@ describe('BulletinBoardDialogComponent', () => {
         expect(el.querySelector('.missions button')!.textContent!.trim()).not.toBe('');
     });
 
+    it('pins the Daily Descent once the Pit opens, and its button opens the gate on that run (doc 87 §4.4)', async () => {
+        TestBed.overrideProvider(ProgressService, {
+            useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => true },
+        });
+        const close = vi.fn();
+        TestBed.overrideProvider(DialogRef, { useValue: { close } });
+        const emit = vi.spyOn(EventBus, 'emit');
+        const el = await render();
+        const note = el.querySelector<HTMLElement>('[data-board-seeded]')!;
+        expect(note.getAttribute('role')).toBe('note');
+        expect(note.textContent).toContain(boardInstant('story.board.seeded.notice', { status: boardInstant('set_out.seeded.status.open') }));
+        const open = note.querySelector<HTMLButtonElement>('[data-board-seeded-open]')!;
+        expect(open.hasAttribute('libgamebtn')).toBe(true);
+        open.click();
+        expect(close).toHaveBeenCalledTimes(1);
+        expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
+    });
+
+    it('pins no Daily Descent before Tiny Woods is cleared', async () => {
+        const el = await render();
+        expect(el.querySelector('[data-board-seeded]')).toBeNull();
+    });
+
     it('says a barred last claimer cannot take the SOS again', async () => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
         h.claimOutcome.mockResolvedValue({ kind: 'gone', barred: true });
-        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
         const el = await render();
         clickTab(el, 'Rescues');
         const claim = [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
@@ -1027,7 +1053,7 @@ describe('BulletinBoardDialogComponent', () => {
 
     /** The open board reads unlocks to list a job; every dungeon here is open. */
     const allUnlocked = () => TestBed.overrideProvider(ProgressService,
-        { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
     /** The board's rescue rows, in the order the tab lists them (the codes row first). */
     const rescueRows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.missions .mission')]
         .filter(row => row.querySelector('button')?.getAttribute('aria-label')?.includes('Team '));
@@ -1077,7 +1103,7 @@ describe('BulletinBoardDialogComponent', () => {
         const acceptMission = vi.fn().mockResolvedValue('accepted');
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
             expireBoardMissions: async () => [], acceptMission } });
-        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
         const el = await render();
         clickTab(el, 'Rescues');
         rescueRows(el)[0].querySelector('button')!.click();
@@ -1101,6 +1127,79 @@ describe('BulletinBoardDialogComponent', () => {
             .find(row => row.textContent!.includes('story.rescue.my-sos'))!;
         expect(mine.textContent!.includes('rescuers-on-the-way')).toBe(key !== null);
         if (key) expect(mine.textContent).toContain(key);
+    });
+
+    // ─── Parent #6297: other rescuers already on the way, on the board's own rows ───
+
+    it.each([
+        // count, rewardClaimed, the detail's count, the note, the Claim button's name
+        [undefined, false, null, null, ['story.board.aria.claim-rescue', {}]],
+        [0, false, null, null, ['story.board.aria.claim-rescue', {}]],
+        [undefined, true, null, 'Reward claimed: rescue points only', ['story.board.aria.claim-rescue-points-only', {}]],
+        [1, false, '1 rescuer already on the way', 'Only the first to finish gets the item; the rest get rescue points',
+            ['story.board.aria.claim-rescue-on-the-way-one', {}]],
+        [3, false, '3 rescuers already on the way', 'Only the first to finish gets the item; the rest get rescue points',
+            ['story.board.aria.claim-rescue-on-the-way-many', { count: 3 }]],
+        [1, true, '1 rescuer already on the way', 'Reward claimed: rescue points only',
+            ['story.board.aria.claim-rescue-points-only-on-the-way-one', {}]],
+        [3, true, '3 rescuers already on the way', 'Reward claimed: rescue points only',
+            ['story.board.aria.claim-rescue-points-only-on-the-way-many', { count: 3 }]],
+    ] as const)('with %s rescuers on the way and rewardClaimed %s, the row reads %s / %s', async (count, rewardClaimed, onTheWay, note, [ariaKey, ariaParams]) => {
+        rescueProviders([]);
+        allUnlocked();
+        openJobs = [rescueJob({ id: 7, status: 'open', teamName: 'Team Race', rewardClaimed, rewardItemId: 'joy_seed', rescuersOnTheWay: count })];
+        const el = await render();
+        clickTab(el, 'Rescues');
+        const [row] = rescueRows(el);
+        const detail = row.querySelector('.mission-detail')!.textContent!;
+        if (onTheWay) expect(detail).toContain(` · ${onTheWay}`);
+        else expect(detail).not.toContain('on the way');
+        if (note) expect(row.querySelector('.reward-note')!.textContent!.trim()).toBe(note);
+        else expect(row.querySelector('.reward-note')).toBeNull();
+        // The offer chip goes only with the reward itself, count or no count.
+        expect(row.querySelector('.bonus') !== null).toBe(!rewardClaimed);
+        const button = row.querySelector('button')!;
+        const aria = button.getAttribute('aria-label')!;
+        expect(aria).toBe(enInstant(ariaKey, { team: 'Team Race', ...ariaParams }));
+        // The name replaces the row text, so it says what the row says.
+        if (onTheWay) expect(aria).toContain(onTheWay);
+        if (count && !rewardClaimed) expect(aria).toContain('Only the first to finish gets the item; the rest get rescue points');
+        if (rewardClaimed) expect(aria).toContain('reward claimed, rescue points only');
+        // Accept stays enabled in every case.
+        expect(button.getAttribute('aria-disabled')).toBeNull();
+    });
+
+    it('never reorders the board for rescuers on the way', async () => {
+        rescueProviders([]);
+        allUnlocked();
+        openJobs = [
+            rescueJob({ id: 1, status: 'open', floor: 1, teamName: 'Team One', rescuersOnTheWay: 4 }),
+            rescueJob({ id: 2, status: 'open', floor: 2, teamName: 'Team Two' }),
+            rescueJob({ id: 3, status: 'open', floor: 3, teamName: 'Team Three', rescuersOnTheWay: 1 }),
+        ];
+        const el = await render();
+        clickTab(el, 'Rescues');
+        expect(rescueRows(el).map(row => row.querySelector('.mission-title')!.textContent)).toEqual([
+            expect.stringContaining('Team One'), expect.stringContaining('Team Two'), expect.stringContaining('Team Three'),
+        ]);
+    });
+
+    it.each([false, true])('accepts an SOS with rescuers already on the way (rewardClaimed %s)', async rewardClaimed => {
+        const h = rescueProviders([]);
+        openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Race', rewardClaimed, rewardItemId: 'joy_seed', rescuersOnTheWay: 3 })];
+        h.claimOutcome.mockResolvedValue({ kind: 'claimed', job: rescueJob({ id: 77, status: 'claimed', rewardClaimed, rewardItemId: 'joy_seed' }) });
+        const acceptMission = vi.fn().mockResolvedValue('accepted');
+        TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
+            expireBoardMissions: async () => [], acceptMission } });
+        allUnlocked();
+        const el = await render();
+        clickTab(el, 'Rescues');
+        rescueRows(el)[0].querySelector('button')!.click();
+        await settle();
+        expect(h.claimOutcome).toHaveBeenCalledExactlyOnceWith(77);
+        const accepted = acceptMission.mock.calls[0][0] as Mission;
+        expect(accepted.reward.rp).toBe(RESCUE_REWARD_RP);
+        expect(accepted.reward.item === undefined).toBe(rewardClaimed);
     });
 
     /** A completed board rescue turned in at the board, the server confirming it with `reward`. */
@@ -1131,6 +1230,26 @@ describe('BulletinBoardDialogComponent', () => {
         expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(r.mission.reward.rp);
         expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
         expect(r.notice).toBe(enInstant('story.board.notice.claimed-points-only', { rp: r.mission.reward.rp }));
+    });
+
+    it('pays a completion past the pair caps (#6390) its items and no RP, and says why', async () => {
+        const capped = rescueJob({ status: 'rescued', rewardWon: true, rpWon: false, rewardItemId: 'joy_seed' });
+        const r = await turnInConfirmed(capped, 'full');
+        expect(r.grants).toEqual(['mission:player-rescue-42:reward', 'mission:player-rescue-42:bonus']);
+        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.notice).toContain(enInstant('story.board.notice.rp-withheld'));
+        expect(r.notice).toContain(getItemDef('joy_seed')!.name);
+    });
+
+    it('pays a shared SOS past the pair caps nothing, and says the rescue counted', async () => {
+        const capped = rescueJob({ status: 'rescued', rewardWon: false, rpWon: false, rewardClaimed: true, rewardItemId: null });
+        const r = await turnInConfirmed(capped, 'points-only');
+        expect(r.grants).toEqual([]);
+        expect(r.awardRp).toHaveBeenCalledExactlyOnceWith(0);
+        expect(r.setMissionStatus).toHaveBeenCalledWith('player-rescue-42', 'claimed');
+        expect(r.notice).toBe(
+            `${enInstant('story.board.notice.rescue-confirmed')} ${enInstant('story.board.notice.rp-withheld')}`,
+        );
     });
 
     it("pays an older server's completion (no rewardWon) in full, and names what it paid", async () => {

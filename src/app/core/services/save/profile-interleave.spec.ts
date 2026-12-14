@@ -417,3 +417,33 @@ describe('story reward atomic receipt', () => {
         }
     });
 });
+
+describe('pmdProfile — move rank points (doc 87 §5)', () => {
+    it('two banks and a payout racing one profile all land, each move capped at rank 5', async () => {
+        const { save, profiles, stored } = setup({ money: 10, moveRanks: { tackle: 245, ember: 3 } });
+
+        // A floor advance's bank still in flight when the run's end banks
+        // again, beside a payout: the merge happens inside the lock.
+        await Promise.all([
+            save.bankMoveRankPoints({ tackle: 4, surf: 1 }),
+            save.bankMoveRankPoints({ tackle: 4, ember: 2 }),
+            save.earnMoney(5),
+        ]);
+
+        expect(stored()!.moveRanks).toEqual({ tackle: 250, ember: 5, surf: 1 });
+        expect(stored()!.money).toBe(15);
+        expect(profiles.conflicts).toBe(0);
+        expect(await save.moveRankPoints()).toEqual({ tackle: 250, ember: 5, surf: 1 });
+    });
+
+    it('banking nothing writes nothing, and a save with no record reads as no points', async () => {
+        const { save, stored } = setup({});
+        const before = stored()!.updatedAt;
+
+        await save.bankMoveRankPoints({});
+
+        expect(stored()!.updatedAt).toBe(before);
+        expect(stored()!.moveRanks).toBeUndefined();
+        expect(await save.moveRankPoints()).toEqual({});
+    });
+});

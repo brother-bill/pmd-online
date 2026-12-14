@@ -22,20 +22,41 @@ export const GOOGLE_REDIRECT_PENDING_KEY = 'pmd-auth-google-redirect';
  */
 export const TWITCH_REDIRECT_PENDING_KEY = 'pmd-auth-twitch-redirect';
 
+/**
+ * Set in this tab's sessionStorage as the page leaves for Discord, holding
+ * which flow it left for: `sign-in` (`PmdAuthService.signInWithDiscord`) or
+ * `link` (`PmdAuthService.linkDiscord`). A `?auth=email_unverified` or
+ * `identity_in_use` coming back is then known to be Discord's
+ * (`takeDiscordReturn`), so the dialog can say what to do about Discord in
+ * particular. A sign-in that comes back with no `?auth=` at all is checked
+ * against the session, as a bare Google return is.
+ */
+export const DISCORD_REDIRECT_PENDING_KEY = 'pmd-auth-discord-redirect';
+
+/** Which Discord flow the tab left for. */
+export type DiscordRedirect = 'sign-in' | 'link';
+
 /** Whether this load is a bare return from Google sign-in; set by `captureBrowserAuthCallback`. */
 let bareGoogleReturn = false;
 /** Whether this load's `?auth=` result came back from Twitch; set by `captureBrowserAuthCallback`. */
 let twitchReturn = false;
+/** Whether this load's `?auth=` result came back from Discord; set by `captureBrowserAuthCallback`. */
+let discordReturn = false;
 
 export function captureBrowserAuthCallback(): void {
     const url = new URL(window.location.href);
     const leftForGoogle = takeRedirectMark(GOOGLE_REDIRECT_PENDING_KEY);
     const leftForTwitch = takeRedirectMark(TWITCH_REDIRECT_PENDING_KEY);
+    const leftForDiscord = takeDiscordMark();
     if (!url.searchParams.has('auth')) {
-        bareGoogleReturn ||= leftForGoogle;
+        // A bare return is a sign-in's to confirm; a link always says how it went.
+        bareGoogleReturn ||= leftForGoogle || leftForDiscord === 'sign-in';
         return;
     }
-    if (initialCallback === null) twitchReturn = leftForTwitch;
+    if (initialCallback === null) {
+        twitchReturn = leftForTwitch;
+        discordReturn = leftForDiscord !== null;
+    }
     initialCallback ??= url.pathname + url.search + url.hash;
     url.searchParams.delete('auth');
     window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
@@ -68,6 +89,16 @@ export function takeTwitchReturn(): boolean {
     return twitch;
 }
 
+/**
+ * True, once, when this load's `?auth=` result came back from Discord, signing
+ * in or linking (the tab was marked by `markDiscordRedirect` as it left).
+ */
+export function takeDiscordReturn(): boolean {
+    const discord = discordReturn;
+    discordReturn = false;
+    return discord;
+}
+
 /** Marks this tab as leaving for Google sign-in (`PmdAuthService.continuePendingLink`). */
 export function markGoogleRedirect(): void {
     markRedirect(GOOGLE_REDIRECT_PENDING_KEY);
@@ -88,9 +119,30 @@ export function clearTwitchRedirect(): void {
     takeRedirectMark(TWITCH_REDIRECT_PENDING_KEY);
 }
 
-function markRedirect(key: string): void {
+/** Marks this tab as leaving for Discord, to sign in or to link it (`PmdAuthService`). */
+export function markDiscordRedirect(flow: DiscordRedirect): void {
+    markRedirect(DISCORD_REDIRECT_PENDING_KEY, flow);
+}
+
+/** Clears the mark: the flow did not leave after all. */
+export function clearDiscordRedirect(): void {
+    takeRedirectMark(DISCORD_REDIRECT_PENDING_KEY);
+}
+
+function takeDiscordMark(): DiscordRedirect | null {
     try {
-        sessionStorage.setItem(key, '1');
+        const flow = sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY);
+        sessionStorage.removeItem(DISCORD_REDIRECT_PENDING_KEY);
+        if (flow === null) return null;
+        return flow === 'link' ? 'link' : 'sign-in';
+    } catch {
+        return null;
+    }
+}
+
+function markRedirect(key: string, value = '1'): void {
+    try {
+        sessionStorage.setItem(key, value);
     } catch {
         /* storage unavailable: the return then reads as a plain load */
     }

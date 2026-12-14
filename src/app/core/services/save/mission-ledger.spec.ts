@@ -66,6 +66,34 @@ describe('mission ledger — accepting', () => {
     });
 });
 
+describe('mission ledger — refreshing an accepted mission (a rescue whose reward went)', () => {
+    const pointsOnly = mission('player-rescue-42', { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30 } });
+    const withItem = mission('player-rescue-42', { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30, item: 'joy_seed' } });
+    const doc = (over: Partial<PmdMissionDoc> = {}) => missionDoc('player-rescue-42', {
+        boardDate: '', missionJson: withItem as unknown as Record<string, unknown>, progress: { reached: true }, ...over,
+    });
+    const rowOf = (db: ReturnType<typeof harness>['db']) =>
+        (db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).find(m => m.id === 'player-rescue-42');
+
+    it('replaces the carried terms of an accepted doc, keeping its status, progress and acceptance', async () => {
+        const { save, db } = harness([doc()]);
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(true);
+        expect(rowOf(db)).toEqual(doc({ missionJson: pointsOnly as unknown as Record<string, unknown> }));
+    });
+
+    it('does nothing for a missing doc', async () => {
+        const { save, db } = harness();
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(false);
+        expect(db.collections.pmdMissions.rows).toHaveLength(0);
+    });
+
+    it.each(['completed', 'claimed'] as const)('does nothing for a %s doc: those terms were earned', async status => {
+        const { save, db } = harness([doc({ status })]);
+        expect(await save.refreshAcceptedMission(pointsOnly)).toBe(false);
+        expect(rowOf(db)).toEqual(doc({ status }));
+    });
+});
+
 describe('mission ledger — one pickup completes one job', () => {
     it('two same-dungeon find-item jobs + one pickup → exactly one completed', async () => {
         const { save, statusOf } = harness();

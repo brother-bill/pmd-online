@@ -47,32 +47,34 @@ export const CAMP_PICKUP_ITEMS: readonly string[] = ['wood', 'twigs', 'plant_fib
 /** Each terrain's nodes, by terrain. A missing terrain has none. */
 export const CAMP_PICKUPS: Readonly<Partial<Record<TerrainId, readonly CampPickupNode[]>>> = {
     forest: [
-        // The east pocket under the tree line, past the yard's top corner.
-        { id: 'fallen-branch', x: 352, y: 152, itemId: 'wood', qty: 1 },
+        // The south-west corner under the tree line, below the 19×19 yard (#6142).
+        { id: 'fallen-branch', x: 144, y: 416, itemId: 'wood', qty: 1 },
         // The south-west clearing below the yard, two spots apart.
         { id: 'twig-pile', x: 160, y: 360, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 216, y: 408, itemId: 'plant_fiber', qty: 2 },
     ],
     cavestop: [
-        // The stone ring along the west wall, beside the yard's left edge.
-        { id: 'fallen-branch', x: 96, y: 240, itemId: 'wood', qty: 1 },
+        // The stone ring along the west wall, in the strip between the
+        // 19×19 yard's left edge (#6142) and the wall.
+        { id: 'fallen-branch', x: 62, y: 288, itemId: 'wood', qty: 1 },
         // The south-west of the hollow, under the rocks, then the green by the south path.
         { id: 'twig-pile', x: 112, y: 400, itemId: 'twigs', qty: 2 },
         { id: 'tall-grass', x: 200, y: 424, itemId: 'plant_fiber', qty: 2 },
     ],
     spring: [
-        // The strip is the yard almost wall to wall, and its north band holds
-        // the signs, the arrival point and the pool's walk-up: the two nodes
-        // lie on the green's south tongue, below the yard, a radius apart.
-        { id: 'fallen-branch', x: 270, y: 578, itemId: 'wood', qty: 1 },
-        { id: 'tall-grass', x: 330, y: 578, itemId: 'plant_fiber', qty: 2 },
+        // The 17×17 yard (#6142) is the strip wall to wall and down the green's
+        // south tongue to the map's edge: the two nodes lie in the band under
+        // the pool's wall, above the yard, a radius apart and west of the
+        // arrival point and the pool's walk-up.
+        { id: 'fallen-branch', x: 260, y: 316, itemId: 'wood', qty: 1 },
+        { id: 'tall-grass', x: 320, y: 316, itemId: 'plant_fiber', qty: 2 },
     ],
     snow: [
         // A snowfield grows no grass: a branch and a pile of twigs blown
-        // down off the drifts' woods, one each side of the field, beside
-        // the yard and below the snow lumps.
-        { id: 'fallen-branch', x: 152, y: 404, itemId: 'wood', qty: 1 },
-        { id: 'twig-pile', x: 444, y: 404, itemId: 'twigs', qty: 2 },
+        // down off the drifts' woods, one each side of the field, in the
+        // strip between the 19×19 yard (#6142) and the drift's wall.
+        { id: 'fallen-branch', x: 130, y: 396, itemId: 'wood', qty: 1 },
+        { id: 'twig-pile', x: 470, y: 396, itemId: 'twigs', qty: 2 },
     ],
     garden: [
         // The path is the yard from the clearing down: the two nodes lie on

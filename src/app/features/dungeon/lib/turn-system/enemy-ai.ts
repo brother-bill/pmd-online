@@ -2071,6 +2071,8 @@ export class EnemyAI {
                 // Pokémon standing in a Surf is standing in a Surf.
                 isInvisibleToEnemies(target) ||
                 (accept !== undefined && !accept(target)) ||
+                // One it spares (Nib and the Partner, doc 68 §2.4) is never a target.
+                entity.spares?.has(target.id) === true ||
                 !DungeonPathfinder.hasLineOfSight(entity.position, target.position, isWalkable)
             ) {
                 return;
@@ -2165,6 +2167,8 @@ export class EnemyAI {
         const hitsOwnSide = RangeResolver.findAiTargetsInRange(entity, moveName, context).some(
             t => t.stats.hp > 0 && (
                 isNeutralToAi(t) ||
+                // A body it spares is never collateral either (`DungeonEntity.spares`).
+                entity.spares?.has(t.id) === true ||
                 (move.target === 'all' && move.category !== 'Status' &&
                     isEnemy(t) === entityIsHostile)
             ),

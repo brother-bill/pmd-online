@@ -11,7 +11,20 @@
         "unlinked": "{{provider}} desvinculado.",
         "unavailable": "No ha cambiado nada. No se pudo conectar con el servicio. Inténtalo más tarde.",
         "unknown": "No se pueden comprobar tus métodos de inicio de sesión ahora. Inténtalo cuando tengas conexión.",
-        "signedOut": "Inicia sesión para gestionar tus métodos de acceso."
+        "signedOut": "Inicia sesión para gestionar tus métodos de acceso.",
+        "discord": {
+            "linked": "Discord: vinculado",
+            "notLinked": "Discord: sin vincular",
+            "link": "Vincular Discord",
+            "unlink": "Desvincular",
+            "unlinkLabel": "Desvincular Discord",
+            "hint": "Vincula Discord para mostrar tus roles del servidor (SOS Rescuer, Helper, Playtester) como insignias en tu tarjeta de jugador.",
+            "confirmTitle": "¿Desvincular Discord?",
+            "confirmBody": "Al desvincularlo se quitan tus insignias de Discord.",
+            "unlinked": "Discord desvinculado. Se quitaron tus insignias de Discord.",
+            "lastIdentity": "No puedes desvincular tu único método de inicio de sesión.",
+            "notConfigured": "Vincular Discord no está disponible ahora mismo. Inténtalo más tarde."
+        }
     },
     "authSignIn": {
         "label": "Cuenta y partidas en la nube",
@@ -46,7 +59,26 @@
         "syncOffline": "Sesión iniciada. La sincronización en la nube se reintentará cuando haya conexión.",
         "signingOut": "Cerrando sesión…",
         "signOutFailed": "No se pudo cerrar la sesión: no se puede contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Pulsa Cerrar sesión para volver a intentarlo.",
-        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso."
+        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso.",
+        "discord": "Iniciar sesión con Discord",
+        "discordLinked": "Discord vinculado. Tus roles del servidor aparecerán como insignias en tu tarjeta de jugador.",
+        "discordEmailUnverified": "Tu cuenta de Discord no tiene un correo verificado. Inicia sesión con Google o Twitch y luego vincula Discord en Ajustes.",
+        "discordIdentityInUse": "Esa cuenta de Discord ya está vinculada a otro jugador.",
+        "discordNotConfigured": "El inicio de sesión con Discord no está disponible ahora mismo. Usa Google o Twitch, o juega como invitado e inicia sesión más tarde.",
+        "switchIntro": "Elige la cuenta con la que iniciar sesión. El botón de Google te deja escoger cualquiera de tus cuentas de Google.",
+        "menu": {
+            "account": "Cuenta",
+            "signedInAs": "Sesión iniciada como",
+            "switchAccount": "Cambiar de cuenta",
+            "signOutFailed": "No se pudo cerrar la sesión. Sigues con la sesión iniciada en este navegador.",
+            "retrySignOut": "Intentar cerrar sesión de nuevo"
+        },
+        "elsewhere": {
+            "signedInAs": "Ahora tienes la sesión iniciada como {{email}} (cambiado en otra pestaña).",
+            "signedIn": "Ahora tienes la sesión iniciada con otra cuenta (cambiado en otra pestaña).",
+            "signedOut": "Se cerró tu sesión en otra pestaña.",
+            "dismiss": "Aceptar"
+        }
     },
     "service_availability": {
         "offline_title": "No tienes conexión",
@@ -316,7 +348,10 @@
                 "pit_boss": "Un legendario variocolor cada {{interval}} pisos",
                 "floors_hidden": "Desconocido hasta superarla",
                 "floors_story": "Historia: {{story}} de {{total}} pisos",
-                "floors_story_hidden": "Historia: {{story}} pisos (profundidad total desconocida hasta superarla)"
+                "floors_story_hidden": "Historia: {{story}} pisos (profundidad total desconocida hasta superarla)",
+                "seeded_floors": "{{floors}}, sin piso de jefe",
+                "seeded_preset": "El equipo fijado de la semana",
+                "seeded_preset_level": "El equipo de la semana, Nv. {{level}}"
             },
             "pit_rule": {
                 "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
@@ -339,6 +374,19 @@
                 "claimed": "Ya reclamaste a {{boss}} esta semana. Aún puedes entrar para ayudar a tu equipo.",
                 "hp": "Los PS del jefe crecen con cada compañero en el piso.",
                 "enrage": "Por debajo del {{percent}}% de PS el jefe se enfurece y pega más fuerte."
+            },
+            "seeded_rule": {
+                "copies": "Tu equipo entra como copias de Nv. {{level}}, con los movimientos de ese nivel y sin objetos equipados. Tus propios Pokémon nunca cambian.",
+                "kit": "Tu bolsa se queda en el pueblo. Todos empiezan con el mismo equipo inicial pequeño.",
+                "rerolled": "Los pisos y los Pokémon son los mismos para todos. Los objetos y los Pokémon variocolor se sortean de nuevo en cada intento.",
+                "one_attempt": "Un intento al día. Llegar al último piso, debilitarse o abandonar lo termina.",
+                "preset": "Todos juegan con el equipo de esta semana, {{preset}}: {{team}}.",
+                "kit_preset": "Tu bolsa se queda en el pueblo. El equipo empieza con la bolsa propia de la semana.",
+                "pinned": "Los pisos, los Pokémon y los objetos son los mismos para todos en cada intento.",
+                "unlimited": "Inténtalo cuantas veces quieras. Cuenta tu mejor intento de la semana.",
+                "keeps_nothing": "No te llevas nada: ni niveles, ni reclutas, ni dinero, ni objetos, y no hay más premio que tu marca.",
+                "solo": "Solo en solitario: un grupo puede hablar de la semilla, pero nadie te sigue dentro.",
+                "resume": "Si el juego se cierra, el intento sigue en el piso al que habías llegado. Descansar abandona el intento."
             }
         }
     },
@@ -348,7 +396,9 @@
         "node_name": ", {{name}}. {{details}}",
         "short": {
             "pit": "Pozo",
-            "raid": "Incursión"
+            "raid": "Incursión",
+            "daily": "Diario",
+            "weekly": "Semanal"
         },
         "state": {
             "current": "Estás aquí",
@@ -416,6 +466,7 @@
             "withdraw-body": "Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw-claimed": "{{name}} está en camino. Se retirará tu SOS y se aplicará la penalización por derrota.",
             "withdraw": "Retirar SOS",
+            "withdraw-unavailable": "No se pudo retirar tu SOS porque no se pudo contactar con el gremio. Tu equipo sigue esperando y no se ha perdido nada. Inténtalo de nuevo.",
             "keep-waiting": "Seguir esperando",
             "unavailable": "No se pudo confirmar el rescate. Inténtalo de nuevo.",
             "rescue-withdrawn": "Este SOS se retiró. No hay recompensa de rescate disponible.",
@@ -545,7 +596,8 @@
                 "long-walk": "{{partner}} quiere pasear al atardecer.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
                 "soul-dew": "El Rocío Bondad sigue envuelto en tu bolsa. En el café, alguien ha servido una segunda taza y finge no estar esperando.",
-                "worst-oath": "Ampharos ha pulido dos veces hoy el farol del gremio. Han visto al Equipo Granuja delante del mostrador, sin decidirse a entrar."
+                "worst-oath": "Ampharos ha pulido dos veces hoy el farol del gremio. Han visto al Equipo Granuja delante del mostrador, sin decidirse a entrar.",
+                "mewtwo-epilogue": "La Cueva Occidental lleva muy callada desde lo del pozo. Mewtwo sí dijo que quería oír quién te llamó."
             },
             "summons": {
                 "guild-induction": "Ampharos alcanza a {{player}} junto al pozo, sin aliento y cargando con un libro de registro que no hacía falta traer.",
@@ -1059,6 +1111,24 @@
                     "items": "Los objetos que llevaba ({{count}}) han vuelto a tu bolsa, y lo que no cabía ha ido al almacén.",
                     "money": "Los {{money}} Poké que encontró están en tu cartera."
                 }
+            },
+            "rescue": {
+                "reward-gone": {
+                    "line": "Otro rescatador ya terminó este rescate; solo ganarás puntos de rescate. ¿Continuar o salir?",
+                    "continue": "Continuar",
+                    "leave": "Salir"
+                }
+            },
+            "seed": {
+                "unreachable": {
+                    "1": "Esta semilla necesita conexión con el servidor del juego. Vuelve a intentarlo cuando estés en línea."
+                },
+                "retired": {
+                    "1": "Esta semilla necesita la versión más reciente del juego. Recarga para actualizar."
+                }
+            },
+            "seeded": {
+                "unavailable": "La partida con semilla no puede empezar ahora. Inténtalo de nuevo en un momento."
             }
         },
         "act1": {
@@ -4727,6 +4797,7 @@
                 "pond-elsewhere": "Aquí no hay agua. Whiscash conserva su muelle en el Embarcadero.",
                 "too-poor": "Sudowoodo: «¡Te faltan unos cuantos Pokés, amigo!»",
                 "failed": "Algo salió mal. Tu base sigue exactamente donde estaba.",
+                "yard-smaller": "Admite un jardín de {{lw}} por {{lh}} casillas; el tuyo mide {{w}} por {{h}}. Piezas que aquí quedarían ocultas: {{hidden}}. Siguen guardadas y vuelven en un campamento que las admita.",
                 "ware": {
                     "name": "Cambio de terreno",
                     "info": "Muda la base entera a otro de los siete campamentos. Tu casa, tu patio y todo lo que hay en él se van contigo. Hoy estás en {{ground}}.",
@@ -5408,13 +5479,9 @@
             "emptySolo": "Aún no hay mensajes. Lo que digas aparecerá flotando sobre tu Pokémon.",
             "emptyWorld": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí; la charla del equipo necesita un grupo.",
             "emptyWorldParty": "Aún no hay mensajes. El chat rápido llega a todos los que están aquí y a tu grupo; la charla del equipo solo llega a tu grupo.",
-            "sessionNotice": "El chat solo existe en esta sesión: no se guarda nada. Toca una línea para silenciar a quien la envió. En Zosma también puedes denunciar una línea: el servidor anota quién la dijo, nunca las palabras.",
+            "sessionNotice": "El chat nunca se guarda: Zosma muestra las últimas líneas de un lugar a quien entra, y nada más. Toca una línea para ver qué puedes hacer con quien la envió: ver su perfil, añadirle como amistad, silenciarle o, en Zosma, denunciar la línea. El servidor anota quién dijo una línea denunciada, nunca las palabras.",
             "mutedChip": "silenciado",
-            "mute": "silenciar a este jugador",
-            "unmute": "dejar de silenciar a este jugador",
-            "report": "Denunciar",
             "reported": "Denunciado",
-            "reportLabel": "Denunciar la línea de {{name}}: {{text}}",
             "reportedLabel": "Denunciaste la línea de {{name}}",
             "reportedAnnounce": "Línea de {{name}} denunciada.",
             "reportFailed": "No se pudo denunciar la línea de {{name}} ahora. Inténtalo de nuevo en un momento.",
@@ -5482,6 +5549,26 @@
                 "resized": "Tamaño del chat cambiado.",
                 "restored": "El chat ha vuelto a donde estaba.",
                 "reset": "Restablecer posición y tamaño"
+            },
+            "actions": {
+                "title": "Acciones para {{name}}",
+                "open": "mostrar acciones",
+                "back": "Volver al chat",
+                "viewProfile": "Ver perfil",
+                "viewProfileLabel": "Ver el perfil de {{name}}",
+                "addFriend": "Añadir amigo",
+                "mute": "Silenciar",
+                "muteLabel": "Silenciar a {{name}}",
+                "unmute": "Dejar de silenciar",
+                "unmuteLabel": "Dejar de silenciar a {{name}}",
+                "report": "Denunciar mensaje",
+                "reportLabel": "Denunciar el mensaje de {{name}}",
+                "muted": "Has silenciado a {{name}}.",
+                "unmuted": "Has dejado de silenciar a {{name}}.",
+                "profileGone": "{{name}} ya no está aquí.",
+                "friendUnavailable": "No se pudo abrir la ficha de {{name}} ahora. Inténtalo de nuevo en un momento.",
+                "friendSent": "Solicitud de amistad enviada a {{name}}.",
+                "friendAccepted": "Ahora {{name}} y tú sois amigos."
             }
         },
         "party": {
@@ -5926,7 +6013,34 @@
                 "guestNumber": "Inicia sesión para recibir tu nombre y número de jugador, el que ven los demás jugadores.",
                 "keepSaveIos": "En iPhone y iPad, Safari puede borrar el progreso tras 7 días sin visitar el juego. Iniciar sesión, o añadir el juego a tu pantalla de inicio, lo mantiene a salvo.",
                 "timePlayed": "Tiempo de juego: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min"
+                "timePlayedMinutes": "Tiempo de juego: {{minutes}} min",
+                "name": {
+                    "row": "Nombre visible",
+                    "change": "Cambiar",
+                    "changeLabel": "Cambiar nombre visible",
+                    "title": "Elige tu nombre visible",
+                    "body": "Los demás jugadores ven este nombre en lugar de tu nombre y número de jugador: en tu tarjeta de jugador, en Zosma y junto a tus comentarios de la wiki. Tu retrato no cambia.",
+                    "label": "Nombre visible",
+                    "count": "{{n}} / {{max}}",
+                    "hint": "Hasta {{max}} caracteres. Cuando elijas un nombre, podrás elegir otro pasados {{days}} días.",
+                    "keyboard": "Teclado en pantalla",
+                    "hideKeyboard": "Ocultar el teclado",
+                    "save": "Guardar nombre",
+                    "cancel": "Cancelar",
+                    "usePseudonym": "Usar mi nombre y número",
+                    "cooldown": "Elegiste un nombre hace poco. Podrás elegir uno nuevo el {{date}}.",
+                    "cooldownNoDate": "Elegiste un nombre hace poco. Podrás elegir uno nuevo {{days}} días después del último cambio.",
+                    "rateLimited": "Demasiados intentos. Espera un momento y vuelve a intentarlo.",
+                    "signedOut": "Tu sesión ha terminado. Vuelve a iniciar sesión para cambiar tu nombre.",
+                    "saveFailed": "No se pudo guardar el nombre. Revisa tu conexión y vuelve a intentarlo.",
+                    "refusal": {
+                        "empty": "Tu nombre visible no puede estar vacío.",
+                        "long": "Demasiado largo: {{max}} caracteres como máximo.",
+                        "control": "Un nombre visible no puede contener algunos de esos caracteres.",
+                        "filtered": "El Gremio no registrará ese nombre. Prueba con otro.",
+                        "invalid": "El servidor rechazó ese nombre. Prueba con otro."
+                    }
+                }
             },
             "interface": {
                 "title": "Interfaz",
@@ -6192,11 +6306,10 @@
             }
         },
         "issueReport": {
-            "open": "¿Tienes problemas? Envía un informe",
-            "title": "Enviar un informe",
-            "messageLabel": "¿Qué ha pasado? (opcional)",
+            "open": "Informar de un error",
+            "title": "Informar de un error",
+            "messageLabel": "Cuéntanoslo (opcional)",
             "count": "{{count}} / {{max}} caracteres",
-            "whatIsSent": "Se envía con tu mensaje: la versión del juego, un resumen anónimo de tu conexión (tamaño del grupo, dónde estás, el piso, si eres el anfitrión, el ping y la ruta de conexión de cada compañero, problemas de sincronización), tus intentos recientes de conexión de equipo (estados de conexión y tipos de candidato, nunca el código del equipo) y el registro multijugador reciente. Sin nombres, sin chat y sin datos de tu cuenta.",
             "send": "Enviar informe",
             "retry": "Reintentar",
             "sending": "Enviando…",
@@ -6208,10 +6321,50 @@
             "select": "Seleccionar todo",
             "status": {
                 "sending": "Enviando tu informe…",
-                "sent": "Informe enviado. ¡Gracias!",
-                "blocked": "No se pudo enviar el informe. Puede que un bloqueador de anuncios o la red lo hayan impedido. Vuelve a intentarlo o cópialo.",
-                "unavailable": "Esta versión del juego no puede enviar informes. Puedes copiarlo."
-            }
+                "sent": "Informe n.º {{ticketId}} enviado. ¡Gracias!",
+                "sentNoTicket": "Informe enviado. ¡Gracias!",
+                "reportLimit": "Has enviado todos los informes que podemos recibir por ahora. Vuelve a intentarlo más tarde.",
+                "rateLimited": "Están llegando demasiados informes ahora mismo. Espera un momento y vuelve a intentarlo.",
+                "offline": "El informe no llegó al servidor. Comprueba tu conexión y vuelve a intentarlo.",
+                "accountChanged": "Tu cuenta cambió mientras se enviaba el informe. Revisa qué se envía arriba y vuelve a enviarlo.",
+                "fallbackSent": "Informe enviado al registro de errores de los desarrolladores. ¡Gracias!",
+                "fallbackCopy": "No se pudo enviar el informe. Cópialo y compártelo con nosotros.",
+                "failed": "Algo falló al preparar el informe. Vuelve a intentarlo."
+            },
+            "kindLabel": "¿Qué es?",
+            "kind": {
+                "bug": "Error",
+                "idea": "Idea",
+                "question": "Pregunta"
+            },
+            "previewHeading": "Qué se envía",
+            "preview": {
+                "account": "Cuenta",
+                "build": "Versión del juego",
+                "screen": "Dónde estás",
+                "run": "Exploración",
+                "sync": "Guardado en la nube",
+                "errors": "Errores recientes",
+                "device": "Dispositivo y navegador",
+                "accountId": "n.º {{id}}",
+                "guest": "Invitado",
+                "noRun": "No estás en una mazmorra",
+                "runValue": "{{dungeon}}, piso {{floor}}, {{items}} objetos en la bolsa, {{party}} (exploración {{run}})",
+                "party": "en equipo",
+                "solo": "en solitario",
+                "syncValue": "Última subida: {{last}}. Cambios sin subir: {{pending}}.",
+                "never": "nunca",
+                "yes": "sí",
+                "no": "no",
+                "noErrors": "Ninguno",
+                "deviceValue": "{{browser}} en {{os}}, {{form}}, {{w}}×{{h}} a {{dpr}}×, táctil: {{touch}}, idioma: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "ordenador",
+                "phone": "teléfono",
+                "tablet": "tableta"
+            },
+            "privacy": "Se envía con tu informe: tu número de cuenta (o «invitado»), la versión del juego, dónde estás en el juego, tu dispositivo y navegador, y los mensajes de error recientes. Nada sobre otros jugadores."
         },
         "cast": {
             "shop": {
@@ -6515,7 +6668,8 @@
                 "fishing": "Has pescado un",
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un",
-                "gift": "El regalo del Gremio incluye un"
+                "gift": "El regalo del Gremio incluye un",
+                "sentry": "Sentret te entrega un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -7221,13 +7375,14 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Tablón (Diario del equipo)",
-                    "ampharos": "El Farero"
+                    "clerk": "Sentret: Turno de guardia",
+                    "guildRoll": "Registro de Gremios"
                 },
-                "ampharos": {
+                "clerk": {
                     "greeting": {
-                        "1": "¡¡BIENVENIDOS DE NUEVO AL GREMIO!! …Disculpad. Incluso bajo techo. De los dos tablones de la pared del fondo, el de la IZQUIERDA guarda vuestro Diario del equipo. Acercaos a leerlo, y luego id a mantener las cosas encendidas.",
-                        "2": "Un farol por cada nombre. Cuando queráis volver a salir, bajad en línea recta por la parte delantera de la sala, pasado el empedrado, y estaréis otra vez en el Recinto del Gremio.",
-                        "3": "Sentret dice que no debo gritar a los miembros bajo techo. No estoy gritando. Esta es mi VOZ DE INTERIOR."
+                        "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, el Registro de Gremios, donde se inscribe cada Gremio. La pluma vuelve.",
+                        "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: el Registro de Gremios. Ese es todo el sistema de archivo. ¿La guardia de la puerta? Pregúntame. La pluma vuelve.",
+                        "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; los Gremios, en el derecho. La pluma vuelve."
                     }
                 }
             }
@@ -7674,14 +7829,17 @@
                 "relearn": "Movimientos que ya podría haber aprendido. Elige uno y lo recuperará.",
                 "egg": "Movimientos que {{base}} conoce al nacer. Nunca los aprende por sí solo.",
                 "forget": "Ya conoce cuatro. ¿Cuál debería olvidar para dejar sitio a {{move}}?",
-                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace."
+                "confirm": "¿Enseñar {{move}} a {{name}} por {{cost}} Poké? Lee antes lo que hace.",
+                "tm": "Cualquier movimiento MT que pueda aprender, sin disco. Acepto materiales fabricados, no Poké.",
+                "confirm-tm": "¿Enseñar {{move}} a {{name}} por {{cost}}? Lee antes lo que hace."
             },
             "page": {
                 "relearn": "Recordar un movimiento",
                 "egg": "Movimientos huevo",
                 "relearn-row": "Recordar un movimiento: {{cost}} Poké",
                 "egg-row": "Movimiento huevo: {{cost}} Poké",
-                "egg-locked": "Movimientos huevo: solo equipos de rango Plata"
+                "egg-locked": "Movimientos huevo: solo equipos de rango Plata",
+                "tm-row": "Movimientos MT: se pagan con materiales fabricados"
             },
             "rank": {
                 "needed": "Plata"
@@ -7689,19 +7847,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: ya lo conoce",
-                "none": "Aquí no hay nada para este Pokémon."
+                "none": "Aquí no hay nada para este Pokémon.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Enseñarlo: {{cost}} Poké",
-                "other": "Elegir otro movimiento"
+                "other": "Elegir otro movimiento",
+                "tm-teach": "Enseñarlo: {{cost}}"
             },
             "done": {
                 "learn": "¡{{name}} recordó {{move}}!",
-                "swap": "¡{{name}} olvidó {{forgot}} y recordó {{move}}!"
+                "swap": "¡{{name}} olvidó {{forgot}} y recordó {{move}}!",
+                "tm-learn": "¡{{name}} aprendió {{move}}!",
+                "tm-swap": "¡{{name}} olvidó {{forgot}} y aprendió {{move}}!"
             },
             "refused": {
                 "poor": "No llevas tantos Poké encima.",
-                "stale": "Sus movimientos cambiaron mientras hablábamos. No se ha cobrado nada."
+                "stale": "Sus movimientos cambiaron mientras hablábamos. No se ha cobrado nada.",
+                "materials": "No tienes esos materiales. No se ha cobrado nada."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "Tienes: {{list}}"
             }
         },
         "moves": {
@@ -7823,6 +7991,26 @@
                 "self": "El usuario"
             },
             "empty": "Elige un movimiento para ver qué hace."
+        },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "Máx.",
+            "aria": "Rango {{rank}} de {{max}}, {{points}} de {{next}} puntos",
+            "aria_max": "Rango {{rank}} de {{max}}, máximo",
+            "meter_label": "Rango de {{move}}",
+            "excluded": "No sube de rango",
+            "detail": {
+                "line": "Rango {{rank}} ({{standing}}): {{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": ", ",
+                "power": "Potencia {{value}}",
+                "power_bonus": "Potencia {{value}} (+{{bonus}})",
+                "power_percent": "Potencia +{{percent}} %",
+                "accuracy": "Precisión {{value}}",
+                "accuracy_bonus": "Precisión {{value}} (+{{bonus}})",
+                "pp": "PP {{value}}",
+                "pp_bonus": "PP {{value}} (+{{bonus}})"
+            }
         },
         "status": {
             "title": "Estado",
@@ -8115,7 +8303,8 @@
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
                         "attack-stage": "El nivel de la estadística de ataque: ×{{factor}} = {{value}}.",
                         "defense-stage": "El nivel de la estadística de defensa: ×{{factor}} = {{value}}.",
-                        "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}."
+                        "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}.",
+                        "move-rank": "El rango del movimiento: ×{{factor}} = {{value}}."
                     },
                     "spread": "Variación al azar: {{base}} × del 87,5 % al 112,5 % va de {{low}} a {{high}}. Redondeadas hacia abajo, como mínimo 1, las 16 tiradas posibles van de {{min}} a {{max}}, y se elige una al azar.",
                     "burn": "Quemadura: un movimiento físico hace ×{{factor}}, redondeado hacia abajo: de {{min}} a {{max}}.",
@@ -9295,7 +9484,7 @@
             "copy_failed": "No se pudo acceder al portapapeles: el código es {{code}}.",
             "mission": {
                 "share_title": "Compartir una expedición",
-                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú y encontrará los mismos Pokémon. Los objetos de los pisos, y qué Pokémon son variocolor, se sortean de nuevo en cada partida.",
+                "share_body": "Elige una mazmorra y envía este código a un amigo. Quien empiece una partida con él recorrerá los mismos pisos que tú, encontrará los mismos Pokémon y los mismos tipos de botín en los mismos lugares: un montón de Poké, un tesoro o un objeto corriente. Qué objeto es cada uno, y qué Pokémon son variocolor, se sortea de nuevo en cada partida.",
                 "dungeon_label": "Mazmorra",
                 "dungeon_value": "{{dungeon}} ({{position}} de {{total}})",
                 "prev": "Anterior",
@@ -9309,7 +9498,7 @@
                 "rerolled": "Nueva semilla: este código son otros pisos de {{dungeon}}.",
                 "none_open": "Aún no hay mazmorras abiertas. Supera la primera y podrás compartirla.",
                 "start": "Empezar con esta semilla",
-                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos y tus Pokémon serán los mismos que los suyos. Los objetos y los Pokémon variocolor son solo de tu partida.",
+                "reading": "Una expedición compartida: {{dungeon}}. Empieza una partida con este código y tus pisos, tus Pokémon y los tipos de botín que hay en ellos serán los mismos que los suyos. Qué objeto es cada uno, y los Pokémon variocolor, son solo de tu partida.",
                 "starting": "Partiendo hacia {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "Ese código no es un código de expedición.",
@@ -9318,7 +9507,9 @@
                     "locked": "Aún no has llegado a {{dungeon}}, así que no puedes partir hacia allí.",
                     "sos": "Tu equipo sigue atrapado en una mazmorra esperando un rescate. No hay nuevas expediciones hasta que vuelva.",
                     "parked": "Ya tienes una expedición esperando en {{dungeon}}. Termínala o abandónala antes desde la pestaña Expediciones.",
-                    "rescue_here": "Llevas un rescate en {{dungeon}} y sus pisos van primero. Termínalo o descártalo antes de empezar allí una partida compartida."
+                    "rescue_here": "Llevas un rescate en {{dungeon}} y sus pisos van primero. Termínalo o descártalo antes de empezar allí una partida compartida.",
+                    "seed_unreachable": "Esta semilla necesita conexión con el servidor del juego. Vuelve a intentarlo cuando estés en línea.",
+                    "seed_retired": "Esta semilla necesita la versión más reciente del juego. Recarga para actualizar y vuelve a intentarlo."
                 }
             },
             "error": {
@@ -9405,6 +9596,19 @@
             "saved": "{{action}} ahora es {{route}}.",
             "refused": "{{route}} ya es {{other}} en {{group}}. Pulsa otra tecla u otro botón, o Escape o B para cancelar.",
             "unbindable": "{{route}} no se puede usar. Pulsa otra tecla u otro botón.",
+            "refusedFloor": "{{reason}} Pulsa otro botón, o Escape o B para cancelar.",
+            "floorClash": "{{reason}} Allí, esta asignación le cede el paso.",
+            "floorUse": {
+                "attack": "{{button}} ataca y habla en un piso de mazmorra.",
+                "menu": "{{button}} abre el menú del suelo en un piso de mazmorra.",
+                "aim": "{{button}} apunta en un piso de mazmorra.",
+                "moveWheel": "{{button}} abre la rueda de movimientos en un piso de mazmorra.",
+                "itemWheel": "{{button}} abre la rueda de objetos rápidos en un piso de mazmorra.",
+                "emote": "{{button}} abre el anillo de gestos en un piso de mazmorra.",
+                "quickChat": "{{button}} abre el chat rápido en un piso de mazmorra.",
+                "chat": "{{button}} abre el chat en un piso de mazmorra.",
+                "walk": "{{button}} camina en un piso de mazmorra."
+            },
             "capture": {
                 "prompt": "Pulsa una tecla o un botón del mando para {{action}}. Escape o B cancela.",
                 "waiting": "Pulsa una tecla o un botón…",
@@ -9455,7 +9659,7 @@
                 "dialogDetailActions": "Objeto: ir a las acciones de la vista previa",
                 "fishingStrike": "Tirar",
                 "fishingLeave": "Salir del lago",
-                "issueReport": "Enviar un informe",
+                "issueReport": "Informar de un error",
                 "sprint": "Correr (mantener)",
                 "homeView3d": "Cambiar entre la vista 2D y la 3D",
                 "homeCameraZoomIn": "Cámara 3D: acercar",
@@ -9566,7 +9770,8 @@
                 "camp3d": "El campamento se recorre igual que en 2D. Con el ratón o con el dedo: usa la rueda o pellizca para hacer zoom. Los botones de cámara de arriba a la izquierda también giran, acercan y centran la cámara.",
                 "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón.",
                 "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
-                "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas."
+                "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
+                "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
             }
         },
         "partner_select": {
@@ -9638,7 +9843,36 @@
                 "other": "Amigos, {{count}} solicitudes pendientes"
             },
             "card": "Tu tarjeta",
-            "rank": "Rango {{rank}}"
+            "rank": "Rango {{rank}}",
+            "travel": "Viajar",
+            "travel_here": "Estás aquí",
+            "travel_hint": "Elige un lugar para ir allí al instante.",
+            "travel_stop": {
+                "square": {
+                    "name": "Plaza Pokémon",
+                    "detail": "La Tienda de Kecleon, la Puerta de la mazmorra, el banco y los mostradores del gremio."
+                },
+                "camp": {
+                    "name": "Tu campamento",
+                    "detail": "Tu campamento al final del camino del oeste, y tu casa."
+                },
+                "grounds": {
+                    "name": "Recinto del Gremio",
+                    "detail": "El dojo, el Patio y el Estadio, subiendo por el camino del norte."
+                },
+                "guild": {
+                    "name": "El Gremio",
+                    "detail": "Frente a la puerta de la casa del árbol, en el Recinto del Gremio."
+                },
+                "cafe": {
+                    "name": "Café de Spinda",
+                    "detail": "Frente a la puerta del café, en el césped de pícnic del Recinto del Gremio."
+                },
+                "landing": {
+                    "name": "El Embarcadero",
+                    "detail": "El Estanque de Whiscash, la Oficina de trueque y el manantial, bajando por el camino del sur."
+                }
+            }
         },
         "zosma": {
             "menu": "Zosma",
@@ -10073,7 +10307,8 @@
                     "1": "¡Llegaste hasta allí por nosotros…! ¡Gracias, {{player}}!",
                     "2": "Nunca lo olvidaremos. Por favor, acepta esto con nuestro agradecimiento.",
                     "offer": "Guardamos esto para quien nos salvara: {{item}}. ¡Es tuyo, con nuestro agradecimiento!",
-                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!"
+                    "points-only": "Otro rescatador nos encontró primero y nuestra recompensa fue para él. Pero tú también viniste a por nosotros, ¡y te has ganado tus puntos de rescate!",
+                    "no-points": "Otro rescatador nos encontró primero, pero tú también viniste a por nosotros. ¡Gracias!"
                 }
             },
             "handout": {
@@ -11066,7 +11301,11 @@
                 "claim-reward": "Reclamar la recompensa de {{title}}",
                 "open-codes": "Abrir los códigos de rescate",
                 "review-expedition": "Revisar la expedición en {{name}}",
-                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate"
+                "claim-rescue-points-only": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate",
+                "claim-rescue-on-the-way-one": "Reclamar el rescate de {{team}}: 1 rescatador ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-on-the-way-many": "Reclamar el rescate de {{team}}: {{count}} rescatadores ya en camino. Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate",
+                "claim-rescue-points-only-on-the-way-one": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. 1 rescatador ya en camino",
+                "claim-rescue-points-only-on-the-way-many": "Aceptar el rescate de {{team}}: recompensa ya reclamada, solo puntos de rescate. {{count}} rescatadores ya en camino"
             },
             "bonus": "+ 🎁 {{item}}",
             "codes": {
@@ -11126,7 +11365,10 @@
                 "rescue-claimed": "¡Rescate reclamado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
                 "rescue-revived": "Tu equipo está a salvo. Reanuda la expedición en {{dungeon}} desde la pestaña Expediciones.",
                 "rescue-taken": "¡Rescate aceptado! Entra en {{dungeon}}: los pisos serán exactamente iguales que los suyos.",
-                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él."
+                "claimed-points-only": "¡Has reclamado {{rp}} RP! Otro rescatador llegó antes hasta el equipo, así que la recompensa fue para él.",
+                "claimed-items-only": "¡Has reclamado {{items}}!",
+                "rescue-confirmed": "¡Rescate confirmado!",
+                "rp-withheld": "Los rescates entre los mismos dos jugadores solo dan RP dos veces al día y seis a la semana, así que este no ha dado ninguno."
             },
             "quest-title": "📜 {{title}}",
             "rank-up": {
@@ -11138,7 +11380,10 @@
             "rescue-job": {
                 "detail": "Cayó en {{dungeon}} · S{{floor}} · misma semilla · {{rp}} RP",
                 "title": "🆘 {{team}} ({{species}})",
-                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate"
+                "reward-claimed": "Recompensa ya reclamada: solo puntos de rescate",
+                "on-the-way-one": "1 rescatador ya en camino",
+                "on-the-way-many": "{{count}} rescatadores ya en camino",
+                "first-finisher-wins": "Solo el primero en terminar se lleva el objeto; los demás reciben puntos de rescate"
             },
             "tab": {
                 "accepted": "Aceptadas",
@@ -11148,7 +11393,11 @@
                 "story": "Historia"
             },
             "tabs-label": "Secciones del tablón de anuncios",
-            "title": "Tablón de anuncios"
+            "title": "Tablón de anuncios",
+            "seeded": {
+                "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
+                "open": "Abrir el Descenso diario"
+            }
         },
         "ledger": {
             "title": "Registro de escenas",
@@ -11265,7 +11514,8 @@
                 "epilogue-names": "Nombres, en voz alta",
                 "epilogue-post": "El correo",
                 "epilogue-evensong": "Canto de vísperas",
-                "epilogue-well": "El pozo"
+                "epilogue-well": "El pozo",
+                "act2-epilogue-mewtwo": "Mewtwo oye quién te llamó"
             },
             "act": "Acto {{n}}",
             "count": "{{seen}} de {{total}} vistas",
@@ -11283,6 +11533,37 @@
                 "failed": "No se pudo preparar la escena esta vez. Tu partida está como estaba.",
                 "lines-company": "Con otros jugadores cerca, una escena se repite solo con sus diálogos.",
                 "lines-dungeon": "En un piso de mazmorra, una escena se repite solo con sus diálogos."
+            },
+            "tabs": "Páginas del registro de escenas",
+            "tab": {
+                "scenes": "Escenas",
+                "stories": "Tus historias"
+            },
+            "stories": {
+                "hint": "Escenas que escribes tú. Se quedan en este dispositivo y no cambian nada de tu partida.",
+                "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado.",
+                "new": "Nueva historia",
+                "empty": "Aún no hay historias. Nueva historia empieza una.",
+                "scenes": "{{n}} escenas",
+                "play": "Jugar",
+                "edit": "Editar",
+                "play-named": "Jugar {{title}}",
+                "edit-named": "Editar {{title}}",
+                "unreadable": "{{n}} historias de este dispositivo no se pudieron leer. Se conservan sin cambios.",
+                "result": {
+                    "missing": "Esa historia ya no está en este dispositivo.",
+                    "unreadable": "Esa historia no se puede jugar. Edítala y mira Revisar.",
+                    "unavailable": "Ahora no se pueden jugar historias aquí. Inténtalo desde el pueblo.",
+                    "solo": "Esa historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla."
+                },
+                "templates": {
+                    "heading": "Empezar con una plantilla",
+                    "hint": "Una plantilla se abre como una historia nueva y tuya, para cambiarla como quieras. Aparecen más a medida que ves más de la historia.",
+                    "use": "Usar",
+                    "use-named": "Empezar una historia con {{title}}",
+                    "lines": "Diálogos de la historia ({{n}})",
+                    "missing": "Esa plantilla no se puede usar en esta partida."
+                }
             }
         },
         "speaker": {
@@ -14076,6 +14357,20 @@
                     "outro": {
                         "1": "Mejor. Sigue buscando."
                     }
+                },
+                "payoff": {
+                    "outro": {
+                        "1": "Hm. Las criaturas pequeñas siempre son las más ruidosas. No te separes de ella.",
+                        "2": "Vete. Yo tengo mi respuesta, y tú la tuya. Basta para una cueva."
+                    }
+                },
+                "heard": {
+                    "intro": {
+                        "1": "Y la criatura pequeña contigo. Bien. No me habría gustado oír otra cosa."
+                    },
+                    "outro": {
+                        "1": "Mejor. Vuelve a casa. Ahora tienes una."
+                    }
                 }
             },
             "moltres": {
@@ -16364,7 +16659,9 @@
         "regionIcon": {
             "camp": "Campamento base",
             "pit": "El Pozo",
-            "raid": "Incursión semanal"
+            "raid": "Incursión semanal",
+            "daily": "Descenso diario",
+            "weekly": "Prueba semanal"
         },
         "grounds": {
             "road-north": {
@@ -16389,21 +16686,22 @@
             },
             "report": {
                 "cancel": "Cancelar",
-                "hint": "Solo los operadores del gremio leen las denuncias, y a {{name}} no se le avisa.",
+                "hint": "Solo los operadores del Gremio de los Fareros leen las denuncias, y a {{name}} no se le avisa.",
                 "open": "Denunciar",
                 "outcome": {
                     "already-reported": "Ya denunciaste a {{name}} hoy.",
-                    "offline": "No se pudo contactar con el gremio. Revisa tu conexión e inténtalo de nuevo.",
+                    "offline": "No se pudo contactar con el Gremio de los Fareros. Revisa tu conexión e inténtalo de nuevo.",
                     "player-gone": "No se pudo denunciar a {{name}}: ya no está aquí.",
                     "rate-limited": "Demasiadas denuncias seguidas. Inténtalo de nuevo en un momento.",
                     "report-limit": "Ya has enviado todas las denuncias que puedes hoy. Inténtalo de nuevo mañana.",
-                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al gremio.",
+                    "sent": "Gracias. Tu denuncia sobre {{name}} ha llegado al Gremio de los Fareros.",
                     "signed-out": "Inicia sesión para denunciar a un jugador.",
                     "unavailable": "No se pudo enviar la denuncia ahora. Inténtalo de nuevo."
                 },
                 "reason": {
                     "chat": "Algo que dijo",
                     "cheating": "Trampas u objetos duplicados",
+                    "guild": "El nombre, la sigla o el emblema de su Gremio",
                     "harassment": "Me sigue o hace spam",
                     "name": "Su nombre",
                     "other": "Otra cosa"
@@ -16436,7 +16734,8 @@
                     "name": "Probador",
                     "about": "Prueba partes nuevas del juego antes de que salgan."
                 }
-            }
+            },
+            "guild": "Gremio: {{guild}}"
         },
         "tradeSummary": {
             "empty": {
@@ -16506,6 +16805,759 @@
         },
         "boss-reward": {
             "given": "Su regalo fue para tu primera superación. Esta vez no brilla nada."
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "Su huella está en la puerta.",
+                "type_one": "Es de tipo {{type}}.",
+                "type_two": "Es de tipo {{type}} y {{type2}}.",
+                "weight": {
+                    "tiny": "Es diminuto: podrías levantarlo con una mano.",
+                    "light": "Es ligero.",
+                    "medium": "Pesa más o menos lo que una persona.",
+                    "heavy": "Es pesado.",
+                    "huge": "Es enorme: la puerta cruje."
+                },
+                "area": "Vive en {{area}}.",
+                "family_prevo": "Evoluciona de {{species}}.",
+                "family_evo": "Puede evolucionar a {{species}}."
+            },
+            "board": "Visitante {{visitor}} de {{total}}. Puntos: {{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}, descartado"
+            },
+            "end": {
+                "done": "Tu guardia ha terminado."
+            },
+            "title": "Turno de guardia",
+            "ui": {
+                "clerk": "Sentret",
+                "rules": "Diez visitantes, de uno en uno. Nombra a cada uno por las pistas: 3 puntos con la primera pista, 2 con la segunda, 1 con la tercera. Un nombre equivocado queda descartado y aparece la siguiente pista.",
+                "paid": "La guardia de hoy tiene paga. Cuenta desde que la aceptas: si la dejas a medias, la paga de hoy se va contigo.",
+                "practice": "La guardia con paga de hoy ya está hecha. Esta es de práctica: sin paga.",
+                "practice_start": "Guardia de práctica: sin paga.",
+                "start": "Hacer la guardia",
+                "not_now": "Ahora no",
+                "clues": "Pistas",
+                "choose": "¿Quién está en la puerta?",
+                "ruled_out": "Descartado",
+                "leave": "Dejar la guardia",
+                "again": "Guardia de práctica",
+                "done": "Hecho",
+                "visitor": "El visitante {{visitor}} de {{total}} llega a la puerta."
+            },
+            "sentret": {
+                "offer": "¡Guardia en la puerta! Tú nombras a los visitantes, yo los apunto y Loudred los grita. La pluma vuelve.",
+                "practice": "¿Otra guardia? Ahora es de práctica, pero los formularios son de verdad. La pluma vuelve.",
+                "watch": "Hay alguien en la puerta. Primero las pistas, luego el nombre y después los gritos.",
+                "done": "Guardia archivada. Cada nombre, en tinta. …La pluma vuelve."
+            },
+            "loudred": {
+                "shout": "Loudred: «¡¡ES {{species}}!! ¡¡{{species}} EN LA PUERTA!!»"
+            },
+            "result": {
+                "wrong": "No es {{species}}. Siguiente pista:",
+                "points": "+{{points}} por acertarlo.",
+                "none": "Sin puntos: era el último que quedaba.",
+                "score": "Puntos: {{score}} de {{max}}."
+            },
+            "done": {
+                "score": "Guardia terminada. Puntos: {{score}} de {{max}}.",
+                "paid": "La paga de hoy: {{poke}} Poké y {{item}}.",
+                "rank": "Puntos de rango: +{{points}}.",
+                "practice": "Guardia de práctica: sin paga. La guardia con paga de hoy ya está hecha."
+            }
+        },
+        "guild_roll": {
+            "title": "Registro de Gremios",
+            "intro": "Aquí, en la sala del Gremio de los Fareros, se registran todos los Gremios de jugadores. Lee el registro, pide entrar en un Gremio o funda el tuyo.",
+            "sign-in": "El Registro de Gremios es para jugadores con sesión iniciada. Inicia sesión para leerlo, unirte a un Gremio o fundar uno.",
+            "sign-in-button": "Iniciar sesión",
+            "guild-label": "{{name}} [{{tag}}]",
+            "members": "{{count}}/{{max}} miembros",
+            "open-to-new": "Abierto a jugadores nuevos",
+            "yours": "Tu Gremio: {{guild}} ({{role}})",
+            "open-yours": "Abrir",
+            "view": "Ver",
+            "back": "Volver",
+            "cancel": "Cancelar",
+            "retry": "Reintentar",
+            "decline": "Rechazar",
+            "decline-for-good": "No volver a preguntar",
+            "declined": "Rechazado.",
+            "never": {
+                "title": "¿No volver a preguntar?",
+                "invite": "Rechazar, y {{guild}} no podrá volver a invitarte.",
+                "application": "Rechazar, y {{player}} no podrá volver a pedir entrar en este Gremio."
+            },
+            "roll": {
+                "heading": "Ante el tablón",
+                "list": "Gremios registrados",
+                "loading": "Leyendo el registro…",
+                "empty": "Todavía no hay ningún Gremio en el registro. ¡Funda el primero!",
+                "end": "No hay más Gremios en el registro.",
+                "prev": "Página anterior",
+                "next": "Página siguiente",
+                "page": "Página {{n}}"
+            },
+            "invites": {
+                "heading": "Invitaciones para ti",
+                "from": "{{guild}} te invitó a unirte.",
+                "join": "Unirme",
+                "joined": "¡Te uniste a {{guild}}!"
+            },
+            "applied": {
+                "heading": "Tus solicitudes",
+                "waiting": "Pediste entrar en {{guild}}. Esperando respuesta."
+            },
+            "role": {
+                "leader": "Líder",
+                "officer": "Oficial",
+                "member": "Miembro"
+            },
+            "found": {
+                "open-form": "Fundar un Gremio",
+                "heading": "Fundar un Gremio",
+                "intro": "Elige un nombre, una sigla corta y un emblema. Serás el líder del Gremio.",
+                "blocked": {
+                    "charter": "Podrás fundar un Gremio cuando aparezca la Carta del Gremio de los Fareros.",
+                    "rank": "Podrás fundar un Gremio al llegar al rango Plata.",
+                    "in-guild": "Ya perteneces a un Gremio.",
+                    "rejoin-wait": "Dejaste un Gremio hace menos de un día. Podrás fundar o unirte a otro cuando pase."
+                },
+                "name": "Nombre del Gremio",
+                "name-hint": "De {{min}} a {{max}} letras, números, espacios y ' - . &",
+                "tag": "Sigla",
+                "tag-hint": "De {{min}} a {{max}} letras o números, junto al nombre",
+                "keyboard-name": "Teclado para el nombre",
+                "keyboard-tag": "Teclado para la sigla",
+                "hide-keyboard": "Ocultar teclado",
+                "keyboard-done": "Listo",
+                "part": {
+                    "shape": "Forma",
+                    "symbol": "Símbolo",
+                    "primary": "Color de la forma",
+                    "secondary": "Color del símbolo"
+                },
+                "open": "Abierto a jugadores nuevos",
+                "open-hint": "Los jugadores nuevos ven primero en el registro los Gremios abiertos a ellos.",
+                "submit": "Fundar el Gremio",
+                "submitting": "Fundando…",
+                "done": "¡{{guild}} ya está en el registro!",
+                "preview-name": "Tu Gremio",
+                "refusal": {
+                    "name-short": "El nombre necesita al menos {{min}} caracteres.",
+                    "name-long": "El nombre puede tener como mucho {{max}} caracteres.",
+                    "name-not-allowed": "Ese nombre no se puede usar. Usa letras, números, espacios y ' - . &, y empieza y termina con una letra o un número.",
+                    "tag-not-allowed": "La sigla tiene de {{min}} a {{max}} letras o números."
+                }
+            },
+            "card": {
+                "loading": "Leyendo la ficha del Gremio…",
+                "founded": "Fundado en {{date}}",
+                "facts": "Registros",
+                "rescues": "Rescates confirmados",
+                "raids": "Recompensas de incursión",
+                "roster": "Miembros",
+                "team": "Equipo {{team}}",
+                "make-leader": "Hacer líder",
+                "make-officer": "Hacer oficial",
+                "make-member": "Hacer miembro",
+                "remove": "Expulsar",
+                "leave": "Dejar el Gremio",
+                "apply": "Pedir entrar",
+                "applied": "Pediste entrar. El líder o un oficial del Gremio responderá.",
+                "applied-now": "Pediste entrar en {{guild}}."
+            },
+            "applications": {
+                "heading": "Piden entrar",
+                "from": "{{player}} quiere unirse.",
+                "accept": "Aceptar",
+                "accepted": "{{player}} se unió al Gremio.",
+                "none": "Nadie espera para unirse."
+            },
+            "invite": {
+                "open": "Invitar a un amigo",
+                "heading": "Invitar a un amigo",
+                "intro": "Solo se puede invitar a amigos. Verán la invitación aquí, en el Registro de Gremios.",
+                "send": "Invitar",
+                "sent": "Invitaste a {{player}}.",
+                "none": "No hay amigos a quienes invitar. Los amigos que ya están en el Gremio no aparecen.",
+                "loading": "Leyendo tus amigos…"
+            },
+            "leave": {
+                "body": "¿Dejar {{guild}}? No podrás unirte a otro Gremio ni fundarlo durante un día.",
+                "body-last": "Eres el último miembro de {{guild}}, así que al irte desaparecerá del registro para siempre. No podrás unirte a otro Gremio ni fundarlo durante un día.",
+                "done": "Dejaste {{guild}}."
+            },
+            "remove": {
+                "body": "¿Expulsar a {{player}} del Gremio? No podrá unirse a otro Gremio durante un día.",
+                "done": "{{player}} ya no está en el Gremio."
+            },
+            "promote": {
+                "leader-body": "¿Hacer líder a {{player}}? Tú pasarás a ser oficial.",
+                "leader-done": "{{player}} lidera ahora el Gremio.",
+                "officer-done": "{{player}} ahora es oficial."
+            },
+            "demote": {
+                "done": "{{player}} ahora es miembro."
+            },
+            "report": {
+                "open": "Denunciar",
+                "title": "Denunciar a {{guild}}",
+                "body": "¿Denunciar el nombre, la sigla o el emblema de este Gremio? Solo los operadores del Gremio de los Fareros leen las denuncias, y nadie del Gremio recibe aviso.",
+                "send": "Enviar denuncia",
+                "outcome": {
+                    "sent": "Gracias. Se envió tu denuncia sobre {{guild}}.",
+                    "already-reported": "Ya denunciaste hoy al líder de este Gremio.",
+                    "report-limit": "Ya enviaste todas las denuncias que puedes hoy. Vuelve a intentarlo mañana.",
+                    "rate-limited": "Demasiadas denuncias a la vez. Vuelve a intentarlo en un momento.",
+                    "player-gone": "No se pudo denunciar a {{guild}}: ahora mismo no tiene líder.",
+                    "signed-out": "Inicia sesión para denunciar a un Gremio.",
+                    "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+                    "unavailable": "No se pudo enviar la denuncia ahora. Vuelve a intentarlo más tarde."
+                }
+            },
+            "emblem": {
+                "label": "Emblema: {{shape}} en {{primary}}, {{symbol}} en {{secondary}}",
+                "shape": {
+                    "shield": "Escudo",
+                    "circle": "Círculo",
+                    "diamond": "Rombo",
+                    "hexagon": "Hexágono",
+                    "star": "Estrella",
+                    "pennant": "Banderín",
+                    "crest": "Blasón",
+                    "lantern": "Farol"
+                },
+                "symbol": {
+                    "beacon": "Faro",
+                    "flame": "Llama",
+                    "leaf": "Hoja",
+                    "drop": "Gota",
+                    "bolt": "Rayo",
+                    "star": "Estrella",
+                    "moon": "Luna",
+                    "sun": "Sol",
+                    "wing": "Ala",
+                    "paw": "Huella",
+                    "gem": "Gema",
+                    "compass": "Brújula"
+                },
+                "color": {
+                    "gold": "Dorado",
+                    "amber": "Ámbar",
+                    "ember": "Brasa",
+                    "crimson": "Carmesí",
+                    "rose": "Rosa",
+                    "violet": "Violeta",
+                    "navy": "Marino",
+                    "sky": "Celeste",
+                    "teal": "Turquesa",
+                    "meadow": "Pradera",
+                    "slate": "Pizarra",
+                    "ivory": "Marfil"
+                }
+            },
+            "outcome": {
+                "ok": "Hecho.",
+                "guild-gone": "Ese Gremio ya no está en el registro.",
+                "player-gone": "Ese jugador ya no está en el Gremio.",
+                "request-gone": "Esa invitación o solicitud ya tiene respuesta.",
+                "not-in-guild": "No perteneces a ningún Gremio.",
+                "name-not-allowed": "Ese nombre no se puede usar. Elige otro.",
+                "tag-not-allowed": "Esa sigla no se puede usar. Elige otra.",
+                "self-target": "No puedes hacerte eso a ti mismo.",
+                "account-too-young": "Tu cuenta necesita una semana de antigüedad para fundar un Gremio.",
+                "not-permitted": "Tu rol en el Gremio no permite hacer eso.",
+                "not-friends": "Solo se puede invitar a amigos.",
+                "not-request-recipient": "No te toca responder a esa invitación o solicitud.",
+                "already-in-guild": "Ya pertenece a un Gremio. Cada jugador pertenece a un solo Gremio.",
+                "name-taken": "Otro Gremio ya tiene ese nombre.",
+                "guild-full": "Ese Gremio está lleno.",
+                "officer-limit": "El Gremio ya tiene todos los oficiales que puede tener.",
+                "request-pending": "Ya hay una invitación o solicitud esperando.",
+                "request-limit": "Hay demasiadas invitaciones o solicitudes esperando. Espera a que respondan algunas.",
+                "declined-for-good": "Pidieron que no se les vuelva a preguntar.",
+                "rejoin-wait": "Dejaste un Gremio hace menos de un día. Vuelve a intentarlo más tarde.",
+                "rename-cooldown": "Un Gremio solo puede cambiar de nombre una vez por semana.",
+                "leader-must-hand-over": "Haz líder a un oficial antes de irte.",
+                "role-unchanged": "Ya tiene ese rol.",
+                "rate-limited": "Demasiadas peticiones a la vez. Vuelve a intentarlo en un momento.",
+                "signed-out": "Inicia sesión para usar el Registro de Gremios.",
+                "offline": "No se pudo contactar con el servidor. Revisa tu conexión y vuelve a intentarlo.",
+                "invalid-response": "No se pudo leer la respuesta del servidor. Actualiza el juego.",
+                "unavailable": "El Registro de Gremios no está disponible ahora. Vuelve a intentarlo más tarde."
+            }
+        },
+        "playerStories": {
+            "editor": {
+                "title": "Editor de escenas",
+                "tabs": "Páginas del editor",
+                "tab": {
+                    "script": "Guion",
+                    "cast": "Reparto",
+                    "check": "Revisar"
+                },
+                "loading": "Abriendo tu historia…",
+                "open": {
+                    "missing": "Esta historia ya no está en este dispositivo.",
+                    "unreadable": "Esta historia no se puede leer en este dispositivo. Se ha conservado sin cambios.",
+                    "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado."
+                },
+                "column": {
+                    "outline": "Esquema",
+                    "entry": "Editar",
+                    "preview": "Vista previa"
+                },
+                "undo": "Deshacer",
+                "redo": "Rehacer",
+                "back": {
+                    "outline": "Volver al esquema",
+                    "entry": "Volver a editar"
+                },
+                "toPreview": "Ver vista previa",
+                "fold": "Plegar",
+                "unfold": "Desplegar",
+                "seconds": "{{seconds}} s",
+                "times": "{{n}} veces",
+                "switch": {
+                    "on": "Activar",
+                    "off": "Desactivar"
+                },
+                "shake": {
+                    "light": "Leve",
+                    "heavy": "Fuerte"
+                },
+                "stage": {
+                    "blank": "el escenario vacío",
+                    "image": "tu imagen"
+                },
+                "new": {
+                    "pack": "Mi historia",
+                    "act": "Acto",
+                    "scene": "Escena",
+                    "option": "Una respuesta"
+                },
+                "speaker": {
+                    "narrator": "Narrador",
+                    "hero": "Tú",
+                    "partner": "Compañero"
+                },
+                "row": {
+                    "pack": "Historia: {{title}}",
+                    "act": "Acto {{n}}: {{title}}",
+                    "scene": "Escena {{n}}: {{title}}",
+                    "sceneStart": "{{scene}} (empieza la historia)",
+                    "then": "Si es así:",
+                    "otherwise": "Si no:",
+                    "option": "Respuesta: {{label}}",
+                    "add": "Añadir…",
+                    "position": "{{n}} de {{total}}. {{reading}}",
+                    "empty": "(aún sin escribir)",
+                    "line": "{{who}}: {{text}}",
+                    "lineEmotion": "{{who}} ({{emotion}}): {{text}}",
+                    "lineThought": "{{who}}, pensando: {{text}}",
+                    "lineThoughtEmotion": "{{who}} ({{emotion}}), pensando: {{text}}",
+                    "choice": "Elección: {{prompt}} ({{n}} respuestas)",
+                    "branch": "Si {{when}}",
+                    "goto": "Ir a la escena {{scene}}",
+                    "end": "Fin",
+                    "direction": "Escena: {{what}}"
+                },
+                "direction": {
+                    "enter": "{{who}} entra en escena",
+                    "leave": "{{who}} sale de escena",
+                    "pan": "la cámara sigue a {{who}}",
+                    "walk": "{{who}} camina hacia {{to}}",
+                    "face": "{{who}} se gira hacia {{to}}",
+                    "emote": "{{who}} muestra {{glyph}}",
+                    "anim": "{{who}} hace {{name}}",
+                    "pause": "una pausa de {{seconds}} s",
+                    "blackOn": "la pantalla se vuelve negra",
+                    "blackOff": "vuelve la luz",
+                    "whiteOn": "la pantalla se vuelve blanca",
+                    "whiteOff": "se va el blanco",
+                    "flash": "un destello, {{n}} veces",
+                    "shakeLight": "un temblor leve",
+                    "shakeHeavy": "un temblor fuerte",
+                    "music": "música: {{track}}",
+                    "musicOff": "para la música",
+                    "sfx": "sonido: {{sound}}",
+                    "set": "marcar el aviso {{flag}}",
+                    "other": "{{kind}}",
+                    "fixed": "Esta dirección vino con una plantilla o un archivo. Aquí se puede mover o borrar, no cambiar.",
+                    "kind": {
+                        "enter": "Entrar",
+                        "leave": "Salir",
+                        "black": "Pantalla negra",
+                        "pause": "Pausa",
+                        "prompt": "Pregunta",
+                        "prop": "Objeto",
+                        "cameo": "Aparición",
+                        "white": "Pantalla blanca",
+                        "music": "Música",
+                        "sfx": "Sonido",
+                        "walk": "Caminar",
+                        "face": "Girarse",
+                        "emote": "Emoción",
+                        "pan": "La cámara sigue",
+                        "shake": "Temblor",
+                        "flash": "Destello",
+                        "anim": "Animación",
+                        "rings": "Anillos",
+                        "fire": "Fuego",
+                        "chains": "Cadenas",
+                        "silhouette": "Silueta",
+                        "shade": "Sombra",
+                        "ascend": "Ascenso",
+                        "set": "Marcar un aviso"
+                    }
+                },
+                "condition": {
+                    "flag": "el aviso {{flag}} está marcado",
+                    "choice": "la respuesta a {{choice}} fue {{option}}",
+                    "premise": "la respuesta a {{premise}} es {{option}}",
+                    "seen": "la escena {{scene}} ya se jugó",
+                    "not": "no ({{what}})",
+                    "and": " y "
+                },
+                "anchor": {
+                    "keeper": "el sitio del guardián",
+                    "center": "el centro",
+                    "left": "la izquierda",
+                    "right": "la derecha",
+                    "front": "el frente",
+                    "back": "el fondo",
+                    "up": "arriba",
+                    "down": "abajo",
+                    "up-left": "arriba a la izquierda",
+                    "up-right": "arriba a la derecha",
+                    "down-left": "abajo a la izquierda",
+                    "down-right": "abajo a la derecha"
+                },
+                "field": {
+                    "packTitle": "Título de la historia",
+                    "actTitle": "Título del acto",
+                    "sceneTitle": "Título de la escena",
+                    "stage": "Escenario: {{stage}}",
+                    "music": "Música: {{track}}",
+                    "speaker": "Quién habla: {{who}}",
+                    "emotion": "Cara: {{emotion}}",
+                    "say": "Lo que dice",
+                    "thought": "Un pensamiento, no dicho en voz alta",
+                    "prompt": "La pregunta",
+                    "option": "Respuesta {{n}}",
+                    "gotoScene": "Ir a: {{scene}}",
+                    "direction": "Dirección: {{kind}}",
+                    "who": "Quién: {{who}}",
+                    "to": "Hacia: {{to}}",
+                    "facing": "Mirando a: {{to}}",
+                    "glyph": "Muestra: {{glyph}}",
+                    "anim": "Animación: {{name}}",
+                    "pause": "Cuánto tiempo",
+                    "flash": "Cuántos destellos",
+                    "shake": "Qué fuerza",
+                    "sound": "Sonido: {{sound}}",
+                    "flag": "Nombre del aviso"
+                },
+                "act": {
+                    "add": "Añadir un acto",
+                    "remove": "Borrar este acto",
+                    "full": "Esta historia ya tiene todos los actos que admite.",
+                    "removed": "Acto borrado. Deshacer lo recupera."
+                },
+                "scene": {
+                    "add": "Añadir una escena",
+                    "addAfter": "Añadir una escena después",
+                    "start": "La historia empieza aquí",
+                    "remove": "Borrar esta escena",
+                    "full": "Este acto ya tiene todas las escenas que admite.",
+                    "removed": "Escena borrada. Deshacer la recupera."
+                },
+                "move": {
+                    "up": "Subir",
+                    "down": "Bajar",
+                    "edge": "No se puede mover más hacia ese lado."
+                },
+                "block": {
+                    "remove": "Borrar esta fila",
+                    "removed": "Fila borrada. Deshacer la recupera."
+                },
+                "add": {
+                    "hint": "¿Qué viene después?",
+                    "kinds": "Tipos de fila",
+                    "line": "Una línea",
+                    "choice": "Una elección",
+                    "branch": "Un «si»",
+                    "direction": "Una dirección de escena",
+                    "goto": "Ir a una escena",
+                    "end": "Fin"
+                },
+                "arm": {
+                    "hint": "Las filas de debajo solo se juegan cuando esto se cumple. Usa Añadir… para escribirlas."
+                },
+                "option": {
+                    "add": "Añadir una respuesta",
+                    "remove": "Quitar la última respuesta"
+                },
+                "branch": {
+                    "when": "Se juega cuando {{when}}.",
+                    "kind": "Qué pregunta",
+                    "seen": "Una escena se jugó",
+                    "flag": "Un aviso está marcado",
+                    "choice": "Se eligió una respuesta",
+                    "pick": "Elegir cuál"
+                },
+                "cast": {
+                    "hint": "Los Pokémon de tu historia, además de ti y tu compañero.",
+                    "add": "Añadir un Pokémon",
+                    "name": "Su nombre (opcional)",
+                    "change": "Cambiar el Pokémon",
+                    "remove": "Quitar del reparto",
+                    "empty": "Todavía nadie.",
+                    "full": "El reparto está completo.",
+                    "removed": "Quitado del reparto. Sus líneas aparecen en Revisar."
+                },
+                "picker": {
+                    "search": "Buscar",
+                    "clear": "Borrar la búsqueda",
+                    "none": "No hay coincidencias.",
+                    "back": "Volver",
+                    "speaker": "Quién habla",
+                    "emotion": "Cara",
+                    "scene": "Escena",
+                    "flag": "Aviso",
+                    "answer": "Respuesta",
+                    "direction": "Dirección de escena",
+                    "who": "Quién",
+                    "anchor": "Dónde",
+                    "facing": "Mirando a",
+                    "glyph": "Qué se muestra",
+                    "anim": "Animación",
+                    "sound": "Sonido",
+                    "stage": "Escenario",
+                    "music": "Música",
+                    "species": "Pokémon"
+                },
+                "music": {
+                    "preview": "Escuchar esta pista",
+                    "silence": "Silencio",
+                    "keep": "Dejarla como está",
+                    "row": "{{track}} ({{use}})",
+                    "use": {
+                        "explore": "explorar",
+                        "reveal": "una revelación",
+                        "danger": "peligro",
+                        "dread": "temor",
+                        "boss": "un jefe",
+                        "legendary": "una leyenda",
+                        "town": "pueblo",
+                        "rest": "descanso",
+                        "night": "noche",
+                        "heartfelt": "emotivo",
+                        "triumph": "triunfo",
+                        "farewell": "despedida",
+                        "sacred": "sagrado",
+                        "sea": "el mar",
+                        "comedy": "comedia",
+                        "festival": "un festival",
+                        "ambience": "ambiente"
+                    }
+                },
+                "check": {
+                    "clear": "Nada que arreglar. Tu historia se puede jugar.",
+                    "count": "{{n}} cosas que arreglar. Elige una para ir a ella.",
+                    "finding": "{{where}}: {{what}}",
+                    "castPlace": "Reparto, {{who}}",
+                    "code": {
+                        "contract": {
+                            "empty": "Está vacío. Escribe algo aquí.",
+                            "tooLong": "Es demasiado largo. Acórtalo.",
+                            "tooMany": "Hay demasiados aquí. Quita algunos.",
+                            "tooLarge": "La historia es demasiado grande para guardarla. Quita escenas o líneas.",
+                            "shape": "No está escrito de forma que una historia pueda guardarlo. Deshaz el último cambio o borra esta fila."
+                        },
+                        "unknownSpecies": "No hay ningún Pokémon llamado {{name}}. Elige otro.",
+                        "unknownTrack": "No hay ninguna pista llamada {{name}}. Elige otra.",
+                        "retiredTrack": "La pista {{name}} ya no se ofrece. Elige otra.",
+                        "unknownBackdrop": "No hay ninguna pintura llamada {{name}}. Elige otro escenario.",
+                        "unknownProp": "No hay ningún objeto llamado {{name}}. Borra esta fila.",
+                        "unknownSound": "No hay ningún sonido llamado {{name}}. Elige otro.",
+                        "unknownAnimation": "No hay ninguna animación llamada {{name}}. Elige otra.",
+                        "unknownRingLook": "No hay anillos llamados {{name}}. Borra esta fila.",
+                        "unknownEmotion": "No hay ninguna cara llamada {{name}}. Elige otra emoción.",
+                        "unknownMap": "No hay ningún mapa llamado {{name}}. Elige otro escenario.",
+                        "mapStageNotYet": "Un mapa todavía no puede ser escenario. Elige una pintura o el escenario vacío.",
+                        "unknownKey": "Una de nuestras líneas falta en el juego. Escribe tus propias palabras.",
+                        "keyRenamed": "Una de nuestras líneas se ha movido. Escribe tus palabras o vuelve a elegirla.",
+                        "keySplit": "Una de nuestras líneas se dividió en dos. Escribe tus propias palabras.",
+                        "keyMerged": "Una de nuestras líneas se unió a otra. Escribe tus propias palabras.",
+                        "keyRemoved": "Una de nuestras líneas se quitó del juego. Escribe tus propias palabras.",
+                        "duplicateId": "El nombre {{name}} se usa dos veces. Borra uno.",
+                        "unknownAct": "Va a un acto que ya no existe. Elige otra escena.",
+                        "unknownScene": "Nombra una escena que se borró. Elige otra escena.",
+                        "unknownCast": "{{name}} no está en el reparto. Añádelo en la pestaña Reparto o elige a otro.",
+                        "unknownBody": "{{name}} no está en escena. Añádelo al reparto o elige a otro.",
+                        "unknownAnchor": "Este escenario no tiene un sitio llamado {{name}}. Elige otro.",
+                        "unknownImage": "La imagen {{name}} no está en esta historia. Elige otro escenario.",
+                        "unknownPremise": "Pregunta por {{name}}, algo que la historia nunca pregunta. Cambia la condición.",
+                        "unknownPremiseOption": "Nombra una respuesta, {{name}}, que la pregunta no tiene. Cambia la condición.",
+                        "unknownChoice": "Pregunta por la elección {{name}}, que ya no existe. Cambia la condición.",
+                        "unknownOption": "Nombra una respuesta, {{name}}, que la elección no tiene. Cambia la condición.",
+                        "unknownFlag": "Pregunta por el aviso {{name}}, que nada marca. Añade una dirección «Marcar un aviso» o cambia la condición.",
+                        "unknownSilhouette": "Nombra una silueta, {{name}}, que no está en escena. Borra esta fila.",
+                        "splitsParty": "Una elección que va a otra escena no se puede jugar en grupo. Saca el «Ir a» de la elección.",
+                        "unsafeText": "Este texto tiene caracteres que una historia no puede mostrar. Escríbelo de nuevo."
+                    }
+                },
+                "preview": {
+                    "line": "Leerla en el cuadro de historia",
+                    "playScene": "Jugar desde esta escena",
+                    "playStory": "Jugar la historia",
+                    "fixFirst": "Primero arregla las {{n}} cosas de Revisar.",
+                    "none": "Elige una línea, una elección o una escena para verla."
+                },
+                "played": {
+                    "played": "De vuelta en el editor.",
+                    "noScene": "Tu historia no se pudo jugar aquí. Inténtalo desde el pueblo.",
+                    "noCast": "Tu historia necesita a tu compañero, que aún no se ha unido.",
+                    "solo": "Esta historia pone una escena en un mapa, que solo se juega cuando estás solo. Sal del grupo para jugarla.",
+                    "busy": "Tu historia no se pudo jugar ahora. Inténtalo de nuevo en un momento, desde el pueblo."
+                },
+                "save": {
+                    "new": "Una historia nueva. Se guarda en este dispositivo en cuanto la cambies.",
+                    "saved": "Guardada en este dispositivo.",
+                    "pending": "Guardando…",
+                    "saving": "Guardando…",
+                    "blocked": "Aún sin guardar: arregla las {{n}} cosas de Revisar.",
+                    "conflict": "Sin guardar: esta historia se cambió en otra pestaña.",
+                    "full": "Sin guardar: este dispositivo no tiene espacio.",
+                    "unavailable": "Sin guardar: este dispositivo no puede guardar historias."
+                },
+                "leave": {
+                    "title": "¿Salir sin guardar?",
+                    "blocked": "Tus últimos cambios no se pueden guardar hasta arreglar las {{n}} cosas de Revisar. Si sales ahora, se pierden.",
+                    "conflict": "Esta historia se cambió en otra pestaña, así que tus últimos cambios no se guardaron. Si sales ahora, se pierden.",
+                    "full": "Este dispositivo no tiene espacio para tus últimos cambios. Si sales ahora, se pierden.",
+                    "yes": "Salir",
+                    "no": "Seguir editando"
+                },
+                "loadFailed": "No se pudo cargar el editor de escenas. Revisa tu conexión, cierra esto y vuelve a abrirlo."
+            },
+            "premise": {
+                "happened": "Ya pasó",
+                "notYet": "Todavía no",
+                "cleared": "Completado",
+                "notCleared": "Aún sin completar",
+                "guestCame": "Vino alguien de invitado",
+                "noGuest": "No vino ningún invitado",
+                "northDragon": "¿A qué dragón le preguntó el equipo?",
+                "none": "Ninguna de estas"
+            },
+            "catalog": {
+                "title": "Diálogos de la historia"
+            },
+            "player": {
+                "pictureMissing": "Aquí va una imagen, pero no está en este dispositivo. Su descripción:",
+                "mapStage": {
+                    "title": "Tu historia",
+                    "staging": "Preparando tu historia en el mapa…",
+                    "playing": "Reproduciendo tu historia en el mapa. Nada de esto se guarda.",
+                    "returning": "Volviendo a donde estabas…",
+                    "leave": "Salir de la historia"
+                }
+            },
+            "templates": {
+                "twoFriends": {
+                    "1": "¡Ahí estás! Te busqué por toda la plaza.",
+                    "2": "¿A mí? ¿Pasó algo?",
+                    "3": "No pasó nada. Esa es la noticia. ¡Un día entero sin nada que hacer!",
+                    "4": "Me preocupaste para nada.",
+                    "5": "Entonces… ¿no hacemos nada juntos?",
+                    "6": "Me encantaría.",
+                    "title": "Dos amigos hablan",
+                    "about": "La escena más pequeña: dos Pokémon en el escenario vacío, unas líneas y una cara para cada uno."
+                },
+                "memory": {
+                    "1": "Mucho antes del gremio, había un estanque, y una mañana como esta.",
+                    "2": "Alguien esperaba junto al agua cada día a un amigo que siempre llegaba tarde.",
+                    "3": "Y una mañana, el amigo llegó.",
+                    "4": "Me acuerdo de esa mañana.",
+                    "title": "Un recuerdo, narrado",
+                    "about": "Una pintura, la voz del narrador, un fundido a negro y de vuelta, y una pausa para que cale."
+                },
+                "fork": {
+                    "title": "Un camino que se bifurca",
+                    "about": "Escenas seguidas: una elección cuyas respuestas llevan a escenas distintas, y una marca que recuerda la última escena.",
+                    "crossroads": {
+                        "1": "El sendero se divide en dos: bosque a la izquierda, un río a la derecha.",
+                        "2": "¿Por dónde vamos?"
+                    },
+                    "way": "¿Por dónde?",
+                    "way-opt": {
+                        "woods": "Por el bosque",
+                        "river": "Hacia el río"
+                    },
+                    "woods": {
+                        "1": "Los árboles se cierran sobre nuestras cabezas. Algo cruje.",
+                        "2": "¿Era un Pokémon? ¿O solo el viento?"
+                    },
+                    "river": {
+                        "1": "El río corre rápido y claro sobre las piedras.",
+                        "2": "¡Mira, se ven los peces!"
+                    },
+                    "home": {
+                        "1": "Al anochecer, el equipo vuelve a casa.",
+                        "woods": "La próxima vez, probemos el río.",
+                        "river": "La próxima vez, probemos el bosque."
+                    },
+                    "scene": {
+                        "crossroads": "El cruce",
+                        "woods": "El bosque",
+                        "river": "El río",
+                        "home": "En casa"
+                    }
+                },
+                "threeAnswers": {
+                    "title": "Una pregunta con tres respuestas",
+                    "about": "Una elección con tres respuestas, y lo que recordaba la partida convertido en una pregunta que respondes antes de jugar."
+                },
+                "burstsIn": {
+                    "title": "Alguien irrumpe",
+                    "about": "Un segundo personaje que entra a mitad de escena, y dos Pokémon colocados alrededor de un punto."
+                },
+                "gangSmoke": {
+                    "title": "La banda y el humo",
+                    "about": "Un reparto de tres, quién está en escena desde el principio, y el Guardián que se va."
+                },
+                "noFight": {
+                    "title": "Esta noche no hay pelea",
+                    "about": "Una escena sin combate: la forma de una escena tranquila."
+                },
+                "bell": {
+                    "title": "La campana",
+                    "about": "Un personaje con nombre propio, una llegada tranquila y una sombra que entra en escena."
+                },
+                "shapesDark": {
+                    "title": "Formas en la oscuridad",
+                    "about": "El negro del recuerdo, siluetas y sombras: poner en escena sin sprites."
+                },
+                "chainsLight": {
+                    "title": "Cadenas de luz",
+                    "about": "La escena más compleja: cadenas, música, sonidos, una subida al cielo y una elección que cada jugador responde a solas."
+                },
+                "lines": {
+                    "about": "Nuestras palabras y elecciones de una escena que ya viste, en el escenario vacío, para que la pongas en escena tú."
+                },
+                "name": {
+                    "chime": "Chime",
+                    "nib": "Nib",
+                    "peachShadow": "Una sombra con forma de melocotón",
+                    "erased": "▯▯▯"
+                }
+            }
         }
     },
     "species": {
@@ -18056,7 +19108,8 @@
                 "disabled": "¡{{move}} de {{name}} está anulado!",
                 "heal-blocked": "¡{{name}} está bajo Anticura! ¡No puede usar {{move}}!",
                 "tormented": "¡{{name}} sufre Tormento! ¡No puede usar {{move}} dos veces seguidas!",
-                "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él."
+                "link-moved": "{{second}} pasa a la casilla {{slot}}, debajo de {{first}}, para enlazarse con él.",
+                "rank-up": "¡{{move}} ha subido al Rango {{rank}}!"
             },
             "bag": {
                 "full-stepped-over": "¡Tu bolsa está llena ({{used}}/{{max}})! Pasaste por encima de {{item}}.",
@@ -18118,7 +19171,8 @@
                 "pit-shift": "El pozo cambia... aquí se siente como {{dungeon}}.",
                 "mega-ready": "¡{{name}} puede megaevolucionar! Abre el menú (Esc, START o Ⓧ) y elige Megaevolucionar.",
                 "mega-wrong-stone": "{{name}} lleva {{stone}}, pero solo {{species}} puede megaevolucionar con ella.",
-                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa."
+                "parked-returned": "Aquí había una expedición sin terminar. Sus objetos ({{count}}) han vuelto a tu bolsa.",
+                "tm-shop-here": "¡Hay una tienda de MT Kecleon en este piso!"
             },
             "stairs": {
                 "hidden-revealed": "Aquí hay una escalera que nunca habías visto…",
@@ -18248,7 +19302,21 @@
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!",
-                "forme-change": "¡{{name}} se levantó en una nueva Forma!"
+                "forme-change": "¡{{name}} se levantó en una nueva Forma!",
+                "tell": {
+                    "zangoose-sorry": {
+                        "1": "{{name}}: ¡Perdón! Perdón. ¿Estás bien?",
+                        "2": "{{name}}: Ay, no, ese ha dado. Lo siento muchísimo.",
+                        "3": "{{name}}: ¡Perdón! ¡No es nada personal! ¡Es trabajo!",
+                        "4": "{{name}}: Perdón. La próxima intentaré fallar. No lo haré, pero lo intentaré."
+                    },
+                    "sableye-brag": {
+                        "1": "{{name}}: ¡Kekeke! ¿Lo habéis visto? ¡Nadie se lo esperaba!",
+                        "2": "{{name}}: ¿Golpe bajo? Se llama técnica.",
+                        "3": "{{name}}: ¡Kekeke! Apuntad ese, ha sido precioso.",
+                        "4": "{{name}}: ¡Las peleas limpias son para equipos sin nada que robar!"
+                    }
+                }
             },
             "buffer": {
                 "dropped-item": "Se descartó {{action}}: ya no queda {{item}} en la bolsa.",
@@ -18279,6 +19347,9 @@
                 "foe": "¡Apareció un enemigo! {{name}} deja de descansar.",
                 "hurt": "{{name}} recibió daño y deja de descansar.",
                 "status": "{{name}} deja de descansar."
+            },
+            "seeded": {
+                "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!"
             }
         },
         "hud": {
@@ -18358,7 +19429,15 @@
                 "quick_removed": "{{item}} ya no está en la ranura rápida {{slot}}.",
                 "quick_choose": "Elegir para la ranura rápida {{slot}}",
                 "quick_mark": "Ranura {{slot}}",
-                "quick_mark_aria": "en la ranura rápida {{slot}}"
+                "quick_mark_aria": "en la ranura rápida {{slot}}",
+                "share_seed": "Compartir semilla"
+            },
+            "rest": {
+                "title": "¿Guardar y salir?",
+                "body": "Tu equipo vuelve a casa y la expedición espera en el tablón. Lo que recojas, compres o robes en este piso se queda aquí, y los Poké gastados no se devuelven. Baja las escaleras antes para conservarlo.",
+                "left": "Se queda aquí: {{items}}.",
+                "yes": "Guardar y salir",
+                "no": "Seguir explorando"
             },
             "buffer": {
                 "kind": {
@@ -18572,6 +19651,17 @@
                     "gamepad": "{{rt}} · objetos rápidos ({{lt}} · movimientos)",
                     "touch": "Toca un objeto · toca fuera para cancelar"
                 }
+            },
+            "shareSeed": {
+                "title": "Compartir esta semilla",
+                "body": "Envíasela a un amigo o publícala para otros jugadores. Quien escriba el código de expedición en el tablón de anuncios del pueblo recorrerá estos pisos y se cruzará con estos Pokémon, con los mismos tipos de botín en los mismos lugares. Qué objeto es cada uno, y qué Pokémon son variocolor, se decide de nuevo en cada partida.",
+                "label": "Semilla para compartir",
+                "line": "{{dungeon}}, semilla {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
+                "line_offline": "{{dungeon}}, semilla sin conexión {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
+                "copy": "Copiar",
+                "copied": "Copiado. Pégalo donde lo quieras compartir.",
+                "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",
+                "close": "Cerrar"
             }
         },
         "swap": {
@@ -18750,6 +19840,66 @@
         },
         "pit": {
             "name": "Sima de las 104 Pruebas"
+        },
+        "seeded": {
+            "name": {
+                "daily": "Descenso diario",
+                "weekly": "Prueba semanal"
+            },
+            "refuse": {
+                "daily-generator": "Esta versión juega otra edición del Descenso diario de hoy (gen {{build}}; la de hoy es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
+                "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
+            },
+            "give-up": {
+                "title": "¿Abandonar este intento?",
+                "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
+                "yes": "Abandonar",
+                "no": "Seguir"
+            },
+            "end": {
+                "cleared": "Llegó al último piso",
+                "fainted": "El equipo se debilitó",
+                "gave_up": "Abandonado",
+                "cleared_heading": "¡Descenso completado! Tu equipo llegó al último piso.",
+                "fainted_heading": "Tu equipo se debilitó. El intento termina aquí.",
+                "gave_up_heading": "Abandonaste el intento. Termina aquí."
+            },
+            "result": {
+                "share_label": "Resultado para compartir",
+                "copy": "Copiar resultado",
+                "copied": "Resultado copiado.",
+                "copy_failed": "No se pudo copiar. Selecciona la línea y cópiala tú.",
+                "close": "Cerrar",
+                "run_daily": "Semilla del {{key}}",
+                "run_weekly": "Semana {{key}} · {{preset}}",
+                "label": {
+                    "floor": "Piso más hondo",
+                    "turns": "Turnos",
+                    "time": "Tiempo",
+                    "end": "Cómo terminó"
+                },
+                "value": {
+                    "floor": "S{{floor}}"
+                },
+                "note_daily": "Ese fue el único intento de hoy. Llega una semilla nueva a las 2:00 h, hora de Nueva York.",
+                "note_best_new": "Tu mejor intento de la semana hasta ahora.",
+                "note_best": "Tu mejor marca esta semana: S{{floor}} en {{time}}."
+            },
+            "share": {
+                "daily": "Descenso diario {{key}} · S{{floor}} · {{time}} · {{team}}",
+                "weekly": "Prueba semanal {{key}} · S{{floor}} · {{time}} · {{team}}"
+            },
+            "preset": {
+                "kanto-starters": "Iniciales de Kanto",
+                "johto-starters": "Iniciales de Johto",
+                "hoenn-starters": "Iniciales de Hoenn",
+                "sinnoh-starters": "Iniciales de Sinnoh",
+                "guild-apprentices": "Aprendices del Gremio",
+                "fighting-spirit": "Espíritu Luchador",
+                "after-dark": "Al Anochecer",
+                "rough-scales": "Escamas Duras"
+            }
         }
     },
     "title": {
@@ -18951,7 +20101,8 @@
             "slotReset": "Esta ranura de partida se reinició en otra pestaña, en otro dispositivo o por el equipo de soporte del Gremio, así que esta también ha empezado de nuevo.",
             "freshSetAside": "Tu partida en la nube ha vuelto a este dispositivo. La partida nueva que empezaste aquí se ha apartado: Ajustes → Ranuras de guardado → Descargar partida apartada la guarda como archivo.",
             "freshReplaced": "Tu partida en la nube ha vuelto a este dispositivo, en lugar de la partida nueva que empezaste aquí.",
-            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla."
+            "restoredReload": "Se cargó tu partida en la nube, así que el juego se reinició para abrirla.",
+            "correctedReload": "Se corrigieron algunos valores de tu partida, así que el juego se reinició para abrirla."
         }
     },
     "minecraftLink": {
@@ -19204,17 +20355,12 @@
     },
     "set_out": {
         "tab": {
-            "regions": {
-                "name": "Regiones",
-                "detail": "{{count}} por visitar"
-            },
             "events": {
                 "detail": "Nada en marcha",
                 "detail_on": "{{count}} en marcha",
                 "name": "Eventos"
             },
             "free": {
-                "detail": "Todos los lugares abiertos",
                 "name": "Exploración libre"
             },
             "story": {
@@ -19223,7 +20369,6 @@
             }
         },
         "empty": {
-            "regions": "Todavía ninguna región tiene un mapa que visitar.",
             "events": "Ahora mismo no hay nada en marcha. Aquí aparecen los eventos, la incursión semanal y la Sima de las 104 Pruebas.",
             "filtered": "Ningún lugar de aquí tiene encargos. Desactiva “Con encargos” para verlos todos.",
             "free": "Todavía no hay lugares abiertos.",
@@ -19239,7 +20384,8 @@
                 "raid_claimed": "Reclamada esta semana",
                 "route": "Ruta",
                 "story": "Historia",
-                "trials": "Pruebas"
+                "trials": "Pruebas",
+                "seeded": "Con semilla"
             },
             "flag": {
                 "monster_house": "Puede que aquí se esconda una Casa Monstruo",
@@ -19249,7 +20395,6 @@
                 "side_trip": "Un desvío: el Acto {{n}} puede terminar sin él",
                 "story": "La historia avanza cuando lo completas"
             },
-            "flags_label": "Qué esperar",
             "group_hint": "Pulsa {{key}} para mostrar u ocultar los lugares de este grupo.",
             "group_hint_touch": "Toca el grupo para mostrar u ocultar sus lugares.",
             "label": "Sobre este lugar",
@@ -19269,18 +20414,23 @@
                 "cap_none_label": "Nivel del equipo",
                 "cap_value": "Nv {{level}}"
             },
-            "tiles_label": "De un vistazo"
+            "back_to": "Volver a {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Encargos",
+                "requests_count_none": "ninguno para este lugar",
+                "requests_count_one": "1 encargo",
+                "requests_count_many": "{{count}} encargos",
+                "requests_taken": "{{taken}} de {{max}} aceptados en total"
+            }
         },
         "regions": {
-            "blurb_open": "Recorre sus caminos o parte hacia uno de sus lugares.",
-            "band_map": "Mapa abierto",
-            "band_no_map": "Aún sin mapa",
-            "visit_line": "Pasea por {{region}} con todos los que están allí.",
-            "no_map_line": "Esta región aún no tiene un mapa que recorrer. Sus lugares están abiertos desde la lista.",
             "visit": "Visitar {{region}}",
             "visit_aria": "Visitar {{region}}: ir a su mapa",
-            "browse": "Entrar en una mazmorra",
-            "browse_aria": "Entrar en una mazmorra de {{region}}: mostrar sus lugares"
+            "label": "Regiones"
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",
@@ -19353,7 +20503,8 @@
             "kind": {
                 "event": "Eventos",
                 "raid": "Incursiones",
-                "trials": "Pruebas"
+                "trials": "Pruebas",
+                "seeded": "Con semilla"
             }
         },
         "filter": {
@@ -19361,7 +20512,6 @@
             "notices": "Con encargos"
         },
         "footer": {
-            "back": "Volver",
             "enter": "¡Entrar!",
             "enter_aria": "Entrar en {{place}}",
             "enter_none": "Elige primero un lugar",
@@ -19390,7 +20540,8 @@
         "kicker": {
             "event": "Evento",
             "raid": "Incursión semanal",
-            "trials": "Pruebas"
+            "trials": "Pruebas",
+            "seeded": "Con semilla"
         },
         "list_label": "{{tab}}: {{total}} entradas",
         "rail_label": "Lugares adonde ir",
@@ -19412,8 +20563,6 @@
                 "rescue": "Rescatar a {{target}} por encargo de {{client}}"
             }
         },
-        "requests_aria": "Encargos aceptados: {{taken}} de {{max}}",
-        "requests_short": "{{taken}}/{{max}}",
         "row": {
             "beacon": "La historia espera",
             "story_next": "Lo siguiente de la historia. {{reason}}",
@@ -19426,10 +20575,9 @@
             "story": "{{count}} misión(es) secundaria(s)",
             "story_floors": "Historia: {{story}} de {{total}} pisos",
             "story_floors_hidden": "Historia: {{story}} pisos",
-            "taken": "{{count}} aceptado(s)"
-        },
-        "scope": {
-            "clear_aria": "Solo se muestra {{region}}. Pulsa para mostrar todas las regiones."
+            "taken": "{{count}} aceptado(s)",
+            "requests_one": "1 encargo: {{parts}}",
+            "requests_many": "{{count}} encargos: {{parts}}"
         },
         "story": {
             "act": "Acto {{n}} · {{name}}",
@@ -19443,7 +20591,10 @@
                 "done": "Hecho",
                 "locked": "Bloqueado",
                 "soon": "Próximamente"
-            }
+            },
+            "lines_label": "Historias",
+            "line_act": "Acto {{n}} de {{total}}",
+            "line_done": "Los {{total}} actos, hechos"
         },
         "title": "Salir a explorar",
         "under_level": {
@@ -19463,6 +20614,34 @@
             "snooze": "No volver a mostrar en 24 horas",
             "go": "Partir",
             "back": "Todavía no"
+        },
+        "seeded": {
+            "time_left_days": "Quedan {{days}} d {{hours}} h",
+            "time_left_hours": "Quedan {{hours}} h {{minutes}} min",
+            "band": "Con semilla",
+            "daily_blurb": "{{status}} · {{left}}",
+            "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "status": {
+                "open": "El intento de hoy está disponible",
+                "in_progress": "Intento en curso: S{{floor}}",
+                "played": "Jugado hoy: S{{floor}} · {{time}}",
+                "weekly_best": "Mejor de la semana: S{{floor}} · {{time}}",
+                "weekly_none": "Ningún intento terminado esta semana"
+            },
+            "panel": {
+                "heading_daily": "Sobre el Descenso diario",
+                "heading_weekly": "Sobre la Prueba semanal",
+                "timer_daily": "Nueva semilla en",
+                "timer_weekly": "Prueba de la próxima semana en",
+                "resume": "Entrar retoma el intento en S{{floor}}, el piso al que había llegado.",
+                "spent": "El intento de hoy ya se usó. Entrar vuelve a mostrar su resultado.",
+                "preset": "El equipo de esta semana: {{preset}} ({{team}}).",
+                "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
+                "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
+                "what_daily": "99 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
+                "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
+                "share": "Todavía no hay clasificación. Al final, Copiar resultado te da una línea para compartir."
+            }
         }
     },
     "devTools": {
@@ -19927,6 +21106,7 @@
             "suspended": {
                 "kept": "Tu expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}) se queda en este dispositivo elijas la partida que elijas, y puedes volver a ella desde el pueblo.",
                 "lost": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}, objetos en su bolsa: {{items}}). Si usas la partida en la nube, la expedición termina y esos objetos se pierden. Si conservas la partida de este dispositivo, la expedición se queda.",
+                "ended": "La partida de este dispositivo tiene una expedición en {{dungeon}} (S{{floor}}) que ya terminó en otro dispositivo, como muestra tu partida en la nube. Si usas la partida en la nube, también termina aquí. Si conservas la partida de este dispositivo, la expedición se queda.",
                 "pit": "la Sima de las 104 Pruebas",
                 "raid": "la incursión semanal",
                 "unknown": "una mazmorra"
@@ -20047,6 +21227,8 @@
             },
             "notice": {
                 "downloaded": "Tu partida se ha descargado como {{name}}.",
+                "downloadedSigned": "Tu partida se ha descargado como {{name}}, firmada por el servidor como la partida de tu cuenta.",
+                "downloadedUnsigned": "Tu partida se ha descargado como {{name}} a partir de la copia de este dispositivo. No está firmada por el servidor, y se carga igual.",
                 "downloadFailed": "Ahora mismo no se ha podido descargar la partida. Inténtalo de nuevo en un momento.",
                 "loading": "Cargando el archivo de partida y reiniciando.",
                 "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."
@@ -20213,5 +21395,82 @@
     },
     "menu_overlay": {
         "label": "Menú principal"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Informar de un error",
+            "hint": "Cuéntales a los desarrolladores un error, una idea o una pregunta"
+        }
+    },
+    "player_notices": {
+        "notice": {
+            "heading": {
+                "note": "Una nota del Gremio",
+                "warning": "Una advertencia del Gremio",
+                "rollback": "Tu partida se ha revertido",
+                "reset": "Tu partida se ha reiniciado",
+                "ban": "Juego en línea suspendido"
+            },
+            "sent": "Enviado el {{date}}",
+            "changes_caption": "Qué cambió en tu partida",
+            "acknowledge": "Entendido",
+            "retry": "Reintentar",
+            "later": "Cerrar por ahora",
+            "close": "Aceptar",
+            "ack_failed": "No se pudo registrar tu confirmación, y el juego en línea seguirá cerrado hasta que se registre. Revisa tu conexión e inténtalo de nuevo."
+        },
+        "changes": {
+            "what": "Qué",
+            "before": "Antes",
+            "after": "Después"
+        },
+        "ban": {
+            "until": "No puedes jugar en línea hasta el {{date}}.",
+            "permanent": "No puedes jugar en línea. Esta suspensión es permanente.",
+            "ended": "Esta suspensión ha terminado y ya puedes volver a jugar en línea."
+        },
+        "appeal": {
+            "hint": "Si crees que es un error, puedes apelar en el servidor de Discord.",
+            "link": "Apelar en Discord"
+        },
+        "correction": {
+            "title": "Tu partida se ha corregido",
+            "body": "Algunos valores de tu partida estaban fuera de lo que permite el juego. El servidor del Gremio los ha corregido y tu juego usa ahora la partida corregida.",
+            "caption": "Valores corregidos",
+            "close": "Aceptar",
+            "field": {
+                "money": "Dinero",
+                "bank_money": "Dinero en el banco",
+                "dungeons_unlocked": "Mazmorras desbloqueadas",
+                "level": "Nivel de {{name}}",
+                "dex_no": "Número de Pokédex de {{name}}",
+                "moves": "Movimientos de {{name}}",
+                "pp": "Casillas de PP de {{name}}",
+                "bag_qty": "{{name}} en la bolsa",
+                "storage_qty": "{{name}} en el almacén"
+            }
+        }
+    },
+    "online_consent": {
+        "label": "Aviso de juego en línea",
+        "title": "Antes de jugar en línea",
+        "notice": "Las partidas guardadas en línea se analizan en busca de actividad inusual; si un análisis falla, se pueden revertir objetos o progreso, o restablecer la cuenta.",
+        "offline_note": "Si sigues sin conexión, tu partida no cambia. Se te volverá a preguntar la próxima vez que elijas jugar en línea.",
+        "accept": "Aceptar y jugar en línea",
+        "decline": "Seguir sin conexión",
+        "sending": "Guardando tu respuesta",
+        "failed": "No se pudo guardar tu respuesta. Comprueba tu conexión e inténtalo de nuevo.",
+        "outdated": "Este aviso ha cambiado desde esta versión del juego. Recarga el juego para leer el nuevo.",
+        "ban": {
+            "label": "Juego en línea cerrado",
+            "title": "El juego en línea está cerrado para esta cuenta",
+            "until": "Dura hasta el {{when}}.",
+            "permanent": "No termina por sí solo.",
+            "unknown": "No se pudieron cargar los detalles en este momento.",
+            "offline": "Puedes seguir jugando sin conexión.",
+            "appeal": "Apelar esta decisión",
+            "new_tab": "(se abre en una pestaña nueva)",
+            "close": "Cerrar"
+        }
     }
 }

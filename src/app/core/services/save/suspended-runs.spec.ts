@@ -1,5 +1,21 @@
+import { RUN_LOADOUT_LIMITS, SAVE_LIMITS, SuspendedRunStateSchema, serializedSaveBytes, type SuspendedRunRecord } from '@singularity/pmd-contracts';
 import { TUTORIAL_SKIP_ACTIVITY, type PmdRunState } from '../database/database.service';
-import { isKeepableSuspendedRun, suspendedRunKey, suspendedRunNote, suspendedRunsToKeep } from './suspended-runs';
+import {
+    blobSuspendedRunKeys,
+    blobSuspendedRuns,
+    carriedRunOf,
+    cloudRunsToAdopt,
+    isKeepableSuspendedRun,
+    mergeSuspendedRuns,
+    parkedRunOf,
+    suspendedRunFate,
+    suspendedRunsForBlob,
+    suspendedRecordKey,
+    suspendedRunKey,
+    suspendedRunNote,
+    suspendedRunState,
+    suspendedRunsToKeep,
+} from './suspended-runs';
 
 /** Which parked runs a same-account restore keeps (`suspended-runs.ts`, Discord report 2026-12-09). */
 describe('suspended runs across a restore', () => {
@@ -41,5 +57,303 @@ describe('suspended runs across a restore', () => {
     it('notes the floor and every item in the bag', () => {
         expect(suspendedRunNote(run(), true)).toEqual({ dungeonId: 'sky-tower', floor: 12, items: 7, keptOnCloudChoice: true });
         expect(suspendedRunNote(run({ inventory: [] }), false).items).toBe(0);
+    });
+});
+
+/** Rest and leave's server copy (#6247): the state the upload carries, and the row a device rebuilds from it. */
+describe('a suspended run on the wire', () => {
+    const SKY_TOWER: PmdRunState = {
+        id: 'sky-tower',
+        dungeonId: 'sky-tower',
+        runSeed: 4242,
+        publicSeed: -77,
+        layoutSource: 'salted',
+        floorNumber: 12,
+        belly: 61,
+        inventory: [
+            { itemKey: 'oran_berry', count: 9, sticky: false },
+            { itemKey: 'reviver_seed', count: 2, sticky: false },
+            { itemKey: 'power_band', count: 1, sticky: false },
+        ],
+        party: [{ rosterId: 'leader', hp: 40, maxHp: 52, pp: [10, 12] }],
+        turnCount: 812,
+        turnsOnFloor: 40,
+        shopTheftValue: 0,
+        status: 'active',
+        rescueJobId: null,
+        lootedTiles: ['3,4', '8,9'],
+        trapUses: { '5,5': 1 },
+        money: 1250,
+        maxBellyRaise: 5,
+        cafeMeal: { dish: 'berry-tart', floorsLeft: 2 },
+        storyDescentBeat: null,
+        updatedAt: '2026-12-09T13:40:00.000Z',
+    };
+    const RUN_KEY = '0b6f3c1e-7a51-4f0e-9d63-2f1a1d6c9e01'; // gitleaks:allow (a fixture run key, not a secret)
+    const carriedIn = [{ itemId: 'oran_berry', qty: 6 }, { itemId: 'power_band', qty: 1 }];
+
+    it('carries floor, belly, bag and loot, stamped with the row it came from', () => {
+        const state = suspendedRunState(SKY_TOWER, { runKey: RUN_KEY, carriedIn })!;
+        expect(SuspendedRunStateSchema.safeParse(state).success).toBe(true);
+        expect(state).toMatchObject({
+            dungeonId: 'sky-tower',
+            floor: 12,
+            belly: 61,
+            bag: [{ itemId: 'oran_berry', qty: 9 }, { itemId: 'reviver_seed', qty: 2 }, { itemId: 'power_band', qty: 1 }],
+            loot: [{ itemId: 'oran_berry', qty: 3 }, { itemId: 'reviver_seed', qty: 2 }],
+            runKey: RUN_KEY,
+            suspendedAt: SKY_TOWER.updatedAt,
+        });
+        expect(suspendedRecordKey(state)).toBe(suspendedRunKey(SKY_TOWER));
+    });
+
+    it('with no loadout to count from, the loot is empty and the bag still goes', () => {
+        const state = suspendedRunState(SKY_TOWER)!;
+        expect(state.loot).toEqual([]);
+        expect(state.bag).toHaveLength(3);
+        expect(state.runKey).toBeUndefined();
+    });
+
+    it('rebuilds the same run on a device that has none: what a resume reads', () => {
+        const state = suspendedRunState(SKY_TOWER, { carriedIn })!;
+        const record: SuspendedRunRecord = { ...state, slot: 1, storedAt: '2026-12-09T13:40:01.000Z' };
+        const { id: _id, updatedAt: _at, ...expected } = SKY_TOWER;
+        expect(parkedRunOf(record)).toEqual(expected);
+    });
+
+    it('a detail over the bound leaves out the floor\'s tiles first, never the seed', () => {
+        const tiles = Array.from({ length: 3000 }, (_, i) => `${i},${i}`);
+        const state = suspendedRunState({ ...SKY_TOWER, lootedTiles: tiles })!;
+        expect(SuspendedRunStateSchema.safeParse(state).success).toBe(true);
+        const detail = state.detail as Record<string, unknown>;
+        expect(detail['lootedTiles']).toBeUndefined();
+        expect(detail['runSeed']).toBe(4242);
+        expect(detail['party']).toEqual(SKY_TOWER.party);
+        expect(new TextEncoder().encode(JSON.stringify(detail)).length).toBeLessThanOrEqual(RUN_LOADOUT_LIMITS.detailBytes);
+    });
+
+    it('a state the contract would refuse is no state, so the save goes up without it', () => {
+        expect(suspendedRunState({ ...SKY_TOWER, floorNumber: 0 })).toBeNull();
+        expect(suspendedRunState({ ...SKY_TOWER, updatedAt: 'yesterday' })).toBeNull();
+    });
+
+    it('reads the opaque detail field by field: what does not read is left out, and a lost seed is derived', () => {
+        const record: SuspendedRunRecord = {
+            dungeonId: 'sky-tower',
+            floor: 3,
+            belly: 80,
+            loot: [],
+            bag: [{ itemId: 'oran_berry', qty: 2 }],
+            suspendedAt: '2026-12-09T13:40:00.000Z',
+            slot: 1,
+            storedAt: '2026-12-09T13:40:01.000Z',
+            detail: { party: [{ rosterId: 7 }], mode: 'arena', trapUses: { '1,1': 400 }, money: 'lots', turnCount: 30 },
+        };
+        const row = parkedRunOf(record)!;
+        expect(row).toEqual({
+            dungeonId: 'sky-tower',
+            runSeed: expect.any(Number),
+            floorNumber: 3,
+            belly: 80,
+            inventory: [{ itemKey: 'oran_berry', count: 2, sticky: false }],
+            status: 'active',
+            rescueJobId: null,
+            turnCount: 30,
+        });
+        expect(parkedRunOf(record)!.runSeed, 'the same record, the same floors').toBe(row.runSeed);
+    });
+
+    it('keeps a salted run’s public seed only beside its own seed (doc 87 §9.2.3)', () => {
+        const base = {
+            dungeonId: 'sky-tower', floor: 3, belly: 80, loot: [], bag: [], slot: 1 as const,
+            suspendedAt: '2026-12-09T13:40:00.000Z', storedAt: '2026-12-09T13:40:01.000Z',
+        };
+        expect(parkedRunOf({ ...base, detail: { runSeed: 5, publicSeed: 6, layoutSource: 'salted' } })).toMatchObject({
+            runSeed: 5, publicSeed: 6, layoutSource: 'salted',
+        });
+        // A derived seed has no public seed to go with it: offline.
+        const derived = parkedRunOf({ ...base, detail: { publicSeed: 6, layoutSource: 'salted' } })!;
+        expect(derived).not.toHaveProperty('publicSeed');
+        expect(derived).not.toHaveProperty('layoutSource');
+        // A field that does not read is left out.
+        expect(parkedRunOf({ ...base, detail: { runSeed: 5, publicSeed: 2 ** 40, layoutSource: 'maybe' } })).not.toHaveProperty('layoutSource');
+    });
+
+    it('never rebuilds an id the run store cannot hold, or the tutorial\'s row', () => {
+        const base = { floor: 1, belly: 1, loot: [], bag: [], suspendedAt: '2026-12-09T13:40:00.000Z', slot: 1 as const, storedAt: '2026-12-09T13:40:00.000Z' };
+        expect(parkedRunOf({ ...base, dungeonId: 'x'.repeat(33) })).toBeNull();
+        expect(parkedRunOf({ ...base, dungeonId: TUTORIAL_SKIP_ACTIVITY })).toBeNull();
+    });
+});
+
+/**
+ * The device's parked runs in the save blob (`PmdSaveBlob.suspendedRuns`,
+ * job 9023): what a save carries, what a restore reads back, and how the
+ * cloud copy's runs and the device's are merged.
+ */
+describe('suspended runs in the save blob', () => {
+    const run = (over: Partial<PmdRunState> = {}): PmdRunState => ({
+        id: 'sky-tower',
+        dungeonId: 'sky-tower',
+        runSeed: 4242,
+        floorNumber: 12,
+        belly: 61,
+        inventory: [{ itemKey: 'oran-berry', count: 6 }, { itemKey: 'gold-ribbon', count: 1, sticky: true }],
+        status: 'active',
+        rescueJobId: null,
+        updatedAt: '2026-12-09T13:40:00.000Z',
+        ...over,
+    });
+    const magma = (over: Partial<PmdRunState> = {}) =>
+        run({ id: 'magma-cavern', dungeonId: 'magma-cavern', updatedAt: '2026-12-08T10:00:00.000Z', ...over });
+
+    describe('what a save carries (`suspendedRunsForBlob`)', () => {
+        it('every plain parked run, newest first, as plain JSON', () => {
+            const older = magma({ turnCount: undefined });
+            const carried = suspendedRunsForBlob([older, run()]);
+            expect(carried.map(row => row.dungeonId)).toEqual(['sky-tower', 'magma-cavern']);
+            expect('turnCount' in carried[1], 'an undefined field is no field (canonicalJson refuses one)').toBe(false);
+        });
+
+        it('never a run awaiting rescue or the tutorial\'s row', () => {
+            expect(suspendedRunsForBlob([
+                run({ status: 'awaiting-rescue' }),
+                run({ id: TUTORIAL_SKIP_ACTIVITY, dungeonId: TUTORIAL_SKIP_ACTIVITY }),
+            ])).toEqual([]);
+        });
+
+        it('over the contract\'s bound, the oldest are left out rather than the save refused', () => {
+            const looted = (i: number) => Array.from({ length: 4_000 }, (_, n) => `${i},${n}`);
+            const rows = Array.from({ length: 12 }, (_, i) =>
+                run({ id: `dungeon-${i}`, dungeonId: `dungeon-${i}`, lootedTiles: looted(i), updatedAt: `2026-12-${String(i + 1).padStart(2, '0')}T00:00:00.000Z` }),
+            );
+            const carried = suspendedRunsForBlob(rows);
+            expect(carried.length).toBeGreaterThan(0);
+            expect(carried.length).toBeLessThan(rows.length);
+            expect(serializedSaveBytes(carried)).toBeLessThanOrEqual(SAVE_LIMITS.suspendedRunsBytes);
+            expect(carried[0].dungeonId, 'the newest goes first').toBe('dungeon-11');
+            expect(carried.map(row => row.dungeonId)).not.toContain('dungeon-0');
+        });
+    });
+
+    describe('what a restore reads back (`blobSuspendedRuns`, `carriedRunOf`)', () => {
+        it('a round trip through the wire is the same row, its stamp kept', () => {
+            const parked = run({
+                party: [{ rosterId: 'leader', hp: 40, maxHp: 52, pp: [10, 12] }],
+                turnCount: 812,
+                lootedTiles: ['3,4'],
+                trapUses: { '5,5': 1 },
+                money: 1250,
+                moveRankPoints: { '33': 4 },
+                cafeMeal: { dish: 'berry-stew', floorsLeft: 3 },
+                storyDescentBeat: null,
+                publicSeed: 17,
+                layoutSource: 'salted',
+            });
+            const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
+            expect(blobSuspendedRuns(wire)).toEqual([parked]);
+            expect(blobSuspendedRunKeys(wire)).toEqual([suspendedRunKey(parked)]);
+        });
+
+        it('absent, or not a list, says nothing; an empty list is a save with none', () => {
+            expect(blobSuspendedRuns({})).toBeNull();
+            expect(blobSuspendedRuns({ suspendedRuns: { 'sky-tower': run() } })).toBeNull();
+            expect(blobSuspendedRuns({ suspendedRuns: [] })).toEqual([]);
+            expect(blobSuspendedRunKeys({})).toEqual([]);
+        });
+
+        it('a row that does not read is left out, and one field that does not read is dropped', () => {
+            const rows = blobSuspendedRuns({
+                suspendedRuns: [
+                    'not a row',
+                    { ...run(), runSeed: 'x' },
+                    { ...run(), dungeonId: 'x'.repeat(33) },
+                    { ...run(), status: 'awaiting-rescue' },
+                    { ...run(), dungeonId: TUTORIAL_SKIP_ACTIVITY },
+                    { ...run(), updatedAt: 'yesterday' },
+                    { ...magma(), party: [{ rosterId: 7 }], inventory: [{ itemKey: 'oran-berry', count: 2 }, { itemKey: '', count: 1 }, { count: 3 }] },
+                ],
+            });
+            expect(rows).toEqual([magma({ inventory: [{ itemKey: 'oran-berry', count: 2 }] })]);
+        });
+
+        it('two rows of one activity: the newer', () => {
+            const newer = run({ updatedAt: '2026-12-10T00:00:00.000Z', floorNumber: 14 });
+            expect(blobSuspendedRuns({ suspendedRuns: [run(), newer] })).toEqual([newer]);
+        });
+
+        it('every row it reads is one the run store takes, id from its activity', () => {
+            const row = carriedRunOf({ ...run(), id: 'something-else', rescueRewardItem: 'gold-ribbon' });
+            expect(row?.id).toBe('sky-tower');
+            expect(row && 'rescueRewardItem' in row).toBe(false);
+        });
+    });
+
+    describe('a same-account restore (`mergeSuspendedRuns`)', () => {
+        it('a cloud copy from before the field leaves every device run and writes none', () => {
+            const local = [run(), magma()];
+            expect(mergeSuspendedRuns(local, null, new Set([suspendedRunKey(run())]))).toEqual({ keep: local, adopt: [] });
+        });
+
+        it('writes the cloud copy\'s runs of activities the device has none of: rested on device A, restored on B', () => {
+            expect(mergeSuspendedRuns([], [run()], new Set())).toEqual({ keep: [], adopt: [run()] });
+        });
+
+        it('a device run the server was never told about stays, and wins over the cloud\'s run of its activity', () => {
+            const mine = run({ updatedAt: '2026-12-10T00:00:00.000Z', floorNumber: 15 });
+            expect(mergeSuspendedRuns([mine], [run()], new Set([suspendedRunKey(run())]))).toEqual({ keep: [mine], adopt: [] });
+        });
+
+        it('the cloud copy\'s word wins for a run the server was told about: replaced, or ended', () => {
+            const told = new Set([suspendedRunKey(run()), suspendedRunKey(magma())]);
+            const playedOn = run({ updatedAt: '2026-12-11T00:00:00.000Z', floorNumber: 18 });
+            // Sky Tower was played on elsewhere; Magma Cavern ended elsewhere.
+            expect(mergeSuspendedRuns([run(), magma()], [playedOn], told)).toEqual({ keep: [], adopt: [playedOn] });
+        });
+
+        it('never keeps a rescue\'s row, whatever the cloud holds', () => {
+            expect(mergeSuspendedRuns([run({ status: 'awaiting-rescue' })], [], new Set()).keep).toEqual([]);
+        });
+    });
+
+    describe('before the restore-or-keep question (`cloudRunsToAdopt`)', () => {
+        it('writes a cloud run the device has none of, so either answer keeps it', () => {
+            expect(cloudRunsToAdopt([], [run()], new Set())).toEqual([run()]);
+        });
+
+        it('never one this device ended since the server was told about it', () => {
+            expect(cloudRunsToAdopt([], [run()], new Set([suspendedRunKey(run())]))).toEqual([]);
+        });
+
+        it('replaces a device run only when the server was told about it, with the cloud\'s newer word on it', () => {
+            const playedOn = run({ updatedAt: '2026-12-11T00:00:00.000Z' });
+            expect(cloudRunsToAdopt([run()], [playedOn], new Set([suspendedRunKey(run())]))).toEqual([playedOn]);
+            expect(cloudRunsToAdopt([run()], [playedOn], new Set()), 'the device\'s own run wins').toEqual([]);
+            expect(cloudRunsToAdopt([run()], [run()], new Set([suspendedRunKey(run())])), 'the same run').toEqual([]);
+        });
+
+        it('never over a rescue\'s row, and nothing from a cloud copy that says nothing', () => {
+            expect(cloudRunsToAdopt([run({ status: 'awaiting-rescue' })], [run({ updatedAt: '2026-12-11T00:00:00.000Z' })], new Set())).toEqual([]);
+            expect(cloudRunsToAdopt([], null, new Set())).toEqual([]);
+        });
+    });
+
+    describe('what the prompt says of a device run (`suspendedRunFate`)', () => {
+        const told = new Set([suspendedRunKey(run())]);
+
+        it('kept, ended or lost', () => {
+            expect(suspendedRunFate(run(), { sameAccount: true, server: [], accepted: new Set() })).toBe('kept');
+            expect(suspendedRunFate(run(), { sameAccount: true, server: null, accepted: told })).toBe('kept');
+            expect(suspendedRunFate(run(), { sameAccount: true, server: [run({ updatedAt: '2026-12-11T00:00:00.000Z' })], accepted: told })).toBe('kept');
+            expect(suspendedRunFate(run(), { sameAccount: true, server: [], accepted: told })).toBe('ended');
+            expect(suspendedRunFate(run(), { sameAccount: false, server: [run()], accepted: new Set() })).toBe('lost');
+        });
+
+        it('a note for a run ended elsewhere says so', () => {
+            expect(suspendedRunNote(run(), false, true)).toEqual({
+                dungeonId: 'sky-tower', floor: 12, items: 7, keptOnCloudChoice: false, endedElsewhere: true,
+            });
+            expect('endedElsewhere' in suspendedRunNote(run(), true, true)).toBe(false);
+        });
     });
 });

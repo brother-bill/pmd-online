@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 15;
+const PINNED_GENERATOR_VERSION = 17;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -99,9 +99,19 @@ const PINNED: Record<string, number> = {
     // off the floor seed and its id (`wild-moveset.ts`), and the fingerprint
     // carries those rolls (`wildMovesets`). All three moved, and only in that
     // new field: every hash with it left out is v14's.
-    'tiny-woods@3#123456789': 3743112538,
-    'surrounded-sea@1#-42': 3620554716,
-    'sky-tower@5#1592594996': 467195700,
+    // v16 (owner 2026-12-09, docs/audit/loot-pool-sources.md §8): floor
+    // items draw money → treasure share → floorLootPool(key), one more
+    // gameplay draw an item tile, from the theme × band pools. All three
+    // moved, in `items` and the gameplay `stream` only: Tiny Woods (Orchard,
+    // beginner), Surrounded Sea (Shore, beginner, an EoS namesake with
+    // signature rows) and Sky Tower (Highland, middle).
+    // v17 (doc 87 §9.2.4): the layout salt sits BEFORE the floor (a public
+    // seed becomes a layout seed on the server), so no floor built from a
+    // layout seed moved and no hash below did. The version moved alone, for
+    // what a public seed names: generator-version.layout-salt.spec.ts.
+    'tiny-woods@3#123456789': 1312936078,
+    'surrounded-sea@1#-42': 1963310448,
+    'sky-tower@5#1592594996': 3529741435,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;

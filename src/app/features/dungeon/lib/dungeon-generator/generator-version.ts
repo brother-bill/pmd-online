@@ -16,7 +16,12 @@
  * (`features/dungeon/lib/floor-contents.ts`), so a fainted team's shiny or
  * box is not there again. The salt touches nothing the list below pins:
  * those are the unsalted floor every other run plays, so this version
- * moves exactly as it did before.
+ * moves exactly as it did before. Since 2026-12-12 the salted reroll keeps
+ * the POOL each item tile drew from on the unsalted floor (a Poké pile, a
+ * treasure row or the floor's pool) and rolls only the item inside it.
+ * That pool is read off the unsalted gameplay stream, so it is part of the
+ * floor a code promises, and it did not need a bump: no unsalted floor
+ * moved, so every v16 code still lays the same pools on the same tiles.
  *
  * ## When to bump
  *
@@ -32,7 +37,9 @@
  * - the reachability retry sequence in `generateReachableFloor`, and its
  *   way-out pass (`clearWayOut`, and which traps `trapBlocksWayOut` names),
  * - `floorSeedFrom` / the gameplay RNG stream and its draw ORDER,
- * - what those draws are spent on: `FLOOR_LOOT_POOL`, `moneyPileChance`,
+ * - what those draws are spent on: `moneyPileChance`, the treasure draw
+ *   (`BALANCE.floorLoot.treasureShare`, `TREASURE_SUBPOOL`), the theme ×
+ *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `EOS_SIGNATURE_LOOT`),
  *   the trap pool and `trapIdentityAt`,
  * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
  *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
@@ -46,6 +53,21 @@
  * and it goes red pointing here. Re-pin the literals and bump this in the
  * same commit — the spec asserts nothing about WHY the floor moved, only
  * that a moved floor and a moved version travel together.
+ *
+ * One thing sits BEFORE the floor and that spec cannot see: how an
+ * expedition's public seed becomes its layout seed (v17, the server's
+ * layout salt, pmd-contracts' `layout-seed.ts` and `LayoutSeedService`).
+ * `generator-version.layout-salt.spec.ts` pins that derivation's identity
+ * (its `v1` message formats, the `expedition` tag, the digest's first four
+ * bytes) and goes red pointing here when it moves, which is a bump too.
+ *
+ * A bump also needs a new row in pmd-contracts' `SEEDED_GENERATOR_PINS`
+ * (`seeded-gen.ts`, doc 87 §4.3), because the Daily Descent and the Weekly
+ * Trial name the generator they are played on. Append
+ * `{ fromDay: <the game day after the bump lands>, version: <the new one> }`
+ * (append only) and point `libs/pmd-shared` at it. `generator-pin.spec.ts`
+ * fails while the newest row is not this version, so a forgotten row goes
+ * red, as v16's did (2026-12-12, its row added 2026-12-13).
  *
  * Bumping invalidates every outstanding code, which is the point: a player
  * who types a stale one is told it is from an older version of the game
@@ -215,5 +237,35 @@
  *     the roster and the gameplay stream are identical; comparing the pinned
  *     floors field by field, only the new `wildMovesets` field moved. A v14
  *     code's floor promised the same Pokémon with other moves.
+ * 16 — floor loot by dungeon theme and level band (owner 2026-12-09,
+ *     docs/audit/loot-pool-sources.md §7 and §8, steps 3 and 4).
+ *     `rollFloorItem` draws in three steps: a Poké pile at
+ *     `moneyPileChance` as before, then a treasure row (the Key or a floor
+ *     box) from `TREASURE_SUBPOOL` at `BALANCE.floorLoot.treasureShare`,
+ *     else one draw of `floorLootPool(key)`, the run's dungeon's theme ×
+ *     band pool with its EoS signature rows (`EOS_SIGNATURE_LOOT`, #6021).
+ *     An item tile spends one more gameplay draw than before, so every draw
+ *     after the first item tile moved, and the pools are new arrays
+ *     (`poolResolution` 4, Golden Seeds only from DL 41, Joy Seeds from
+ *     DL 15). #6022 (food supply) shares nothing here: the owner left the
+ *     floor pool's food rows as they were (2026-12-09), so it needed no
+ *     bump of its own. Comparing the pinned floors field by field, `items`
+ *     and the gameplay `stream` moved on all three, and nothing else: the
+ *     layout, traps, buried items, spawn tiles and wild movesets are v15's.
+ *     A v15 code's floor promised other items on the same tiles.
+ * 17 — a public seed is no longer the layout seed (owner 2026-12-12, doc
+ *     87 §9.2). An expedition's floors are built from a layout seed api-time
+ *     derives from the public seed under a salt it holds for each generator
+ *     version (`GET /pmd/seeds/layout`, `LayoutSeedService`): HMAC-SHA256 of
+ *     `"pmd-layout:v1:expedition:<P>"` under that salt, its first four bytes.
+ *     A run that gets no answer plays its public seed unsalted and is marked
+ *     offline for its whole life, and its codes carry the offline bit (the
+ *     rescue code's reserved bit 0). Nothing about a floor built from a
+ *     layout seed moved, so `floor-purity.spec.ts` stayed green: what moved
+ *     is which floors a public seed names. A v16 expedition code would have
+ *     decoded here and walked other floors under its own name, so it is
+ *     refused by name like every older one, and the `seeds` channel's posts
+ *     with it. The pit, a raid, a dojo bout, a story run, the tutorial and
+ *     the seeded runs still build from their seed as given.
  */
-export const GENERATOR_VERSION = 15;
+export const GENERATOR_VERSION = 17;

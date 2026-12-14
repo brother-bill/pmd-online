@@ -1,10 +1,12 @@
-import { signal } from '@angular/core';
+import { computed, signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { EMPTY } from 'rxjs';
 import { LIB_ICON_NAMES, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import {
     PLAYER_REPORT_REASONS,
+    type GuildSummary,
+    type MyGuildResponse,
     type PlayerProfileStats,
     type WorldPlayerRelation,
     type WorldPlayerWalker,
@@ -25,6 +27,7 @@ import {
     type WorldPeerProfile,
     type WorldPeerProfileResult,
 } from '../../../multiplayer/services/player-profile.service';
+import { GuildRollService } from '../../services/guild-roll/guild-roll.service';
 import { OwnLookService } from '../../services/player-card/own-look.service';
 import { PlayerReportService, type PlayerReportOutcome } from '../../services/player-card/player-report.service';
 import {
@@ -43,6 +46,7 @@ import {
     REPORT_REASON_OPTIONS,
     ownLookSlots,
     playerCardFigureScale,
+    playerCardGuild,
     playerCardLevel,
     playerCardOrigin,
     playerCardStatRows,
@@ -90,6 +94,8 @@ interface Setup {
     owned?: readonly string[];
     /** My own card's badges and Helper flag (`GET /pmd/players/me`), once fetched. */
     mine?: { badges?: string[]; helper?: boolean };
+    /** My player Guild, as the Guild Roll reads it (`GET /pmd/guilds/mine`); none by default. */
+    guild?: GuildSummary;
 }
 
 async function setup(options: Setup = {}) {
@@ -121,6 +127,19 @@ async function setup(options: Setup = {}) {
         if (options.mine) myBadges.set(playerBadgesOf(options.mine.badges, options.mine.helper === true));
         return null;
     });
+    const guildStanding = signal<MyGuildResponse | null>(null);
+    const loadMyGuild = vi.fn(async () => {
+        const data: MyGuildResponse = {
+            membership: options.guild
+                ? { guild: { ...options.guild, members: [], stats: { membersByBadge: [], confirmedRescues: 0, raidClaims: 0 } }, role: 'member', joinedAt: options.guild.foundedAt, renameAvailableAt: null, applications: [] }
+                : null,
+            invites: [],
+            applications: [],
+            rejoinAvailableAt: null,
+        };
+        guildStanding.set(data);
+        return { ok: true, data };
+    });
     const sendToWorldPeer = vi.fn(async (): Promise<FriendsActionResult> => ({ code: 'success', key: 'story.friends.outcome.success' }));
     const portraits = {
         getManifest: vi.fn(async () =>
@@ -146,6 +165,15 @@ async function setup(options: Setup = {}) {
             { provide: InputDeviceService, useValue: { device, padGlyph: () => 'Ⓑ' } },
             { provide: LibGamepadService, useValue: { registerAction: vi.fn(), unregisterAction: vi.fn(), buttonEvents: () => EMPTY } },
             { provide: OwnLookService, useValue: { owned: ownedRead, wear } },
+            {
+                provide: GuildRollService,
+                useValue: {
+                    mine: guildStanding,
+                    myGuild: computed(() => guildStanding()?.membership?.guild ?? null),
+                    signedIn: () => true,
+                    loadMine: loadMyGuild,
+                },
+            },
             { provide: PlayerReportService, useValue: { report, isReported: (peer: string) => reportedPeers().has(peer) } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
@@ -203,7 +231,7 @@ async function setup(options: Setup = {}) {
     /** The badges strip's badge ids, in order. */
     const badgeIds = () => [...(popover()?.querySelectorAll('app-player-badges .player-badge') ?? [])].map(b => b.getAttribute('data-badge'));
     return {
-        badgeIds, loadOnce,
+        badgeIds, loadOnce, loadMyGuild,
         fixture, card, load, forget, open, settle, popover, text, buttons, closeButton, padB, claims, claimInput,
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
         editLook, radios, radio,
@@ -374,6 +402,50 @@ describe('PlayerCardComponent', () => {
             const own = target({ own: { rosterId: 'r1', origin: 'wild' } });
             expect(playerCardOrigin(own, { species: 'Charizard', origin: 'minecraft' })).toBe('wild');
             expect(playerCardOrigin(target({ own: { rosterId: 'r1', origin: null } }), null)).toBeNull();
+        });
+    });
+
+    describe('the player Guild line (doc 87 §6)', () => {
+        const LAMPS: GuildSummary = {
+            id: 7,
+            name: 'Lamp Bearers',
+            tag: 'LAMP',
+            emblem: { shape: 'shield', symbol: 'beacon', primary: 'navy', secondary: 'gold' },
+            memberCount: 3,
+            openToNewPlayers: false,
+            foundedAt: '2026-11-03T00:00:00.000Z',
+        };
+        const own = () => target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null } });
+
+        it("names the player's own Guild, its emblem spelled out for a screen reader, read once", async () => {
+            const h = await setup({ guild: LAMPS });
+            await h.open(own());
+            const line = h.popover()!.querySelector('.guild')!;
+            expect(line.querySelector('.guild-name')!.textContent!.trim()).toBe('story.player-card.guild story.guild_roll.guild-label Lamp Bearers LAMP');
+            const emblem = line.querySelector('app-guild-emblem svg')!;
+            expect(emblem.getAttribute('role')).toBe('img');
+            expect(emblem.getAttribute('aria-label')).toContain('story.guild_roll.emblem.label');
+            expect(h.loadMyGuild).toHaveBeenCalledTimes(1);
+            h.card.close();
+            await h.settle();
+            await h.open(own());
+            expect(h.loadMyGuild).toHaveBeenCalledTimes(1);
+        });
+
+        it('says nothing for a player in no Guild', async () => {
+            const h = await setup();
+            await h.open(own());
+            expect(h.popover()!.querySelector('.guild')).toBeNull();
+        });
+
+        it("names no Guild on a peer's card: the server card carries none, and presence is never trusted for one", async () => {
+            const h = await setup({ guild: LAMPS, profile: profile() });
+            await h.open(target());
+            expect(h.popover()!.querySelector('.guild')).toBeNull();
+            expect(h.loadMyGuild).not.toHaveBeenCalled();
+            expect(playerCardGuild(target(), LAMPS)).toBeNull();
+            expect(playerCardGuild(own(), LAMPS)).toBe(LAMPS);
+            expect(playerCardGuild(own(), null)).toBeNull();
         });
     });
 
@@ -902,7 +974,7 @@ describe('PlayerCardComponent', () => {
             // Add friend steps aside while the picker is up.
             expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
             expect(panel.querySelector('legend')!.textContent!.trim()).toBe('story.player-card.report.title Brave Charizard #4821');
-            expect(h.reasons().map(input => input.value)).toEqual(['chat', 'name', 'harassment', 'cheating', 'other']);
+            expect(h.reasons().map(input => input.value)).toEqual(['chat', 'name', 'harassment', 'cheating', 'guild', 'other']);
             expect(new Set(h.reasons().map(input => input.name)).size).toBe(1);
             expect(document.activeElement).toBe(h.reasons()[0]);
 

@@ -4,8 +4,8 @@ vi.mock('phaser', async () =>
 );
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { Subject } from 'rxjs';
-import { LibGamepadService } from '@singularity/ngx-ui';
+import { EMPTY, Subject } from 'rxjs';
+import { LibGamepadService, pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { DungeonGroundMenuComponent } from './dungeon-ground-menu.component';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
@@ -17,6 +17,13 @@ import { DungeonRunService } from '../../services/dungeon-run.service';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import type { UnstuckReport } from '../../lib/turn-system/unstuck';
 import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
+import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
+import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
+import { getDungeonById } from '../../../../shared/config/dungeon-registry';
+import type { CapRunKind } from '../../lib/progression/first-clear-cap';
+import { ShareSeedDialogComponent } from '../dialog/share-seed-dialog/share-seed-dialog.component';
+import { decodeRescueCode, normalizeRescueCode } from '../../lib/rescue-code/rescue-code';
+import { GENERATOR_VERSION } from '../../lib/dungeon-generator/generator-version';
 
 /**
  * The ground (Esc / START) menu's half of the 2026-10-06 co-op ticket:
@@ -26,12 +33,16 @@ import { fakeGamepadService } from '../../../../../testing/fake-gamepad';
  *    (Esc) when there is nothing to take back;
  *  - the main page lost Wait, Throw, Status and Unstuck (owner
  *    2026-11-03): Unstuck lives in Options (`unstuck-row.component.spec`),
- *    Throw in the item submenu and Status in Party.
+ *    Throw in the item submenu and Status in Party;
+ *  - Report a bug follows Options in a build with api-time (#6342).
  */
-function render(opts: { canRest?: boolean } = {}) {
+function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: CapRunKind; dungeonId: string | null } } = {}) {
     const pad = new Subject<{ type: string; action: string }>();
     const report: UnstuckReport = { outcome: 'nothing', line: { key: 'dungeon.log.unstuck.nothing' }, detail: '' };
     const runner = vi.fn(() => Promise.resolve(report));
+    const openDialog = vi.fn(() => ({ closed: EMPTY }));
+    const openComponent = vi.fn(() => ({ closed: EMPTY }));
+    const share = opts.share;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
         imports: [DungeonGroundMenuComponent],
@@ -49,8 +60,16 @@ function render(opts: { canRest?: boolean } = {}) {
                 setGroundMenuOpen: vi.fn(), onShopCarpet: signal(false), shopHostile: signal(false),
             } },
             { provide: SceneService, useValue: { getCurrentScene: () => null } },
-            { provide: DialogService, useValue: { hasOpenDialogs: () => false } },
-            { provide: DungeonRunService, useValue: { isActive: () => opts.canRest ?? false } },
+            { provide: DialogService, useValue: { hasOpenDialogs: () => false, openDialog, open: openComponent } },
+            { provide: ONLINE_FEATURES, useValue: opts.online ?? true },
+            { provide: DungeonRunService, useValue: {
+                isActive: () => (opts.canRest ?? false) || !!share,
+                // No dungeon, no seed to share, unless the test names one.
+                capRunKind: () => share?.kind ?? 'expedition',
+                dungeon: () => (share?.dungeonId ? getDungeonById(share.dungeonId) ?? null : null),
+                // A salted run: the line shares its public seed, -2, never the layout seed.
+                runSeeds: () => ({ publicSeed: -2, layoutSeed: 31337, layoutSource: 'salted' }),
+            } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>
                     params ? `${key} ${JSON.stringify(params)}` : key,
@@ -73,7 +92,7 @@ function render(opts: { canRest?: boolean } = {}) {
         fixture.detectChanges();
     };
     return {
-        fixture, actions, unstuck, runner, key, press,
+        fixture, actions, unstuck, runner, key, press, openDialog, openComponent,
         open: () => host.querySelector('.ground-menu') !== null,
         rows: () => [...host.querySelectorAll<HTMLElement>('.menu-item, .lib-game-menu-item')],
         unstuckRow: () =>
@@ -143,16 +162,17 @@ describe('the ground menu cancels a buffered action on Esc / pad B', () => {
 describe('the main page (owner, playtest 2026-11-03)', () => {
     const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
 
-    it('is Moves, Items, Party, Co-op, Options: no Wait, Throw, Status or Unstuck', () => {
+    it('is Moves, Items, Party, Co-op, Options, Report a bug: no Wait, Throw, Status or Unstuck', () => {
         const view = render();
         view.key('Escape');
         const rows = labels(view);
-        expect(rows.slice(0, 5)).toEqual([
+        expect(rows.slice(0, 6)).toEqual([
             'dungeon.hud.menu.moves',
             'dungeon.hud.menu.items',
             'story.party.menu.title',
             'dungeon.hud.menu.coop',
             'dungeon.hud.menu.options',
+            'bugReport.menu.label',
         ]);
         for (const gone of ['Wait', 'Throw', 'story.status.open', 'story.party.status.open', 'dungeon.hud.menu.unstuck']) {
             expect(rows.some(row => row.includes(gone))).toBe(false);
@@ -163,7 +183,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
     it('still ends on Rest when a run can be parked', () => {
         const view = render({ canRest: true });
         view.key('Escape');
-        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
         expect(labels(view)).not.toContain('story.tutorial.skip.label');
     });
 
@@ -178,9 +198,9 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         const rows = labels(view);
         expect(rows).not.toContain('dungeon.hud.menu.rest');
         expect(rows.at(-1)).toBe('story.tutorial.skip.label');
-        // Five fixed rows and the skip: Rest leaves no placeholder behind,
+        // Six fixed rows and the skip: Rest leaves no placeholder behind,
         // so the cursor's order (and the list's set size) is just one shorter.
-        expect(view.rows()).toHaveLength(6);
+        expect(view.rows()).toHaveLength(7);
 
         // A skip that is working keeps Rest away too (no flicker back).
         skip.write.available(false);
@@ -191,7 +211,7 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         // The tutorial gone (its registration disposed), Rest is back.
         skip.write.working(false);
         view.fixture.detectChanges();
-        expect(labels(view)[5]).toBe('dungeon.hud.menu.rest');
+        expect(labels(view)[6]).toBe('dungeon.hud.menu.rest');
     });
 
     it('greys Items out while the bag is empty (Throw lives in the item submenu now)', () => {
@@ -200,5 +220,113 @@ describe('the main page (owner, playtest 2026-11-03)', () => {
         const items = view.rows()[1];
         expect(items.textContent).toContain('dungeon.hud.menu.items');
         expect(items.matches('[aria-disabled="true"], :disabled, .disabled')).toBe(true);
+    });
+});
+
+describe('the main page\'s Report a bug row (#6342)', () => {
+    const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
+    const settle = async (view: ReturnType<typeof render>) => {
+        view.fixture.detectChanges();
+        await view.fixture.whenStable();
+        await Promise.resolve();
+        view.fixture.detectChanges();
+    };
+    const reportRow = (view: ReturnType<typeof render>) =>
+        view.rows().find(row => row.textContent?.trim() === 'bugReport.menu.label');
+
+    it('follows Options, before Rest', () => {
+        const view = render({ canRest: true });
+        view.key('Escape');
+        const rows = labels(view);
+        expect(rows.indexOf('bugReport.menu.label')).toBe(rows.indexOf('dungeon.hud.menu.options') + 1);
+        expect(rows.indexOf('dungeon.hud.menu.rest')).toBe(rows.indexOf('bugReport.menu.label') + 1);
+    });
+
+    it('is not listed in a build with no api-time', () => {
+        const view = render({ canRest: true, online: false });
+        view.key('Escape');
+        const rows = labels(view);
+        expect(rows).not.toContain('bugReport.menu.label');
+        expect(rows.slice(4, 6)).toEqual(['dungeon.hud.menu.options', 'dungeon.hud.menu.rest']);
+    });
+
+    for (const key of ['Enter', ' '] as const) {
+        it(`by keyboard: ${key === ' ' ? 'Space' : key} on the row closes the menu and opens the report by key`, async () => {
+            const view = render();
+            view.key('Escape');
+            await settle(view);
+            const row = reportRow(view);
+            expect(row).toBeDefined();
+            row!.focus();
+            expect(pressActivationKey(row!, key)).toBe(true);
+            await settle(view);
+            expect(view.open()).toBe(false);
+            expect(view.openDialog).toHaveBeenCalledTimes(1);
+            expect(view.openDialog).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+        });
+    }
+
+    it('by pad: Start, down to the row, the confirm button', async () => {
+        const view = render();
+        view.press('dungeonGroundMenuToggle');
+        await settle(view);
+        for (let i = 0; i < 5; i++) view.press('dungeonGroundMenuDown');
+        await settle(view);
+        expect(document.activeElement).toBe(reportRow(view));
+        view.press('dungeonGroundMenuConfirm');
+        await settle(view);
+        expect(view.open()).toBe(false);
+        expect(view.openDialog).toHaveBeenCalledWith(ISSUE_REPORT_DIALOG);
+    });
+});
+
+describe('the main page\'s Share seed row (owner 2026-12-12)', () => {
+    const labels = (view: ReturnType<typeof render>) => view.rows().map(row => row.textContent?.trim() ?? '');
+    const shareRow = (view: ReturnType<typeof render>) =>
+        view.rows().find(row => row.textContent?.trim() === 'dungeon.hud.menu.share_seed');
+
+    it('follows Report a bug on an expedition, before Rest', () => {
+        const view = render({ canRest: true, share: { kind: 'expedition', dungeonId: 'tiny-woods' } });
+        view.key('Escape');
+        const rows = labels(view);
+        expect(rows.indexOf('dungeon.hud.menu.share_seed')).toBe(rows.indexOf('bugReport.menu.label') + 1);
+        expect(rows.indexOf('dungeon.hud.menu.rest')).toBe(rows.indexOf('dungeon.hud.menu.share_seed') + 1);
+    });
+
+    it('is not listed for a run whose floors a code cannot carry', () => {
+        for (const kind of ['pit', 'raid', 'dojo', 'tutorial', 'story'] as const) {
+            const view = render({ canRest: true, share: { kind, dungeonId: 'tiny-woods' } });
+            view.key('Escape');
+            expect(labels(view)).not.toContain('dungeon.hud.menu.share_seed');
+        }
+        // Nor with no run, or a dungeon the registry does not know.
+        const free = render();
+        free.key('Escape');
+        expect(labels(free)).not.toContain('dungeon.hud.menu.share_seed');
+        const unknown = render({ share: { kind: 'expedition', dungeonId: 'not-a-dungeon' } });
+        unknown.key('Escape');
+        expect(labels(unknown)).not.toContain('dungeon.hud.menu.share_seed');
+    });
+
+    it('opens Share seed with the run\'s seed, its expedition code and the versions', () => {
+        const view = render({ share: { kind: 'expedition', dungeonId: 'tiny-woods' } });
+        view.key('Escape');
+        shareRow(view)!.click();
+        view.fixture.detectChanges();
+        expect(view.open()).toBe(false);
+        expect(view.openComponent).toHaveBeenCalledTimes(1);
+        const [component, config] = view.openComponent.mock.calls[0] as unknown as [unknown, { data: Record<string, unknown> }];
+        expect(component).toBe(ShareSeedDialogComponent);
+        const data = config.data;
+        // The public seed -2 travels unsigned, and a salted run is not offline.
+        expect(data).toMatchObject({ seed: 0xfffffffe, offline: false, version: 'dev', generator: GENERATOR_VERSION });
+        expect(data['dungeon']).toBe('Tiny Woods');
+        const decoded = decodeRescueCode(normalizeRescueCode(String(data['code'])));
+        expect(decoded.ok && decoded.code).toMatchObject({
+            kind: 'mission',
+            dungeonIndex: getDungeonById('tiny-woods')!.index,
+            floor: 1,
+            seed: 0xfffffffe,
+        });
     });
 });

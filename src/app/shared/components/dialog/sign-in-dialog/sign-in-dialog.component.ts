@@ -21,11 +21,20 @@ import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.se
 import { loadSpeciesPortraitUrl, speciesPortrait } from '../../../lib/portraits/species-portrait';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { OnlineUnavailableComponent } from '../../online-unavailable/online-unavailable.component';
+import { PmdAccountMenuComponent } from '../../account-menu/pmd-account-menu.component';
 import { ONLINE_FEATURES } from '../../../lib/http/online-features';
 
 /**
- * Sign-in (Google, and Twitch when api-time offers it: `twitchAvailable`
- * follows `GET /auth/providers`) + save sync (doc 09 §2).
+ * Sign-in (Google, and Twitch and Discord when api-time offers them:
+ * `twitchAvailable` and `discordAvailable` follow `GET /auth/providers`) +
+ * save sync (doc 09 §2).
+ *
+ * Discord is the game's own button (`libGameBtn`), so it wears the one focus
+ * ring and answers Enter, Space and the pad's A like every other button. A
+ * Discord flow that comes back (`data.fromDiscord`) has its own words for an
+ * account with no verified email (sign in another way, then link Discord in
+ * Settings), for a Discord account that is another player's, and for a link
+ * that worked.
  *
  * It is no longer a menu entry of its own: the main menu's Account row was
  * folded into Settings → Account on 2026-11-28 (`AccountSettingsSectionComponent`,
@@ -44,11 +53,14 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
  * no dialog is open — boot, or a 409 on a checkpoint push — still reaches
  * the player.
  */
+/** A provider's own name, the same in every language. */
+const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twitch: 'Twitch', discord: 'Discord' };
+
 @Component({
     selector: 'app-sign-in-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdDialogFrameComponent, TranslatePipe],
+    imports: [LibGameButtonDirective, OnlineUnavailableComponent, PmdAccountMenuComponent, PmdDialogFrameComponent, TranslatePipe],
     template: `
         <app-pmd-dialog-frame [label]="'authSignIn.label' | translate">
             <h2 class="title" pmdDialogHeader>{{ 'authSignIn.title' | translate }}</h2>
@@ -76,7 +88,7 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 @if (!online) {
                 <app-online-unavailable class="body" />
                 } @else if (!auth.pendingLink() && !auth.flowBusy()) {
-                @if (!auth.signInAvailable && !auth.twitchAvailable()) {
+                @if (!auth.signInAvailable && !auth.twitchAvailable() && !auth.discordAvailable()) {
                 <p class="body">
                     {{ 'authSignIn.unconfigured' | translate }}
                 </p>
@@ -97,17 +109,20 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                     }
                     <span class="account">{{ 'authSignIn.signedInAs' | translate: { email: user.email } }}</span>
                 </p>
+                <!-- The account menu: Switch account and Sign out. -->
+                <app-pmd-account-menu class="account-menu" (switchAccount)="switchAccount()" (signOut)="signOut()" />
                 } @else {
                 <p class="body" role="status">
                     {{ 'authSignIn.fetchingAccount' | translate }}
                 </p>
-                }
+                <!-- No email yet, so no menu to show it in: Sign out alone. -->
                 <button type="button" libGameBtn variant="secondary" class="action" (click)="signOut()">
                     {{ 'authSignIn.signOut' | translate }}
                 </button>
+                }
                 } @else {
                 <p class="body">
-                    {{ 'authSignIn.intro' | translate }}
+                    {{ (switching() ? 'authSignIn.switchIntro' : 'authSignIn.intro') | translate }}
                 </p>
                 @if (auth.signInAvailable) {
                 <div #gsiButton class="gsi-host"></div>
@@ -118,6 +133,12 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 <button type="button" class="twitch-button" (click)="auth.signInWithTwitch()">
                     <img src="twitch-glitch-white.svg" alt="" />
                     {{ 'authSignIn.twitch' | translate }}
+                </button>
+                }
+                @if (auth.discordAvailable()) {
+                <button type="button" libGameBtn variant="secondary" class="discord-button"
+                    data-testid="sign-in-discord" (click)="auth.signInWithDiscord()">
+                    {{ 'authSignIn.discord' | translate }}
                 </button>
                 }
                 } } @if (shownNotice(); as key) {
@@ -206,8 +227,19 @@ import { ONLINE_FEATURES } from '../../../lib/http/online-features';
                 height: 21px;
             }
 
+            /* The same width as the Google and Twitch pills above it. */
+            .discord-button {
+                align-self: center;
+                width: 300px;
+                max-width: 100%;
+            }
+
             .action {
                 padding: 8px 14px;
+            }
+
+            .account-menu {
+                align-self: flex-start;
             }
 
             .notice {
@@ -231,18 +263,31 @@ export class SignInDialogComponent {
         provider_unavailable: 'authSignIn.providerUnavailable',
     };
 
+    /** A Discord flow's own notices, where Discord needs saying by name. */
+    protected readonly discordFlowKeys: Partial<Record<AuthFlowResult, string>> = {
+        linked: 'authSignIn.discordLinked',
+        email_unverified: 'authSignIn.discordEmailUnverified',
+        identity_in_use: 'authSignIn.discordIdentityInUse',
+        not_configured: 'authSignIn.discordNotConfigured',
+    };
+
     /**
      * The notice for a flow result. A Twitch sign-in that came back
      * `not_configured` (api-time's switch is off, or its Twitch credentials
-     * are missing) says so by name and offers the two ways in that work.
+     * are missing) says so by name and offers the two ways in that work. A
+     * Discord sign-in or link names Discord the same way.
      */
     protected flowKey(result: AuthFlowResult): string {
+        if (this.data?.fromDiscord) {
+            const discordKey = this.discordFlowKeys[result];
+            if (discordKey) return discordKey;
+        }
         if (result === 'not_configured' && this.data?.fromTwitch) return 'authSignIn.twitchNotConfigured';
         return this.flowKeys[result];
     }
 
     protected providerName(provider: AuthProviderName): string {
-        return provider === 'google' ? 'Google' : 'Twitch';
+        return PROVIDER_NAMES[provider];
     }
 
     protected flowParams(): { email: string; provider: string } {
@@ -275,6 +320,12 @@ export class SignInDialogComponent {
     /** Sign out was pressed here; the line below follows it until api-time answers. */
     private readonly signingOut = signal(false);
     /**
+     * Switch account was chosen, here or in the account menu that opened
+     * this dialog (`SignInDialogData.switchAccount`): signed out, the intro
+     * asks for the account to sign in with.
+     */
+    protected readonly switching = signal(false);
+    /**
      * The sign-out's own line while one pressed here is open: "Signing out…",
      * then "Signed out", or, when api-time could not be reached, that this
      * device is still signed in (the Sign out button above is the retry).
@@ -292,6 +343,7 @@ export class SignInDialogComponent {
     protected readonly portraitUrl = signal<string | null>(null);
 
     constructor() {
+        if (this.data?.switchAccount) this.switching.set(true);
         if (this.online) void this.auth.loadAuthProviders();
         const onSignedIn = () => void this.resolveSaves();
         this.auth.onSignedIn = onSignedIn;
@@ -321,7 +373,28 @@ export class SignInDialogComponent {
 
     protected signOut(): void {
         if (this.auth.logoutState() === 'signing-out') return;
+        this.switching.set(false);
         this.auth.signOut();
+        this.afterSignOutStarted();
+    }
+
+    /**
+     * Switch account, from the account menu: this session ends
+     * (`PmdAuthService.switchAccount`), and once api-time confirmed that,
+     * this dialog's signed-out view is the next sign-in: Google's button
+     * opens Google's account picker, with auto-select already off
+     * (`AuthFlowHostService.openSwitchAccount`, which sees this dialog open
+     * and stacks no second one).
+     */
+    protected switchAccount(): void {
+        if (this.auth.logoutState() === 'signing-out') return;
+        this.switching.set(true);
+        this.auth.switchAccount();
+        this.afterSignOutStarted();
+    }
+
+    /** What Sign out and Switch account both leave behind on this dialog. */
+    private afterSignOutStarted(): void {
         // The next account to sign in on this device is a different player
         // with a different pseudonym; a stale one on the account line would
         // be the wrong name on the right email.

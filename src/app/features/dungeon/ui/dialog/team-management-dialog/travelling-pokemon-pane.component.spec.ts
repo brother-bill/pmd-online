@@ -433,7 +433,7 @@ describe('TravellingPokemonPaneComponent', () => {
         );
         const el = await render(null);
 
-        expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+        expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
             'https://cdn.test/portraits/0931/0001/Normal.png',
         );
         expect(el.querySelector('.art-line')!.textContent!.trim()).toBe('speciesArt.portraitOnly');
@@ -516,7 +516,7 @@ describe('TravellingPokemonPaneComponent', () => {
 
             it('shows the forme portrait and says it appears as a Substitute', async () => {
                 const el = await render(linked([BLUE]));
-                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
                     'https://cdn.test/portraits/0931/0001/Normal.png',
                 );
                 expect(el.querySelector('.art-line')!.textContent!.trim()).toBe('speciesArt.portraitOnly');
@@ -524,9 +524,13 @@ describe('TravellingPokemonPaneComponent', () => {
 
             it('shows a shiny its forme recolour', async () => {
                 const el = await render(linked([{ ...BLUE, shiny: true }]));
-                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
                     'https://cdn.test/portraits/0931/0001_0001/Normal.png',
                 );
+                // The shared face's ✨ (doc 29 §6f), where a ★ after the
+                // name used to say it: on the icon, ★ means a favorite.
+                expect(el.querySelector('li.row app-pokemon-icon .shiny')!.textContent!.trim()).toBe('✨');
+                expect(el.querySelector('li.row .name')!.textContent).not.toContain('★');
             });
 
             it('says the art status on the Bring here confirm too', async () => {
@@ -580,7 +584,7 @@ describe('TravellingPokemonPaneComponent', () => {
 
             it("shows the form's portrait, not the plain species'", async () => {
                 const el = await render(linked([UNOWN_B]));
-                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
                     'https://cdn.test/portraits/0201/0001/Normal.png',
                 );
             });
@@ -619,7 +623,7 @@ describe('TravellingPokemonPaneComponent', () => {
                 const el = await render(linked([{ ...UNOWN_B, arrivedAs: null }]));
                 expect(rowButtons(el)[0].getAttribute('aria-label')).not.toContain('speciesArt.arrivedAs');
                 expect(el.querySelector('.info')!.textContent).not.toContain('speciesArt.arrivedAs');
-                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
                     'https://cdn.test/portraits/0201/0000/Normal.png',
                 );
             });
@@ -636,7 +640,7 @@ describe('TravellingPokemonPaneComponent', () => {
                     `minecraftTravel.action.sendAria {"name":"Unown"} — ${ARRIVED_AS_LINE}`,
                 );
                 expect(el.querySelector('.info')!.textContent).toContain(ARRIVED_AS_LINE);
-                expect(el.querySelector<HTMLImageElement>('li.row img.portrait')!.src).toBe(
+                expect(el.querySelector<HTMLImageElement>('li.row app-pokemon-icon img.art')!.src).toBe(
                     'https://cdn.test/portraits/0201/0001/Normal.png',
                 );
             });

@@ -8,7 +8,7 @@ import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story
 import { StoryScript } from '../../../story/lib/story-script';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { isNightAt } from '../../../story/lib/story-dusk';
-import { BELL_RING_SFX } from '../../../dungeon/scenes/keeper-scenes.act4';
+import { TOWN_BELL_SFX } from '../../../story/config/story-sound.config';
 import { ACT3_SQUARE_LINES } from '../hub-world/act3-square-cutscenes';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
@@ -330,7 +330,7 @@ describe('the Long Walk: staging', () => {
         expect(run.stage.place).not.toHaveBeenCalled();
 
         const firstWalk = run.events.indexOf(`walk:${HERO.species}`);
-        const ring = run.events.indexOf(`sfx:${BELL_RING_SFX}`);
+        const ring = run.events.indexOf(`sfx:${TOWN_BELL_SFX}`);
         const firstLine = run.events.findIndex(event => event.startsWith('say:'));
         expect(firstWalk).toBeGreaterThanOrEqual(0);
         expect(ring).toBeGreaterThan(firstWalk);
@@ -366,7 +366,7 @@ describe('the Long Walk: staging', () => {
         expect(between[0]).toBe(`walk:${PARTNER.species}`);
         const partner = run.find(PARTNER.species)!;
         expect(partner.walkTo.mock.calls.at(-1)![0]).toEqual(markFrom(markFrom(anchorOf('bell'), LONG_WALK_MARKS.chime), LONG_WALK_MARKS.hand));
-        expect(between.filter(event => event === `sfx:${BELL_RING_SFX}`)).toHaveLength(HAND_CHIMES);
+        expect(between.filter(event => event === `sfx:${TOWN_BELL_SFX}`)).toHaveLength(HAND_CHIMES);
         expect(between.filter(event => event === `emote:${chime}:${CHIME_GLYPH}`)).toHaveLength(HAND_CHIMES);
         expect(HAND_CHIMES).toBe(2);
     });
@@ -393,7 +393,7 @@ describe('the Long Walk: staging', () => {
         expect(partnerPlaced.at(-1)).toEqual(markFrom(markFrom(anchorOf('bell'), LONG_WALK_MARKS.chime), LONG_WALK_MARKS.hand));
         // The lines and the two chimes are all still there.
         expect(run.said).toEqual(expectedKeys({ night: true, tookEmber: true }));
-        expect(run.events.filter(event => event === `sfx:${BELL_RING_SFX}`)).toHaveLength(1 + HAND_CHIMES);
+        expect(run.events.filter(event => event === `sfx:${TOWN_BELL_SFX}`)).toHaveLength(1 + HAND_CHIMES);
     });
 
     it('spawns no body for a speaker with no sprite, and keeps its lines', async () => {
@@ -403,7 +403,7 @@ describe('the Long Walk: staging', () => {
         expect(run.events.some(event => event.startsWith(`emote:${LONG_WALK_CAST.chime.species}`))).toBe(false);
         expect(run.said).toEqual(expectedKeys({ night: true, tookEmber: true }));
         // The chimes are still heard.
-        expect(run.events.filter(event => event === `sfx:${BELL_RING_SFX}`)).toHaveLength(1 + HAND_CHIMES);
+        expect(run.events.filter(event => event === `sfx:${TOWN_BELL_SFX}`)).toHaveLength(1 + HAND_CHIMES);
     });
 
     it('strikes the set in `finally` on success: the cast, the grade, the walker where the hero stood, the camera', async () => {

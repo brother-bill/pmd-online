@@ -98,6 +98,8 @@ export interface HostStrikeOutcome {
      * orders the trade as two free `peerMoved`s behind the strike.
      */
     swapWith?: string;
+    /** The moves that hurt a foe, for the attacker's own rank points (`strikeResolved.foeHurtBy`). */
+    foeHurtBy?: readonly string[];
 }
 
 /**
@@ -1216,6 +1218,7 @@ export class FloorHost {
             ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
             ...(animMs !== undefined ? { animMs } : {}),
             ...(outcome.followUp ? { followUp: true as const } : {}),
+            ...(outcome.foeHurtBy?.length ? { foeHurtBy: [...outcome.foeHurtBy] } : {}),
         });
         const aftermath = after.map(body => this.emit(body));
         return this.spendAndMaybeAdvance(state, [resolved, ...aftermath, ...this.strikeSwap(state, from, outcome)]);

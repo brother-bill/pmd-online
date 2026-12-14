@@ -3,14 +3,18 @@ import { HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { Subject, firstValueFrom } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { finalize, map, timeout } from 'rxjs/operators';
+import { DiscordLinkStartResponse } from '@singularity/auth-contract';
 import type { AuthFlowResult, AuthIdentity, AuthProviderName, PendingLink } from '@singularity/auth-contract';
-import { SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
-import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
+import { AUTH_BROWSER_REDIRECT, SKIP_SESSION_REFRESH } from '@singularity/ngx-auth';
+import type { AuthService, SessionStore, CurrentUser, GoogleSignInAuthResult, LogoutState, SessionAccountChange, SessionEndpoints, SessionStatus } from '@singularity/ngx-auth';
 import { environment } from '../../../../environments/environment';
 import { BALANCE } from '../../../shared/config/balance.config';
 import type { PmdApiSession } from '../../../shared/lib/http/pmd-api';
-import { apiConfigured } from '../../../shared/lib/http/online-features';
-import { clearGoogleRedirect, clearTwitchRedirect, markGoogleRedirect, markTwitchRedirect } from './browser-auth-callback';
+import { apiBase, apiConfigured } from '../../../shared/lib/http/online-features';
+import { pmdRequest } from '../../../shared/lib/http/pmd-request';
+import { isRecord } from '../../../shared/lib/util/is-record';
+import { clearDiscordRedirect, clearGoogleRedirect, clearTwitchRedirect, markDiscordRedirect, markGoogleRedirect, markTwitchRedirect } from './browser-auth-callback';
+import type { DiscordRedirect } from './browser-auth-callback';
 import type { PmdAuthApi } from './pmd-auth-api';
 
 /**
@@ -68,6 +72,11 @@ interface GsiButtonHost {
                 callback: (response: { credential: string }) => void;
             }): void;
             renderButton(parent: HTMLElement, options: Record<string, string | number>): void;
+            /**
+             * Stops Google choosing an account for this site by itself (One
+             * Tap's auto-select) until the player picks one again.
+             */
+            disableAutoSelect(): void;
         };
     };
 }
@@ -142,6 +151,16 @@ function writeHint(hint: LastUserHint | null): void {
     }
 }
 
+/** An absolute http(s) URL: the only kind a link start may send the page to. */
+function isWebUrl(url: string): boolean {
+    try {
+        const protocol = new URL(url).protocol;
+        return protocol === 'https:' || protocol === 'http:';
+    } catch {
+        return false;
+    }
+}
+
 function refusalCode(error: unknown): unknown {
     if (!(error instanceof HttpErrorResponse)) return undefined;
     const body = error.error as { code?: unknown } | null | undefined;
@@ -162,6 +181,14 @@ function leaveForTwitch(flows: AuthService): void {
     }
 }
 
+/**
+ * How a Link Discord press ended without leaving the page
+ * (`PmdAuthService.linkDiscord`), or `navigating` when it left for Discord.
+ * `identity_in_use` is api-time refusing the start because that Discord
+ * account is someone else's; it normally says so on the way back instead.
+ */
+export type DiscordLinkStart = 'navigating' | 'not_configured' | 'signed-out' | 'offline' | 'identity_in_use' | 'unavailable';
+
 /** What `start()` runs on: ngx-auth's store and flows, and the session's own auth routes. */
 export interface PmdAuthSession {
     store: SessionStore<CurrentUser>;
@@ -177,7 +204,11 @@ export class PmdAuthService implements PmdApiSession {
     private flows: AuthService | null = null;
 
     readonly twitchAvailable = signal(false);
+    /** `GET /auth/providers` said `discord: true`: Discord sign-in and Link Discord are offered. */
+    readonly discordAvailable = signal(false);
     readonly googleLinkAvailable = signal(false);
+    /** Leaves the page for a browser-redirect flow; a spec provides a spy. */
+    private readonly redirect = inject(AUTH_BROWSER_REDIRECT);
     private googleBrowserAvailable = false;
     private readonly _identities = signal<readonly AuthIdentity[] | null>(null);
     /** Provider profile details belong only in the private Settings list. Null means unknown. */
@@ -263,6 +294,22 @@ export class PmdAuthService implements PmdApiSession {
     readonly sessionChangedElsewhere$: Observable<void>;
     private readonly sessionChanges = new Subject<void>();
 
+    /**
+     * ngx-auth's `accountChanged$`, forwarded: the restore that followed
+     * another tab's change (or `recheckSession`) has ANSWERED, and named
+     * another account than this page held (`account`), or nobody (null).
+     * Emitted after the new user is published, so `user()` and
+     * `isSignedIn()` already read the new state. Never for this page's own
+     * sign-in, sign-out, switch or expiry, and never for an outage.
+     *
+     * Where `sessionChangedElsewhere$` is the warning (sent before the
+     * restore, so the save stops pushing at once), this is the answer:
+     * what the player is told, and the cue to reload what belongs to the
+     * account (`AccountElsewhereService`).
+     */
+    readonly accountChangedElsewhere$: Observable<SessionAccountChange>;
+    private readonly accountChanges = new Subject<SessionAccountChange>();
+
     /** The signed-in player's profile, or null until the server has named them. */
     readonly user = this._user.asReadonly();
     /**
@@ -336,6 +383,7 @@ export class PmdAuthService implements PmdApiSession {
             this.resolveReady = resolve;
         });
         this.sessionChangedElsewhere$ = this.sessionChanges.asObservable();
+        this.accountChangedElsewhere$ = this.accountChanges.asObservable();
         inject(DestroyRef).onDestroy(() => {
             if (typeof window !== 'undefined') window.removeEventListener('storage', this.onStorage);
         });
@@ -354,6 +402,7 @@ export class PmdAuthService implements PmdApiSession {
         this.store.set(store);
         store.currentUser$.subscribe(user => this.publish(user));
         store.sessionEnded$.subscribe(() => this.forgetAccount());
+        session.flows.accountChanged$.subscribe(change => this.accountChanges.next(change));
         if (typeof window !== 'undefined') window.addEventListener('storage', this.onStorage);
         if (!this.legacySignOut) {
             store.init();
@@ -431,10 +480,12 @@ export class PmdAuthService implements PmdApiSession {
             this.googleBrowserAvailable = providers.google === true;
             this.googleLinkAvailable.set(this.googleBrowserAvailable);
             this.twitchAvailable.set(providers.twitch === true);
+            this.discordAvailable.set(providers.discord === true);
         } catch {
             this.googleBrowserAvailable = false;
             this.googleLinkAvailable.set(false);
             this.twitchAvailable.set(false);
+            this.discordAvailable.set(false);
         }
     }
 
@@ -442,13 +493,29 @@ export class PmdAuthService implements PmdApiSession {
         if (this.twitchAvailable()) this.leaveFor(leaveForTwitch);
     }
 
+    /**
+     * Leaves for Discord sign-in: the same cookie-mode browser redirect as
+     * Twitch's (`GET /auth/discord?origin&returnUrl`, ngx-auth has no Discord
+     * method of its own), marking the tab first so the result that comes back
+     * is known to be Discord's (`takeDiscordReturn`).
+     */
+    signInWithDiscord(): void {
+        if (this.discordAvailable()) this.leaveFor(() => this.leaveForDiscord('sign-in', this.discordStartUrl('/auth/discord')));
+    }
+
     continuePendingLink(provider: AuthProviderName): void {
         if (!this.pendingLink()?.existingProviders.includes(provider)) return;
-        if (provider === 'google' ? !this.googleBrowserAvailable : !this.twitchAvailable()) {
+        const available = provider === 'google' ? this.googleBrowserAvailable
+            : provider === 'discord' ? this.discordAvailable() : this.twitchAvailable();
+        if (!available) {
             this.flowResult.set('not_configured');
             return;
         }
         this.leaveFor(flows => {
+            if (provider === 'discord') {
+                this.leaveForDiscord('sign-in', this.discordStartUrl('/auth/discord'));
+                return;
+            }
             if (provider !== 'google') {
                 leaveForTwitch(flows);
                 return;
@@ -477,6 +544,64 @@ export class PmdAuthService implements PmdApiSession {
         }
         if (!this.isSignedIn() || !this.user()) return;
         this.leaveFor(flows => flows.linkProvider('google'));
+    }
+
+    /**
+     * Links Discord to the signed-in account, so its server roles can show as
+     * badges on the player card. Asks `GET /auth/discord/link` for the
+     * authorize URL as JSON (`DiscordLinkStartResponse`), then navigates to
+     * it; the flow comes back with `?auth=linked`, or `identity_in_use` when
+     * that Discord account belongs to another player. Resolves to how it
+     * ended when it did not leave the page.
+     */
+    async linkDiscord(): Promise<DiscordLinkStart> {
+        if (!this.discordAvailable()) return 'not_configured';
+        if (!this.isSignedIn()) return 'signed-out';
+        if (this.flowBusy()) return 'unavailable';
+        const answer = await pmdRequest({
+            path: this.discordStartPath('/auth/discord/link'),
+            headers: { Accept: 'application/json' },
+            schema: DiscordLinkStartResponse,
+            timeoutMs: BALANCE.discordLinkStartTimeoutMs,
+            session: this,
+        });
+        if (!answer.ok) {
+            if (answer.status === null) return 'offline';
+            if (answer.refusal === 'signed-out') return 'signed-out';
+            const code = isRecord(answer.body) ? answer.body['code'] : undefined;
+            if (code === 'identity_in_use') return 'identity_in_use';
+            if (code === 'not_configured') return 'not_configured';
+            return 'unavailable';
+        }
+        const { url } = answer.data;
+        if (!isWebUrl(url)) return 'unavailable';
+        try {
+            this.leaveForDiscord('link', url);
+        } catch {
+            return 'unavailable';
+        }
+        return 'navigating';
+    }
+
+    /** `path` on api-time with this page as where the flow returns. */
+    private discordStartPath(path: string): string {
+        const query = new URLSearchParams({ origin: window.location.origin, returnUrl: this.returnUrl() });
+        return `${path}?${query.toString()}`;
+    }
+
+    private discordStartUrl(path: string): string {
+        return `${apiBase()}${this.discordStartPath(path)}`;
+    }
+
+    /** Marks the tab, then leaves; the mark is taken back if leaving throws. */
+    private leaveForDiscord(flow: DiscordRedirect, url: string): void {
+        markDiscordRedirect(flow);
+        try {
+            this.redirect(url);
+        } catch (error) {
+            clearDiscordRedirect();
+            throw error;
+        }
     }
 
     /** Leaves for a browser-redirect flow; the cookies it sets come back with it. */
@@ -695,6 +820,48 @@ export class PmdAuthService implements PmdApiSession {
     signOut(): void {
         this.advanceAuthIntent();
         this.store()?.logout();
+        // One Tap must not sign the same account straight back in.
+        void this.disableGoogleAutoSelect();
+    }
+
+    /**
+     * Switch account (the account menu's): ends this app's session, then
+     * asks for a sign-in with Google's account chooser. Never signs the
+     * player out of Google itself, and touches no other site's session.
+     *
+     * ngx-auth's `switchAccount` logs out through the store first, so the
+     * old session's refresh token is revoked rather than left valid under a
+     * new sign-in. Once api-time has confirmed it, `PMD_AUTH_CONFIG`'s
+     * `onSwitchAccount` runs instead of leaving for a redirect, because this
+     * app signs in with Google Identity Services: it turns Google's
+     * auto-select off and shows the sign-in dialog, whose button opens
+     * Google's account picker (`AuthFlowHostService.openSwitchAccount`).
+     *
+     * Until then `logoutState` is `signing-out`, as for `signOut`; when
+     * api-time cannot be reached it is `failed`, the player is still signed
+     * in, and nothing opens. `accountVersion` moves at once.
+     */
+    switchAccount(): void {
+        const flows = this.flows;
+        if (!flows || !this.isSignedIn()) return;
+        this.advanceAuthIntent();
+        flows.switchAccount(this.returnUrl());
+    }
+
+    /**
+     * `google.accounts.id.disableAutoSelect()`: Google no longer picks this
+     * site's account for the player by itself. Loads Google Identity
+     * Services first when sign-in is configured and it is not loaded yet;
+     * does nothing (and never rejects) without it.
+     */
+    async disableGoogleAutoSelect(): Promise<void> {
+        if (!this.signInAvailable || typeof window === 'undefined') return;
+        if (!(await this.loadGsi())) return;
+        try {
+            (window as unknown as { google?: GsiButtonHost }).google?.accounts.id.disableAutoSelect();
+        } catch {
+            /* an older or broken GIS: the button still asks */
+        }
     }
 
     // ─── internals ───

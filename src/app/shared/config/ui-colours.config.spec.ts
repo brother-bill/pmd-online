@@ -445,7 +445,13 @@ describe('game button text contrast', () => {
         it('puts the board\'s notes on the card, the paper an accent and never a fill', () => {
             const BOARD = source('app/features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component.ts');
             const notes = [...BOARD.matchAll(/<div class="((?:post-notice|wrongness-note)[^"]*)"/g)].map(m => m[1]);
-            expect(notes).toEqual(['post-notice pmd-notice-card', 'wrongness-note pmd-notice-card', 'wrongness-note pmd-notice-card']);
+            expect(notes).toEqual([
+                'post-notice pmd-notice-card',
+                'wrongness-note pmd-notice-card',
+                // The Daily Descent's notice (doc 87 §4.4), on the same card.
+                'wrongness-note seeded-note pmd-notice-card',
+                'wrongness-note pmd-notice-card',
+            ]);
             const css = withoutComments(/styles: \[([\s\S]*?)\n {4}\],/.exec(BOARD)?.[1] ?? '');
             for (const selector of ['.post-notice', '.wrongness-note', '.wrongness-note .wrongness-talk']) {
                 const body = new RegExp(`\\n\\s*${selector.replace(/[.-]/g, m => `\\${m}`)} \\{([^}]*)\\}`).exec(css)?.[1];

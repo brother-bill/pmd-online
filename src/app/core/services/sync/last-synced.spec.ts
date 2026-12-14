@@ -1,5 +1,6 @@
 import {
     LAST_SYNCED_KEY,
+    acceptedRunKeys,
     readLastSynced,
     stampForUser,
     writeLastSynced,
@@ -13,6 +14,16 @@ describe('the last-synced stamp (doc 09 §2)', () => {
             contentHash: 'abc',
             userId: 7,
         });
+    });
+
+    it('names the parked runs the server was told about, and never refuses a stamp for them (job 9023)', () => {
+        writeLastSynced({ savedAt: '2026-12-09T13:40:00.000Z', contentHash: 'abc', suspendedRuns: ['sky-tower@2026-12-09T13:40:00.000Z'], userId: 7 });
+        expect(acceptedRunKeys(readLastSynced())).toEqual(new Set(['sky-tower@2026-12-09T13:40:00.000Z']));
+        localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: '2026-12-09', suspendedRuns: [3, 'pit@x'] }));
+        expect(readLastSynced()?.suspendedRuns).toEqual(['pit@x']);
+        localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: '2026-12-09', suspendedRuns: 'sky-tower' }));
+        expect(readLastSynced()).toEqual({ savedAt: '2026-12-09', contentHash: null, userId: null });
+        expect(acceptedRunKeys(null)).toEqual(new Set());
     });
 
     it('reads a damaged or half-written value as "never synced"', () => {

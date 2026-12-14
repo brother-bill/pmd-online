@@ -14,7 +14,8 @@ import { CELL_PX } from '../../../shared/lib/home-draw/furniture-draw';
 import { EXTERIOR_ID, exteriorSize, validatePlacement } from '../../../shared/lib/home-layout/placement';
 import type { PlacedItem, RoomLayout } from '../../../shared/lib/home-layout/placement';
 import { getFurnitureDef } from '../../../shared/config/furniture-registry';
-import { YARD_SWEEP, inYardRect, overlapsYardRect, yardRect } from '../../../../testing/yard-sizes';
+import { campYardLimit } from '../../../shared/config/home/yard-plots.config';
+import { inYardRect, overlapsYardRect, yardRect, yardSweep } from '../../../../testing/yard-sizes';
 import { campDressingItems } from '../config/camp-dressing.config';
 import { blockedYardCells, footprintYardCells, yardOrigin } from './base-ground';
 import { yardPieceBox } from './plot-prop-colliders';
@@ -213,8 +214,8 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
     it.each(TERRAINS.map(terrain => [terrain.id] as const))(
         '%s: the arrival, the road home and the road sign stand off the yard at every size it can be',
         id => {
-            // Each tier's default and every `YARD_PLOTS` row, offered or not
-            // (#4606). A yard is ground the owner builds on, so the spot the
+            // Each tier's default and every `YARD_PLOTS` row up to this camp's
+            // limit, offered or not (#4606, #6142). A yard is ground the owner builds on, so the spot the
             // west road puts a player down on, the trigger that takes them
             // home and the visiting signpost all stay off it, however far
             // the yard is bought up.
@@ -222,7 +223,7 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             const spawn = marker(id, 'spawn');
             const sign = marker(id, 'sign');
             const exit = terrainObstacles(id).exits!.find(rect => rect.name === 'hub')!;
-            for (const size of YARD_SWEEP) {
+            for (const size of yardSweep(id)) {
                 const rect = yardRect(door, size);
                 expect(inYardRect(rect, spawn), `${id}: the arrival on the ${size.label} yard`).toBe(false);
                 expect(overlapsYardRect(rect, exit), `${id}: the road home on the ${size.label} yard`).toBe(false);
@@ -327,6 +328,32 @@ describe('every camp can be lived on (doc 33 §3, W5a)', () => {
             }
             expect(widest, id).toBeLessThan(4);
         }
+    });
+
+    it('keeps the Garden at 15×15: a bigger yard there adds less than one ring of ground', () => {
+        // #6142 follow-up C (2026-12-13, doc 67 §4.1). The Garden's yard is
+        // the path past the house, so a 17×17 or a 19×19 is almost all
+        // refused cells: 53 free at 15×15, 63 at 17×17, 73 at 19×19, against
+        // the 64 one ring adds. Raising it would also move the sign and the
+        // road home out of the arrival clearing. If the map's path widens
+        // and this fails, the Garden's `YARD_LIMIT_BY_CAMP` row is worth
+        // raising: re-measure, then delete this case.
+        const fixture = terrainObstacles('garden');
+        const door = marker('garden', 'house');
+        const free = (side: number) => {
+            const size = { w: side, h: side };
+            const blocked = blockedYardCells({
+                size, origin: yardOrigin(door, 1, size), door, house: getHouse('house')!,
+                colliders: fixture.colliders, mapWidthPx: fixture.mapWidth, mapHeightPx: fixture.mapHeight,
+            });
+            for (const cell of footprintYardCells(campDressingItems('garden', size))) blocked.add(cell);
+            return side * side - blocked.size;
+        };
+        const limit = campYardLimit('garden');
+        expect([limit.w, limit.h]).toEqual([15, 15]);
+        const ring = 17 * 17 - 15 * 15;
+        expect(free(17) - free(15), 'a 17×17 on the Garden').toBeLessThan(ring);
+        expect(free(19) - free(15), 'a 19×19 on the Garden').toBeLessThan(ring);
     });
 
     describe.each(

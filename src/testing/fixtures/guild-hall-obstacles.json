@@ -248,9 +248,14 @@
             "y": 178
         },
         {
-            "name": "ampharos",
-            "x": 344,
-            "y": 228
+            "name": "clerk",
+            "x": 272,
+            "y": 240
+        },
+        {
+            "name": "guildRoll",
+            "x": 445,
+            "y": 178
         }
     ],
     "exits": [

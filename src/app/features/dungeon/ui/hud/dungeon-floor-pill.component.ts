@@ -13,6 +13,8 @@ export interface FloorPillRun {
     readonly isRaid: () => boolean;
     readonly isDojo: () => boolean;
     readonly isTutorial: () => boolean;
+    /** A seeded run (doc 87 §4.1): its fixed depth is always shown. */
+    readonly isSeeded?: () => boolean;
     readonly isActive: () => boolean;
     readonly totalFloors: () => number;
     /** The run's dungeon (its id decides whether the total is revealed). */
@@ -40,6 +42,9 @@ export function floorPillMeal(run: FloorPillRun, floor: number): { key: string; 
  * showing; the tutorial's two floors are the whole of it.
  */
 export function floorPillTotal(run: FloorPillRun): number | null {
+    // A seeded run's depth is fixed and public, with no boss floor after it
+    // (doc 87 §4.1): its 99 floors, whatever skin the floor wears.
+    if (run.isActive() && run.isSeeded?.()) return run.totalFloors();
     if (!run.isActive() || run.isPit() || run.isRaid() || run.isDojo()) return null;
     if (run.isTutorial()) return run.totalFloors();
     return run.totalFloors() + 1;
@@ -52,7 +57,7 @@ export function floorPillTotal(run: FloorPillRun): number | null {
  */
 export function floorPillShownTotal(run: FloorPillRun, reads: { isCleared(id: string): boolean }): number | null {
     const total = floorPillTotal(run);
-    if (total === null || run.isTutorial()) return total;
+    if (total === null || run.isTutorial() || run.isSeeded?.()) return total;
     const id = run.dungeon?.()?.id;
     return id && floorCountKnown(id, reads) ? total : null;
 }

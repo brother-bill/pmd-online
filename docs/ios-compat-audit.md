@@ -126,7 +126,7 @@ audio sprite. The game has no Pokémon cries.
 | Group | Format | Count | Loaded by | iOS 16 / 17 / 18.0–18.3 | current, Android |
 |---|---|---|---|---|---|
 | UI blips (Select, Confirm, Cancel, Speak; `menuClick` reuses Confirm) | MP3 | 5 keys, 4 files | `UI_SFX_ASSETS` (`ui-sfx.config.ts`), preloader, `UiSfxService` late load | plays | plays |
-| Battle, cutscene, pickup and gray-patch sounds | MP3 | 307 keys the game can ask for (`scripts/audio/battle-sfx-keys.ts`); the rip's 759 files under `sound/battle/` are Ogg | `BattleSfxService.ensureLoaded` over `battleSfxPath` (`sfx-paths.config.ts`) | plays | plays |
+| Battle, cutscene, pickup and gray-patch sounds | MP3 | 307 keys the game can ask for (`src/app/shared/config/battle-sfx-keys.ts`); the rip's 759 files under `sound/battle/` are Ogg | `BattleSfxService.ensureLoaded` over `battleSfxPath` (`sfx-paths.config.ts`) | plays | plays |
 | Café kitchen sounds | the same `sound/battle` MP3s | 10 keys | `kitchenSfxPath` (`kitchen-sfx.config.ts`) | plays | plays |
 | Fanfares Item, NewArea, LevelUp | MP3 | 3 | `FANFARE_PATHS` (`sfx-paths.config.ts`) | plays | plays |
 | Personality quiz music | MP3 | 1 | `QUIZ_BGM` (`music-registry.ts`), an `HTMLAudioElement` | plays | plays |
@@ -237,6 +237,11 @@ The scan of the e2e build found:
   night was 9 iPhones out of 10 events.
 - **In flight:**
   - #2120 reopens the save in place when the tab is visible again.
+  - A read or write that meets Dexie's `DatabaseClosedError` with no
+    `close` event heard (Dexie's own reopen failed; PMD-ONLINE-G at
+    `playtime/read`, 102 a day on 2026.12.08) starts that same reopen and is
+    made once more after it (`closedSaveGuard`). The save is called lost only
+    when the reopen fails or the retry meets a closed connection again.
   - #2116 handles a newer build's migration deleting the old database.
   - #2117 is the e2e reproduction for a save deleted mid-open (ticket 5282).
 - **What they leave open:**

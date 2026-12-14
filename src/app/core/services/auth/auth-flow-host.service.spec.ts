@@ -128,12 +128,33 @@ it('tells the dialog a boot-time result came back from Twitch, and only that one
     callbacks.captureBrowserAuthCallback();
     TestBed.inject(AuthFlowHostService).installHost();
     await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('not_configured'), { timeout: 10000 });
-    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { fromTwitch: true } });
+    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { fromTwitch: true, fromDiscord: false } });
 
     // A later in-app navigation carrying a result is not that return.
     events.next(new NavigationEnd(1, '/?auth=not_configured', '/?auth=not_configured'));
     await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2), { timeout: 10000 });
     expect(open.mock.calls[1][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: {} });
+    window.history.replaceState({}, '', '/');
+});
+
+it('tells the dialog a boot-time result came back from Discord, signing in or linking', async () => {
+    const callbacks = await import('./browser-auth-callback');
+    TestBed.resetTestingModule();
+    const serializer = new DefaultUrlSerializer();
+    const handled = vi.fn(async () => undefined);
+    const open = vi.fn();
+    TestBed.configureTestingModule({ providers: [
+        { provide: Router, useValue: { events: new Subject(), parseUrl: serializer.parse.bind(serializer), navigateByUrl: vi.fn() } },
+        { provide: PmdAuthService, useValue: { handleAuthFlowResult: handled, flowResult: () => 'email_unverified' } },
+        { provide: DialogService, useValue: { open } },
+        { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+    ] });
+    callbacks.markDiscordRedirect('sign-in');
+    window.history.replaceState({}, '', '/wiki?auth=email_unverified');
+    callbacks.captureBrowserAuthCallback();
+    TestBed.inject(AuthFlowHostService).installHost();
+    await vi.waitFor(() => expect(handled).toHaveBeenCalledExactlyOnceWith('email_unverified'), { timeout: 10000 });
+    expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { fromTwitch: false, fromDiscord: true } });
     window.history.replaceState({}, '', '/');
 });
 
@@ -163,4 +184,35 @@ it('openSignIn opens the sign-in dialog, asking the server again first on a page
     await host.openSignIn();
     expect(recheckSession).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledTimes(2);
+});
+
+describe('openSwitchAccount (the second half of Switch account)', () => {
+    function host(auth: { disableGoogleAutoSelect: ReturnType<typeof vi.fn>; onSignedIn?: () => void }) {
+        TestBed.resetTestingModule();
+        const open = vi.fn();
+        TestBed.configureTestingModule({ providers: [
+            { provide: Router, useValue: { events: new Subject<NavigationEnd>() } },
+            { provide: PmdAuthService, useValue: auth },
+            { provide: DialogService, useValue: { open } },
+            { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+        ] });
+        return { open, flows: TestBed.inject(AuthFlowHostService) };
+    }
+
+    it("turns Google's auto-select off and opens the sign-in dialog, saying it is a switch", async () => {
+        const auth = { disableGoogleAutoSelect: vi.fn(async () => undefined) };
+        const { open, flows } = host(auth);
+        await flows.openSwitchAccount();
+        expect(auth.disableGoogleAutoSelect).toHaveBeenCalledOnce();
+        expect(open).toHaveBeenCalledOnce();
+        expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { switchAccount: true } });
+    });
+
+    it('stacks no second sign-in dialog over one already open (the switch was chosen in it)', async () => {
+        const auth = { disableGoogleAutoSelect: vi.fn(async () => undefined), onSignedIn: () => undefined };
+        const { open, flows } = host(auth);
+        await flows.openSwitchAccount();
+        expect(auth.disableGoogleAutoSelect).toHaveBeenCalledOnce();
+        expect(open).not.toHaveBeenCalled();
+    });
 });

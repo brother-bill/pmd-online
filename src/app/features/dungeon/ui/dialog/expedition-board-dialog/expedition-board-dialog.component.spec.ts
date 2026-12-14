@@ -304,7 +304,7 @@ describe('expedition board close', () => {
             answer(null);
             await h.fixture.whenStable();
             h.fixture.detectChanges();
-            expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.rescue.unavailable');
+            expect(h.el.querySelector('[role="status"]')?.textContent).toBe('story.rescue.withdraw-unavailable');
             expect(h.x()).not.toBeNull();
             expect(h.close).not.toHaveBeenCalled();
             h.fixture.destroy();

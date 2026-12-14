@@ -950,6 +950,8 @@ describe('the outdoor plot and the camp 3D view', () => {
                 x: 1, y: 1, location: 'plot', homeOwner: 'owner', homeRoom: 'main', dir: 'left', mv: 0, lastSeen: 0,
             }] },
             visits: { plotKey: () => 'owner', snapshot: () => ({ rooms: [yard] }) },
+            // The yard is held to its camp's limit (#6142), read off the ground on screen.
+            terrains: { def: () => terrainFor('forest') },
             gardenDay: '2026-11-04',
             friendPlots: { lot: () => null },
             cameras: { main: { scrollX: 160, scrollY: 120, width: 640, height: 360, _follow: sprite } },

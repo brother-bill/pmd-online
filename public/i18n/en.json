@@ -11,7 +11,20 @@
         "unlinked": "{{provider}} unlinked.",
         "unavailable": "Nothing changed. Account settings could not reach the service. Try again later.",
         "unknown": "Your sign-in methods cannot be checked right now. Try again when connected.",
-        "signedOut": "Sign in to manage your sign-in methods."
+        "signedOut": "Sign in to manage your sign-in methods.",
+        "discord": {
+            "linked": "Discord: linked",
+            "notLinked": "Discord: not linked",
+            "link": "Link Discord",
+            "unlink": "Unlink",
+            "unlinkLabel": "Unlink Discord",
+            "hint": "Link Discord to show your server roles (SOS Rescuer, Helper, Playtester) as badges on your player card.",
+            "confirmTitle": "Unlink Discord?",
+            "confirmBody": "Unlinking removes your Discord badges.",
+            "unlinked": "Discord unlinked. Your Discord badges are removed.",
+            "lastIdentity": "You can't unlink your only way to sign in.",
+            "notConfigured": "Linking Discord is not available right now. Try again later."
+        }
     },
     "authSignIn": {
         "label": "Account and cloud saves",
@@ -46,7 +59,26 @@
         "syncOffline": "Signed in. Cloud sync will retry when reachable.",
         "signingOut": "Signing out…",
         "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again.",
-        "saveOtherAccount": "This device's save is from another account: see the prompt."
+        "saveOtherAccount": "This device's save is from another account: see the prompt.",
+        "discord": "Sign in with Discord",
+        "discordLinked": "Discord linked. Your server roles will show as badges on your player card.",
+        "discordEmailUnverified": "Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.",
+        "discordIdentityInUse": "That Discord account is already linked to another player.",
+        "discordNotConfigured": "Discord sign-in is not available right now. Use Google or Twitch, or play as a guest and sign in later.",
+        "switchIntro": "Choose the account to sign in with. Google's button lets you pick any of your Google accounts.",
+        "menu": {
+            "account": "Account",
+            "signedInAs": "Signed in as",
+            "switchAccount": "Switch account",
+            "signOutFailed": "Sign-out failed. You are still signed in on this browser.",
+            "retrySignOut": "Try signing out again"
+        },
+        "elsewhere": {
+            "signedInAs": "You're now signed in as {{email}} (changed in another tab).",
+            "signedIn": "You're now signed in to another account (changed in another tab).",
+            "signedOut": "You were signed out in another tab.",
+            "dismiss": "OK"
+        }
     },
     "service_availability": {
         "offline_title": "You are offline",
@@ -318,7 +350,10 @@
                 "pit_boss": "A shiny legendary every {{interval}} floors",
                 "floors_hidden": "Unknown until cleared",
                 "floors_story": "Story: {{story}} of {{total}} floors",
-                "floors_story_hidden": "Story: {{story}} floors (full depth unknown until cleared)"
+                "floors_story_hidden": "Story: {{story}} floors (full depth unknown until cleared)",
+                "seeded_floors": "{{floors}}, no boss floor",
+                "seeded_preset": "The week's preset team",
+                "seeded_preset_level": "The week's team, Lv {{level}}"
             },
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
@@ -341,28 +376,37 @@
                 "claimed": "You already claimed this week's {{boss}}. You can still go in to help your team.",
                 "hp": "The boss's HP grows with every teammate on the floor.",
                 "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
+            },
+            "seeded_rule": {
+                "copies": "Your team goes in as copies at Lv {{level}}, with that level's moves and no held items. Your own Pokémon never change.",
+                "kit": "Your bag stays in town. Everyone starts with the same small kit.",
+                "rerolled": "The floors and Pokémon are the same for everyone. The items and shiny Pokémon are rolled again for each attempt.",
+                "one_attempt": "One attempt a day. Reaching the last floor, fainting or giving up ends it.",
+                "preset": "Everyone plays this week's team, {{preset}}: {{team}}.",
+                "kit_preset": "Your bag stays in town. The team starts with the week's own bag.",
+                "pinned": "The floors, Pokémon and items are the same for everyone, every attempt.",
+                "unlimited": "Try as often as you like. Your best run of the week counts.",
+                "keeps_nothing": "Nothing comes home: no levels, recruits, money or items, and no rewards beyond your record.",
+                "solo": "Solo only: a party can talk about the seed, but nobody follows you in.",
+                "resume": "If the game closes, the attempt picks up on the floor you had reached. Resting gives the attempt up."
             }
         }
     },
     "set_out": {
         "title": "Set Out Exploring",
         "dialog_label": "Set Out Exploring: choose a place",
-        "requests_aria": "Requests taken: {{taken}} of {{max}}",
-        "requests_short": "{{taken}}/{{max}}",
         "view": {
             "label": "How to show the places",
             "list": "List",
             "map": "Map"
-        },
-        "scope": {
-            "clear_aria": "Showing {{region}} only. Press to show every region."
         },
         "events": {
             "all": "All",
             "kind": {
                 "event": "Events",
                 "raid": "Raids",
-                "trials": "Trials"
+                "trials": "Trials",
+                "seeded": "Seeded"
             }
         },
         "under_level": {
@@ -378,29 +422,25 @@
                 "detail_done": "The story so far"
             },
             "free": {
-                "name": "Free Exploration",
-                "detail": "All open places"
+                "name": "Free Exploration"
             },
             "events": {
                 "name": "Events",
                 "detail": "Nothing on",
                 "detail_on": "{{count}} on now"
-            },
-            "regions": {
-                "name": "Regions",
-                "detail": "{{count}} to visit"
             }
         },
         "empty": {
             "story": "No act of the story is open yet.",
             "events": "Nothing is on right now. Events, the weekly raid and the Pit of 104 Trials show up here.",
             "free": "No open places yet.",
-            "regions": "No region has a map to visit yet.",
             "filtered": "No place here has a request. Turn \"Has requests\" off to see them all."
         },
         "row": {
             "cleared": "Cleared",
             "taken": "{{count}} taken",
+            "requests_one": "1 request: {{parts}}",
+            "requests_many": "{{count}} requests: {{parts}}",
             "locked": "Locked",
             "beacon": "Story waits",
             "story_next": "Next for the story. {{reason}}",
@@ -424,10 +464,10 @@
                 "raid_claimed": "Claimed this week",
                 "region": "Region",
                 "route": "Route",
-                "locked": "Locked"
+                "locked": "Locked",
+                "seeded": "Seeded"
             },
             "subtitle": "{{region}} · {{band}}",
-            "tiles_label": "At a glance",
             "tile": {
                 "cap": "Team level cap",
                 "cap_maybe": "Possible level cap",
@@ -435,7 +475,6 @@
                 "cap_none_label": "Team level",
                 "cap_none": "No level cap"
             },
-            "flags_label": "What to expect",
             "flag": {
                 "recruit": "Recruiting possible",
                 "recruit_boss": "Recruiting: the boss only",
@@ -452,7 +491,19 @@
             "group_hint": "Press {{key}} to show or hide the places in this group.",
             "group_hint_touch": "Tap the group to show or hide its places.",
             "more": "More below",
-            "more_pad": "More below: scroll with the right stick"
+            "more_pad": "More below: scroll with the right stick",
+            "back_to": "Back to {{tab}}",
+            "glance": {
+                "part": "{{label}}: {{value}}",
+                "join": "{{a}} · {{b}}"
+            },
+            "section": {
+                "requests": "Requests",
+                "requests_count_none": "none for this place",
+                "requests_count_one": "1 request",
+                "requests_count_many": "{{count}} requests",
+                "requests_taken": "{{taken}} of {{max}} taken overall"
+            }
         },
         "footer": {
             "setting_out": "Setting out",
@@ -478,7 +529,6 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "back": "Back",
             "pad_hint": "({{button}})"
         },
         "filter": {
@@ -497,12 +547,16 @@
             "soon_hint": "Still being written.",
             "progress": "Required places cleared: {{met}} of {{needed}}",
             "regions_line": "Through: {{regions}}",
-            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places"
+            "required_line": "{{met}} of {{needed}} required cleared · {{total}} places",
+            "lines_label": "Stories",
+            "line_act": "Act {{n}} of {{total}}",
+            "line_done": "All {{total}} acts done"
         },
         "kicker": {
             "event": "Event",
             "raid": "Weekly raid",
-            "trials": "Trials"
+            "trials": "Trials",
+            "seeded": "Seeded"
         },
         "wildlife": {
             "heading": "Local wildlife",
@@ -583,15 +637,9 @@
         },
         "festival_due": "Jirachi: day {{day}} of {{total}} · Lantern Festival at the Landing",
         "regions": {
-            "blurb_open": "Walk its roads, or set out for one of its places.",
-            "band_map": "Map open",
-            "band_no_map": "No map yet",
-            "visit_line": "Walk around {{region}} with everyone in it.",
-            "no_map_line": "This region has no map to walk yet. Its places are open from the list.",
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "browse": "Enter a dungeon",
-            "browse_aria": "Enter a dungeon in {{region}}: show its places"
+            "label": "Regions"
         },
         "story_run": {
             "party": "Story runs are for your team alone. Leave the party to set out on this one.",
@@ -605,6 +653,34 @@
             "snooze": "Don't show again for 24 hours",
             "go": "Set out",
             "back": "Not yet"
+        },
+        "seeded": {
+            "time_left_days": "{{days}} d {{hours}} h left",
+            "time_left_hours": "{{hours}} h {{minutes}} min left",
+            "band": "Seeded",
+            "daily_blurb": "{{status}} · {{left}}",
+            "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "status": {
+                "open": "Today's attempt is open",
+                "in_progress": "Attempt in progress: B{{floor}}F",
+                "played": "Played today: B{{floor}}F · {{time}}",
+                "weekly_best": "Best this week: B{{floor}}F · {{time}}",
+                "weekly_none": "No attempt finished this week"
+            },
+            "panel": {
+                "heading_daily": "About the Daily Descent",
+                "heading_weekly": "About the Weekly Trial",
+                "timer_daily": "New seed in",
+                "timer_weekly": "Next week's trial in",
+                "resume": "Enter picks the attempt up on B{{floor}}F, the floor it had reached.",
+                "spent": "Today's attempt is spent. Enter shows its result again.",
+                "preset": "This week's team: {{preset}} ({{team}}).",
+                "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
+                "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
+                "what_daily": "99 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
+                "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "share": "Nothing is ranked yet. At the end, Copy result gives you a line to share."
+            }
         }
     },
     "world_map": {
@@ -614,7 +690,9 @@
         "node_requests": "Requests here: {{requests}}",
         "short": {
             "pit": "Pit",
-            "raid": "Raid"
+            "raid": "Raid",
+            "daily": "Daily",
+            "weekly": "Weekly"
         },
         "state": {
             "current": "You are here",
@@ -1583,6 +1661,7 @@
             "withdraw-body": "Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw-claimed": "{{name}} is on their way. Your SOS will be withdrawn and the collapse penalty applies.",
             "withdraw": "Withdraw SOS",
+            "withdraw-unavailable": "Your SOS could not be withdrawn, because the guild couldn't be reached. Your team is still waiting and nothing was lost. Try again.",
             "keep-waiting": "Keep waiting",
             "unavailable": "The rescue could not be confirmed. Try again.",
             "rescue-withdrawn": "This SOS was withdrawn. No rescue reward is available.",
@@ -1725,7 +1804,8 @@
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
                 "long-walk": "{{partner}} wants to walk at sunset.",
                 "soul-dew": "The Soul Dew is still wrapped up in your bag. At the café, somebody has poured a second cup and is pretending not to wait.",
-                "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in."
+                "worst-oath": "Ampharos has polished the guild's lamp twice today. Team Rascal have been seen outside the desk, not going in.",
+                "mewtwo-epilogue": "Western Cave has been very quiet since the well. Mewtwo did say it wanted to hear who called you."
             },
             "summons": {
                 "guild-induction": "Ampharos catches up with {{player}} by the well, out of breath, carrying a ledger he did not need to bring.",
@@ -2226,6 +2306,24 @@
                     "items": "The items it carried ({{count}}) are back in your bag, and anything that did not fit went to storage.",
                     "money": "The {{money}} Poké it found is in your wallet."
                 }
+            },
+            "rescue": {
+                "reward-gone": {
+                    "line": "Another rescuer already finished this rescue; you will earn rescue points only. Continue or leave?",
+                    "continue": "Continue",
+                    "leave": "Leave"
+                }
+            },
+            "seed": {
+                "unreachable": {
+                    "1": "This seed needs a connection to the game's server. Try again when you are online."
+                },
+                "retired": {
+                    "1": "This seed needs the newest version of the game. Reload for the update."
+                }
+            },
+            "seeded": {
+                "unavailable": "The seeded run can't start right now. Try again in a moment."
             }
         },
         "act1": {
@@ -6476,6 +6574,7 @@
                 "pond-elsewhere": "No water here. Whiscash keeps his pier down on the Landing.",
                 "too-poor": "Sudowoodo: “You’re a little short on Poké, friend!”",
                 "failed": "Something went wrong. Your base is exactly where it was.",
+                "yard-smaller": "Holds a yard of {{lw}} by {{lh}} cells; yours is {{w}} by {{h}}. Pieces kept out of sight here: {{hidden}}. They stay saved and come back on a camp that holds them.",
                 "ware": {
                     "name": "Change of Ground",
                     "info": "Move the whole base to another of the seven camps. Your house, your yard and everything in it come with you. You are on {{ground}} today.",
@@ -7157,13 +7256,9 @@
             "emptySolo": "No messages yet. Anything you say floats over your Pokémon.",
             "emptyWorld": "No messages yet. Quick Chat reaches everyone here; Team Talk needs a party.",
             "emptyWorldParty": "No messages yet. Quick Chat reaches everyone here and your party; Team Talk reaches your party only.",
-            "sessionNotice": "Chat lives in this session only: nothing is saved. Tap a line to mute its sender. In Zosma you can also report a line: the server notes who said it, never the words.",
+            "sessionNotice": "Chat is never saved: Zosma shows a place's last few lines to whoever walks in, and nothing more. Tap a line for what you can do about its sender: view their profile, add a friend, mute them or, in Zosma, report the line. The server notes who said a reported line, never the words.",
             "mutedChip": "muted",
-            "mute": "mute this player",
-            "unmute": "unmute this player",
-            "report": "Report",
             "reported": "Reported",
-            "reportLabel": "Report {{name}}'s line: {{text}}",
             "reportedLabel": "You reported {{name}}'s line",
             "reportedAnnounce": "Reported {{name}}'s line.",
             "reportFailed": "Could not report {{name}}'s line just now. Try again in a moment.",
@@ -7231,6 +7326,26 @@
                 "resized": "Chat resized.",
                 "restored": "The chat is back where it was.",
                 "reset": "Reset position and size"
+            },
+            "actions": {
+                "title": "Actions for {{name}}",
+                "open": "show actions",
+                "back": "Back to chat",
+                "viewProfile": "View profile",
+                "viewProfileLabel": "View {{name}}'s profile",
+                "addFriend": "Add friend",
+                "mute": "Mute",
+                "muteLabel": "Mute {{name}}",
+                "unmute": "Unmute",
+                "unmuteLabel": "Unmute {{name}}",
+                "report": "Report line",
+                "reportLabel": "Report {{name}}'s line",
+                "muted": "Muted {{name}}.",
+                "unmuted": "Unmuted {{name}}.",
+                "profileGone": "{{name}} is not standing here any more.",
+                "friendUnavailable": "Could not reach {{name}}'s card just now. Try again in a moment.",
+                "friendSent": "Friend request sent to {{name}}.",
+                "friendAccepted": "You and {{name}} are friends now."
             }
         },
         "party": {
@@ -7675,7 +7790,34 @@
                 "guestNumber": "Sign in to get your player name and number, the one other players see.",
                 "keepSaveIos": "On iPhone and iPad, Safari can clear a save after 7 days without a visit. Signing in, or adding the game to your Home Screen, keeps it safe.",
                 "timePlayed": "Time played: {{hours}} h {{minutes}} min",
-                "timePlayedMinutes": "Time played: {{minutes}} min"
+                "timePlayedMinutes": "Time played: {{minutes}} min",
+                "name": {
+                    "row": "Display name",
+                    "change": "Change",
+                    "changeLabel": "Change display name",
+                    "title": "Choose your display name",
+                    "body": "Other players see this name in place of your player name and number: on your player card, in Zosma and beside your wiki comments. Your portrait stays the same.",
+                    "label": "Display name",
+                    "count": "{{n}} / {{max}}",
+                    "hint": "Up to {{max}} characters. Once you choose a name, you can choose another after {{days}} days.",
+                    "keyboard": "On-screen keyboard",
+                    "hideKeyboard": "Hide the keyboard",
+                    "save": "Save name",
+                    "cancel": "Cancel",
+                    "usePseudonym": "Use my name and number",
+                    "cooldown": "You chose a name recently. You can choose a new one on {{date}}.",
+                    "cooldownNoDate": "You chose a name recently. You can choose a new one {{days}} days after the last change.",
+                    "rateLimited": "Too many tries. Wait a moment, then try again.",
+                    "signedOut": "Your session has ended. Sign in again to change your name.",
+                    "saveFailed": "The name couldn't be saved. Check your connection and try again.",
+                    "refusal": {
+                        "empty": "Your display name can't be empty.",
+                        "long": "Too long: {{max}} characters at most.",
+                        "control": "A display name can't contain some of those characters.",
+                        "filtered": "The Guild won't register that name. Try another.",
+                        "invalid": "The server refused that name. Try another."
+                    }
+                }
             },
             "navHint": "↑↓ choose a setting · ←→ change it",
             "interface": {
@@ -7941,11 +8083,10 @@
             }
         },
         "issueReport": {
-            "open": "Experiencing issues? Send a report",
-            "title": "Send a report",
-            "messageLabel": "What happened? (optional)",
+            "open": "Report a bug",
+            "title": "Report a bug",
+            "messageLabel": "Tell us about it (optional)",
             "count": "{{count}} / {{max}} characters",
-            "whatIsSent": "Sent with your message: this build's version, an anonymous summary of your connection (party size, where you are, the floor, whether you are the host, each teammate's ping and connection route, sync problems), your recent party connection attempts (connection states and candidate types, never the party code) and the recent multiplayer log. No names, no chat and no account details.",
             "send": "Send report",
             "retry": "Try again",
             "sending": "Sending…",
@@ -7957,10 +8098,50 @@
             "select": "Select all",
             "status": {
                 "sending": "Sending your report…",
-                "sent": "Report sent. Thank you!",
-                "blocked": "The report could not be sent. An ad blocker or the network may have stopped it. Try again, or copy it instead.",
-                "unavailable": "This version of the game cannot send reports. You can copy it instead."
-            }
+                "sent": "Report #{{ticketId}} sent. Thank you!",
+                "sentNoTicket": "Report sent. Thank you!",
+                "reportLimit": "You've sent as many reports as we can take for now. Please try again later.",
+                "rateLimited": "Too many reports are arriving right now. Wait a moment and try again.",
+                "offline": "The report couldn't reach the server. Check your connection and try again.",
+                "accountChanged": "Your account changed while the report was on its way. Check what gets sent above, then send it again.",
+                "fallbackSent": "Report sent to the developers' error log. Thank you!",
+                "fallbackCopy": "The report couldn't be sent. Copy it and share it with us instead.",
+                "failed": "Something went wrong preparing the report. Try again."
+            },
+            "kindLabel": "What is it?",
+            "kind": {
+                "bug": "Bug",
+                "idea": "Idea",
+                "question": "Question"
+            },
+            "previewHeading": "What gets sent",
+            "preview": {
+                "account": "Account",
+                "build": "Game version",
+                "screen": "Where you are",
+                "run": "Dungeon run",
+                "sync": "Cloud save",
+                "errors": "Recent errors",
+                "device": "Device and browser",
+                "accountId": "#{{id}}",
+                "guest": "Guest",
+                "noRun": "Not in a dungeon",
+                "runValue": "{{dungeon}}, floor {{floor}}, {{items}} items carried, {{party}} (run {{run}})",
+                "party": "in a party",
+                "solo": "solo",
+                "syncValue": "Last upload: {{last}}. Changes not uploaded yet: {{pending}}.",
+                "never": "never",
+                "yes": "yes",
+                "no": "no",
+                "noErrors": "None",
+                "deviceValue": "{{browser}} on {{os}}, {{form}}, {{w}}×{{h}} at {{dpr}}×, touch: {{touch}}, language: {{language}}"
+            },
+            "formFactor": {
+                "desktop": "desktop",
+                "phone": "phone",
+                "tablet": "tablet"
+            },
+            "privacy": "Sent with your report: your account number (or 'guest'), the game version, where you are in the game, your device and browser, and recent error messages. Nothing about other players."
         },
         "cast": {
             "shop": {
@@ -8264,7 +8445,8 @@
                 "fishing": "You reeled in a",
                 "restaurant": "Spinda hands you a",
                 "yard": "Munchlax is handing you a",
-                "gift": "The Guild's gift includes a"
+                "gift": "The Guild's gift includes a",
+                "sentry": "Sentret hands you a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -8970,13 +9152,14 @@
             "guildHall": {
                 "station": {
                     "noticeboard": "Notice Board (Team Log)",
-                    "ampharos": "The Lampkeeper"
+                    "clerk": "Sentret: Sentry Duty",
+                    "guildRoll": "Guild Roll"
                 },
-                "ampharos": {
+                "clerk": {
                     "greeting": {
-                        "1": "WELCOME BACK TO THE GUILD!! …Apologies. Indoors, too. Of the two boards on the back wall, the one on the LEFT keeps your Team Log. Walk up to it and read it, then go and keep things lit.",
-                        "2": "A lamp for every name. When you are ready to go back out, walk straight down off the front of the hall, past the cobbles, and you are on the Guild Grounds again.",
-                        "3": "Sentret says I should not shout at members indoors. I am not shouting. This is my INDOOR VOICE."
+                        "1": "Welcome back! Two boards on the back wall: the LEFT one keeps your Team Log, the right one is the Guild Roll, where every Guild is registered. The pen comes back.",
+                        "2": "Left board: your Team Log. Right board: the Guild Roll. That's the whole filing system. The gate's watch? Ask me. The pen comes back.",
+                        "3": "Loudred shouted the answer before I wrote it down. Again. Your log is on the left board, the Guilds on the right. The pen comes back."
                     }
                 }
             }
@@ -9433,14 +9616,17 @@
                 "relearn": "Moves it could already have learned. Pick one and it comes back.",
                 "egg": "Moves {{base}} hatches knowing. They never come up on their own.",
                 "forget": "It already knows four. What should it forget to make room for {{move}}?",
-                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first."
+                "confirm": "Teach {{move}} to {{name}} for {{cost}} Poké? Read what it does first.",
+                "tm": "Any TM move it can learn, no disc needed. I take crafted materials, not Poké.",
+                "confirm-tm": "Teach {{move}} to {{name}} for {{cost}}? Read what it does first."
             },
             "page": {
                 "relearn": "Relearn a move",
                 "egg": "Egg moves",
                 "relearn-row": "Relearn a move: {{cost}} Poké",
                 "egg-row": "Egg move: {{cost}} Poké",
-                "egg-locked": "Egg moves: Silver rank teams only"
+                "egg-locked": "Egg moves: Silver rank teams only",
+                "tm-row": "TM moves: paid in crafted materials"
             },
             "rank": {
                 "needed": "Silver"
@@ -9448,19 +9634,29 @@
             "move": {
                 "row": "{{move}}: {{cost}} Poké",
                 "known": "{{move}}: already knows it",
-                "none": "Nothing here for this one."
+                "none": "Nothing here for this one.",
+                "tm-row": "{{move}}: {{cost}}"
             },
             "confirm": {
                 "teach": "Teach it: {{cost}} Poké",
-                "other": "Choose another move"
+                "other": "Choose another move",
+                "tm-teach": "Teach it: {{cost}}"
             },
             "done": {
                 "learn": "{{name}} remembered {{move}}!",
-                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!"
+                "swap": "{{name}} forgot {{forgot}} and remembered {{move}}!",
+                "tm-learn": "{{name}} learned {{move}}!",
+                "tm-swap": "{{name}} forgot {{forgot}} and learned {{move}}!"
             },
             "refused": {
                 "poor": "That is more Poké than you are carrying.",
-                "stale": "Its moves changed while we talked. Nothing was charged."
+                "stale": "Its moves changed while we talked. Nothing was charged.",
+                "materials": "You do not have those materials. Nothing was taken."
+            },
+            "materials": {
+                "part": "{{qty}} × {{name}}",
+                "separator": ", ",
+                "have": "You have: {{list}}"
             }
         },
         "moves": {
@@ -9582,6 +9778,26 @@
                 "self": "The user"
             },
             "empty": "Pick a move to see what it does."
+        },
+        "moveRank": {
+            "chip": "R{{rank}}",
+            "max": "Max",
+            "aria": "Rank {{rank}} of {{max}}, {{points}} of {{next}} points",
+            "aria_max": "Rank {{rank}} of {{max}}, Max",
+            "meter_label": "{{move}} rank",
+            "excluded": "Doesn't rank",
+            "detail": {
+                "line": "Rank {{rank}} ({{standing}}): {{bonuses}}",
+                "points": "{{points}} / {{next}}",
+                "joiner": ", ",
+                "power": "Power {{value}}",
+                "power_bonus": "Power {{value}} (+{{bonus}})",
+                "power_percent": "Power +{{percent}}%",
+                "accuracy": "Accuracy {{value}}",
+                "accuracy_bonus": "Accuracy {{value}} (+{{bonus}})",
+                "pp": "PP {{value}}",
+                "pp_bonus": "PP {{value}} (+{{bonus}})"
+            }
         },
         "status": {
             "title": "Status",
@@ -9874,7 +10090,8 @@
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
                         "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
                         "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
-                        "move-rule": "The move's own rule: ×{{factor}} = {{value}}."
+                        "move-rule": "The move's own rule: ×{{factor}} = {{value}}.",
+                        "move-rank": "The move's rank: ×{{factor}} = {{value}}."
                     },
                     "spread": "Random spread: {{base}} × 87.5% to 112.5% is {{low}} to {{high}}. Rounded down, at least 1, the 16 possible rolls run {{min}} to {{max}}, and one is picked at random.",
                     "burn": "Burn: a physical move does ×{{factor}}, rounded down: {{min}} to {{max}}.",
@@ -11102,7 +11319,7 @@
             "copy_failed": "Couldn't reach the clipboard. The code is {{code}}.",
             "mission": {
                 "share_title": "Share an expedition",
-                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will and meets the same Pokémon. The items on the floors, and which Pokémon are shiny, are rolled fresh for every run.",
+                "share_body": "Pick a dungeon and send this code to a friend. Anyone who starts a run from it walks the same floors you will, meets the same Pokémon, and finds the same kinds of loot in the same places: a pile of Poké, a treasure, or an everyday item. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
                 "dungeon_label": "Dungeon",
                 "dungeon_value": "{{dungeon}} ({{position}} of {{total}})",
                 "prev": "Previous",
@@ -11116,7 +11333,7 @@
                 "rerolled": "New seed: this code is a different set of floors in {{dungeon}}.",
                 "none_open": "No dungeons are open yet. Clear your first one and you can share it.",
                 "start": "Start run on this seed",
-                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors and Pokémon will match theirs. The items and the shiny Pokémon are your run's own.",
+                "reading": "A shared expedition: {{dungeon}}. Start a run from this code and your floors, your Pokémon and the kinds of loot lying on them will match theirs. What each item turns out to be, and the shiny Pokémon, are your run's own.",
                 "starting": "Setting out for {{dungeon}}…",
                 "refusal": {
                     "wrong_kind": "That code is not an expedition code.",
@@ -11125,7 +11342,9 @@
                     "locked": "You haven't reached {{dungeon}} yet, so you can't set out for it.",
                     "sos": "Your team is still down in a dungeon waiting for a rescue. No new expeditions until they're home.",
                     "parked": "You already have an expedition waiting in {{dungeon}}. Finish or abandon it from the Expeditions tab first.",
-                    "rescue_here": "You're carrying a rescue job in {{dungeon}}, and its floors come first. Finish or drop it before starting a shared run there."
+                    "rescue_here": "You're carrying a rescue job in {{dungeon}}, and its floors come first. Finish or drop it before starting a shared run there.",
+                    "seed_unreachable": "This seed needs a connection to the game's server. Try again when you are online.",
+                    "seed_retired": "This seed needs the newest version of the game. Reload for the update, then try again."
                 }
             },
             "error": {
@@ -11147,7 +11366,9 @@
         "regionIcon": {
             "pit": "The Pit",
             "raid": "Weekly Raid",
-            "camp": "Base Camp"
+            "camp": "Base Camp",
+            "daily": "Daily Descent",
+            "weekly": "Weekly Trial"
         },
         "controls": {
             "open": "Controls",
@@ -11169,6 +11390,19 @@
             "saved": "{{action}} is now {{route}}.",
             "refused": "{{route}} is already {{other}} in {{group}}. Press a different key or button, or Escape or B to cancel.",
             "unbindable": "{{route}} can't be used. Press a different key or button.",
+            "refusedFloor": "{{reason}} Press a different button, or Escape or B to cancel.",
+            "floorClash": "{{reason}} This binding gives way to it there.",
+            "floorUse": {
+                "attack": "{{button}} attacks and talks on a dungeon floor.",
+                "menu": "{{button}} opens the ground menu on a dungeon floor.",
+                "aim": "{{button}} aims on a dungeon floor.",
+                "moveWheel": "{{button}} opens the move wheel on a dungeon floor.",
+                "itemWheel": "{{button}} opens the quick-item wheel on a dungeon floor.",
+                "emote": "{{button}} opens the emote ring on a dungeon floor.",
+                "quickChat": "{{button}} opens Quick Chat on a dungeon floor.",
+                "chat": "{{button}} opens chat on a dungeon floor.",
+                "walk": "{{button}} walks on a dungeon floor."
+            },
             "capture": {
                 "prompt": "Press a key or controller button for {{action}}. Escape or B cancels.",
                 "waiting": "Press a key or button…",
@@ -11236,7 +11470,7 @@
                 "dialogDetailActions": "Item: go to the preview's actions",
                 "fishingStrike": "Strike",
                 "fishingLeave": "Leave the lake",
-                "issueReport": "Send a report",
+                "issueReport": "Report a bug",
                 "sprint": "Sprint (hold)",
                 "homeView3d": "Switch between the 2D and 3D view",
                 "homeCameraZoomIn": "3D camera: zoom in",
@@ -11330,7 +11564,8 @@
                 "camp3d": "The camp is walked as in 2D. With a mouse or a finger: scroll or pinch to zoom. The camera buttons at the top left turn, zoom and recenter the camera too.",
                 "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button.",
                 "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
-                "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar."
+                "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
+                "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C has a job of its own, hold Z or R."
             }
         },
         "partner_select": {
@@ -11402,6 +11637,35 @@
             "friends_waiting": {
                 "one": "Friends, {{count}} request waiting",
                 "other": "Friends, {{count}} requests waiting"
+            },
+            "travel": "Travel",
+            "travel_here": "You are here",
+            "travel_hint": "Choose a place to go there at once.",
+            "travel_stop": {
+                "square": {
+                    "name": "Pokémon Square",
+                    "detail": "The Kecleon Shop, the Dungeon Gate, the bank and the guild's desks."
+                },
+                "camp": {
+                    "name": "Your camp",
+                    "detail": "Your camp at the end of the west road, and your home."
+                },
+                "grounds": {
+                    "name": "Guild Grounds",
+                    "detail": "The dojo, the Play Yard and the Stadium, up the north road."
+                },
+                "guild": {
+                    "name": "The Guild",
+                    "detail": "Outside the tree-hut door on the Guild Grounds."
+                },
+                "cafe": {
+                    "name": "Spinda's Café",
+                    "detail": "Outside the café's door on the Guild Grounds' picnic lawn."
+                },
+                "landing": {
+                    "name": "The Landing",
+                    "detail": "Whiscash Pond, the Trade Post and the spring, down the south road."
+                }
             }
         },
         "zosma": {
@@ -11856,7 +12120,8 @@
                     "1": "You came all that way for us… Thank you, {{player}}!",
                     "2": "We'll never forget it. Please, take this with our thanks.",
                     "offer": "We set this aside for whoever saved us: {{item}}. It is yours, with our thanks!",
-                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!"
+                    "points-only": "Another rescuer reached us first, and our reward went to them. But you came for us too, and you've earned your rescue points!",
+                    "no-points": "Another rescuer reached us first, but you came for us too. Thank you!"
                 }
             },
             "handout": {
@@ -13084,6 +13349,20 @@
                         "1": "So. You found who called you. I can tell. You no longer look like a question.",
                         "2": "It was {{partner}}. A wish, at the old well in our square.",
                         "3": "The small one. I thought it might be. I said I would like to hear it. …I did."
+                    }
+                },
+                "payoff": {
+                    "outro": {
+                        "1": "Hm. The small ones are always the loudest. Keep that one close.",
+                        "2": "Go. I have my answer, and you have yours. That is enough for one cave."
+                    }
+                },
+                "heard": {
+                    "intro": {
+                        "1": "And the small one with you. Good. I would not have liked to hear otherwise."
+                    },
+                    "outro": {
+                        "1": "Better. Go home. You have one now."
                     }
                 }
             },
@@ -17252,7 +17531,11 @@
                 "review-expedition": "Review expedition in {{name}}",
                 "open-codes": "Open rescue codes",
                 "claim-rescue": "Claim rescue for {{team}}",
-                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only"
+                "claim-rescue-points-only": "Claim rescue for {{team}}: reward claimed, rescue points only",
+                "claim-rescue-on-the-way-one": "Claim rescue for {{team}}: 1 rescuer already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-on-the-way-many": "Claim rescue for {{team}}: {{count}} rescuers already on the way. Only the first to finish gets the item; the rest get rescue points",
+                "claim-rescue-points-only-on-the-way-one": "Claim rescue for {{team}}: reward claimed, rescue points only. 1 rescuer already on the way",
+                "claim-rescue-points-only-on-the-way-many": "Claim rescue for {{team}}: reward claimed, rescue points only. {{count}} rescuers already on the way"
             },
             "quest-title": "📜 {{title}}",
             "expedition": {
@@ -17274,7 +17557,10 @@
             "rescue-job": {
                 "title": "🆘 {{team}} ({{species}})",
                 "detail": "Fell in {{dungeon}} · B{{floor}}F · same-seed run · {{rp}} RP",
-                "reward-claimed": "Reward claimed: rescue points only"
+                "reward-claimed": "Reward claimed: rescue points only",
+                "on-the-way-one": "1 rescuer already on the way",
+                "on-the-way-many": "{{count}} rescuers already on the way",
+                "first-finisher-wins": "Only the first to finish gets the item; the rest get rescue points"
             },
             "empty": {
                 "daily": "The board is bare today. Come back tomorrow.",
@@ -17297,7 +17583,10 @@
                 "already-turned-in": "That job has already been turned in.",
                 "claimed": "Claimed {{money}}P + {{rp}} RP!",
                 "claimed-items": "Claimed {{money}}P + {{rp}} RP + {{items}}!",
-                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them."
+                "claimed-points-only": "Claimed {{rp}} RP! Another rescuer reached the team first, so the reward went to them.",
+                "claimed-items-only": "Claimed {{items}}!",
+                "rescue-confirmed": "Rescue confirmed!",
+                "rp-withheld": "Rescues between the same two players earn RP only twice a day and six times a week, so this one earned none."
             },
             "rank-up": {
                 "congrats": "Congratulations! Your team ranked up!",
@@ -17311,6 +17600,10 @@
                 "find-item": "{{client}}: \"Find my {{item}}!\"",
                 "deliver-item": "{{client}}: \"Deliver a {{item}}!\"",
                 "escort": "{{client}}: \"Escort me, please!\""
+            },
+            "seeded": {
+                "notice": "Daily Descent: today's seed is posted. 99 floors, the same for everyone, one attempt. {{status}}.",
+                "open": "Open the Daily Descent"
             }
         },
         "player-card": {
@@ -17337,24 +17630,25 @@
                 "reported": "Reported",
                 "reported-label": "You reported {{name}}",
                 "title": "Report {{name}}",
-                "hint": "Only the guild's operators read reports, and {{name}} is not told.",
+                "hint": "Only the operators of the Lampkeepers' Guild read reports, and {{name}} is not told.",
                 "reason": {
                     "chat": "Something they said",
                     "name": "Their name",
                     "harassment": "Following me or spamming",
                     "cheating": "Cheating or duped items",
+                    "guild": "Their Guild's name, tag or emblem",
                     "other": "Something else"
                 },
                 "send": "Send report",
                 "sending": "Sending…",
                 "outcome": {
-                    "sent": "Thanks. Your report about {{name}} reached the guild.",
+                    "sent": "Thanks. Your report about {{name}} reached the Lampkeepers' Guild.",
                     "already-reported": "You already reported {{name}} today.",
                     "report-limit": "You have sent as many reports as you can today. Please try again tomorrow.",
                     "rate-limited": "Too many reports at once. Please try again in a moment.",
                     "player-gone": "Could not report {{name}}: they are no longer here.",
                     "signed-out": "Sign in to report a player.",
-                    "offline": "Could not reach the guild. Check your connection and try again.",
+                    "offline": "Could not reach the Lampkeepers' Guild. Check your connection and try again.",
                     "unavailable": "Could not send the report just now. Please try again."
                 }
             },
@@ -17373,7 +17667,8 @@
                     "name": "Playtester",
                     "about": "Tries new parts of the game before they ship."
                 }
-            }
+            },
+            "guild": "Guild: {{guild}}"
         },
         "ledger": {
             "title": "Scene Ledger",
@@ -17490,7 +17785,8 @@
                 "epilogue-names": "Names, out loud",
                 "epilogue-post": "The post",
                 "epilogue-evensong": "Evensong",
-                "epilogue-well": "The well"
+                "epilogue-well": "The well",
+                "act2-epilogue-mewtwo": "Mewtwo hears who called you"
             },
             "act": "Act {{n}}",
             "count": "{{seen}} of {{total}} seen",
@@ -17508,6 +17804,37 @@
                 "failed": "The scene could not be staged this time. Your save is as it was.",
                 "lines-company": "With other players around, a scene replays as its lines only.",
                 "lines-dungeon": "On a dungeon floor, a scene replays as its lines only."
+            },
+            "tabs": "Scene ledger pages",
+            "tab": {
+                "scenes": "Scenes",
+                "stories": "Your stories"
+            },
+            "stories": {
+                "hint": "Scenes you write yourself. They stay on this device and change nothing in your game.",
+                "unavailable": "This device cannot keep stories: its browser storage is turned off.",
+                "new": "New story",
+                "empty": "No stories yet. New story starts one.",
+                "scenes": "{{n}} scenes",
+                "play": "Play",
+                "edit": "Edit",
+                "play-named": "Play {{title}}",
+                "edit-named": "Edit {{title}}",
+                "unreadable": "{{n}} stories on this device could not be read. They were kept, unchanged.",
+                "result": {
+                    "missing": "That story is no longer on this device.",
+                    "unreadable": "That story cannot be played. Edit it and look at Check.",
+                    "unavailable": "Stories cannot be played here right now. Try again from the town.",
+                    "solo": "That story stands a scene on a map, which plays only when you are on your own. Leave the party to play it."
+                },
+                "templates": {
+                    "heading": "Start from a template",
+                    "hint": "A template opens as a new story of your own, to change as you like. More appear as you see more of the story.",
+                    "use": "Use",
+                    "use-named": "Start a story from {{title}}",
+                    "lines": "Lines from the story ({{n}})",
+                    "missing": "That template cannot be used on this save."
+                }
             }
         },
         "speaker": {
@@ -17707,6 +18034,759 @@
                 "invalid": "Not a number. Kept {{value}}.",
                 "below": "The fewest is {{min}}. Set to {{value}}.",
                 "above": "There are only {{max}}. Set to {{value}}."
+            }
+        },
+        "sentry_duty": {
+            "clue": {
+                "footprint": "Its footprint is at the gate.",
+                "type_one": "It is a {{type}} type.",
+                "type_two": "It is a {{type}} and {{type2}} type.",
+                "weight": {
+                    "tiny": "It is tiny: you could lift it with one hand.",
+                    "light": "It is light.",
+                    "medium": "It is about as heavy as a person.",
+                    "heavy": "It is heavy.",
+                    "huge": "It is enormous: the gate creaks."
+                },
+                "area": "It lives in {{area}}.",
+                "family_prevo": "It evolves from {{species}}.",
+                "family_evo": "It can evolve into {{species}}."
+            },
+            "board": "Visitor {{visitor}} of {{total}}. Score: {{score}}",
+            "cell": {
+                "choice": "{{species}}",
+                "ruled_out": "{{species}}, ruled out"
+            },
+            "end": {
+                "done": "Your watch is over."
+            },
+            "title": "Sentry Duty",
+            "ui": {
+                "clerk": "Sentret",
+                "rules": "Ten visitors, one at a time. Name each one from the clues: 3 points on the first clue, 2 on the second, 1 on the third. A wrong name is ruled out and the next clue shows.",
+                "paid": "Today's watch pays. It counts from the moment you take it: leave partway and today's pay goes with you.",
+                "practice": "Today's paid watch is done. This one is practice: no pay.",
+                "practice_start": "Practice watch: no pay.",
+                "start": "Take the watch",
+                "not_now": "Not now",
+                "clues": "Clues",
+                "choose": "Who is at the gate?",
+                "ruled_out": "Ruled out",
+                "leave": "Leave the watch",
+                "again": "Practice watch",
+                "done": "Done",
+                "visitor": "Visitor {{visitor}} of {{total}} walks up to the gate."
+            },
+            "sentret": {
+                "offer": "Gate watch! You name the visitors, I write them down, Loudred shouts them. The pen comes back.",
+                "practice": "Another watch? It's practice now, but the forms are real. The pen comes back.",
+                "watch": "Someone's at the gate. Clues first, names second, shouting third.",
+                "done": "Watch filed. Every name, in ink. …The pen comes back."
+            },
+            "loudred": {
+                "shout": "Loudred: “IT'S {{species}}!! {{species}} AT THE GATE!!”"
+            },
+            "result": {
+                "wrong": "Not {{species}}. Next clue:",
+                "points": "+{{points}} for naming it.",
+                "none": "No points: it was the last one standing.",
+                "score": "Score: {{score}} of {{max}}."
+            },
+            "done": {
+                "score": "Watch over. Score: {{score}} of {{max}}.",
+                "paid": "Today's pay: {{poke}} Poké and {{item}}.",
+                "rank": "Rank points: +{{points}}.",
+                "practice": "Practice watch: no pay. Today's paid watch is already done."
+            }
+        },
+        "guild_roll": {
+            "title": "Guild Roll",
+            "intro": "Every player Guild is registered here, in the hall of the Lampkeepers' Guild. Read the roll, ask to join a Guild, or found your own.",
+            "sign-in": "The Guild Roll is kept for signed-in players. Sign in to read it, join a Guild or found one.",
+            "sign-in-button": "Sign in",
+            "guild-label": "{{name}} [{{tag}}]",
+            "members": "{{count}}/{{max}} members",
+            "open-to-new": "Open to new players",
+            "yours": "Your Guild: {{guild}} ({{role}})",
+            "open-yours": "Open",
+            "view": "View",
+            "back": "Back",
+            "cancel": "Cancel",
+            "retry": "Try again",
+            "decline": "Decline",
+            "decline-for-good": "Don't ask again",
+            "declined": "Declined.",
+            "never": {
+                "title": "Don't ask again?",
+                "invite": "Decline, and {{guild}} can't invite you again.",
+                "application": "Decline, and {{player}} can't ask to join this Guild again."
+            },
+            "roll": {
+                "heading": "At the board",
+                "list": "Registered Guilds",
+                "loading": "Reading the roll…",
+                "empty": "No Guild is on the roll yet. Found the first one!",
+                "end": "No more Guilds on the roll.",
+                "prev": "Previous page",
+                "next": "Next page",
+                "page": "Page {{n}}"
+            },
+            "invites": {
+                "heading": "Invites to you",
+                "from": "{{guild}} invited you to join.",
+                "join": "Join",
+                "joined": "You joined {{guild}}!"
+            },
+            "applied": {
+                "heading": "Your applications",
+                "waiting": "You asked to join {{guild}}. Waiting for an answer."
+            },
+            "role": {
+                "leader": "Leader",
+                "officer": "Officer",
+                "member": "Member"
+            },
+            "found": {
+                "open-form": "Found a Guild",
+                "heading": "Found a Guild",
+                "intro": "Choose a name, a short tag and an emblem. You will be the Guild's leader.",
+                "blocked": {
+                    "charter": "Founding a Guild opens once the Lampkeepers' Guild's Charter is found.",
+                    "rank": "Founding a Guild opens at Silver rank.",
+                    "in-guild": "You already belong to a Guild.",
+                    "rejoin-wait": "You left a Guild less than a day ago. You can found or join one again after that."
+                },
+                "name": "Guild name",
+                "name-hint": "{{min}} to {{max}} letters, numbers, spaces and ' - . &",
+                "tag": "Tag",
+                "tag-hint": "{{min}} to {{max}} letters or numbers, shown beside the name",
+                "keyboard-name": "Keyboard for the name",
+                "keyboard-tag": "Keyboard for the tag",
+                "hide-keyboard": "Hide keyboard",
+                "keyboard-done": "Done",
+                "part": {
+                    "shape": "Shape",
+                    "symbol": "Symbol",
+                    "primary": "Shape color",
+                    "secondary": "Symbol color"
+                },
+                "open": "Open to new players",
+                "open-hint": "Players new to the game see the Guilds open to them first on the roll.",
+                "submit": "Found the Guild",
+                "submitting": "Founding…",
+                "done": "{{guild}} is on the roll!",
+                "preview-name": "Your Guild",
+                "refusal": {
+                    "name-short": "A name needs at least {{min}} characters.",
+                    "name-long": "A name can be at most {{max}} characters.",
+                    "name-not-allowed": "That name can't be used. Use letters, numbers, spaces and ' - . &, starting and ending with a letter or number.",
+                    "tag-not-allowed": "A tag is {{min}} to {{max}} letters or numbers."
+                }
+            },
+            "card": {
+                "loading": "Reading the Guild's card…",
+                "founded": "Founded {{date}}",
+                "facts": "Records",
+                "rescues": "Confirmed rescues",
+                "raids": "Raid rewards claimed",
+                "roster": "Members",
+                "team": "Team {{team}}",
+                "make-leader": "Make leader",
+                "make-officer": "Make officer",
+                "make-member": "Make member",
+                "remove": "Remove",
+                "leave": "Leave the Guild",
+                "apply": "Ask to join",
+                "applied": "You asked to join. The Guild's leader or an officer will answer.",
+                "applied-now": "You asked to join {{guild}}."
+            },
+            "applications": {
+                "heading": "Asking to join",
+                "from": "{{player}} wants to join.",
+                "accept": "Accept",
+                "accepted": "{{player}} joined the Guild.",
+                "none": "Nobody is waiting to join."
+            },
+            "invite": {
+                "open": "Invite a friend",
+                "heading": "Invite a friend",
+                "intro": "Only friends can be invited. They will find the invite here, at the Guild Roll.",
+                "send": "Invite",
+                "sent": "You invited {{player}}.",
+                "none": "No friends to invite. Friends already in the Guild are not listed.",
+                "loading": "Reading your friends…"
+            },
+            "leave": {
+                "body": "Leave {{guild}}? You can't join or found another Guild for a day.",
+                "body-last": "You are the last member of {{guild}}, so leaving takes it off the roll for good. You can't join or found another Guild for a day.",
+                "done": "You left {{guild}}."
+            },
+            "remove": {
+                "body": "Remove {{player}} from the Guild? They can't join another Guild for a day.",
+                "done": "{{player}} is no longer in the Guild."
+            },
+            "promote": {
+                "leader-body": "Make {{player}} the leader? You will become an officer.",
+                "leader-done": "{{player}} leads the Guild now.",
+                "officer-done": "{{player}} is an officer now."
+            },
+            "demote": {
+                "done": "{{player}} is a member now."
+            },
+            "report": {
+                "open": "Report",
+                "title": "Report {{guild}}",
+                "body": "Report this Guild's name, tag or emblem? Only the operators of the Lampkeepers' Guild read reports, and nobody in the Guild is told.",
+                "send": "Send report",
+                "outcome": {
+                    "sent": "Thanks. Your report about {{guild}} was sent.",
+                    "already-reported": "You already reported this Guild's leader today.",
+                    "report-limit": "You have sent as many reports as you can today. Please try again tomorrow.",
+                    "rate-limited": "Too many reports at once. Please try again in a moment.",
+                    "player-gone": "Could not report {{guild}}: it has no leader right now.",
+                    "signed-out": "Sign in to report a Guild.",
+                    "offline": "Could not reach the server. Check your connection and try again.",
+                    "unavailable": "Could not send the report right now. Please try again later."
+                }
+            },
+            "emblem": {
+                "label": "Emblem: {{shape}} in {{primary}}, {{symbol}} in {{secondary}}",
+                "shape": {
+                    "shield": "Shield",
+                    "circle": "Circle",
+                    "diamond": "Diamond",
+                    "hexagon": "Hexagon",
+                    "star": "Star",
+                    "pennant": "Pennant",
+                    "crest": "Crest",
+                    "lantern": "Lantern"
+                },
+                "symbol": {
+                    "beacon": "Beacon",
+                    "flame": "Flame",
+                    "leaf": "Leaf",
+                    "drop": "Drop",
+                    "bolt": "Bolt",
+                    "star": "Star",
+                    "moon": "Moon",
+                    "sun": "Sun",
+                    "wing": "Wing",
+                    "paw": "Paw",
+                    "gem": "Gem",
+                    "compass": "Compass"
+                },
+                "color": {
+                    "gold": "Gold",
+                    "amber": "Amber",
+                    "ember": "Ember",
+                    "crimson": "Crimson",
+                    "rose": "Rose",
+                    "violet": "Violet",
+                    "navy": "Navy",
+                    "sky": "Sky",
+                    "teal": "Teal",
+                    "meadow": "Meadow",
+                    "slate": "Slate",
+                    "ivory": "Ivory"
+                }
+            },
+            "outcome": {
+                "ok": "Done.",
+                "guild-gone": "That Guild is no longer on the roll.",
+                "player-gone": "That player is no longer in the Guild.",
+                "request-gone": "That invite or request has already been answered.",
+                "not-in-guild": "You don't belong to a Guild.",
+                "name-not-allowed": "That name can't be used. Please choose another.",
+                "tag-not-allowed": "That tag can't be used. Please choose another.",
+                "self-target": "You can't do that to yourself.",
+                "account-too-young": "Your account needs to be a week old to found a Guild.",
+                "not-permitted": "Your role in the Guild can't do that.",
+                "not-friends": "Only friends can be invited.",
+                "not-request-recipient": "That invite or request isn't yours to answer.",
+                "already-in-guild": "Already in a Guild. A player belongs to one Guild at a time.",
+                "name-taken": "Another Guild already has that name.",
+                "guild-full": "That Guild is full.",
+                "officer-limit": "The Guild already has as many officers as it can.",
+                "request-pending": "An invite or request is already waiting.",
+                "request-limit": "Too many invites or requests are waiting. Wait for some to be answered.",
+                "declined-for-good": "They asked not to be asked again.",
+                "rejoin-wait": "You left a Guild less than a day ago. Please try again later.",
+                "rename-cooldown": "A Guild can be renamed once a week.",
+                "leader-must-hand-over": "Make an officer the leader before you leave.",
+                "role-unchanged": "They already have that role.",
+                "rate-limited": "Too many requests at once. Please try again in a moment.",
+                "signed-out": "Sign in to use the Guild Roll.",
+                "offline": "Could not reach the server. Check your connection and try again.",
+                "invalid-response": "The server's answer could not be read. Please update the game.",
+                "unavailable": "The Guild Roll is not available right now. Please try again later."
+            }
+        },
+        "playerStories": {
+            "editor": {
+                "title": "Scene editor",
+                "tabs": "Editor pages",
+                "tab": {
+                    "script": "Script",
+                    "cast": "Cast",
+                    "check": "Check"
+                },
+                "loading": "Opening your story…",
+                "open": {
+                    "missing": "This story is no longer on this device.",
+                    "unreadable": "This story cannot be read on this device. It was kept, and nothing was changed.",
+                    "unavailable": "This device cannot keep stories: its browser storage is turned off."
+                },
+                "column": {
+                    "outline": "Outline",
+                    "entry": "Edit",
+                    "preview": "Preview"
+                },
+                "undo": "Undo",
+                "redo": "Redo",
+                "back": {
+                    "outline": "Back to the outline",
+                    "entry": "Back to editing"
+                },
+                "toPreview": "Preview this",
+                "fold": "Fold",
+                "unfold": "Unfold",
+                "seconds": "{{seconds}} s",
+                "times": "{{n}} times",
+                "switch": {
+                    "on": "On",
+                    "off": "Off"
+                },
+                "shake": {
+                    "light": "Light",
+                    "heavy": "Heavy"
+                },
+                "stage": {
+                    "blank": "the blank stage",
+                    "image": "your picture"
+                },
+                "new": {
+                    "pack": "My story",
+                    "act": "Act",
+                    "scene": "Scene",
+                    "option": "An answer"
+                },
+                "speaker": {
+                    "narrator": "Narrator",
+                    "hero": "You",
+                    "partner": "Partner"
+                },
+                "row": {
+                    "pack": "Story: {{title}}",
+                    "act": "Act {{n}}: {{title}}",
+                    "scene": "Scene {{n}}: {{title}}",
+                    "sceneStart": "{{scene}} (starts the story)",
+                    "then": "If so:",
+                    "otherwise": "Otherwise:",
+                    "option": "Answer: {{label}}",
+                    "add": "Add…",
+                    "position": "{{n}} of {{total}}. {{reading}}",
+                    "empty": "(not written yet)",
+                    "line": "{{who}}: {{text}}",
+                    "lineEmotion": "{{who}} ({{emotion}}): {{text}}",
+                    "lineThought": "{{who}}, thinking: {{text}}",
+                    "lineThoughtEmotion": "{{who}} ({{emotion}}), thinking: {{text}}",
+                    "choice": "Choice: {{prompt}} ({{n}} answers)",
+                    "branch": "If {{when}}",
+                    "goto": "Go to scene {{scene}}",
+                    "end": "The end",
+                    "direction": "Stage: {{what}}"
+                },
+                "direction": {
+                    "enter": "{{who}} comes on stage",
+                    "leave": "{{who}} leaves",
+                    "pan": "the camera follows {{who}}",
+                    "walk": "{{who}} walks to {{to}}",
+                    "face": "{{who}} turns to {{to}}",
+                    "emote": "{{who}} shows {{glyph}}",
+                    "anim": "{{who}} plays {{name}}",
+                    "pause": "a pause of {{seconds}} s",
+                    "blackOn": "the screen goes black",
+                    "blackOff": "the black lifts",
+                    "whiteOn": "the screen goes white",
+                    "whiteOff": "the white lifts",
+                    "flash": "a flash, {{n}} times",
+                    "shakeLight": "a light shake",
+                    "shakeHeavy": "a heavy shake",
+                    "music": "music: {{track}}",
+                    "musicOff": "the music stops",
+                    "sfx": "sound: {{sound}}",
+                    "set": "raise the flag {{flag}}",
+                    "other": "{{kind}}",
+                    "fixed": "This direction came with a template or a file. It can be moved or deleted here, not changed.",
+                    "kind": {
+                        "enter": "Enter",
+                        "leave": "Leave",
+                        "black": "Black screen",
+                        "pause": "Pause",
+                        "prompt": "Question",
+                        "prop": "Prop",
+                        "cameo": "Cameo",
+                        "white": "White screen",
+                        "music": "Music",
+                        "sfx": "Sound",
+                        "walk": "Walk",
+                        "face": "Turn",
+                        "emote": "Emote",
+                        "pan": "Camera follows",
+                        "shake": "Shake",
+                        "flash": "Flash",
+                        "anim": "Animation",
+                        "rings": "Rings",
+                        "fire": "Fire",
+                        "chains": "Chains",
+                        "silhouette": "Silhouette",
+                        "shade": "Shade",
+                        "ascend": "Ascent",
+                        "set": "Raise a flag"
+                    }
+                },
+                "condition": {
+                    "flag": "the flag {{flag}} is raised",
+                    "choice": "the answer to {{choice}} was {{option}}",
+                    "premise": "the answer to {{premise}} is {{option}}",
+                    "seen": "scene {{scene}} has played",
+                    "not": "not ({{what}})",
+                    "and": " and "
+                },
+                "anchor": {
+                    "keeper": "the Keeper's spot",
+                    "center": "the center",
+                    "left": "the left",
+                    "right": "the right",
+                    "front": "the front",
+                    "back": "the back",
+                    "up": "the top",
+                    "down": "the bottom",
+                    "up-left": "the top left",
+                    "up-right": "the top right",
+                    "down-left": "the bottom left",
+                    "down-right": "the bottom right"
+                },
+                "field": {
+                    "packTitle": "The story's title",
+                    "actTitle": "The act's title",
+                    "sceneTitle": "The scene's title",
+                    "stage": "Stage: {{stage}}",
+                    "music": "Music: {{track}}",
+                    "speaker": "Who speaks: {{who}}",
+                    "emotion": "Face: {{emotion}}",
+                    "say": "What they say",
+                    "thought": "A thought, not said aloud",
+                    "prompt": "The question",
+                    "option": "Answer {{n}}",
+                    "gotoScene": "Go to: {{scene}}",
+                    "direction": "Direction: {{kind}}",
+                    "who": "Who: {{who}}",
+                    "to": "To: {{to}}",
+                    "facing": "Facing: {{to}}",
+                    "glyph": "Shows: {{glyph}}",
+                    "anim": "Animation: {{name}}",
+                    "pause": "How long",
+                    "flash": "How many flashes",
+                    "shake": "How hard",
+                    "sound": "Sound: {{sound}}",
+                    "flag": "The flag's name"
+                },
+                "act": {
+                    "add": "Add an act",
+                    "remove": "Delete this act",
+                    "full": "This story already has as many acts as it can hold.",
+                    "removed": "Act deleted. Undo brings it back."
+                },
+                "scene": {
+                    "add": "Add a scene",
+                    "addAfter": "Add a scene after this one",
+                    "start": "The story starts here",
+                    "remove": "Delete this scene",
+                    "full": "This act already has as many scenes as it can hold.",
+                    "removed": "Scene deleted. Undo brings it back."
+                },
+                "move": {
+                    "up": "Move up",
+                    "down": "Move down",
+                    "edge": "It cannot move any further that way."
+                },
+                "block": {
+                    "remove": "Delete this row",
+                    "removed": "Row deleted. Undo brings it back."
+                },
+                "add": {
+                    "hint": "What comes next?",
+                    "kinds": "Kinds of row",
+                    "line": "A line",
+                    "choice": "A choice",
+                    "branch": "An \"if\"",
+                    "direction": "A stage direction",
+                    "goto": "Go to a scene",
+                    "end": "The end"
+                },
+                "arm": {
+                    "hint": "The rows under this play only when it applies. Use Add… under it to write them."
+                },
+                "option": {
+                    "add": "Add an answer",
+                    "remove": "Remove the last answer"
+                },
+                "branch": {
+                    "when": "Plays when {{when}}.",
+                    "kind": "What it asks",
+                    "seen": "A scene has played",
+                    "flag": "A flag is raised",
+                    "choice": "An answer was picked",
+                    "pick": "Pick which"
+                },
+                "cast": {
+                    "hint": "The Pokémon your story stars, besides you and your Partner.",
+                    "add": "Add a Pokémon",
+                    "name": "Their name (optional)",
+                    "change": "Change the Pokémon",
+                    "remove": "Remove from the cast",
+                    "empty": "No one yet.",
+                    "full": "The cast is full.",
+                    "removed": "Removed from the cast. Lines they had are listed in Check."
+                },
+                "picker": {
+                    "search": "Search",
+                    "clear": "Clear the search",
+                    "none": "Nothing matches.",
+                    "back": "Back",
+                    "speaker": "Who speaks",
+                    "emotion": "Face",
+                    "scene": "Scene",
+                    "flag": "Flag",
+                    "answer": "Answer",
+                    "direction": "Stage direction",
+                    "who": "Who",
+                    "anchor": "Where",
+                    "facing": "Facing",
+                    "glyph": "What shows",
+                    "anim": "Animation",
+                    "sound": "Sound",
+                    "stage": "Stage",
+                    "music": "Music",
+                    "species": "Pokémon"
+                },
+                "music": {
+                    "preview": "Preview this track",
+                    "silence": "Silence",
+                    "keep": "Leave it as it is",
+                    "row": "{{track}} ({{use}})",
+                    "use": {
+                        "explore": "exploring",
+                        "reveal": "a reveal",
+                        "danger": "danger",
+                        "dread": "dread",
+                        "boss": "a boss",
+                        "legendary": "a legend",
+                        "town": "town",
+                        "rest": "rest",
+                        "night": "night",
+                        "heartfelt": "heartfelt",
+                        "triumph": "triumph",
+                        "farewell": "farewell",
+                        "sacred": "sacred",
+                        "sea": "the sea",
+                        "comedy": "comedy",
+                        "festival": "a festival",
+                        "ambience": "ambience"
+                    }
+                },
+                "check": {
+                    "clear": "Nothing to fix. Your story can be played.",
+                    "count": "{{n}} things to fix. Pick one to go to it.",
+                    "finding": "{{where}}: {{what}}",
+                    "castPlace": "Cast, {{who}}",
+                    "code": {
+                        "contract": {
+                            "empty": "This is empty. Write something here.",
+                            "tooLong": "This is too long. Make it shorter.",
+                            "tooMany": "There are too many here. Remove some.",
+                            "tooLarge": "The story is too big to keep. Remove some scenes or lines.",
+                            "shape": "This is not written the way a story can hold. Undo the last change, or delete this row."
+                        },
+                        "unknownSpecies": "There is no Pokémon called {{name}}. Pick another.",
+                        "unknownTrack": "There is no track called {{name}}. Pick another.",
+                        "retiredTrack": "The track {{name}} is no longer offered. Pick another.",
+                        "unknownBackdrop": "There is no painting called {{name}}. Pick another stage.",
+                        "unknownProp": "There is no prop called {{name}}. Delete this row.",
+                        "unknownSound": "There is no sound called {{name}}. Pick another.",
+                        "unknownAnimation": "There is no animation called {{name}}. Pick another.",
+                        "unknownRingLook": "There are no rings called {{name}}. Delete this row.",
+                        "unknownEmotion": "There is no face called {{name}}. Pick another emotion.",
+                        "unknownMap": "There is no map called {{name}}. Pick another stage.",
+                        "mapStageNotYet": "A map cannot be a stage yet. Pick a painting or the blank stage.",
+                        "unknownKey": "One of our lines here is missing from the game. Write your own words instead.",
+                        "keyRenamed": "One of our lines here has moved. Write your own words, or pick the line again.",
+                        "keySplit": "One of our lines here was split in two. Write your own words instead.",
+                        "keyMerged": "One of our lines here was joined with another. Write your own words instead.",
+                        "keyRemoved": "One of our lines here was removed from the game. Write your own words instead.",
+                        "duplicateId": "The name {{name}} is used twice. Delete one of them.",
+                        "unknownAct": "It goes to an act that is gone. Pick another scene.",
+                        "unknownScene": "It names a scene that was deleted. Pick another scene.",
+                        "unknownCast": "{{name}} is not in the cast. Add them on the Cast tab, or pick someone else.",
+                        "unknownBody": "{{name}} is not on stage. Add them to the cast, or pick someone else.",
+                        "unknownAnchor": "This stage has no place called {{name}}. Pick another place.",
+                        "unknownImage": "The picture {{name}} is not in this story. Pick another stage.",
+                        "unknownPremise": "It asks about {{name}}, which the story never asks. Change the condition.",
+                        "unknownPremiseOption": "It names an answer, {{name}}, that the question does not have. Change the condition.",
+                        "unknownChoice": "It asks about the choice {{name}}, which is gone. Change the condition.",
+                        "unknownOption": "It names an answer, {{name}}, that the choice does not have. Change the condition.",
+                        "unknownFlag": "It asks about the flag {{name}}, which nothing raises. Add a \"Raise a flag\" direction, or change the condition.",
+                        "unknownSilhouette": "It names a silhouette, {{name}}, that is not on stage. Delete this row.",
+                        "splitsParty": "A choice that goes to another scene cannot be played by a party. Move the \"Go to\" out of the choice.",
+                        "unsafeText": "This text holds characters a story may not show. Write it again."
+                    }
+                },
+                "preview": {
+                    "line": "Read it in the story box",
+                    "playScene": "Play from this scene",
+                    "playStory": "Play the story",
+                    "fixFirst": "Fix the {{n}} things in Check first.",
+                    "none": "Pick a line, a choice or a scene to preview it."
+                },
+                "played": {
+                    "played": "Back in the editor.",
+                    "noScene": "Your story could not play here. Try again from the town.",
+                    "noCast": "Your story needs your Partner, who has not joined you yet.",
+                    "solo": "This story stands a scene on a map, which plays only when you are on your own. Leave the party to play it.",
+                    "busy": "Your story could not play right now. Try again in a moment, from the town."
+                },
+                "save": {
+                    "new": "A new story. It is kept on this device once you change it.",
+                    "saved": "Saved on this device.",
+                    "pending": "Saving…",
+                    "saving": "Saving…",
+                    "blocked": "Not saved yet: fix the {{n}} things in Check.",
+                    "conflict": "Not saved: this story was changed in another tab.",
+                    "full": "Not saved: this device has no room for it.",
+                    "unavailable": "Not saved: this device cannot keep stories."
+                },
+                "leave": {
+                    "title": "Leave without saving?",
+                    "blocked": "Your last changes cannot be saved until the {{n}} things in Check are fixed. Leaving now loses them.",
+                    "conflict": "This story was changed in another tab, so your last changes were not saved. Leaving now loses them.",
+                    "full": "This device has no room for your last changes. Leaving now loses them.",
+                    "yes": "Leave",
+                    "no": "Keep editing"
+                },
+                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again."
+            },
+            "premise": {
+                "happened": "Already happened",
+                "notYet": "Not yet",
+                "cleared": "Cleared",
+                "notCleared": "Not cleared yet",
+                "guestCame": "A guest came along",
+                "noGuest": "No guest came along",
+                "northDragon": "Which dragon did the team ask?",
+                "none": "None of these"
+            },
+            "catalog": {
+                "title": "Lines from the story"
+            },
+            "player": {
+                "pictureMissing": "A picture belongs here, but it is not on this device. Its words:",
+                "mapStage": {
+                    "title": "Your story",
+                    "staging": "Setting up your story on the map…",
+                    "playing": "Playing your story on the map. Nothing here is kept.",
+                    "returning": "Back to where you were…",
+                    "leave": "Leave story"
+                }
+            },
+            "templates": {
+                "twoFriends": {
+                    "1": "There you are! I looked all over the square for you.",
+                    "2": "For me? Did something happen?",
+                    "3": "Nothing happened. That's the news. A whole day with nothing to do!",
+                    "4": "You had me worried for nothing.",
+                    "5": "So… should we do nothing together?",
+                    "6": "I'd like that.",
+                    "title": "Two friends talk",
+                    "about": "The smallest scene: two Pokémon on the blank stage, a few lines, and a face for each."
+                },
+                "memory": {
+                    "1": "Long before the guild, there was a pond, and a morning like this one.",
+                    "2": "Someone waited by the water every day for a friend who was always late.",
+                    "3": "And one morning, the friend came.",
+                    "4": "I remember that morning.",
+                    "title": "A memory, narrated",
+                    "about": "A painting, the narrator's voice, a cut to black and back, and a pause to let it land."
+                },
+                "fork": {
+                    "title": "A road that forks",
+                    "about": "Scenes in a row: a choice whose answers go to different scenes, and a flag the last scene remembers.",
+                    "crossroads": {
+                        "1": "The path splits in two: woods to the left, a river to the right.",
+                        "2": "Which way do we go?"
+                    },
+                    "way": "Which way?",
+                    "way-opt": {
+                        "woods": "Into the woods",
+                        "river": "Down to the river"
+                    },
+                    "woods": {
+                        "1": "The trees close in overhead. Something rustles.",
+                        "2": "Was that a Pokémon? Or just the wind?"
+                    },
+                    "river": {
+                        "1": "The river runs fast and clear over the stones.",
+                        "2": "Look, you can see the fish!"
+                    },
+                    "home": {
+                        "1": "By evening, the team is home again.",
+                        "woods": "Next time, let's try the river.",
+                        "river": "Next time, let's try the woods."
+                    },
+                    "scene": {
+                        "crossroads": "The crossroads",
+                        "woods": "The woods",
+                        "river": "The river",
+                        "home": "Home"
+                    }
+                },
+                "threeAnswers": {
+                    "title": "A question with three answers",
+                    "about": "A choice with three replies, and what the save remembered turned into a question you answer before it plays."
+                },
+                "burstsIn": {
+                    "title": "Someone bursts in",
+                    "about": "A second speaker who walks on mid-scene, and two Pokémon staged around one spot."
+                },
+                "gangSmoke": {
+                    "title": "The gang and the smoke",
+                    "about": "A cast of three, who is on stage from the start, and the Keeper leaving."
+                },
+                "noFight": {
+                    "title": "No fight tonight",
+                    "about": "A scene with no battle in it: the shape of a quiet scene."
+                },
+                "bell": {
+                    "title": "The bell",
+                    "about": "A cast member with a name of their own, a quiet arrival, and a shadow that walks on."
+                },
+                "shapesDark": {
+                    "title": "Shapes in the dark",
+                    "about": "The memory black, silhouettes and shades: staging without sprites."
+                },
+                "chainsLight": {
+                    "title": "Chains of light",
+                    "about": "The most complex scene: chains, music, sounds, a climb into the sky, and a choice each player answers alone."
+                },
+                "lines": {
+                    "about": "Our words and choices from a scene you have seen, on the blank stage, for you to stage."
+                },
+                "name": {
+                    "chime": "Chime",
+                    "nib": "Nib",
+                    "peachShadow": "A peach-shaped shadow",
+                    "erased": "▯▯▯"
+                }
             }
         }
     },
@@ -18462,7 +19542,8 @@
                 "tormented": "{{name}} is tormented! It can't use {{move}} twice in a row!",
                 "disabled": "{{name}}'s {{move}} is disabled!",
                 "heal-blocked": "{{name}} is under Heal Block! It can't use {{move}}!",
-                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it."
+                "link-moved": "{{second}} moved to slot {{slot}}, under {{first}}, to link with it.",
+                "rank-up": "{{move}} is now Rank {{rank}}!"
             },
             "bag": {
                 "full-stepped-over": "Your bag is full ({{used}}/{{max}})! You stepped over the {{item}}.",
@@ -18524,7 +19605,8 @@
                 "pit-shift": "The pit shifts... it feels like {{dungeon}} here.",
                 "mega-ready": "{{name}} can Mega Evolve! Open the menu (Esc, START or Ⓧ) and choose Mega Evolve.",
                 "mega-wrong-stone": "{{name}} is holding {{stone}}, but only {{species}} can Mega Evolve with it.",
-                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag."
+                "parked-returned": "An unfinished expedition was saved here. Its items ({{count}}) came back to your bag.",
+                "tm-shop-here": "There is a Kecleon TM shop on this floor!"
             },
             "stairs": {
                 "hidden-revealed": "A staircase you have never seen before is here…",
@@ -18654,7 +19736,21 @@
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!",
-                "forme-change": "{{name}} stood back up in a new Forme!"
+                "forme-change": "{{name}} stood back up in a new Forme!",
+                "tell": {
+                    "zangoose-sorry": {
+                        "1": "{{name}}: Sorry! Sorry. Are you okay?",
+                        "2": "{{name}}: Oh no, that one landed. I'm so sorry.",
+                        "3": "{{name}}: Sorry! It's nothing personal! It's a job!",
+                        "4": "{{name}}: Sorry. I'll try to miss next time. I won't, but I'll try."
+                    },
+                    "sableye-brag": {
+                        "1": "{{name}}: Kekeke! Did you see that? Nobody saw that coming!",
+                        "2": "{{name}}: Low blow? It's called technique.",
+                        "3": "{{name}}: Kekeke! Write that one down, it was beautiful.",
+                        "4": "{{name}}: Fair fights are for teams with nothing to steal!"
+                    }
+                }
             },
             "buffer": {
                 "dropped-item": "{{action}} was dropped: no {{item}} left in the bag.",
@@ -18685,6 +19781,9 @@
             "cafeMeal": {
                 "hearty": "A hearty café meal! Your Belly can hold {{bonus}} more this expedition, and it empties more slowly for {{floors}} floors.",
                 "bright": "A bright café meal! Your Belly can hold {{bonus}} more this expedition, and you earn a little more EXP for {{floors}} floors."
+            },
+            "seeded": {
+                "reached-end": "The last floor's stairs lead out. The descent is done!"
             }
         },
         "hud": {
@@ -18764,7 +19863,15 @@
                 "quick_removed": "{{item}} is out of quick slot {{slot}}.",
                 "quick_choose": "Choose for quick slot {{slot}}",
                 "quick_mark": "Slot {{slot}}",
-                "quick_mark_aria": "in quick slot {{slot}}"
+                "quick_mark_aria": "in quick slot {{slot}}",
+                "share_seed": "Share seed"
+            },
+            "rest": {
+                "title": "Save & leave?",
+                "body": "Your team heads home and the expedition waits on the board. Anything picked up, bought or stolen on this floor stays behind, and Poké spent here is not refunded. Take the stairs first to keep it.",
+                "left": "Left behind: {{items}}.",
+                "yes": "Save & leave",
+                "no": "Keep exploring"
             },
             "buffer": {
                 "kind": {
@@ -18978,6 +20085,17 @@
                     "gamepad": "{{rt}} · quick items ({{lt}} · moves)",
                     "touch": "Tap an item · tap outside to cancel"
                 }
+            },
+            "shareSeed": {
+                "title": "Share this seed",
+                "body": "Send this to a friend, or post it for other players. Anyone who types the expedition code in at the town's bulletin board walks these floors and meets these Pokémon, with the same kinds of loot in the same places. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
+                "label": "Seed to share",
+                "line": "{{dungeon}}, seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "line_offline": "{{dungeon}}, offline seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "copy": "Copy",
+                "copied": "Copied. Paste it wherever you're sharing it.",
+                "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",
+                "close": "Close"
             }
         },
         "swap": {
@@ -19050,6 +20168,66 @@
         },
         "pit": {
             "name": "Pit of 104 Trials"
+        },
+        "seeded": {
+            "name": {
+                "daily": "Daily Descent",
+                "weekly": "Weekly Trial"
+            },
+            "refuse": {
+                "daily-generator": "This build plays a different version of today's Daily Descent (gen {{build}}; today's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
+                "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
+            },
+            "give-up": {
+                "title": "Give up this attempt?",
+                "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
+                "yes": "Give up",
+                "no": "Keep going"
+            },
+            "end": {
+                "cleared": "Reached the last floor",
+                "fainted": "The team fainted",
+                "gave_up": "Given up",
+                "cleared_heading": "The descent is done! Your team reached the last floor.",
+                "fainted_heading": "Your team fainted. The attempt ends here.",
+                "gave_up_heading": "You gave the attempt up. It ends here."
+            },
+            "result": {
+                "share_label": "Result to share",
+                "copy": "Copy result",
+                "copied": "Result copied.",
+                "copy_failed": "Couldn't copy. Select the line and copy it yourself.",
+                "close": "Close",
+                "run_daily": "Seed of {{key}}",
+                "run_weekly": "Week {{key}} · {{preset}}",
+                "label": {
+                    "floor": "Deepest floor",
+                    "turns": "Turns",
+                    "time": "Time",
+                    "end": "How it ended"
+                },
+                "value": {
+                    "floor": "B{{floor}}F"
+                },
+                "note_daily": "That was today's one attempt. A new seed comes at 2:00 AM New York time.",
+                "note_best_new": "Your best run of the week so far.",
+                "note_best": "Your best this week: B{{floor}}F in {{time}}."
+            },
+            "share": {
+                "daily": "Daily Descent {{key}} · B{{floor}}F · {{time}} · {{team}}",
+                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}"
+            },
+            "preset": {
+                "kanto-starters": "Kanto Starters",
+                "johto-starters": "Johto Starters",
+                "hoenn-starters": "Hoenn Starters",
+                "sinnoh-starters": "Sinnoh Starters",
+                "guild-apprentices": "Guild Apprentices",
+                "fighting-spirit": "Fighting Spirit",
+                "after-dark": "After Dark",
+                "rough-scales": "Rough Scales"
+            }
         }
     },
     "title": {
@@ -19251,7 +20429,8 @@
             "paused": "Cloud save paused: your sign-in has ended. Your progress is safe on this device. Sign in again to back it up to the cloud.",
             "freshSetAside": "Your cloud save is back on this device. The new game started here was put aside: Settings → Save slots → Download set-aside save keeps it as a file.",
             "freshReplaced": "Your cloud save is back on this device, in place of the new game started here.",
-            "restoredReload": "Your cloud save was loaded, so the game restarted to open it."
+            "restoredReload": "Your cloud save was loaded, so the game restarted to open it.",
+            "correctedReload": "Some values in your save were corrected, so the game restarted to open it."
         }
     },
     "minecraftLink": {
@@ -19397,6 +20576,8 @@
             },
             "notice": {
                 "downloaded": "Your save was downloaded as {{name}}.",
+                "downloadedSigned": "Your save was downloaded as {{name}}, signed by the server as your account's save.",
+                "downloadedUnsigned": "Your save was downloaded as {{name}} from this device's copy. It is not signed by the server, and it loads just the same.",
                 "downloadFailed": "The save could not be downloaded right now. Try again in a moment.",
                 "loading": "Loading the save file, then restarting.",
                 "refused": "The save file could not be loaded right now. Nothing changed."
@@ -20212,6 +21393,7 @@
             "suspended": {
                 "kept": "Your expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}) stays on this device whichever save you choose, and you can rejoin it from town.",
                 "lost": "This device's save has an expedition in {{dungeon}} (B{{floor}}F, items in its bag: {{items}}). Using the cloud save ends it, and those items are lost. Keeping this device's save keeps it.",
+                "ended": "This device's save has an expedition in {{dungeon}} (B{{floor}}F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
                 "pit": "the Pit of 104 Trials",
                 "raid": "the weekly raid",
                 "unknown": "a dungeon"
@@ -20248,5 +21430,82 @@
     },
     "menu_overlay": {
         "label": "Main menu"
+    },
+    "bugReport": {
+        "menu": {
+            "label": "Report a bug",
+            "hint": "Tell the developers about a bug, an idea or a question"
+        }
+    },
+    "player_notices": {
+        "notice": {
+            "heading": {
+                "note": "A note from the Guild",
+                "warning": "A warning from the Guild",
+                "rollback": "Your save was rolled back",
+                "reset": "Your save was reset",
+                "ban": "Online play suspended"
+            },
+            "sent": "Sent {{date}}",
+            "changes_caption": "What changed in your save",
+            "acknowledge": "I understand",
+            "retry": "Try again",
+            "later": "Close for now",
+            "close": "OK",
+            "ack_failed": "Your acknowledgment could not be recorded, and online play stays closed until it is. Check your connection and try again."
+        },
+        "changes": {
+            "what": "What",
+            "before": "Before",
+            "after": "After"
+        },
+        "ban": {
+            "until": "You cannot play online until {{date}}.",
+            "permanent": "You cannot play online. This ban is permanent.",
+            "ended": "This ban has ended, and you can play online again."
+        },
+        "appeal": {
+            "hint": "If you think this is a mistake, you can appeal on the Discord server.",
+            "link": "Appeal on Discord"
+        },
+        "correction": {
+            "title": "Your save was corrected",
+            "body": "Some values in your save were outside what the game allows. The Guild's server corrected them, and your game now uses the corrected save.",
+            "caption": "Corrected values",
+            "close": "OK",
+            "field": {
+                "money": "Money",
+                "bank_money": "Money in the bank",
+                "dungeons_unlocked": "Dungeons unlocked",
+                "level": "{{name}}'s level",
+                "dex_no": "{{name}}'s Pokédex number",
+                "moves": "{{name}}'s moves",
+                "pp": "{{name}}'s PP slots",
+                "bag_qty": "{{name}} in the bag",
+                "storage_qty": "{{name}} in storage"
+            }
+        }
+    },
+    "online_consent": {
+        "label": "Online play notice",
+        "title": "Before you play online",
+        "notice": "Online saves are scanned for unusual activity; a failed scan can lead to items/progress being rolled back or the account reset.",
+        "offline_note": "Staying offline changes nothing about your game. You will be asked again the next time you choose to play online.",
+        "accept": "Accept and play online",
+        "decline": "Stay offline",
+        "sending": "Saving your answer",
+        "failed": "Your answer could not be saved. Check your connection and try again.",
+        "outdated": "This notice has changed since this version of the game. Reload the game to read the new one.",
+        "ban": {
+            "label": "Online play closed",
+            "title": "Online play is closed for this account",
+            "until": "This lasts until {{when}}.",
+            "permanent": "This does not end on its own.",
+            "unknown": "The details could not be loaded right now.",
+            "offline": "You can still play offline.",
+            "appeal": "Appeal this decision",
+            "new_tab": "(opens in a new tab)",
+            "close": "Close"
+        }
     }
 }

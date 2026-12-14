@@ -46,9 +46,13 @@ export class EnemyEntity implements DungeonEntity {
     isRaidBoss = false;
     /** A boss Perish Song reaches (`DungeonEntity.hearsPerishSong`); bosses resist it otherwise. */
     hearsPerishSong = false;
+    /** Ids it never attacks (`DungeonEntity.spares`): a story crew member's tell. */
+    spares?: ReadonlySet<string>;
     isShiny = false;
     /** A party ally's nickname (`DungeonEntity.nickname`); wilds never set it. */
     nickname?: string;
+    /** A roster partner's team move ranks (`DungeonEntity.moveRanks`, doc 87); wilds never set it. */
+    moveRanks?: Readonly<Record<string, number>>;
     /** Kecleon behind his counter: solid, targetable, takes no turn (doc 30 §1.3). */
     isPassive = false;
     /** His own ring tile, to walk back to after a swap (`DungeonEntity.shopPost`). */

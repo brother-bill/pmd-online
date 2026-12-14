@@ -22,6 +22,7 @@ import {
     type WorldNoticeFrame,
     type WorldPayload,
     type WorldPhase,
+    type WorldRecentLine,
     type WorldRefuseReason,
     type WorldRoomKey,
     type WorldRosterEntry,
@@ -71,6 +72,10 @@ import { TickClock } from './tick-clock';
  *  - `onNotice`: the relay's restart notice (`t: 'notice'`, `kind: 'restart'`),
  *    "Zosma restarts in `ms`", before its `bye{restart}`. From the notice on,
  *    ANY close reads as the restart, a 1012 or not (`restartNoticed`).
+ *  - `onRecent`: the room's last few chat lines (`t: 'recent'`), which the
+ *    relay replays on entering a room, so a join or a reconnect picks the
+ *    thread up (owner 2026-12-10). Our own lines are left out: the log
+ *    already has them.
  *
  * The phase allow-list (`WORLD_ACTIONS`) is enforced HERE, on send: an action
  * outside it is inert, so party-only traffic never reaches the socket. The
@@ -101,17 +106,24 @@ export type WorldCloseReason =
      */
     | 'relay-restart'
     /** `leave()` was called. */
-    | 'left';
+    | 'left'
+    /**
+     * api-time wants the online-play notice accepted, and the player declined
+     * it (`WorldTicketRefusal`): they chose to stay offline, which is not a
+     * failure to show.
+     */
+    | 'declined';
 
 /**
  * A `getTicket` rejection that is an ANSWER rather than a failed attempt:
  * api-time will not mint this player a ticket (signed out → `auth`, not on
- * the beta allow-list → `closed`, doc 50 §7.3, §8). The room stops refused
+ * the beta allow-list → `closed`, doc 50 §7.3, §8; a ban from online play →
+ * `banned`; the online-play notice declined → `declined`). The room stops
  * with that reason at once, the way a relay `refuse` does, instead of
  * spending `worldReconnectMaxTries` asking again and reading as "lost".
  */
 export class WorldTicketRefusal extends Error {
-    constructor(readonly reason: Extract<WorldRefuseReason, 'auth' | 'closed'>) {
+    constructor(readonly reason: Extract<WorldRefuseReason, 'auth' | 'closed' | 'banned'> | 'declined') {
         super(`world ticket refused: ${reason}`);
     }
 }
@@ -227,6 +239,13 @@ export class WorldRoom implements Room {
     onCafe: ((cafe: WorldCafeServerFrame | null) => void) | null = null;
     /** Called with every restart notice the relay sends this session (after `welcome`). */
     onNotice: ((notice: WorldNoticeFrame) => void) | null = null;
+    /**
+     * Called with the room's recent chat when the relay replays it on our
+     * entering the room we are in now, oldest first, our own lines left out.
+     * The `chat` action's receiver never sees these: they are history, not
+     * lines said now.
+     */
+    onRecent: ((lines: readonly WorldRecentLine[]) => void) | null = null;
     /**
      * Every presence record one frame brought (a `peers` join, a `tick`),
      * merged full, delivered ONCE per frame instead of once per peer through
@@ -762,7 +781,21 @@ export class WorldRoom implements Room {
             case 'notice':
                 this.noticeFrame(frame);
                 return;
+            case 'recent':
+                this.recentFrame(frame);
+                return;
         }
+    }
+
+    /**
+     * The room's recent chat: only for the room we are in (a replay of one
+     * we already left is stale), and never our own lines, which the log
+     * holds already. `chat` is the one action it can carry.
+     */
+    private recentFrame(frame: Extract<WorldServerFrame, { t: 'recent' }>): void {
+        if (frame.room !== this.room || this.kinds.get('chat')?.kind !== 'msg') return;
+        const lines = frame.lines.filter(line => line.from !== this.self);
+        if (lines.length > 0) this.onRecent?.(lines);
     }
 
     /** "Zosma restarts in `ms`": remembered for the close that follows, and handed on. */

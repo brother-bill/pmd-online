@@ -2,7 +2,7 @@ import { DANGER_RANGE_TILES } from '../multiplayer/lib/floor-state';
 import type { TypeName } from '@pkmn/data';
 import {
     ACQUISITION_CONFIG, BOARD_REWARD_TUNING, MARKET_CONFIG, MissionSchema, RAID_FLOORS, RAID_SCHEDULE, WARES_CONFIG, WORLD_CAPACITY_DEFAULT,
-    RESCUE_THANKS_POKE_CAP, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
+    RESCUE_THANKS_POKE_CAP, WORLD_RECENT_CHAT_MAX, WORLD_RECENT_CHAT_MAX_AGE_MS, isVaultEligible, rollBoardReward, stallSlotsForTier, type BoardDifficulty,
 } from '@singularity/pmd-contracts';
 import { BALANCE, BOARD } from '../../shared/config/balance.config';
 import {
@@ -69,7 +69,7 @@ import { CALCULATOR_SECTION_ID } from './damage-calculator/calculator-link';
 import { FLOOR_GENERATION_SECTION_ID } from './lib/floor-generation';
 import { evolutionLine } from './lib/evolution-line';
 import { evolvesElsewhere, regionalForm, regionalFormNames } from './lib/regional-forms';
-import { regionalEvolutions, regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
+import { regionalSpringRows, registerTakesRegionalForms } from './lib/regional-springs';
 import { evolutionShort } from './lib/spawn-words';
 import { chanceText, commas, listAnd, listOr, oneIn, percent, sentenceCase, turnSpan, wikiSection } from './lib/wiki-words';
 import {
@@ -223,6 +223,29 @@ export const BLOCKED_MOVES: WikiTable = {
         }),
 };
 
+// ─── Move ranks ───
+
+/**
+ * The five ranks (doc 87 §3, MR-6), every cell read from `BALANCE.moveRanks`,
+ * so a retuned number changes the page with it.
+ */
+export const MOVE_RANK_TABLE: WikiTable = {
+    caption: 'Move ranks: the points each rank needs, and what it adds in total',
+    headings: ['Rank', 'Points to reach it', 'Power', 'Accuracy (some moves)', 'Max PP'],
+    rows: BALANCE.moveRanks.thresholds.map((points, i) => {
+        const { powerPercent, accuracyBonus, ppBonus } = BALANCE.moveRanks;
+        return [
+            String(i + 1),
+            String(points),
+            powerPercent[i] > 0 ? `+${powerPercent[i]}%` : 'Base',
+            accuracyBonus[i] > 0 ? `+${accuracyBonus[i]}` : 'Base',
+            ppBonus[i] > 0 ? `+${ppBonus[i]}` : 'Base',
+        ];
+    }),
+};
+
+const MOVE_RANK_CAP = BALANCE.moveRanks.thresholds[BALANCE.moveRanks.thresholds.length - 1];
+
 // ─── Status conditions ───
 
 export const STATUS_TABLE: WikiTable = {
@@ -305,6 +328,42 @@ function regularAttackShare(usable: number): number {
     return regular / (regular + usable * BALANCE.enemyMoveAiWeight);
 }
 
+/**
+ * The wiki's words for the two wild-enemy tables in `BALANCE`, so the page
+ * quotes the numbers the engine reads (docs/audit/wild-move-variance.md §8).
+ */
+
+/** "a, b and c" */
+function list(parts: readonly string[]): string {
+    return parts.length < 2 ? (parts[0] ?? '') : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+}
+
+/**
+ * `enemyDamageScalarByLevel` in words: "×0.9 up to level 15, ×1.2 up to
+ * level 35, ×1.5 up to level 50 and ×0.9 from level 51, by the attacker's
+ * level".
+ */
+export const ENEMY_DAMAGE_SCALAR_WORDS: string = (() => {
+    const rows = BALANCE.enemyDamageScalarByLevel;
+    const parts = rows.map((row, i) =>
+        Number.isFinite(row.maxLevel)
+            ? `×${row.scalar} up to level ${row.maxLevel}`
+            : i > 0
+              ? `×${row.scalar} from level ${rows[i - 1]!.maxLevel + 1}`
+              : `×${row.scalar} at every level`,
+    );
+    return `${list(parts)}, by the attacker’s level`;
+})();
+
+/**
+ * `enemyMoveBpCapByDL` in words: "nothing above 40 power up to dungeon
+ * level 10, 60 up to 25 and 80 up to 50". The uncapped rows say nothing.
+ */
+export const ENEMY_BP_CAP_WORDS: string = (() => {
+    const capped = BALANCE.enemyMoveBpCapByDL.filter(row => Number.isFinite(row.bpCap));
+    return `nothing above ${list(capped.map((row, i) => (i === 0 ? `${row.bpCap} power up to dungeon level ${row.maxDL}` : `${row.bpCap} up to ${row.maxDL}`)))}`;
+})();
+
 /** A full moveset, the case the draw's shares are quoted for, and how the page says it. */
 const FULL_MOVESET = 4;
 const FULL_MOVESET_WORDS = 'four moves';
@@ -319,7 +378,7 @@ export const WILD_MOVE_TEXT: readonly string[] = [
     'A wild Pokémon always knows the last move it learned by leveling up. Its other moves are drawn at random from the ones it learned before, so two of one species on the same floor can know different moves.',
     `Each turn it draws between the moves it can use and its regular attack. The fewer moves it can use, the likelier the regular attack: with ${FULL_MOVESET_WORDS}, each move comes up ${percent((1 - regularAttackShare(FULL_MOVESET)) / FULL_MOVESET)} of the time and the regular attack ${percent(regularAttackShare(FULL_MOVESET))}; with one move, the regular attack comes up ${percent(regularAttackShare(1))} of the time.`,
     'If the drawn move cannot reach you, it uses its regular attack when it stands beside you, and takes a step when it does not.',
-    'Early enemies never use very strong moves.',
+    `Early enemies never use very strong moves: ${ENEMY_BP_CAP_WORDS}.`,
     'Bosses keep their own moves and their own way of choosing them.',
 ];
 
@@ -651,12 +710,29 @@ const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
  * `foundIn`) for every regional form, so a spawn row that names one fails
  * there until it is added here. A form not listed lives in no dungeon.
  */
-export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {};
+export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>> = {
+    // Wave 1, the Alolan forms (#6340, owner 2026-12-10).
+    'Vulpix-Alola': ['mt-faraway'],
+    'Sandshrew-Alola': ['aegis-cave-ice'],
+    'Diglett-Alola': ['aegis-cave-steel'],
+    'Rattata-Alola': ['foggy-forest'],
+    'Raticate-Alola': ['foggy-forest'],
+    'Meowth-Alola': ['the-nightmare'],
+    'Persian-Alola': ['the-nightmare'],
+    'Marowak-Alola': ['dark-crater'],
+    'Dugtrio-Alola': ['mt-steel-depths'],
+    'Geodude-Alola': ['amp-plains'],
+    'Graveler-Alola': ['amp-plains'],
+    'Golem-Alola': ['far-amp-plains'],
+    'Sandslash-Alola': ['vast-ice-mountain'],
+    'Ninetales-Alola': ['vast-ice-mountain'],
+    'Raichu-Alola': ['electric-maze'],
+    'Exeggutor-Alola': ['joyous-tower'],
+    'Grimer-Alola': ['poison-maze'],
+    'Muk-Alola': ['murky-cave'],
+};
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
-
-/** The forms a regional Spring evolves a Pokémon into (`regionalEvolutions`). */
-const SPRING_FORMS = new Set(regionalEvolutions().map(evo => evo.to));
 
 /** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
@@ -667,8 +743,12 @@ const REGIONAL_FORMS = regionalFormNames().map(name => {
         form: regionalForm(name)!,
         types: gen.species.get(name)?.types ?? [],
         dungeons: dungeons.map(dungeonName),
-        /** Nothing but the Minecraft server brings one: no dungeon, and no Spring evolves into it. */
-        travelOnly: dungeons.length === 0 && !SPRING_FORMS.has(name),
+        /**
+         * Nothing but the Minecraft server brings one: no dungeon, and no Spring
+         * evolves into it (its region's Spring from a usual form, or any Spring
+         * from a form of its region, as Vulpix-Alola into Ninetales-Alola).
+         */
+        travelOnly: dungeons.length === 0 && !(family?.steps.some(step => step.to === name) ?? false),
         evolution: evolutionShort({ name, family, evolvesElsewhere: evolvesElsewhere(name, family) }),
         evolvesHere: family?.steps.filter(step => step.from === name) ?? [],
     };
@@ -704,8 +784,8 @@ export const REGIONAL_HOMES_LINE = [
     : `${REGIONAL_WILD_COUNT} regional forms live in a dungeon, named in the table.`,
     'Every regional form also travels here from the Minecraft server, where one caught in its form keeps it, and its own types.',
     REGIONAL_TRAVEL_ONLY.length > 0
-        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at the Luminous Spring in its own region.`
-        : 'Every one of them can also be met in a dungeon or evolved into at the Luminous Spring in its own region.',
+        ? `${REGIONAL_TRAVEL_ONLY.length} of them come only that way; each of the others also lives in a dungeon or is evolved into at a Luminous Spring.`
+        : 'Every one of them can also be met in a dungeon or evolved into at a Luminous Spring.',
 ].join(' ');
 
 /** The forms the Spring evolves, as sentences: `Linoone-Galar into Obstagoon at level 35`. */
@@ -828,8 +908,9 @@ function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTabl
     return {
         caption,
         headings: ['Item', 'What it does'],
+        // A retired item is sold and found nowhere, so no page lists it.
         rows: Object.values(ITEM_REGISTRY)
-            .filter(match)
+            .filter(item => !item.retired && match(item))
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(item => [item.name, itemLine(item)]),
     };
@@ -2067,6 +2148,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Tiny Woods, first floor: the leader walks to the stairs and steps on them, and the second floor begins.' } },
             { title: 'Ending a run', bullets: [
                 'Beat the boss to finish the run. An Escape Orb also takes you home with everything you carry.',
+                'Rest (save & leave) in the dungeon menu parks the run on the expedition board, to resume later on the same floor. Its items are new when you come back, so the floor you leave from keeps nothing you gained on it: what you picked up, bought or stole there stays behind, and Poké spent there is not refunded. Take the stairs first to keep it. The prompt lists what would stay behind.',
                 `If your leader faints on a solo run, the team collapses: you lose the Poké you carried and about ${percent(BALANCE.collapseItemLossPct)} of the bag. Money banked with Persian and storage are safe. A friend can rescue you instead.`,
             ] },
             { title: 'The story and the map', paragraphs: [
@@ -2149,7 +2231,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
                 'Monster Houses: a room full of enemies that wakes all at once.',
-                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price.`,
+                `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
                 `Shiny Pokémon: about 1 in ${Math.round(1 / BALANCE.shinySpawnChance)} wild Pokémon and 1 in ${Math.round(1 / BALANCE.shinyBossChance)} bosses, but only 1 in ${Math.round(1 / BALANCE.legendaryShinyChance)} legendaries. A recruited shiny stays shiny.`,
@@ -2240,7 +2322,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
-                `An enemy hitting your side: ×${BALANCE.enemyDamageScalar}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
+                `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
                 'A hit with a ×0 type factor (the two pairings under the type chart) does 0 instead. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
             ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
@@ -2320,6 +2402,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             'src/app/shared/lib/pokemon-data/move-rules/ally-heal.ts',
             'src/app/shared/lib/pokemon-data/move-rules/recoil-drain.ts',
             'src/app/shared/lib/pokemon-data/move-range-tiles.ts',
+            'src/app/shared/lib/pokemon-data/move-ranks.ts',
         ],
         topics: [
             { title: 'Withheld moves', paragraphs: [
@@ -2333,6 +2416,13 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The move cards, the Moves page and a move’s details each show its reach, with the tile count where it has one.',
                 'At a wall corner, the regular attack and moves aimed at the tile in front cannot hit diagonally past it, unless the move cuts corners, as Ember does. Two-tile moves such as Quick Attack, lines and thrown items always can. Wild Pokémon and partners aim a two-tile move past a corner only when it cuts corners, as Vine Whip does.',
             ], difference: 'Surf and Earthquake hit the area around you, partner included. Check a move’s reach before using it.' },
+            { title: 'Move ranks', paragraphs: [
+                `Your team’s moves grow with use. Each time a move deals damage to a foe it earns ${BALANCE.moveRanks.pointsPerDamagingUse} point${BALANCE.moveRanks.pointsPerDamagingUse === 1 ? '' : 's'} toward its rank (not your team rank), however many foes or hits it struck, up to ${BALANCE.moveRanks.maxPointsPerMovePerFloor} points per move on one floor. Enough points take the move up a rank, from Rank 1 to Rank ${BALANCE.moveRanks.thresholds.length}, and points stop at ${MOVE_RANK_CAP}.`,
+                'A rank belongs to the move, not to one Pokémon: every Pokémon on your team that knows the move uses it at the team’s rank, and a Pokémon that learns it later gets the rank at once. A rank-up takes effect on the move’s next use.',
+                `The bonuses are small on purpose. Power rises a little at each rank. Accuracy rises only for moves whose accuracy is ${BALANCE.moveRanks.accuracyBase.min} to ${BALANCE.moveRanks.accuracyBase.max}, never above ${BALANCE.moveRanks.accuracyCeiling}, so no move becomes a sure hit. Max PP rises by a flat amount.`,
+                'Status moves, fixed-damage moves, one-hit KOs, the counter family, Magnitude, Return and Frustration do not rank. The move lists show every other move’s rank and how far it is to the next as a bar, and say “Doesn’t rank” for the rest.',
+                'Partners rank the moves they use too. Wild Pokémon, bosses, guests and escorts always use Rank 1, and so does everyone in a dojo spar or the Colosseum. In a co-op party, each player’s team uses its own ranks.',
+            ], table: MOVE_RANK_TABLE },
             { title: 'PP and sealed moves', bullets: [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
@@ -2511,7 +2601,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
-                'A regional form, like Alolan Raichu, is evolved into only at the Luminous Spring in its own region: Saltlight, Skyreach Steps or Harrowfield.',
+                'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
                 'Evolving keeps your moves, experience and party slot.',
             ], difference: 'Nothing needs a trade or friendship: a Link Cable, an item, an IQ or a Luminous Ribbon takes their place.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution & evolution items: every condition, and Eevee’s evolutions')] },
@@ -2596,7 +2686,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet.`] : []),
             ], table: REGIONAL_FORM_TABLE,
             ...(REGIONAL_REGISTER_PENDING ? {
-                note: 'A Pokémon registered with the Guild Register cannot take a regional form yet, because the register does not record those evolutions. It can still take the usual form.',
+                note: 'A Pokémon registered with the Guild Register cannot evolve from a usual form into a regional one, because the register does not record those evolutions. It can still take the usual form, and a regional form it already is still evolves along its own line.',
             } : {}) },
         ],
     },
@@ -2677,12 +2767,14 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'The board takes only a few SOS calls from you at once, and a few more in a day. Past that, the SOS goes out as a rescue code.',
                 'The item you offered cannot be changed once the SOS is up.',
                 'You can send back a rescuer who has not set out yet, or one who set out a good while ago, so that another rescuer can take your SOS. That costs you nothing.',
+                'If the guild cannot be reached when a rescuer gets to your team, the rescue still counts. The rescuer’s run goes on as before, and the rescue is confirmed and turned in for them once the guild answers.',
             ] },
             { title: 'Rescue codes', paragraphs: [
                 'A rescue code works with no account, no board and no connection. Anyone with the game can answer it.',
                 'A code rescue pays the rescuer the same rank points and item as a board one, but carries no offered item and no thank-you. A code SOS does not expire: it waits until you give up on it, and then the collapse penalty applies.',
                 'If the same team is also on the board, whoever reaches you first brings you home.',
-                'The same screen shares an expedition: a code that starts a friend’s run in a dungeon on the floors yours will have, with the same Pokémon on them. The items on those floors, buried and boxed ones included, and which Pokémon are shiny are rolled fresh for every run, so a code never promises an item or a shiny.',
+                'The same screen shares an expedition: a code that starts a friend’s run in a dungeon on the floors yours will have, with the same Pokémon on them and the same kinds of loot in the same places: a pile of Poké, a treasure, or an everyday item. What each item turns out to be, buried and boxed ones included, and which Pokémon are shiny are rolled fresh for every run, so a code never promises an item or a shiny.',
+                'In a dungeon, Share seed in the menu gives the run you are on as one line to paste: the dungeon, the seed, its expedition code and the game version.',
             ], diagram: RESCUE_CODE_STEPS, difference: 'Rescue codes are this game’s own format. Wonder Mail from the original games does not work.' },
         ],
     },
@@ -2760,6 +2852,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Quick Chat is a fixed set of phrases. Team rank unlocks more.',
                 'Team Talk is free typing within your party.',
                 'Emotes are bought in town and played from a wheel.',
+                'While chat is open, press another player’s line for what you can do about them: View profile, Add friend, Mute or Report. Nothing happens until you pick one.',
+                `In Zosma, walking into a place shows its last ${WORLD_RECENT_CHAT_MAX} lines from the past ${WORLD_RECENT_CHAT_MAX_AGE_MS / 60_000} minutes, so joining or reconnecting picks the conversation up.`,
             ] },
         ],
     },
@@ -3191,7 +3285,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                     ? [`A few Pokémon hold two abilities that change damage on the same side of a hit, and only the first counts: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}. See Abilities.`]
                     : [],
                 ...(REGIONAL_STUCK.length > 0 ? [`No Luminous Spring evolves ${listAnd(REGIONAL_STUCK)} into its regional evolution yet. See Where Pokémon live.`] : []),
-                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve into a regional form yet. See Where Pokémon live.'] : []),
+                ...(REGIONAL_REGISTER_PENDING ? ['A registered Pokémon cannot evolve from a usual form into a regional one. See Where Pokémon live.'] : []),
                 'No item shows unfound traps on the map.',
                 'Dark floors work, but no dungeon is dark yet.',
                 'The weekly raid does not scale to your team, so a weak team can enter a fight too hard for it.',
