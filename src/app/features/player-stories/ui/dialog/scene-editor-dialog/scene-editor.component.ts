@@ -17,7 +17,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_PACK_LIMITS, checkScenePack } from '@singularity/pmd-contracts';
-import type { ScenePack, ScenePackBlock, ScenePackCondition, ScenePackSpeaker, ScenePackText } from '@singularity/pmd-contracts';
+import type { ScenePack, ScenePackBlock, ScenePackCastMember, ScenePackCondition, ScenePackSpeaker, ScenePackText } from '@singularity/pmd-contracts';
 import { SCENE_EDITOR_DIALOG, type SceneEditorDialogData } from '../../../../../core/dialogs/scene-editor.dialog';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { injectDialogData } from '../../../../../core/services/dialog/dialog-key';
@@ -34,7 +34,7 @@ import { PmdScrollShellComponent } from '../../../../../shared/components/scroll
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
-import { loadSpeciesArt, speciesPortrait, type SpeciesArt } from '../../../../../shared/lib/portraits/species-portrait';
+import { loadSpeciesArt, portraitOf, portraitSubjectKey, type SpeciesArt } from '../../../../../shared/lib/portraits/species-portrait';
 import {
     ANCHOR_CHOICES,
     ANIM_CHOICES,
@@ -316,11 +316,11 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                     @for (member of pack.cast; track member.id; let i = $index) {
                                         <li class="cast-member" [attr.data-cast]="member.id">
                                             <div class="cast-head">
-                                                @if (art()[member.species]?.url; as url) {
+                                                @if (artOf(member)?.url; as url) {
                                                     <img class="portrait" [src]="url" alt="" width="40" height="40" />
                                                 }
                                                 <span class="cast-species">{{ member.species }}</span>
-                                                <app-species-art-note [status]="art()[member.species]?.status" />
+                                                <app-species-art-note [status]="artOf(member)?.status" />
                                             </div>
                                             <label class="field-label" [for]="'cast-name-' + i">{{ t(K + '.cast.name') }}</label>
                                             <input type="text" class="text-field" [id]="'cast-name-' + i" [attr.data-field]="'castName' + i"
@@ -1021,6 +1021,12 @@ export class SceneEditorComponent {
             const index = this.rows().findIndex(row => row.id === this.cursorId());
             const list = this.outlineList();
             if (list && index >= 0) untracked(() => list.moveTo(index));
+        });
+
+        // The Cast tab's faces: each member's own, fetched when the tab shows them.
+        effect(() => {
+            const cast = this.tab() === 'cast' ? (this.pack()?.cast ?? []) : [];
+            untracked(() => cast.forEach(member => this.loadArt(member)));
         });
 
         // B on a pad goes back a level, as Escape does, before it closes anything.
@@ -1792,7 +1798,6 @@ export class SceneEditorComponent {
                 this.session.seal();
                 if (member) this.session.apply(p => updateCast(p, member.id, { species }));
                 else if (!this.session.apply(p => addCast(p, species)?.pack ?? null)) this.message.set(this.t(`${K}.cast.full`));
-                this.loadArt(species);
             },
         });
     }
@@ -1804,12 +1809,25 @@ export class SceneEditorComponent {
         this.focusField('castAdd');
     }
 
-    /** A portrait and art status, fetched only for a species the player picked (doc 90 §4.3). */
-    private loadArt(species: string): void {
-        if (this.art()[species]) return;
-        void loadSpeciesArt(this.portraits, speciesPortrait(species))
-            .then(art => this.art.update(all => ({ ...all, [species]: art })))
-            .catch(() => this.art.update(all => ({ ...all, [species]: { url: null, status: null } })));
+    /** A cast member's portrait and art status, once fetched. */
+    protected artOf(member: ScenePackCastMember): SpeciesArt | undefined {
+        return this.art()[portraitSubjectKey(portraitOf(member))];
+    }
+
+    /**
+     * A cast member's portrait and art status (doc 90 §4.3): fetched only for
+     * a Pokémon in the cast, never for a row of the picker passed over. The
+     * face is that member's, coat included (a pack's cast may be shiny), so it
+     * is `portraitOf`, never the species' plain face.
+     */
+    private loadArt(member: ScenePackCastMember): void {
+        const subject = portraitOf(member);
+        const key = portraitSubjectKey(subject);
+        if (this.art()[key]) return;
+        this.art.update(all => ({ ...all, [key]: { url: null, status: null } }));
+        void loadSpeciesArt(this.portraits, subject)
+            .then(art => this.art.update(all => ({ ...all, [key]: art })))
+            .catch(() => undefined);
     }
 
     // ── check ─────────────────────────────────────────────────────────────
