@@ -46,6 +46,8 @@ export interface StoryDescentDef {
      * Three (doc 71 A4-5c, Phase 1). A member with `mercy` reads that
      * `loyal-mercy-*` choice: `kind` brings it in weaker
      * (`BALANCE.loyalMercyHpScale`), the one mechanical ripple (doc 71 §13).
+     * Members with a `wave` stand one at a time (`descentCrewOpening`,
+     * `boss-waves.ts`).
      */
     crew?: readonly DescentCrewMember[];
     /**
@@ -73,18 +75,44 @@ export interface DescentCrewMember {
     dexNo: number;
     /** The `loyal-mercy-<friend>` choice id whose `kind` answer weakens this member. */
     mercy?: string;
+    /**
+     * The wave this member fights in (doc 71 A4-5c: "three waves … one at a
+     * time"), counted from 1. A member with no wave stands from the start;
+     * wave 1 stands beside it, and each later wave stands on the tile the
+     * one before it fell on (`boss-waves.ts`). One member per wave.
+     */
+    wave?: number;
 }
 
 /**
- * Phase 1 of the finale: Pecharunt, then the Loyal Three, each answering to
- * the team's `loyal-mercy-*` (doc 71 §13.2, `loyalMercyChoiceId`).
+ * Phase 1 of the finale: Pecharunt, then the Loyal Three as three waves,
+ * one at a time, each answering to the team's `loyal-mercy-*` (doc 71
+ * §13.2, `loyalMercyChoiceId`).
  */
 export const CHASM_CREW: readonly DescentCrewMember[] = [
     { species: 'Pecharunt', dexNo: 1025 },
-    { species: 'Okidogi', dexNo: 1014, mercy: 'loyal-mercy-okidogi' },
-    { species: 'Munkidori', dexNo: 1015, mercy: 'loyal-mercy-munkidori' },
-    { species: 'Fezandipiti', dexNo: 1016, mercy: 'loyal-mercy-fezandipiti' },
+    { species: 'Okidogi', dexNo: 1014, mercy: 'loyal-mercy-okidogi', wave: 1 },
+    { species: 'Munkidori', dexNo: 1015, mercy: 'loyal-mercy-munkidori', wave: 2 },
+    { species: 'Fezandipiti', dexNo: 1016, mercy: 'loyal-mercy-fezandipiti', wave: 3 },
 ];
+
+/**
+ * The crew members whose wave comes after the first, in the order they
+ * stand (wave 2, then 3 …); empty for a crew with no waves.
+ */
+export function descentCrewWaves(crew: readonly DescentCrewMember[]): DescentCrewMember[] {
+    return crew.filter(member => member.wave !== undefined).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0));
+}
+
+/**
+ * The members standing when the fight opens, in spawn-slot order: every
+ * member with no wave, and the first wave. A crew with no waves stands
+ * whole, as before.
+ */
+export function descentCrewOpening(crew: readonly DescentCrewMember[]): DescentCrewMember[] {
+    const first = descentCrewWaves(crew)[0];
+    return crew.filter(member => member.wave === undefined || member === first);
+}
 
 /** Act 4's eight (doc 71 §1: lengths as approved in §17 Q4, the band as lowered in R59). */
 export const STORY_DESCENTS: readonly StoryDescentDef[] = [
@@ -126,7 +154,9 @@ export function storyDescentDungeon(def: DungeonDef, descent: StoryDescentDef, l
     const dark = descent.dark && !lit ? { darkness: [{ floors: descent.dark.floors, level: 'dark' as const }] } : {};
     const crew = descent.crew;
     if (!crew?.length) return { ...def, floors, ...dark };
-    return { ...def, floors, ...dark, boss: { ...def.boss, species: crew[0].species, dexNo: crew[0].dexNo, count: crew.length } };
+    // One spawn slot per body standing at the start: later waves stand on a fallen one's tile.
+    const opening = descentCrewOpening(crew);
+    return { ...def, floors, ...dark, boss: { ...def.boss, species: opening[0].species, dexNo: opening[0].dexNo, count: opening.length } };
 }
 
 /**

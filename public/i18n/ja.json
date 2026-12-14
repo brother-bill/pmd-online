@@ -1964,6 +1964,13 @@
                     },
                     "unlock": {
                         "after": "{{name}}の場面が すべて終わると開く。ダンジョンをクリアするだけでは 開かない。"
+                    },
+                    "vows": {
+                        "heading": "きみ自身の 言葉で",
+                        "lake": "みずうみで 言ったこと",
+                        "wells": "井戸の山で 言ったこと",
+                        "left": "旅立つときに 言ったこと",
+                        "kept": "持っておいたもの"
                     }
                 },
                 "keys": {
@@ -18679,6 +18686,7 @@
                 "speed-boost": "{{name}}の かそくで いどうそくどが あがった！",
                 "aftermath": "{{name}}の ゆうばくが さくれつした！",
                 "blocked-move": "{{name}}の {{ability}}が {{move}}を ふせいだ！",
+                "bounced": "{{name}}の {{ability}}が {{move}}を はねかえした！",
                 "shrugged": "{{name}}の {{ability}}で こうげきは きかなかった！",
                 "prevents-explosions": "{{name}}の {{ability}}で ばくはつが ふうじられている！",
                 "anger-point": "{{name}}の {{ability}}で こうげきと とくこうが さいだいまで あがった！",
@@ -19405,6 +19413,7 @@
                 "teleported": "{{name}}は とうぎじょうの むこうへ テレポートした！",
                 "called-help": "{{name}}は なかまを よんだ！",
                 "forme-change": "{{name}}は あたらしい フォルムで たちあがった！",
+                "wave": "{{name}}が たたかいに くわわった！",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}「ごめん！ ごめん。だいじょうぶ？」",

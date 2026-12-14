@@ -17,6 +17,7 @@ import {
     moveRankStep,
     ohkoAccuracy,
     ohkoRefusal,
+    pmdGenerations,
     stageToMultiplier,
     variableMoveType,
 } from '../../../../shared/lib/pokemon-data';
@@ -26,13 +27,22 @@ import { getItemDef } from '../../../../shared/config/item-registry';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
-import { hasAfflictingStatus, hasStatus, hasSureShot, isExposed, isPoisoned, statusAccuracyStages } from './status-engine';
+import {
+    countsAsAsleep,
+    hasAfflictingStatus,
+    hasStatus,
+    hasSureShot,
+    isExposed,
+    isPoisoned,
+    statusAccuracyStages,
+} from './status-engine';
 import {
     abilityAccuracyStageBonus,
     abilityEvasionStageBonus,
     abilityIgnoresAccuracyStages,
     abilityNormalizes,
     abilityPairSpecialScalar,
+    abilityStatusMoveAccuracyScalar,
     activeAbilities,
     activeAbility,
 } from './ability-engine';
@@ -63,6 +73,8 @@ export interface StrikeUse {
     damageScale?: number;
     /** Another move called this one (`EntityAction.calledMove`): it fights at rank 1 (doc 87 §4). */
     calledMove?: boolean;
+    /** A Magic Bounce turned this status move back on its user, and it is not turned again. */
+    bounced?: boolean;
 }
 
 /**
@@ -78,9 +90,13 @@ export interface StrikeUse {
  * +1 a rank for a 70–95 move, never above 95, `strikeMoveRank`), and the
  * stages, weather and IQ skills apply after it as before. `use` says
  * whether another move called this one, which is rank 1.
+ *
+ * Wonder Skin on `target` scales a status move another Pokémon aims at it
+ * (`abilityStatusMoveAccuracyScalar`), after the rank, and only when the
+ * move can miss: PMD's sure hit (0) stays 0, so no draw is added.
  */
 export function strikeMoveAccuracy(
-    move: Pick<PMDMove, 'id' | 'accuracy'> | null,
+    move: Pick<PMDMove, 'id' | 'accuracy' | 'category'> | null,
     attacker: DungeonEntity,
     target: DungeonEntity,
     weather?: string | null,
@@ -91,12 +107,19 @@ export function strikeMoveAccuracy(
     if (!move) return accuracy;
     if (moveDamageRule(move.id) !== 'ohko') {
         const rank = strikeMoveRank(attacker, move.id, use);
-        return rank === 1 ? accuracy : accuracy + moveRankStep(move.id, rank).accuracyBonus;
+        const ranked = rank === 1 ? accuracy : accuracy + moveRankStep(move.id, rank).accuracyBonus;
+        return ranked > 0 && attacker.id !== target.id ? ranked * wonderSkinScalar(move, target) : ranked;
     }
     const user = { level: attacker.stats.level, boss: !!(attacker.isBoss || attacker.isRaidBoss) };
     const foe = { level: target.stats.level, boss: !!(target.isBoss || target.isRaidBoss) };
     if (ohkoRefusal(user, foe)) return null;
     return ohkoAccuracy(accuracy, user.level, foe.level);
+}
+
+/** Wonder Skin's scale on `move` aimed at `target` (1 for any other move or body). */
+function wonderSkinScalar(move: Pick<PMDMove, 'id' | 'category'>, target: DungeonEntity): number {
+    if (move.category !== 'Status') return 1;
+    return abilityStatusMoveAccuracyScalar(target, pmdGenerations.get(9).moves.get(move.id));
 }
 
 /**
@@ -407,9 +430,10 @@ export function strikeDamageContext(
         defenderHpFraction: target.stats.maxHp > 0 ? target.stats.hp / target.stats.maxHp : 1,
         // Guts / Marvel Scale want "is something WRONG with it" —
         // the defensive half lives in the same array, and a Reflect
-        // is not a burn to profit from.
+        // is not a burn to profit from. A Comatose target counts as
+        // asleep, so Hex hits it as it hits a sleeper.
         attackerHasStatus: hasAfflictingStatus(attacker),
-        defenderHasStatus: hasAfflictingStatus(target),
+        defenderHasStatus: hasAfflictingStatus(target) || countsAsAsleep(target),
         // Venoshock's rule: poison alone, not any affliction.
         defenderPoisoned: isPoisoned(target),
         isCritical,

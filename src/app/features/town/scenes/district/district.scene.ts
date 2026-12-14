@@ -60,6 +60,9 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
+import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
+import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
+import { emoteBellSfx } from './emote-bell';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -549,6 +552,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * at home, north or south never left the log.
      */
     private chatLayer?: SceneChatLayer;
+    /**
+     * The story's key items as this save holds them, for the bell an emote
+     * rings (`emoteBellSfx`): read on arrival and again after every story
+     * write, so an emote, which cannot wait on a read, asks this copy.
+     */
+    private emoteBellItems: readonly HeldKeyItem[] = [];
+    /** Which read of `emoteBellItems` is the latest; an older answer is dropped. */
+    private emoteBellRead = 0;
+    private readonly emoteSfx = inject(BattleSfxService);
     private lastPresenceSync = 0;
     /** `visiblePeersIn`'s last answer per location, and what it was computed from. */
     private visiblePeersMemo?: Map<PresenceLocation, { key: readonly unknown[]; peers: PeerPresence[] }>;
@@ -3567,10 +3579,39 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             portraits: this.portraits,
             particles: this.chatParticles,
             onParticle: (speakerId, sheetKey, at) => this.onEmoteParticle(speakerId, sheetKey, at),
+            // The held bell rings once as its holder's emote starts (doc 71
+            // §15 item 15); `emote-bell.ts` says whose bell rings on whom.
+            accentSfx: speakerId => emoteBellSfx(speakerId, this.emoteBellItems),
+            playSfx: key => void this.emoteSfx.play(key).catch(() => undefined),
             announce: text => void this.exitAnnouncer?.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
+        this.watchEmoteBells();
+    }
+
+    /**
+     * Keep `emoteBellItems` current for this visit: one read on arrival, and
+     * one more each time the story's revision moves (a beat played here, the
+     * party post's return among them).
+     */
+    private watchEmoteBells(): void {
+        this.emoteBellItems = [];
+        void this.readEmoteBells();
+        let seen = this.storyState.revision();
+        this.onFrame('update', () => {
+            const revision = this.storyState.revision();
+            if (revision === seen) return;
+            seen = revision;
+            void this.readEmoteBells();
+        });
+    }
+
+    /** `StoryDirectorService.keyItems` never throws; a failed read lists nothing, so nothing rings. */
+    private async readEmoteBells(): Promise<void> {
+        const read = ++this.emoteBellRead;
+        const { items } = await this.storyDirector.keyItems();
+        if (read === this.emoteBellRead) this.emoteBellItems = items;
     }
 
     /**

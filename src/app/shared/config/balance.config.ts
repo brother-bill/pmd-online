@@ -3255,6 +3255,12 @@ export const BALANCE = {
         gluttonyBellyDrainSteps: 1,
         /** Contrary: every stat-stage change on the holder is reversed. */
         contraryStatScalar: -1,
+        /**
+         * Wonder Skin: scale on the accuracy of a status move another
+         * Pokémon aims at the holder, when the move can miss. The main
+         * series' half; Explorers of Sky never had the ability.
+         */
+        wonderSkinAccuracyScalar: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

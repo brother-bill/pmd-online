@@ -482,6 +482,19 @@ export interface KeeperFormeChange {
     beats: KeeperBlock;
 }
 
+/**
+ * One wave of a descent crew breaking (doc 71 A4-5c, `boss-waves.ts`): what
+ * is said as `member`'s body falls, on the LIVE floor mid-fight, the way a
+ * forme change is (`KeeperFormeChange`: story boxes, and only the floor's
+ * staging directions and `{ sfx }`). A cast line is said with the face of
+ * the member that fell.
+ */
+export interface KeeperWaveBreak {
+    /** The crew member whose wave breaks, by species ('Okidogi'). */
+    member: string;
+    beats: KeeperBlock;
+}
+
 /** A Keeper's gift (`KeeperSceneSpec.reward`): its line, and its share of the curve. */
 export interface KeeperReward {
     /** The narrator line; it reads the sum as `{{money}}`. */
@@ -562,6 +575,12 @@ export interface KeeperSceneSpec {
      * `challenge` and `outro`.
      */
     formeChanges?: readonly KeeperFormeChange[];
+    /**
+     * A crew fought in waves (`DescentCrewMember.wave`): each wave's break,
+     * in the order they fall. Said during the fight, between `challenge`
+     * and `outro`.
+     */
+    waveBreaks?: readonly KeeperWaveBreak[];
     /**
      * No fight (doc 68 A2-4c, Jirachi going to sleep): `challenge` is not
      * said, and the outro, its choice, the reward and `after` all play in
@@ -656,8 +675,8 @@ export function keeperSceneBeats(spec: KeeperSceneSpec): KeeperBeat[] {
 
 /**
  * Every i18n key a spec can speak (for the key validator and specs): its
- * blocks, its choices, its forme changes' lines (said mid-fight) and its
- * reward line.
+ * blocks, its choices, its forme changes' and wave breaks' lines (said
+ * mid-fight) and its reward line.
  */
 export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     const keys: string[] = [];
@@ -682,6 +701,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
         }
     }
     for (const change of spec.formeChanges ?? []) beats(everyBeat(change.beats));
+    for (const wave of spec.waveBreaks ?? []) beats(everyBeat(wave.beats));
     if (spec.reward) keys.push(spec.reward.key);
     return keys;
 }

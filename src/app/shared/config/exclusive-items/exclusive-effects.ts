@@ -189,7 +189,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     xpOnDamage: { support: 'adapt', path: 'held `xpFromDamage` (Joy Ribbon) is per HP lost; EoS pays a flat amount per hit' },
     xpScale: { support: 'new', path: 'Exp. award multiplier' },
     explosionGuard: { support: 'new', path: 'explosion resolution (ability kind `suppressExplosions` stops them outright)' },
-    weatherDamageImmunity: { support: 'new', path: 'weather chip damage (Overcoat is not built)' },
+    weatherDamageImmunity: { support: 'adapt', path: 'ability kind `weatherChipImmunity` (Overcoat), as a held source' },
     physicalCounter: { support: 'adapt', path: 'the `counter` status (Counter) as a permanent share' },
     ppSaver: { support: 'exists', path: 'IQ skill PP Saver' },
     boxDropUp: { support: 'adapt', path: '`TurnEngine.rollCollectorDrop` (Collector)' },
