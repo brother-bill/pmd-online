@@ -41,7 +41,11 @@ interface BodySpec {
 function body(id: string, pos: GridPosition, spec: BodySpec, side: { isPlayer?: boolean; isAlly?: boolean }): DungeonEntity {
     const stats = createEntityStats(spec.species, spec.level ?? 10);
     if (spec.hpShare !== undefined) stats.hp = Math.max(1, Math.floor(stats.maxHp * spec.hpShare));
-    if (spec.ability !== undefined) stats.ability = spec.ability;
+    if (spec.ability !== undefined) {
+        // The ability under test, alone: a second one could answer for it.
+        stats.ability = spec.ability;
+        delete stats.secondAbility;
+    }
     if (spec.stages) Object.assign(stats.statStages, spec.stages);
     return {
         id,
@@ -60,7 +64,7 @@ function body(id: string, pos: GridPosition, spec: BodySpec, side: { isPlayer?: 
     };
 }
 
-function contextFor(entities: DungeonEntity[]): TurnEngineContext {
+function contextFor(entities: DungeonEntity[], weather: string | null = null): TurnEngineContext {
     const grid = new EntityGrid();
     for (const e of entities) grid.add(e);
     const isWalkable = (pos: GridPosition) =>
@@ -70,6 +74,7 @@ function contextFor(entities: DungeonEntity[]): TurnEngineContext {
         getEntityAt: (pos: GridPosition) => grid.getAt(pos),
         getEntitiesById: (id: string) => entities.find(e => e.id === id),
         getAllCombatants: () => entities,
+        getWeather: () => weather,
         canMoveTo: (entity: DungeonEntity, pos: GridPosition) => {
             if (!isWalkable(pos)) return false;
             const occupant = grid.getAt(pos);
@@ -79,11 +84,11 @@ function contextFor(entities: DungeonEntity[]): TurnEngineContext {
 }
 
 /** The partner's picks against one foe beside it, counted by move name. */
-function partnerPicks(partner: BodySpec, foe: BodySpec): Map<string, number> {
+function partnerPicks(partner: BodySpec, foe: BodySpec, weather: string | null = null): Map<string, number> {
     const leader = body('player', { x: 2, y: 2 }, { species: 'Pikachu' }, { isPlayer: true });
     const ally = body('ally-1', { x: 3, y: 2 }, partner, { isAlly: true });
     const wild = body('enemy-1', { x: 4, y: 2 }, foe, {});
-    const context = contextFor([leader, ally, wild]);
+    const context = contextFor([leader, ally, wild], weather);
     return tally(() => EnemyAI.decide(ally, context));
 }
 
@@ -164,6 +169,22 @@ describe('a partner casts no status move its target would refuse', () => {
         const hypno: BodySpec = { species: 'Drowzee', moves: ['Hypnosis', 'Pound'] };
         expect(partnerPicks(hypno, { species: 'Rattata', ability: 'Insomnia' }).get('Hypnosis') ?? 0).toBe(0);
         expect(partnerPicks(hypno, { species: 'Rattata', ability: 'Run Away' }).get('Hypnosis') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('no status move at a foe whose ability turns it away (Good as Gold, Magic Bounce, Overcoat)', () => {
+        expect(partnerPicks(PIKACHU, { species: 'Rattata', ability: 'Good as Gold' }).get('Thunder Wave') ?? 0).toBe(0);
+        expect(partnerPicks(PIKACHU, { species: 'Rattata', ability: 'Magic Bounce' }).get('Thunder Wave') ?? 0).toBe(0);
+        const oddish: BodySpec = { species: 'Oddish', moves: ['Stun Spore', 'Absorb'] };
+        expect(partnerPicks(oddish, { species: 'Rattata', ability: 'Overcoat' }).get('Stun Spore') ?? 0).toBe(0);
+        // A Mold Breaker's move walks through, so it is still worth the turn.
+        const breaker: BodySpec = { ...PIKACHU, ability: 'Mold Breaker' };
+        expect(partnerPicks(breaker, { species: 'Rattata', ability: 'Good as Gold' }).get('Thunder Wave') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('no paralysis at a Leaf Guard in the sun, and one under clear skies', () => {
+        const leafGuard: BodySpec = { species: 'Rattata', ability: 'Leaf Guard' };
+        expect(partnerPicks(PIKACHU, leafGuard, 'sunny').get('Thunder Wave') ?? 0).toBe(0);
+        expect(partnerPicks(PIKACHU, leafGuard).get('Thunder Wave') ?? 0).toBeGreaterThan(0);
     });
 
     it('no major status through a Safeguard, or onto a foe that already has one', () => {
@@ -300,6 +321,14 @@ describe('a partner uses its support moves from range (owner 2026-12-09)', () =>
 describe('enemies are unchanged', () => {
     it('a wild Pikachu still Thunder Waves a Ground-type leader', () => {
         expect(enemyPicks(PIKACHU, { species: 'Sandshrew' }).get('Thunder Wave') ?? 0).toBeGreaterThan(0);
+    });
+
+    it('a wild Pikachu Thunder Waves no Good as Gold or Magic Bounce leader, and still swings at it', () => {
+        for (const ability of ['Good as Gold', 'Magic Bounce']) {
+            const picks = enemyPicks(PIKACHU, { species: 'Rattata', ability });
+            expect(picks.get('Thunder Wave') ?? 0, ability).toBe(0);
+            expect((picks.get('Quick Attack') ?? 0) + (picks.get('(regular)') ?? 0), ability).toBeGreaterThan(0);
+        }
     });
 
     it('a wild caster still spends a status turn on a nearly-downed leader', () => {

@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { DungeonRunService } from './dungeon-run.service';
 import { darknessForFloor, getDungeonById, type DarknessLevel } from '../../../shared/config/dungeon-registry';
-import { PLAYED_BEATS, type PlayedBeats } from '../../story/services/played-beats';
+import { PLAYED_BEATS, type PlayedBeats } from '../../../core/services/story/played-beats';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 
 /**

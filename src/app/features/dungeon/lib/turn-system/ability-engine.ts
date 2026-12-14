@@ -2,7 +2,7 @@ import type { DungeonEntity } from './entity-types';
 import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
-import type { WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import type { MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics, moveIgnoresAbilities } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -142,12 +142,101 @@ export function hasActiveAbility(entity: DungeonEntity, name: string): boolean {
  * True when `entity`'s ability makes it immune to `status`. Called from the
  * StatusEngine chokepoint so the immunity holds for EVERY source — moves,
  * move secondaries, contact abilities, traps, orbs (Limber, Immunity, Insomnia,
- * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit).
+ * Own Tempo, Inner Focus, Water Veil, Magma Armor, Vital Spirit, Comatose).
+ * A row with a `weather` holds only under that sky (Leaf Guard in sun), so
+ * the caller passes the floor's weather; without it such a row never holds.
  */
-export function abilityBlocksStatus(entity: DungeonEntity, status: StatusType): boolean {
+export function abilityBlocksStatus(
+    entity: DungeonEntity,
+    status: StatusType,
+    weather?: string | null,
+): boolean {
     return mechanicsOf(entity).some(
-        h => h.mechanic.kind === 'statusImmunity' && h.mechanic.statuses.includes(status),
+        h =>
+            h.mechanic.kind === 'statusImmunity' &&
+            h.mechanic.statuses.includes(status) &&
+            (h.mechanic.weather === undefined || h.mechanic.weather === weather),
     );
+}
+
+/**
+ * Comatose: whatever asks whether a TARGET is asleep counts the holder as
+ * asleep, though it acts as normal (its own turn never reads this). The
+ * status engine's `countsAsAsleep` is the question every such reader asks.
+ */
+export function abilityCountsAsAsleep(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'countsAsAsleep');
+}
+
+/**
+ * The dex targets that aim a move at one body or at each body around the
+ * user, as against the user itself, its team's side or the floor. Good as
+ * Gold, Magic Bounce and Wonder Skin answer only a move aimed at their
+ * holder: a Reflect or a weather is never turned away.
+ */
+const AIMED_MOVE_TARGETS: ReadonlySet<string> = new Set([
+    'normal',
+    'any',
+    'adjacentFoe',
+    'allAdjacent',
+    'allAdjacentFoes',
+    'randomNormal',
+]);
+
+/** The dex fields a status-move ability reads (`@pkmn/dex`'s `Move`). */
+export interface StatusMoveShape {
+    category: string;
+    target: string;
+    flags: Partial<Record<'reflectable', unknown>>;
+}
+
+/** Is this dex move a status move aimed at a body (see `AIMED_MOVE_TARGETS`)? */
+export function isAimedStatusMove(move: Pick<StatusMoveShape, 'category' | 'target'> | undefined): boolean {
+    return !!move && move.category === 'Status' && AIMED_MOVE_TARGETS.has(move.target);
+}
+
+/** What the holder's ability does to a status move aimed at it. */
+export interface StatusMoveTurn {
+    /** `block`: the move fails (Good as Gold). `bounce`: it lands on its user (Magic Bounce). */
+    kind: 'block' | 'bounce';
+    /** The ability that turned it, for the log line. */
+    ability: string;
+}
+
+/**
+ * Good as Gold / Magic Bounce: does `target` turn away this status move,
+ * aimed at it by another Pokémon? Magic Bounce answers only a move the dex
+ * marks `reflectable`, and a move already bounced once (`bounced`) is not
+ * bounced again, as in the main series. The caller checks that the user is
+ * someone else and runs this inside `withAbilitiesSuppressed`, so a Mold
+ * Breaker walks through both. Reads no RNG.
+ */
+export function abilityTurnsStatusMove(
+    target: DungeonEntity,
+    move: StatusMoveShape | undefined,
+    bounced = false,
+): StatusMoveTurn | undefined {
+    if (!move || !isAimedStatusMove(move)) return undefined;
+    for (const { name, mechanic } of mechanicsOf(target)) {
+        if (mechanic.kind === 'reflectStatusMoves' && !bounced && move.flags.reflectable) {
+            return { kind: 'bounce', ability: name };
+        }
+        if (mechanic.kind === 'statusMoveImmunity') return { kind: 'block', ability: name };
+    }
+    return undefined;
+}
+
+/**
+ * Wonder Skin: the scale on a status move's accuracy when another Pokémon
+ * aims it at `target` (1 when not held). The caller applies it only to a
+ * move that can miss, so a sure hit stays sure and no draw is added.
+ */
+export function abilityStatusMoveAccuracyScalar(
+    target: DungeonEntity,
+    move: Pick<StatusMoveShape, 'category' | 'target'> | undefined,
+): number {
+    if (!isAimedStatusMove(move)) return 1;
+    return mechanicOf(target, 'statusMoveAccuracyScalar')?.scalar ?? 1;
 }
 
 /**
@@ -298,6 +387,15 @@ export function abilityBlocksIndirectDamage(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Does the weather chip (sandstorm, hail) pass this body by for its
+ * ability? Overcoat, or Magic Guard (nothing but a direct hit hurts it).
+ * The type immunities are `weatherChipImmune`'s.
+ */
+export function abilityBlocksWeatherChip(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'weatherChipImmunity') || abilityBlocksIndirectDamage(entity);
+}
+
+/**
  * How a status bleed lands on this holder: `heal` (Poison Heal: the beat
  * is HP back), a `scalar` on it (Heatproof's burn), or undefined for the
  * plain bleed. Magic Guard is a scalar of 0. Reads no RNG.
@@ -390,18 +488,20 @@ export function abilityWondersGuard(
 }
 
 /**
- * Soundproof — a move carrying this dex flag cannot touch the holder. Typed
- * against the dex's own `MoveFlags` shape (a struct of optional 1s, not an
- * index signature), so a flag name that leaves @pkmn is a compile error here
- * rather than an ability that silently stops firing.
+ * Soundproof, Bulletproof, Overcoat — a move carrying this dex flag cannot
+ * touch the holder. Typed against the dex's own `MoveFlags` shape (a struct
+ * of optional 1s, not an index signature), so a flag name that leaves @pkmn
+ * is a compile error here rather than an ability that silently stops firing.
  */
 export function abilityBlocksMoveFlag(
     defender: DungeonEntity,
-    flags: Partial<Record<'sound' | 'bullet', unknown>> | undefined,
+    flags: Partial<Record<MoveFlagImmunity, unknown>> | undefined,
 ): boolean {
-    const mechanic = mechanicOf(defender, 'moveFlagImmunity');
-    return !!mechanic && !!flags?.[mechanic.flag];
+    return mechanicsOf(defender).some(h => h.mechanic.kind === 'moveFlagImmunity' && !!flags?.[h.mechanic.flag]);
 }
+
+/** Overcoat: powder and spores never touch the holder, Effect Spore's included. */
+const POWDER: Readonly<Partial<Record<MoveFlagImmunity, unknown>>> = { powder: 1 };
 
 /**
  * Early Bird / Natural Cure — how long an affliction actually lasts on this
@@ -686,7 +786,9 @@ function reactToHit(
             break;
         case 'contactStatusAny':
             // Effect Spore: only on a physical hit; picks one status at random.
-            if (move?.category === 'Physical' && hooks.rng() < mechanic.chance) {
+            // An Overcoat attacker is never reached by the spores, and the
+            // test comes before the draw, as Cute Charm's category test does.
+            if (move?.category === 'Physical' && !abilityBlocksMoveFlag(attacker, POWDER) && hooks.rng() < mechanic.chance) {
                 const pick = mechanic.statuses[Math.floor(hooks.rng() * mechanic.statuses.length)];
                 if (pick && hooks.applyStatus(attacker, pick)) {
                     hooks.addMessage('dungeon.log.ability.affected', {

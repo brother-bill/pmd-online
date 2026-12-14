@@ -1920,7 +1920,8 @@
                     "charter": "Carta",
                     "town": "Pueblo",
                     "garden": "Jardín",
-                    "story": "Historia"
+                    "story": "Historia",
+                    "keys": "Objetos clave"
                 },
                 "state": {
                     "remembered": "Recordado",
@@ -1965,6 +1966,15 @@
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
                     }
+                },
+                "keys": {
+                    "hint": "Lo que el equipo lleva por la historia. Los objetos clave no se gastan ni se venden.",
+                    "placeholder": "El equipo todavía no lleva nada para la historia.",
+                    "state": {
+                        "held": "Lo lleva el equipo",
+                        "passed-on": "Entregado"
+                    },
+                    "carried-by": "Lo lleva {{name}}"
                 }
             },
             "soon": {
@@ -7611,7 +7621,8 @@
                 "playdead": "Hacerse el muerto",
                 "showoff": "Gran número",
                 "shake": "Negar",
-                "dance": "Baile"
+                "dance": "Baile",
+                "little-dance": "Bailecito"
             },
             "portrait": {
                 "happy": "Cara feliz",
@@ -10445,7 +10456,7 @@
                     "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
                 },
                 "outro": {
-                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "1": "El matón huye hacia el Barranco con la máscara agrietada.",
                     "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
                 }
             },
@@ -11433,6 +11444,10 @@
             "region": {
                 "title": "Tablón de {{region}}",
                 "empty": "No hay nada publicado para {{region}} por ahora."
+            },
+            "lastlight": {
+                "title": "Tablón de Lastlight",
+                "empty-accepted": "No has aceptado nada de este tablón."
             }
         },
         "ledger": {
@@ -18664,6 +18679,7 @@
                 "speed-boost": "¡Impulso de {{name}} aumentó su velocidad de movimiento!",
                 "aftermath": "¡Resquicio de {{name}} estalló!",
                 "blocked-move": "¡{{ability}} de {{name}} bloqueó {{move}}!",
+                "bounced": "¡{{ability}} de {{name}} devolvió {{move}}!",
                 "shrugged": "¡{{ability}} de {{name}} hizo que el ataque no le afectara!",
                 "prevents-explosions": "¡{{ability}} de {{name}} impide las explosiones!",
                 "anger-point": "¡{{ability}} de {{name}} subió al máximo su Ataque y su At. Esp.!",
