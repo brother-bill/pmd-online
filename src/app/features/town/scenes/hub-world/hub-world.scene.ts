@@ -350,6 +350,15 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { townPeerLabelMark } from '../district/town-peers';
 import type { GhostLabelView } from '../district/town-peers';
 import { TownRecordsService } from '../../../../core/services/town-ledger/town-records.service';
+import type { SeededRunMode } from '@singularity/pmd-contracts';
+import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
+import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
+import { seededKeyFor, seededResumeOf, seededRunForKey } from '../../../dungeon/lib/seeded-entry';
+import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
+import {
+    SeededResultDialogComponent,
+    type SeededResultData,
+} from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -1075,6 +1084,14 @@ export class HubWorldScene extends DistrictScene {
         this.onBus(AppEvents.OPEN_EXPEDITION_REVIEW, () => {
             if (this.scene.isActive() && !this.run.isActive()) {
                 void this.resolveFrozenRun();
+            }
+        });
+
+        // The board's Daily Descent notice (doc 87 §4.4) → the gate, open on
+        // that run's row: the same entry the gate's own row and map node are.
+        this.onBus(AppEvents.OPEN_SEEDED_ENTRY, ({ mode }) => {
+            if (this.scene.isActive() && !this.run.isActive()) {
+                void this.openDungeonSelect(seededGateId(mode));
             }
         });
 
@@ -4874,7 +4891,7 @@ export class HubWorldScene extends DistrictScene {
         this.onFrame('update', onUpdate);
     }
 
-    private async openDungeonSelect(): Promise<void> {
+    private async openDungeonSelect(focus?: string): Promise<void> {
         if (
             this.selectOpen ||
             this.cutsceneActive ||
@@ -4893,7 +4910,7 @@ export class HubWorldScene extends DistrictScene {
         // Not awaited: this returns once the gate is UP — `openStation` and
         // the test hooks await it. The door is Set Out Exploring (doc 69 G1),
         // whose Map view is the world map (decided 2026-11-03).
-        void this.worldMap.openGate().then(def => {
+        void this.worldMap.openGate(focus ? { focus } : undefined).then(def => {
             this.selectOpen = false;
             // Visit [region] (doc 69 R2): the region's own map, as a door.
             if (isRegionVisit(def)) {
@@ -4906,7 +4923,10 @@ export class HubWorldScene extends DistrictScene {
                 void this.launchStoryRunFromGate(def.runId);
                 return;
             }
-            if (def?.id === PIT_ID) {
+            const seeded = seededModeOfGateId(def?.id);
+            if (seeded) {
+                void this.launchSeeded(seeded);
+            } else if (def?.id === PIT_ID) {
                 void this.launchPit();
             } else if (def?.id === RAID_ID) {
                 void this.launchRaid();
@@ -4914,6 +4934,81 @@ export class HubWorldScene extends DistrictScene {
                 void this.launchRun(def);
             }
         });
+    }
+
+    /**
+     * The Daily Descent or the Weekly Trial from the gate (doc 87 §4.4,
+     * SR-3), on the one-attempt record (`seeded-records.ts`):
+     *
+     * - **Open:** the run starts (SR-2's `startSeededRun`) and the attempt
+     *   is begun in the record, with the contents salt it rolls its items
+     *   from, before the first floor. A record that refuses it (another tab
+     *   just began today's) or fails to write starts nothing.
+     * - **In play:** the attempt comes back, a reload's way back in (doc 87
+     *   §4.1): its salt, its floor's checkpoint and its time so far.
+     * - **The daily, spent:** today's result screen again, so its line can
+     *   be copied; no second attempt.
+     *
+     * Solo by rule: nothing is broadcast, and the copies or the preset never
+     * touch a team awaiting rescue, so neither the SOS block nor a parked
+     * run's offer applies (the Pit's rule). The generator pin's refusal is
+     * said, and nothing is begun.
+     */
+    private async launchSeeded(mode: SeededRunMode): Promise<void> {
+        const key = seededKeyFor(mode, this.storyClock);
+        const run = seededRunForKey(mode, key);
+        if (!run) {
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        let record: PmdSeededRecord;
+        try {
+            record = await this.townRecords.seeded();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/seeded-record')(error);
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        const status = seededStatus(record, mode, key);
+        if (status.kind === 'done') {
+            this.dialogService.open<SeededResultDialogComponent, SeededResultData>(SeededResultDialogComponent, {
+                data: { mode, result: status.result, best: null, presetId: null },
+            });
+            return;
+        }
+        const attempt = status.kind === 'in-progress' ? status.attempt : null;
+        const refusal = this.run.startSeededRun(
+            run,
+            GENERATOR_VERSION,
+            attempt ? { salt: attempt.salt, resume: seededResumeOf(attempt), elapsedMs: attempt.elapsedMs } : undefined,
+        );
+        if (refusal) {
+            const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
+            await this.sayStory([this.storyText(refusal.key, params)]);
+            return;
+        }
+        if (!attempt) {
+            const began = await this.townRecords
+                .beginSeededAttempt(mode, {
+                    key,
+                    salt: this.run.contentsSalt(),
+                    startedAt: new Date().toISOString(),
+                    floor: 1,
+                    turns: 0,
+                    elapsedMs: 0,
+                    team: [],
+                })
+                .catch((error: unknown) => {
+                    this.crashReports.reportRejection('hub/seeded-begin')(error);
+                    return false;
+                });
+            if (!began) {
+                this.run.endRun();
+                await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+                return;
+            }
+        }
+        void this.changeScene();
     }
 
     /**

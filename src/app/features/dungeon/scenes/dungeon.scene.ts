@@ -202,7 +202,17 @@ import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } fr
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
-import { isSeededWeek, seededCopyOf, seededPresetEntry } from '../lib/seeded-run';
+import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
+import { seededEndOf } from '../lib/seeded-entry';
+import {
+    seededWeeklyBest,
+    type SeededCheckpoint,
+    type SeededResult,
+} from '../../../shared/lib/records/seeded-records';
+import {
+    SeededResultDialogComponent,
+    type SeededResultData,
+} from '../ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import {
     DungeonLoadRecovery,
     dungeonEntryKind,
@@ -1540,7 +1550,9 @@ export class DungeonScene extends BaseScene {
 
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
-        this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+        // A seeded attempt's checkpoint carries its copies in the same slot
+        // (SR-3, `seededResumeOf`), so a reload rebuilds them the same way.
+        this.pitResumeParty = this.run.isPit() || this.run.isSeeded?.() ? this.run.peekPitParty() : null;
 
         const mapName = await tileset;
         if (this.sceneVisit !== visit) return;
@@ -3527,7 +3539,9 @@ export class DungeonScene extends BaseScene {
                 this.dojoWalkedOut = false;
                 await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
             } else if (this.run.isSeeded?.()) {
-                stockSeededKit(this.dungeonTurnStore, this.run.seededKit());
+                // A resumed attempt's bag is the checkpoint's (SR-3): the kit
+                // went in once, on the attempt's first floor.
+                if (!resume) stockSeededKit(this.dungeonTurnStore, this.run.seededKit());
             } else {
                 await this.carryBagIn();
             }
@@ -4156,6 +4170,16 @@ export class DungeonScene extends BaseScene {
         if (runActive && !this.run.isDojo() && !this.run.isTutorial?.() && !this.run.isSeeded?.()) {
             void this.quicksaveRun().catch(
                 this.crashReports.reportRejection('dungeon/quicksave'),
+            );
+        }
+        // A seeded attempt keeps its place in the save instead (SR-3): the
+        // floor as it stood on arrival, written into the one-attempt record
+        // (`seeded-records.ts`), so a reload resumes it rather than spending
+        // the day's attempt. Its clock starts with its first floor.
+        if (runActive && this.run.isSeeded?.()) {
+            this.run.startSeededClock();
+            void this.checkpointSeededAttempt().catch(
+                this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
             );
         }
 
@@ -13799,19 +13823,77 @@ export class DungeonScene extends BaseScene {
      * preset leader, whoever leads at home, or the Daily Descent's copy of
      * your own leader at `BALANCE.seededRunEntryLevel`.
      */
-    private seededLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+    private async seededLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
         const run = this.run.seededRun();
-        const leader = run && isSeededWeek(run) ? run.preset.team[0] : undefined;
-        return leader ? Promise.resolve(seededPresetEntry(leader, 0)) : seededCopyOf(entry, getDefaultMoveset);
+        // A resumed attempt (SR-3): the checkpoint's leader, first in its team.
+        const parkedLeader = this.pitResumeParty?.[0];
+        if (run && isSeededWeek(run)) {
+            const parked = parkedLeader?.rosterId === seededPresetId(0) ? parkedLeader : undefined;
+            return seededPresetEntry(run.preset.team[0], 0, parked);
+        }
+        // The daily's leader is the one the attempt began with, even when
+        // another leads at home now; gone from the roster, today's leader.
+        let own = entry;
+        if (parkedLeader && parkedLeader.rosterId !== entry.id) {
+            own = (await this.saveService.getRoster()).find(member => member.id === parkedLeader.rosterId) ?? entry;
+        }
+        const parked = this.pitResumeParty?.find(member => member.rosterId === own.id);
+        return seededCopyOf(own, getDefaultMoveset, parked);
     }
 
-    /** A seeded run's partners: the week's preset ones, or copies of `own`. */
-    private seededPartners(own: PmdRosterEntry[]): Promise<PmdRosterEntry[]> {
+    /**
+     * A seeded run's partners: the week's preset ones, or copies of `own`.
+     * A resumed attempt (SR-3) brings back the partners its checkpoint
+     * holds and no others, as they stood: one who fainted before it sits
+     * out, and the daily's are the attempt's own, whoever partners at home
+     * now.
+     */
+    private async seededPartners(own: PmdRosterEntry[]): Promise<PmdRosterEntry[]> {
         const run = this.run.seededRun();
+        const parked = this.pitResumeParty;
         if (run && isSeededWeek(run)) {
-            return Promise.resolve(run.preset.team.slice(1).map((member, i) => seededPresetEntry(member, i + 1)));
+            return run.preset.team
+                .slice(1)
+                .map((member, i) => ({ member, slot: i + 1 }))
+                .filter(({ slot }) => !parked || parked.some(p => p.rosterId === seededPresetId(slot)))
+                .map(({ member, slot }) =>
+                    seededPresetEntry(member, slot, parked?.find(p => p.rosterId === seededPresetId(slot))),
+                );
         }
-        return Promise.all(own.map(member => seededCopyOf(member, getDefaultMoveset)));
+        if (!parked) return Promise.all(own.map(member => seededCopyOf(member, getDefaultMoveset)));
+        const roster = await this.saveService.getRoster();
+        const leaderId = parked[0]?.rosterId;
+        const partners = parked
+            .filter(member => member.rosterId !== leaderId)
+            .flatMap(member => {
+                const entry = roster.find(row => row.id === member.rosterId);
+                return entry ? [{ entry, member }] : [];
+            });
+        return Promise.all(partners.map(({ entry, member }) => seededCopyOf(entry, getDefaultMoveset, member)));
+    }
+
+    /**
+     * Write the floor just reached into the seeded attempt's record (SR-3,
+     * `TownRecordsService.checkpointSeededAttempt`): the floor, the bag and
+     * vitals as they stood on arrival, the copies' levels and moves, the
+     * turns and the time. Read before the first await: the floor can go.
+     */
+    private async checkpointSeededAttempt(): Promise<void> {
+        const run = this.run.seededRun();
+        if (!run) return;
+        const checkpoint: SeededCheckpoint = {
+            floor: this.dungeonTurnStore.floorNumber(),
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(stack => ({ itemKey: stack.itemKey, count: stack.count, ...(stack.sticky ? { sticky: true } : {}) })),
+            party: this.snapshotPartyVitals(),
+            team: this.snapshotPitParty(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
+            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
+            money: this.dungeonTurnStore.runMoney(),
+        };
+        await this.townRecords.checkpointSeededAttempt(run.mode, run.key, checkpoint, this.run.seededElapsedMs());
     }
 
     /**
@@ -14981,29 +15063,42 @@ export class DungeonScene extends BaseScene {
      * keep (`townRecords`, the result screen) is SR-3's.
      */
     private async finishSeededRun(): Promise<void> {
-        const endReason = this.dungeonTurnStore.endReason();
-        const results = initialExpeditionResults(null, false, this.nameText);
         const run = this.run.seededRun();
-        results.dungeonName = this.nameText(run?.mode === 'weekly' ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily');
-        // A collapse is the plain defeat; the last floor's stairs and a
-        // walk-out (Rest, an Escape Orb) each say so in their own words.
-        if (endReason === 'defeat') {
-            results.outcome = 'collapse';
-        } else {
-            const cleared = endReason === 'clear';
-            results.headingKey = cleared ? 'dungeon.seeded.results.heading.cleared' : 'dungeon.seeded.results.heading.gave-up';
-            results.subheadingKey = cleared
-                ? 'dungeon.seeded.results.subheading.cleared'
-                : 'dungeon.seeded.results.subheading.gave-up';
-        }
-        results.party = this.collectPartySummary();
+        // Everything read before the run ends: its end, the deepest floor
+        // (the last one's, the 99th on a clear), the turns, the time and
+        // the team, leader first.
+        const result: SeededResult = {
+            key: run?.key ?? '',
+            floor: this.dungeonTurnStore.floorNumber(),
+            turns: this.dungeonTurnStore.turnNumber(),
+            elapsedMs: this.run.seededElapsedMs(),
+            end: seededEndOf(this.dungeonTurnStore.endReason()),
+            team: this.snapshotPitParty().map(member => member.species),
+            at: new Date().toISOString(),
+        };
         this.carriedBagCustody?.release();
         this.run.endRun();
         this.cleanupTurnSystem();
-        const ref = this.dialogService.open<ExpeditionResultsDialogComponent, ExpeditionResultsData>(
-            ExpeditionResultsDialogComponent,
-            { data: results, ...STORY_DIALOG_BACKDROP },
-        );
+        // The one record a seeded run keeps (SR-3): written before the
+        // screen, so a reload on it still finds the day spent.
+        let best: SeededResult | null = null;
+        if (run && result.key) {
+            try {
+                const record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                best = run.mode === 'weekly' ? seededWeeklyBest(record, result.key) : null;
+            } catch (error) {
+                this.crashReports.reportRejection('dungeon/seeded-finish')(error);
+            }
+        }
+        const ref = this.dialogService.open<SeededResultDialogComponent, SeededResultData>(SeededResultDialogComponent, {
+            data: {
+                mode: run?.mode ?? 'daily',
+                result,
+                best,
+                presetId: run && isSeededWeek(run) ? run.preset.id : null,
+            },
+            ...STORY_DIALOG_BACKDROP,
+        });
         this._settlingRun = false;
         await firstValueFrom(ref.closed);
         this.changeScene();

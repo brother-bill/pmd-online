@@ -1,6 +1,7 @@
 /**
- * The 13 region icons (doc 69 §8.2): the ten `REGIONS`, then the Pit, the
- * weekly raid and a Base Camp. `region-icon.component.spec.ts` holds the
+ * The 15 region icons (doc 69 §8.2): the ten `REGIONS`, then the Pit, the
+ * weekly raid, a Base Camp, and the Daily Descent and the Weekly Trial (doc
+ * 87 §4.4). `region-icon.component.spec.ts` holds the
  * first ten to `REGIONS`, so a new region cannot ship without its icon.
  */
 export const REGION_ICON_REGION_IDS = [
@@ -16,7 +17,7 @@ export const REGION_ICON_REGION_IDS = [
     'the-worlds-edge',
 ] as const;
 
-export const REGION_ICON_SPECIAL_IDS = ['pit', 'raid', 'camp'] as const;
+export const REGION_ICON_SPECIAL_IDS = ['pit', 'raid', 'camp', 'daily', 'weekly'] as const;
 
 export type RegionIconId =
     | (typeof REGION_ICON_REGION_IDS)[number]

@@ -31,6 +31,7 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import { MediaMatcher } from '@angular/cdk/layout';
 import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
@@ -85,6 +86,8 @@ describe('BulletinBoardDialogComponent', () => {
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
                 { provide: TranslationService, useValue: { instant: boardInstant } },
+                // The seeded runs' record (doc 87 §4.4): none played.
+                { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
                 {
                     provide: SaveService,
                     useValue: {
@@ -126,7 +129,7 @@ describe('BulletinBoardDialogComponent', () => {
                 },
                 {
                     provide: ProgressService,
-                    useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set() },
+                    useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isCleared: () => false },
                 },
             ],
         }).compileComponents();
@@ -1008,7 +1011,7 @@ describe('BulletinBoardDialogComponent', () => {
         const h = rescueProviders([]);
         openJobs = [rescueJob({ id: 77, status: 'open', teamName: 'Team Fallen' })];
         h.claimOutcome.mockResolvedValue({ kind: 'gone', barred: true });
-        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
         const el = await render();
         clickTab(el, 'Rescues');
         const claim = [...el.querySelectorAll<HTMLButtonElement>('.missions button')]
@@ -1027,7 +1030,7 @@ describe('BulletinBoardDialogComponent', () => {
 
     /** The open board reads unlocks to list a job; every dungeon here is open. */
     const allUnlocked = () => TestBed.overrideProvider(ProgressService,
-        { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
     /** The board's rescue rows, in the order the tab lists them (the codes row first). */
     const rescueRows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('.missions .mission')]
         .filter(row => row.querySelector('button')?.getAttribute('aria-label')?.includes('Team '));
@@ -1077,7 +1080,7 @@ describe('BulletinBoardDialogComponent', () => {
         const acceptMission = vi.fn().mockResolvedValue('accepted');
         TestBed.overrideProvider(SaveService, { useValue: { getProfile: async () => PROFILE, profileChanges: () => NEVER, getMissions: async () => missionDocs,
             expireBoardMissions: async () => [], acceptMission } });
-        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true } });
+        TestBed.overrideProvider(ProgressService, { useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => false } });
         const el = await render();
         clickTab(el, 'Rescues');
         rescueRows(el)[0].querySelector('button')!.click();

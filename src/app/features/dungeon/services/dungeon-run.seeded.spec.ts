@@ -3,7 +3,7 @@ import { seededRunFor, seededWeekFor, type SeededRun } from '@singularity/pmd-co
 import { DungeonRunService } from './dungeon-run.service';
 import { DungeonGenerator, floorHasHiddenStairs } from '../lib/dungeon-generator/dungeon-generator';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
-import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID } from '../lib/seeded-run';
+import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededSegmentDef } from '../lib/seeded-run';
 import { pitEnemyLevel } from '../../../shared/config/pit-config';
 
 /**
@@ -199,5 +199,62 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         run.startPitRun(1);
         expect(run.isSeeded()).toBe(false);
         expect(run.capRunKind()).toBe('pit');
+    });
+});
+
+describe('a seeded attempt the save already holds (doc 87 §4.1, SR-3)', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+    });
+
+    it('rolls its items from the attempt\'s own salt, so a reload rolls what it rolled before', () => {
+        expect(run.startSeededRun(daily(), GENERATOR_VERSION, { salt: 424242 })).toBeNull();
+        expect(run.contentsSalt()).toBe(424242);
+        const contents = run.floorContentsSeed(3);
+        expect(run.startSeededRun(daily(), GENERATOR_VERSION, { salt: 424242 })).toBeNull();
+        expect(run.floorContentsSeed(3)).toBe(contents);
+    });
+
+    it('keeps the weekly\'s contents pinned whatever salt is handed over', () => {
+        expect(run.startSeededRun(seededWeekFor(WEEK)!, GENERATOR_VERSION, { salt: 424242 })).toBeNull();
+        expect(run.contentsSalt()).toBeNull();
+    });
+
+    it('arms its checkpoint as the resume, on the floor it reached, its copies in the Pit\'s slot', () => {
+        const team = [{ rosterId: 'a', species: 'Piplup', dexNo: 393, level: 9, xp: 120, moves: ['Bubble'] }];
+        const refusal = run.startSeededRun(daily(), GENERATOR_VERSION, {
+            salt: 1,
+            resume: { floor: 12, belly: 70, inventory: [{ itemKey: 'oran_berry', count: 2 }], turnCount: 400, pitParty: team },
+            elapsedMs: 0,
+        });
+        expect(refusal).toBeNull();
+        expect(run.hasResume()).toBe(true);
+        expect(run.peekResumeFloor()).toBe(12);
+        expect(run.peekPitParty()).toEqual(team);
+        // The skin and the ramp are the reached floor's, not the first's.
+        expect(run.dungeon()?.id).toBe(seededSegmentDef(daily(), 12)?.id);
+        expect(run.enemyLevelFor(12)).toBe(pitEnemyLevel(12));
+        expect(run.capRunKind()).toBe('seeded');
+    });
+
+    it('counts its time from the first floor, on top of the time the attempt had banked', () => {
+        expect(run.startSeededRun(daily(), GENERATOR_VERSION, { salt: 1, elapsedMs: 60_000 })).toBeNull();
+        // Before the first floor is up, only the banked time.
+        expect(run.seededElapsedMs(5_000)).toBe(60_000);
+        run.startSeededClock(10_000);
+        // A second start (a floor rebuild) does not restart it.
+        run.startSeededClock(20_000);
+        expect(run.seededElapsedMs(40_000)).toBe(90_000);
+        run.endRun();
+        expect(run.seededElapsedMs(50_000)).toBe(0);
+    });
+
+    it('a fresh attempt starts its clock at zero', () => {
+        expect(run.startSeededRun(daily())).toBeNull();
+        run.startSeededClock(1_000);
+        expect(run.seededElapsedMs(3_500)).toBe(2_500);
     });
 });

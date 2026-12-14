@@ -15,7 +15,8 @@ import type { GateTranslate } from '../dungeon-select-dialog/gate-rows';
  *   region's Visit at the strip's end. The Regions tab that listed the
  *   Visits on their own is gone into it.
  * - **Events**: everything time-boxed or special in one list: the weekly
- *   raid, the Pit of 104 Trials ("Trials"), Jirachi's Week and dated
+ *   raid, the Pit of 104 Trials ("Trials"), the Daily Descent and the
+ *   Weekly Trial ("Seeded", doc 87 §4.4), Jirachi's Week and dated
  *   `GATE_EVENTS`, with type chips (`EVENT_KINDS`) to narrow it.
  *
  * Featured is gone (it duplicated Story), and so are separate Raids. A tab
@@ -30,8 +31,8 @@ export const GATE_TABS: readonly GateTab[] = ['story', 'free', 'events'];
 export const FILTERED_GATE_TABS: ReadonlySet<GateTab> = new Set<GateTab>(['story', 'free']);
 
 /** The Events tab's type chips: what kind of entry a row is. */
-export type EventKind = 'raid' | 'trials' | 'event';
-export const EVENT_KINDS: readonly EventKind[] = ['event', 'raid', 'trials'];
+export type EventKind = 'raid' | 'trials' | 'event' | 'seeded';
+export const EVENT_KINDS: readonly EventKind[] = ['event', 'raid', 'trials', 'seeded'];
 /** The Events tab's chip choice: one kind, or every kind. */
 export type EventFilter = EventKind | 'all';
 
@@ -106,6 +107,7 @@ const EVENT_KIND_KEY: Readonly<Record<EventKind, string>> = {
     event: 'set_out.events.kind.event',
     raid: 'set_out.events.kind.raid',
     trials: 'set_out.events.kind.trials',
+    seeded: 'set_out.events.kind.seeded',
 };
 
 /** The Events tab's chips: "All" and each kind present, or none when only one kind is. */
