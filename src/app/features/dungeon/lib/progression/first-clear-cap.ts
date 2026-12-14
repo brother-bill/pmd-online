@@ -71,7 +71,7 @@ import { levelForXp, xpForLevel } from '../../../../shared/lib/xp-engine/xp-engi
  */
 
 /** Which kind of run is being entered — only an expedition is capped. */
-export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo' | 'tutorial' | 'story';
+export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo' | 'tutorial' | 'story' | 'seeded';
 
 /**
  * The first-clear cap for a run, or null for none.
@@ -89,9 +89,10 @@ export type CapRunKind = 'expedition' | 'pit' | 'raid' | 'dojo' | 'tutorial' | '
  * - Cleared, and every member of the run (if any) has cleared it too: null.
  *   A solo run never comes back under the cap; a party run only under some
  *   member's first.
- * - The pit, a raid, a dojo bout, the tutorial or a story run (doc 68 §1.2): null. Each has its own entry rule (the
+ * - The pit, a raid, a dojo bout, the tutorial, a story run (doc 68 §1.2)
+ *   or a seeded run (doc 87 §4.1): null. Each has its own entry rule (the
  *   pit's level-5 copies, the raid's fixed endgame curve, the dojo's
- *   ruleset sync) and that rule already decides the level; a raid also
+ *   ruleset sync, a seeded run's synced copies or preset team) and that rule already decides the level; a raid also
  *   wears a registry dungeon's def, so it must not read that dungeon's clear.
  */
 export function firstClearLevelCap(

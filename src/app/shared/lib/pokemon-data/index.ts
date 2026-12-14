@@ -129,6 +129,8 @@ export {
     moveRanksFromPoints,
     rankedPower,
 } from './move-ranks';
+export type { MoveRankProgress, MoveRankText, MoveRankTranslate } from './move-rank-progress';
+export { moveRankAria, moveRankDetail, moveRankProgress, moveRankProgressFor } from './move-rank-progress';
 
 // Damage calculator
 export { calculatePMDDamage, explainPMDDamage } from './pmd-damage';

@@ -935,6 +935,11 @@ export const BALANCE = {
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
     /**
+     * Settings → Account → Display name (`PlayerAliasService.setName`):
+     * `PUT /pmd/players/me/name` gives up after this long, renewal included.
+     */
+    playerNameTimeoutMs: 10_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -4806,6 +4811,16 @@ export const BALANCE = {
      * this number is the whole rarity. Bosses and decoys never sing.
      */
     pitFaintPerishSongChance: 0.01,
+    /**
+     * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
+     * member a copy at exactly this level, with that level's learnset
+     * (`seededCopyOf`), so the team you own decides who walks in and never
+     * how strong they are. The Pit's entry level (`PIT_ENTRY_LEVEL`), because
+     * a seeded run is the Pit's shape and plays the Pit's enemy ramp
+     * (`pitEnemyLevel`), which is tuned against a level-5 start. A Weekly
+     * Trial's preset members carry their own authored level instead.
+     */
+    seededRunEntryLevel: 5,
     /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a

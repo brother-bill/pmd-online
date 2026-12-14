@@ -68,6 +68,8 @@ export async function pitCopyOf(
     entry: PmdRosterEntry,
     parked: PmdPitPartyMember | undefined,
     defaultMoveset: (species: string, level: number) => Promise<string[]>,
+    /** The copy's level: the Pit's, or a seeded run's (`seededCopyOf`). */
+    level = PIT_ENTRY_LEVEL,
 ): Promise<PmdRosterEntry> {
     if (parked) {
         const moves = [...parked.moves];
@@ -81,10 +83,10 @@ export async function pitCopyOf(
             heldItem: parked.heldItem ?? null,
         };
     }
-    const moves = await defaultMoveset(entry.species, PIT_ENTRY_LEVEL);
+    const moves = await defaultMoveset(entry.species, level);
     return {
         ...entry,
-        level: PIT_ENTRY_LEVEL,
+        level,
         xp: 0,
         pp: undefined,
         moves,

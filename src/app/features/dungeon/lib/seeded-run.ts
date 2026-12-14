@@ -1,0 +1,161 @@
+import {
+    seededSegmentAt,
+    type SeededKitItem,
+    type SeededPresetMember,
+    type SeededRun,
+    type SeededWeek,
+} from '@singularity/pmd-contracts';
+import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import type { LogLine } from '../../../shared/lib/log-line/log-line';
+import { pitCopyOf } from './progression/run-copy';
+
+/**
+ * The seeded run mode (doc 87 §4.1 and §4.3, ticket SR-2): the Daily Descent
+ * and the Weekly Trial, as `DungeonRunService.startSeededRun` plays them.
+ * The day's or week's definition is pmd-contracts' (`seededRunFor`,
+ * `seededWeekFor`); this file is what the app adds to it:
+ *
+ * - **The generator pin's refusal** (`seededRunRefusal`): a run names the
+ *   floor generator it is played on, and a build on another one says so
+ *   instead of laying other floors under the run's name. The rescue code's
+ *   refusal (`rescue-code.ts`'s `generator`), reworded for a day and a week.
+ * - **The skin of each floor** (`seededSegmentDef`): the registry dungeon a
+ *   floor's 5-floor segment wears, as the Pit's `pitSegmentDef`.
+ * - **The team** (`seededCopyOf`, `seededPresetEntry`): the daily's own team
+ *   as copies at one synced level, the weekly's preset members as entries
+ *   that exist for the run alone. Neither is ever written back.
+ * - **The kit** (`seededKit`): the bag stays in town, and the run starts
+ *   from a fixed one.
+ *
+ * Nothing about a seeded run persists (the Pit's rule, doc 87 §4.1): no
+ * recruits, no levels, no first clear, no money and no items carried out.
+ * Those gates live where the writes are (`dungeon.scene.ts`, the wallet,
+ * the run grant), each reading `DungeonRunService.isSeeded`.
+ */
+
+/**
+ * The id a seeded run goes by as a mode: its floor profile
+ * (`DungeonRunService.floorProfileId`, no `floorPropertyOverrides` row, so
+ * the base curve at the run's own DL) and its name in the party room's
+ * bookkeeping. A seeded run never parks, so no saved run carries it.
+ */
+export const SEEDED_RUN_ID = 'seeded-run';
+
+/**
+ * The daily's starting kit (doc 87 §4.1: "a fixed starting kit"): the same
+ * base every weekly preset starts from (pmd-contracts' `BASE_KIT` in
+ * `seeded-gen.ts`, which it does not export), so the two runs open with
+ * the same pocket and the weekly's two themed stacks are its only extra.
+ * Written out here rather than derived: a change to the weekly's base is a
+ * contracts edit, and the daily should not move with it unseen.
+ */
+export const SEEDED_DAILY_KIT: readonly SeededKitItem[] = [
+    { itemId: 'oran_berry', qty: 3 },
+    { itemId: 'reviver_seed', qty: 1 },
+    { itemId: 'big_apple', qty: 2 },
+];
+
+/** The kit a run starts with: the week's preset bag, or the daily's. */
+export function seededKit(run: SeededRun): readonly SeededKitItem[] {
+    return isSeededWeek(run) ? run.preset.bag : SEEDED_DAILY_KIT;
+}
+
+/** Is `run` a Weekly Trial (it carries the week's preset)? */
+export function isSeededWeek(run: SeededRun): run is SeededWeek {
+    return run.mode === 'weekly' && 'preset' in run;
+}
+
+/**
+ * The registry dungeon skinning floor `floor` of `run`: its segment's
+ * (`seededSegmentAt`). Past the last floor the last segment's, so a stray
+ * read never comes back empty. Undefined only when the segment names a
+ * dungeon this build's registry lacks, which `seededRunRefusal` refuses
+ * before the run starts.
+ */
+export function seededSegmentDef(run: SeededRun, floor: number): DungeonDef | undefined {
+    const clamped = Math.min(run.floors, Math.max(1, Math.floor(floor)));
+    const id = seededSegmentAt(run, clamped);
+    return id === null ? undefined : getDungeonById(id);
+}
+
+/** i18n keys of the refusals (`seededRunRefusal`), en/es/ja in `public/i18n`. */
+export const SEEDED_REFUSAL_KEYS = {
+    dailyGenerator: 'dungeon.seeded.refuse.daily-generator',
+    weeklyGenerator: 'dungeon.seeded.refuse.weekly-generator',
+    unknownDungeon: 'dungeon.seeded.refuse.unknown-dungeon',
+} as const;
+
+/**
+ * Why this build cannot play `run`, or null when it can (doc 87 §4.3).
+ *
+ * - **Another generator.** The same seed on another `GENERATOR_VERSION`
+ *   builds other floors, so a client whose generator is not the run's says
+ *   so ("reload for the update") rather than playing other floors under the
+ *   day's name. The deploy rule makes the common case a build that is
+ *   OLDER than the day's pin; a build newer than the pin (a deploy that
+ *   bumped the generator, playing a day still pinned to the old one) is
+ *   refused the same way, because its floors are just as different.
+ * - **A segment this registry lacks.** The run's segments name registry
+ *   dungeons by id; a build that does not know one cannot lay its floors.
+ *   pmd-contracts' mirror and the registry move together, so this is a
+ *   guard, not a case anyone should meet.
+ */
+export function seededRunRefusal(run: SeededRun, generatorVersion: number): LogLine | null {
+    if (run.generatorVersion !== generatorVersion) {
+        return {
+            key: run.mode === 'weekly' ? SEEDED_REFUSAL_KEYS.weeklyGenerator : SEEDED_REFUSAL_KEYS.dailyGenerator,
+            params: { build: generatorVersion, run: run.generatorVersion },
+        };
+    }
+    const missing = run.segments.find(segment => !getDungeonById(segment.dungeonId));
+    if (missing) return { key: SEEDED_REFUSAL_KEYS.unknownDungeon, params: { dungeon: missing.dungeonId } };
+    return null;
+}
+
+/**
+ * The daily's copy of one of the player's own team (doc 87 §4.1: "any team
+ * of your own, entered at a synced level"): the Pit's copy (`pitCopyOf`) at
+ * `BALANCE.seededRunEntryLevel`, so every player's team starts at one level
+ * with that level's learnset, and with no held item, because a seeded run's
+ * items stay in town with the bag. Its roster id is the member's own (the
+ * scene's faint and escort bookkeeping keys on it), and nothing writes it
+ * back.
+ */
+export async function seededCopyOf(
+    entry: PmdRosterEntry,
+    defaultMoveset: (species: string, level: number) => Promise<string[]>,
+): Promise<PmdRosterEntry> {
+    const copy = await pitCopyOf(entry, undefined, defaultMoveset, BALANCE.seededRunEntryLevel);
+    return { ...copy, heldItem: null, heldItemSticky: false };
+}
+
+/** The roster id a weekly preset member goes by in the run: never a real roster row's. */
+export function seededPresetId(slot: number): string {
+    return `seeded-preset-${slot}`;
+}
+
+/**
+ * A Weekly Trial preset member as the run's roster entry (doc 87 §4.1: the
+ * week's preset team, authored like a dojo bout). Leader first: `slot` 0 is
+ * the leader, 1 and 2 the partners (`partySlot`). Its id is no real roster
+ * row's (`seededPresetId`), so even a write that slipped past the gates
+ * would find nothing to change. Everything the preset does not say is a
+ * new Pokémon's: no XP, no IQ, no vitamins, no links.
+ */
+export function seededPresetEntry(member: SeededPresetMember, slot: number): PmdRosterEntry {
+    return {
+        id: seededPresetId(slot),
+        species: member.species,
+        dexNo: member.dexNo,
+        level: member.level,
+        xp: 0,
+        moves: [...member.moves],
+        heldItem: member.heldItem,
+        heldItemSticky: false,
+        partySlot: slot,
+        isBossRecruit: false,
+        recruitedAt: '1970-01-01T00:00:00.000Z',
+    };
+}

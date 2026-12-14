@@ -1,10 +1,19 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { MyPlayerCardSchema, pmdHome } from '@singularity/pmd-contracts';
-import type { MyPlayerCard } from '@singularity/pmd-contracts';
+import {
+    MyPlayerCardSchema,
+    PLAYER_NAME_ERROR_CODES,
+    PlayerNameProblemSchema,
+    PlayerNameResponseSchema,
+    pmdHome,
+} from '@singularity/pmd-contracts';
+import type { MyPlayerCard, PlayerNameProblem } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../auth/pmd-auth.service';
 import { PmdReadService } from '../pmd-read/pmd-read.service';
+import { BALANCE } from '../../../shared/config/balance.config';
+import { pmdCall } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
+import { isRecord } from '../../../shared/lib/util/is-record';
 import { cardBadges, playerBadgesOf, type PlayerBadgeView } from '../../../shared/lib/player-badges/player-badges';
 
 /** What a surface needs to draw a player: a byline and a face. */
@@ -13,6 +22,26 @@ export interface PlayerAlias {
     /** Species for the portrait — resolve it with `getPMDSpriteInfo`. */
     avatar: string;
 }
+
+/**
+ * How `PUT /pmd/players/me/name` ended (`PlayerAliasService.setName`).
+ *
+ * - `ok`: stored; `alias` is the card's new byline, `chosen` the stored name
+ *   (null: the pseudonym again) and `nextChangeAt` when another may be chosen.
+ * - `cooldown`: 429 `name-cooldown`, a name was chosen in the last window;
+ *   `nextChangeAt` is when it ends (null when the body did not say).
+ * - `invalid`: 400 `name-invalid`, the name breaks `checkPlayerName`;
+ *   `problem` is the body's `reason` when it is one this build knows.
+ * - `rate-limited`: any other 429 (the route's request limit).
+ * - `signed-out`: a 401 the session could not renew.
+ * - `failed`: no answer, a 5xx, another refusal or a body this build cannot
+ *   read. Whether the name changed is unknown; the card is read again.
+ */
+export type PlayerNameOutcome =
+    | { ok: true; alias: PlayerAlias; chosen: string | null; nextChangeAt: string | null }
+    | { ok: false; reason: 'cooldown'; nextChangeAt: string | null }
+    | { ok: false; reason: 'invalid'; problem: PlayerNameProblem | null }
+    | { ok: false; reason: 'rate-limited' | 'signed-out' | 'failed' };
 
 /** One `GET /pmd/players/me` in flight, for one account. */
 interface CardRead {
@@ -41,6 +70,10 @@ interface CardRead {
  * (`MyPlayerCardSchema`'s `helper`, owner 2026-12-08), which only the player
  * themselves is told. `HelperBadgeService` reads it as `helper()` and asks
  * for the card whenever an account session is ready or starts.
+ *
+ * `setName` chooses the name shown in place of the pseudonym (`PUT
+ * /pmd/players/me/name`, Settings → Account → Display name), and its answer
+ * IS the card as others now see it, so the account line moves with it.
  */
 @Injectable({ providedIn: 'root' })
 export class PlayerAliasService {
@@ -52,6 +85,11 @@ export class PlayerAliasService {
     private readonly _card = signal<MyPlayerCard | null>(null);
     /** The read in flight, and whose account it asks for (`accountKey`). */
     private inFlight: CardRead | null = null;
+    /**
+     * Bumped by every card `setName` stores, so a `GET` begun before it
+     * (and answered with the old byline) never lands over the newer card.
+     */
+    private cardWrites = 0;
 
     /** The player's pseudonym, once fetched. Null until then. */
     readonly alias = computed<PlayerAlias | null>(() => {
@@ -116,7 +154,53 @@ export class PlayerAliasService {
         this._card.set(null);
     }
 
+    /**
+     * Choose the name other players see (`name`, sent raw: api-time applies
+     * `checkPlayerName` itself), or go back to the pseudonym (`null`). Never
+     * rejects. A stored name replaces the card with the one the answer
+     * carries, unless the account changed while the request was out; an
+     * answer whose fate is unknown (`failed`) drops the cached read, so the
+     * next `load()` asks the server again.
+     */
+    async setName(name: string | null): Promise<PlayerNameOutcome> {
+        if (!this.auth.isSignedIn()) return { ok: false, reason: 'signed-out' };
+        const account = this.accountKey();
+        const result = await pmdCall(pmdRouteSend(this.http, pmdHome.pmdSetMyPlayerName, { body: { name } }), {
+            schema: PlayerNameResponseSchema,
+            timeoutMs: BALANCE.playerNameTimeoutMs,
+            session: this.auth,
+        });
+        if (result.ok) {
+            const { card } = result.data;
+            this.reads.invalidate(['/pmd/players/me']);
+            if (account === this.accountKey()) {
+                this.cardWrites += 1;
+                this._card.set(card);
+            }
+            return {
+                ok: true,
+                alias: { name: card.alias, avatar: card.aliasAvatar },
+                chosen: result.data.name,
+                nextChangeAt: result.data.nextChangeAt,
+            };
+        }
+        const body = isRecord(result.body) ? result.body : {};
+        if (result.status === 429 && body['code'] === PLAYER_NAME_ERROR_CODES.cooldown) {
+            const next = body['nextChangeAt'];
+            return { ok: false, reason: 'cooldown', nextChangeAt: typeof next === 'string' ? next : null };
+        }
+        if (result.status === 400 && body['code'] === PLAYER_NAME_ERROR_CODES.invalid) {
+            const problem = PlayerNameProblemSchema.safeParse(body['reason']);
+            return { ok: false, reason: 'invalid', problem: problem.success ? problem.data : null };
+        }
+        if (result.refusal === 'rate-limited') return { ok: false, reason: 'rate-limited' };
+        if (result.refusal === 'signed-out') return { ok: false, reason: 'signed-out' };
+        if (result.refusal !== 'refused') this.reads.invalidate(['/pmd/players/me']);
+        return { ok: false, reason: 'failed' };
+    }
+
     private async fetch(): Promise<PlayerAlias | null> {
+        const writes = this.cardWrites;
         // Keyed by the path it requests, as every shared read is.
         const { data } = await this.reads.read(
             '/pmd/players/me',
@@ -128,7 +212,8 @@ export class PlayerAliasService {
         );
         // A failed read (offline, a refusal, a malformed body) keeps the last
         // answer: it never clears the name, and never turns Helper on.
-        if (data) this._card.set(data);
+        // A card `setName` stored meanwhile is newer than this answer.
+        if (data && writes === this.cardWrites) this._card.set(data);
         return this.alias();
     }
 
