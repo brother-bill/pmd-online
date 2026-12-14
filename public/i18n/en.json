@@ -9032,6 +9032,12 @@
                 "party-note": "Each teammate chooses for themselves: whoever leaves goes home with their run complete, and whoever stays keeps exploring.",
                 "leave": "Leave the dungeon",
                 "stay": "Keep exploring"
+            },
+            "rescue-reward-gone": {
+                "title": "Another rescuer finished first",
+                "body": "Another rescuer already finished this rescue. You will earn rescue points only. Continue or leave?",
+                "continue": "Continue",
+                "leave": "Leave"
             }
         },
         "district": {
@@ -19731,7 +19737,8 @@
                 "sos-failed": "The SOS couldn't be sent. The collapse stands.",
                 "aok-minted": "Send them the all-clear code. You get it back in town, and it stays at the top of the rescue codes on the bulletin board.",
                 "offered": "Your SOS offers {{item}} to whoever rescues you.",
-                "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue."
+                "offer-failed": "That item couldn't be set aside, so your SOS offers nothing. You can thank your rescuer after the rescue.",
+                "reward-gone-leaving": "Your team heads home. The rescue claim is still yours."
             },
             "boss": {
                 "teleported": "{{name}} teleported across the arena!",
