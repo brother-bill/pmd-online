@@ -502,6 +502,16 @@ W1, P1 and C1 share no file, so they start together.
   A possible later change, the owner's to decide (#6478): a visitor's
   tapped cell becomes the cell their next interact acts on until they next
   walk, in 2D and 3D alike.
+  _Superseded in 3D by click to walk (#1674, 2026-11-21); closed by the
+  owner, 2026-12-14:_ two days after this decision, a tap or click on the
+  3D camp, the 3D room or a slot's lot camp walks the leader there, and a
+  tap on a piece walks up to it and uses it, as `[E]` there would
+  (`PlotScene.campWalkTap`, `roomWalkTap`, `lotCampWalkTap` through
+  `pieceUse`), with the visitor's read-only rules. That already makes a
+  visitor's tap choose what they act on, and goes further than aiming the
+  next interact, so "no tap to walk" above no longer holds in 3D. 2D keeps
+  its rule: the plot has no click walk (`PlotScene.clickWalkEnabled`), and
+  a visitor's tap in a walked 2D room does nothing.
 
 ## Open items
 
@@ -509,7 +519,7 @@ Checked against the code on 2026-12-12. A1–A5 (§2.2), B1, C1, C2, W1, W2 and
 P1 are built, and #4403's part (a) is closed (the status line). Nothing the
 plan filed is left undone.
 
-- #6478 **A visitor's tapped cell as their next interact's target** (§6,
-  taps in walk mode). Dropped from W2 (operator, 2026-11-19), since 2D does
-  not do it either; an idea ticket for the owner to decide, in 2D and 3D
-  alike.
+- #6478 superseded by #1674 **A visitor's tapped cell as their next
+  interact's target** (§6, taps in walk mode). Closed by the owner on
+  2026-12-14: in 3D, a tap on a piece already walks the leader to it and
+  uses it, for a visitor too, and 2D keeps its no-tap rule.
