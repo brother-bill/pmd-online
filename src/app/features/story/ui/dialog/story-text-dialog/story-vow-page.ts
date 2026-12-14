@@ -254,11 +254,12 @@ export class VowPen {
             }
 
             .vow-watcher {
+                --vow-watcher-size: 56px;
                 flex: none;
                 display: grid;
                 place-items: center;
-                width: 56px;
-                height: 56px;
+                width: var(--vow-watcher-size);
+                height: var(--vow-watcher-size);
                 box-sizing: border-box;
                 border: 3px solid #f8f8f8;
                 border-radius: 6px;
@@ -274,7 +275,8 @@ export class VowPen {
             }
 
             .vow-watcher-unknown {
-                font-size: 30px;
+                /* Sized off the frame, as the box's own question-mark face is. */
+                font-size: calc(var(--vow-watcher-size) * 0.55);
                 line-height: 1;
                 color: #f8f8f8;
                 opacity: 0.85;
