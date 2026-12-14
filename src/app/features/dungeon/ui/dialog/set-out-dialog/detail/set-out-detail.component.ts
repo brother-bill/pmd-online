@@ -145,16 +145,18 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
             @for (paragraph of ev.paragraphs; track $index) {
             <p class="event-text">{{ paragraph }}</p>
             }
+            @if (ev.wiki; as wiki) {
             <button
                 type="button"
                 libGameBtn
                 variant="secondary"
                 class="event-wiki"
                 data-set-out-event-wiki
-                [attr.aria-label]="ev.wiki.aria"
-                (click)="openWiki.emit(ev.wiki.section)">
-                <span aria-hidden="true">▤</span> {{ ev.wiki.label }}
+                [attr.aria-label]="wiki.aria"
+                (click)="openWiki.emit(wiki.section)">
+                <span aria-hidden="true">▤</span> {{ wiki.label }}
             </button>
+            }
         </section>
         }
 

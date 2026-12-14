@@ -94,6 +94,8 @@ const NO_FRONT: readonly string[] = [
     'ember_floor_lamp',
     // Flat rows that stand as the shared grass clump (`FLAT_FURNITURE_3D`).
     'weeds', 'weeds_clover',
+    // Cushions that stand as a set's floor cushion until their own model ships (#6016, `FLAT_FURNITURE_3D`).
+    'cushion', 'pokeball_cushion', 'yarn_cushion',
 ];
 
 function entries(ids: readonly string[], front: FurnitureModelFront): [string, FurnitureModelFront][] {

@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import { placementFor } from '../../../shared/config/regions/regions.config';
 import type {
     SetOutDialogComponent,
+    SetOutDialogData,
     SetOutResult,
     SetOutStoryRun,
     SetOutVisit,
@@ -101,13 +102,17 @@ export class WorldMapService {
         this.loadDialog().catch(() => undefined); // openGate asks again, and reports
     }
 
-    /** Open Set Out Exploring; resolves with its answer. A second ask while it is up waits on the same gate. */
-    openGate(): Promise<SetOutResult | undefined> {
-        this.gate ??= this.runGate();
+    /**
+     * Open Set Out Exploring; resolves with its answer. A second ask while it
+     * is up waits on the same gate. `data.focus` opens it on one row (the
+     * board's Daily Descent notice, doc 87 §4.4).
+     */
+    openGate(data?: SetOutDialogData): Promise<SetOutResult | undefined> {
+        this.gate ??= this.runGate(data);
         return this.gate;
     }
 
-    private async runGate(): Promise<SetOutResult | undefined> {
+    private async runGate(data?: SetOutDialogData): Promise<SetOutResult | undefined> {
         // The Map view's painting, in flight before anyone presses Map. The
         // square starts it on arrival; this covers a gate opened before that
         // landed (a cold cache, a slow CDN). A no-op once started.
@@ -126,8 +131,9 @@ export class WorldMapService {
             }
             let result: SetOutResult | undefined;
             if (!this.closedWhileLoading) {
-                const ref = this.dialogs.open<SetOutDialogComponent, never, SetOutResult>(component, {
+                const ref = this.dialogs.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(component, {
                     ariaModal: true,
+                    ...(data ? { data } : {}),
                 });
                 this.ref = ref;
                 result = await firstValueFrom(ref.closed);

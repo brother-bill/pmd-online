@@ -75,9 +75,11 @@ export const FLAT_FURNITURE_3D: Readonly<Record<string, FlatFurniture3d>> = {
     picnic_blanket: ownModel('picnic_blanket'),
     flowerbed: ownModel('flowerbed'),
     fairy_ring: ownModel('fairy_ring'),
-    cushion: ownModel('cushion'),
-    pokeball_cushion: ownModel('pokeball_cushion'),
-    yarn_cushion: ownModel('yarn_cushion'),
+    // The three cushions with no model yet stand as a shipped set's floor cushion meanwhile (#6016):
+    // the square, red, tufted one for the cushion and the yarn cushion, the round one for the Poké Ball cushion.
+    cushion: ownModel('cushion', 'ember_floor_cushion'),
+    pokeball_cushion: ownModel('pokeball_cushion', 'burrow_floor_cushion'),
+    yarn_cushion: ownModel('yarn_cushion', 'ember_floor_cushion'),
     burrow_floor_cushion: ownModel('burrow_floor_cushion'),
     ember_floor_cushion: ownModel('ember_floor_cushion'),
     // A weed patch is the landscape's grass clump; the clover patch has its own, the clump until it ships.

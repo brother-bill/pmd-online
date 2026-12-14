@@ -1,0 +1,116 @@
+import { nextGameDayRollover, seededPresetForWeekKey, type SeededRunMode } from '@singularity/pmd-contracts';
+import { seededStatus, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import {
+    seededPresetName,
+    seededRunForKey,
+    seededStatusLine,
+    seededTimeLeftLabel,
+    seededTimeLeftMs,
+} from '../../../lib/seeded-entry';
+
+import type { GateTranslate, SeededGateEntry } from '../dungeon-select-dialog/gate-rows';
+import type { SeededInfoContext } from '../dungeon-select-dialog/gate-info';
+import { eventPanelTimer, type EventPanel, type EventPanelClock } from './detail/event-panel';
+
+/**
+ * The seeded runs on Set Out Exploring (doc 87 §4.4, ticket SR-3): the
+ * Daily Descent's and the Weekly Trial's rows, map nodes and event panel,
+ * worded from the one-attempt record (`seeded-records.ts`) and the clock.
+ * Pure, so what each says in each state is specified in `seeded-gate.spec.ts`.
+ *
+ * Where it stands decides the words, never the colour: an open attempt, one
+ * in play ("Resume on B12F"), today's spent one ("Played today: B47F ·
+ * 38:12"), the weekly's best so far. The time left runs to 02:00 New York
+ * time (the game day's rollover) for the daily, and to the next game week
+ * for the weekly.
+ */
+
+/** What the gate's seeded pieces read. */
+export interface SeededGateInput {
+    readonly t: GateTranslate;
+    readonly record: PmdSeededRecord;
+    readonly dayKey: string;
+    readonly weekKey: string;
+    /** The panel's clock: now on the server's clock, and how to write a time. */
+    readonly clock: EventPanelClock;
+}
+
+function keyOf(input: Pick<SeededGateInput, 'dayKey' | 'weekKey'>, mode: SeededRunMode): string {
+    return mode === 'daily' ? input.dayKey : input.weekKey;
+}
+
+/** The week's preset by name and team, for the weekly's row and rules. */
+export function seededPresetInfo(t: GateTranslate, weekKey: string): SeededInfoContext {
+    const preset = seededPresetForWeekKey(weekKey);
+    if (!preset) return { presetName: '', presetTeam: [] };
+    return {
+        presetName: seededPresetName(t, preset.id),
+        presetTeam: preset.team.map(member => ({ species: member.species, level: member.level })),
+    };
+}
+
+/** Both rows' words (`GateSpecials.seeded`). */
+export function seededGateEntries(input: SeededGateInput): { daily: SeededGateEntry; weekly: SeededGateEntry } {
+    const { t, clock } = input;
+    return {
+        daily: {
+            status: seededStatusLine(input, 'daily'),
+            timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('daily', clock.now)),
+        },
+        weekly: {
+            status: seededStatusLine(input, 'weekly'),
+            timeLeft: seededTimeLeftLabel(t, seededTimeLeftMs('weekly', clock.now)),
+            preset: seededPresetInfo(t, input.weekKey).presetName,
+        },
+    };
+}
+
+/**
+ * The selected seeded run, explained: where the attempt stands, the
+ * countdown to the next seed, today's seed by its day and number (doc 87
+ * §4.4: "the row names today's seed and the week's preset"), and what the
+ * run is. No handbook link: the handbook has no page for it yet.
+ */
+export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): EventPanel {
+    const { t, clock } = input;
+    const key = keyOf(input, mode);
+    const run = seededRunForKey(mode, key);
+    const end = new Date(clock.now.getTime() + seededTimeLeftMs(mode, clock.now));
+    const status = seededStatus(input.record, mode, key);
+    const notes: string[] = [];
+    if (status.kind === 'in-progress') notes.push(t('set_out.seeded.panel.resume', { floor: status.attempt.floor }));
+    if (status.kind === 'done') notes.push(t('set_out.seeded.panel.spent'));
+    if (mode === 'weekly') {
+        const preset = seededPresetInfo(t, key);
+        if (preset.presetName) {
+            notes.push(
+                t('set_out.seeded.panel.preset', {
+                    preset: preset.presetName,
+                    team: preset.presetTeam.map(member => member.species).join(', '),
+                }),
+            );
+        }
+    }
+    const daily = mode === 'daily';
+    return {
+        key: daily ? 'seeded-daily' : 'seeded-weekly',
+        heading: t(daily ? 'set_out.seeded.panel.heading_daily' : 'set_out.seeded.panel.heading_weekly'),
+        status: seededStatusLine(input, mode),
+        timers: [
+            eventPanelTimer(
+                t,
+                clock,
+                'seeded-ends',
+                t(daily ? 'set_out.seeded.panel.timer_daily' : 'set_out.seeded.panel.timer_weekly'),
+                daily ? nextGameDayRollover(clock.now) : end,
+            ),
+        ],
+        next: null,
+        paragraphs: [
+            run ? t(daily ? 'set_out.seeded.panel.seed_daily' : 'set_out.seeded.panel.seed_weekly', { key, seed: run.seed }) : '',
+            t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly'),
+            t('set_out.seeded.panel.share'),
+        ].filter(Boolean),
+        notes,
+    };
+}

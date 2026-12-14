@@ -253,6 +253,17 @@ function isParam(value: unknown, depth: number): value is LogParamValue {
     return depth < MAX_PARAM_DEPTH && isLogLine(value, depth + 1);
 }
 
+/**
+ * A seeded attempt the save already holds (doc 87 §4.1, SR-3), handed to
+ * `startSeededRun`: the contents salt it rolled its items from, the
+ * checkpoint a reload resumes, and the play time it had banked.
+ */
+export interface SeededRunAttempt {
+    readonly salt: number | null;
+    readonly resume?: RunResume | null;
+    readonly elapsedMs?: number;
+}
+
 @Injectable({ providedIn: 'root' })
 export class DungeonRunService implements RunInPlay {
     /**
@@ -296,6 +307,8 @@ export class DungeonRunService implements RunInPlay {
     private readonly _seeded = signal<SeededRun | null>(null);
     /** The seeded run's floor, for its skin and its ramp (`seededAdvanceTo`); 0 outside one. */
     private readonly _seededFloor = signal(0);
+    /** The seeded run's clock (`seededElapsedMs`): time banked by a resume, and when this visit's started. */
+    private _seededClock: { baseMs: number; from: number | null } = { baseMs: 0, from: null };
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -783,7 +796,7 @@ export class DungeonRunService implements RunInPlay {
      *   on `isSeeded` (`keepsNothing`): no recruits, levels, clear, money or
      *   items carried out, and no parked run.
      */
-    startSeededRun(run: SeededRun, generatorVersion = GENERATOR_VERSION): LogLine | null {
+    startSeededRun(run: SeededRun, generatorVersion = GENERATOR_VERSION, attempt?: SeededRunAttempt): LogLine | null {
         const refusal = seededRunRefusal(run, generatorVersion);
         if (refusal) return refusal;
         const def = seededSegmentDef(run, 1);
@@ -794,10 +807,42 @@ export class DungeonRunService implements RunInPlay {
         this._seededFloor.set(1);
         this._dungeon.set(def);
         this._dojoUnrestricted.set(false);
-        this._runSeed.set(this.seedForNewRun(run.seed | 0, run.contents === 'rerolled' ? 'salted' : 'replayed'));
+        const rerolled = run.contents === 'rerolled';
+        this._runSeed.set(this.seedForNewRun(run.seed | 0, rerolled ? 'salted' : 'replayed'));
         this._partyRun.set(false);
         this.resetTownCarry(false);
+        // An attempt the save already holds (SR-3, `seeded-records.ts`):
+        // its own salt, so a reload rolls the same items it rolled before,
+        // and its checkpoint, so the run comes back on the floor it reached.
+        if (attempt) {
+            if (rerolled && attempt.salt !== null) this._contentsSalt = attempt.salt;
+            if (attempt.resume) {
+                this.setResume(attempt.resume);
+                this.seededAdvanceTo(attempt.resume.floor);
+            }
+        }
+        this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
         return null;
+    }
+
+    /**
+     * Start the seeded run's clock (doc 87 §4.4: "the time from the first
+     * floor to the last"): the scene calls it once its first floor is up.
+     * A second call is a no-op, so a floor rebuild never restarts it.
+     */
+    startSeededClock(now = performance.now()): void {
+        if (this._seeded() && this._seededClock.from === null) this._seededClock = { ...this._seededClock, from: now };
+    }
+
+    /**
+     * The seeded run's play time so far, in ms: what a resumed attempt had
+     * banked plus the time since its first floor came up here. Zero outside
+     * a seeded run.
+     */
+    seededElapsedMs(now = performance.now()): number {
+        if (!this._seeded()) return 0;
+        const { baseMs, from } = this._seededClock;
+        return Math.max(0, Math.round(baseMs + (from === null ? 0 : now - from)));
     }
 
     /** The seeded run being played (doc 87 §4.1), or null outside one. */
@@ -849,6 +894,7 @@ export class DungeonRunService implements RunInPlay {
     private clearSeeded(): void {
         this._seeded.set(null);
         this._seededFloor.set(0);
+        this._seededClock = { baseMs: 0, from: null };
     }
 
     runSeed(): number {

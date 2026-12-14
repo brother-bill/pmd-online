@@ -111,7 +111,7 @@ describe('jirachiEventPanel', () => {
         expect(text).toContain('2:00 AM New York time');
         expect(text).toContain('Wish Cave');
         expect(text).toContain('Nothing can be missed');
-        expect(p.wiki.section).toBe(EVENTS_WIKI_SECTION);
+        expect(p.wiki?.section).toBe(EVENTS_WIKI_SECTION);
     });
 
     it('says how a day comes: the next game day or a full clear, and the Lantern Festival only on the game day (#5705)', () => {

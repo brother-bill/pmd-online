@@ -316,7 +316,10 @@
                 "pit_boss": "Un legendario variocolor cada {{interval}} pisos",
                 "floors_hidden": "Desconocido hasta superarla",
                 "floors_story": "Historia: {{story}} de {{total}} pisos",
-                "floors_story_hidden": "Historia: {{story}} pisos (profundidad total desconocida hasta superarla)"
+                "floors_story_hidden": "Historia: {{story}} pisos (profundidad total desconocida hasta superarla)",
+                "seeded_floors": "{{floors}}, sin piso de jefe",
+                "seeded_preset": "El equipo fijado de la semana",
+                "seeded_preset_level": "El equipo de la semana, Nv. {{level}}"
             },
             "pit_rule": {
                 "copies": "Tu equipo entra como copias de Nv {{level}}: los niveles ganados dentro no salen contigo.",
@@ -339,6 +342,19 @@
                 "claimed": "Ya reclamaste a {{boss}} esta semana. Aún puedes entrar para ayudar a tu equipo.",
                 "hp": "Los PS del jefe crecen con cada compañero en el piso.",
                 "enrage": "Por debajo del {{percent}}% de PS el jefe se enfurece y pega más fuerte."
+            },
+            "seeded_rule": {
+                "copies": "Tu equipo entra como copias de Nv. {{level}}, con los movimientos de ese nivel y sin objetos equipados. Tus propios Pokémon nunca cambian.",
+                "kit": "Tu bolsa se queda en el pueblo. Todos empiezan con el mismo equipo inicial pequeño.",
+                "rerolled": "Los pisos y los Pokémon son los mismos para todos. Los objetos y los Pokémon variocolor se sortean de nuevo en cada intento.",
+                "one_attempt": "Un intento al día. Llegar al último piso, debilitarse o abandonar lo termina.",
+                "preset": "Todos juegan con el equipo de esta semana, {{preset}}: {{team}}.",
+                "kit_preset": "Tu bolsa se queda en el pueblo. El equipo empieza con la bolsa propia de la semana.",
+                "pinned": "Los pisos, los Pokémon y los objetos son los mismos para todos en cada intento.",
+                "unlimited": "Inténtalo cuantas veces quieras. Cuenta tu mejor intento de la semana.",
+                "keeps_nothing": "No te llevas nada: ni niveles, ni reclutas, ni dinero, ni objetos, y no hay más premio que tu marca.",
+                "solo": "Solo en solitario: un grupo puede hablar de la semilla, pero nadie te sigue dentro.",
+                "resume": "Si el juego se cierra, el intento sigue en el piso al que habías llegado. Descansar abandona el intento."
             }
         }
     },
@@ -348,7 +364,9 @@
         "node_name": ", {{name}}. {{details}}",
         "short": {
             "pit": "Pozo",
-            "raid": "Incursión"
+            "raid": "Incursión",
+            "daily": "Diario",
+            "weekly": "Semanal"
         },
         "state": {
             "current": "Estás aquí",
@@ -1076,6 +1094,9 @@
                 "retired": {
                     "1": "Esta semilla necesita la versión más reciente del juego. Recarga para actualizar."
                 }
+            },
+            "seeded": {
+                "unavailable": "La partida con semilla no puede empezar ahora. Inténtalo de nuevo en un momento."
             }
         },
         "act1": {
@@ -11310,7 +11331,11 @@
                 "story": "Historia"
             },
             "tabs-label": "Secciones del tablón de anuncios",
-            "title": "Tablón de anuncios"
+            "title": "Tablón de anuncios",
+            "seeded": {
+                "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
+                "open": "Abrir el Descenso diario"
+            }
         },
         "ledger": {
             "title": "Registro de escenas",
@@ -16564,7 +16589,9 @@
         "regionIcon": {
             "camp": "Campamento base",
             "pit": "El Pozo",
-            "raid": "Incursión semanal"
+            "raid": "Incursión semanal",
+            "daily": "Descenso diario",
+            "weekly": "Prueba semanal"
         },
         "grounds": {
             "road-north": {
@@ -19664,21 +19691,54 @@
                 "weekly-generator": "Esta versión juega otra edición de la Prueba semanal de esta semana (gen {{build}}; la de esta semana es gen {{run}}), así que sus pisos saldrían distintos. Recarga para actualizar.",
                 "unknown-dungeon": "Esta versión no conoce una de las mazmorras de la partida ({{dungeon}}), así que no puede crear sus pisos. Recarga para actualizar."
             },
-            "results": {
-                "heading": {
-                    "cleared": "¡Descenso completado!",
-                    "gave-up": "Intento abandonado"
-                },
-                "subheading": {
-                    "cleared": "{{dungeon}}: tu equipo llegó al último piso. De una partida con semilla no te llevas nada.",
-                    "gave-up": "{{dungeon}}: tu equipo se retiró. De una partida con semilla no te llevas nada."
-                }
-            },
             "give-up": {
                 "title": "¿Abandonar este intento?",
                 "body": "Una partida con semilla no se puede guardar para luego. Si sales, el intento termina aquí y no te llevas nada.",
                 "yes": "Abandonar",
                 "no": "Seguir"
+            },
+            "end": {
+                "cleared": "Llegó al último piso",
+                "fainted": "El equipo se debilitó",
+                "gave_up": "Abandonado",
+                "cleared_heading": "¡Descenso completado! Tu equipo llegó al último piso.",
+                "fainted_heading": "Tu equipo se debilitó. El intento termina aquí.",
+                "gave_up_heading": "Abandonaste el intento. Termina aquí."
+            },
+            "result": {
+                "share_label": "Resultado para compartir",
+                "copy": "Copiar resultado",
+                "copied": "Resultado copiado.",
+                "copy_failed": "No se pudo copiar. Selecciona la línea y cópiala tú.",
+                "close": "Cerrar",
+                "run_daily": "Semilla del {{key}}",
+                "run_weekly": "Semana {{key}} · {{preset}}",
+                "label": {
+                    "floor": "Piso más hondo",
+                    "turns": "Turnos",
+                    "time": "Tiempo",
+                    "end": "Cómo terminó"
+                },
+                "value": {
+                    "floor": "S{{floor}}"
+                },
+                "note_daily": "Ese fue el único intento de hoy. Llega una semilla nueva a las 2:00 h, hora de Nueva York.",
+                "note_best_new": "Tu mejor intento de la semana hasta ahora.",
+                "note_best": "Tu mejor marca esta semana: S{{floor}} en {{time}}."
+            },
+            "share": {
+                "daily": "Descenso diario {{key}} · S{{floor}} · {{time}} · {{team}}",
+                "weekly": "Prueba semanal {{key}} · S{{floor}} · {{time}} · {{team}}"
+            },
+            "preset": {
+                "kanto-starters": "Iniciales de Kanto",
+                "johto-starters": "Iniciales de Johto",
+                "hoenn-starters": "Iniciales de Hoenn",
+                "sinnoh-starters": "Iniciales de Sinnoh",
+                "guild-apprentices": "Aprendices del Gremio",
+                "fighting-spirit": "Espíritu Luchador",
+                "after-dark": "Al Anochecer",
+                "rough-scales": "Escamas Duras"
             }
         }
     },
@@ -20164,7 +20224,8 @@
                 "raid_claimed": "Reclamada esta semana",
                 "route": "Ruta",
                 "story": "Historia",
-                "trials": "Pruebas"
+                "trials": "Pruebas",
+                "seeded": "Con semilla"
             },
             "flag": {
                 "monster_house": "Puede que aquí se esconda una Casa Monstruo",
@@ -20282,7 +20343,8 @@
             "kind": {
                 "event": "Eventos",
                 "raid": "Incursiones",
-                "trials": "Pruebas"
+                "trials": "Pruebas",
+                "seeded": "Con semilla"
             }
         },
         "filter": {
@@ -20318,7 +20380,8 @@
         "kicker": {
             "event": "Evento",
             "raid": "Incursión semanal",
-            "trials": "Pruebas"
+            "trials": "Pruebas",
+            "seeded": "Con semilla"
         },
         "list_label": "{{tab}}: {{total}} entradas",
         "rail_label": "Lugares adonde ir",
@@ -20391,6 +20454,34 @@
             "snooze": "No volver a mostrar en 24 horas",
             "go": "Partir",
             "back": "Todavía no"
+        },
+        "seeded": {
+            "time_left_days": "Quedan {{days}} d {{hours}} h",
+            "time_left_hours": "Quedan {{hours}} h {{minutes}} min",
+            "band": "Con semilla",
+            "daily_blurb": "{{status}} · {{left}}",
+            "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "status": {
+                "open": "El intento de hoy está disponible",
+                "in_progress": "Intento en curso: S{{floor}}",
+                "played": "Jugado hoy: S{{floor}} · {{time}}",
+                "weekly_best": "Mejor de la semana: S{{floor}} · {{time}}",
+                "weekly_none": "Ningún intento terminado esta semana"
+            },
+            "panel": {
+                "heading_daily": "Sobre el Descenso diario",
+                "heading_weekly": "Sobre la Prueba semanal",
+                "timer_daily": "Nueva semilla en",
+                "timer_weekly": "Prueba de la próxima semana en",
+                "resume": "Entrar retoma el intento en S{{floor}}, el piso al que había llegado.",
+                "spent": "El intento de hoy ya se usó. Entrar vuelve a mostrar su resultado.",
+                "preset": "El equipo de esta semana: {{preset}} ({{team}}).",
+                "seed_daily": "Semilla de hoy: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon.",
+                "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
+                "what_daily": "99 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
+                "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
+                "share": "Todavía no hay clasificación. Al final, Copiar resultado te da una línea para compartir."
+            }
         }
     },
     "devTools": {
