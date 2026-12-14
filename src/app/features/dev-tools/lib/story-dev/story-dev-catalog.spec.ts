@@ -108,6 +108,18 @@ describe('questChain', () => {
         expect(chain.missing).toEqual(['ghost']);
     });
 
+    it('gathers the beats the chain needs: every requires.beat and the prerequisites\' setsBeat', () => {
+        const chain = questChain('c', [
+            { id: 'a', requires: {}, mission: { dungeonId: 'd' }, setsFlags: ['a_done'], setsBeat: 'quest.a' },
+            { id: 'b', requires: { quest: 'a', beat: 'act1.tutorial' }, mission: { dungeonId: 'd' }, setsFlags: ['b_done'] },
+            { id: 'c', requires: { quest: 'b', beat: 'square.post-intro' }, mission: { dungeonId: 'd' }, setsFlags: [], setsBeat: 'quest.c' },
+        ]);
+        expect(chain.quests).toEqual(['a', 'b']);
+        expect(chain.flags).toEqual(['a_done', 'b_done']);
+        // The quest's own setsBeat is left for its claim.
+        expect([...chain.beats].sort()).toEqual(['act1.tutorial', 'quest.a', 'square.post-intro']);
+    });
+
     it('resolves every shipped quest chain', () => {
         for (const quest of STORY_QUESTS) expect(questChain(quest.id, STORY_QUESTS).missing, quest.id).toEqual([]);
     });

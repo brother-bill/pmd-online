@@ -2290,6 +2290,7 @@ describe('SetOutDialogComponent', () => {
                 clearedIds: [TINY_WOODS.id],
                 rankTier: 0,
                 storyFlags: {},
+                beats: new Set<string>(),
                 claimedQuestIds: [],
                 acceptedQuestIds: [],
             }).filter(quest => quest.mission.dungeonId === TINY_WOODS.id);

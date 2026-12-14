@@ -152,6 +152,7 @@ import type {
     CutsceneActor,
     CutsceneBody,
     ResultsHeading,
+    WitnessedSceneSkip,
 } from './boss-cutscene';
 import { STORY_DIALOG_BACKDROP } from './story-dialog-backdrop';
 
@@ -393,6 +394,13 @@ export class BossFloor {
      * a guest witnesses nothing (doc 68 §3.8).
      */
     private storySceneFellBack = false;
+    /**
+     * The skip for a key scene this save witnessed early (doc 68 §3.8),
+     * read once per visit on the first context built and shared by the
+     * intro's and the outro's (`BossEncounterContext.witnessedSkip`), so the
+     * answer the intro got is the one the outro plays by. Null until read.
+     */
+    private witnessedSkip: Promise<WitnessedSceneSkip | null> | null = null;
     /**
      * First visit or revisit (boss-encounters.config.ts), decided once at
      * run start from the party flag — never from `bossIntroDone`, which is per
@@ -650,6 +658,28 @@ export class BossFloor {
         this.bossStoryBeat = this.raiseBossFloorMoment();
         this.partySceneNeed = this.readPartySceneNeed();
         this.storySceneFellBack = false;
+        this.witnessedSkip = null;
+    }
+
+    /**
+     * Offer the skip (doc 68 §3.8) when the beat this floor plays is due on
+     * this save, witnessed (seen early as a guest) and so not yet played,
+     * and the run is solo. In a party the scene plays in full on every
+     * client, so the party's votes and steps stay in line. Null: no offer.
+     */
+    private async readWitnessedSkip(): Promise<WitnessedSceneSkip | null> {
+        const due = await (this.bossStoryBeat ?? Promise.resolve(null));
+        if (!due || due.beat.home.kind !== 'boss') return null;
+        if (this.host.session.isActive() || this.host.run.partyStory?.()) return null;
+        if (this.host.run.storyRun?.()) return null;
+        try {
+            if (await this.host.storyState.hasBeat(due.beat.id)) return null;
+            return (await this.host.storyState.hasWitnessed(due.beat.id)) ? { skipped: null } : null;
+        } catch (error) {
+            // An unread save offers nothing: the scene plays in full.
+            this.host.crashReports.reportRejection('dungeon/witnessed-skip')(error);
+            return null;
+        }
     }
 
     /**
@@ -720,6 +750,7 @@ export class BossFloor {
         this.bossSceneBoxCovers = null;
         this.bossStoryBeat = null;
         this.partySceneNeed = null;
+        this.witnessedSkip = null;
     }
 
     /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
@@ -758,6 +789,7 @@ export class BossFloor {
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
         this.partySceneNeed = null;
+        this.witnessedSkip = null;
         // A new arena is a new scene: nothing of the last one's phase carries.
         this.stopSceneWatch();
         this.scenePhase = null;
@@ -1619,6 +1651,7 @@ export class BossFloor {
         // Keeper's gift and a scene that also plays) is still the first clear.
         const rewardOwed = await this.bossRewardOwed;
         const script = await this.host.buildDungeonStoryScript();
+        const witnessedSkip = await (this.witnessedSkip ??= this.readWitnessedSkip());
         return {
             director,
             music: this.host.musicService,
@@ -1731,6 +1764,7 @@ export class BossFloor {
                 await firstValueFrom(this.host.dialogService.openDialog(CREDITS_ROLL_DIALOG, { data }).closed);
                 if (!isActive()) throw visitLost();
             },
+            ...(witnessedSkip ? { witnessedSkip } : {}),
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
