@@ -32,6 +32,8 @@ export interface BossPartyChoice {
     /** An option key or seeded, as in PartyVoteService. */
     tieBreak: string;
     speaker?: StorySpeakerInfo;
+    /** Ask it on the Vow page (`StoryChoice.vow`), the Partner watching; the verdict is recorded as any choice's. */
+    vow?: true;
 }
 
 export interface BossPassOptions {

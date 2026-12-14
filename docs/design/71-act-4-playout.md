@@ -2410,8 +2410,11 @@ Checked against the code on 2026-12-12. Act 4 is built and released;
 undone. The Chasm's real-time wait (§16.3, `ACT4_WALK_CLOCK`) is built;
 whether to keep it is the owner's question in doc 68's Open items (#5072).
 
-- #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
-  Pecharunt's outro choice; the screen is doc 68 §3.4's.
+- #6487 done **The Vow UI and the Team Log's last page** (item 12): Vow 3,
+  Pecharunt's outro choice (each player's own, `local`), and "Keep it."
+  (A4-5c) are asked on the Vow page (`story-vow-page.ts`, beside the story
+  box); the screen is doc 68 §3.4's. The pen sound is a stand-in, the text
+  crawl's blip (`vowPen`); generating the real one is #6495.
 - #6488 done **A party member before the festival** at Pecharunt (§16.1):
   they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and
