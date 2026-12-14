@@ -28,7 +28,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 const { recordsDir } = require('./lib/records-dir.cjs');
-const { bootToHub } = require('@singularity/pmd-capture/automation');
+const { openApp, playFromMenu } = require('@singularity/pmd-capture/automation');
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const CONCEPTS = path.resolve(process.argv[3] || 'tmp/guild-entrance');
@@ -37,8 +37,8 @@ const VIEW = { width: 1920, height: 1080 };
 const SITE = { x: 650, y: 488, zoom: 4 };
 /** The square's camera zoom while a player walks it (HUB_DESCRIPTOR's town zoom). */
 const SQUARE_PLAY_ZOOM = 3;
-/** Where the walker stands for scale: the apron's west end, beside the stair head. */
-const WALKER = { x: 607, y: 484 };
+/** Where the walker stands for scale: on the apron, at the stair head. */
+const WALKER = { x: 650, y: 482 };
 const HOURS = { day: 13, night: 22 };
 
 const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
@@ -53,12 +53,33 @@ async function frame(page, x, y, zoom) {
     }), [x, y, zoom]);
 }
 
-async function enter(page, choice, base) {
+/**
+ * A fresh page standing in the square the concept pins. Fresh, because the
+ * square keeps its base layer's texture under one key across entries: a
+ * re-entry onto another export reused the first base.png (measured: the
+ * objects changed, the ground did not), so each square is pinned before its
+ * first entry.
+ */
+async function enter(browser, choice, base) {
+    const context = await browser.newContext({ baseURL: BASE, viewport: VIEW });
+    const page = await context.newPage();
+    page.on('pageerror', e => console.warn('[pageerror]', e.message));
+    page.on('console', m => { if (m.text().includes('SquareV5')) console.warn('[page]', m.text()); });
+    await page.route('**/__guild-entrance/**', route => {
+        const rel = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/__guild-entrance\//, ''));
+        const file = path.join(CONCEPTS, rel);
+        if (!file.startsWith(CONCEPTS) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
+        const type = file.endsWith('.json') ? 'application/json' : 'image/png';
+        return route.fulfill({ contentType: type, body: fs.readFileSync(file) });
+    });
+    await openApp(page);
     await page.evaluate(([c, b]) => window.__pmdTestApi.useSquare(c, b), [choice, base]);
-    await page.evaluate(() => window.__pmdTestApi.reenterScene());
+    await playFromMenu(page);
+    await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
     await page.waitForTimeout(5000); // COMMAND: sit out the square's fade-in and the atlas mounting.
     await page.evaluate(([x, y]) => window.__pmdTestApi.placeWalker(x, y), [WALKER.x, WALKER.y]);
     await settle(page);
+    return { page, context };
 }
 
 async function shoot(page, file, x, y, zoom) {
@@ -77,7 +98,7 @@ async function prompt(page, text, wx, wy) {
         Object.assign(label.style, {
             position: 'fixed', left: `${960 + (x - s.x) * z}px`, top: `${540 + (y - s.y) * z}px`,
             transform: 'translate(-50%, -100%)', font: 'bold 36px sans-serif', color: '#ffd54f',
-            textShadow: '0 0 4px #1a1208, 0 0 4px #1a1208, 2px 2px 0 #1a1208', visibility: 'visible', zIndex: 99999,
+            textShadow: '0 0 4px #1a1208, 0 0 4px #1a1208, 2px 2px 0 #1a1208', zIndex: 99999,
         });
         label.style.setProperty('visibility', 'visible', 'important');
         document.body.appendChild(label);
@@ -87,30 +108,18 @@ async function prompt(page, text, wx, wy) {
 (async () => {
     fs.mkdirSync(OUT, { recursive: true });
     const browser = await chromium.launch({ args: ['--mute-audio', '--disable-dev-shm-usage'] });
-    const context = await browser.newContext({ baseURL: BASE, viewport: VIEW });
-    const page = await context.newPage();
-    page.on('pageerror', e => console.warn('[pageerror]', e.message));
-    page.on('console', m => { if (m.text().includes('SquareV5')) console.warn('[page]', m.text()); });
-    await page.route('**/__guild-entrance/**', route => {
-        const rel = decodeURIComponent(new URL(route.request().url()).pathname.replace(/^\/__guild-entrance\//, ''));
-        const file = path.join(CONCEPTS, rel);
-        if (!file.startsWith(CONCEPTS) || !fs.existsSync(file)) return route.fulfill({ status: 404, body: '' });
-        const type = file.endsWith('.json') ? 'application/json' : 'image/png';
-        return route.fulfill({ contentType: type, body: fs.readFileSync(file) });
-    });
-    await bootToHub(page);
-    await page.addStyleTag({ content: 'body * { visibility: hidden !important; } canvas { visibility: visible !important; }' });
     for (const id of ['A', 'B', 'C']) {
-        await enter(page, 'v5', `${BASE}/__guild-entrance/${id}`);
+        const { page, context } = await enter(browser, 'v5', `${BASE}/__guild-entrance/${id}`);
         const report = await page.evaluate(() => window.__pmdTestApi.squareV5());
-        log(id, 'square', JSON.stringify(report).slice(0, 160));
+        log(id, 'square', JSON.stringify(report).slice(0, 60));
         for (const [time, hour] of Object.entries(HOURS)) {
             await page.evaluate(h => window.__pmdLighting.setHour(h), hour);
             await shoot(page, `concept-${id}-${time}-site.png`, SITE.x, SITE.y, SITE.zoom);
             await shoot(page, `concept-${id}-${time}-play.png`, SITE.x + 20, SITE.y - 10, SQUARE_PLAY_ZOOM);
         }
+        await context.close();
     }
-    await enter(page, 'shipped');
+    const { page, context } = await enter(browser, 'shipped');
     for (const [time, hour] of Object.entries(HOURS)) {
         await page.evaluate(h => window.__pmdLighting.setHour(h), hour);
         await frame(page, SITE.x, SITE.y, SITE.zoom);
@@ -120,5 +129,6 @@ async function prompt(page, text, wx, wy) {
         await page.evaluate(() => document.getElementById('guild-entrance-prompt')?.remove());
         log('wrote', `fallback-5327-${time}-site.png`);
     }
+    await context.close();
     await browser.close();
 })().catch(error => { console.error(error); process.exit(1); });

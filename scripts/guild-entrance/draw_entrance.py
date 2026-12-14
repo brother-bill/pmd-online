@@ -69,7 +69,7 @@ CLEAR = (598, 458, 703, 563)  # Xatu's enclosure, its columns' tops and the sand
 LAMP_SHEET = 'objects/lamp-e-guild-s-824-393.png'  # 27x51, lantern hung to the right
 LAMP_LIGHT = (21.5, 22)  # its flame, in the sheet
 LAMP_FOOT = 49  # the post's foot row, in the sheet
-XATU_TO = {'x': 604, 'y': 486}
+XATU_TO = {'x': 586, 'y': 490}
 
 
 def px(img, x, y, c):
@@ -294,6 +294,9 @@ def contract_without_xatu(c):
     c = copy.deepcopy(c)
     gone = {'dome-counter', 'dome-fence-l', 'dome-fence-r'}
     c['objects'] = [o for o in c['objects'] if o['id'] not in gone]
+    # Grass tufts standing on what becomes paving or stairwell go too.
+    cx0, cy0, cx1, cy1 = CLEAR
+    c['plants'] = [p for p in c['plants'] if not (cx0 <= p['x'] < cx1 and cy0 <= p['footY'] < cy1)]
     c['stations']['appraisal'] = dict(XATU_TO)
     # The enclosure's colliders go with it; the concept's own are added after.
     cx0, cy0, cx1, cy1 = CLEAR
@@ -476,13 +479,18 @@ def concept_c(c, base, src, out):
             if d <= 26:
                 orb.putpixel((x, y), (*mix(GLOW_HI, GLOW, d / 26), 255))
     add_window(c, out, 'guild-arch-lamp', 'guild-arch', orb, cx - 6, ay + 16 - 9 - 6, y_head + 2, (cx, ay + 16 - 9), 96, '#ffc070')
-    # Footlights: a lamp set in each side wall at every step.
-    lights = Image.new('RGBA', (x1 - x0, y_south - y_head), (0, 0, 0, 0))
+    # Footlights: a lamp set in each side wall at every step, and the treads they light. One lit
+    # sheet (a sparse sheet of dots alone did not show at night; a solid one, as B's, does).
+    lights = stair_glow(x0, x1, y_head, y_south, 8)
     for i in range(8):
         y = i * tread_h + 2
         for x in (1, x1 - x0 - 3):
             rect(lights, x, y, x + 2, y + 2, GLOW_HI)
-    add_window(c, out, 'guild-footlights', 'guild-arch', lights, x0, y_head, y_south, ((x0 + x1) / 2, (y_head + y_south) / 2), 64, '#ffb060')
+    for i in range(0, 4):
+        y = i * tread_h
+        rect(lights, 1, y + 2, 3, y + 4, GLOW_HI)
+        rect(lights, x1 - x0 - 3, y + 2, x1 - x0 - 1, y + 4, GLOW_HI)
+    add_window(c, out, 'guild-footlights', 'guild-arch', lights, x0, y_head, y_south, ((x0 + x1) / 2, (y_head + y_south) / 2), 72, '#ffb060')
     for i in range(8):
         y = y_head + i * tread_h + 2
         for x in (x0 + 1, x1 - 3):
@@ -507,6 +515,39 @@ def clear_column_caps(out):
     dome.save(path)
 
 
+BOARD = (586, 410, 714, 566)
+
+
+def art_board(src, out, night=False, scale=4):
+    """
+    Only the new pixels, on flat grass: the base's changed pixels and the
+    concept's own sheets (`guild-*`), by foot line; at night their lit sheets
+    on top. The square's own art (the dome, its reused lamp posts) is left
+    out, so the board holds nothing but this script's drawing.
+    """
+    x0, y0, x1, y1 = BOARD
+    board = Image.new('RGBA', (x1 - x0, y1 - y0), (*GRASS, 255))
+    old = Image.open(os.path.join(src, 'base.png')).convert('RGBA')
+    new = Image.open(os.path.join(out, 'base.png')).convert('RGBA')
+    for y in range(y0, y1):
+        for x in range(x0, x1):
+            p = new.getpixel((x, y))
+            inside = CLEAR[0] <= x < CLEAR[2] and CLEAR[1] <= y < CLEAR[3]
+            if (inside or p != old.getpixel((x, y))) and p[:3] != GRASS:
+                board.putpixel((x - x0, y - y0), p)
+    c = json.load(open(os.path.join(out, 'square-v5.json')))
+    mine = sorted((o for o in c['objects'] if o['id'].startswith('guild-') and o.get('kind') != 'lamp'), key=lambda o: o['footY'])
+    for o in mine:
+        board.alpha_composite(Image.open(os.path.join(out, o['sheet'])).convert('RGBA'), (round(o['x']) - x0, round(o['y']) - y0))
+    if night:
+        dim = Image.new('RGBA', board.size, (20, 28, 60, 150))
+        board = Image.alpha_composite(board, dim)
+        for w in c['windows']:
+            if w['id'].startswith('guild-'):
+                board.alpha_composite(Image.open(os.path.join(out, w['sheet'])).convert('RGBA'), (round(w['x']) - x0, round(w['y']) - y0))
+    return board.resize((board.width * scale, board.height * scale), Image.NEAREST)
+
+
 def main(src, out_root):
     original = json.load(open(os.path.join(src, 'square-v5.json')))
     for cid, draw in CONCEPTS.items():
@@ -521,6 +562,8 @@ def main(src, out_root):
         base.save(os.path.join(out, 'base.png'))
         with open(os.path.join(out, 'square-v5.json'), 'w') as f:
             json.dump(c, f, indent=1)
+        for night in (False, True):
+            art_board(src, out, night).save(os.path.join(out_root, f'{cid}-board-{"night" if night else "day"}.png'))
         print(cid, 'written:', len(c['objects']), 'objects,', len(c['windows']), 'windows,', len(c['lamps']), 'lamps')
 
 
