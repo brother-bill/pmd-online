@@ -369,7 +369,7 @@ the attacks, 3 for the finishers. It was read off the counter price
 `TM_LIST` since (`tmTier`, "Sky's prices" below).
 
 - *The purple Kecleon's counter*, as before: every TM is in its daily roll.
-  With 256 discs on sale since §3.11's Scarlet and Violet rows (129 before)
+  With 258 discs on sale since §3.11's Scarlet and Violet rows (129 before)
   on a 4–6 row shelf, any one disc is there about one day in fifty.
 - *Dungeons, by depth* (`shared/config/shops/tm-stall.config.ts`). On an
   expedition at DL 10 or deeper, a quarter of the floor's Kecleon stalls are
@@ -586,8 +586,9 @@ below are the ones those settled. **The owner approved it on 2026-12-12:** the
 rule, list size A (all 120), 6,500 a disc, and Heat Wave back as a Scarlet and
 Violet TM rather than the rule's one exception. Build item 1 is built
 (`SCARLET_VIOLET_TM_LIST` in `item-registry.ts`, held to the rule by
-`scripts/tm-rule.spec.ts`), so 256 discs are on sale: §3.10's 129, the 120,
-the six whose checks cleared on 2026-12-13 (build item 2) and Heat Wave.
+`scripts/tm-rule.spec.ts`), so 258 discs are on sale: §3.10's 129, the 120,
+the six whose checks cleared on 2026-12-13 (build item 2), Heat Wave, and
+Stored Power and Ice Spinner (#6320's checks, on sale since 2026-12-14).
 
 ### What is missing
 
@@ -658,9 +659,9 @@ plain damage today:
 - Expanding Force, Ice Spinner, Psychic Fangs and Stored Power: on doc 83's
   list of 31 moves to check against Bulbapedia. **Checked 2026-12-13**
   (#6320): Stored Power (+20 power a raised stage) and Ice Spinner (it ends
-  the terrain) were given their rules and now read `same`. Their discs wait
-  on pmd-contracts' Trade Post tables, which a new disc changes
-  (`AWAITING_CONTRACTS` in `scripts/tm-rule.spec.ts`). Expanding Force stays
+  the terrain) were given their rules and now read `same`. Their discs went
+  on sale on 2026-12-14, with pmd-contracts' Trade Post tables regenerated
+  for them in pmd-shared (a new disc changes those tables). Expanding Force stays
   held, because it does not spread on Psychic Terrain (the range category).
   Psychic Fangs stays held too, because it does not break screens (the
   protection category, with Brick Break).
@@ -856,6 +857,9 @@ Open item below.
    either costs about ten times what it did (still well under a
    millisecond). The three derivations a draw repeats (a deposit box's
    pool, `allTms` and `dailyShopCandidates`) are built once now.
+   Stored Power and Ice Spinner joined on 2026-12-14, once #6320's checks
+   cleared them, with `market-items.generated.ts` regenerated in pmd-shared
+   and the pointer bumped: 129 Scarlet and Violet rows, 258 discs.
 2. **The eleven unchecked moves' checks.** Each goes into
    `audit-move-mechanics.reference.ts` with the page it read, Flip Turn into
    the teammate-swap rule, and each move whose row then reads `same` goes
@@ -878,10 +882,10 @@ Open item below.
   protection category fixes land (#6320's check of 2026-12-13 found the
   difference); each joins the list by the rule when its doc-83 row reads
   `same`.
-- #6320 (its follow-up, proposed as a ticket of its own) Stored Power and Ice
-  Spinner read `same` since #6320 and wait for their Scarlet and Violet rows:
-  the rows, `pnpm run generate:market-items` into pmd-shared and the pointer
-  bump land together, and the two names come out of `AWAITING_CONTRACTS`.
+- #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
+  sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
+  generate:market-items` into pmd-shared and the pointer bump landed
+  together, and `AWAITING_CONTRACTS` is empty.
 - #5461 Throat Chop is held until the status category gives it its status.
 - #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
   their status and range category fixes land (the checks of 2026-12-13
