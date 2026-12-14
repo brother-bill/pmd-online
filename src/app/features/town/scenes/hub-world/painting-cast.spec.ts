@@ -4,7 +4,8 @@ import type { BackdropPoint } from '../../../story/scenes/story-staging';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { PAINTING_GLYPH_DEPTH, cueLines, paintingAnimations } from './painting-cast';
+import { PAINTING_FOLD, PAINTING_GLYPH_DEPTH, PaintingCast, cueLines, paintingAnimations, type PaintingArrival, type PaintingCastHost } from './painting-cast';
+import type { HeldBlack } from '../../../story/scenes/story-staging';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 import { ACT3_SQUARE_LINES, HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, playHalfturn, playHourBefore, playNib } from './act3-square-cutscenes';
@@ -612,5 +613,89 @@ describe('paintingAnimations and cueLines', () => {
         );
         for (const line of lines) line.onShow?.();
         expect(order).toEqual(['own a', 'cue a', 'cue b']);
+    });
+});
+
+describe('PaintingCast.enter: how a body arrives (doc 70 §14 item 4)', () => {
+    /** One body entered on a held painting that records its places, flares and every tween. */
+    async function arrive(opts: { still: boolean; arrive?: PaintingArrival; inMs?: number }) {
+        const sprite = fakeObject('Palkia');
+        Object.assign(sprite, { setScale: (scale: number) => ((sprite.scaleX = scale), sprite) });
+        const tweens: { target: unknown; props: Record<string, unknown>; duration: number; delay?: number }[] = [];
+        const places: { inMs?: number; scaleAtPlace: number }[] = [];
+        const flares: { color: number; opts: Parameters<HeldBlack['flare']>[1] }[] = [];
+        const held: HeldBlack = {
+            hasBackdrop: true,
+            place: async (obj, at, placeOpts = {}) => {
+                obj.setPosition(at.x, at.y).setAlpha(placeOpts.inMs ? 0 : 1);
+                obj.setScale(3);
+                places.push({ inMs: placeOpts.inMs, scaleAtPlace: (obj as unknown as FakeObject).scaleX });
+                if (placeOpts.inMs) obj.setAlpha(1);
+                return true;
+            },
+            screenPoint: at => at,
+            moveTo: async () => undefined,
+            flare: async (color, flareOpts) => void flares.push({ color, opts: flareOpts }),
+            lift: async () => undefined,
+            destroy: () => undefined,
+        };
+        const scene = {
+            tweens: {
+                add: vi.fn((tween: { targets: object; duration: number; delay?: number; ease?: string; onComplete?: () => void; [prop: string]: unknown }) => {
+                    const { targets, duration, delay, ease: _ease, onComplete, ...props } = tween;
+                    // What the body looked like as the tween began: the seam the fold opens from.
+                    tweens.push({ target: targets, props: { ...props, from: (targets as FakeObject).scaleX }, duration, delay });
+                    Object.assign(targets, props);
+                    onComplete?.();
+                }),
+                killTweensOf: vi.fn(),
+            },
+        };
+        const stage = {
+            ensureLoaded: vi.fn(async () => undefined),
+            spawn: vi.fn(async () => ({ sprite, shadow: fakeObject('shadow'), driver: { pinDepth: vi.fn() }, face: vi.fn() })),
+            remove: vi.fn(),
+        };
+        const host = { scene, stage, waypoint: () => ({ x: 500, y: 500 }) } as unknown as PaintingCastHost;
+        const cast = await PaintingCast.stand<'palkia'>(host, held, {}, { still: opts.still, animations: [] });
+        const at = { x: 120, y: 90 };
+        const actor = await cast.enter('palkia', { species: 'Palkia', facing: 'down', at }, opts.inMs, opts.arrive ? { arrive: opts.arrive } : undefined);
+        return { actor, sprite, tweens, places, flares, at };
+    }
+
+    it('a fold: placed whole at once, closed to its seam, one pale flash, then opened to full width over inMs as the flash peaks', async () => {
+        const run = await arrive({ still: false, arrive: 'fold', inMs: 900 });
+        expect(run.actor?.sprite).toBe(run.sprite);
+        expect(run.places).toEqual([{ inMs: 0, scaleAtPlace: 3 }]);
+        expect(run.flares).toEqual([
+            { color: PAINTING_FOLD.flashColor, opts: { peak: PAINTING_FOLD.flashPeak, inMs: PAINTING_FOLD.flashInMs, outMs: PAINTING_FOLD.flashOutMs } },
+        ]);
+        // Well under the door of dusk's own flare (0.45), and nothing held at the peak.
+        expect(PAINTING_FOLD.flashPeak).toBeLessThan(0.45);
+        expect(run.tweens).toEqual([{ target: run.sprite, props: { scaleX: 3, from: 0 }, duration: 900, delay: PAINTING_FOLD.flashInMs }]);
+        expect(run.sprite).toMatchObject({ x: run.at.x, y: run.at.y, alpha: 1, scaleX: 3 });
+    });
+
+    it('a fold under reduced motion is a cut to the mark: no flash and no tween', async () => {
+        const run = await arrive({ still: true, arrive: 'fold', inMs: 0 });
+        expect(run.places).toEqual([{ inMs: 0, scaleAtPlace: 3 }]);
+        expect(run.flares).toEqual([]);
+        expect(run.tweens).toEqual([]);
+        expect(run.sprite).toMatchObject({ x: run.at.x, y: run.at.y, alpha: 1, scaleX: 3 });
+    });
+
+    it('a fold given no time (reduced motion, `inMs` defaulted) is the same cut', async () => {
+        const run = await arrive({ still: true, arrive: 'fold' });
+        expect(run.flares).toEqual([]);
+        expect(run.tweens).toEqual([]);
+        expect(run.sprite.scaleX).toBe(3);
+    });
+
+    it('without an arrival a body fades in at its mark as before: no flash, no wipe', async () => {
+        const run = await arrive({ still: false, inMs: 600 });
+        expect(run.places).toEqual([{ inMs: 600, scaleAtPlace: 3 }]);
+        expect(run.flares).toEqual([]);
+        expect(run.tweens).toEqual([]);
+        expect(run.sprite.scaleX).toBe(3);
     });
 });

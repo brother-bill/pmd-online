@@ -65,6 +65,30 @@ const PAINTING_GLYPH_SCALE = 0.6;
 const HOP = { px: 4, ms: 140 } as const;
 
 /**
+ * How a body comes onto the painting (`PaintingCast.enter`): `fade` (every
+ * entrance until doc 70 §14 item 4) fades it in at its mark; `fold` is a
+ * legendary arriving out of folded space (Palkia in A3-2a), a quick pale
+ * flash over the painting and the body opening from a vertical seam at its
+ * mark to its full width. Under reduced motion both are a cut to the mark.
+ */
+export type PaintingArrival = 'fade' | 'fold';
+
+/**
+ * The fold's flash and wipe. The flash is ONE pale pulse (WCAG 2.3.1: never
+ * three in a second), peaking well under the door of dusk's own flare (0.45
+ * of a warm orange, `playHourBefore`), and the seam starts to open as it
+ * peaks. The wipe's length is the entrance's own `inMs`.
+ */
+export const PAINTING_FOLD = {
+    /** A pearl white, Palkia's own sheen. */
+    flashColor: 0xf3eeff,
+    flashPeak: 0.28,
+    flashInMs: 90,
+    flashOutMs: 380,
+    ease: 'Cubic.easeOut',
+} as const;
+
+/**
  * Idle per species for those who only stand and turn, Idle and Walk for
  * those who cross the painting, each species declared once with what all its
  * roles need.
@@ -131,16 +155,59 @@ export class PaintingCast<K extends string> {
         return cast;
     }
 
-    /** Bring one more body on (Magnemite in the doorway, Chime late): its species must be in the scene's declaration. */
-    async enter(id: K, role: PaintingRole, inMs?: number): Promise<StageActor | null> {
+    /**
+     * Bring one more body on (Magnemite in the doorway, Chime late): its
+     * species must be in the scene's declaration. `opts.arrive` is how it
+     * comes on (`PaintingArrival`, a fade unless asked); `inMs` is that
+     * arrival's length. Resolves once it stands at its full size.
+     */
+    async enter(id: K, role: PaintingRole, inMs?: number, opts: { arrive?: PaintingArrival } = {}): Promise<StageActor | null> {
         const stage = this.host.stage;
         if (!stage || !(this.held.canStage ?? this.held.hasBackdrop)) return null;
-        const actor = await stageInPainting({ stage, waypoint: this.host.waypoint }, this.held, role, inMs ?? (this.still ? 0 : 500));
+        const ms = inMs ?? (this.still ? 0 : 500);
+        // Reduced motion, or no time to do it in: a cut, as every still entrance.
+        const fold = opts.arrive === 'fold' && !this.still && ms > 0;
+        // A fold places the body at once (and closes it to its seam in the
+        // same tick, before a frame can draw it whole), then opens it.
+        const actor = await stageInPainting({ stage, waypoint: this.host.waypoint }, this.held, role, fold ? 0 : ms);
         if (!actor) return null;
         this.actors.set(id, actor);
         this.marks.set(id, role.at);
         this.sizes.set(id, role.scale ?? 1);
+        if (fold) await this.foldIn(actor, ms);
         return actor;
+    }
+
+    /** The fold (`PAINTING_FOLD`): one pale flash, and the body opening from its seam over `ms`. */
+    private async foldIn(actor: StageActor, ms: number): Promise<void> {
+        const sprite = actor.sprite;
+        const tweens = this.host.scene.tweens;
+        if (!tweens || !sprite.active) return;
+        const width = sprite.scaleX;
+        sprite.scaleX = 0;
+        void this.held.flare(PAINTING_FOLD.flashColor, {
+            peak: PAINTING_FOLD.flashPeak,
+            inMs: PAINTING_FOLD.flashInMs,
+            outMs: PAINTING_FOLD.flashOutMs,
+        });
+        try {
+            await bounded(
+                new Promise<void>(resolve => {
+                    tweens.add({
+                        targets: sprite,
+                        scaleX: width,
+                        delay: PAINTING_FOLD.flashInMs,
+                        duration: ms,
+                        ease: PAINTING_FOLD.ease,
+                        onComplete: () => resolve(),
+                    });
+                }),
+                PAINTING_FOLD.flashInMs + ms + 1000,
+            );
+        } finally {
+            // A tween cut short (the scene ended, the deadline passed) never leaves a half-open body.
+            if (sprite.active) sprite.scaleX = width;
+        }
     }
 
     /** The role's actor while its sprite lives, else null. */
