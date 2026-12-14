@@ -9,6 +9,7 @@ import {
     PORTRAIT_FALLBACK_EMOTION,
     UNIVERSAL_ANIMATIONS,
     beltEmoteIds,
+    emoteChoreography,
     emoteIdForPrize,
     emoteLoops,
     emoteNameKey,
@@ -21,6 +22,8 @@ import {
     resolveEmoteAnimation,
     shopEmotes,
     starterEmoteIds,
+    storyEmoteBeats,
+    storyEmoteIds,
 } from './emote-registry';
 import { BALANCE } from '../balance.config';
 
@@ -113,6 +116,8 @@ describe('EMOTE_REGISTRY (doc 23 §11)', () => {
                 'anim.showoff': 'once',
                 'anim.shake': 'once',
                 'anim.dance': 'loop',
+                // One play of the choreography, as the cutscenes play it.
+                'anim.little-dance': 'once',
             });
             // A bubble is never a body animation.
             for (const def of EMOTE_REGISTRY.filter(row => row.kind !== 'anim')) expect(emoteLoops(def), def.id).toBe(false);
@@ -271,7 +276,40 @@ describe('EMOTE_REGISTRY (doc 23 §11)', () => {
             // shop price and a belt cannot both claim the same emote,
             // because there is only one field to claim it in.
             const kinds = new Set(EMOTE_REGISTRY.map(def => def.source.kind));
-            expect([...kinds].sort()).toEqual(['dojo', 'fishing', 'ledger', 'shop', 'starter']);
+            expect([...kinds].sort()).toEqual(['dojo', 'fishing', 'ledger', 'shop', 'starter', 'story']);
+        });
+
+        it('earns the little dance at the second Lantern Festival, and never sells it', () => {
+            const row = getEmoteDef('anim.little-dance')!;
+            expect(row.source).toEqual({ kind: 'story', beat: 'act4.festival' });
+            expect(emotePrice(row)).toBe(0);
+            expect(shopEmotes().map(def => def.id)).not.toContain(row.id);
+            expect(fishingEmotes().map(def => def.id)).not.toContain(row.id);
+            expect(starterEmoteIds()).not.toContain(row.id);
+        });
+
+        it('derives story emotes from played beats only', () => {
+            expect(storyEmoteBeats()).toEqual(['act4.festival']);
+            expect(storyEmoteIds([])).toEqual([]);
+            expect(storyEmoteIds(['act4.terapagos'])).toEqual([]);
+            expect(storyEmoteIds(['act4.festival'])).toEqual(['anim.little-dance']);
+        });
+    });
+
+    // ─── choreography (doc 71 §15 item 9) ───
+
+    describe('choreography', () => {
+        it('names the little dance on its row, and on no other', () => {
+            const rows = EMOTE_REGISTRY.filter(def => emoteChoreography(def) !== null);
+            expect(rows.map(def => [def.id, emoteChoreography(def)])).toEqual([['anim.little-dance', 'little-dance']]);
+        });
+
+        it('degrades to a Hop where a choreography cannot play, a chain every sprite can reach', () => {
+            const row = getEmoteDef('anim.little-dance')!;
+            expect(row.kind).toBe('anim');
+            expect(resolveEmoteAnimation(row, name => UNIVERSAL_ANIMATIONS.includes(name))).toBe('Hop');
+            // Walk and Hop, the dance's two animations, are both universal.
+            expect(UNIVERSAL_ANIMATIONS).toEqual(expect.arrayContaining(['Walk', 'Hop']));
         });
     });
 });

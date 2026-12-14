@@ -201,7 +201,7 @@ export const appConfig: ApplicationConfig = {
         // The wallet a dungeon run can spend from (owner 2026-12-06).
         provideCarriedWallet(),
         provideRunRest(),
-        // Whether a story descent's dark band is lit, from the save's played beats (`PLAYED_BEATS`).
+        // The save's played beats (`PLAYED_BEATS`): a story descent's dark band, a story emote.
         providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),

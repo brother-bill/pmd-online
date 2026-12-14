@@ -7610,7 +7610,8 @@
                 "playdead": "Hacerse el muerto",
                 "showoff": "Gran número",
                 "shake": "Negar",
-                "dance": "Baile"
+                "dance": "Baile",
+                "little-dance": "Bailecito"
             },
             "portrait": {
                 "happy": "Cara feliz",

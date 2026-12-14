@@ -1,8 +1,9 @@
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { SaveService } from '../../../core/services/save/save.service';
+import { PLAYED_BEATS } from '../../../core/services/story/played-beats';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
 import { ChatService } from './chat.service';
-import { getEmoteDef } from '../../../shared/config/emotes/emote-registry';
+import { getEmoteDef, storyEmoteBeats } from '../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../shared/config/emotes/emote-registry';
 import {
     EMOTE_SLOT_COUNT,
@@ -45,6 +46,8 @@ export class EmoteService {
     private readonly save = inject(SaveService);
     private readonly records = inject(TownRecordsService);
     private readonly chat = inject(ChatService);
+    /** The story's played beats, for a `story` row (the little dance); the default has played none. */
+    private readonly playedBeats = inject(PLAYED_BEATS);
 
     /** Emotes ride the chat gate — an emote IS chat (doc 23 §11.3). */
     readonly enabled = this.chat.chatEnabled;
@@ -80,6 +83,20 @@ export class EmoteService {
 
     constructor() {
         void this.refresh();
+        // A story emote is earned the moment its beat is written (the little
+        // dance, at the end of the second Lantern Festival), so the wheel
+        // re-derives then rather than on the next boot. The first run is the
+        // constructor's own refresh above.
+        const revision = this.playedBeats.revision;
+        if (revision) {
+            let seen = untracked(revision);
+            effect(() => {
+                const now = revision();
+                if (now === seen) return;
+                seen = now;
+                untracked(() => void this.refresh());
+            });
+        }
     }
 
     /**
@@ -92,11 +109,12 @@ export class EmoteService {
      */
     async refresh(): Promise<void> {
         try {
-            const [profile, dojo, fishing, garden] = await Promise.all([
+            const [profile, dojo, fishing, garden, storyBeats] = await Promise.all([
                 this.save.getProfile(),
                 this.records.dojo(),
                 this.records.getFishing(),
                 this.records.garden(),
+                this.playedStoryBeats(),
             ]);
             const owned = deriveOwnedEmotes({
                 purchased: String(profile.settings?.[SETTING_OWNED] ?? '')
@@ -105,6 +123,7 @@ export class EmoteService {
                 belts: dojo.belts ?? [],
                 fishingPrizes: fishing.prizesOwned ?? [],
                 ledgerSpecies: garden.wild ?? [],
+                storyBeats,
             });
             this._owned.set(owned);
             this._slots.set(parseSlots(profile.settings?.[SETTING_SLOTS], owned));
@@ -120,6 +139,19 @@ export class EmoteService {
             this._owned.set(owned);
             this._slots.set(parseSlots(undefined, owned));
         }
+    }
+
+    /**
+     * The beats a `story` row names that this save has played. A beat that
+     * cannot be read counts as unplayed, so one bad read costs that emote,
+     * not the whole wheel.
+     */
+    private async playedStoryBeats(): Promise<string[]> {
+        const beats = storyEmoteBeats();
+        const played = await Promise.all(
+            beats.map(beat => this.playedBeats.hasBeat(beat).catch(() => false)),
+        );
+        return beats.filter((_, i) => played[i]);
     }
 
     isOwned(emoteId: string): boolean {

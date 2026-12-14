@@ -7610,7 +7610,8 @@
                 "playdead": "たおれる",
                 "showoff": "アピール",
                 "shake": "くびを ふる",
-                "dance": "ダンス"
+                "dance": "ダンス",
+                "little-dance": "ちいさな ダンス"
             },
             "portrait": {
                 "happy": "えがお",
