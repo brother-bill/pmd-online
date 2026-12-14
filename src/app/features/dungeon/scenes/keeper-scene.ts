@@ -198,6 +198,7 @@ export type KeeperDirection =
     | KeeperCueDirection
     | KeeperFireDirection
     | KeeperChainsDirection
+    | KeeperCreditsDirection
     | KeeperStagingDirection;
 
 /**
@@ -246,6 +247,24 @@ export interface KeeperChainsDirection {
     reach?: false;
 }
 
+/**
+ * The credits roll (doc 71 A4-6a): `{ credits }` opens the roll
+ * (`CREDITS_ROLL_DIALOG`) over whatever the block shows, and the scene goes
+ * on when the player closes it. It rolls this client's own save: each
+ * finished act card's moments as stills on their paintings
+ * (`CREDITS_ROLL_ACTS`), each of `vows` in the player's own answer (a vow
+ * never answered is left out), and `between`, the lines said between the
+ * blocks, as subtitles; then the generated name list. A context that cannot
+ * open it (a stand-in, a floor encounter) says `between` as boxes instead,
+ * so no line is ever lost.
+ */
+export interface KeeperCreditsDirection {
+    credits: {
+        between: readonly KeeperLine[];
+        vows: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[];
+    };
+}
+
 /** Is a chain's `from` a direction (out of sight) rather than a body? */
 export function isChainDirection(from: KeeperChainsDirection['from']): from is Direction8 {
     return (DIR_ORDER as readonly string[]).includes(from ?? '');
@@ -264,7 +283,7 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
     'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire', 'chains',
-    'silhouette', 'shade', 'ascend',
+    'silhouette', 'shade', 'ascend', 'credits',
 ] as const;
 
 /**
@@ -602,6 +621,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
         for (const entry of list) {
             if (!isKeeperDirection(entry)) keys.push(entry.key);
             else if ('prompt' in entry) keys.push(entry.prompt, `${entry.prompt}-opt.${KEEPER_PROMPT_OPTION}`);
+            else if ('credits' in entry) keys.push(...entry.credits.between.map(line => line.key));
         }
     };
     beats(everyBeat(spec.intro));
@@ -981,6 +1001,7 @@ async function sayBeats(
                 else void ctx.music.stop(900);
             } else if ('sfx' in entry) void ctx.sfx.play(entry.sfx);
             else if ('pause' in entry) await bounded(ctx.director.wait(entry.pause));
+            else if ('credits' in entry) await rollCredits(ctx, spec, entry);
             else await askPrompt(ctx, spec, entry.prompt);
         }
         await flush();
@@ -1097,6 +1118,19 @@ async function toBlack(ctx: BossEncounterContext, black: boolean): Promise<void>
 }
 
 /** A one-option prompt ("Show me."): asked through the party vote, recorded nowhere. */
+/**
+ * A `{ credits }`: the roll, for as long as the player keeps it open (no
+ * deadline: it is theirs to watch or close). A context with no roll to
+ * open says the lines between its blocks instead.
+ */
+async function rollCredits(ctx: BossEncounterContext, spec: KeeperSceneSpec, entry: KeeperCreditsDirection): Promise<void> {
+    if (ctx.rollCredits) {
+        await ctx.rollCredits(entry.credits);
+        return;
+    }
+    if (entry.credits.between.length > 0) await ctx.say(entry.credits.between.map(line => lineFor(ctx, spec, line)));
+}
+
 async function askPrompt(ctx: BossEncounterContext, spec: KeeperSceneSpec, promptKey: string): Promise<void> {
     await ctx.partyChoice({
         step: `prompt:${promptKey}`,
