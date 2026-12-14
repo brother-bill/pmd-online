@@ -208,6 +208,7 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { StashLabelsService } from '../../services/stash-labels.service';
 import { StoryMapService } from '../../services/story-map.service';
 import {
     REGION_STORIES,
@@ -316,6 +317,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storySay = inject(StorySayService);
     /** A cutscene's map (`story-map.ts`): handed to every story context, taken down when a scene ends. */
     protected readonly storyMap = inject(StoryMapService);
+    /** Nib's stash labels (`stash-labels.ts`): handed to the square's story context, taken down when a scene ends. */
+    protected readonly stashLabels = inject(StashLabelsService);
     protected readonly save = inject(SaveService);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
@@ -3920,8 +3923,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // unread: the box goes with the story, not over the next scene.
             if (run.cancelled) this.storySay.close();
             // However the scene ended (its last line, a skip, a scene change
-            // under it), a map it brought up goes with it.
+            // under it), a map or a stash panel it brought up goes with it.
             this.storyMap?.hide();
+            this.stashLabels?.hide();
             stopTalk();
             framing.clear();
             if (ownsVisit()) talk.end();
@@ -4373,11 +4377,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
-        // A cutscene's map and story box never outlive the map they were
-        // shown on. The script stops on its own (its run ended with the
-        // scene), and a line left open would sit over the next scene.
+        // A cutscene's map, stash panel and story box never outlive the map
+        // they were shown on. The script stops on its own (its run ended
+        // with the scene), and a line left open would sit over the next scene.
         if (this.cutsceneActive) {
             this.storyMap?.hide();
+            this.stashLabels?.hide();
             this.storySay.close();
         }
         this.departure?.cancel();

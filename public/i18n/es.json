@@ -12556,6 +12556,9 @@
                 "report": {
                     "1": "BZZT. Índice de bienes robados: ciento cuatro. Índice de devueltos: pendiente. …BZZT. Esto complica el expediente.",
                     "2": "Todo complica tu expediente."
+                },
+                "panel": {
+                    "title": "El alijo"
                 }
             },
             "chime": {

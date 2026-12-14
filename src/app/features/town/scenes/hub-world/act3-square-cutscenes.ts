@@ -12,6 +12,7 @@ import { stageInPainting } from './act2-shore-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type PaintingMark } from './painting-cast';
 import { storyMapCues } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
+import { stashLabelCues, stashLabelRows } from '../../lib/stash-labels/stash-labels';
 import { loadVignetteBell, VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -40,7 +41,9 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  *   (`region/skyreach-long-walk-cutscene.ts`): the square hands it over.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
  * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7),
- *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`).
+ *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`),
+ *   and Nib's labels on their panel while they are read (`ctx.stash`,
+ *   `stash-labels.ts`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
@@ -1176,7 +1179,10 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
         await ctx.say(say(L.open));
         // The gang shows the labels; Nib floats up by its own handwriting.
         await Promise.all([move(sableye, S.labels.sableye, 'up'), move(zangoose, S.labels.zangoose, 'up'), move(nib, S.labels.nib, 'down')]);
-        await ctx.say(say(L.labels));
+        // The labels on their panel (doc 70 §14 item 7), each singled out as the narrator reads it.
+        ctx.stash?.show(stashLabelRows(partnerMember));
+        await ctx.say(cueLines(say(L.labels), stashLabelCues(ctx.stash, L.labels)));
+        ctx.stash?.hide();
         // Nib drifts to the bell, Sableye beside it; Zangoose back to the middle.
         await Promise.all([move(nib, S.bell.nib, 'down'), move(sableye, S.bell.sableye, 'left'), move(zangoose, S.why.zangoose, 'right')]);
         await ctx.say(say(L.bell.slice(0, 2)));
@@ -1203,6 +1209,7 @@ export async function playStash(ctx: Act2SquareContext, opts: { rascalReport: 'r
         await ctx.say(say(L.decided));
         await black.lift(still ? 0 : 700);
     } finally {
+        ctx.stash?.hide();
         black.destroy();
         for (const actor of cast) ctx.stage.remove(actor);
         ctx.restoreCamera();
@@ -1329,9 +1336,13 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
                     c.face('zangoose', 'left');
                     void c.emote('zangoose', '…');
                 },
-                // "looking along the shelves, at every label in its own handwriting"
-                7: () => c.face('nameless', 'right'),
+                // "looking along the shelves, at every label in its own handwriting": the labels' panel, for that line.
+                7: () => {
+                    c.face('nameless', 'right');
+                    ctx.stash?.show(stashLabelRows(ctx.script.cast.partner));
+                },
                 8: () => {
+                    ctx.stash?.hide();
                     c.face('nameless', 'down');
                     void c.emote('nameless', '…');
                 },
@@ -1380,6 +1391,7 @@ export async function playNib(ctx: Act2SquareContext): Promise<NibNickname> {
         await black.lift(still ? 0 : 700);
         return nickname;
     } finally {
+        ctx.stash?.hide();
         black.destroy();
         cast?.dismiss();
         ctx.restoreTheme();

@@ -39,6 +39,8 @@ const SPECIES_ONLY: Readonly<Record<string, string>> = {
         'a species offered as the partner, before there is one',
     'features/story/ui/dialog/starter-choice-dialog/starter-choice-dialog.component.ts':
         'a species offered as the starter, before there is one',
+    'features/town/lib/stash-labels/stash-labels.ts':
+        "Nib's labels name Latias's and Whiscash's keepsakes: the owners in the story, nobody's Pokémon (the Partner's cushion is `portraitOf`)",
     'features/town/ui/dialog/casino-dialog/daily-dig.component.ts': "the dig's Diglett and Dugtrio: NPC art",
     'features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component.ts': "the Wares counter's keeper: an NPC",
     'features/town/ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component.ts':
