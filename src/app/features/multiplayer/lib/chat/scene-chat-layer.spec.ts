@@ -186,12 +186,6 @@ describe('SceneChatLayer — an emote particle reported for a second renderer (g
     });
 });
 
-/**
- * An emote is no chat line (owner 2026-12-03), so the room that performs it
- * is what tells a screen reader: the local player's own, and whoever else
- * is standing here. Nobody here, nothing said; a plain line is the chat
- * panel's to announce, never the room's.
- */
 describe('SceneChatLayer — an emote\'s accent sound (doc 71 §15 item 15)', () => {
     it('plays what the room names for the speaker, once per emote, and never for a chat line', () => {
         const stub = stubScene();
@@ -210,6 +204,12 @@ describe('SceneChatLayer — an emote\'s accent sound (doc 71 §15 item 15)', ()
     });
 });
 
+/**
+ * An emote is no chat line (owner 2026-12-03), so the room that performs it
+ * is what tells a screen reader: the local player's own, and whoever else
+ * is standing here. Nobody here, nothing said; a plain line is the chat
+ * panel's to announce, never the room's.
+ */
 describe('SceneChatLayer — an emote performed here is announced', () => {
     function announcing(bodies: Record<string, SceneChatBody>) {
         const stub = stubScene();
