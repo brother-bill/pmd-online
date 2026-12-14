@@ -542,6 +542,13 @@ export type FloorIntent =
      * allowance. `followUp` marks every later strike of that same turn — a
      * multi-hit move's next hit, a linked chain's next move, an Extra Striker
      * swing — which the host fans out for the particles and never charges.
+     *
+     * A spar's strike (doc 25), and the floor host's own on a co-op floor
+     * (`submitHostStrike`, which comes out as `strikeResolved`). A co-op
+     * peer's strike is a `strike`; it sends `attack` only for a cast refused
+     * before it reached the wire (sealed, locked, no PP), which resolved
+     * nothing and carries no `vfx`, so the swing and the spent turn reach
+     * the round (doc 55 §4.11).
      */
     | ({
           kind: 'attack';
@@ -778,9 +785,9 @@ export type FloorIntent =
      * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
      * DECISION (swing start), for the floor host to resolve. The envelope's
      * `seq` is the action id that `strikeResolved` / `strikeRefused` answer.
-     * `moveName` absent is the regular attack. Sent only on a floor whose
-     * state says `combat: 'host'`; under an older host a peer keeps sending
-     * `attack` and its outcome reports.
+     * `moveName` absent is the regular attack. Every co-op peer's strike,
+     * never a spar's: the legacy `attack` and its outcome reports for an
+     * unstamped floor went in #6466 (doc 55 §4.11).
      *
      * `struggle`: the attacker had no PP left and Struggles. It still goes
      * as the regular attack (no `moveName`), which is how the host resolves

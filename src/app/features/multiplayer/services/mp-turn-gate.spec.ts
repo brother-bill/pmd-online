@@ -26,7 +26,9 @@ import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
  *     started when the animation ended instead of running under it;
  *  3. the damage and KO reported from inside the strike went out BEFORE the
  *     attack they belong to (lower seqs), and the host's own damage reached
- *     its peers only in the round-end HP diff.
+ *     its peers only in the round-end HP diff. A guest's strike is the
+ *     host's to resolve since doc 55, sent at decision time, so only the
+ *     host's half is left here (its `strikeResolved` at the hit frame).
  *
  * The real run loop, the real FloorSyncService and the scene's real
  * `mirrorStrikeToParty`; only sprites, the transport and the clock are fake.
@@ -189,6 +191,12 @@ function engineOn(sync: FloorSyncService, actions: EntityAction[]) {
         if (action.type === 'attack') sceneMethods.mirrorActionToParty.call(scene, action);
         else sync.submitIntent({ kind: 'wait' });
     };
+    // A guest's strike goes to the host (doc 55 §4.4). No test here sends
+    // one: the scene's `sendOwnStrike` reads state this spec does not build.
+    engine.strikesViaHost = () => sync.strikesViaHost();
+    engine.onHostStrike = () => {
+        throw new Error('a guest strike reached the wire in a spec that sends none');
+    };
     engine.onPlayerStrikeResolving = () => sync.holdStrikeReports();
     engine.onPlayerStrikeHit = strike => sceneMethods.mirrorStrikeToParty.call(scene, strike);
     sync.onReplayPending = () => void (player as unknown as { tickIdleWait(): boolean }).tickIdleWait();
@@ -267,44 +275,6 @@ describe('co-op turn gate and strike wire order (doc 51 §1)', () => {
         await settle();
         expect(sync.myTurn()).toBe(true);
         expect(fx.prompts).toHaveBeenCalledTimes(2);
-        await fx.stop();
-    });
-
-    it('sends the attack at its hit frame, then its damage and KO, and reopens before the swing ends', async () => {
-        const { session, sync, fromHost } = floorClient(GUEST);
-        const fx = engineOn(sync, [{ type: 'attack', direction: 'right' }]);
-        fx.enemy.stats.hp = 1;
-        await settle();
-        expect(session.intentsSent).toEqual([]);
-
-        await vi.advanceTimersByTimeAsync(HIT_MS);
-        // The swing is still playing, and the whole strike is already out.
-        expect(fx.swingSettled()).toBe(false);
-        expect(session.intentsSent.map(sent => sent.intent.kind))
-            .toEqual(['attack', 'damageEnemy', 'defeatEnemy']);
-        const [attack, damage, ko] = session.intentsSent.map(sent => sent.seq!);
-        expect(attack).toBeLessThan(damage);
-        expect(damage).toBeLessThan(ko);
-        // …carrying the swing's shape, so every observer replays it on the
-        // same timeline (doc 51 §2)
-        expect(session.intentsSent[0].intent).toMatchObject({
-            kind: 'attack', direction: 'right', moveName: 'Tackle', hitDelayMs: HIT_MS, animMs: SWING_MS,
-        });
-        expect((session.intentsSent[0].intent as { followUp?: boolean }).followUp).toBeUndefined();
-        expect(sync.myTurn()).toBe(false);
-
-        // The host's reply lands mid-swing — the round trip ran under it.
-        fromHost({ kind: 'peerActed', peerId: GUEST, direction: 'right', moveName: 'Tackle' });
-        fromHost({ kind: 'roundAdvanced', round: 1 });
-        expect(sync.myTurn()).toBe(true);
-        expect(fx.prompts).toHaveBeenCalledTimes(1);
-
-        await vi.advanceTimersByTimeAsync(SWING_MS - HIT_MS);
-        expect(fx.swingSettled()).toBe(true);
-        await settle();
-        // No dead time after the swing, and the commit sent no second attack.
-        expect(fx.prompts).toHaveBeenCalledTimes(2);
-        expect(session.intentsSent.filter(sent => sent.intent.kind === 'attack')).toHaveLength(1);
         await fx.stop();
     });
 

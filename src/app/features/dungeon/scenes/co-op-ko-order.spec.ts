@@ -257,30 +257,4 @@ describe("a teammate's KO whose HP lands before its defeat report (doc 55 §1.3)
         expect(call(scene, 'wasPlayerKill', defeatedBy)).toBe(false);
         expect(call(scene, 'wasPlayerKill', 'player')).toBe(true);
     });
-
-    it("never reports a strike's overkill below zero on the wire", () => {
-        const { scene, enemy } = harness({ hosting: true });
-        const reports: [string, number][] = [];
-        Object.assign(scene, {
-            playerAdapter: { stats: { travelSpeed: 1 }, direction: 'right' },
-            session: { selfId: SELF, isActive: () => true },
-            enemies: [enemy],
-            floorSync: {
-                isHosting: () => true,
-                // A legacy floor: the host still sends its strike's HP
-                hostResolvesCombat: () => false,
-                submitIntent: vi.fn(),
-                hostReportStrikeHp: (id: string, hp: number) => void reports.push([id, hp]),
-                releaseStrikeReports: vi.fn(),
-            },
-        });
-        enemy.stats.hp = -7;
-        call(scene, 'mirrorStrikeToParty', {
-            action: { direction: 'right', moveName: 'Tackle' },
-            vfx: [],
-            hitDelayMs: 300,
-            animMs: 700,
-        });
-        expect(reports).toEqual([[ENEMY, 0]]);
-    });
 });

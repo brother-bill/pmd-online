@@ -392,11 +392,13 @@ export interface FloorSimState {
     /** The live sparring match. Only ever set alongside `teams`. */
     match?: DojoMatchState;
     /**
-     * Who resolves a peer's strike on this floor (doc 55 §4.11). `'host'`:
-     * the floor host does, from the `strike` intent, and a new peer sends
-     * that instead of its own outcome reports. ABSENT is the legacy floor
-     * (each attacker resolves its own strikes), which is every floor an
-     * older host runs, so no party has to be all one build.
+     * Who resolves a peer's strike on this floor (doc 55 §4.11). Every
+     * co-op floor is stamped `'host'`, and never a spar. This build no
+     * longer reads it: the floor host resolves every co-op strike, and the
+     * legacy path an unstamped floor used to select (each attacker resolving
+     * its own strikes and reporting the outcome) was deleted in #6466. It is
+     * still stamped because the state hash covers it and builds from before
+     * that deletion fall back to the legacy path on a floor without it.
      */
     combat?: 'host';
     /**
