@@ -2163,8 +2163,20 @@ plus reuse, 160 plan generations, $0 of credits):**
     day, and on 2026-12-13 A3-1a onto `HalfturnScene`, A3-7a and A3-7c onto
     `ObservatoryScene`, and A4-2a and Kirlia's masks talk onto
     `LastlightScene` (doc 70 §14.1, doc 71 §15 item 20), each handed over
-    by the square the same way. Region icons are doc 69 §8.2's. No region quest
-    board and no region dungeon doors yet (#6491).
+    by the square the same way. Region icons are doc 69 §8.2's.
+  - **The region's notice board** (2026-12-14, #6491): every region map has
+    a `board` station (`RegionMapDef.board`, a `board` point on each map's
+    Stations layer) that opens the bulletin board with `{ regionId }`, so it
+    posts the square's daily, story and rescue postings for that region's
+    dungeons only (`region-board-scope.ts`). It stands on the shared
+    notice-board prop (`notice-board-prop.ts`), except at Lastlight, whose
+    painting already shows one: that is Kirlia's own board (doc 71 §15 item
+    16), which keeps posting only the quests homed there. #6490 (the
+    `loyal-three-*` quests on Lastlight's board) can build on it.
+    `region-station-reach.spec.ts` walks to every board and Spring from every
+    arrival. The region's dungeon doors are not on the maps yet (#6491); a
+    map's gate already hands its choice to the square
+    (`RegionScene.openRegionGate`, `set-out-handoff.ts`).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
@@ -2766,5 +2778,5 @@ question.
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room
-  (`WORLD_PUBLIC_ROOMS` and the relay), and a region quest board and
-  dungeon doors on each map.
+  (`WORLD_PUBLIC_ROOMS` and the relay), and the region's dungeon doors on
+  each map. The notice board on each map is built (2026-12-14, §5).
