@@ -5,9 +5,10 @@
  *
  * Owned by `story`, not by the dungeon's keeper scenes that ask them,
  * because the Team Log (this feature) reads them back and may not import
- * `dungeon` (`pmd/feature-order`). The keeper scenes ask under these ids and
- * options (`keeper-scenes.act2.ts`, `.act3.ts`, `.act4.ts`), and
- * `vows.config.spec.ts` pins them to the literal values those scenes record.
+ * `dungeon` (`pmd/feature-order`). The keeper scenes import these ids and
+ * options and ask under them, on the Vow page (`keeper-scenes.act2.ts`,
+ * `.act3.ts`, `.act4.ts`), and `vows.config.spec.ts` pins them to the
+ * literal values a save already records.
  *
  * Every key is written out whole, never built from an id: the key checks
  * (`validate:story-keys`, `i18n-keys.spec.ts`) read literals.

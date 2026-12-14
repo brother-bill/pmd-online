@@ -183,8 +183,19 @@ export interface SetOutStoryRun {
     readonly runId: string;
 }
 
-/** What the gate closes with: a place (or the Pit/Raid/seeded sentinel), a visit, a story run, or nothing. */
-export type SetOutResult = DungeonDef | SetOutVisit | SetOutStoryRun;
+/**
+ * Join the party's run in progress (doc 50 §7a.5): the square asks the party
+ * where its run is (`PartyRejoinService.locatePartyRun`) and follows it as a
+ * mid-run join. `dungeonId` names the run to join when the party is split
+ * across two; null takes the first run any member claims.
+ */
+export interface SetOutJoinRun {
+    readonly kind: 'join-run';
+    readonly dungeonId: string | null;
+}
+
+/** What the gate closes with: a place (or the Pit/Raid/seeded sentinel), a visit, a story run, a join, or nothing. */
+export type SetOutResult = DungeonDef | SetOutVisit | SetOutStoryRun | SetOutJoinRun;
 
 /**
  * What the gate may open with (`WorldMapService.openGate`): a row to start
