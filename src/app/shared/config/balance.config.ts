@@ -602,6 +602,12 @@ export const BALANCE = {
      */
     latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
+     * How long the floor music takes to fade out on the first floor a story
+     * descent silences (doc 71 §8, the Chasm's B30F: `descent-silence.ts`).
+     * A fade, not a cut: the deep floors lose their song, nobody switches it off.
+     */
+    descentMusicFadeMs: 2500,
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
