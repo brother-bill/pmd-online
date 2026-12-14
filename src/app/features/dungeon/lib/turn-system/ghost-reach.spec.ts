@@ -100,12 +100,14 @@ describe('Normal and Fighting into a Ghost: half damage, "It had little effect" 
         expect(keys(log)).not.toContain('dungeon.log.combat.little-effect');
     });
 
-    it('Ghost into a Normal type is still no effect (a true immunity)', () => {
+    it('Ghost into a Normal type is half damage too: no type is immune to another (owner 2026-12-10)', () => {
         setGameplayRng(() => 0.5);
         const { foe, log, use } = duel('Gastly', 'Rattata', 20, 20);
-        use('Lick');
-        expect(foe.stats.hp).toBe(foe.stats.maxHp);
-        expect(keys(log)).toContain('dungeon.log.combat.no-effect');
+        const hit = use('Lick')!;
+        expect(hit.damage).toBeGreaterThan(1);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp - hit.damage);
+        expect(keys(log)).toContain('dungeon.log.combat.little-effect');
+        expect(keys(log)).not.toContain('dungeon.log.combat.no-effect');
     });
 
     it.each([
