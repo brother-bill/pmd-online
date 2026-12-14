@@ -6,6 +6,7 @@ import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { PAINTING_GLYPH_DEPTH, cueLines, paintingAnimations } from './painting-cast';
 import type { Act2SquareContext } from './act2-square-cutscenes';
+import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 import { ACT3_SQUARE_LINES, HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, playHalfturn, playHourBefore, playNib } from './act3-square-cutscenes';
 import { OBSERVATORY_STAGING, RETURNS_STAGING, playObservatory, playReturnToSender } from './act3-north-cutscenes';
 import {
@@ -466,6 +467,23 @@ describe('the scenes act on the painting', () => {
         expect(eevee.walks).toEqual(['left']);
         expect(h.snapshots.get('story.act3.nib.after.1')?.['Eevee']).toMatchObject({ at: NIB_STAGING.sit, facing: 'up' });
         expect(h.glyphs.filter(glyph => glyph.text === '♪').map(glyph => glyph.x)).toContain(NIB_STAGING.nameless.at.x);
+    });
+
+    it("A3-4a: Nib's labels come up as it looks along the shelves, for that one line, and are down when the scene ends", async () => {
+        const h = harness('hideout');
+        const panel: string[] = [];
+        const stash: StashLabelsStage = {
+            show: rows => void panel.push(`show ${rows.map(row => row.portrait?.species ?? '-').join(',')} @ ${h.said.at(-1)}`),
+            highlight: index => void panel.push(`highlight ${index} @ ${h.said.at(-1)}`),
+            hide: () => void panel.push(`hide @ ${h.said.at(-1)}`),
+        };
+        await playNib({ ...square(h.ctx), stash });
+        expect(panel).toEqual([
+            'show Latias,Whiscash,-,Eevee @ story.act3.nib.6',
+            'hide @ story.act3.nib.7',
+            // The scene's end takes it down however it ended.
+            'hide @ story.act3.nib.after.1',
+        ]);
     });
 
     it('A3-4a: the buyer\'s shadow shows between the far shelves, black, for the giggle, and is gone before the shelf (owner 2026-11-29)', async () => {

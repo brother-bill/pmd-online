@@ -1264,7 +1264,13 @@ pass:
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set, and the labels are narrated lines.
+  `hideout` painting; no walkable set. The labels are narrated lines and,
+  since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
+  `stash-labels.ts`): four paper tags, a face and the label each (Latias,
+  Whiscash, none for the old dear on Canal Street, the Partner in their own
+  coat). A3-3b puts it up for the labels block and singles out each tag as
+  its line is read; A3-4a shows it for Nib's look along the shelves. The
+  camera does not pan: the panel stands in for the pan.
 - **Chime as a boss** (item 8): a one-floor story run (`skyreach-bell`, Sky
   Tower's tileset) ends in Chime's Keeper scene. No chain-glow overlay and no
   Heal Bell moveset override: Chime fights with its default moves.
@@ -2187,7 +2193,7 @@ question in doc 68's Open items (#5072).
   choice or a payment (Charizard's letter and the charter are square
   scenes), and the return jobs as board missions rather than a montage.
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout with its stash panel, Giratina's inverted arena, and the
+  and the hideout (its stash panel is built, §14.1), Giratina's inverted arena, and the
   sky of wells as a layer with its online pulses.
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the

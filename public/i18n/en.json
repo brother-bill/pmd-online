@@ -15579,7 +15579,10 @@
                 },
                 "16b": "The Soul Dew. Chime told Spinda to keep it on the café counter, where everyone could see it.",
                 "16c": "And who d'you think it told about the counter? We just got there first. Every time.",
-                "18b": "It asked for the bell so nicely. I said no for ages. And then I just… handed it over."
+                "18b": "It asked for the bell so nicely. I said no for ages. And then I just… handed it over.",
+                "panel": {
+                    "title": "The stash"
+                }
             },
             "climb": {
                 "ask": "Chime's under the bell on the Steps. Tonight?",
