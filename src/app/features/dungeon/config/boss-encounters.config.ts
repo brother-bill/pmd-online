@@ -233,6 +233,15 @@ export interface BossEncounter {
          */
         alsoPlays?: readonly string[];
         /**
+         * The beat a party FOLLOWER's own save needs before it takes the
+         * party's `first` scene (doc 71 §16.1): Pecharunt's finale asks for
+         * `act4.festival`. A follower without it plays the wild pair and its
+         * save writes nothing (`partySceneBeat`, `party-story.ts`). On the
+         * row, not on the beat, because it is about this scene. The starter
+         * is never asked: its own director handed it the beat.
+         */
+        partyNeeds?: string;
+        /**
          * The first scene's fight answers a choice the save made earlier
          * (doc 68 §2.4, Latios by `latias-home`): every boss on the arena
          * comes in with `scales[answer]` of its HP, 1 for an answer the
@@ -282,7 +291,12 @@ function storyKeeperRow(
     beat: string,
     first: KeeperSceneSpec,
     revisit: KeeperSceneSpec,
-    opts: { wild: WildPair; alsoPlays?: readonly string[]; hpByChoice?: NonNullable<BossEncounter['story']>['hpByChoice'] },
+    opts: {
+        wild: WildPair;
+        alsoPlays?: readonly string[];
+        partyNeeds?: string;
+        hpByChoice?: NonNullable<BossEncounter['story']>['hpByChoice'];
+    },
 ): BossEncounter {
     const [wildFirst, wildRevisit] = opts.wild;
     return {
@@ -292,6 +306,7 @@ function storyKeeperRow(
             first,
             revisit,
             ...(opts.alsoPlays ? { alsoPlays: opts.alsoPlays } : {}),
+            ...(opts.partyNeeds ? { partyNeeds: opts.partyNeeds } : {}),
             ...(opts.hpByChoice ? { hpByChoice: opts.hpByChoice } : {}),
         },
     };
@@ -483,10 +498,13 @@ export const BOSS_ENCOUNTERS: Readonly<Record<string, BossEncounter>> = {
     'uproar-forest': storyKeeperRow('act4.ogerpon', OGERPON_FIRST, OGERPON_REVISIT, { wild: [OGERPON_WILD_FIRST, OGERPON_WILD_REVISIT] }),
     'crystal-cave-depths': storyKeeperRow('act4.terapagos', TERAPAGOS_FIRST, TERAPAGOS_REVISIT, { wild: [TERAPAGOS_WILD_FIRST, TERAPAGOS_WILD_REVISIT] }),
     // The finale (A4-5c, A4-5d): Phase 1 together, then the unbinding and the
-    // farewell per client, recorded after Pecharunt's own beat.
+    // farewell per client, recorded after Pecharunt's own beat. A party
+    // member whose own save is before the festival meets the wild Pecharunt
+    // instead, and its save keeps nothing of the finale (doc 71 §16.1).
     'silent-chasm': storyKeeperRow('act4.pecharunt', PECHARUNT_FIRST, PECHARUNT_REVISIT, {
         wild: [PECHARUNT_WILD_FIRST, PECHARUNT_WILD_REVISIT],
         alsoPlays: PECHARUNT_ALSO_PLAYS,
+        partyNeeds: 'act4.festival',
     }),
     // Chime under the waystation bell (A3-3d): a story run, as the chase is.
     [SKYREACH_BELL_ID]: keeperRow(CHIME_BELL, CHIME_BELL),
@@ -519,6 +537,16 @@ export async function storyChoiceHpScale(
 /** The beats a dungeon's story scene plays besides its own (`BossEncounter.story.alsoPlays`). */
 export function bossStoryAlsoPlays(dungeonId: string): readonly string[] {
     return BOSS_ENCOUNTERS[dungeonId]?.story?.alsoPlays ?? [];
+}
+
+/**
+ * What a dungeon's story scene asks of a party follower's own save
+ * (`BossEncounter.story.partyNeeds`): the scene's beat and the beat it
+ * needs, or null when the row asks nothing.
+ */
+export function bossStoryPartyNeed(dungeonId: string): { beat: string; needs: string } | null {
+    const story = BOSS_ENCOUNTERS[dungeonId]?.story;
+    return story?.partyNeeds ? { beat: story.beat, needs: story.partyNeeds } : null;
 }
 
 /** A dungeon's encounter pair — the template both ways when it has no row. */

@@ -62,12 +62,13 @@ describe('story lines', () => {
         expect(playableStoryLines({ preview: false }).map(line => line.id)).toEqual([MAIN_STORY_LINE_ID]);
     });
 
-    it('tags Acts 1 to 3 as the main line, and nothing else (Act 4 is not approved)', () => {
+    it('tags Acts 1 to 4 as the main line, and nothing else (no epilogue, no square)', () => {
         const tagged = BUILT_IN_STORY_CAMPAIGNS.filter(campaign => campaign.line).map(campaign => [campaign.id, campaign.line]);
         expect(tagged).toEqual([
             ['act1', { id: 'main', act: 1 }],
             ['act2', { id: 'main', act: 2 }],
             ['act3', { id: 'main', act: 3 }],
+            ['act4', { id: 'main', act: 4 }],
         ]);
     });
 
@@ -75,7 +76,7 @@ describe('story lines', () => {
         const routes = storyLineRoutes({ preview: false });
         expect(routes.map(route => route.line.id)).toEqual([MAIN_STORY_LINE_ID]);
         expect(routes[0].acts).toBe(CAMPAIGN_ROUTE);
-        expect(CAMPAIGN_ROUTE).toHaveLength(3);
+        expect(CAMPAIGN_ROUTE).toHaveLength(4);
         for (const act of CAMPAIGN_ROUTE) {
             expect(act.lineId).toBe(MAIN_STORY_LINE_ID);
             expect(storyCampaign(act.campaignId)?.line).toEqual({ id: act.lineId, act: act.act });
