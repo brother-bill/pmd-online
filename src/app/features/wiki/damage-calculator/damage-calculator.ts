@@ -326,7 +326,7 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         enemyTuning: foeAttacks
             ? { range: pmdMove.range ?? 'front-1', isBoss: inputs.foe === 'boss', isRaidBoss: inputs.foe === 'raid', attackerHpFraction: 1, attackerLevel: attacker.level }
             : null,
-        screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category),
+        screenScalar: flat ? 1 : screenScalarFor(defenderBody, pmdMove.category, attackerBody),
         floorScalar: 1,
     };
     const rolls = engine.damageRolls.map(roll => landedDamage(roll, layers));

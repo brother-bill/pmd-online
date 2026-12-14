@@ -177,7 +177,7 @@ export const EXCLUSIVE_EFFECT_ENGINE: Readonly<Record<Exclude<ExclusiveEffectKin
     typeGuard: { support: 'adapt', path: 'ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`)' },
     typeAbsorb: { support: 'exists', path: 'ability kind `typeAbsorb` (Volt Absorb)' },
     typeMatchupUp: { support: 'adapt', path: '`pmd-damage.ts` type chart re-read (Scrappy); confirm EoS\'s number in EX-1' },
-    pierceScreens: { support: 'new', path: 'damage path: skip `reflect` / `lightScreen` on the target (Infiltrator is not built)' },
+    pierceScreens: { support: 'adapt', path: 'ability kind `bypassScreens` (Infiltrator) as a held source, its Reflect and Light Screen half only' },
     ppBoost: { support: 'new', path: 'move PP maximum at floor entry' },
     critImmunity: { support: 'exists', path: 'ability kind `critImmunity` (Battle Armor)' },
     counterStatus: { support: 'adapt', path: 'ability kinds `contactStatus` / `contactStatusAny` / `immobiliseAttacker`; Seal, Constriction and a male-only Cute Charm are new statuses or gates' },

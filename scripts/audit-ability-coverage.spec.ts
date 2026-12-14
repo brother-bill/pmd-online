@@ -46,6 +46,10 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // Built since (#6486): Fomantis held Leaf Guard alone, and it works now.
     assert.equal(row('Leaf Guard').state, 'works');
     assert.ok(!row('Leaf Guard').reliant.some(body => body.name === 'Fomantis'));
+    // And Infiltrator: Dreepy's other ability works, so it was never reliant,
+    // but the Cottonee line held only Infiltrator and Prankster.
+    assert.equal(row('Infiltrator').state, 'works');
+    assert.ok(!row('Prankster').reliant.some(body => body.name === 'Cottonee'));
     // Not built yet: Healer is Audino's, and Hatenna holds nothing else that works.
     assert.equal(row('Healer').state, 'inert');
     assert.ok(row('Healer').reliant.some(body => body.name === 'Hatenna'));
