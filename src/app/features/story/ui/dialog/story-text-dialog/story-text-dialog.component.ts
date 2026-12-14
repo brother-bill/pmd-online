@@ -7,6 +7,7 @@ import {
     DestroyRef,
     afterRenderEffect,
     computed,
+    effect,
     inject,
     signal,
     untracked,
@@ -182,6 +183,17 @@ export interface StoryLine {
      * `SceneLine.thought`; doc 14 §4a.
      */
     thought?: boolean;
+    /**
+     * The speaker is cut off mid-line (doc 70 §14 item 14: Alakazam
+     * Silenced mid-sentence). The text is already the unfinished line, and
+     * it types to its end; there the typewriter stops for good and the box
+     * stays open, but the speaker swaps in place to this one (the ▯▯▯
+     * nameplate), the face grayed. The ▼ never shows the line as finished,
+     * a press during the crawl brings the cut at once (the next reads on),
+     * and the new name is announced as any speaker change is. Built with
+     * `SceneLine.cutOff`.
+     */
+    cutOff?: StorySpeaker;
     /**
      * The line's language when it is not the game's: a player's own words in
      * a story they made (doc 90 §1.3), never translated. Set as the line's
@@ -411,9 +423,11 @@ export type StoryTextResult = Record<string, string>;
                          voice, a face that failed or does not exist) gets the
                          question-mark face in the same box. aria-hidden: the
                          face is decoration, and the name is announced by the
-                         visually hidden label beside the line (speaker-sr). -->
+                         visually hidden label beside the line (speaker-sr).
+                         A line cut off (StoryLine.cutOff) grays the face at
+                         the cut; the name swaps with the speaker. -->
                     <div class="portrait-frame" aria-hidden="true">
-                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()">
+                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()" [class.portrait-cut]="cut()">
                             @if (portraitUrl(); as url) {
                                 <img class="portrait-image" [src]="url" [alt]="''" />
                             } @else if (portraitMissing()) {
@@ -958,6 +972,15 @@ export type StoryTextResult = Record<string, string>;
                 opacity: 0.7;
             }
 
+            /* A speaker cut off mid-line (StoryLine.cutOff): the face goes
+               gray and dim at the cut, as the color goes from the body on
+               the stage. The ▯▯▯ name beside it is the cue that is not
+               color (1.4.1). */
+            .portrait.portrait-cut .portrait-image {
+                filter: grayscale(1);
+                opacity: 0.55;
+            }
+
             .advance-hint.ready {
                 opacity: 1;
                 animation: bob 0.8s ease-in-out infinite;
@@ -1155,8 +1178,16 @@ export class StoryTextDialogComponent {
      */
     readonly speaker = computed(() => {
         const line = this.currentLine();
-        return line.chorus?.length ? null : (line.speaker ?? null);
+        if (line.chorus?.length) return null;
+        // Cut off: from the cut on, the line is the other speaker's (▯▯▯).
+        return (this.cut() ? line.cutOff : line.speaker) ?? null;
     });
+
+    /**
+     * The line was cut off and the cut has come (`StoryLine.cutOff`): it has
+     * typed to its end, which is where the speaker is cut off.
+     */
+    protected readonly cut = computed(() => this.currentLine().cutOff !== undefined && this.typingDone());
 
     /** Everyone who says the line in unison (`StoryLine.chorus`); empty for any other line. */
     protected readonly chorus = computed<readonly StorySpeaker[]>(() => this.currentLine().chorus ?? []);
@@ -1199,10 +1230,14 @@ export class StoryTextDialogComponent {
         () => this.currentChoice() !== null && this.typingDone() && this.vowPage() === null,
     );
 
-    /** The ▼ means "more to come": the line typed, or the Vow page written. */
+    /**
+     * The ▼ means "more to come": the line typed, or the Vow page written.
+     * Never on a line cut off (`StoryLine.cutOff`): it did not finish. A
+     * press still reads on from the cut.
+     */
     protected readonly advanceReady = computed(() => {
         const page = this.vowPage();
-        return page ? page.pen.phase() === 'written' : this.typingDone();
+        return page ? page.pen.phase() === 'written' : this.typingDone() && !this.currentLine().cutOff;
     });
 
     /** The line's plain, item, key-term and buyer runs (`story-markup.ts`), tags taken out. */
@@ -1289,6 +1324,12 @@ export class StoryTextDialogComponent {
                 const hint = this.advanceHint()?.nativeElement;
                 if (hint && this.documentRef.activeElement !== hint) hint.focus();
             });
+        });
+        // A line cut off (StoryLine.cutOff) changes speaker at the cut, in
+        // the same box: their face goes up as any new speaker's does, before
+        // the template that names them renders.
+        effect(() => {
+            if (this.cut()) untracked(() => this.applyPortrait());
         });
         // The face's placement, decided before the frame paints — on what
         // changes the box's height (the line, its speaker, a choice
@@ -1485,6 +1526,10 @@ export class StoryTextDialogComponent {
     /** Start the next line: portrait first (synchronously where it can be). */
     private showLine(): void {
         this.lineSerial.update(serial => serial + 1);
+        // The last line's crawl must not count for this one before it starts:
+        // a line cut off would come up already cut (`cut`).
+        this.stopTyping();
+        this.typed.set(0);
         this.clearVowPage();
         void this.loadVowWatcher();
         this.applyPortrait();
@@ -1920,8 +1965,8 @@ export class StoryTextDialogComponent {
     private async prefetchPortraitAt(index: number): Promise<void> {
         const raw = this.lines()[index];
         if (!raw || typeof raw === 'string') return;
-        // A chorus's every face, or the one speaker's.
-        const speakers = raw.chorus?.length ? raw.chorus : raw.speaker ? [raw.speaker] : [];
+        // A chorus's every face, or the one speaker's (and who cuts them off).
+        const speakers = raw.chorus?.length ? raw.chorus : [raw.speaker, raw.cutOff].filter(who => who !== undefined);
         await Promise.all(
             speakers.map(async speaker => {
                 const id = portraitIdOf(speaker);
