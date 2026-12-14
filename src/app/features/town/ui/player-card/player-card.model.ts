@@ -3,6 +3,7 @@ import {
     type GuildSummary,
     type PlayerProfileStats,
     type PlayerReportReason,
+    type WorldPlayerRelation,
     type WorldPlayerWalker,
 } from '@singularity/pmd-contracts';
 import type { LibIconName } from '@singularity/ngx-ui';
@@ -135,6 +136,37 @@ export function playerCardOrigin(target: PlayerCardTarget, walker: WorldPlayerWa
  */
 export function playerCardGuild(target: PlayerCardTarget, myGuild: GuildSummary | null): GuildSummary | null {
     return target.own ? myGuild : null;
+}
+
+/**
+ * What the card offers a stranger in the world beside the server's half: the
+ * world roster row's own two (doc 50 §7a.2, §10.3, #6461). Neither waits on
+ * api-time's card, since an invite and a mute go through the world and the
+ * chat mute list, not the server.
+ */
+export interface PlayerCardWorldActions {
+    /** Invite to party: a stranger we have a world with, not muted (a mute is an invite block both ways). */
+    readonly invite: boolean;
+    /**
+     * Mute & hide: a stranger we have a world with. Never our own card, and
+     * never a party-mate: hiding never applies to your own party, and there
+     * you hear them by their team name, which the party's own mute covers.
+     */
+    readonly mute: boolean;
+}
+
+/**
+ * `relation` is the server card's, once it is in (null before, or with no
+ * card): a world peer api-time says is our own account (`self`, another of
+ * our sessions) gets neither, as it gets no Add friend or Report.
+ */
+export function playerCardWorldActions(
+    target: PlayerCardTarget,
+    muted: boolean,
+    relation: WorldPlayerRelation | null,
+): PlayerCardWorldActions {
+    const stranger = !target.own && !target.partyMate && target.worldPeerId !== null && relation !== 'self';
+    return { invite: stranger && !muted, mute: stranger };
 }
 
 /** The profile, when it is a card (a guest, a pure-P2P peer, an outage: none). */

@@ -17616,6 +17616,7 @@
                 "joined": "Joined"
             },
             "close": "Close",
+            "muted": "{{name}} is muted and hidden. To undo it, open Who's here.",
             "look": {
                 "title": "Your look",
                 "edit": "Edit look",

@@ -682,7 +682,8 @@ or Team Talk needs.
   The `[E]` prompt, by contrast, is station-only (`promptTargets`), and
   making 49 strangers prompt targets would bury the stations in a crowd.
   The walk-up player card on a ghost shipped later (#4541) with Add friend
-  and Report, but without Invite or Mute & hide (Open items).
+  and Report, and carries the roster row's Invite and Mute & hide since
+  #6461 (below).
 - **Invites cannot cross worlds**: the server only delivers to a `to` in the
   sender's world. Join-by-code can join someone in Chertan while you are in
   Zosma. Then party presence still shows each of you to the other (P2P),
@@ -716,6 +717,31 @@ or Team Talk needs.
     once the inviter's own presence is admitted. If neither happens within
     `partyFullRefusalWindowMs`, nothing is sent, and the inviter reads "no
     answer".
+- **Shipped (#6461): Invite and Mute & hide on the player card.** The card on
+  a stranger's ghost (`features/town/ui/player-card/`) offers the roster
+  row's two actions, in the roster's words. What the build settled:
+  - Offered on a stranger with a world between us only
+    (`playerCardWorldActions`): never on our own card, a party-mate
+    (`PlayerCardTarget.partyMate`, read off the map when the card opened), a
+    pure-P2P peer, or a world peer api-time's card calls our own account
+    (`relation: 'self'`). Invite is withheld from a muted name, as on the
+    roster. Neither waits on api-time's card, since both go through the
+    world and the mute list.
+  - Invite is `PartyInviteService.invite`, so the party it may create still
+    asks the online-play gate. The answer is the roster's line
+    (`PARTY_INVITE_OUTCOME_KEYS`, shared by both), spoken in the card's one
+    live region when it changes on that opening; an answer that stood
+    before the card opened is the roster's to show. While one is out the
+    button is `aria-disabled`, never `disabled`, so the pad keeps focus.
+  - Mute & hide is one press, with no confirmation: a safety action that
+    asks first is one a player stops using. The ghost is hidden at once, so
+    the card closes with it (the map already closed a card whose peer was
+    muted), and the page's live region says who was muted and that Who's
+    here is where to undo it (`story.player-card.muted`). Unmuting stays on
+    the roster, since a muted stranger has no ghost to open a card on.
+  - Invite is a stranger's card's first control, so a key or pad opening
+    lands focus there rather than on Close. An Invite pressed by mistake
+    costs the invitee one prompt they can decline.
 
 ### §7a.3 The party tag: many parties, visibly
 
@@ -1041,7 +1067,9 @@ sidebar still label a stranger by pseudonym alone.
 In world mode, a **muted pseudonym's ghost is hidden too** ("Mute & hide").
 Muting a stranger who follows you around should make them go away, not only
 their text. The mute list is reused, so no save-schema bump is needed.
-Muting and unmuting is done from the world roster (ticket 1b-8).
+Muting and unmuting is done from the world roster (ticket 1b-8). A
+stranger's player card mutes too (#6461), and closes as their ghost goes;
+unmuting stays on the roster.
 
 Two more rules come with parties (#1114):
 
@@ -1286,7 +1314,7 @@ The contract also exports:
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541) without Invite or Mute & hide; the rest is not built. Each is a bullet under Open items |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461; the rest is not built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1338,8 +1366,9 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   figure, names, rank, the server's records and Add friend, opened by a
   click, a tap, `[E]` or the pad (`features/town/ui/player-card/`), and
   Report since #5820. Invite and Mute & hide on it are the next bullet.
-- #6461 **Invite and Mute & hide on the player card** (§7a.2, phase 2). Both
-  are on the world roster row today; the card carries neither.
+- #6461 done: **Invite and Mute & hide on the player card** (§7a.2, phase 2),
+  on a stranger's card, with the roster row's words (the §7a.2 "Shipped
+  (#6461)" notes).
 - #6462 **Room population badges on the town map** (§15, phase 2). The relay
   reports seats per world (`GET /worlds`, `GET /population`) and the
   square's online badge reads the total; nothing counts players per room,

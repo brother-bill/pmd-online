@@ -11,7 +11,9 @@ import {
     type WorldPlayerRelation,
     type WorldPlayerWalker,
 } from '@singularity/pmd-contracts';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
+import { CrashReportService } from '../../../../core/services/crash-report/crash-report.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { AssetService } from '../../../../core/services/asset.service';
 import { DialogService, type DialogInputClaim } from '../../../../core/services/dialog/dialog.service';
@@ -21,6 +23,8 @@ import { ACCESSORIES, isEarnedAccessory } from '../../../../shared/config/access
 import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait-loader.service';
 import { playerBadgesOf, type CardWithBadges, type PlayerBadgeView } from '../../../../shared/lib/player-badges/player-badges';
 import { FriendsService, type FriendsActionResult } from '../../../multiplayer/services/friends.service';
+import { ChatService } from '../../../multiplayer/services/chat.service';
+import { PartyInviteService, type PartyInviteOutcome } from '../../../multiplayer/services/party-invite.service';
 import {
     PlayerProfileService,
     type WorldPeerCard,
@@ -51,6 +55,7 @@ import {
     playerCardOrigin,
     playerCardStatRows,
     playerCardTeamLine,
+    playerCardWorldActions,
     wearInSlot,
 } from './player-card.model';
 
@@ -67,6 +72,7 @@ const NO_STATS: PlayerProfileStats = { leaderLevel: null, dungeonsCleared: null,
 const target = (extra: Partial<PlayerCardTarget> = {}, presence: Partial<PlayerCardTarget['presence']> = {}): PlayerCardTarget => ({
     peerId: 'w-stranger',
     worldPeerId: 'w-stranger',
+    partyMate: false,
     figure: null,
     ...extra,
     presence: {
@@ -96,6 +102,8 @@ interface Setup {
     mine?: { badges?: string[]; helper?: boolean };
     /** My player Guild, as the Guild Roll reads it (`GET /pmd/guilds/mine`); none by default. */
     guild?: GuildSummary;
+    /** Names on the chat mute list from the start. */
+    muted?: readonly string[];
 }
 
 async function setup(options: Setup = {}) {
@@ -122,6 +130,20 @@ async function setup(options: Setup = {}) {
         if (outcome === 'sent' || outcome === 'already-reported') reportedPeers.update(set => new Set(set).add(peer));
         return outcome;
     });
+    // The chat mute list (by name) and the invite service's outcomes, as the world roster reads them.
+    const muted = signal<ReadonlySet<string>>(new Set(options.muted ?? []));
+    const toggleMute = vi.fn((name: string) =>
+        muted.update(set => {
+            const next = new Set(set);
+            if (next.has(name)) next.delete(name);
+            else next.add(name);
+            return next;
+        }));
+    const inviteOutcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
+    const setInvite = (peer: string, outcome: PartyInviteOutcome) => inviteOutcomes.update(map => new Map(map).set(peer, outcome));
+    const invite = vi.fn(async (peer: string) => setInvite(peer, 'pending'));
+    const announce = vi.fn(async (_text: string, _politeness?: string) => undefined);
+    const reportRejection = vi.fn((_where: string) => (_error: unknown) => undefined);
     const myBadges = signal<readonly PlayerBadgeView[]>([]);
     const loadOnce = vi.fn(async () => {
         if (options.mine) myBadges.set(playerBadgesOf(options.mine.badges, options.mine.helper === true));
@@ -176,6 +198,10 @@ async function setup(options: Setup = {}) {
             },
             { provide: PlayerReportService, useValue: { report, isReported: (peer: string) => reportedPeers().has(peer) } },
             { provide: TouchDeviceService, useValue: { isPortraitTouch: portraitTouch } },
+            { provide: ChatService, useValue: { isMuted: (name: string) => muted().has(name), toggleMute } },
+            { provide: PartyInviteService, useValue: { outcomes: inviteOutcomes.asReadonly(), invite } },
+            { provide: CrashReportService, useValue: { reportRejection } },
+            { provide: LiveAnnouncer, useValue: { announce } },
             { provide: AssetService, useValue: { getAssetUrl: (path: string) => `https://cdn.test/${path}` } },
             { provide: PmdAuthService, useValue: { isSignedIn: signal(true), user: signal({ id: 1 }) } },
             {
@@ -228,6 +254,8 @@ async function setup(options: Setup = {}) {
     const reasons = () => [...(popover()?.querySelectorAll<HTMLInputElement>('.report input[type=radio]') ?? [])];
     const sendReport = () => popover()?.querySelector<HTMLButtonElement>('button.send-report') ?? null;
     const notice = () => popover()?.querySelector('[role="status"]')?.textContent?.trim() ?? '';
+    const inviteButton = () => popover()?.querySelector<HTMLButtonElement>('button.invite') ?? null;
+    const muteButton = () => popover()?.querySelector<HTMLButtonElement>('button.mute') ?? null;
     /** The badges strip's badge ids, in order. */
     const badgeIds = () => [...(popover()?.querySelectorAll('app-player-badges .player-badge') ?? [])].map(b => b.getAttribute('data-badge'));
     return {
@@ -236,8 +264,12 @@ async function setup(options: Setup = {}) {
         device, dialogsOpen, portraitTouch, sendToWorldPeer, portraits, ownedRead, wear, wearResults,
         editLook, radios, radio,
         report, reportOutcomes, reportedPeers, reportToggle, reasons, sendReport, notice,
+        muted, toggleMute, invite, inviteOutcomes, setInvite, announce, inviteButton, muteButton,
     };
 }
+
+/** A stranger's Invite and Mute & hide, in that order (#6461). */
+const WORLD = ['story.zosma.invite.button', 'story.zosma.roster.mute'];
 
 describe('PlayerCardComponent', () => {
     afterEach(() => {
@@ -380,7 +412,7 @@ describe('PlayerCardComponent', () => {
             document.body.innerHTML = '';
 
             const party = await setup({ profile: caught('minecraft') });
-            await party.open(target({ peerId: 'party-1', worldPeerId: null }));
+            await party.open(target({ peerId: 'party-1', worldPeerId: null, partyMate: true }));
             expect(party.load).not.toHaveBeenCalled();
             expect(party.popover()!.querySelector('app-register-origin-badge')).toBeNull();
         });
@@ -458,14 +490,15 @@ describe('PlayerCardComponent', () => {
             expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
             expect(h.popover()!.querySelector('.stats')).toBeNull();
             expect(h.popover()!.querySelector('.team')).toBeNull();
-            expect(h.buttons()).toEqual(['story.player-card.close']);
+            // Invite and Mute & hide go through the world and the mute list, not the server's card.
+            expect(h.buttons()).toEqual(['story.zosma.invite.button', 'story.zosma.roster.mute', 'story.player-card.close']);
             // The presence's rank and level still show.
             expect(h.text()).toContain('story.player-card.level 24');
         });
 
         it('a pure-P2P party-mate: the server is never asked, and nothing is offered', async () => {
             const h = await setup({ profile: profile() });
-            await h.open(target({ peerId: 'party-1', worldPeerId: null }, { name: 'Team Ember' }));
+            await h.open(target({ peerId: 'party-1', worldPeerId: null, partyMate: true }, { name: 'Team Ember' }));
             expect(h.load).not.toHaveBeenCalled();
             expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
             expect(h.popover()!.querySelector('.stats')).toBeNull();
@@ -500,7 +533,10 @@ describe('PlayerCardComponent', () => {
                 'story.player-card.stat.joined March 2026',
             ]);
             expect(root.querySelector('app-friend-action')).not.toBeNull();
-            expect(h.buttons()).toEqual(['story.friends.action.add', 'story.player-card.report.open', 'story.player-card.close']);
+            expect(h.buttons()).toEqual([
+                'story.friends.action.add', 'story.zosma.invite.button', 'story.zosma.roster.mute',
+                'story.player-card.report.open', 'story.player-card.close',
+            ]);
             // Each record is a tile with its icon, decorative beside the words.
             expect([...root.querySelectorAll('.stat dt lib-icon')].map(icon => icon.getAttribute('aria-hidden'))).toEqual([
                 'true', 'true', 'true',
@@ -519,11 +555,11 @@ describe('PlayerCardComponent', () => {
         });
 
         it.each<[WorldPlayerRelation, number | null, string[], string | null]>([
-            ['none', null, ['story.friends.action.add', 'story.player-card.report.open', 'story.player-card.close'], null],
-            ['friend', null, ['story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.friends'],
-            ['outgoing', 9, ['story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.sent'],
-            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', 'story.player-card.report.open', 'story.player-card.close'], null],
-            // Your own account met in a world: nothing to befriend, nobody to report.
+            ['none', null, ['story.friends.action.add', ...WORLD, 'story.player-card.report.open', 'story.player-card.close'], null],
+            ['friend', null, [...WORLD, 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.friends'],
+            ['outgoing', 9, [...WORLD, 'story.player-card.report.open', 'story.player-card.close'], 'story.friends.action.sent'],
+            ['incoming', 9, ['story.friends.action.accept', 'story.friends.action.decline', ...WORLD, 'story.player-card.report.open', 'story.player-card.close'], null],
+            // Your own account met in a world: nothing to befriend, invite, mute or report.
             ['self', null, ['story.player-card.close'], null],
         ])('relation %s: offers what that relation allows', async (relation, requestId, expected, status) => {
             const h = await setup({ profile: profile({ relation, requestId }) });
@@ -565,7 +601,7 @@ describe('PlayerCardComponent', () => {
 
         it('a party-mate in the world: their team name is the heading already, so it is not repeated', async () => {
             const h = await setup({ profile: profile() });
-            await h.open(target({ peerId: 'party-1', worldPeerId: 'w-1' }, { name: 'Team Blaze' }));
+            await h.open(target({ peerId: 'party-1', worldPeerId: 'w-1', partyMate: true }, { name: 'Team Blaze' }));
             expect(h.load).toHaveBeenCalledWith('w-1');
             expect(h.popover()!.querySelector('.team')).toBeNull();
             expect(h.popover()!.querySelector('app-friend-action')).not.toBeNull();
@@ -576,7 +612,7 @@ describe('PlayerCardComponent', () => {
             const h = await setup();
             h.load.mockImplementationOnce(() => new Promise(resolve => (answer = resolve)));
             await h.open();
-            await h.open(target({ peerId: 'party-1', worldPeerId: null }, { name: 'Team Ember' }));
+            await h.open(target({ peerId: 'party-1', worldPeerId: null, partyMate: true }, { name: 'Team Ember' }));
             answer(profile());
             await h.settle();
             expect(h.popover()!.querySelector('app-friend-action')).toBeNull();
@@ -668,8 +704,15 @@ describe('PlayerCardComponent', () => {
         it('a key or pad opening moves focus in, and the card captures input', async () => {
             const h = await setup();
             await h.open(target(), 'key');
-            expect(document.activeElement).toBe(h.closeButton());
+            // A stranger's first control is Invite (#6461); with nothing else on offer, Close.
+            expect(document.activeElement).toBe(h.inviteButton());
             expect(h.card.capturesInput()).toBe(true);
+            TestBed.resetTestingModule();
+            document.body.innerHTML = '';
+
+            const party = await setup();
+            await party.open(target({ peerId: 'party-1', worldPeerId: null, partyMate: true }, { name: 'Team Ember' }), 'key');
+            expect(document.activeElement).toBe(party.closeButton());
         });
 
         it('Escape closes it and gives focus back to the game', async () => {
@@ -698,7 +741,7 @@ describe('PlayerCardComponent', () => {
             const h = await setup();
             await h.open(target(), 'key');
             expect(h.claims).toHaveLength(1);
-            h.closeButton()!.blur();
+            (document.activeElement as HTMLElement).blur();
             await h.settle();
             expect(h.claims).toHaveLength(0);
         });
@@ -939,6 +982,119 @@ describe('PlayerCardComponent', () => {
         });
     });
 
+    describe('Invite and Mute & hide (doc 50 §7a.2, §10.3, #6461)', () => {
+        it("a stranger's card offers both, as secondary buttons whose names say who", async () => {
+            const h = await setup({ profile: profile() });
+            await h.open();
+            const invite = h.inviteButton()!;
+            const mute = h.muteButton()!;
+            expect(invite.getAttribute('data-variant')).toBe('secondary');
+            expect(mute.getAttribute('data-variant')).toBe('secondary');
+            expect(invite.getAttribute('aria-label')).toBe('story.zosma.invite.button-aria Brave Charizard #4821');
+            expect(mute.getAttribute('aria-label')).toBe('story.zosma.roster.mute-aria Brave Charizard #4821');
+            expect(invite.getAttribute('aria-disabled')).toBeNull();
+        });
+
+        it('a party-mate, a pure-P2P party-mate and your own card offer neither', async () => {
+            const cases: PlayerCardTarget[] = [
+                target({ peerId: 'party-1', worldPeerId: 'w-1', partyMate: true }, { name: 'Team Blaze' }),
+                target({ peerId: 'party-1', worldPeerId: null, partyMate: true }, { name: 'Team Ember' }),
+                target({ peerId: 'self', worldPeerId: null, own: { rosterId: 'r1', origin: null } }),
+            ];
+            for (const subject of cases) {
+                const h = await setup({ profile: profile() });
+                await h.open(subject);
+                expect(h.inviteButton()).toBeNull();
+                expect(h.muteButton()).toBeNull();
+                TestBed.resetTestingModule();
+                document.body.innerHTML = '';
+            }
+        });
+
+        it('a stranger with no world between us is offered neither', async () => {
+            const h = await setup();
+            await h.open(target({ worldPeerId: null }));
+            expect(h.inviteButton()).toBeNull();
+            expect(h.muteButton()).toBeNull();
+        });
+
+        it('a muted name gets no Invite: a mute is an invite block', async () => {
+            const h = await setup({ profile: profile(), muted: ['Brave Charizard #4821'] });
+            await h.open();
+            expect(h.inviteButton()).toBeNull();
+        });
+
+        it("Invite goes to their world id; while it is out the button is aria-disabled, and each answer is spoken", async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key');
+            const live = h.popover()!.querySelector('[role="status"]')!;
+            h.inviteButton()!.click();
+            await h.settle();
+            expect(h.invite).toHaveBeenCalledWith('w-stranger');
+            expect(h.inviteButton()!.getAttribute('aria-disabled')).toBe('true');
+            expect(h.notice()).toBe('story.zosma.invite.status.pending Brave Charizard #4821');
+            // A second press while it is out sends nothing.
+            h.inviteButton()!.click();
+            await h.settle();
+            expect(h.invite).toHaveBeenCalledTimes(1);
+
+            h.setInvite('w-stranger', 'declined');
+            await h.settle();
+            expect(h.inviteButton()!.getAttribute('aria-disabled')).toBeNull();
+            // The card's one live region, the same node from the first frame.
+            expect(h.popover()!.querySelector('[role="status"]')).toBe(live);
+            expect(h.notice()).toBe('story.zosma.invite.status.declined Brave Charizard #4821');
+        });
+
+        it('an answer that stood before the card opened is not spoken; a change on this opening is', async () => {
+            const h = await setup({ profile: profile() });
+            h.setInvite('w-stranger', 'no-answer');
+            await h.open();
+            expect(h.notice()).toBe('');
+            h.setInvite('w-stranger', 'joined');
+            await h.settle();
+            expect(h.notice()).toBe('story.zosma.invite.status.joined Brave Charizard #4821');
+        });
+
+        it('a rejected invite reaches the crash reporter, named', async () => {
+            const h = await setup({ profile: profile() });
+            h.invite.mockImplementationOnce(() => Promise.reject(new Error('boom')));
+            await h.open();
+            h.inviteButton()!.click();
+            await h.settle();
+            expect(TestBed.inject(CrashReportService).reportRejection).toHaveBeenCalledWith('PlayerCard.invite');
+        });
+
+        it('Mute & hide mutes their pseudonym, says so on the page, and closes the card with focus released', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open(target(), 'key');
+            const mute = h.muteButton()!;
+            mute.focus();
+            mute.click();
+            await h.settle();
+            expect(h.toggleMute).toHaveBeenCalledTimes(1);
+            expect(h.toggleMute).toHaveBeenCalledWith('Brave Charizard #4821');
+            expect(h.muted().has('Brave Charizard #4821')).toBe(true);
+            expect(h.announce).toHaveBeenCalledWith('story.player-card.muted Brave Charizard #4821', 'polite');
+            expect(h.card.target()).toBeNull();
+            expect(h.popover()).toBeNull();
+            expect(h.claims).toHaveLength(0);
+        });
+
+        it('both step aside while the reason picker is open, as Add friend does', async () => {
+            const h = await setup({ profile: profile() });
+            await h.open();
+            h.reportToggle()!.click();
+            await h.settle();
+            expect(h.inviteButton()).toBeNull();
+            expect(h.muteButton()).toBeNull();
+            h.reportToggle()!.click();
+            await h.settle();
+            expect(h.inviteButton()).not.toBeNull();
+            expect(h.muteButton()).not.toBeNull();
+        });
+    });
+
     describe('Report player (#5820)', () => {
         it('is offered on a stranger\'s card only once the server\'s card is in: never to a guest, a party-mate with no world, or yourself', async () => {
             const guest = await setup({ profile: { ok: false, reason: 'signed-out' } });
@@ -948,7 +1104,7 @@ describe('PlayerCardComponent', () => {
             document.body.innerHTML = '';
 
             const party = await setup({ profile: profile() });
-            await party.open(target({ peerId: 'party-1', worldPeerId: null }, { name: 'Team Ember' }));
+            await party.open(target({ peerId: 'party-1', worldPeerId: null, partyMate: true }, { name: 'Team Ember' }));
             expect(party.reportToggle()).toBeNull();
             TestBed.resetTestingModule();
             document.body.innerHTML = '';
@@ -1163,6 +1319,22 @@ describe('PlayerCardComponent', () => {
 });
 
 describe('player-card.model', () => {
+    describe('Invite and Mute & hide (#6461)', () => {
+        it('offers both to a stranger in the world, Invite only while they are not muted', () => {
+            expect(playerCardWorldActions(target(), false, null)).toEqual({ invite: true, mute: true });
+            expect(playerCardWorldActions(target(), false, 'friend')).toEqual({ invite: true, mute: true });
+            expect(playerCardWorldActions(target(), true, null)).toEqual({ invite: false, mute: true });
+        });
+
+        it('offers neither to a party-mate, your own card, your own account, or with no world between us', () => {
+            const none = { invite: false, mute: false };
+            expect(playerCardWorldActions(target({ partyMate: true, worldPeerId: 'w-1' }), false, null)).toEqual(none);
+            expect(playerCardWorldActions(target({ worldPeerId: null, own: { rosterId: 'r1', origin: null } }), false, null)).toEqual(none);
+            expect(playerCardWorldActions(target(), false, 'self')).toEqual(none);
+            expect(playerCardWorldActions(target({ worldPeerId: null }), false, null)).toEqual(none);
+        });
+    });
+
     it('the level is the presence first, then the server, else none', () => {
         expect(playerCardLevel(target(), STATS)).toBe(24);
         expect(playerCardLevel(target({}, { level: null }), STATS)).toBe(31);
