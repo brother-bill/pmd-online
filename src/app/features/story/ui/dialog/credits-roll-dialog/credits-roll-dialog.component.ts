@@ -207,10 +207,12 @@ const MAX_FRAME_MS = 100;
                 text-align: center;
             }
 
+            /* A page sits in the middle of the box, and one taller than the
+               box starts at its top: auto margins, never justify-content:
+               center, which pushes an overflowing page's top out of reach. */
             .roll.paged {
                 display: flex;
                 flex-direction: column;
-                justify-content: center;
             }
 
             .panel {
@@ -220,6 +222,9 @@ const MAX_FRAME_MS = 100;
             }
 
             .roll.paged .panel {
+                box-sizing: border-box;
+                width: 100%;
+                margin: auto;
                 padding: 8px;
             }
 
@@ -281,6 +286,12 @@ const MAX_FRAME_MS = 100;
             .stills {
                 display: grid;
                 gap: 16px;
+            }
+
+            /* Scrolling, the stills come one under another, each smaller than the box. */
+            .roll:not(.paged) .stills {
+                max-width: 420px;
+                margin: 0 auto;
             }
 
             .roll.paged .stills {
