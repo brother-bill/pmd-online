@@ -107,7 +107,8 @@ import {
     retireThrough,
 } from '../lib/intent-outbox';
 import type { AheadBook, SeenBook } from '../lib/intent-seen';
-import { prune, record, seenOf } from '../lib/intent-seen';
+import { cover, prune, record, seenOf } from '../lib/intent-seen';
+import { collapseFreeStep } from '../lib/move-path';
 
 const DECOY_CARRIERS: ReadonlySet<string> = new Set(DECOY_CARRIER_KINDS);
 
@@ -2150,7 +2151,12 @@ export class FloorSyncService {
             return;
         }
         const now = Date.now();
-        const allocated = allocate(this.intentOutbox, intent, now);
+        // A guest's free step folds the unacknowledged free steps before it
+        // (doc 39 §2.5.1): their resends then carry the whole walk at once.
+        // The host hands its own intents to itself and has nothing to fold.
+        const allocated = this.collapsible(intent)
+            ? collapseFreeStep(this.intentOutbox, intent, now)
+            : allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
         const seq = allocated.entry.seq;
         numbered?.(seq);
@@ -2250,6 +2256,17 @@ export class FloorSyncService {
         const held = this.strikeReports;
         this.strikeReports = null;
         for (const report of held ?? []) report();
+    }
+
+    /**
+     * May this intent join the outbox's run of free steps (doc 39 §2.5.1)?
+     * A step that spends allowance never does, so a collapse cannot refund a
+     * turn; nor does a shopkeeper swap or a swap offer, whose `to` is not
+     * just a tile walked onto.
+     */
+    private collapsible(intent: FloorIntent): intent is Extract<FloorIntent, { kind: 'move' }> {
+        return !this.host && intent.kind === 'move' && !intent.swap && !intent.swapOffer &&
+            !this.isSpendingIntent(intent);
     }
 
     /** Does this intent spend round allowance? (in-place reports don't). */
@@ -3058,12 +3075,31 @@ export class FloorSyncService {
         const received = record(this.intentSeen, this.intentAhead, from, envelope.seq);
         this.intentSeen = received.seen;
         this.intentAhead = received.ahead;
+        // A collapsed move stands for the next `via.length` seqs as well
+        // (doc 39 §2.5.1): the watermark passes over them, and any of them
+        // released or still buffered is an older copy of the walk it just
+        // carried, never applied after it (that would walk the peer back).
+        let releasable = received.ready;
+        for (let i = 0; i < releasable.length; i++) {
+            const intent = bySeq.get(releasable[i])?.intent;
+            const span = intent?.kind === 'move' ? intent.via?.length ?? 0 : 0;
+            if (span === 0) continue;
+            const through = releasable[i] + span;
+            const covered = cover(this.intentSeen, this.intentAhead, from, through);
+            this.intentSeen = covered.seen;
+            this.intentAhead = covered.ahead;
+            releasable = [
+                ...releasable.slice(0, i + 1),
+                ...releasable.slice(i + 1).filter(seq => seq > through),
+                ...covered.ready,
+            ];
+        }
         // Bound payload storage to the same accepted window as the seq book.
         // record() can evict a high seq when a lower missing one arrives.
-        const retained = new Set([...(received.ahead[from] ?? []), ...received.ready]);
+        const retained = new Set([...(this.intentAhead[from] ?? []), ...releasable]);
         for (const seq of bySeq.keys()) if (!retained.has(seq)) bySeq.delete(seq);
         const released: (() => void)[] = [];
-        for (const seq of received.ready) {
+        for (const seq of releasable) {
             const ready = bySeq.get(seq);
             if (!ready) {
                 this.failDesync('intent-lost', `Intent buffer lost ${sid(from)} #${seq}`);
@@ -3260,7 +3296,11 @@ export class FloorSyncService {
         // Make sure the peer exists in shared state before validating moves
         // (never off a swap offer: its `to` is the TEAMMATE's tile)
         if (intent.kind === 'move' && !intent.swapOffer && !this.state.peers[from]) {
-            this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
+            // A collapsed walk seats them where it starts, so its steps count.
+            const first = intent.via?.[0];
+            this.state = first
+                ? upsertPeer(this.state, from, { ...first })
+                : upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
         // A throw that carries its thrower's sheet is the host's to resolve
         // (doc 55 ticket 8). One without (an older peer) keeps `peerThrew`.
@@ -3449,7 +3489,9 @@ export class FloorSyncService {
             // Every committed STEP, in order — unlike the 100ms presence
             // sample, this can't skip a tile a peer walked across. Tile
             // triggers (Monster Houses) hang off it.
+            // A collapsed walk (doc 39 §2.5.1) is every tile of it, in order.
             if (event.body.peerId !== this.session.selfId) {
+                for (const tile of event.body.via ?? []) this.onPeerStepped?.(event.body.peerId, { ...tile });
                 this.onPeerStepped?.(event.body.peerId, { ...event.body.to });
             }
         }
