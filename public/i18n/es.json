@@ -1952,6 +1952,7 @@
                         "boss-again": "Siguiente: vuelve a {{dungeon}}. Una escena te espera en su piso más profundo, aunque ya lo hayas superado.",
                         "floor": "Siguiente: {{dungeon}}, piso {{floor}}. Allí te espera una escena.",
                         "square": "Siguiente: una escena te espera en la Plaza Pokémon.",
+                        "board": "Siguiente: un aviso te espera en el tablón de la Plaza Pokémon.",
                         "landing": "Siguiente: una escena te espera abajo, en el Embarcadero.",
                         "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
                         "town": "Siguiente: una escena te espera en el pueblo.",
@@ -12705,7 +12706,8 @@
                 },
                 "short": {
                     "1": "El equipo no lleva 1.000 Poké encima."
-                }
+                },
+                "notice": "RENOVACIÓN DE ACREDITACIÓN: “Equipo Alakazam (3 miembros)”. Sello: ATRASADA. Se paga en el banco de Persian."
             },
             "corsola": {
                 "notice": "CORSOLA HA DEJADO DE VENDER CONCHAS. Corsola las está REGALANDO. A ALGUIEN. Le preguntamos a quién. Corsola sonrió. Fue una sonrisa rara. Informad, gremio. Firmado: los gemelos (uno de nosotros)."
@@ -12766,7 +12768,8 @@
                 "ps": {
                     "reshiram": "“P. D.: Probablemente. Dijo PROBABLEMENTE.”",
                     "zekrom": "“P. D.: Espero que a él le mereciera la pena. A mí no.”"
-                }
+                },
+                "notice": "Una carta con letra de garra, grande y cuidadosa, dirigida “A quien lea el tablón”."
             },
             "magnemite-file": {
                 "notice": "BZZT. Expediente reclasificado: Equipo Granuja, VOLUNTARIOS. Esto es irregular. BZZT."

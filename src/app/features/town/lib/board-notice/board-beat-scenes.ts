@@ -29,13 +29,20 @@ export interface BoardBeatSceneContext {
  * A beat's scene as the board plays it. Resolves true when the beat
  * HAPPENED (read to its end, the fee paid): the board then records it with
  * the director. False leaves the beat due, so the notice stays up.
+ *
+ * `playableHere`, when present, says whether the scene can play from where
+ * the board was opened (a scene staged on the square cannot play from a
+ * board the gate opened elsewhere). False shows the notice without its
+ * button. Absent: it can play anywhere.
  */
-export type BoardBeatScene = (context: BoardBeatSceneContext) => Promise<boolean>;
+export type BoardBeatScene = ((context: BoardBeatSceneContext) => Promise<boolean>) & {
+    readonly playableHere?: () => boolean;
+};
 
 /**
- * The scenes a notice's button can hand the board to, by beat id. Empty
- * until a notice carries an action (#6490's content block registers its
- * scenes with a `provide…()` called in `app.config.ts`). A notice whose beat
+ * The scenes a notice's button can hand the board to, by beat id. Empty by
+ * default; the shipped scenes are registered by `provideSquareBoardScenes()`
+ * (`square-board-scenes.ts`, called in `app.config.ts`). A notice whose beat
  * has no scene here shows no button.
  *
  * The board plays the beat HERE, never by an event to the square (owner,

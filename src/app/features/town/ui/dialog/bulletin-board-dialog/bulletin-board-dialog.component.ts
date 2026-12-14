@@ -115,6 +115,9 @@ const QUEST_BOARD_TEXT: Record<Exclude<QuestBoardId, 'square'>, { title: string;
 /** Per-instance ids for the notes region's label. */
 let notesLabelSeq = 0;
 
+/** A1-8's two board beats, which the wrongness note plays (`initWrongness`). */
+const WRONGNESS_BEATS: ReadonlySet<string> = new Set(['act1.wrongness-posted', 'act1.wrongness-1']);
+
 /** One generic notice as this visit shows it (board-notices.ts), resolved. */
 interface BoardNoticeView {
     id: string;
@@ -1742,9 +1745,13 @@ export class BulletinBoardDialogComponent {
         );
     }
 
-    /** A notice shows its button only while its beat has a scene and is due. */
+    /**
+     * A notice shows its button only while its beat has a scene that can
+     * play from here (`BoardBeatScene.playableHere`) and is due.
+     */
     private async noticeActionReady(action: NoticeAction): Promise<boolean> {
-        if (!this.boardBeatScenes.has(action.beat)) return false;
+        const scene = this.boardBeatScenes.get(action.beat);
+        if (!scene || scene.playableHere?.() === false) return false;
         return (await this.storyDirector.dueBeat(action.beat)) !== null;
     }
 
@@ -1848,7 +1855,9 @@ export class BulletinBoardDialogComponent {
         if (!owns() || this.progress.highestUnlockedIndex() < 6) return;
         const { due } = await this.storyDirector.moment({ kind: 'station', where: 'board' }, owns);
         if (!owns()) return;
-        const home = due?.delivery === 'home' ? due : null;
+        // The board is home to other beats too (a notice's, doc 70 item 15):
+        // those play from their notice's button, never from this note.
+        const home = due?.delivery === 'home' && WRONGNESS_BEATS.has(due.beat.id) ? due : null;
         const beat = home?.beat.id ?? (await this.wrongnessBeatWithoutDirector());
         if (!owns()) return;
         switch (beat) {

@@ -188,6 +188,19 @@ export type WorldSessionState =
       };
 
 /**
+ * Where the last `moveWorld` stands (doc 50 §4, "Moving between worlds"):
+ * `moving` while the new world's room is connecting beside the one held,
+ * `full` when that world refused us as full, `failed` for any other refusal
+ * or a room lost before its `welcome`. Either way the world we were in is
+ * kept as it was. A move that lands clears it, as does the next move, join
+ * or leave. `to` is the world asked for (`'auto'` or an id).
+ */
+export interface WorldMove {
+    to: string;
+    state: 'moving' | 'full' | 'failed';
+}
+
+/**
  * One change of `worldState` (owner 2026-12-02): what it became and when
  * (epoch ms). The last `BALANCE.worldAvailability.transitionCap` of them go
  * into the player's issue report, so "unavailable for a while" has a story.
@@ -1230,6 +1243,13 @@ export class PartySessionService {
     private sendPartyInviteAction?: (payload: PartyInvitePayload, to: string) => void;
     private sendPartyInviteReplyAction?: (payload: PartyInviteReplyPayload, to: string) => void;
     private sendWorldRhythmAction?: (message: RhythmMessage, target?: string) => void;
+    /**
+     * The room a `moveWorld` is opening beside `worldRoom`, until it welcomes
+     * (then it becomes `worldRoom`) or fails (then it is closed, and the held
+     * world never knew). Its only listener is `worldMoveStatus`.
+     */
+    private worldMovePending: { room: WorldRoom; to: string } | null = null;
+    private readonly _worldMove = signal<WorldMove | null>(null);
     /** Keeps `pmd.world.rejoin` fresh while the world is held (the party heartbeat's `touchParty`). */
     private worldTouch?: ReturnType<typeof setInterval>;
     /** A rejoin's dungeon answer, held as away until presence reaches the dungeon (§7a.6). */
@@ -1245,8 +1265,14 @@ export class PartySessionService {
      * heard. What a "Town world unavailable" report carries.
      */
     readonly worldLinkFacts = this._worldLinkFacts.asReadonly();
-    /** What the last `joinWorld` asked for (`'auto'` or a world id), so a recovery asks again for the same. */
+    /**
+     * What the last `joinWorld` asked for (`'auto'` or a world id), or the
+     * world a `moveWorld` landed in, so a recovery asks again for the world
+     * the player is actually in.
+     */
     readonly worldRequested = this._worldRequested.asReadonly();
+    /** The last `moveWorld`'s outcome (`WorldMove`), or null: none pending, or it landed. */
+    readonly worldMove = this._worldMove.asReadonly();
     /**
      * We hold a world room: connecting, in, or regaining our seat. True from
      * `joinWorld` so a town scene's presence reaches the room before `welcome`
@@ -2556,6 +2582,7 @@ export class PartySessionService {
             this.onlineGate.explain();
             return false;
         }
+        this.endWorldMove(null);
         this.closeWorld();
         this._worldRequested.set(world);
         // The attempts are this room's; the last close code is kept until a new one is heard.
@@ -2567,10 +2594,120 @@ export class PartySessionService {
             this.setWorldState({ state: 'lost', reason: 'unavailable' });
             return false;
         }
+        this.setWorldState({ state: 'connecting' });
+        this.holdWorldRoom(room, world);
+        return true;
+    }
+
+    /**
+     * Move to another world without giving up the seat in this one (doc 50
+     * §4, "Moving between worlds"). The relay answers a second `hello` from
+     * an account it already holds by choosing the new world first: a full one
+     * is refused with the old connection untouched, and only a seat taken
+     * ends the old one with `bye{moved}`. So the new room is opened BESIDE
+     * the held one, which stays live (peers, roster, presence) until the new
+     * room welcomes; then it takes the held room's place through the same
+     * path a join takes. Refused or lost before `welcome`, it is closed and
+     * the held world is exactly as it was; `worldMove()` says why.
+     * `worldState()` stays `in` throughout, so a move never reads as an
+     * outage.
+     *
+     * Outside a world (or before its `welcome`) there is no seat to keep, and
+     * this is `joinWorld`. Opens a room, so a caller asks
+     * `OnlineConsentService` first.
+     */
+    moveWorld(world: string): boolean {
+        if (!this.worldRoom || this._worldState().state !== 'in') return this.joinWorld(world);
+        if (this.onlineGate.blocked()) {
+            this.onlineGate.explain();
+            return false;
+        }
+        this.endWorldMove(null);
+        if (world === this._worldId()) return true;
+        let room: WorldRoom;
+        try {
+            room = this.openWorldRoom(world);
+        } catch {
+            this._worldMove.set({ to: world, state: 'failed' });
+            return false;
+        }
+        const move = { room, to: world };
+        this.worldMovePending = move;
+        this._worldMove.set({ to: world, state: 'moving' });
+        this.eventLog.system('world', 'move', { detail: world });
+        room.onStatus = status => {
+            if (this.worldMovePending === move) this.worldMoveStatus(move, status);
+        };
+        // Into the same public room. Our presence follows when it lands
+        // (`holdWorldRoom`), whole, since the new room has sent none yet.
+        this.pointWorldRoom(room);
+        return true;
+    }
+
+    /** The pending move's room spoke. Only `welcome` lands it; anything but connecting gives it up. */
+    private worldMoveStatus(move: { room: WorldRoom; to: string }, status: WorldRoomStatus): void {
+        this.eventLog.system('world', 'moveStatus', {
+            detail: status.state === 'closed' ? `closed ${status.reason}` : status.state,
+        });
+        switch (status.state) {
+            case 'connecting':
+                return;
+            case 'open':
+                this.landWorldMove(move);
+                return;
+            case 'closed':
+                this.endWorldMove({ to: move.to, state: status.reason === 'full' ? 'full' : 'failed' });
+                return;
+            default:
+                // Lost before `welcome` (reconnecting, restarting, parked):
+                // the held seat is worth more than waiting on its retries.
+                this.endWorldMove({ to: move.to, state: 'failed' });
+        }
+    }
+
+    /**
+     * The new world welcomed us: it takes the held room's place. The old room
+     * is detached first, so its `bye{moved}` (on its way, if the relay's
+     * answer to the new hello was not ahead of it) is never heard.
+     */
+    private landWorldMove(move: { room: WorldRoom; to: string }): void {
+        this.worldMovePending = null;
+        move.room.onStatus = null;
+        this.closeWorld();
+        this.takeMovedRoom(move);
+        this.worldStatusChanged(move.room, { state: 'open' });
+    }
+
+    /** Hold a moving room as the world, as `joinWorld` would, without a `connecting` in between. */
+    private takeMovedRoom(move: { room: WorldRoom; to: string }): void {
+        this._worldRequested.set(move.to);
+        this._worldLinkFacts.update(facts => ({ ...facts, attempts: 0 }));
+        this.holdWorldRoom(move.room, move.to);
+    }
+
+    /**
+     * Give up a pending move: its room closed and forgotten, the held world
+     * untouched. `outcome` is what `worldMove()` reads after (null on a join
+     * or a leave, which clear it).
+     */
+    private endWorldMove(outcome: WorldMove | null): void {
+        const move = this.worldMovePending;
+        this.worldMovePending = null;
+        this._worldMove.set(outcome);
+        if (!move) return;
+        move.room.onStatus = null;
+        void move.room.leave();
+    }
+
+    /**
+     * Wire `room` up as THE world room (`joinWorld`, and a move that lands):
+     * every action, every listener behind the epoch guard, the rejoin touch,
+     * the room for our location and our presence.
+     */
+    private holdWorldRoom(room: WorldRoom, world: string): void {
         const epoch = ++this.worldEpoch;
         this.worldRoom = room;
         this._worldHeld.set(true);
-        this.setWorldState({ state: 'connecting' });
         rememberWorld(world);
         const isCurrentWorld = (): boolean => this.worldRoom === room && this.worldEpoch === epoch;
 
@@ -2708,7 +2845,6 @@ export class PartySessionService {
         // Outside a party the identity was never read (only `joinParty` did).
         void this.loadLocalIdentity();
         this.sendWorldPresence();
-        return true;
     }
 
     /**
@@ -2716,6 +2852,7 @@ export class PartySessionService {
      * is untouched: its room, its epoch, its peers.
      */
     leaveWorld(): void {
+        this.endWorldMove(null);
         forgetWorld();
         this.closeWorld();
         this.setWorldState({ state: 'off' });
@@ -2880,6 +3017,11 @@ export class PartySessionService {
                 this._worldSelfId.set(room.selfId);
                 this._worldId.set(world?.id ?? null);
                 if (world) rememberWorld(world.id);
+                // A move that landed: a recovery reopens the world we are in, not `'auto'`.
+                if (this._worldMove()?.state === 'moving') {
+                    this._worldMove.set(null);
+                    if (world) this._worldRequested.set(world.id);
+                }
                 this.setWorldState({ state: 'in' });
                 this.setWorldIdInPresence(room.selfId ?? '');
                 return;
@@ -2895,6 +3037,22 @@ export class PartySessionService {
             case 'closed': {
                 const reason = status.reason;
                 if (reason === 'left') return;
+                const move = this.worldMovePending;
+                if (move && reason === 'moved') {
+                    // Our own move's `bye{moved}`, heard ahead of the new
+                    // room's `welcome`: the relay only sends it once the new
+                    // seat is taken, so that room is the world now. It is
+                    // held at once, still connecting, and `worldState` stays
+                    // `in` until it says otherwise.
+                    this.worldMovePending = null;
+                    move.room.onStatus = null;
+                    this.closeWorld();
+                    this.takeMovedRoom(move);
+                    return;
+                }
+                // The held world is gone for another reason: the move goes with it.
+                const moving = this._worldMove();
+                if (moving?.state === 'moving') this.endWorldMove({ to: moving.to, state: 'failed' });
                 // The player declined the online-play notice: they chose to
                 // stay offline, so the world is left and forgotten, as Leave
                 // does, rather than shown as a failure.
@@ -3003,11 +3161,16 @@ export class PartySessionService {
      * room and no away ("at home").
      */
     private syncWorldRoom(): void {
-        const room = this.worldRoom;
-        if (!room) return;
-        const location = this.localStatus.location;
         // The scene has caught up with a rejoin's pinned away: the run governs now.
-        if (location === 'dungeon') this.releaseWorldAwayPin();
+        if (this.worldRoom && this.localStatus.location === 'dungeon') this.releaseWorldAwayPin();
+        if (this.worldRoom) this.pointWorldRoom(this.worldRoom);
+        // A move still connecting stands where we stand, so its `welcome` puts us there.
+        if (this.worldMovePending) this.pointWorldRoom(this.worldMovePending.room);
+    }
+
+    /** `syncWorldRoom` for one room: the held one, or a move's. */
+    private pointWorldRoom(room: WorldRoom): void {
+        const location = this.localStatus.location;
         if (location === 'dungeon') {
             room.setRoom(null, this.awayDungeonId());
         } else if (this.worldAwayPin) {
