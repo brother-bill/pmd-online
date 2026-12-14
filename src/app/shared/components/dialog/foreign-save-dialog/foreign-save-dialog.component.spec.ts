@@ -85,4 +85,43 @@ describe('ForeignSaveDialogComponent', () => {
         buttons[0].click();
         expect(close).toHaveBeenLastCalledWith('new');
     });
+
+    describe('the guest’s save, offered once to an account with none (owner 2026-12-13)', () => {
+        it('asks to move it in, names the save, and says the guest keeps it on a new save', async () => {
+            const { el } = await render({ local: local(), kept: true, guest: true });
+            const text = el.textContent ?? '';
+            expect(el.querySelector('h2')?.textContent).toContain('Move your guest save into this account?');
+            expect(text).toContain('Team Elsewhere');
+            expect(el.querySelector('caption')?.textContent).toContain('Your guest save');
+            expect(text).toContain('stays on this device and comes back when you sign out');
+            expect(text).not.toContain('another account');
+        });
+
+        it('says starting new loses the guest save when no copy could be kept', async () => {
+            const { el } = await render({ local: local(), kept: false, guest: true });
+            expect(el.textContent).toContain('starting a new save here loses it');
+        });
+
+        it('answers move or new from buttons named for what they do, and nothing dismisses it', async () => {
+            const { el, close } = await render({ local: local(), kept: true, guest: true });
+            const buttons = [...el.querySelectorAll('button')].filter(button => !button.closest('[aria-label="Close"]'));
+            expect(buttons.map(button => button.textContent?.trim())).toEqual(['Move it into this account', 'Start a new save']);
+            buttons[0].click();
+            expect(close).toHaveBeenLastCalledWith('adopt');
+            buttons[1].click();
+            expect(close).toHaveBeenLastCalledWith('new');
+        });
+    });
+
+    it('another account’s save the device could not keep shows nothing of it and offers a new save only', async () => {
+        const { el, close } = await render({ local: local(), kept: false, privateSave: true });
+        const text = el.textContent ?? '';
+        expect(text).toContain('could not keep a copy');
+        expect(text, 'never shown to this account').not.toContain('Team Elsewhere');
+        expect(el.querySelector('table')).toBeNull();
+        const buttons = [...el.querySelectorAll('button')].filter(button => !button.closest('[aria-label="Close"]'));
+        expect(buttons.map(button => button.textContent?.trim())).toEqual(['Start a new save']);
+        buttons[0].click();
+        expect(close).toHaveBeenLastCalledWith('new');
+    });
 });
