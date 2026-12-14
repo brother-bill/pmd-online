@@ -17,7 +17,6 @@ import {
     readVoiceNotes,
     SCRIPT_PATH,
     sectionTexts,
-    SUGGEST_SCRIPT,
     tidy,
     type Packs,
 } from './page.ts';
@@ -30,7 +29,7 @@ const packs = readPacks();
 
 async function render(page: SitePage) {
     const site = createSiteContext(all, await spaLinkTargets());
-    return parseHtml(renderPage(page, site, { stylesheet: '/s.css', script: page.script ? '/static/suggest-edit.0123456789ab.js' : undefined }));
+    return parseHtml(renderPage(page, site, { stylesheet: '/s.css', script: page.script ? '/static/page.0123456789ab.js' : undefined }));
 }
 
 /** Every speaker the script gives a line to, with how many lines. */
@@ -46,7 +45,6 @@ test('an index under the contents hub, then one page per catalog section and the
     assert.equal(index.path, SCRIPT_PATH);
     assert.equal(index.parent, '/wiki/contents/');
     assert.ok(index.hub);
-    assert.equal(index.script, undefined, 'the index has no lines, so no script');
     assert.deepEqual(
         parts.map(page => page.path),
         [...sections.filter(section => section.scenes.length > 0).map(section => `${SCRIPT_PATH}${section.id}/`), `${SCRIPT_PATH}${ACTS_SEGMENT}/`],
@@ -57,7 +55,6 @@ test('an index under the contents hub, then one page per catalog section and the
     }
     for (const page of parts) {
         assert.equal(page.parent, SCRIPT_PATH);
-        assert.equal(page.script, SUGGEST_SCRIPT, `${page.path} loads Suggest edit`);
     }
     assert.equal(new Set(all.map(page => page.title)).size, all.length);
     assert.equal(new Set(all.map(page => page.description)).size, all.length);
@@ -70,7 +67,7 @@ test('a long section title is cut to fit, never past the limits', () => {
     assert.ok(long.description.length >= LIMITS.description.min && long.description.length <= LIMITS.description.max, long.description);
 });
 
-test('every line of a section page carries its key, its three texts verbatim and a hidden Suggest edit button', async () => {
+test('every line of a section page carries its key and its three texts verbatim', async () => {
     const page = parts.find(part => part.path === `${SCRIPT_PATH}act1-opening/`)!;
     const doc = await render(page);
     const lines = [...doc.querySelectorAll('[data-line]')];
@@ -83,17 +80,35 @@ test('every line of a section page carries its key, its three texts verbatim and
         for (const t of texts) {
             const lang = t.getAttribute('data-locale') as keyof Packs;
             if (t.hasAttribute('data-missing')) assert.equal(packs[lang][key], undefined, `${key} ${lang}`);
-            // Exactly the pack's string: it is what a suggestion is checked against.
+            // Exactly the pack's string, holes and marks included.
             else assert.equal(t.textContent, packs[lang][key], `${key} ${lang}`);
         }
-        const button = line.querySelector('button[data-suggest]')!;
-        assert.ok(button.hasAttribute('hidden'), 'hidden until the script runs');
-        assert.equal(button.textContent, 'Suggest edit');
-        assert.ok(doc.getElementById(button.getAttribute('aria-describedby')!), `${key}: the button is described by its English line`);
     }
-    assert.ok(doc.querySelector('dialog[data-suggest-dialog] form [name="text"]'), 'the one dialog the script opens');
-    assert.ok(doc.querySelector('[data-suggest-off]'), 'the page says why there is no button without the script');
-    assert.equal(doc.querySelector('script[type="module"]')?.getAttribute('src'), '/static/suggest-edit.0123456789ab.js');
+});
+
+test('the pages are read-only: no dialog, no Suggest edit, no form and no module script on any of them (#6273)', async () => {
+    for (const page of all) {
+        assert.equal(page.script, undefined, `${page.path} loads no script`);
+        const doc = await render(page);
+        assert.equal(doc.querySelector('dialog'), null, `${page.path}: no <dialog>`);
+        assert.equal(doc.querySelector('[data-suggest], [data-suggest-dialog], [data-suggest-off]'), null, `${page.path}: no data-suggest`);
+        assert.equal(doc.querySelector('script[type="module"]'), null, `${page.path}: no module script`);
+        assert.equal(doc.querySelector('main form, main button, main textarea, main select'), null, `${page.path}: nothing to fill in`);
+        assert.doesNotMatch(doc.querySelector('main')!.textContent!, /Suggest edit/, page.path);
+    }
+});
+
+test('#how sends a suggestion to the scene ledger in the game, by the labels the game shows', async () => {
+    const doc = await render(index);
+    const how = doc.querySelector('section[aria-labelledby="how"]')!.textContent!;
+    for (const key of ['story.square.log.title', 'story.square.log.tab.story', 'story.ledger.open', 'story.ledger.title', 'story.ledger.lines.open', 'story.ledger.suggest.open', 'story.ledger.suggest.send']) {
+        assert.ok(how.includes(packs.en[key]), `#how names "${packs.en[key]}" (${key})`);
+    }
+    assert.match(how, /Scene Ledger/);
+    for (const part of parts) {
+        const section = await render(part);
+        assert.ok(section.querySelector(`a[href="${SCRIPT_PATH}#how"]`), `${part.path} links to #how`);
+    }
 });
 
 test("a haiku keeps its line breaks and a placeholder stays as the pack writes it", async () => {
@@ -171,7 +186,7 @@ test('the acts page lists only released campaigns, with their keys, and the nudg
     assert.ok(act1.rows.some(row => 'key' in row && row.key === 'story.campaign.act1.name'));
 });
 
-test('the index says how to suggest, the rules for a line and every voice, and links every part', async () => {
+test('the index says where to suggest, the rules for a line and every voice, and links every part', async () => {
     const doc = await render(index);
     for (const id of ['how', 'rules', 'voices', 'parts']) assert.ok(doc.getElementById(id), id);
     assert.equal(doc.querySelectorAll('section[aria-labelledby="voices"] tbody tr').length, notes.length);

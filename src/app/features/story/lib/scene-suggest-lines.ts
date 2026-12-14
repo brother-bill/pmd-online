@@ -1,7 +1,7 @@
 /**
  * The lines of one seen scene a player can suggest a better wording for
- * (#6273): the game half of the wiki's Story script "Suggest edit"
- * (`scripts/site-pages/pages/story-script/suggest-edit.ts`).
+ * (#6273), in the scene ledger's Lines. The wiki's Story script pages are
+ * read-only and point here.
  *
  * A scene's ledger script (`scene-ledger.ts`) flattened into rows, in script
  * order: every line, every choice's prompt, then each option's label

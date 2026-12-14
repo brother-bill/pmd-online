@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { stageDirection } from './cutscene-stage';
 import { setPokemonBaseTint } from '../pokemon-sprite/pmd-animation-driver';
+import { littleDance, type LittleDanceDriver } from './little-dance';
 import type { Direction8, GridPosition } from '../../types/grid';
 
 /**
@@ -13,7 +14,8 @@ import type { Direction8, GridPosition } from '../../types/grid';
 export interface ShadeActor {
     readonly sprite: Phaser.GameObjects.Sprite;
     readonly shadow?: Phaser.GameObjects.Sprite;
-    readonly driver?: { playWalk(direction: Direction8): void; setIdle(direction: Direction8): void };
+    /** Walks and rests; the rest of the little dance's driver (`LittleDanceDriver`) when it has it. */
+    readonly driver?: LittleDanceDriver & { playWalk(direction: Direction8): void };
     destroy(): void;
 }
 
@@ -57,7 +59,9 @@ export interface ShadeStaging<H extends ShadeStage> {
  *   species in this run (the remembered one is the hero's shape, larger: a
  *   grown-up across the table; the far voice is the Partner's).
  * - `{ shade: id }` acts on one already standing: `hop` hops it in place
- *   (the little dance; skipped under Reduce motion), `to` walks it to
+ *   (skipped under Reduce motion), `dance` does the little dance
+ *   (`little-dance.ts`: two held Walk frames as a wiggle, then a Hop; the
+ *   two-step alone under Reduce motion), `to` walks it to
  *   another point over `ms` (a cut under Reduce motion), and `out` fades it
  *   and its light away.
  *
@@ -79,8 +83,10 @@ export interface KeeperSilhouette {
 
 export interface KeeperShadeDirection {
     shade: string;
-    /** Hop in place this many times (the little dance). */
+    /** Hop in place this many times (a lift of the whole figure, `SILHOUETTE_LOOK.hopPx`). */
     hop?: number;
+    /** Do the little dance (`little-dance.ts`), after any `hop` and before any `to`. */
+    dance?: true;
     /** Walk to another stage point over `ms`. */
     to?: BackdropPoint;
     ms?: number;
@@ -110,6 +116,8 @@ interface StagedShade {
     readonly glow: Phaser.GameObjects.Graphics | null;
     at: BackdropPoint;
     readonly scale: number;
+    /** The way it faces (its `facing`, then the way its last `to` walked). */
+    facing: Direction8;
 }
 
 /**
@@ -192,7 +200,8 @@ export class MemoryShades<H extends ShadeStage> {
             actor.destroy();
             return;
         }
-        actor.driver?.setIdle(figure.facing ?? 'down');
+        const facing = figure.facing ?? 'down';
+        actor.driver?.setIdle(facing);
         setPokemonBaseTint(actor.sprite, SILHOUETTE_LOOK.ink, Phaser.TintModes.FILL);
         const scale = figure.scale ?? 1;
         const glow = figure.light ? this.light(held, figure.at, figure.light, scale) : null;
@@ -206,7 +215,7 @@ export class MemoryShades<H extends ShadeStage> {
             return;
         }
         this.drop(figure.id);
-        this.shades.set(figure.id, { actor, glow, at: figure.at, scale });
+        this.shades.set(figure.id, { actor, glow, at: figure.at, scale, facing });
     }
 
     /** Act on a figure already standing (`{ shade }`). Nothing when it is not there. */
@@ -223,6 +232,14 @@ export class MemoryShades<H extends ShadeStage> {
                 sprite.y = y;
             }
         }
+        if (direction.dance && shade.actor.driver && sprite.active) {
+            await littleDance(shade.actor.driver, {
+                facing: shade.facing,
+                reducedMotion: this.still,
+                wait: ms => new Promise<void>(resolve => scene.time.delayedCall(ms, resolve)),
+                alive: () => sprite.active,
+            });
+        }
         if (direction.to) {
             const to = direction.to;
             const ms = this.still ? 0 : (direction.ms ?? 2400);
@@ -235,6 +252,7 @@ export class MemoryShades<H extends ShadeStage> {
             ]);
             shade.actor.driver?.setIdle(facing);
             shade.at = to;
+            shade.facing = facing;
         }
         if (direction.out) {
             const ms = this.still ? 0 : SILHOUETTE_LOOK.fadeOutMs;

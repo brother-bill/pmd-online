@@ -3,6 +3,7 @@ import type { OneShotDriver } from '../../../shared/lib/cutscene-stage/one-shot'
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { playOneShot } from '../../../shared/lib/cutscene-stage/one-shot';
+import { littleDance, type LittleDanceDriver } from '../../../shared/lib/cutscene-stage/little-dance';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cameraRumbleShape } from '../../../shared/lib/rendering/camera-rumble-curve';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
@@ -13,7 +14,7 @@ import type { OffsetData } from '../../../shared/lib/sprites/accessory-pose';
 
 /**
  * The ONE player of the runner's staging directions (`KeeperStagingDirection`:
- * walk, face, emote, pan, shake, flash, anim, rings), shared by the two runners
+ * walk, face, emote, pan, shake, flash, anim, dance, rings), shared by the two runners
  * that play a Keeper scene: the boss floor's (`keeper-scene.ts`, `sayBeats`)
  * and a mid-run floor encounter's (`floor-encounter.ts`). Each builds a
  * `StagingHost` over its own stage; nothing here knows which floor it is on.
@@ -37,7 +38,7 @@ export interface CutsceneActor {
      * The one-shot half (`OneShotDriver`) is what a Keeper scene's `{ anim }`
      * plays through; a stand-in without it only walks and stands.
      */
-    driver?: OneShotDriver & {
+    driver?: OneShotDriver & Pick<LittleDanceDriver, 'holdFrame' | 'getWalkFrameCount'> & {
         playWalk(direction: Direction8): void;
         setIdle(direction: Direction8): void;
         preloadAnimations?(names: readonly string[]): Promise<void>;
@@ -68,6 +69,12 @@ export interface CutsceneBody {
     playOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     /** Fetch a scene's one-shots ahead of their first play: manifest names only, never a full load. */
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /**
+     * The little dance (`little-dance.ts`) where it stands, then at rest
+     * facing the way it faced; the two-step only when `reducedMotion`.
+     * Absent on a body that cannot dance (a stand-in): `{ dance }` skips it.
+     */
+    dance?(opts: { reducedMotion: boolean }): Promise<void>;
     /**
      * The body's sprite and joint dots, for an effect bound to its hands or
      * neck (`keeper-chains.ts`), or null once it is gone. Absent on a body
@@ -123,6 +130,12 @@ export function isFaceLead(to: KeeperFaceTarget): to is 'hero' | 'partner' | 'ke
  *   manifest lacks `name` plays `fallback`, and with neither it stays at
  *   rest. Every name is declared up front (`keeperSceneAnimations` in
  *   `cutscene-assets.ts`), so no sprite is ever loaded whole for it.
+ * - `{ dance: id }` does the little dance where the body stands (doc 71
+ *   §15 item 9, `little-dance.ts`): two Walk frames held left and right as
+ *   a wiggle, then one Hop, then at rest facing the way it faced. Any
+ *   species (Walk and Hop are in every sprite); declared up front as
+ *   `LITTLE_DANCE_ANIMATIONS`. Under Reduce motion the two-step only, with
+ *   no hop. A body that cannot dance (a stand-in with no driver) is skipped.
  * - `{ rings: look, on? }` plays a legendary's ring effect on a body (the
  *   Keeper unless `on` names another): the title film's set pieces,
  *   `legend-rings.ts` (`sea` Kyogre's surge, `magma` Groudon's roar,
@@ -147,6 +160,7 @@ export type KeeperStagingDirection =
     | { shake: 'light' | 'heavy' }
     | { flash: 1 | 2 }
     | { anim: KeeperActorId; name: string; fallback?: string }
+    | { dance: KeeperActorId }
     | { rings: LegendRingLook; on?: KeeperActorId };
 
 
@@ -282,6 +296,11 @@ export async function playStagingDirection(host: StagingHost, entry: KeeperStagi
         }
         return;
     }
+    if ('dance' in entry) {
+        const body = keeperBody(host.bodies, entry.dance);
+        if (body?.dance) await bounded(body.dance({ reducedMotion: host.reducedMotion() }));
+        return;
+    }
     const body = keeperBody(host.bodies, entry.anim);
     if (body) await bounded(body.playOnce(entry.name, entry.fallback, tuning.animMaxMs));
 }
@@ -380,6 +399,10 @@ export function cutsceneActorBody(
             await playOneShot(actor.driver, { name, fallback, direction: facing.get(), maxMs }, wait, alive);
         },
         preloadAnimations: names => actor.driver?.preloadAnimations?.(names) ?? Promise.resolve(),
+        dance: async ({ reducedMotion }) => {
+            if (!actor.driver || !alive()) return;
+            await littleDance(actor.driver, { facing: facing.get(), reducedMotion, wait, alive });
+        },
         joints: () => (alive() ? actorJoints(actor) : null),
     };
 }
@@ -402,6 +425,8 @@ export interface StagedLeader {
     cinematicWalkTo(x: number, y: number, speedPxPerSec?: number): Promise<void>;
     cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /** The little dance where it stands (`DungeonPlayer.cinematicDance`); absent, `{ dance }` skips the leader. */
+    cinematicDance?(reducedMotion: boolean): Promise<void>;
     /** The leader's sprite and joint dots (`DungeonPlayer.cinematicJoints`), or null with no sprite. */
     cinematicJoints?(): JointBody | null;
 }
@@ -412,6 +437,7 @@ export interface StagedLeader {
  * never walks it (`StagingHost.mayWalk`).
  */
 export function heroBody(player: StagedLeader): CutsceneBody {
+    const dance = player.cinematicDance?.bind(player);
     return {
         target: () => (player.sprite?.active ? player.sprite : null),
         facing: () => player.direction,
@@ -424,6 +450,7 @@ export function heroBody(player: StagedLeader): CutsceneBody {
         },
         playOnce: (name, fallback, maxMs) => player.cinematicPlayOnce(name, fallback, maxMs),
         preloadAnimations: names => player.preloadAnimations(names),
+        ...(dance ? { dance: ({ reducedMotion }: { reducedMotion: boolean }) => dance(reducedMotion) } : {}),
         joints: () => player.cinematicJoints?.() ?? null,
     };
 }
@@ -435,6 +462,8 @@ export interface StagedEntity {
     cinematicFace(direction: Direction8): void;
     cinematicPlayOnce(name: string, fallback: string | undefined, maxMs: number): Promise<void>;
     preloadAnimations(names: readonly string[]): Promise<void>;
+    /** The little dance where it stands (`EnemyEntity.cinematicDance`); absent, `{ dance }` skips it. */
+    cinematicDance?(reducedMotion: boolean): Promise<void>;
     /** Its sprite and joint dots (`EnemyEntity.cinematicJoints`), or null once it is gone. */
     cinematicJoints?(): JointBody | null;
 }
@@ -446,6 +475,7 @@ export interface StagedEntity {
  * `mayWalk` skips the direction before it gets here.
  */
 export function liveEntityBody(entity: StagedEntity): CutsceneBody {
+    const dance = entity.cinematicDance?.bind(entity);
     return {
         target: () => entity.cinematicTarget(),
         facing: () => entity.direction,
@@ -453,6 +483,7 @@ export function liveEntityBody(entity: StagedEntity): CutsceneBody {
         walkTo: async () => undefined,
         playOnce: (name, fallback, maxMs) => entity.cinematicPlayOnce(name, fallback, maxMs),
         preloadAnimations: names => entity.preloadAnimations(names),
+        ...(dance ? { dance: ({ reducedMotion }: { reducedMotion: boolean }) => dance(reducedMotion) } : {}),
         joints: () => entity.cinematicJoints?.() ?? null,
     };
 }
@@ -530,6 +561,7 @@ export function stagingNames(entry: KeeperStagingDirection, id: KeeperActorId): 
     if ('emote' in entry) return entry.emote === id;
     if ('pan' in entry) return entry.pan === id;
     if ('anim' in entry) return entry.anim === id;
+    if ('dance' in entry) return entry.dance === id;
     if ('rings' in entry) return (entry.on ?? 'keeper') === id;
     return false;
 }

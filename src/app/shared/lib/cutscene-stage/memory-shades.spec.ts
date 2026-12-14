@@ -54,7 +54,12 @@ function held(canStage: boolean): HeldBlack {
 }
 
 function harness() {
-    const spawned: { species: string; sprite: Fake; driver: { setIdle: ReturnType<typeof vi.fn>; playWalk: ReturnType<typeof vi.fn> }; destroy: ReturnType<typeof vi.fn> }[] = [];
+    const spawned: {
+        species: string;
+        sprite: Fake;
+        driver: { setIdle: ReturnType<typeof vi.fn>; playWalk: ReturnType<typeof vi.fn>; holdFrame: ReturnType<typeof vi.fn>; playNamed: ReturnType<typeof vi.fn> };
+        destroy: ReturnType<typeof vi.fn>;
+    }[] = [];
     const lights: Fake[] = [];
     const ctx = {
         script: new StoryScript({ instant: (key: string) => key }, {
@@ -63,11 +68,21 @@ function harness() {
         }),
         bossTile: { x: 5, y: 5 },
         spawn: vi.fn(async (species: string) => {
-            const actor = { species, sprite: fake(), shadow: fake(), driver: { setIdle: vi.fn(), playWalk: vi.fn(), pinDepth: vi.fn() }, destroy: vi.fn() };
+            const driver = {
+                setIdle: vi.fn(),
+                playWalk: vi.fn(),
+                pinDepth: vi.fn(),
+                holdFrame: vi.fn(() => true),
+                playNamed: vi.fn(),
+                hasAnimationInManifest: () => true,
+                getAnimDurationMs: () => 300,
+            };
+            const actor = { species, sprite: fake(), shadow: fake(), driver, destroy: vi.fn() };
             spawned.push(actor);
             return actor;
         }),
         scene: {
+            time: { delayedCall: (_ms: number, done: () => void) => done() },
             add: {
                 graphics: (at: { x: number; y: number }) => {
                     const light = fake(at.x, at.y);
@@ -138,6 +153,34 @@ describe('MemoryShades', () => {
         await shades.act(stage, { shade: 'you', to: CROSSING_SHAPES.toward });
         expect(h.spawned[0].driver.playWalk).not.toHaveBeenCalled();
         expect({ x: h.spawned[0].sprite.x, y: h.spawned[0].sprite.y }).toEqual(CROSSING_SHAPES.toward);
+    });
+
+    it('does the little dance in place: two held walk frames, a hop facing the way it faces, then rest', async () => {
+        const h = harness();
+        const shades = new MemoryShades<HeldBlack>(h.ctx, false, STAGING);
+        const stage = held(true);
+        await shades.stand(stage, { ...CROSSING_SHAPES.them, facing: 'up' });
+        const [them] = h.spawned;
+        them.driver.setIdle.mockClear();
+        await shades.act(stage, { shade: 'them', dance: true });
+        expect(them.driver.holdFrame.mock.calls).toEqual([['Walk', 'left', 1], ['Walk', 'right', 3]]);
+        expect(them.driver.playNamed).toHaveBeenCalledExactlyOnceWith('Hop', 'up');
+        expect(them.driver.setIdle).toHaveBeenLastCalledWith('up');
+        // Danced where it stands: the figure and its light have not moved, and no lift was tweened.
+        expect({ x: them.sprite.x, y: them.sprite.y }).toEqual(CROSSING_SHAPES.them.at);
+        expect(h.ctx.scene.tweens.add).not.toHaveBeenCalledWith(expect.objectContaining({ yoyo: true }));
+        // Still inked: the dance plays frames, it never takes the silhouette's fill off.
+        expect(them.sprite.tint).toBe(SILHOUETTE_LOOK.ink);
+    });
+
+    it('under Reduce motion the shade still does the two-step, with no hop', async () => {
+        const h = harness();
+        const shades = new MemoryShades<HeldBlack>(h.ctx, true, STAGING);
+        const stage = held(true);
+        await shades.stand(stage, CROSSING_SHAPES.you);
+        await shades.act(stage, { shade: 'you', dance: true });
+        expect(h.spawned[0].driver.holdFrame).toHaveBeenCalledTimes(2);
+        expect(h.spawned[0].driver.playNamed).not.toHaveBeenCalled();
     });
 
     it('stands nobody on a black that cannot stage, and acts on nobody who is not there', async () => {
