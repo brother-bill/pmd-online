@@ -467,9 +467,9 @@ export class StoryDevService {
     /**
      * A story quest (owner, 2026-11-01: "start any quest immediately / reset
      * progress to that quest, and then see what unlocks"). Both modes write
-     * the save to just before the quest: its chain's flags, the clears it
-     * needs (the line's first point that has them, else the line's end plus
-     * the natural clear path on) and its rank.
+     * the save to just before the quest: its chain's flags and beats, the
+     * clears it needs (the line's first point that has them, else the line's
+     * end plus the natural clear path on) and its rank.
      *
      * - `set`: the save written, nothing travels; the panel stays.
      * - `start`: the quest is accepted in the same write (`acceptMission`,
@@ -480,7 +480,13 @@ export class StoryDevService {
         const quest = getStoryQuest(questId);
         const base = quest ? this.questBaseState(questId) : null;
         if (!quest || !base) return 'no-point';
-        const state: StoryPointState = { ...base.state, flags: [...base.state.flags, ...base.chain.flags] };
+        // The chain's flags and beats stamped over the point: the beats a
+        // `requires.beat` asks for and the ones its prerequisites' claims left.
+        const state: StoryPointState = {
+            ...base.state,
+            beats: [...new Set([...base.state.beats, ...base.chain.beats])],
+            flags: [...base.state.flags, ...base.chain.flags],
+        };
         const highest = Math.max(1, ...state.clears.map(id => getDungeonById(id)?.index ?? 1));
         const dungeon = this.dungeonName(quest.mission.dungeonId);
         const start = opts.mode === 'start';
