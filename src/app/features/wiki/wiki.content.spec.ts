@@ -423,7 +423,9 @@ describe('player wiki derived tables', () => {
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Healer', 'Prankster', 'Leaf Guard']) expect(row(name), name).toBeDefined();
+        for (const name of ['Healer', 'Prankster', 'Infiltrator']) expect(row(name), name).toBeDefined();
+        // Built since (#6486), so off the list: Leaf Guard was the most common.
+        expect(row('Leaf Guard')).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper (built since) and

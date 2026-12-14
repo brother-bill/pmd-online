@@ -18668,6 +18668,7 @@
                 "speed-boost": "{{name}}の かそくで いどうそくどが あがった！",
                 "aftermath": "{{name}}の ゆうばくが さくれつした！",
                 "blocked-move": "{{name}}の {{ability}}が {{move}}を ふせいだ！",
+                "bounced": "{{name}}の {{ability}}が {{move}}を はねかえした！",
                 "shrugged": "{{name}}の {{ability}}で こうげきは きかなかった！",
                 "prevents-explosions": "{{name}}の {{ability}}で ばくはつが ふうじられている！",
                 "anger-point": "{{name}}の {{ability}}で こうげきと とくこうが さいだいまで あがった！",
