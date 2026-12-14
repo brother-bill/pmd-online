@@ -1964,6 +1964,13 @@
                     },
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    },
+                    "vows": {
+                        "heading": "Con tus propias palabras",
+                        "lake": "Lo que dijiste en el lago",
+                        "wells": "Lo que dijiste en la montaña de los pozos",
+                        "left": "Lo que dijiste al marcharte",
+                        "kept": "Lo que conservaste"
                     }
                 },
                 "keys": {
