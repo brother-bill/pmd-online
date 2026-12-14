@@ -20,6 +20,7 @@ import { StatusBadgeRig } from '../badges/status-badge-rig';
 import { SpeciesNameplate, nameplateIfPlaceholder } from '../badges/species-nameplate';
 import { playHitBlink } from '../hit-flash';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
+import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
 import {
     playMonsterHouseDropIn,
     type MonsterHouseDropOptions,
@@ -563,6 +564,17 @@ export class EnemyEntity implements DungeonEntity {
             ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
             () => !!this.sprite?.scene,
         );
+    }
+
+    /** Cutscene: the little dance where it stands (`little-dance.ts`), then at rest. Not a turn action. */
+    async cinematicDance(reducedMotion: boolean): Promise<void> {
+        if (!this.sprite?.scene) return;
+        await littleDance(this.animationDriver, {
+            facing: this.direction,
+            reducedMotion,
+            wait: ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+            alive: () => !!this.sprite?.scene,
+        });
     }
 
     /** Cutscene: fetch a scene's one-shots ahead of their first play; manifest names only. */

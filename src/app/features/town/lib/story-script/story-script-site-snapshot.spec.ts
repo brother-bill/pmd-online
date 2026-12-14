@@ -7,7 +7,8 @@ import type { ScriptEntry, ScriptSection } from './story-script-catalog';
 /**
  * The public Story script page (`scripts/site-pages/pages/story-script/`,
  * #5818) lists every line of this catalog, by act and scene, with each
- * locale's text and a Suggest edit button. The page is written by plain Node
+ * locale's text (read-only: a line is suggested in the game's scene ledger,
+ * #6273). The page is written by plain Node
  * at build time, which cannot load this catalog: it reaches Phaser and
  * Angular through the scene files it reads. So the page reads a snapshot of
  * it, `script.snapshot.json` in its folder, and this spec holds the snapshot

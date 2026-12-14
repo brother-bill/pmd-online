@@ -1805,6 +1805,9 @@ export class BossFloor {
             },
             playOnce: (name, fallback, maxMs) => ally.cinematicPlayOnce(name, fallback, maxMs),
             preloadAnimations: names => ally.preloadAnimations(names),
+            dance: async ({ reducedMotion }) => {
+                if (typeof ally.cinematicDance === 'function') await ally.cinematicDance(reducedMotion);
+            },
             joints: () => (typeof ally.cinematicJoints === 'function' ? ally.cinematicJoints() : null),
         };
     }
