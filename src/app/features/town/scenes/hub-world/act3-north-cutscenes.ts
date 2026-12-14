@@ -61,9 +61,10 @@ import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
  *   flying off the top of the frame (`CHARIZARD_GOES_STAGING`).
  * - A3-7e "The Map": the summit in a gray blizzard (`SummitBlizzard`),
  *   Alakazam and Tyranitar on it (`SUMMIT_STAGING`, `SUMMIT_BACKDROP`). The
- *   gray climbs him in three turns as the team sees it; he is Silenced mid-sentence
- *   (the box shows his unfinished line again under the ▯▯▯ nameplate), the
- *   gray takes him from the feet up and he is gone (`GrayDrain`), then
+ *   gray climbs him in three turns as the team sees it; he is Silenced
+ *   mid-sentence (his last line stops where it is, the box stays, and its
+ *   nameplate turns to ▯▯▯: `StoryLine.cutOff`), the gray takes him from
+ *   the feet up and he is gone (`GrayDrain`), then
  *   Tyranitar walks home and the act card follows.
  * - §10.1 Charizard's letter (read at the board, the pair in front of it)
  *   and the OVERDUE charter (settled at Persian's bank, `alakazam-charter`:
@@ -85,7 +86,6 @@ export const ACT3_NORTH_CAST = {
 export const ACT3_NORTH_DEX_NOS = [...new Set(Object.values(ACT3_NORTH_CAST).map(member => member.dexNo))];
 
 const alakazam = sceneLine('alakazam');
-const silenced = sceneLine('silenced');
 const charizard = sceneLine('charizard');
 const tyranitar = sceneLine('tyranitar');
 const cubchoo = sceneLine('cubchoo');
@@ -269,10 +269,10 @@ export const ACT3_NORTH_LINES = {
             // R58: Alakazam's goodbye to Tyranitar, still turned to him.
             alakazam('story.act3.map.7b'),
             tyranitar('story.act3.map.7c', 'Teary-Eyed'),
-            alakazam('story.act3.map.8'),
+            // Silenced mid-sentence (doc 70 §14 item 14): the words stop,
+            // the box stays, and the nameplate turns to ▯▯▯ in it.
+            { ...alakazam('story.act3.map.8'), cutOff: 'silenced' },
         ],
-        /** The same unfinished line, under ▯▯▯: the box never finishes it. */
-        silenced: [silenced('story.act3.map.8')],
         grey: [narrator('story.act3.map.grey.1')],
         boss: [tyranitar('story.act3.map.9', 'Teary-Eyed'), tyranitar('story.act3.map.10', 'Crying')],
         /** R58: the Partner breaks, the hero says what it means (Giratina's "elsewhere"), and Tyranitar says the boss's line. */
@@ -905,8 +905,9 @@ export async function playMap(ctx: Act2SquareContext): Promise<void> {
         // The farewell's music comes in with the map (the score's cue).
         alakazam?.face('down');
         ctx.playScoreCue();
+        // His last line is cut off: it stops mid-sentence and the nameplate
+        // in the same box turns to ▯▯▯ (`StoryLine.cutOff`).
         await ctx.say(say(L.hold.slice(handOver)));
-        await ctx.say(say(L.silenced));
         // Silenced: he stops where he is, and the gray takes the rest of him with no box up.
         if (drain && alakazam) {
             alakazam.sprite.anims?.pause();

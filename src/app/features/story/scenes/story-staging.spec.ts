@@ -41,6 +41,21 @@ describe('the story staging kit', () => {
         expect(lines.map(line => line.text)).toEqual(['a', 'b', 'c', 'd', 'e']);
     });
 
+    it('resolves a cut-off line\'s new speaker as it resolves who says it, and leaves it off a line with none', () => {
+        const cast = { ...ACT2_SQUARE_CAST, quiet: { species: 'Sableye', dexNo: 302, name: '▯▯▯' } };
+        const lines = castLines(script(), cast, species => `[${species}]`)([
+            { ...sceneLine('sableye')('a'), cutOff: 'quiet' },
+            { ...sceneLine('sableye')('b'), cutOff: 'narrator' },
+            sceneLine('sableye')('c'),
+        ]);
+        expect(lines[0].speaker).toMatchObject({ name: '[Sableye]', who: 'sableye' });
+        expect(lines[0].cutOff).toMatchObject({ dexNo: 302, name: '▯▯▯', who: 'quiet' });
+        expect(lines[0].text).toBe('a');
+        // The narrator is nobody to cut to.
+        expect(lines[1].cutOff).toBeUndefined();
+        expect('cutOff' in lines[2]).toBe(false);
+    });
+
     it('lights dawn, dusk and night with at least one tint each', () => {
         for (const light of ['dawn', 'dusk', 'night'] as const) expect(STORY_LIGHT_TINTS[light].length).toBeGreaterThan(0);
     });

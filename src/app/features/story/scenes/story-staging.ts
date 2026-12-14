@@ -48,6 +48,13 @@ export interface SceneLine {
     emotion?: string;
     /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
     thought?: true;
+    /**
+     * Cut off mid-line (`StoryLine.cutOff`, doc 70 §14 item 14): at the end
+     * of the words the box swaps to this speaker, in the same box. Resolved
+     * as `who` is, so it is usually one of the scene's own cast (a ▯▯▯
+     * nameplate). A narrator here cuts to nobody, so it is ignored.
+     */
+    cutOff?: SceneSpeaker;
 }
 
 /** A speaker of the scene's own (`who` other than hero/partner/narrator). */
@@ -111,7 +118,16 @@ export function castLines(
             }
         }
     };
-    return table => table.map(line => (line.thought ? { ...said(line), thought: true } : said(line)));
+    const resolve = (line: SceneLine): StoryLine => {
+        const spoken = said(line);
+        const cutTo = line.cutOff ? said({ who: line.cutOff, key: line.key }).speaker : undefined;
+        return {
+            ...spoken,
+            ...(line.thought ? { thought: true } : {}),
+            ...(cutTo ? { cutOff: cutTo } : {}),
+        };
+    };
+    return table => table.map(resolve);
 }
 
 // ─── light ───

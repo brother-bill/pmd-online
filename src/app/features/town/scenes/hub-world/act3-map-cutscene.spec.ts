@@ -325,14 +325,28 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(marks.get(`${LINE}.8`)?.['Alakazam'].facing).toBe('down');
     });
 
+    it('cuts his last line off in its own box: the nameplate turns to ▯▯▯ there, with no second box', async () => {
+        const { ctx, log } = context();
+        const said: StoryLine[] = [];
+        const say = vi.mocked(ctx.say);
+        const inner = say.getMockImplementation()!;
+        say.mockImplementation(async lines => {
+            for (const line of lines) if (typeof line !== 'string') said.push(line);
+            return inner(lines);
+        });
+        await playMap(ctx);
+        expect(log.filter(entry => entry === `${LINE}.8`)).toHaveLength(1);
+        const last = said.find(line => line.text === `${LINE}.8`)!;
+        expect(last.speaker).toMatchObject({ dexNo: 65, name: 'Alakazam' });
+        expect(last.cutOff).toMatchObject({ dexNo: 65, name: '▯▯▯', who: 'silenced' });
+    });
+
     it('once Silenced, he stops and the gray takes the rest of him slowly, with no box up, then holds', async () => {
         const { ctx, cast, log, grayAt, durations } = context();
         await playMap(ctx);
-        // The unfinished line again, under ▯▯▯, still in color above the knees.
-        expect(log.filter(entry => entry === `${LINE}.8`)).toHaveLength(2);
         expect(member(cast, 'Alakazam').paused).toBe(true);
         expect(durations).toContainEqual({ what: 'level', ms: D.sweepMs });
-        // Nothing is said between the ▯▯▯ line and the narration: the sweep and the hold.
+        // Nothing is said between the cut line and the narration: the sweep and the hold.
         const silenced = log.lastIndexOf(`${LINE}.8`);
         const grey = log.indexOf(`${LINE}.grey.1`);
         expect(log.slice(silenced + 1, grey)).toEqual([`wait:${D.holdMs}`]);

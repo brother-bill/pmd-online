@@ -171,6 +171,18 @@ export interface StoryLine {
      * lines, which are the page's language.
      */
     lang?: string;
+    /**
+     * The speaker is cut off mid-line (doc 70 §14 item 14: Alakazam
+     * Silenced). The line's text is where the words stop; it types to that
+     * end and no further, and at the cut the speaker swaps IN THE SAME BOX
+     * to this one (the ▯▯▯ nameplate), the face grayed. The ▼ never shows
+     * the line as finished, since it was not, and a press after the cut
+     * reads on: there is nothing left to finish. A press during the crawl
+     * still jumps to the cut, so nobody reads past the swap unseen. The new
+     * name reaches a screen reader as any speaker change does (the
+     * `speaker-sr` label in the box's live region).
+     */
+    cutOff?: StorySpeaker;
     /** Attach a choice: the line is the prompt, options render below it. */
     choice?: StoryChoice;
     /**
@@ -372,7 +384,7 @@ export type StoryTextResult = Record<string, string>;
                          face is decoration, and the name is announced by the
                          visually hidden label beside the line (speaker-sr). -->
                     <div class="portrait-frame" aria-hidden="true">
-                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()">
+                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()" [class.portrait-cut]="cut()">
                             @if (portraitUrl(); as url) {
                                 <img class="portrait-image" [src]="url" [alt]="''" />
                             } @else if (portraitMissing()) {
@@ -494,6 +506,7 @@ export type StoryTextResult = Record<string, string>;
                             type="button"
                             class="advance-hint"
                             [class.ready]="advanceReady()"
+                            [class.cut-off]="cutLine()"
                             [attr.data-prompt]="currentChoice() && !vowPage() ? '' : null"
                             [attr.aria-label]="t('story.box.advance')"
                             (click)="advance(); $event.stopPropagation()">
@@ -753,6 +766,13 @@ export type StoryTextResult = Record<string, string>;
                 image-rendering: pixelated;
             }
 
+            /* Cut off mid-line (StoryLine.cutOff): the face the gray took,
+               drained of color and dimmed. The ▯▯▯ nameplate beside it says
+               the same in words. */
+            .portrait-cut .portrait-image {
+                filter: grayscale(1) brightness(0.7);
+            }
+
             .speaker-name {
                 font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 background: rgba(16, 24, 48, 0.95);
@@ -890,6 +910,14 @@ export type StoryTextResult = Record<string, string>;
             .advance-hint.ready {
                 opacity: 1;
                 animation: bob 0.8s ease-in-out infinite;
+            }
+
+            /* A cut line (StoryLine.cutOff) is never finished: the glyph
+               keeps its unfinished look after the cut, though a press reads
+               on (ready stays the "a press reads on" state for readers). */
+            .advance-hint.ready.cut-off {
+                opacity: 0.7;
+                animation: none;
             }
 
             .choice-list {
@@ -1031,6 +1059,8 @@ export class StoryTextDialogComponent {
 
     /** Characters revealed so far by the typewriter (per line). */
     private readonly typed = signal(0);
+    /** The line on screen has reached its cut (`StoryLine.cutOff`): its new speaker is up. */
+    protected readonly cut = signal(false);
     protected readonly partyResult = signal('');
     protected readonly partyPicked = signal(false);
     protected readonly partyProgress = signal({ voted: 0, expected: 0 });
@@ -1079,7 +1109,13 @@ export class StoryTextDialogComponent {
      * `currentSpeaker()`: the boss scene's camera pans to the speaker when the
      * whole cast cannot be framed (boss-scene-camera.ts).
      */
-    readonly speaker = computed(() => this.currentLine().speaker ?? null);
+    readonly speaker = computed(() => {
+        const line = this.currentLine();
+        return (this.cut() ? line.cutOff : undefined) ?? line.speaker ?? null;
+    });
+
+    /** The line is cut off (`StoryLine.cutOff`): the ▼ never calls it finished. */
+    protected readonly cutLine = computed(() => this.currentLine().cutOff !== undefined);
 
     /** The line is thought, not said (`StoryLine.thought`). */
     protected readonly thought = computed(() => this.currentLine().thought === true);
@@ -1295,10 +1331,13 @@ export class StoryTextDialogComponent {
             page.pen.press();
             return;
         }
-        // First interaction skips the typewriter; the next one advances
+        // First interaction skips the typewriter; the next one advances.
+        // A cut line skips to its cut; once cut, it is as long as it will
+        // ever be, so the next press reads on.
         if (this.typed() < this.totalChars()) {
             this.stopTyping();
             this.typed.set(this.totalChars());
+            this.reachCut();
             return;
         }
         // An open choice owns advancement — the box click must not skip it
@@ -1404,6 +1443,7 @@ export class StoryTextDialogComponent {
     /** Start the next line: portrait first (synchronously where it can be). */
     private showLine(): void {
         this.lineSerial.update(serial => serial + 1);
+        this.cut.set(false);
         this.clearVowPage();
         void this.loadVowWatcher();
         this.applyPortrait();
@@ -1513,8 +1553,26 @@ export class StoryTextDialogComponent {
             if (char !== ' ' && char !== '\n' && char !== ',' && char !== '!' && char !== '?') {
                 this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
             }
-            if (owed >= flat.length) this.stopTyping();
+            if (owed >= flat.length) {
+                this.stopTyping();
+                this.reachCut();
+            }
         }, StoryTextDialogComponent.CHAR_MS);
+        // A cut line with no words is cut before it starts.
+        if (flat.length === 0) {
+            this.stopTyping();
+            this.reachCut();
+        }
+    }
+
+    /**
+     * The words stopped where a cut line stops (`StoryLine.cutOff`): its new
+     * speaker takes the same box, face and nameplate. No-op on any other line.
+     */
+    private reachCut(): void {
+        if (!this.currentLine().cutOff || this.cut()) return;
+        this.cut.set(true);
+        this.applyPortrait();
     }
 
     private stopTyping(): void {
