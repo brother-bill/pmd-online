@@ -2805,10 +2805,12 @@ const ACT4: ScriptSection = {
             entries: [
                 stage('Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well.'),
                 ...t4(A4.return.open),
-                stage('The Partner looks down into the well. Each voice is its speaker\'s, by name and face.'),
+                stage('The Partner looks down into the well. The voices rise out of it as lines on screen, one after another and overlapping, each after its speaker\'s name; once all are up they hold until the player continues.'),
                 ...t4(A4.return.voices),
                 when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
                 ...t4(A4.return.voicesEnd),
+                ...t4(A4.return.lighthouse),
+                stage('The voices fade.'),
                 ...t4(A4.return.narration),
                 ...t4(A4.return.why),
                 stage("Black: the hero's side of the crossing, the hero's silhouette in a lamp-lit kitchen."),

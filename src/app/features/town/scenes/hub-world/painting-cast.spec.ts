@@ -205,6 +205,8 @@ function harness(backdrop: StoryBackdrop | null, opts: { still?: boolean; painti
         director: { wait: vi.fn(async () => undefined), emote: vi.fn(async () => undefined), panTo: vi.fn(async () => undefined) },
         script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
         speciesName: (species: string) => species,
+        // The Return's risen voices are told to a screen reader (`Act4SquareContext.announce`).
+        announce: vi.fn(),
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             for (const line of lines) {
                 if (typeof line === 'string') continue;

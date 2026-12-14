@@ -1,6 +1,7 @@
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { inject, isDevMode } from '@angular/core';
@@ -473,6 +474,8 @@ export class HubWorldScene extends DistrictScene {
     private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** The Return's risen voices are canvas text: each is said to a screen reader too (`Act4SquareContext.announce`). */
+    private readonly storyAnnouncer = inject(LiveAnnouncer);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
@@ -4065,6 +4068,7 @@ export class HubWorldScene extends DistrictScene {
             ...ctx,
             playMusic: track => this.musicService.play(track, { fadeInMs: 900, crossfadeMs: 900 }),
             playSfx: key => void this.battleSfx.play(key),
+            announce: text => void this.storyAnnouncer.announce(text, 'polite'),
         };
     }
 
