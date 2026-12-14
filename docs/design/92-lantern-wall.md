@@ -13,7 +13,7 @@ api-time's `src/app-modules/pmd/` at api-time `main` `fd296ed6`, read from
 api-time's own checkout. Choices the briefs left open are marked
 **(decided)** and the owner can overrule any of them. **Nothing is built:
 no client, no pmd-contracts schema, no api-time endpoint.** Blocks 12 to 14
-build it (§9)._
+build it (#6713, #6714, #6715; §9)._
 
 ## §0 In one screen
 
@@ -478,19 +478,19 @@ never spins, never says it could not connect, and shows no empty slots.
 
 ## §9 Build blocks
 
-**Block 12, the contract (pmd-contracts):** `lanterns.ts` (§6), the routes
+**Block 12 (#6713), the contract (pmd-contracts):** `lanterns.ts` (§6), the routes
 file, `httpRoutes`' registration, the `StoryRecordShape` field, and the
 specs: the list is append-only against a committed snapshot of its ids, the
 schemas' round trips, and the lenient parse of an unknown word.
 
-**Block 13, api-time:** the entity and migration, `PmdLanternsController`
+**Block 13 (#6714), api-time:** the entity and migration, `PmdLanternsController`
 and service (§5.1), the in-process sample cache, the two throttle buckets,
 `LanternSweepService` in the worker, the save reset's delete, and an
 integration spec over Postgres (one row per account, the later `writtenAt`
 wins, the clamp, the caller's own row left out, retired words left out, the
 sweep, the cascade, the reset).
 
-**Block 14, the client:** the wall's art and spot in the square, its gate on
+**Block 14 (#6715), the client:** the wall's art and spot in the square, its gate on
 `act2.jirachi-day-4`, the canvas lanterns, the picker and panel dialogs, the
 post-festival offer in `LandingScene` after each festival's beat, the
 writer's lantern on the pond afterglow, `LANTERN_TOWNSFOLK`,
@@ -525,14 +525,14 @@ and any one can be overruled:
 
 ## Open items
 
-- #6496 **Block 12, the contract**: `LANTERN_WORDS`, `LANTERN_WALL`,
+- #6713 **Block 12, the contract**: `LANTERN_WORDS`, `LANTERN_WALL`,
   `LANTERN_ERRORS`, the three schemas, the routes, the `StoryRecordShape`
   field and their specs (§6, §9).
-- #6496 **Block 13, api-time**: the `pmd_lantern` table and migration, the
+- #6714 **Block 13, api-time**: the `pmd_lantern` table and migration, the
   two routes, the sample cache, the `lantern-read` and `lantern-write`
   buckets, the 03:25 sweep, the save reset's delete and the integration spec
   (§5, §9).
-- #6496 **Block 14, the client**: the wall's art, spot and gate, the picker
+- #6715 **Block 14, the client**: the wall's art, spot and gate, the picker
   and panel, the festival offer, the pond afterglow lantern, the townsfolk
   set, the queue and its flush, and every `story.lanterns.*` key in en, es
   and ja (§2, §4, §7, §9).
