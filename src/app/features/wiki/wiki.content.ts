@@ -98,10 +98,10 @@ const section = wikiSection;
 /** Built with the same chart converter combat uses; unlisted pairings are ×1. */
 export const TYPE_CHART: WikiTable = {
     caption: 'Type matchups: move type against one defending type (anything not listed is ×1)',
-    headings: ['Move type', '×1.4', '×0.7', '×0.5', '×0*'],
+    headings: ['Move type', '×1.4', '×0.7', '×0.5*'],
     rows: TYPES.map(attack => [
         attack,
-        ...[1.4, 0.7, 0.5, 0].map(multiplier => TYPES.filter(defend =>
+        ...[1.4, 0.7, 0.5].map(multiplier => TYPES.filter(defend =>
             calcPMDTypeEffectiveness(attack, [defend], gen) === multiplier,
         ).join(', ') || 'None'),
     ]),
@@ -503,7 +503,7 @@ export const TRAP_TABLE_WIKI: WikiTable = {
  * fails if one gains a real mechanic.
  */
 const ABILITY_HANDLED_ELSEWHERE: Record<string, string> = {
-    Levitate: 'Works as movement: the holder crosses water, lava and chasms and floats over ground traps. Ground moves still hit it, but the damage calculator holds them to 1 damage.',
+    Levitate: 'Works as movement: the holder crosses water, lava and chasms and floats over ground traps. Ground moves do it no damage, unless Gravity is on the floor.',
 };
 
 function abilityState(name: string, kind: string): string {
@@ -1608,8 +1608,9 @@ export const TYPE_FACTOR_TABLE: WikiTable = {
         ['Super effective', '×1.4', '×1.7'],
         ['Neutral', '×1', '×1'],
         ['Not very effective', '×0.7', '×0.5'],
-        ['Most main-series immunities', '×0.5', '×0.25'],
+        ['Every main-series immunity', '×0.5', '×0.25'],
         ['Two weaknesses', '×1.96', '—'],
+        ['A weakness and a resistance', '×0.98', '×1'],
     ],
 };
 
@@ -2336,7 +2337,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
         id: 'battle', title: 'Battle calculations',
         summary: 'How a hit is worked out: the main-series damage calculator first, then the Mystery Dungeon rules on top.',
         inShort: [
-            'Type matters less than in the main series: super effective is ×1.4, not very effective ×0.7, a main-series immunity mostly ×0.5, and only two type pairings do no damage at all.',
+            'Type matters less than in the main series: super effective is ×1.4, not very effective ×0.7, and a main-series immunity ×0.5. No type is immune to another; only an ability, an item or a condition stops a damaging move.',
             'The regular attack has no type and costs no PP; a move of your own type gets ×1.5.',
         ],
         sources: [
@@ -2351,7 +2352,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Accuracy is checked first (below). A miss does nothing.',
                 'A critical hit is rolled (below).',
                 'The generation-9 damage calculator works out a range from both Pokémon’s own Attack, Defense, Sp. Atk and Sp. Def (vitamins, held stat items, Aggressor and Defender are already in them), levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
-                'The game takes the middle of that range and swaps the main-series type factor for the PMD one: it multiplies by the PMD factor and divides by the main-series factor. A main-series immunity the chart halves (Normal on a Ghost, Ground on a Flying type) is worked out as if the hit were neutral, then halved, and the log says “It had little effect”.',
+                'The game takes the middle of that range and swaps the main-series type factor for the PMD one: it multiplies by the PMD factor and divides by the main-series factor. A main-series immunity, which the chart always halves (Normal on a Ghost, Ghost on a Normal type, Electric on a Ground type, Ground on a Flying type), is worked out as if the hit were neutral, then halved, and the log says “It had little effect”.',
                 MIDDLE_COST_WORDS,
                 'If the attacker is not on your team, it divides by 340/256 (about ×0.75).',
                 'Torrent, Blaze, Overgrow and Swarm double a matching move below 25% HP. Guts doubles a physical move while its holder has a condition. Marvel Scale divides incoming physical damage by 1.5 while its holder has one.',
@@ -2361,7 +2362,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
                 `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
                 'Reflect halves physical hits and Light Screen special ones. Floor effects such as Mud Sport apply here too. Rounded down, at least 1.',
-                'A hit with a ×0 type factor (the two pairings under the type chart) does 0 instead. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
+                'A Ground move does 0 to a Pokémon with Levitate, unless Gravity is on the floor. Last, abilities that absorb a type (Volt Absorb and the rest) cancel the hit.',
             ] }, links: [section(CALCULATOR_SECTION_ID, 'Work out a hit step by step in the damage calculator')] },
             { title: 'A worked example', paragraphs: [
                 `A level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.attacker} uses ${DAMAGE_EXAMPLE.move} on a level-${DAMAGE_EXAMPLE.level} ${DAMAGE_EXAMPLE.defender}: the hit does ${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}, and a critical hit ${DAMAGE_EXAMPLE.critRange[0]}–${DAMAGE_EXAMPLE.critRange[1]}.`,
@@ -2377,7 +2378,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             figure: { kind: 'capture', media: 'dungeon-attack',
                 caption: 'Pikachu’s Thunder Shock on a Wingull, which is weak to Electric twice over (Water and Flying), so the hit is ×1.96. This one is a critical hit as well, and the Wingull faints.' },
             difference: 'Type matters much less than in the main series: the wrong type costs you about 30% of your damage, not half or all of it.',
-            note: '*Two pairings are listed as ×0: Ghost on Normal and Electric on Ground. A move of one of those types does no damage at all to that type. Every other main-series immunity is ×0.5, real half damage, as in Explorers of Sky: a Normal or Fighting move on a Ghost does half and says “It had little effect”. Every other hit does at least 1.',
+            note: '*No type is immune to another, as in Explorers of Sky. Every main-series immunity is ×0.5, real half damage that says “It had little effect”: a Normal move on a Ghost, a Ghost move on a Normal type, an Electric move on a Ground type. Only an ability, an item or a condition makes a Pokémon immune (Levitate against Ground moves, Volt Absorb, Flash Fire, Wonder Guard). Erratic Player changes only a real swing: a weakness and a resistance together (×0.98, Grass on a Gyarados) count as neutral, ×1. Every other hit does at least 1.',
             links: [section(CALCULATOR_SECTION_ID, 'See a type matchup’s effect in the damage calculator')] },
             { title: 'STAB and the regular attack', paragraphs: [
                 'A move that matches one of the attacker’s types gets ×1.5 (×2 with Adaptability).',
@@ -2403,7 +2404,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Multi-hit and special moves', bullets: [
                 'A 2–5 hit move strikes 2 or 3 times 35% of the time each, and 4 or 5 times 15% each. Each strike rolls its own accuracy, critical hit and damage.',
                 `Fixed damage ignores the formula: Sonic Boom does ${PMD_VARIABLE_DAMAGE.sonicBoomDamage}, Dragon Rage ${PMD_VARIABLE_DAMAGE.dragonRageDamage}, Seismic Toss and Night Shade your level, and Psywave half to one and a half times your level (this one does take type matchup and STAB). The others read no type at all, so Seismic Toss and Sonic Boom hit a Ghost in full and Night Shade hits a Normal type. Super Fang halves the target’s HP, so it fails on a target with 1 HP left, and Endeavor brings it down to yours.`,
-                `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target. Sturdy at full HP survives with 1 HP.`,
+                `Fissure, Guillotine, Horn Drill and Sheer Cold knock out what they hit, but rarely hit: ${PMD_MOVE_OVERRIDES['fissure'].pmdAccuracy}% at your own level, 1% more for each level you stand above the target, ${BALANCE.ohkoAccuracyMax}% at most. They have no effect on a boss or on a higher-level target, nor, as in Explorers of Sky, where the main series has the target immune to the move's type (Fissure on a Flying type, Horn Drill on a Ghost). Sturdy at full HP survives with 1 HP.`,
                 `Counter and Payback put a guard on you for ${turnSpan(REACTIVE_STATE_RULES.counter.turns)} turns that sends a physical hit or a regular attack straight back, Mirror Coat the same for a special hit, and Metal Burst half of any hit for ${turnSpan(REACTIVE_STATE_RULES.metalBurst.turns)} turns. Only a foe next to you is hit back, and only by a hit you survive.`,
                 `Bide, Revenge and Avalanche make you stand still and store the damage you take until your next turn, then hit the foe in front for ${BIDE_RELEASE_MULTIPLIER} times that. Assurance does ×${PMD_VARIABLE_DAMAGE.targetHalfHpScalar} to a target at half HP or less.`,
             ], difference: 'Counter and Mirror Coat are a state you wear, as in Explorers of Sky, not an instant double strike. Payback, Revenge and Avalanche work as in Explorers of Sky too, not as a plain hit. Bide holds for one turn here, not four.' },

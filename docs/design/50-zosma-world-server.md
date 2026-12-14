@@ -1397,7 +1397,10 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   phase 2). The gate map shows where each party member is, but offers no
   Join. A member who chose Stay gets into the run only through the rejoin
   after a reload (§7a.6, the `inProgress` follow in
-  `HubWorldScene.followPartyRun`).
+  `HubWorldScene.followPartyRun`). The question the Join will ask is built:
+  `PartyRejoinService.locatePartyRun(dungeonId?)` asks the party it is in
+  where its run is, as often as it likes, with or without a rejoin, and
+  shares every answer with a rejoin follow in flight. Nothing calls it yet.
 - #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
   Party presence carries a member's world peer id (`wid`), not which world
   they are in, and nothing offers the move; a player switches worlds by hand
