@@ -111,7 +111,11 @@ function setup() {
         home3dWalk: { leaveRoom: vi.fn(async () => {}), retry: vi.fn() },
         bindings: { reset: vi.fn() }, serverClock: { unpin: vi.fn() }, chat: { resetSession: vi.fn() },
         chatter: { hush: vi.fn((on: boolean) => order.push(`hush ${on}`)) },
-        session: { unstageWorld: vi.fn(() => order.push('unstage world')), unstageParty: vi.fn(() => order.push('unstage party')) },
+        session: {
+            unstageWorld: vi.fn(() => order.push('unstage world')),
+            unstageParty: vi.fn(() => order.push('unstage party')),
+            resetTestIntentLoss: vi.fn(() => order.push('intent loss off')),
+        },
         emotes: { refresh: vi.fn(async () => {}) },
         reads: { invalidate: vi.fn() },
         lastStarterSpecies: 'Charmander', installEventLogs: vi.fn(async () => {}),
@@ -148,6 +152,12 @@ describe('installed resetGame lifecycle', () => {
         await h.reset();
         expect(h.api.homeRendererPreference.state()).toEqual({ choice: '2d', renderer: '2d' });
         expect(localStorage.getItem(HOME_RENDERER_STORAGE_KEY)).toBe('2d');
+    });
+
+    it("turns off a probe's intent loss, so one test's lossy wire is never the next one's (doc 39 §4 step 9)", async () => {
+        const h = setup();
+        await h.reset();
+        expect(h.order).toContain('intent loss off');
     });
 
     it("drops the cached Wares stock, so one test's closed counter is never the next one's (#4598)", async () => {
