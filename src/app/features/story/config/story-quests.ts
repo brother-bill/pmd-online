@@ -1,6 +1,7 @@
 import type { Mission } from '@singularity/pmd-contracts';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { migrateStoryRecord } from '../lib/story-record';
+import type { QuestBoardId } from '../../../core/dialogs/bulletin-board.dialog';
 
 /**
  * Hand-authored story questlines (design doc 05 §3), themed on the boss
@@ -49,6 +50,18 @@ export interface StoryQuestDef {
      * gate (`evaluateGate`'s beat kind) wait on a claimed quest.
      */
     setsBeat?: string;
+    /**
+     * The board the quest is posted on: absent, the square's (and the Set
+     * Out gate's, which offers what the square's board does). A place's own
+     * board (`lastlight`, Kirlia's, doc 71 §15 item 16) is the only place
+     * the quest is offered; once accepted it lists as any accepted job does.
+     */
+    board?: QuestBoardId;
+}
+
+/** The board a quest is posted on (`StoryQuestDef.board`, absent: the square's). */
+export function storyQuestBoard(quest: Pick<StoryQuestDef, 'board'>): QuestBoardId {
+    return quest.board ?? 'square';
 }
 
 /** A quest's title in the player's language, or undefined with no quest. */
@@ -199,11 +212,15 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         setsFlags: ['cosmog_found'],
     }),
 
-    // ─── Late-band seeds: the Loyal Three ambush arc (Path dungeons) ───
+    // ─── Act 4: the Loyal Three ambush arc (Path dungeons) ───
+    // Kirlia's, on Lastlight's own board from A4-2a, when Lampent lights the
+    // lamp (doc 71 §15 item 16). The ids are the shipped ones, so a save that
+    // took or claimed either before the move keeps it.
     quest({
         id: 'loyal-three-rumor',
         titleKey: 'story.quest-title.loyal-three-rumor',
-        requires: { rankTier: 5 },
+        board: 'lastlight',
+        requires: { beat: 'act4.lastlight' },
         intro: [
             'story.quest.loyal-three-rumor.intro.1',
             'story.quest.loyal-three-rumor.intro.2',
@@ -219,6 +236,7 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
     quest({
         id: 'loyal-three-hunt',
         titleKey: 'story.quest-title.loyal-three-hunt',
+        board: 'lastlight',
         requires: { quest: 'loyal-three-rumor' },
         intro: [
             'story.quest.loyal-three-hunt.intro.1',
@@ -526,8 +544,9 @@ export function storyBeatIds(story: object | null | undefined): ReadonlySet<stri
 }
 
 /**
- * Quest availability (pure — spec'd): unlocked target, prereqs met,
- * unclaimed. `quests` is the catalog to filter, `STORY_QUESTS` outside specs.
+ * Quest availability (pure — spec'd): posted on this board, unlocked target,
+ * prereqs met, untaken. `quests` is the catalog to filter, `STORY_QUESTS`
+ * outside specs.
  */
 export function availableStoryQuests(input: {
     /**
@@ -549,6 +568,11 @@ export function availableStoryQuests(input: {
     beats: ReadonlySet<string>;
     claimedQuestIds: readonly string[];
     acceptedQuestIds: readonly string[];
+    /**
+     * The board asking (`StoryQuestDef.board`): a quest is offered on its own
+     * board only. Absent: the square's, which the Set Out gate offers too.
+     */
+    board?: QuestBoardId;
 }, quests: readonly StoryQuestDef[] = STORY_QUESTS): StoryQuestDef[] {
     const claimed = new Set(input.claimedQuestIds);
     const accepted = new Set(input.acceptedQuestIds);
@@ -557,11 +581,13 @@ export function availableStoryQuests(input: {
     // for old save/test adapters; it is never the story gate in production.
     const unlocked = new Set(input.unlockedIds ?? input.clearedIds);
     if (!input.tutorialSettled) return [];
+    const board = input.board ?? 'square';
     const flagFor = (questId: string) =>
         quests.find(q => q.id === questId)?.setsFlags[0] ?? '';
 
     return quests.filter(questDef => {
         if (claimed.has(questDef.id) || accepted.has(questDef.id)) return false;
+        if (storyQuestBoard(questDef) !== board) return false;
         if (!unlocked.has(questDef.mission.dungeonId)) return false;
         const r = questDef.requires;
         if (r.dungeonCleared && !input.clearedIds.includes(r.dungeonCleared)) return false;

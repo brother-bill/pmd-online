@@ -4,7 +4,15 @@ import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/dist
 import { resolvePoiAnchor } from '../district/district-poi';
 import { REGIONS } from '../../../../shared/config/regions/regions.config';
 import { regionVisit } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-rows';
-import { REGION_MAPS, REGION_SPRING_STATION, regionSpringStation, regionZoneId } from './region-maps';
+import {
+    LASTLIGHT_MAP,
+    REGION_BOARD_STATION,
+    REGION_MAPS,
+    REGION_SPRING_STATION,
+    regionBoardStation,
+    regionSpringStation,
+    regionZoneId,
+} from './region-maps';
 import { REGIONAL_SPRINGS } from '../../../dungeon/lib/progression/regional-evolution';
 import { mapReach, type ObstacleFixture } from '../../../../../testing/station-reach';
 import { poiPlacementProblems } from '../../../../../testing/poi-placement';
@@ -91,6 +99,42 @@ describe('region maps (doc 68 §5)', () => {
 
         it('has none where no regional form is offered', () => {
             for (const region of REGION_MAPS.filter(row => !row.spring)) expect(regionSpringStation(region)).toBeNull();
+        });
+    });
+
+    // Doc 71 §15 item 16: Kirlia's board at Lastlight is a station, the bulletin board's.
+    describe("a region's own quest board", () => {
+        it('stands one at Lastlight only, on its painted board, reachable from the road in', () => {
+            expect(REGION_MAPS.filter(region => region.questBoard).map(region => region.regionId)).toEqual([LASTLIGHT_MAP.regionId]);
+            const path = LASTLIGHT_MAP.descriptor.mapJson;
+            const map = mapOf(path);
+            const station = regionBoardStation(LASTLIGHT_MAP)!;
+            expect(station).toEqual({
+                key: REGION_BOARD_STATION,
+                anchor: 'board',
+                x: 183,
+                y: 112,
+                labelKey: 'story.region.lastlight.board.name',
+            });
+            expect(LASTLIGHT_MAP.questBoard!.board).toBe('lastlight');
+            const point = map.anchors.get(station.anchor);
+            expect(point).toEqual({ x: station.x, y: station.y });
+            const fixture = fixtureOf(path);
+            const spawn = LASTLIGHT_MAP.descriptor.spawnDefault;
+            expect(mapReach(fixture, spawn).approach(point!).octants.length).toBeGreaterThan(0);
+            // Nothing drawn over it, and Kirlia beside it never takes its
+            // prompt from every spot (`station-unoffered`), nor it hers.
+            const judge = (stations: { key: string; x: number; y: number }[]) =>
+                poiPlacementProblems(LASTLIGHT_MAP.pois, { map: LASTLIGHT_MAP.descriptor.key, fixture, spawn, anchors: map.anchors, stations });
+            expect(judge([{ key: station.key, ...point! }])).toEqual(judge([]));
+        });
+
+        it('replaces the prop that used to stand there: no second prompt at the board', () => {
+            expect(LASTLIGHT_MAP.pois.map(poi => poi.id)).not.toContain('board');
+        });
+
+        it('has none on a region with no board of its own', () => {
+            for (const region of REGION_MAPS.filter(row => !row.questBoard)) expect(regionBoardStation(region)).toBeNull();
         });
     });
 

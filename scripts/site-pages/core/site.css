@@ -1,7 +1,7 @@
 /*
- * The static site pages' one stylesheet (#5123). The only scripts are the
- * Story script's Suggest edit (#5818), which only opens a dialog, and the
- * search page's, which only fills in its results: this file is the whole look. The build writes it as /static/site.<hash>.css,
+ * The static site pages' one stylesheet (#5123). The only script is the
+ * search page's, which only fills in its results: this file is the whole
+ * look. The build writes it as /static/site.<hash>.css,
  * since every .css is served immutable for a year.
  *
  * Colors: the game's own, every one a custom property below, each equal to
@@ -388,10 +388,9 @@ summary {
 }
 
 /*
- * Buttons: the one kind of control the static pages have besides links (the
- * Story script's Suggest edit, #5818). The game's primary button, and a
- * quiet one on the panel for an action repeated down a page. The same gold
- * ring as a link, on :focus, for every control.
+ * Buttons: the one kind of control the static pages have besides links and
+ * the search field (the header's Search). The game's primary button. The
+ * same gold ring as a link, on :focus, for every control.
  */
 .site-button {
     min-height: 44px;
@@ -408,32 +407,13 @@ summary {
     background: var(--site-button-hover);
 }
 
-.site-button-quiet {
-    background: var(--site-panel);
-    color: var(--site-text);
-    border-color: var(--site-rule);
-}
-
-.site-button-quiet:hover {
-    border-color: var(--site-gold);
-}
-
-.site-button:disabled {
-    cursor: default;
-    opacity: 0.6;
-}
-
 button:focus,
-input:focus,
-select:focus,
-textarea:focus {
+input:focus {
     outline: 3px solid var(--site-gold);
     outline-offset: 3px;
 }
 
-input[type='search'],
-select,
-textarea {
+input[type='search'] {
     width: 100%;
     min-height: 44px;
     padding: 0.4em 0.6em;
@@ -442,12 +422,6 @@ textarea {
     background: var(--site-bg);
     color: var(--site-text);
     font: inherit;
-}
-
-label {
-    display: block;
-    margin-bottom: 0.25rem;
-    font-weight: 600;
 }
 
 /* Read by a screen reader, not drawn: the header search field's label, whose Search button sits beside it. */
@@ -466,7 +440,7 @@ label {
 /*
  * The header's search form (core/layout.ts): a field and its button, pushed
  * to the end of the header row, taking the whole row on a narrow screen.
- * The field's rule is 3.2:1 on the panel, the same as a select's on the page.
+ * The field's rule is 3.2:1 on the panel.
  */
 .site-search {
     display: flex;
@@ -565,38 +539,4 @@ label {
 .story-script-missing,
 .story-script-stale {
     font-style: italic;
-}
-
-.story-script-dialog {
-    width: min(40rem, calc(100vw - 2rem));
-    max-height: calc(100vh - 2rem);
-    overflow: auto;
-    padding: 1rem 1.25rem;
-    border: 2px solid var(--site-gold);
-    border-radius: 6px;
-    background: var(--site-panel);
-    color: var(--site-text);
-}
-
-.story-script-dialog::backdrop {
-    background: var(--site-bg);
-    opacity: 0.85;
-}
-
-.story-script-dialog h2 {
-    margin-top: 0.2em;
-    font-size: 2rem;
-}
-
-.story-script-current {
-    margin: 0 0 1rem;
-    padding: 0.5rem 0.75rem;
-    border-left: 3px solid var(--site-gold);
-    white-space: pre-line;
-}
-
-.story-script-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.75rem;
 }

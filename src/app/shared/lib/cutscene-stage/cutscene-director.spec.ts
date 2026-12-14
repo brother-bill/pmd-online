@@ -281,3 +281,57 @@ describe('CutsceneDirector.rumble (owner playtest 2026-11-29: the one soft shake
         expect(new CutsceneDirector(scene).rumble('light')).toBeGreaterThan(0);
     });
 });
+
+describe('CutsceneDirector.dance (the little dance, doc 71 §15 item 9)', () => {
+    function dancer(facing?: 'up' | 'down') {
+        const calls: string[] = [];
+        const actor = {
+            sprite: { active: true },
+            driver: {
+                ...(facing ? { facing } : {}),
+                holdFrame: (name: string, direction: string, frame: number) => (calls.push(`hold ${name} ${direction} ${frame}`), true),
+                getWalkFrameCount: () => 4,
+                playNamed: (name: string, direction: string) => void calls.push(`play ${name} ${direction}`),
+                setIdle: (direction: string) => void calls.push(`idle ${direction}`),
+                hasAnimationInManifest: () => true,
+                getAnimDurationMs: () => 300,
+            },
+        };
+        return { actor, calls };
+    }
+    function timedScene() {
+        const { scene } = fakeScene();
+        const waits: number[] = [];
+        Object.assign(scene, { time: { delayedCall: (ms: number, done: () => void) => (waits.push(ms), done()) } });
+        return { scene, waits };
+    }
+
+    afterEach(() => setReducedMotionOverride(undefined));
+
+    it("plays the one choreography on the scene's clock and rests the body facing the way it faced", async () => {
+        const { scene, waits } = timedScene();
+        const { actor, calls } = dancer('up');
+        await expect(new CutsceneDirector(scene).dance(actor, { reducedMotion: false })).resolves.toEqual({ hopped: true });
+        expect(calls).toEqual(['hold Walk left 1', 'hold Walk right 3', 'play Hop up', 'idle up']);
+        expect(waits).toEqual([BALANCE.littleDance.stepMs, BALANCE.littleDance.stepMs, 300]);
+    });
+
+    it("under the player's Reduce motion is the two-step with no hop, facing down by default", async () => {
+        setReducedMotionOverride(true);
+        const { scene } = timedScene();
+        const { actor, calls } = dancer();
+        await new CutsceneDirector(scene).dance(actor);
+        expect(calls).toEqual(['hold Walk left 1', 'hold Walk right 3', 'idle down']);
+    });
+
+    it('does nothing for a body with no driver, or one already gone', async () => {
+        const { scene, waits } = timedScene();
+        const director = new CutsceneDirector(scene);
+        await expect(director.dance({ sprite: { active: true } })).resolves.toEqual({ hopped: false });
+        const { actor, calls } = dancer();
+        actor.sprite.active = false;
+        await director.dance(actor);
+        expect(calls).toEqual([]);
+        expect(waits).toEqual([]);
+    });
+});
