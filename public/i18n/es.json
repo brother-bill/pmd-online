@@ -1919,7 +1919,8 @@
                     "charter": "Carta",
                     "town": "Pueblo",
                     "garden": "Jardín",
-                    "story": "Historia"
+                    "story": "Historia",
+                    "keys": "Objetos clave"
                 },
                 "state": {
                     "remembered": "Recordado",
@@ -1964,6 +1965,15 @@
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
                     }
+                },
+                "keys": {
+                    "hint": "Lo que el equipo lleva por la historia. Los objetos clave no se gastan ni se venden.",
+                    "placeholder": "El equipo todavía no lleva nada para la historia.",
+                    "state": {
+                        "held": "Lo lleva el equipo",
+                        "passed-on": "Entregado"
+                    },
+                    "carried-by": "Lo lleva {{name}}"
                 }
             },
             "soon": {

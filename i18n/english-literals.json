@@ -435,8 +435,8 @@
             "reason": "data-known 1: item-name fallback (registry item name)"
         },
         "src/app/features/story/config/story-runs.config.ts": {
-            "count": 2,
-            "reason": "internal 2: English displayName fallback; the UI shows story.runs.*.name"
+            "count": 3,
+            "reason": "internal 2: English displayName fallback; the UI shows story.runs.*.name; stays-english 1: Chime's kit, a move name (move names stay English, owner)"
         },
         "src/app/features/story/config/story-score.config.ts": {
             "count": 66,

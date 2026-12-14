@@ -19,6 +19,8 @@ import type { StoryJournalRow } from '../../../lib/story-journal';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
+import type { StoryKeyItemsView } from '../../../services/story-director.service';
+import { heldKeyItems } from '../../../../../shared/config/story-key-items.config';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -86,6 +88,7 @@ async function render(
     overheard: OverheardLine[] = [],
     garden: PmdGardenRecord = emptyGardenRecord(),
     waiting: WaitingStoryRun[] = [],
+    keyItems: StoryKeyItemsView = { items: [], names: null },
 ) {
     dialogOpen.mockReset();
     dialogOpenByKey.mockReset();
@@ -99,7 +102,11 @@ async function render(
             { provide: TownRecordsService, useValue: recordsStub(garden) },
             {
                 provide: StoryDirectorService,
-                useValue: { journal: async () => JOURNAL, waitingStoryRuns: async () => waiting },
+                useValue: {
+                    journal: async () => JOURNAL,
+                    waitingStoryRuns: async () => waiting,
+                    keyItems: async () => keyItems,
+                },
             },
             { provide: DialogService, useValue: { open: dialogOpen, openDialog: dialogOpenByKey } },
         ],
@@ -143,15 +150,17 @@ describe('TeamLogDialogComponent', () => {
         expect(el.textContent).toContain(enText('story.square.log.state.forgotten'));
     });
 
-    it('has a Charter/Garden/Town/Story tablist; the Town tab shows the keyed placeholder', async () => {
+    it('has a Charter/Garden/Town/Story/Key items tablist; the Town tab shows the keyed placeholder', async () => {
         const { fixture, el } = await render([]);
         const tabs = el.querySelectorAll('[role="tablist"] [role="tab"]');
         // Three since D4 added the Garden Ledger (doc 31 §2.1), four since
         // the Story page (doc 68 §3.6) joined LAST, so Town stays third:
         // asserting the index rather than the label is what makes a
-        // re-ordered strip fail here instead of in a player's hands.
-        expect(tabs.length).toBe(4);
+        // re-ordered strip fail here instead of in a player's hands. Five
+        // since the Key items page (doc 71 §15 items 6, 15) joined after it.
+        expect(tabs.length).toBe(5);
         expect(tabs[3].textContent).toContain(enText('story.square.log.tab.story'));
+        expect(tabs[4].textContent).toContain(enText('story.square.log.tab.keys'));
         expect(el.querySelector('.town-placeholder')).toBeNull();
         (tabs[2] as HTMLButtonElement).click();
         fixture.detectChanges();
@@ -328,7 +337,7 @@ describe('TeamLogDialogComponent', () => {
     it('opens the last expedition\'s log over itself from a footer lib button, on every page (owner 2026-12-06)', async () => {
         const { fixture, el } = await render([]);
         const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tablist"] [role="tab"]')];
-        expect(tabs).toHaveLength(4);
+        expect(tabs).toHaveLength(5);
         for (const tab of tabs) {
             tab.click();
             fixture.detectChanges();
@@ -401,5 +410,63 @@ describe('TeamLogDialogComponent', () => {
         (el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
         fixture.detectChanges();
         expect(el.querySelector('[data-team-log-waiting]')).toBeNull();
+    });
+
+    describe('the Key items page (doc 71 §15 items 6, 15; §21 item 6)', () => {
+        const NAMES = { player: 'Pip', partner: 'Ember' };
+        const openKeys = (fixture: { detectChanges(): void }, el: HTMLElement) => {
+            (el.querySelectorAll('[role="tablist"] [role="tab"]')[4] as HTMLButtonElement).click();
+            fixture.detectChanges();
+        };
+
+        it('says the team carries nothing yet, and lists no row, before any item is given', async () => {
+            const { fixture, el } = await render([]);
+            openKeys(fixture, el);
+            expect(el.querySelector('.town-placeholder')?.textContent).toContain(
+                enText('story.square.log.keys.placeholder'),
+            );
+            expect(el.querySelector('[data-team-log-key-item]')).toBeNull();
+        });
+
+        it('lists each item given as a read-only lib row in a list, held or passed on, as text', async () => {
+            const items = heldKeyItems(
+                new Set(['act4.okidogi', 'act4.munkidori', 'act4.fezandipiti', 'act4.ogerpon', 'act4.enamorus', 'act4.farewell']),
+            );
+            const { fixture, el } = await render([], [], emptyGardenRecord(), [], { items, names: NAMES });
+            openKeys(fixture, el);
+            expect(el.querySelector('.town-hint')?.textContent).toContain(enText('story.square.log.keys.hint'));
+            const rows = [...el.querySelectorAll<HTMLButtonElement>('[data-team-log-key-item]')];
+            expect(rows.map(row => row.querySelector('.feature-name')?.textContent?.trim())).toEqual([
+                'Cornerstone Mask',
+                'Wellspring Mask',
+                'Hearthflame Mask',
+                "Enamorus's Ribbon",
+                "Ember's Bell",
+            ]);
+            for (const row of rows) {
+                expect(row.tagName).toBe('BUTTON');
+                expect(row.hasAttribute('libgamebtn')).toBe(true);
+                expect(row.closest('ul')?.getAttribute('role')).toBe('list');
+                expect(row.parentElement?.tagName).toBe('LI');
+            }
+            // The masks went back at Ogerpon's beat: passed on, with the line.
+            expect(rows[0].textContent).toContain(enText('story.square.log.keys.state.passed-on'));
+            expect(rows[0].textContent).toContain('Returned to Ogerpon.');
+            // The ribbon before the festival: the Partner carries it.
+            expect(rows[3].textContent).toContain(enText('story.square.log.keys.state.held'));
+            expect(rows[3].textContent).toContain('Carried by Ember');
+            // The Partner's bell: the hero carries it, its line names the Partner.
+            expect(rows[4].textContent).toContain('Carried by Pip');
+            expect(rows[4].querySelector('.feature-line')?.textContent).toContain('Ember held it');
+        });
+
+        it('ties the ribbon to the Partner\'s lantern after the festival', async () => {
+            const items = heldKeyItems(new Set(['act4.enamorus', 'act4.festival']));
+            const { fixture, el } = await render([], [], emptyGardenRecord(), [], { items, names: NAMES });
+            openKeys(fixture, el);
+            const row = el.querySelector('[data-team-log-key-item]')!;
+            expect(row.textContent).toContain("Tied to Ember's lantern, loosely.");
+            expect(row.textContent).not.toContain('Carried by');
+        });
     });
 });
