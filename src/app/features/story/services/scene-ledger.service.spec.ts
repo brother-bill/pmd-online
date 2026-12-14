@@ -127,6 +127,7 @@ describe('SceneLedgerService', () => {
         expect(reader.speaker({ species: 'Bidoof', dexNo: 399 })).toBe('Bidoof');
         expect(reader.speaker({ species: 'Kecleon', dexNo: 352, name: 'Kip' })).toBe('Kip');
         expect(reader.speaker({ voice: 'story.voice.everyone' })).toBe('story.voice.everyone');
+        expect(reader.speaker({ chorus: ['hero', 'partner', { species: 'Bidoof', dexNo: 399 }] })).toBe('story.box.chorus');
         expect(reader.text('story.act1.bidoof.savings')).toBe('story.act1.bidoof.savings');
         expect(writes).toEqual([]);
         for (const spy of spies) expect(spy).not.toHaveBeenCalled();

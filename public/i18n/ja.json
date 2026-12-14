@@ -969,7 +969,8 @@
             "party-start": "仲間と返答を選びます。",
             "party-result": "仲間の選択：{{option}}",
             "speaker": "{{name}}：",
-            "thinking": "{{name}}（こころの こえ）"
+            "thinking": "{{name}}（こころの こえ）",
+            "chorus": "みんな"
         },
         "casino": {
             "in-air": "{{side}}に{{bet}}ポケ、コインは空中に…",
@@ -15625,7 +15626,6 @@
                     "stay": "ラティアスとラティオスは、結びあわせたランタンをふたつ流す。"
                 },
                 "oath": {
-                    "0": "（みんなで、声をひとつにして）",
                     "1": "ともしびが ひとつでも 灯るかぎり、灯るものは 失われない。"
                 },
                 "ogerpon": {
@@ -18709,6 +18709,7 @@
                 "aftermath": "{{name}}の ゆうばくが さくれつした！",
                 "blocked-move": "{{name}}の {{ability}}が {{move}}を ふせいだ！",
                 "bounced": "{{name}}の {{ability}}が {{move}}を はねかえした！",
+                "screens-cleared": "{{name}}の {{ability}}で リフレクターと ひかりのかべが きえた！",
                 "shrugged": "{{name}}の {{ability}}で こうげきは きかなかった！",
                 "prevents-explosions": "{{name}}の {{ability}}で ばくはつが ふうじられている！",
                 "anger-point": "{{name}}の {{ability}}で こうげきと とくこうが さいだいまで あがった！",

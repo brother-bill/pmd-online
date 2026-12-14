@@ -163,7 +163,7 @@ import {
 } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
 import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
-import { ACT4_FESTIVAL_CAST, ACT4_FESTIVAL_LINES } from '../../scenes/district/act4-festival-cutscene';
+import { ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
@@ -211,6 +211,15 @@ export interface ScriptCast {
     variant?: PortraitCoat;
 }
 
+/** One voice of a chorus (`ScriptLine.chorus`): who, named as a lone line names them, and their face. */
+export interface ScriptChorusMember {
+    speaker: ScriptSpeaker;
+    cast?: ScriptCast;
+}
+
+/** What the reader calls a chorus line's speaker (`StoryLine.chorus`): the box's own name for it, `story.box.chorus`. */
+export const SCRIPT_CHORUS_SPEAKER = 'Everyone';
+
 /** One box of dialog, or (`bubble`) a line said in an overhead speech bubble instead. */
 export interface ScriptLine {
     speaker: ScriptSpeaker;
@@ -227,6 +236,13 @@ export interface ScriptLine {
     bubble?: true;
     /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
     thought?: true;
+    /**
+     * Said in unison by all of these (`StoryLine.chorus`, doc 71 §7): one
+     * box, every face in a row, the name "Everyone"
+     * (`SCRIPT_CHORUS_SPEAKER`). Everyone who COULD be on stage; a scene
+     * whose stage depends on the save says so in a condition or direction.
+     */
+    chorus?: readonly ScriptChorusMember[];
 }
 
 /** One answer of a choice: its recorded value, its label key, and what it gets back. */
@@ -444,6 +460,10 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         if (entry.fire === 'out') return stage('The fire dies down to a cold ring of ash.');
         const at = entry.at ?? KEEPER_FIRE_OFFSET;
         return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
+    }
+    if ('hoard' in entry) {
+        if (entry.hoard === 'hang') return stage('Everything ever taken hangs in the dark above the room on threads, like wind chimes: a front door, paper lanterns, a spoon-shaped light, a music box. They sway (held still under Reduce motion). Nothing rings.');
+        return stage('Everything hanging lifts, slowly, one thing after another, up and out of sight, as a sweep of motes rises through the room (under Reduce motion, they fade where they hang).');
     }
     if ('credits' in entry) return stage(creditsWords(entry.credits.vows.map(vow => vow.id)));
     if ('prompt' in entry) {
@@ -1597,9 +1617,33 @@ const week = (lines: readonly JirachiLine[]): ScriptLine[] =>
     }));
 const LATE = when('if the player stayed away 3 game days or more since the last day (BALANCE.jirachiWeek.lateAfterDays)', week(JIRACHI_WEEK_LINES.late));
 
+/** A cast member of a line table as a portrait needs them. */
+function scriptCast(member: SceneCastMember): ScriptCast {
+    return {
+        species: member.species,
+        dexNo: member.dexNo,
+        ...(member.name ? { name: member.name } : {}),
+        ...(member.variant ? { variant: member.variant } : {}),
+    };
+}
+
 /** A scene's line table (`story-staging.ts`), its own cast named by species or name. */
 function table(lines: readonly SceneLine[], cast: Readonly<Record<string, SceneCastMember>>): ScriptLine[] {
     return lines.map(line => {
+        if (line.chorus) {
+            // Everyone in the row, as `castLines` draws it: the narrator and an unknown id have no face.
+            const chorus = line.chorus.flatMap((who): ScriptChorusMember[] => {
+                if (who === 'hero' || who === 'partner') return [{ speaker: who }];
+                const known = cast[who];
+                return known ? [{ speaker: known.name ?? known.species, cast: scriptCast(known) }] : [];
+            });
+            return {
+                speaker: SCRIPT_CHORUS_SPEAKER,
+                key: line.key,
+                ...(line.emotion ? { emotion: line.emotion } : {}),
+                chorus,
+            };
+        }
         const member = cast[line.who];
         return {
             speaker: member ? (member.name ?? member.species) : line.who,
@@ -2486,8 +2530,7 @@ const ACT3: ScriptSection = {
                 stage('Black, gray; wind only.'),
                 ...n3(N.map.open),
                 ...n3(N.map.hold),
-                stage('Silenced mid-sentence: the same box again, the nameplate ▯▯▯.'),
-                ...n3(N.map.silenced),
+                stage('Silenced mid-sentence: the line stops typing on "about" and never finishes, the box stays open, and its nameplate turns to ▯▯▯, the face gray.'),
                 ...n3(N.map.grey),
                 ...n3(N.map.boss),
                 ...n3(N.map.after),
@@ -2555,7 +2598,7 @@ const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
             : line,
     );
 const F4 = ACT4_FESTIVAL_LINES;
-const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_CAST);
+const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_SPEAKERS);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
 
 const ACT4: ScriptSection = {
@@ -2751,7 +2794,7 @@ const ACT4: ScriptSection = {
                 ...t4f(F4.dance),
                 ...t4f(F4.hero),
                 stage("The Partner's full lantern lights brightest on the water."),
-                stage('The Lamp oath: a narrated line, not the choral box (doc 71 §15 item 20). The cast turns to the pond, a glyph running along the row.'),
+                stage('The Lamp oath. The cast turns to the pond, a glyph running along the row; then everyone on stage says it in one box, every face in a row (Bidoof and the two Lati only when they stand on the bank).'),
                 ...t4f(F4.oath),
                 ...t4f(F4.close),
             ],
@@ -2965,7 +3008,17 @@ export const STORY_SCRIPT: readonly ScriptSection[] = [ACT1_OPENING, SQUARE, ACT
 
 /** One rendered row of a scene: entries flattened, each with its indent. */
 export type ScriptRow =
-    | { kind: 'line'; depth: number; speaker: ScriptSpeaker; key: string; params?: Readonly<Record<string, string>>; bubble?: true; thought?: true }
+    | {
+          kind: 'line';
+          depth: number;
+          speaker: ScriptSpeaker;
+          key: string;
+          params?: Readonly<Record<string, string>>;
+          bubble?: true;
+          thought?: true;
+          /** Who says it in unison (`ScriptLine.chorus`), each named as a lone line names them. */
+          chorus?: readonly ScriptSpeaker[];
+      }
     | { kind: 'prompt'; depth: number; speaker: ScriptSpeaker; key: string; choiceId: string }
     | { kind: 'option'; depth: number; key: string; id: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -2997,6 +3050,7 @@ export function scriptRows(entries: readonly ScriptEntry[], depth = 0): ScriptRo
                 ...(entry.params ? { params: entry.params } : {}),
                 ...(entry.bubble ? { bubble: true as const } : {}),
                 ...(entry.thought ? { thought: true as const } : {}),
+                ...(entry.chorus ? { chorus: entry.chorus.map(member => member.speaker) } : {}),
             });
         } else {
             rows.push({ kind: 'direction', depth, text: entry.direction });

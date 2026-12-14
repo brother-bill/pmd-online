@@ -6,7 +6,7 @@ import { GRAYPATCH_WASH_COLOR } from '../../../story/lib/graypatch-wash';
 import type { BackdropPoint } from '../../../story/scenes/story-staging';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import { ACT3_NORTH_LINES, MAP_ANIMATIONS, MAP_DRAIN, playMap } from './act3-north-cutscenes';
+import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, MAP_ANIMATIONS, MAP_DRAIN, playMap } from './act3-north-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { StoryMapStage, StoryMapView } from '../../lib/story-map/story-map';
 import { STORY_MAP_VIEWS } from '../../lib/story-map/story-map-views';
@@ -327,12 +327,22 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
 
     it('once Silenced, he stops and the gray takes the rest of him slowly, with no box up, then holds', async () => {
         const { ctx, cast, log, grayAt, durations } = context();
+        const said: StoryLine[] = [];
+        const say = vi.mocked(ctx.say);
+        const play = say.getMockImplementation()!;
+        say.mockImplementation(async lines => {
+            said.push(...lines.filter((line): line is StoryLine => typeof line !== 'string'));
+            return play(lines);
+        });
         await playMap(ctx);
-        // The unfinished line again, under ▯▯▯, still in color above the knees.
-        expect(log.filter(entry => entry === `${LINE}.8`)).toHaveLength(2);
+        // His unfinished line, once: cut off in the same box to the ▯▯▯ nameplate.
+        expect(log.filter(entry => entry === `${LINE}.8`)).toHaveLength(1);
+        const last = said.find(line => line.text === `${LINE}.8`)!;
+        expect(last.speaker?.name).toBe('Alakazam');
+        expect(last.cutOff).toMatchObject({ name: ACT3_NORTH_CAST.silenced.name, dexNo: ACT3_NORTH_CAST.silenced.dexNo });
         expect(member(cast, 'Alakazam').paused).toBe(true);
         expect(durations).toContainEqual({ what: 'level', ms: D.sweepMs });
-        // Nothing is said between the ▯▯▯ line and the narration: the sweep and the hold.
+        // Nothing is said between the cut line and the narration: the sweep and the hold.
         const silenced = log.lastIndexOf(`${LINE}.8`);
         const grey = log.indexOf(`${LINE}.grey.1`);
         expect(log.slice(silenced + 1, grey)).toEqual([`wait:${D.holdMs}`]);

@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { StoryScript } from '../lib/story-script';
+import type { StoryChorusMember, StoryScript } from '../lib/story-script';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 import { RAIN_MIN_PIXEL_SCALE, RainLayer, canvasRainPixelScale } from '../../../shared/lib/weather/rain-layer';
 import type { RainProfile, ScreenVelocity } from '../../../shared/lib/weather/rain-field';
@@ -39,8 +39,14 @@ import type { RainProfile, ScreenVelocity } from '../../../shared/lib/weather/ra
 
 // ─── line tables ───
 
-/** Who says a line: the cast, the narrator, or one of the scene's own speakers by id. */
-export type SceneSpeaker = 'hero' | 'partner' | 'narrator' | (string & {});
+/**
+ * Who says a line: the cast, the narrator, one of the scene's own speakers
+ * by id, or (`'chorus'`) several of them at once (`SceneLine.chorus`).
+ */
+export type SceneSpeaker = 'hero' | 'partner' | 'narrator' | 'chorus' | (string & {});
+
+/** `SceneLine.who` on a chorus line (`sceneChorus`). */
+export const SCENE_CHORUS = 'chorus' satisfies SceneSpeaker;
 
 export interface SceneLine {
     who: SceneSpeaker;
@@ -48,6 +54,20 @@ export interface SceneLine {
     emotion?: string;
     /** Thought, not said (`StoryLine.thought`, doc 14 §4a): the hero's own mind. */
     thought?: true;
+    /**
+     * Said by all of these at once (`StoryLine.chorus`), in this order; set
+     * exactly when `who` is `'chorus'`. The hero, the Partner and the
+     * scene's own cast by id; the narrator is nobody's face and is left out.
+     */
+    chorus?: readonly SceneSpeaker[];
+    /**
+     * Cut off mid-line by this speaker (`StoryLine.cutOff`, doc 70 §14 item
+     * 14): the line types to its end, then the box's speaker swaps in place
+     * to this one, the ▯▯▯ nameplate of the Silenced. The hero, the Partner
+     * or the scene's own cast by id; one with no face (the narrator, an id
+     * the cast lacks) leaves the line as it is.
+     */
+    cutOff?: SceneSpeaker;
 }
 
 /** A speaker of the scene's own (`who` other than hero/partner/narrator). */
@@ -78,6 +98,16 @@ export const sceneThought =
     (key: string, emotion = 'Thinking'): SceneLine => ({ who, key, emotion, thought: true });
 
 /**
+ * Build a line said in unison by `who` (`StoryLine.chorus`, doc 71 §7): one
+ * box, every face in a row, the line typed once, the name "Everyone". Every
+ * face wears `emotion`. A scene whose stage depends on the save narrows the
+ * list to who is there (`act4FestivalBeats`).
+ */
+export const sceneChorus =
+    (who: readonly SceneSpeaker[]) =>
+    (key: string, emotion?: string): SceneLine => ({ who: SCENE_CHORUS, key, chorus: who, ...(emotion ? { emotion } : {}) });
+
+/**
  * Resolve a line table through the keyed pipeline: the hero and the Partner
  * from the live cast, the narrator unattributed, everyone else from `cast`
  * (an id the table names but `cast` lacks speaks as the narrator, so a gap
@@ -88,7 +118,27 @@ export function castLines(
     cast: Readonly<Record<string, SceneCastMember>>,
     speciesName: (species: string) => string,
 ): (table: readonly SceneLine[]) => StoryLine[] {
+    const member = (who: SceneSpeaker): StoryChorusMember | null => {
+        if (who === 'hero') return 'hero';
+        if (who === 'partner') return 'partner';
+        const known = cast[who];
+        if (!known) return null;
+        return {
+            who: {
+                species: known.species,
+                dexNo: known.dexNo,
+                name: known.name ?? speciesName(known.species),
+                ...(known.variant ? { variant: known.variant } : {}),
+            },
+            castId: who,
+        };
+    };
     const said = (line: SceneLine): StoryLine => {
+        if (line.chorus) {
+            // The narrator and an id `cast` lacks have no face to put in the row.
+            const members = line.chorus.flatMap(who => member(who) ?? []);
+            return members.length ? script.chorus(members, line.key, line.emotion) : script.narrator(line.key);
+        }
         switch (line.who) {
             case 'hero':
                 return script.hero(line.key, line.emotion);
@@ -111,7 +161,15 @@ export function castLines(
             }
         }
     };
-    return table => table.map(line => (line.thought ? { ...said(line), thought: true } : said(line)));
+    /** The speaker a line is cut off to (`SceneLine.cutOff`), resolved as a line of their own would be. */
+    const cutOff = (line: SceneLine): StoryLine['cutOff'] =>
+        line.cutOff === undefined ? undefined : said({ who: line.cutOff, key: line.key, emotion: line.emotion }).speaker;
+    return table =>
+        table.map(line => {
+            const shown = line.thought ? { ...said(line), thought: true } : said(line);
+            const to = cutOff(line);
+            return to ? { ...shown, cutOff: to } : shown;
+        });
 }
 
 // ─── light ───

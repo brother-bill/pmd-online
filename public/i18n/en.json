@@ -2165,7 +2165,8 @@
             "party-start": "Your party is choosing a reply.",
             "party-result": "The party chose: {{option}}",
             "speaker": "{{name}}:",
-            "thinking": "{{name}}, thinking"
+            "thinking": "{{name}}, thinking",
+            "chorus": "Everyone"
         },
         "casino": {
             "in-air": "{{bet}} Poké on {{side}}, in the air…",
@@ -16843,7 +16844,6 @@
                     "1": "…I'll get there. Everyone. Like at the start."
                 },
                 "oath": {
-                    "0": "(Everyone, together, in one voice.)",
                     "1": "While one lamp is lit, nothing lit is lost."
                 },
                 "close": {
@@ -19176,6 +19176,7 @@
                 "aftermath": "{{name}}'s Aftermath exploded!",
                 "blocked-move": "{{name}}'s {{ability}} blocked the {{move}}!",
                 "bounced": "{{name}}'s {{ability}} bounced the {{move}} back!",
+                "screens-cleared": "{{name}}'s {{ability}} cleared away every Reflect and Light Screen!",
                 "shrugged": "{{name}}'s {{ability}} shrugged the attack off!",
                 "prevents-explosions": "{{name}}'s {{ability}} prevents explosions!",
                 "anger-point": "{{name}}'s {{ability}} maxed out its Attack and Sp. Atk!",
