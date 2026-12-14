@@ -402,8 +402,10 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny PokÃ
     it('a story boss rolls 1 in 64 exactly, from the salted run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(speciesAt(i)), ));',
+            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(species), ))',
         );
+        // â€¦and the species it reads is the boss in that spawn slot (#2856 moved the read into a parameter).
+        expect(floor).toContain('this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid)');
         expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
         const roll = flat(source('features/dungeon/lib/boss/boss-variant.ts'));
         expect(roll).toContain('odds: number = BALANCE.shinyBossChance,');
