@@ -355,12 +355,8 @@ import { TownRecordsService } from '../../../../core/services/town-ledger/town-r
 import type { SeededRunMode } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../shared/lib/records/seeded-records';
 import { seededGateId, seededModeOfGateId } from '../../../dungeon/lib/seeded-run';
-import { seededKeyFor, seededResumeOf, seededRunForKey } from '../../../dungeon/lib/seeded-entry';
 import { GENERATOR_VERSION } from '../../../dungeon/lib/dungeon-generator/generator-version';
-import {
-    SeededResultDialogComponent,
-    type SeededResultData,
-} from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
+import type { SeededResultData } from '../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import { DailyCycleService } from '../../../../core/services/daily-cycle/daily-cycle.service';
 import { VISITOR_LINE_SUFFIXES, visitorPersona } from '../../../../shared/config/town/daily-visitor';
 import type { Mission } from '@singularity/pmd-contracts';
@@ -4975,6 +4971,18 @@ export class HubWorldScene extends DistrictScene {
      * said, and nothing is begun.
      */
     private async launchSeeded(mode: SeededRunMode): Promise<void> {
+        // Fetched on the first press, not with the square: the boot closure
+        // has little headroom, and nothing here is needed until a seeded run
+        // is chosen.
+        const entry = await import('../../../dungeon/lib/seeded-entry').catch((error: unknown) => {
+            this.crashReports.reportRejection('hub/seeded-entry-chunk')(error);
+            return null;
+        });
+        if (!entry) {
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        const { seededKeyFor, seededResumeOf, seededRunForKey } = entry;
         const key = seededKeyFor(mode, this.storyClock);
         const run = seededRunForKey(mode, key);
         if (!run) {
@@ -4991,9 +4999,10 @@ export class HubWorldScene extends DistrictScene {
         }
         const status = seededStatus(record, mode, key);
         if (status.kind === 'done') {
-            this.dialogService.open<SeededResultDialogComponent, SeededResultData>(SeededResultDialogComponent, {
-                data: { mode, result: status.result, best: null, presetId: null },
-            });
+            const data: SeededResultData = { mode, result: status.result, best: null, presetId: null };
+            await import('../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component')
+                .then(({ SeededResultDialogComponent }) => this.dialogService.open(SeededResultDialogComponent, { data }))
+                .catch(this.crashReports.reportRejection('hub/seeded-result-chunk'));
             return;
         }
         const attempt = status.kind === 'in-progress' ? status.attempt : null;
