@@ -5,7 +5,9 @@ import { EN_PACK } from '../../../../testing/en-pack';
 import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
-import { NO_PLAYER_STORY_SHELF, PLAYER_STORY_SHELF } from '../../story/services/scene-ledger.service';
+import type { LedgerMemory } from '../../story/lib/scene-ledger';
+import { NO_PLAYER_STORY_SHELF, PLAYER_STORY_SHELF, SceneLedgerService } from '../../story/services/scene-ledger.service';
+import { TEMPLATE_PACK_ID, packTemplates } from '../lib/templates';
 import { MemoryRowBackend, type PlayerStoriesRowBackend } from './player-stories-db';
 import { PACK_ID_A as ID_A, PACK_ID_B as ID_B, packRowOf as rowOf, scenePack } from './player-stories.testing';
 import { PlayerStoryShelfService } from './player-story-shelf';
@@ -24,8 +26,14 @@ import { ScenePackPlayerService, type ScenePackPlayOutcome } from './scene-pack-
 
 const PLAYED: ScenePackPlayOutcome = { ok: true, result: { reason: 'finished', blocksPlayed: 1, premises: new Map(), choices: new Map() } };
 
-function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend()) {
+/** A save's memory as the ledger reads it: these beats seen, nothing else. */
+function memoryOf(beats: readonly string[] = []): LedgerMemory {
+    return { beats: new Set(beats), witnessed: new Set(), choices: {}, flags: new Set(), cleared: new Set() };
+}
+
+function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend(), memory: LedgerMemory = memoryOf()) {
     const closed = new Subject<void>();
+    const ledger = { memory: vi.fn(async () => memory) };
     const openDialog = vi.fn(() => ({ closed }));
     const play = vi.fn(async (): Promise<ScenePackPlayOutcome> => PLAYED);
     TestBed.configureTestingModule({
@@ -37,10 +45,11 @@ function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend())
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
             { provide: DialogService, useValue: { openDialog } },
             { provide: ScenePackPlayerService, useValue: { play } },
+            { provide: SceneLedgerService, useValue: ledger },
             { provide: TranslateService, useValue: { translations: { en: EN_PACK }, getTranslation: () => of(EN_PACK) } },
         ],
     });
-    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed, play };
+    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed, play, ledger };
 }
 
 describe('PLAYER_STORY_SHELF', () => {
@@ -51,6 +60,8 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(shelf.available()).toBe(false);
         expect(await shelf.list()).toEqual({ entries: [], unreadable: 0 });
         expect(await shelf.play(ID_A)).toBe('unavailable');
+        expect(await shelf.templates()).toEqual([]);
+        expect(await shelf.fromTemplate('two-friends')).toBe('missing');
     });
 
     it('is the feature\'s lazy stand-in once provided, which answers as the shelf service once loaded', async () => {
@@ -167,5 +178,58 @@ describe('PLAYER_STORY_SHELF', () => {
         await vi.waitFor(() => expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, {}));
         closed.complete();
         await fresh;
+    });
+
+    describe('templates (doc 90 section 5, PS-9)', () => {
+        it('offers a save that has seen nothing the hand-written templates only', async () => {
+            const { shelf, ledger } = setup();
+            const offered = await shelf.templates();
+            expect(offered.map(entry => entry.id)).toEqual(['two-friends', 'memory', 'road-forks']);
+            expect(offered[0]).toEqual({
+                id: 'two-friends',
+                title: { key: 'story.playerStories.templates.twoFriends.title' },
+                about: 'story.playerStories.templates.twoFriends.about',
+                lines: false,
+            });
+            expect(ledger.memory).toHaveBeenCalled();
+        });
+
+        it('offers a story template, and its scene\'s lines, once the save has seen its beat', async () => {
+            const { shelf } = setup(undefined, memoryOf(['act3.chime']));
+            const offered = await shelf.templates();
+            expect(offered.map(entry => [entry.id, entry.lines])).toEqual([
+                ['two-friends', false],
+                ['memory', false],
+                ['bell', false],
+                ['road-forks', false],
+                ['lines:act3.chime', true],
+            ]);
+        });
+
+        it('opens the editor on a copy under a fresh id, and resolves when it closes', async () => {
+            const { shelf, openDialog, closed, backend } = setup(undefined, memoryOf(['act3.chime']));
+            let done = false;
+            const opening = shelf.fromTemplate('bell').then(outcome => ((done = true), outcome));
+            await vi.waitFor(() => expect(openDialog).toHaveBeenCalledTimes(1));
+            const [key, config] = openDialog.mock.calls[0] as unknown as [unknown, { data: { startFrom: { id: string } } }];
+            expect(key).toBe(SCENE_EDITOR_DIALOG);
+            const copy = config.data.startFrom;
+            expect(copy.id).not.toBe(TEMPLATE_PACK_ID);
+            expect(copy.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+            expect({ ...copy, id: TEMPLATE_PACK_ID }).toEqual(packTemplates().find(entry => entry.id === 'bell')!.build());
+            // Nothing is kept until the player changes the copy, as with New story.
+            expect(await backend!.readAll()).toEqual([]);
+            expect(done).toBe(false);
+            closed.next();
+            await expect(opening).resolves.toBe('opened');
+        });
+
+        it('never opens a template from a scene the save has not seen, even when asked for it by id', async () => {
+            const { shelf, openDialog } = setup();
+            expect(await shelf.fromTemplate('bell')).toBe('missing');
+            expect(await shelf.fromTemplate('lines:act3.chime')).toBe('missing');
+            expect(await shelf.fromTemplate('no-such-template')).toBe('missing');
+            expect(openDialog).not.toHaveBeenCalled();
+        });
     });
 });

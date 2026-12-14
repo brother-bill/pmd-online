@@ -81,11 +81,26 @@ export interface KeeperConversionDrop {
     readonly keys: readonly string[];
 }
 
+/**
+ * The save fact behind one premise: what a caller that has keys for it (the
+ * template shelf, PS-9) needs to put the question in our words instead of
+ * the converter's English.
+ */
+export type KeeperPremiseFact =
+    | { readonly premise: string; readonly kind: 'flag' | 'beat' | 'cleared' | 'guest'; readonly value: string }
+    /** A save choice, and each answer the scene asks about: the premise's option id and the save's value. */
+    | { readonly premise: string; readonly kind: 'choice'; readonly choice: string; readonly answers: readonly { readonly option: string; readonly is: string }[] };
+
+/** A choice premise's answer for "none of the answers the scene asks about". */
+export const KEEPER_PREMISE_NONE = 'none';
+
 export interface KeeperConversion {
     /** The pack, unchecked: `checkScenePack` and `validateScenePack` read it. */
     readonly pack: ScenePack;
     /** What the pack has no place for, in `KEEPER_DROPPED_FIELDS` order. */
     readonly dropped: readonly KeeperConversionDrop[];
+    /** The save fact behind each of the pack's premises, in the pack's order. */
+    readonly premiseFacts: readonly KeeperPremiseFact[];
 }
 
 /** The Keeper scenes whose table name does not lead with their Keeper's species. */
@@ -116,8 +131,7 @@ export const KEEPER_CAST_ID = 'keeper';
 const ACT_ID = 'keeper';
 const YES = 'yes';
 const NO = 'no';
-/** A choice premise's answer for "none of the answers the scene asks about". */
-const NONE = 'none';
+const NONE = KEEPER_PREMISE_NONE;
 
 /** A name as a pack id: letters, digits, `_` and `-`, starting with a letter or digit, at most `idChars`. */
 function asId(raw: string): string {
@@ -183,6 +197,22 @@ class Premises {
         const premise = this.idFor(`${kind}-${value}`);
         this.yesNo.set(premise, atom);
         return { premise, is: YES };
+    }
+
+    /** The save fact behind every premise, in `list`'s order. */
+    facts(): KeeperPremiseFact[] {
+        return [...this.ids.values()].map((premise): KeeperPremiseFact => {
+            const atom = this.yesNo.get(premise);
+            if (!atom) {
+                const row = this.answers.get(premise)!;
+                return { premise, kind: 'choice', choice: row.choice, answers: [...row.options].map(([option, is]) => ({ option, is })) };
+            }
+            if ('flag' in atom) return { premise, kind: 'flag', value: atom.flag };
+            if ('beat' in atom) return { premise, kind: 'beat', value: atom.beat };
+            if ('cleared' in atom) return { premise, kind: 'cleared', value: atom.cleared };
+            if ('guest' in atom) return { premise, kind: 'guest', value: atom.guest };
+            throw new Error(`premise ${premise}: a choice atom outside the choice rows`);
+        });
     }
 
     /** Every premise, in the order the scene first asked about it. */
@@ -485,7 +515,7 @@ export function keeperSceneToPack(source: KeeperSceneSource): KeeperConversion {
         acts: [{ id: ACT_ID, title, scenes: [scene] }],
         start: { act: ACT_ID, scene: sceneId },
     };
-    return { pack, dropped: droppedFields(spec) };
+    return { pack, dropped: droppedFields(spec), premiseFacts: converter.premises.facts() };
 }
 
 /**

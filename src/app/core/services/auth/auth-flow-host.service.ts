@@ -5,7 +5,7 @@ import { readAuthFlowResult } from '@singularity/ngx-auth';
 import { DialogService } from '../dialog/dialog.service';
 import { PmdAuthService } from './pmd-auth.service';
 import { CrashReportService } from '../crash-report/crash-report.service';
-import { takeBareGoogleReturn, takeBrowserAuthCallback, takeTwitchReturn } from './browser-auth-callback';
+import { takeBareGoogleReturn, takeBrowserAuthCallback, takeDiscordReturn, takeTwitchReturn } from './browser-auth-callback';
 import type { SignInDialogData } from './sign-in-dialog-data';
 
 /** The results a redirect flow returns with when it set the session cookies. */
@@ -28,7 +28,8 @@ export class AuthFlowHostService {
         this.installed = true;
         const initial = takeBrowserAuthCallback();
         const fromTwitch = takeTwitchReturn();
-        if (initial) this.consume(initial, { fromTwitch });
+        const fromDiscord = takeDiscordReturn();
+        if (initial) this.consume(initial, { fromTwitch, fromDiscord });
         else if (takeBareGoogleReturn()) void this.confirmBareReturn().catch(this.crashes.reportRejection('auth flow bare return'));
         const subscription = this.router.events.pipe(
             filter((event): event is NavigationEnd => event instanceof NavigationEnd),
@@ -100,7 +101,8 @@ export class AuthFlowHostService {
     /**
      * The sign-in dialog, saying how the flow ended. `data.fromTwitch` (the
      * tab left for Twitch) lets it name Twitch in a `not_configured` notice,
-     * which Google's redirect returns too.
+     * which Google's redirect returns too, and `data.fromDiscord` gives a
+     * Discord sign-in or link its own words.
      */
     private async show(result: Parameters<PmdAuthService['handleAuthFlowResult']>[0], data: SignInDialogData = {}): Promise<void> {
         const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');

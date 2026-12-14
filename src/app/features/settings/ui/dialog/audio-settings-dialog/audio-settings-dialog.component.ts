@@ -14,6 +14,7 @@ import {
 } from '../../../lib/settings-tabs';
 import { MinecraftLinkRowComponent } from './minecraft-link-row.component';
 import { DiscordLinkRowComponent } from './discord-link-row.component';
+import { DiscordAccountRowComponent } from './discord-account-row.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
 import { UnstuckRowComponent } from '../../../../dungeon/ui/hud/unstuck-row.component';
 import { VideoSettingsSectionComponent } from './video-settings-section.component';
@@ -64,6 +65,9 @@ import { AUDIO_SETTINGS_DIALOG } from '../../../../../core/dialogs/audio-setting
 import { injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 
+/** A sign-in provider's own name, the same in every language. */
+const PROVIDER_NAMES: Record<AuthProviderName, string> = { google: 'Google', twitch: 'Twitch', discord: 'Discord' };
+
 /**
  * Main menu → Settings. Its rows are in tabs (owner 2026-12-06: "easier to
  * navigate than scrolling one long list"), `SETTINGS_TABS`: Account, Video,
@@ -110,6 +114,7 @@ import type { Provider } from '@angular/core';
         PmdTabStripComponent,
         MinecraftLinkRowComponent,
         DiscordLinkRowComponent,
+        DiscordAccountRowComponent,
         SaveSlotsSectionComponent,
         UnstuckRowComponent,
         VideoSettingsSectionComponent,
@@ -161,8 +166,10 @@ import type { Provider } from '@angular/core';
                         <h2 id="signin-methods-title" tabindex="-1" data-lib-focus-target class="title controls-title">{{ t('accountMethods.title') }}</h2>
                         @if (auth.isSignedIn()) {
                             @if (auth.identities(); as identities) {
+                                <!-- Discord has a row of its own below (its badges, its words). -->
+                                @if (listedIdentities().length) {
                                 <ul class="identity-list" aria-labelledby="signin-methods-title">
-                                    @for (identity of identities; track identity.provider) {
+                                    @for (identity of listedIdentities(); track identity.provider) {
                                         <li class="account-row">
                                             <span class="account-status">
                                                 <strong>{{ providerName(identity.provider) }}</strong>
@@ -177,7 +184,8 @@ import type { Provider } from '@angular/core';
                                         </li>
                                     }
                                 </ul>
-                                @if (identities.length <= 1) {
+                                }
+                                @if (identities.length <= 1 && listedIdentities().length) {
                                     <p id="last-identity-reason" class="chat-hint account-hint">{{ t('accountMethods.lastIdentity') }}</p>
                                 }
                                 @if (auth.googleLinkAvailable() && !hasProvider('google')) {
@@ -186,6 +194,7 @@ import type { Provider } from '@angular/core';
                                             (click)="linkGoogle()">{{ t('accountMethods.linkGoogle') }}</button>
                                     </div>
                                 }
+                                <app-discord-account-row />
                             } @else {
                                 <p class="chat-hint account-hint">{{ t('accountMethods.unknown') }}</p>
                             }
@@ -1175,8 +1184,11 @@ export class AudioSettingsDialogComponent {
     }
 
     protected providerName(provider: AuthProviderName): string {
-        return provider === 'google' ? 'Google' : 'Twitch';
+        return PROVIDER_NAMES[provider];
     }
+
+    /** The sign-in methods the list shows: every one but Discord, which `DiscordAccountRowComponent` draws. */
+    protected readonly listedIdentities = computed(() => (this.auth.identities() ?? []).filter(identity => identity.provider !== 'discord'));
 
     protected providerText(key: string, provider: AuthProviderName): string {
         return this.trans.instant(key, { provider: this.providerName(provider) }) as string;

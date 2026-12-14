@@ -11,7 +11,7 @@ import type { SaveSlotPointer } from '../../../../../core/services/save-slots/sa
 import type { SaveResetOutcome, SaveSlotResetBlock, SaveSlotSwitchBlock } from '../../../services/save-slots.service';
 import { ResetSaveDialogComponent } from '../reset-save-dialog/reset-save-dialog.component';
 import { SaveSlotsSectionComponent } from './save-slots-section.component';
-import { SaveFileService, type SetAsideCopy } from '../../../services/save-file.service';
+import { SaveFileService, type SaveFileDownload, type SetAsideCopy } from '../../../services/save-file.service';
 import type { SaveFileRead } from '../../../lib/save-file';
 import type { SaveFileLoadOutcome } from '../../../services/save-slots.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
@@ -37,7 +37,7 @@ describe('Settings → Save slots', () => {
     let loadFile: ReturnType<typeof vi.fn<(blob: PmdSaveBlob) => Promise<SaveFileLoadOutcome>>>;
     let files: {
         downloadBlock: ReturnType<typeof vi.fn>;
-        download: ReturnType<typeof vi.fn<() => Promise<string>>>;
+        download: ReturnType<typeof vi.fn<() => Promise<SaveFileDownload>>>;
         read: ReturnType<typeof vi.fn<(file: Blob) => Promise<SaveFileRead>>>;
         setAside: ReturnType<typeof vi.fn<() => SetAsideCopy | null>>;
         downloadSetAside: ReturnType<typeof vi.fn<() => Promise<string>>>;
@@ -59,7 +59,7 @@ describe('Settings → Save slots', () => {
         stub.loadFile = loadFile;
         files = {
             downloadBlock: vi.fn(() => (block === 'inRun' ? null : block)),
-            download: vi.fn(() => Promise.resolve('pmd-online-team-ember-2026-12-03.json')),
+            download: vi.fn(() => Promise.resolve({ name: 'pmd-online-team-ember-2026-12-03.json', signed: false })),
             read: vi.fn((_file: Blob): Promise<SaveFileRead> => Promise.resolve({ ok: false, reason: 'unreadable' })),
             setAside: vi.fn(() => aside),
             downloadSetAside: vi.fn(() => Promise.resolve('pmd-online-team-fresh-2026-12-04.json')),
@@ -297,12 +297,23 @@ describe('Settings → Save slots', () => {
             expect(input.getAttribute('aria-hidden')).toBe('true');
         });
 
-        it('downloads the slot in use and says the file\'s name', async () => {
+        it('downloads the slot in use and says the file\'s name, and that this device\'s copy is unsigned', async () => {
             const host = await render();
             downloadButton(host).click();
             await TestBed.inject(ApplicationRef).whenStable();
             expect(files.download).toHaveBeenCalledTimes(1);
-            expect(status(host)).toContain('Your save was downloaded as pmd-online-team-ember-2026-12-03.json.');
+            expect(status(host)).toContain('Your save was downloaded as pmd-online-team-ember-2026-12-03.json from this device\'s copy.');
+            expect(status(host)).toContain('not signed by the server');
+        });
+
+        it('says when the file is the one the server signed', async () => {
+            const host = await render();
+            files.download.mockResolvedValue({ name: 'pmd-online-team-ember-2026-12-03.json', signed: true });
+            downloadButton(host).click();
+            await TestBed.inject(ApplicationRef).whenStable();
+            expect(status(host)).toContain(
+                'Your save was downloaded as pmd-online-team-ember-2026-12-03.json, signed by the server as your account\'s save.',
+            );
         });
 
         it('says so when the download fails', async () => {

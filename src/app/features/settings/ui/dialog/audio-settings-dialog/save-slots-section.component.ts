@@ -339,8 +339,10 @@ export class SaveSlotsSectionComponent {
             return;
         }
         try {
-            const name = await this.files.download();
-            this.notice.set(this.t('saveSlots.file.notice.downloaded', { name }));
+            const { name, signed } = await this.files.download();
+            this.notice.set(
+                this.t(signed ? 'saveSlots.file.notice.downloadedSigned' : 'saveSlots.file.notice.downloadedUnsigned', { name }),
+            );
         } catch (error) {
             this.crashReports.reportRejection('save-slots/download')(error);
             this.notice.set(this.t('saveSlots.file.notice.downloadFailed'));

@@ -1572,6 +1572,13 @@ export const BALANCE = {
      * not balance.
      */
     legacyLogoutTimeoutMs: 8_000,
+    /**
+     * How long Settings' Link Discord waits for `GET /auth/discord/link` to
+     * answer with the authorize URL (`PmdAuthService.linkDiscord`) before
+     * saying the service could not be reached. One api-time hop. A give-up
+     * bound, not balance.
+     */
+    discordLinkStartTimeoutMs: 8_000,
 
     /**
      * How long a cutscene awaits one piece of staged theater (a pan, a walk,
@@ -9185,6 +9192,13 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * `POST /pmd/save/export` (parent #5690): Settings → Download save for a
+     * signed-in player, who waits on it with the button pressed. Past this
+     * the file is written from the device's own copy, unsigned, as it is
+     * offline (`SyncService.exportSignedSave`).
+     */
+    exportTimeoutMs: 20_000,
     /**
      * How long the title's Play waits for a signed-in session's cloud save
      * (`SyncService.readyForPlay`) before it says the server has not answered.

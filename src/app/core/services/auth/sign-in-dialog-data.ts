@@ -15,4 +15,11 @@ export interface SignInDialogData {
      * the account to sign in with.
      */
     readonly switchAccount?: boolean;
+    /**
+     * The flow result came back from Discord, signing in or linking
+     * (`markDiscordRedirect`). `email_unverified` and `identity_in_use` then
+     * get Discord's own words: a Discord account with no verified email is
+     * told to sign in another way and link Discord in Settings.
+     */
+    readonly fromDiscord?: boolean;
 }

@@ -11,18 +11,18 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { getDebugNode } from '@angular/core';
 import type { PmdAccountMenuComponent } from '../../account-menu/pmd-account-menu.component';
 
-function setup(data?: { fromTwitch?: boolean; switchAccount?: boolean }) {
+function setup(data?: { fromTwitch?: boolean; switchAccount?: boolean; fromDiscord?: boolean }) {
     TestBed.resetTestingModule();
     const auth = {
         signInAvailable: true, isSignedIn: signal(false), user: signal<{ id: number; email: string } | null>(null),
-        twitchAvailable: signal(false), flowResult: signal<string | null>(null),
-        pendingLink: signal<{ emailHint: string; existingProviders: ('google' | 'twitch')[] } | null>(null),
+        twitchAvailable: signal(false), discordAvailable: signal(false), flowResult: signal<string | null>(null),
+        pendingLink: signal<{ emailHint: string; existingProviders: ('google' | 'twitch' | 'discord')[] } | null>(null),
         flowBusy: signal(false), loadAuthProviders: vi.fn(async () => undefined),
         renderSignInButton: vi.fn(async (host: HTMLElement) => {
             host.innerHTML = '<button>Sign in with Google</button>';
             return true;
         }),
-        signInWithTwitch: vi.fn(), continuePendingLink: vi.fn(),
+        signInWithTwitch: vi.fn(), signInWithDiscord: vi.fn(), continuePendingLink: vi.fn(),
         cancelPendingLink: vi.fn(async () => true),
         logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
         signOut: vi.fn(), switchAccount: vi.fn(),
@@ -45,7 +45,13 @@ function setup(data?: { fromTwitch?: boolean; switchAccount?: boolean }) {
             twitchNotConfigured: 'Twitch sign-in is not available right now.',
             intro: 'Sign in to back up your rescue team.', switchIntro: 'Choose the account to sign in with.',
             signOut: 'Sign out', signedInAs: 'Signed in as {{email}}', signingOut: 'Signing out…',
-            signedOut: 'Signed out.', menu: { account: 'Account', switchAccount: 'Switch account' } },
+            signedOut: 'Signed out.', menu: { account: 'Account', switchAccount: 'Switch account' },
+            discord: 'Sign in with Discord', emailUnverified: 'Verify your email, then try again.',
+            identityInUse: 'This sign-in identity already belongs to another account.',
+            discordLinked: 'Discord linked.',
+            discordEmailUnverified: 'Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.',
+            discordIdentityInUse: 'That Discord account is already linked to another player.',
+            discordNotConfigured: 'Discord sign-in is not available right now.' },
     });
     TestBed.inject(TranslateService).use('en');
     const trigger = document.createElement('button');
@@ -187,5 +193,78 @@ describe('the sign-in dialog and the account menu', () => {
         const other = setup();
         await other.flush();
         expect(body()).toContain('Sign in to back up your rescue team.');
+    });
+});
+
+describe('Discord sign-in dialog', () => {
+    afterEach(() => {
+        TestBed.inject(Dialog).closeAll();
+        document.querySelectorAll('body > button').forEach(button => button.remove());
+    });
+
+    const notice = (): string | undefined => document.querySelector('[aria-live="polite"]')?.textContent?.trim();
+
+    it('offers Discord only once GET /auth/providers says so, as a game button after Google and Twitch', async () => {
+        const { auth, flush } = setup();
+        auth.twitchAvailable.set(true);
+        await flush();
+        expect(document.querySelector('[data-testid="sign-in-discord"]')).toBeNull();
+        auth.discordAvailable.set(true);
+        await flush();
+        // The frame's own (icon) close button carries no text.
+        const buttons = [...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button')].filter(button => button.textContent?.trim());
+        expect(buttons.map(button => button.textContent?.trim())).toEqual(['Sign in with Google', 'Sign in with Twitch', 'Sign in with Discord']);
+        const discord = buttons[2];
+        expect(discord.type).toBe('button');
+        expect(discord.hasAttribute('libgamebtn')).toBe(true);
+        discord.click();
+        expect(auth.signInWithDiscord).toHaveBeenCalledOnce();
+    });
+
+    it('is a way in on its own: a server offering only Discord is not "unconfigured"', async () => {
+        const { auth, flush } = setup();
+        auth.signInAvailable = false;
+        auth.discordAvailable.set(true);
+        await flush();
+        expect(document.querySelector('[data-testid="sign-in-discord"]')).not.toBeNull();
+    });
+
+    it('tells a Discord account with no verified email to sign in another way and link Discord in Settings', async () => {
+        const fromDiscord = setup({ fromDiscord: true });
+        fromDiscord.auth.flowResult.set('email_unverified');
+        await fromDiscord.flush();
+        expect(notice()).toBe('Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.');
+        TestBed.inject(Dialog).closeAll();
+
+        // Google's own email_unverified keeps its own words.
+        const other = setup();
+        other.auth.flowResult.set('email_unverified');
+        await other.flush();
+        expect(notice()).toBe('Verify your email, then try again.');
+    });
+
+    it.each([
+        ['linked', 'Discord linked.'],
+        ['identity_in_use', 'That Discord account is already linked to another player.'],
+        ['not_configured', 'Discord sign-in is not available right now.'],
+        ['denied', 'Sign-in was canceled'],
+    ])('says how a Discord flow ended: %s', async (result, words) => {
+        const { auth, flush } = setup({ fromDiscord: true });
+        auth.flowResult.set(result);
+        TestBed.inject(TranslateService).setTranslation('en', { authSignIn: { denied: 'Sign-in was canceled' } }, true);
+        await flush();
+        expect(notice()).toBe(words);
+    });
+
+    it('names Discord on a pending link that needs a Discord sign-in', async () => {
+        const { auth, flush } = setup();
+        auth.flowResult.set('link_required');
+        auth.pendingLink.set({ emailHint: 'b•••@gmail.com', existingProviders: ['discord'] });
+        await flush();
+        expect(notice()).toContain('Discord');
+        const continueDiscord = [...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button')]
+            .find(button => button.textContent?.includes('Continue with Discord'));
+        continueDiscord!.click();
+        expect(auth.continuePendingLink).toHaveBeenCalledExactlyOnceWith('discord');
     });
 });

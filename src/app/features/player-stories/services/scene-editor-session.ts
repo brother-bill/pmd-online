@@ -115,10 +115,11 @@ export class SceneEditorSession {
     }
 
     /**
-     * Open the stored pack `packId`, or a new one (no id). A draft parked by
-     * this editor before a play is taken back first.
+     * Open the stored pack `packId`, or a new one (no id): blank, or
+     * `startFrom` (a template's copy, under its own fresh id). A draft parked
+     * by this editor before a play is taken back first.
      */
-    async open(packId: string | null, lang: string): Promise<SceneEditorOpen> {
+    async open(packId: string | null, lang: string, startFrom: ScenePack | null = null): Promise<SceneEditorOpen> {
         void loadedEnglishPack(this.translate).then(english => {
             if (english) this.registries.set(gameScenePackRegistries({ english }));
         });
@@ -137,7 +138,7 @@ export class SceneEditorSession {
             }
         }
         if (packId === null) {
-            const pack = newScenePack(mintPackId(), lang);
+            const pack = startFrom ?? newScenePack(mintPackId(), lang);
             this.storedHash = null;
             this.savedPack = pack;
             this.pack.set(pack);

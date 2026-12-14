@@ -4,6 +4,7 @@ import { DatabaseService } from './database.service';
 import { SAVE_CLOSED_REPORT, SaveDatabaseClosedService, closedSaveGuard } from './save-database-closed';
 import { saveTestStorage, uniqueDbName } from './save-database.testing';
 import { CrashReportService } from '../crash-report/crash-report.service';
+import { VERIFIED_BASE_KEY } from '../sync/verified-base';
 
 /**
  * Sentry: "SaveDatabaseOpenError: Save database failed to open:
@@ -72,6 +73,17 @@ describe('DatabaseService: a recreate after the save was marked closed', () => {
         const { quizAnswers } = await db.collections();
         expect((await quizAnswers.find().exec()).map(doc => doc.questionId)).toEqual(['q1']);
         expect(errors).not.toHaveBeenCalled();
+        await internals.database?.close();
+    });
+
+    it('forgets the slot\'s lineage stamp with the save it described (parent #5690)', async () => {
+        const { db, internals } = await make();
+        localStorage.setItem(VERIFIED_BASE_KEY, '{"v":1}');
+        localStorage.setItem(`${VERIFIED_BASE_KEY}@slot2`, '{"v":1}');
+        expect(await db.recreate()).toBe(true);
+        expect(localStorage.getItem(VERIFIED_BASE_KEY)).toBeNull();
+        // The other slot's save, and its stamp, are another database's.
+        expect(localStorage.getItem(`${VERIFIED_BASE_KEY}@slot2`)).not.toBeNull();
         await internals.database?.close();
     });
 

@@ -1,9 +1,16 @@
+import type { ScenePack } from '@singularity/pmd-contracts';
 import { dialogKey } from '../services/dialog/dialog-key';
 
 /** What the scene editor opens on. No data at all, or no `packId`, is a new story. */
 export interface SceneEditorDialogData {
     /** The stored pack to edit (`ScenePack.id`). */
     packId?: string;
+    /**
+     * A new story that starts as this pack (with no `packId`): a copy of a
+     * template under its own fresh id (doc 90 §5). Kept once it is changed,
+     * as a blank new story is.
+     */
+    startFrom?: ScenePack;
     /**
      * How the play the editor closed for went, said when it opens again
      * (doc 90 §4.1, Play from here): played to its end or left, or nothing

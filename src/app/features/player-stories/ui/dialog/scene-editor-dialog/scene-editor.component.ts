@@ -1006,7 +1006,7 @@ export class SceneEditorComponent {
     constructor() {
         const open = this.data?.packId ?? null;
         void this.session
-            .open(open, this.trans.getCurrentLang() || 'en')
+            .open(open, this.trans.getCurrentLang() || 'en', this.data?.startFrom ?? null)
             .then(state => {
                 this.loadState.set(state);
                 const resume = this.session.resumeRow();
