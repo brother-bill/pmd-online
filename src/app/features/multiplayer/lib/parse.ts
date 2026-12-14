@@ -16,6 +16,7 @@ import {
     toBase64,
     WORLD_PARTY_TAG_RE,
     WORLD_TOWN_MEGA_RE,
+    WorldIdSchema,
     WorldPeerIdSchema,
 } from '@singularity/pmd-contracts';
 import type { AttestationResponse, Mission, RegisterMirror } from '@singularity/pmd-contracts';
@@ -2867,6 +2868,8 @@ const PRESENCE_OPTIONAL: {
     cs: v => text(v, MAX_PRESENCE_TEXT),
     // The sender's world peer id (doc 50 §7.2): '' outside a world.
     wid: v => (v === '' || WorldPeerIdSchema.safeParse(v).success ? (v as string) : null),
+    // The world the sender is seated in (doc 50 §7.2, §7a.2): '' outside one.
+    wld: v => (v === '' || WorldIdSchema.safeParse(v).success ? (v as string) : null),
     // The party tag (§7a.3), which only WORLD presence carries.
     pt: v => (typeof v === 'string' && WORLD_PARTY_TAG_RE.test(v) ? v : null),
     // The Helper badge (#5812): owner-granted, but the sender announces it
