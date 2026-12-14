@@ -227,7 +227,7 @@ const DEFEATED_ID = 'f:';
                                 </button>
                             </section>
                         } @else if (store.stage() === 'ready' && !picker()) {
-                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" />
+                            <app-colosseum-phase-panel class="fill" [class.away]="store.panel() !== null" data-testid="colosseum-panel" [manualOpen]="manualOpen()" (howTo)="openHowTo($event)" />
                         }
                         @switch (store.panel()) {
                             @case ('kit') {
@@ -1176,9 +1176,11 @@ export class ColosseumHudComponent {
      * the arena. The dialog opens after the HUD's input claim, so the pad,
      * the arrows and B are its until it closes (`DialogService.claimOnTop`);
      * a bout playing waits meanwhile, as it does for a hidden tab, and stays
-     * paused for the player to resume. Focus comes back to this button.
+     * paused for the player to resume. Focus comes back to the button that
+     * asked: the top bar's, or Marowak's How does this work? on the start
+     * step (`returnTo`).
      */
-    protected async openHowTo(): Promise<void> {
+    protected async openHowTo(returnTo?: HTMLElement): Promise<void> {
         if (this.manualOpen()) return;
         this.manualOpen.set(true);
         if (this.store.stage() === 'watching' && !this.store.paused()) this.setPaused(true);
@@ -1188,7 +1190,7 @@ export class ColosseumHudComponent {
             // A chunk that failed to load is the connection banner's to report.
         } finally {
             this.manualOpen.set(false);
-            const button = this.howToButton()?.nativeElement;
+            const button = returnTo?.isConnected ? returnTo : this.howToButton()?.nativeElement;
             if (button?.isConnected && !this.dialogs.hasOpenDialogs()) button.focus({ preventScroll: true });
         }
     }
