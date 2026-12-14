@@ -1128,7 +1128,9 @@
                 }
             },
             "seeded": {
-                "unavailable": "La partida con semilla no puede empezar ahora. Inténtalo de nuevo en un momento."
+                "unavailable": "La partida con semilla no puede empezar ahora. Inténtalo de nuevo en un momento.",
+                "daily_spent_account": "El intento de hoy del Descenso diario ya se usó en esta cuenta, quizá en otro dispositivo. La nueva semilla llega a las 2 a. m., hora de Nueva York.",
+                "server_generator": "Esta versión juega otra edición de la partida de hoy que la del servidor, así que sus pisos saldrían distintos. Recarga para actualizar."
             }
         },
         "act1": {
@@ -19899,6 +19901,33 @@
                 "fighting-spirit": "Espíritu Luchador",
                 "after-dark": "Al Anochecer",
                 "rough-scales": "Escamas Duras"
+            },
+            "record": {
+                "unrecorded": "Sin registrar: solo el intento que empieza en línea un jugador con sesión iniciada aparece en la tabla de amigos.",
+                "pending": "Aún sin registrar: el servidor no respondió. El resultado se envía de nuevo la próxima vez que abras la salida o la tabla de amigos.",
+                "refused": "El servidor no registró este intento, así que no aparece en ninguna tabla.",
+                "recorded": "Registrado: S{{floor}} en {{time}} según el reloj del servidor. Tus amigos lo ven en la tabla de amigos."
+            },
+            "board": {
+                "title": "Tabla de amigos",
+                "open": "Tabla de amigos",
+                "modes_label": "Qué partida",
+                "about": "Tú y tus amigos: primero el piso más hondo, luego el tiempo más rápido hasta él según el reloj del servidor. Solo aparecen los intentos terminados.",
+                "loading": "Cargando la tabla…",
+                "signed_out": "Inicia sesión para registrar tus intentos y ver los resultados de tus amigos.",
+                "unavailable": "Ahora no se puede consultar la tabla.",
+                "empty": "Nadie de tu lista de amigos ha terminado esta partida todavía.",
+                "retry": "Reintentar",
+                "you": "{{name}} (tú)",
+                "run_daily": "Descenso diario, semilla del {{key}}",
+                "run_weekly": "Prueba semanal, semana {{key}}",
+                "col": {
+                    "rank": "Puesto",
+                    "player": "Jugador",
+                    "floor": "Piso",
+                    "time": "Tiempo",
+                    "end": "Cómo terminó"
+                }
             }
         }
     },
@@ -20646,7 +20675,8 @@
                 "seed_weekly": "Semilla de esta semana: {{key}}, número {{seed}}. Todos recorren los mismos pisos y encuentran los mismos Pokémon y objetos.",
                 "what_daily": "99 pisos con la forma del Pozo, y cada tramo de cinco luce otra mazmorra. Lleva el equipo que quieras: todos entran al mismo nivel con el mismo equipo inicial, y los objetos y los Pokémon variocolor se sortean de nuevo en cada intento. Un intento al día.",
                 "what_weekly": "99 pisos con la forma del Pozo, con el equipo y la bolsa fijados para la semana. Inténtalo cuantas veces quieras: cuenta tu mejor intento.",
-                "share": "Todavía no hay clasificación. Al final, Copiar resultado te da una línea para compartir."
+                "share": "Al final, Copiar resultado te da una línea para compartir.",
+                "recorded": "Con sesión iniciada y en línea, el servidor registra tu intento y lo clasifica en la tabla de amigos: primero el piso más hondo, luego el tiempo que midió el servidor. Un intento empezado sin conexión nunca se registra."
             }
         }
     },

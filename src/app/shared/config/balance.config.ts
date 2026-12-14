@@ -949,6 +949,19 @@ export const BALANCE = {
      */
     layoutSeedTimeoutMs: 3_000,
     /**
+     * Recorded seeded attempts (`SeededAttemptsService`, doc 87 §5.2, SR-5).
+     * `Open`: how long entering the Daily Descent or the Weekly Trial waits
+     * for `POST /pmd/seeded/attempts` (or a guest for `GET /pmd/seeded/today`)
+     * before the attempt plays as phase 1, on the public seed and never
+     * recorded. The player is waiting on it, so it is short.
+     * `Report`: a checkpoint, an end, or a friends board read. A checkpoint
+     * nobody waits on, and an end the result screen waits on once; one that
+     * gets no answer is sent again later.
+     * A timeout is reported to `ConnectionHealthService.record`.
+     */
+    seededOpenTimeoutMs: 4_000,
+    seededReportTimeoutMs: 8_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,

@@ -204,6 +204,7 @@ import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
+import { SeededAttemptsService } from '../services/seeded-attempts.service';
 import {
     seededWeeklyBest,
     type SeededCheckpoint,
@@ -775,6 +776,7 @@ export class DungeonScene extends BaseScene {
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
@@ -4181,6 +4183,12 @@ export class DungeonScene extends BaseScene {
             void this.checkpointSeededAttempt().catch(
                 this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
             );
+            // A recorded attempt (doc 87 §5.2, SR-5) reports the floor too, as
+            // it comes up: the server stamps its own receipt, which is the
+            // board's time. Nobody waits on it. A resume reports its floor
+            // again, which the server answers with the first receipt.
+            const attemptKey = this.run.seededAttemptKey?.();
+            if (attemptKey) this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
@@ -15072,7 +15080,8 @@ export class DungeonScene extends BaseScene {
         // Everything read before the run ends: its end, the deepest floor
         // (the last one's, the 99th on a clear), the turns, the time and
         // the team, leader first.
-        const result: SeededResult = {
+        const attemptKey = this.run.seededAttemptKey?.() ?? null;
+        let result: SeededResult = {
             key: run?.key ?? '',
             floor: this.dungeonTurnStore.floorNumber(),
             turns: this.dungeonTurnStore.turnNumber(),
@@ -15080,6 +15089,10 @@ export class DungeonScene extends BaseScene {
             end: seededEndOf(this.dungeonTurnStore.endReason()),
             team: this.snapshotPitParty().map(member => member.species),
             at: new Date().toISOString(),
+            // A recorded attempt's end is owed to the server from here on
+            // (SR-5): written as pending, so a reload before the answer
+            // still sends it (`SeededAttemptsService.sendPendingEnds`).
+            ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
         };
         this.carriedBagCustody?.release();
         this.run.endRun();
@@ -15089,7 +15102,14 @@ export class DungeonScene extends BaseScene {
         let best: SeededResult | null = null;
         if (run && result.key) {
             try {
-                const record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                let record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                if (attemptKey) {
+                    // The end, waited on once (bounded): the screen then says
+                    // whether the server recorded it, and with what time.
+                    const recording = await this.seededAttempts.end(attemptKey, result);
+                    result = { ...result, recording };
+                    if (recording.state !== 'pending') record = await this.townRecords.settleSeededEnd(run.mode, recording);
+                }
                 best = run.mode === 'weekly' ? seededWeeklyBest(record, result.key) : null;
             } catch (error) {
                 this.crashReports.reportRejection('dungeon/seeded-finish')(error);
@@ -15101,6 +15121,7 @@ export class DungeonScene extends BaseScene {
                 result,
                 best,
                 presetId: run && isSeededWeek(run) ? run.preset.id : null,
+                board: this.seededAttempts.boardOffered(),
             },
             ...STORY_DIALOG_BACKDROP,
         });

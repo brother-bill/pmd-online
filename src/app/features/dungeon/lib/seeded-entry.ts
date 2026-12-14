@@ -46,6 +46,68 @@ export function seededRunForKey(mode: SeededRunMode, key: string): SeededRun | n
 }
 
 /**
+ * `run` played on a server-held seed (doc 87 §4.2, phase 2): the seed and
+ * the generator api-time released it at. Everything else (the segments, the
+ * weekly's preset, the contents rule) stays the public definition's.
+ */
+export function withServerSeed<R extends SeededRun>(run: R, seed: number, generatorVersion: number): R {
+    return { ...run, seed, generatorVersion };
+}
+
+/**
+ * The run a saved attempt plays: its own key's, on the server-held seed it
+ * was started with, or on the public seed for a phase 1 attempt. Null for a
+ * key no run has.
+ */
+export function seededRunOfAttempt(mode: SeededRunMode, attempt: SeededAttempt): SeededRun | null {
+    const run = seededRunForKey(mode, attempt.key);
+    if (!run) return null;
+    return attempt.seed !== undefined && attempt.generatorVersion !== undefined
+        ? withServerSeed(run, attempt.seed, attempt.generatorVersion)
+        : run;
+}
+
+/**
+ * What a fresh attempt plays, from where its seed came (`SeededSource`,
+ * minus a refusal):
+ *
+ * - **Recorded**: the ticket's day or week (the server's own, which can be a
+ *   minute off this device's at the rollover), its seed and generator, and
+ *   the `attemptKey` the reports name.
+ * - **Released** (a guest online): the day's released seed, unrecorded.
+ * - **Public** (no answer): `clientKey`'s phase 1 run.
+ *
+ * The attempt fields are what `beginSeededAttempt` stores, so a reload
+ * comes back to the same floors and the same recording. Null for a key no
+ * run has.
+ */
+export function seededStartOf(
+    mode: SeededRunMode,
+    clientKey: string,
+    source:
+        | { readonly kind: 'recorded'; readonly ticket: { readonly attemptKey: string; readonly key: string; readonly seed: number; readonly generatorVersion: number } }
+        | { readonly kind: 'released'; readonly release: { readonly key: string; readonly seed: number; readonly generatorVersion: number } }
+        | { readonly kind: 'public' },
+): { run: SeededRun; attempt: Pick<SeededAttempt, 'key' | 'seed' | 'generatorVersion' | 'recording'> } | null {
+    if (source.kind === 'public') {
+        const run = seededRunForKey(mode, clientKey);
+        return run ? { run, attempt: { key: clientKey } } : null;
+    }
+    const served = source.kind === 'recorded' ? source.ticket : source.release;
+    const base = seededRunForKey(mode, served.key);
+    if (!base) return null;
+    return {
+        run: withServerSeed(base, served.seed, served.generatorVersion),
+        attempt: {
+            key: served.key,
+            seed: served.seed,
+            generatorVersion: served.generatorVersion,
+            ...(source.kind === 'recorded' ? { recording: { attemptKey: source.ticket.attemptKey } } : {}),
+        },
+    };
+}
+
+/**
  * How long the run of `mode` that is live at `now` stays live, in ms: to the
  * next game day's start (02:00 New York time) for the daily, to the start
  * of the next game week's first day for the weekly. Never negative.
@@ -134,6 +196,19 @@ export function seededShareLine(t: SeededTranslate, mode: SeededRunMode, result:
         time: formatSeededTime(result.elapsedMs),
         team: result.team.join(', '),
     });
+}
+
+/**
+ * The result screen's line on where the attempt stands with the server
+ * (SR-5): recorded with its server time, still to be sent,
+ * refused, or never recorded (offline or a guest).
+ */
+export function seededRecordingLine(t: SeededTranslate, result: SeededResult): string {
+    const recording = result.recording;
+    if (!recording) return t('dungeon.seeded.record.unrecorded');
+    if (recording.state === 'pending') return t('dungeon.seeded.record.pending');
+    if (recording.state === 'refused') return t('dungeon.seeded.record.refused');
+    return t('dungeon.seeded.record.recorded', { floor: result.floor, time: formatSeededTime(recording.timeMs) });
 }
 
 /**
