@@ -24,6 +24,8 @@ import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
+import { getRegion } from '../../../../../shared/config/regions/regions.config';
+import { scopeToRegion } from './region-board-scope';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -33,6 +35,8 @@ import { ServerClock } from '../../../../../core/services/clock/server-clock.ser
 import {
     availableStoryQuests,
     getStoryQuest,
+    storyQuestBoard,
+    storyBeatIds,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
 import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
@@ -91,10 +95,22 @@ import { NgTemplateOutlet } from '@angular/common';
 import { PmdPointerMediaService } from '../../../../../shared/components/hover-detail/pmd-pointer-media.service';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
-import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
+import { BULLETIN_BOARD_DIALOG, type QuestBoardId } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { injectDialogData, injectDialogRef, provideDialog } from '../../../../../core/services/dialog/dialog-key';
 import type { Provider } from '@angular/core';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
+
+/**
+ * A place's own board's words (doc 71 §15 item 16): its title, the story
+ * tab's empty line and the accepted tab's.
+ */
+const QUEST_BOARD_TEXT: Record<Exclude<QuestBoardId, 'square'>, { title: string; emptyStory: string; emptyAccepted: string }> = {
+    lastlight: {
+        title: 'story.board.lastlight.title',
+        emptyStory: 'story.region.lastlight.board.1',
+        emptyAccepted: 'story.board.lastlight.empty-accepted',
+    },
+};
 
 /** Per-instance ids for the notes region's label. */
 let notesLabelSeq = 0;
@@ -267,8 +283,8 @@ interface BoardRow {
         '[class.short]': 'short()',
     },
     template: `
-        <app-pmd-dialog-frame [label]="t('story.board.label')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.board.title') }}</h2>
+        <app-pmd-dialog-frame [label]="ownTitle ? boardTitle : t('story.board.label')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ boardTitle }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -806,6 +822,21 @@ export class BulletinBoardDialogComponent {
     protected readonly dialogRef = injectDialogRef(BULLETIN_BOARD_DIALOG);
     /** Optional: opened from the gate's "requests for this place" (doc 69 G4). */
     private readonly openedFor = injectDialogData(BULLETIN_BOARD_DIALOG);
+    /**
+     * A region map's board (doc 68 §5): the square's postings narrowed to
+     * this region's dungeons (`region-board-scope.ts`), never postings of its
+     * own. Undefined: the square's board.
+     */
+    private readonly regionId = this.openedFor?.regionId;
+    /**
+     * Which board this is (doc 71 §15 item 16): the square's, or a place's
+     * own (`lastlight`, Kirlia's), which posts only the story quests homed
+     * there, open and accepted. No daily missions, rescues, expeditions or
+     * notes are pinned to a place's own board.
+     */
+    private readonly home: QuestBoardId = this.openedFor?.board ?? 'square';
+    /** A place's own board: its texts, `QUEST_BOARD_TEXT`. Null on the square's. */
+    private readonly placeBoard = this.home === 'square' ? null : QUEST_BOARD_TEXT[this.home];
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
@@ -819,16 +850,36 @@ export class BulletinBoardDialogComponent {
     private readonly claiming = signal<ReadonlySet<string>>(new Set());
     /** Above `tabs`: their labels are read as the field initializes. */
     private readonly trans = inject(TranslationService);
+    /** The region's short name ("Sealed Coast") on a region board; null on the square's. */
+    protected readonly regionName: string | null = (() => {
+        if (this.regionId === undefined) return null;
+        const region = getRegion(this.regionId);
+        return region ? this.t(`${region.keyBase}.short`) : null;
+    })();
+    protected readonly boardTitle = this.placeBoard
+        ? this.t(this.placeBoard.title)
+        : this.regionName
+          ? this.t('story.board.region.title', { region: this.regionName })
+          : this.t('story.board.title');
+    /** The frame is named by the board's own title, not the square's generic label. */
+    protected readonly ownTitle = this.placeBoard !== null || this.regionName !== null;
+    /**
+     * Expeditions are the player's own parked runs, not postings in any one
+     * region, so that tab stays on the square's board only. A place's own
+     * board posts story quests alone: its open ones and the ones taken.
+     */
     protected readonly tabs = [
         { key: 'daily' as const, label: this.t('story.board.tab.daily') },
         { key: 'story' as const, label: this.t('story.board.tab.story') },
         { key: 'rescue' as const, label: this.t('story.board.tab.rescue') },
         { key: 'accepted' as const, label: this.t('story.board.tab.accepted') },
         { key: 'expeditions' as const, label: this.t('story.board.tab.expeditions') },
-    ];
+    ]
+        .filter(tab => this.regionId === undefined || tab.key !== 'expeditions')
+        .filter(tab => this.placeBoard === null || tab.key === 'story' || tab.key === 'accepted');
     protected readonly tab = signal<
         'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
-    >('daily');
+    >(this.placeBoard ? 'story' : 'daily');
 
     /** The one cursor list; the tabs take turns filling it. */
     private readonly list = viewChild(PmdCursorListDirective);
@@ -1106,7 +1157,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return this.missions().map(mission => {
+                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1138,7 +1189,7 @@ export class BulletinBoardDialogComponent {
                     };
                 });
             case 'story':
-                return this.storyQuests().map(quest => ({
+                return scopeToRegion(this.storyQuests(), this.regionId, quest => quest.mission.dungeonId).map(quest => ({
                     id: quest.id,
                     title: this.t('story.board.quest-title', { title: this.t(quest.titleKey) }),
                     detail: this.t('story.board.detail.reward', {
@@ -1155,44 +1206,46 @@ export class BulletinBoardDialogComponent {
                     run: () => this.acceptStory(quest),
                 }));
             case 'accepted':
-                return this.accepted().map(doc => {
-                    const mission = this.asMission(doc);
-                    const title = this.missionTitle(mission);
-                    const done = doc.status === 'completed';
-                    // A turn-in in flight keeps its row and its focus, says
-                    // so on the button, and refuses a second press.
-                    const pending = done && this.claiming().has(doc.id);
-                    // A board rescue I hold is given up on the server, so the
-                    // SOS goes back for someone else (parent #5694); signed
-                    // out there is no server to tell, and Abandon stays.
-                    const jobId = rescueJobIdFrom(doc.id);
-                    const giveUp = !done && jobId !== null && this.signedIn() && this.online;
-                    return {
-                        id: doc.id,
-                        title,
-                        detail:
-                            this.t('story.board.detail.reward', {
-                                dungeon: this.dungeonName(mission.dungeonId),
-                                floor: this.jobFloor(mission),
-                                money: mission.reward.money,
-                                rp: mission.reward.rp,
-                            }) +
-                            this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
-                        bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
-                        action: pending
-                            ? this.t('story.board.turn-in.pending-action')
-                            : giveUp ? this.t('story.rescue.give-up')
-                                : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
-                        actionAria: giveUp
-                            ? this.t('story.rescue.give-up-aria', { title })
-                            : this.t(pending
-                                ? 'story.board.turn-in.pending-aria'
-                                : done ? 'story.board.aria.claim-reward' : 'story.board.aria.abandon', { title }),
-                        claim: done,
-                        disabled: pending,
-                        run: () => (done ? this.claim(doc) : giveUp ? this.giveUpRescue(doc, jobId) : this.abandon(doc)),
-                    };
-                });
+                return scopeToRegion(this.accepted(), this.regionId, doc => this.asMission(doc).dungeonId)
+                    .filter(doc => this.home === 'square' || this.boardOf(doc) === this.home)
+                    .map(doc => {
+                        const mission = this.asMission(doc);
+                        const title = this.missionTitle(mission);
+                        const done = doc.status === 'completed';
+                        // A turn-in in flight keeps its row and its focus, says
+                        // so on the button, and refuses a second press.
+                        const pending = done && this.claiming().has(doc.id);
+                        // A board rescue I hold is given up on the server, so the
+                        // SOS goes back for someone else (parent #5694); signed
+                        // out there is no server to tell, and Abandon stays.
+                        const jobId = rescueJobIdFrom(doc.id);
+                        const giveUp = !done && jobId !== null && this.signedIn() && this.online;
+                        return {
+                            id: doc.id,
+                            title,
+                            detail:
+                                this.t('story.board.detail.reward', {
+                                    dungeon: this.dungeonName(mission.dungeonId),
+                                    floor: this.jobFloor(mission),
+                                    money: mission.reward.money,
+                                    rp: mission.reward.rp,
+                                }) +
+                                this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
+                            bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
+                            action: pending
+                                ? this.t('story.board.turn-in.pending-action')
+                                : giveUp ? this.t('story.rescue.give-up')
+                                    : this.t(done ? 'story.board.action.claim' : 'story.board.action.abandon'),
+                            actionAria: giveUp
+                                ? this.t('story.rescue.give-up-aria', { title })
+                                : this.t(pending
+                                    ? 'story.board.turn-in.pending-aria'
+                                    : done ? 'story.board.aria.claim-reward' : 'story.board.aria.abandon', { title }),
+                            claim: done,
+                            disabled: pending,
+                            run: () => (done ? this.claim(doc) : giveUp ? this.giveUpRescue(doc, jobId) : this.abandon(doc)),
+                        };
+                    });
             case 'expeditions':
                 return this.runStates().map(state => {
                     const name = this.expeditionName(state);
@@ -1217,7 +1270,9 @@ export class BulletinBoardDialogComponent {
                 // Codes come FIRST and are there signed out, because signed
                 // out is exactly when they are the only rescue there is
                 // (doc 16 tier 3).
-                const codes: BoardRow[] = [
+                // A region board lists postings in its dungeons only, and the
+                // codes are no dungeon's: they stay on the square's board.
+                const codes: BoardRow[] = this.regionId !== undefined ? [] : [
                     {
                         id: 'rescue-codes',
                         title: this.t('story.board.codes.title'),
@@ -1257,7 +1312,7 @@ export class BulletinBoardDialogComponent {
                 // finished call still owed to a frozen run on this device is
                 // settled by the Hub's expedition review (the Expeditions
                 // tab), which is also what tells the player it expired.
-                const owned: BoardRow[] = this.mineJobs()
+                const owned: BoardRow[] = scopeToRegion(this.mineJobs(), this.regionId, job => job.dungeonId)
                     .filter((job): job is RescueJob & { status: 'open' | 'claimed' } =>
                         (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
                     .flatMap(job => [{
@@ -1284,7 +1339,8 @@ export class BulletinBoardDialogComponent {
                 // SOS a first rescue already paid out says so, with no offer
                 // item: accepting it now earns the rescue points alone. Other
                 // rescuers on the way never reorder it (`rescueJobRow`).
-                return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => this.rescueJobRow(job)));
+                const open = scopeToRegion(sortRescueJobs(this.rescueJobs()), this.regionId, job => job.dungeonId);
+                return codes.concat(owned, open.map(job => this.rescueJobRow(job)));
             }
         }
     });
@@ -1341,6 +1397,16 @@ export class BulletinBoardDialogComponent {
     protected readonly listLabel = computed(() => this.t(BulletinBoardDialogComponent.LIST_LABELS[this.tab()]));
 
     protected readonly emptyMessage = computed(() => {
+        // A place's own board says it in its own words: the empty board's
+        // line (the prop's, before it was a board), or nothing taken from it.
+        if (this.placeBoard) return this.t(this.tab() === 'accepted' ? this.placeBoard.emptyAccepted : this.placeBoard.emptyStory);
+        // A region board says the region has nothing posted, in one keyed
+        // line, unless the reason is the rescue board's own (signed out, or
+        // a build with no server).
+        const regionEmpty = this.regionName === null
+            ? null
+            : this.t('story.board.region.empty', { region: this.regionName });
+        if (regionEmpty !== null && (this.tab() !== 'rescue' || (this.online && this.signedIn()))) return regionEmpty;
         switch (this.tab()) {
             case 'daily':
                 return this.t('story.board.empty.daily');
@@ -1424,6 +1490,8 @@ export class BulletinBoardDialogComponent {
      * cleared, `SPECIALS_OPEN_AFTER`), as the gate's row is.
      */
     protected readonly seededNotice = computed<string | null>(() => {
+        // The Daily Descent is the square's notice only (doc 68 §5).
+        if (this.regionId !== undefined) return null;
         if (!this.progress.isCleared(SPECIALS_OPEN_AFTER)) return null;
         const status = seededStatusLine(
             {
@@ -1468,10 +1536,9 @@ export class BulletinBoardDialogComponent {
     );
 
     constructor() {
-        void this.townRecords
-            .seeded()
-            .then(record => this.seededRecord.set(record))
-            .catch(this.crashReports.reportRejection('board/seeded-record'));
+        // A place's own board pins no notes and lists no rescues, so it reads
+        // none of them, and never marks a note seen that it did not show.
+        if (this.placeBoard === null) this.initSquareNotes();
         const subscription = this.dialogRef.closed?.subscribe(() => this.closed.set(true));
         this.destroyRef.onDestroy(() => subscription?.unsubscribe());
         this.destroyRef.onDestroy(() => this.closed.set(true));
@@ -1491,11 +1558,25 @@ export class BulletinBoardDialogComponent {
             onCleanup(() => clearInterval(timer));
         });
         void this.refresh();
+        void this.db.listRunStates().then(states => this.runStates.set(states));
+        this.openOnRequestedPosting();
+    }
+
+    /** The square's notes and live rescues: the seeded run's record, the A1-8 posting, the notices. */
+    private initSquareNotes(): void {
+        void this.townRecords
+            .seeded()
+            .then(record => this.seededRecord.set(record))
+            .catch(this.crashReports.reportRejection('board/seeded-record'));
         void this.loadRescues();
         void this.initWrongness();
         void this.initNotices();
-        void this.db.listRunStates().then(states => this.runStates.set(states));
-        this.openOnRequestedPosting();
+    }
+
+    /** The board an accepted job's story quest is posted on; a job that is no story quest is the square's. */
+    private boardOf(doc: PmdMissionDoc): QuestBoardId {
+        const quest = doc.id.startsWith('story-') ? getStoryQuest(doc.id.slice('story-'.length)) : undefined;
+        return quest ? storyQuestBoard(quest) : 'square';
     }
 
     /**
@@ -2052,21 +2133,12 @@ export class BulletinBoardDialogComponent {
         // drain, so the scene below plays either way.
         await this.grants.drain({ interactive: true });
 
-        // Story quests write their flags (doc 05 §3)
+        // Story quests write their flags and beat (doc 05 §3)
         const quest =
             mission.kind === 'story'
                 ? getStoryQuest(mission.id.replace(/^story-/, ''))
                 : undefined;
-        if (quest) {
-            // Read inside the lock: the RP award above and the notice
-            // flags written on board open are profile writes too, and a
-            // spread of a stale flag map would undo them.
-            await this.save.mutateProfile(current => {
-                const storyFlags = { ...current.storyFlags };
-                for (const flag of quest.setsFlags) storyFlags[flag] = true;
-                return { patch: { storyFlags }, result: null };
-            });
-        }
+        if (quest) await this.storyQuestService.recordClaim(quest);
         await this.refresh();
 
         // The reward scene (owner brief 2026-10-13): the client steps up,
@@ -2155,8 +2227,10 @@ export class BulletinBoardDialogComponent {
                 unlockedIds,
                 rankTier: rankForRp(profile.rankPoints).tier,
                 storyFlags: profile.storyFlags,
+                beats: storyBeatIds(profile.story),
                 claimedQuestIds: storyIds(m => m.status === 'claimed'),
                 acceptedQuestIds: storyIds(m => m.status !== 'claimed'),
+                board: this.home,
             }),
         );
     }

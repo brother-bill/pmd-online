@@ -42,6 +42,7 @@ import type {
     KeeperShadeDirection,
     KeeperSilhouette,
     KeeperStagingDirection,
+    KeeperWaveBreak,
 } from '../../../dungeon/scenes/keeper-scene';
 import { isChainDirection, isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember, type KeeperChainsDirection } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
@@ -509,6 +510,7 @@ function silhouetteWords(figure: KeeperSilhouette): string {
 function shadeWords(entry: KeeperShadeDirection): string {
     if (entry.out) return `The silhouette (${entry.shade}) fades away.`;
     if (entry.to) return `The silhouette (${entry.shade}) walks toward the far light.`;
+    if (entry.dance) return `The silhouette (${entry.shade}) does the little dance: a two-step wiggle and a hop.`;
     return `The silhouette (${entry.shade}) does the little dance in place (${entry.hop ?? 1} hops).`;
 }
 
@@ -551,6 +553,7 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
     if ('shake' in entry) return entry.shake === 'heavy' ? 'The ground shakes hard.' : 'The ground shakes.';
     if ('flash' in entry) return entry.flash === 2 ? 'Two white flashes.' : 'A white flash.';
     if ('rings' in entry) return legendRingWords(entry.rings, who(entry.on ?? 'keeper'));
+    if ('dance' in entry) return `${who(entry.dance)} does the little dance.`;
     return `${who(entry.anim)} plays ${entry.name}${entry.fallback ? ` (or ${entry.fallback})` : ''}.`;
 }
 
@@ -617,9 +620,12 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
 
 /**
  * The fight, and a `phases` boss's forme changes in it (owner R82): each
- * forme's fall, the next one standing up, and what it says then.
+ * forme's fall, the next one standing up, and what it says then. A crew
+ * fought in waves (doc 71 A4-5c): each wave's fall and its line.
  */
 function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
+    const waves = spec.waveBreaks ?? [];
+    if (waves.length > 0) return waveFightEntries(spec, waves);
     const changes = spec.formeChanges ?? [];
     if (changes.length === 0) return [stage('The fight.')];
     const out: ScriptEntry[] = [stage(`The fight, in formes: ${changes.length + 1} of them, one after another.`)];
@@ -628,6 +634,20 @@ function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
         out.push(...keeperBlock(spec, change.beats, change.forme));
     }
     out.push(stage('The last forme falls.'));
+    return out;
+}
+
+/** The fight in waves, one at a time: each falls, says its line, and the next stands on its tile. */
+function waveFightEntries(spec: KeeperSceneSpec, waves: readonly KeeperWaveBreak[]): ScriptEntry[] {
+    const out: ScriptEntry[] = [
+        stage(`The fight, in ${waves.length} waves, one at a time: ${waves[0].member} stands beside the Keeper.`),
+    ];
+    waves.forEach((wave, i) => {
+        const next = waves[i + 1];
+        out.push(stage(next ? `${wave.member} falls; ${next.member} stands up on its tile.` : `${wave.member}, the last wave, falls.`));
+        out.push(...keeperBlock(spec, wave.beats, wave.member));
+    });
+    out.push(stage('The fight ends when the Keeper and the last wave have fallen.'));
     return out;
 }
 
@@ -2239,7 +2259,7 @@ const ACT3: ScriptSection = {
             entries: [
                 stage('Black.'),
                 ...t3(A3.stash.open),
-                stage("The labels, one by one (a list panel with portraits is doc 70 §14 item 7)."),
+                stage("The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."),
                 ...t3(A3.stash.labels),
                 ...t3(A3.stash.bell),
                 ...t3(A3.stash.why),
@@ -2305,7 +2325,9 @@ const ACT3: ScriptSection = {
                 ...t3(A3.nib.shadow.slice(0, 1)),
                 stage('The shadow fades; "!" over the hero.'),
                 ...t3(A3.nib.shadow.slice(1)),
-                ...t3(A3.nib.shelf),
+                ...t3(A3.nib.shelf.slice(0, 7)),
+                stage("As ▯▯▯ looks along the shelves, the labels' panel comes up (A3-3b's four tags), and goes on the next line."),
+                ...t3(A3.nib.shelf.slice(7)),
                 ...t3(A3.nib.taken),
                 ...t3(A3.nib.sit),
                 choice(NIB_NICKNAME_CHOICE.id, NIB_NICKNAME_CHOICE.prompt, {
@@ -2782,15 +2804,15 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
+            where: 'The square, the first entry after the farewell, on the square\'s own hill at dusk, A1-6\'s set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
             beatId: 'act4.three-seats',
             entries: withStoryMap([
-                stage('Black.'),
+                stage('The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one.'),
                 ...t4(A4.threeSeats.open),
                 ...t4(A4.threeSeats.talk),
                 when('alakazam-charter = pay', t4(A4.threeSeats.pay)),
                 ...t4(A4.threeSeats.close),
-                stage('The black lifts.'),
+                stage('The hill fades back to the square.'),
             ], STORY_MAP_STEPS.threeSeats),
         },
         {
@@ -2801,10 +2823,12 @@ const ACT4: ScriptSection = {
             entries: [
                 stage('Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well.'),
                 ...t4(A4.return.open),
-                stage('The Partner looks down into the well. Each voice is its speaker\'s, by name and face.'),
+                stage('The Partner looks down into the well. The voices rise out of it as lines on screen, one after another and overlapping, each after its speaker\'s name; once all are up they hold until the player continues.'),
                 ...t4(A4.return.voices),
                 when('raikou-wait = forever', t4(A4.return.raikouWaiting), t4(A4.return.raikouRunning)),
                 ...t4(A4.return.voicesEnd),
+                ...t4(A4.return.lighthouse),
+                stage('The voices fade.'),
                 ...t4(A4.return.narration),
                 ...t4(A4.return.why),
                 stage("Black: the hero's side of the crossing, the hero's silhouette in a lamp-lit kitchen."),
@@ -2820,7 +2844,7 @@ const ACT4: ScriptSection = {
                 ...t4(A4.return.bell),
                 stage('The hero comes down the hill path to the well, the bell ringing in their paw.'),
                 ...t4(A4.return.arrive),
-                stage('Black: the hill. A tail flame on the ridge (a flare).'),
+                stage("The well fades to the square's hill at evening, as A1-6 set it: the pair sit side by side facing the town. A tail flame on the ridge (a flare)."),
                 ...t4(A4.return.hill),
                 stage('The Partner turns to the hero.'),
                 ...t4(A4.return.seen),
@@ -2834,16 +2858,16 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-names',
             title: 'Names, out loud',
-            where: 'The square, the first entry after the act card, told over the guild hall painting (A4-7a, key scene). Nib is "Nib" from here on.',
+            where: 'The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall\'s painting will not load (act4-square-cutscenes.ts). Nib is "Nib" from here on.',
             beatId: 'epilogue.names',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between.'),
                 ...t4(A4.names.open),
                 ...t4(A4.names.call),
                 ...t4(A4.names.nib),
                 when('if Nib had a nickname (nib-nickname)', t4(A4.names.nickname)),
                 ...t4(A4.names.gang),
-                stage('The black lifts.'),
+                stage('The hall fades out; back in the square, where the player stood.'),
             ],
         },
         {

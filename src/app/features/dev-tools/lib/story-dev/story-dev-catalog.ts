@@ -558,7 +558,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.names': {
         chapter: 'A4-7a',
         title: 'Names, out loud',
-        scene: 'Square entry, over the guild hall painting; Nib\'s name back.',
+        scene: 'Square entry after the act card: handed to the guild hall, which tells it with the guild on its floor and sends the player back; Nib\'s name back. Over the guild hall painting only when the hall\'s painting will not load.',
     },
     'epilogue.post': {
         chapter: 'A4-7b',
@@ -803,9 +803,10 @@ export function countStoryLines(storyTree: unknown): number {
 /** The slice of `StoryQuestDef` the chain needs. */
 export interface QuestLike {
     id: string;
-    requires: { dungeonCleared?: string; rankTier?: number; quest?: string };
+    requires: { dungeonCleared?: string; rankTier?: number; quest?: string; beat?: string };
     mission: { dungeonId: string };
     setsFlags: readonly string[];
+    setsBeat?: string;
 }
 
 export interface QuestChain {
@@ -813,6 +814,12 @@ export interface QuestChain {
     quests: readonly string[];
     /** Flags those prerequisites leave behind when claimed. */
     flags: readonly string[];
+    /**
+     * Beats the save needs, without the `spine.` prefix: every
+     * `requires.beat` along the chain, the quest's own included, and the
+     * `setsBeat` each prerequisite leaves behind when claimed.
+     */
+    beats: readonly string[];
     /** Dungeons that must be cleared (the chain's `dungeonCleared`s). */
     clears: readonly string[];
     /** Dungeons that must be OPEN: the quest's own and its chain's mission dungeons. */
@@ -828,14 +835,16 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
     const missing: string[] = [];
     const clears = new Set<string>();
     const opens = new Set<string>();
+    const beats = new Set<string>();
     let rankTier = 1;
     const seen = new Set<string>();
     let current = byId.get(questId);
-    if (!current) return { quests: [], flags: [], clears: [], opens: [], rankTier: 1, missing: [questId] };
+    if (!current) return { quests: [], flags: [], beats: [], clears: [], opens: [], rankTier: 1, missing: [questId] };
     while (current && !seen.has(current.id)) {
         seen.add(current.id);
         if (current.requires.dungeonCleared) clears.add(current.requires.dungeonCleared);
         if (current.requires.rankTier) rankTier = Math.max(rankTier, current.requires.rankTier);
+        if (current.requires.beat) beats.add(current.requires.beat);
         opens.add(current.mission.dungeonId);
         const prior = current.requires.quest;
         if (!prior) break;
@@ -848,7 +857,11 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
         current = next;
     }
     const flags = chain.flatMap(id => byId.get(id)?.setsFlags ?? []);
-    return { quests: chain, flags, clears: [...clears], opens: [...opens], rankTier, missing };
+    for (const id of chain) {
+        const left = byId.get(id)?.setsBeat;
+        if (left) beats.add(left);
+    }
+    return { quests: chain, flags, beats: [...beats], clears: [...clears], opens: [...opens], rankTier, missing };
 }
 
 // ─── Coverage ───

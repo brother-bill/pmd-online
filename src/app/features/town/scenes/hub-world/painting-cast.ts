@@ -65,6 +65,35 @@ const PAINTING_GLYPH_SCALE = 0.6;
 const HOP = { px: 4, ms: 140 } as const;
 
 /**
+ * How a body comes onto the painting (`PaintingCast.enter`): `fade` (every
+ * entrance until doc 70 §14 item 4) fades it in at its mark; `fold` is a
+ * legend arriving out of folded space (Palkia in A3-2a, "Then the air folds,
+ * and Palkia is there too"): a pale flash over the painting, and the body
+ * opening out of a vertical seam at its mark, from no width to its own.
+ */
+export type PaintingArrival = 'fade' | 'fold';
+
+/** An entrance's options: its fade (ms, `fade` only) and how it arrives. */
+export interface PaintingEntrance {
+    inMs?: number;
+    arrive?: PaintingArrival;
+}
+
+/**
+ * The `fold` arrival. The flash is pale and quick, and peaks well under the
+ * door of dusk's own flare (0.45 of a warm color, `playHourBefore`), once per
+ * arrival, so nothing flashes three times a second or near full white (WCAG
+ * 2.3.1). The body starts to open at the flash's peak, while it fades.
+ */
+export const PAINTING_FOLD = {
+    flash: 0xf2f0ff,
+    peak: 0.25,
+    flashInMs: 120,
+    flashOutMs: 450,
+    unfoldMs: 520,
+} as const;
+
+/**
  * Idle per species for those who only stand and turn, Idle and Walk for
  * those who cross the painting, each species declared once with what all its
  * roles need.
@@ -131,16 +160,53 @@ export class PaintingCast<K extends string> {
         return cast;
     }
 
-    /** Bring one more body on (Magnemite in the doorway, Chime late): its species must be in the scene's declaration. */
-    async enter(id: K, role: PaintingRole, inMs?: number): Promise<StageActor | null> {
+    /**
+     * Bring one more body on (Magnemite in the doorway, Chime late): its
+     * species must be in the scene's declaration. `entrance` is the fade's
+     * ms, or how it arrives (`PaintingEntrance`); a `fold` resolves once the
+     * body is open. Under reduced motion every arrival is a cut to the mark:
+     * no fade, no flash, no fold.
+     */
+    async enter(id: K, role: PaintingRole, entrance?: number | PaintingEntrance): Promise<StageActor | null> {
         const stage = this.host.stage;
         if (!stage || !(this.held.canStage ?? this.held.hasBackdrop)) return null;
-        const actor = await stageInPainting({ stage, waypoint: this.host.waypoint }, this.held, role, inMs ?? (this.still ? 0 : 500));
+        const { inMs, arrive = 'fade' } = typeof entrance === 'object' ? entrance : { inMs: entrance };
+        const fold = arrive === 'fold' && !this.still;
+        // A fold pins the body at once and opens it itself.
+        const actor = await stageInPainting({ stage, waypoint: this.host.waypoint }, this.held, role, fold || this.still ? 0 : (inMs ?? 500));
         if (!actor) return null;
         this.actors.set(id, actor);
         this.marks.set(id, role.at);
         this.sizes.set(id, role.scale ?? 1);
+        if (fold) await this.unfold(actor);
         return actor;
+    }
+
+    /**
+     * The `fold` arrival on a body just pinned at full size: shut to a seam
+     * (no width) before the next frame draws it, the pale flash, and from the
+     * flash's peak the body opens to its own width while the flash fades.
+     */
+    private async unfold(actor: StageActor): Promise<void> {
+        const sprite = actor.sprite;
+        const scene = this.host.scene;
+        const width = sprite.scaleX;
+        sprite.scaleX = 0;
+        const F = PAINTING_FOLD;
+        const flash = this.held.flare(F.flash, { peak: F.peak, inMs: F.flashInMs, outMs: F.flashOutMs });
+        await bounded(new Promise<void>(resolve => (scene.time ? scene.time.delayedCall(F.flashInMs, () => resolve()) : resolve())), F.flashInMs + 1000);
+        await bounded(
+            new Promise<void>(resolve => {
+                if (!sprite.active) return resolve();
+                if (!scene.tweens) {
+                    sprite.scaleX = width;
+                    return resolve();
+                }
+                scene.tweens.add({ targets: sprite, scaleX: width, duration: F.unfoldMs, ease: 'Cubic.easeOut', onComplete: () => resolve() });
+            }),
+            F.unfoldMs + 1000,
+        );
+        await bounded(flash, F.flashInMs + F.flashOutMs + 1000);
     }
 
     /** The role's actor while its sprite lives, else null. */

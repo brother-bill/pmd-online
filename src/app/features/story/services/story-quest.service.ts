@@ -7,6 +7,7 @@ import {
 import type { StoryQuestDef, StoryQuestLineKey } from '../config/story-quests';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { SaveService } from '../../../core/services/save/save.service';
+import { StoryStateService } from './story-state.service';
 import { StoryTextDialogComponent } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 
@@ -26,6 +27,7 @@ export class StoryQuestService {
     private readonly save = inject(SaveService);
     private readonly dialogs = inject(DialogService);
     private readonly trans = inject(TranslationService);
+    private readonly storyState = inject(StoryStateService);
 
     async accept(quest: StoryQuestDef): Promise<StoryQuestAcceptance> {
         const result = await this.save.acceptMission(storyQuestToMission(quest));
@@ -35,6 +37,26 @@ export class StoryQuestService {
             });
         }
         return result;
+    }
+
+    /**
+     * What a claimed story quest leaves in the save (doc 05 §3): its
+     * `setsFlags`, and its `setsBeat` when it has one. The caller has paid
+     * the reward already; this writes nothing else.
+     */
+    async recordClaim(quest: StoryQuestDef): Promise<void> {
+        // Read inside the lock: the RP award and the notice flags the board
+        // writes on open are profile writes too, and a spread of a stale flag
+        // map would undo them.
+        await this.save.mutateProfile(current => {
+            const storyFlags = { ...current.storyFlags };
+            for (const flag of quest.setsFlags) storyFlags[flag] = true;
+            return { patch: { storyFlags }, result: null };
+        });
+        // A beat no campaign owns, recorded the way `square.post-intro` is:
+        // through `markBeat`, so its flat mirror flag and its unlock-ledger
+        // row come with it, and a gate's beat kind can wait on the claim.
+        if (quest.setsBeat) await this.storyState.markBeat(quest.setsBeat);
     }
 
     /** The notice wording must stay identical on the board and at the gate. */

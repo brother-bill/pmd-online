@@ -96,6 +96,7 @@ import { followRestCenter } from '../../../shared/lib/rendering/follow-handback'
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
 import { isLaterBossFormeId } from '../lib/boss/boss-phases';
+import { isLaterBossWaveId } from '../lib/boss/boss-waves';
 import { BeamRenderer } from '../lib/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -324,7 +325,7 @@ import { floorExit, storyObjectRoom, storyObjectTiles } from '../lib/story-floor
 import { contentsShinyRoll } from '../lib/floor-contents';
 import type { StoryObjectRoom } from '../lib/story-floor-placement';
 import type { FloorActor, FloorEncounterHost } from './floor-encounter';
-import { readKeeperConditions } from './keeper-scene';
+import { readKeeperConditions, WITNESSED_SKIP_OPTIONS, WITNESSED_SKIP_PROMPT_KEY } from './keeper-scene';
 import type { KeeperLine } from './keeper-scene';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
 import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
@@ -1259,6 +1260,8 @@ export class DungeonScene extends BaseScene {
                     id => scene.progress.isCleared(id),
                 ),
             witnessed: beat => scene.storyDirector.witnessed(beat),
+            hasWitnessed: beat => scene.storyState.hasWitnessed(beat),
+            askSkip: () => scene.askFloorEncounterSkip(),
             pickTile: () => scene.floorEncounterTile(),
             roomIndexAt: pos => scene.roomIndexAt(pos),
             leaderAt: () => scene.player?.currentGridPosition ?? null,
@@ -3847,8 +3850,13 @@ export class DungeonScene extends BaseScene {
             // guest's board that empties early is held until the host has
             // ordered the outro (owner report 2026-11-28, scene-sync.ts).
             // A `phases` boss (owner R82): a forme's fall with another to
-            // come stands the next one up instead of ending the fight.
-            this.turnEngine.setAnnihilationGate(() => !this.bossFloor.holdForNextForme() && this.bossFloor.mayEndFight());
+            // come stands the next one up instead of ending the fight. A
+            // descent crew in waves (doc 71 A4-5c): each wave's fall stands
+            // the next on its tile, and its line holds the fight open.
+            this.turnEngine.setAnnihilationGate(
+                () => !this.bossFloor.holdForNextForme() && !this.bossFloor.holdForNextWave() && this.bossFloor.mayEndFight(),
+            );
+            this.turnEngine.onEnemyLeftBoard = enemy => this.bossFloor.waveLeftBoard(enemy);
             if (this.run.isPit()) {
                 // Pit arenas award the shiny and descend — never a clear
                 this.turnEngine.onAnnihilationVictory = () => this.bossFloor.handlePitBossVictory();
@@ -5519,6 +5527,13 @@ export class DungeonScene extends BaseScene {
             this.bossBackdrop?.destroy();
             this.bossBackdrop = undefined;
             this.testApi.registerBossArenaAmbienceReader(undefined);
+        }
+        // Giratina's turned, inverted arena ends with its floor, and so does
+        // a crew member's chain (Chime's); a same-floor rebuild keeps both,
+        // and they read the rebuilt board (and the arena its leader).
+        if (!sameFloor) {
+            this.bossFloorController?.dropInvertedArena();
+            this.bossFloorController?.dropFightChain();
         }
         this.closeSparResult();
         this.retireLeavingQuestion();
@@ -11896,10 +11911,11 @@ export class DungeonScene extends BaseScene {
                 const enemy = engine.getAllEnemies().find(e => e.id === enemyId);
                 // Re-read: a reinforcement may have named it while we awaited.
                 if (!enemy || this.floorSync.sharedEnemyRoster()?.enemies[enemyId]) continue;
-                // A boss's later forme stood here from the same defeat the
-                // host's stands up from; a roster that does not name it yet
-                // is behind, and removing it would stand the forme after it.
-                if (isLaterBossFormeId(enemyId)) continue;
+                // A boss's later forme (or a crew's later wave) stood here
+                // from the same defeat the host's stands up from; a roster
+                // that does not name it yet is behind, and removing it would
+                // stand the one after it.
+                if (isLaterBossFormeId(enemyId) || isLaterBossWaveId(enemyId)) continue;
                 this.enemyDriftStrikes.delete(enemyId);
                 enemy.stats.hp = 0;
                 engine.removeEntity(enemy);
@@ -15034,6 +15050,30 @@ export class DungeonScene extends BaseScene {
     }
 
     /** A floor encounter's lines as story boxes, holding the input while they are up. */
+    /**
+     * Watch-or-skip before a floor scene this save witnessed early (doc 68
+     * §3.8): the Keeper scene's own question (`WITNESSED_SKIP_PROMPT_KEY`)
+     * in a story box, the input held while it is open. True to skip.
+     */
+    private async askFloorEncounterSkip(): Promise<boolean> {
+        const script = await this.buildDungeonStoryScript();
+        const id = 'witnessed-skip';
+        const line = script.choice(id, WITNESSED_SKIP_PROMPT_KEY, [...WITNESSED_SKIP_OPTIONS]);
+        const held = this.cutsceneActive;
+        this.cutsceneActive = true;
+        try {
+            const ref = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(StoryTextDialogComponent, {
+                data: { lines: [line] },
+                disableClose: true,
+                ...STORY_DIALOG_BACKDROP,
+            });
+            const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            return result?.[id] === 'skip';
+        } finally {
+            this.cutsceneActive = held;
+        }
+    }
+
     private async sayFloorEncounter(def: FloorEncounterDef, lines: readonly KeeperLine[]): Promise<void> {
         if (lines.length === 0) return;
         const script = await this.buildDungeonStoryScript();

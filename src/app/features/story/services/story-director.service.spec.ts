@@ -409,6 +409,55 @@ describe('StoryDirectorService (doc 35 §2)', () => {
     });
 });
 
+describe("StoryDirectorService.vowLog (the Team Log's In your own words)", () => {
+    it('reads the answered vows off the save, in story order, without writing', async () => {
+        const { director, storyState, read } = configure({
+            rankPoints: 0,
+            storyFlags: {},
+            story: {
+                beats: { 'spine.act4.unbinding': true },
+                choices: { 'spine.vow-2': 'both', 'spine.vow-1': 'yes', 'spine.vow-3': 'nonsense' },
+                witnessed: {},
+            },
+        });
+        // A save with no cast yet: the rows still show, with no name to put in them.
+        vi.spyOn(storyState, 'peekCast').mockResolvedValue(null);
+        const before = JSON.stringify(read());
+        const log = await director.vowLog();
+        expect(log.rows.map(row => row.id)).toEqual(['vow-1', 'vow-2', 'kept']);
+        expect(log.partner).toBeNull();
+        expect(JSON.stringify(read())).toBe(before);
+    });
+
+    it('never throws: a failed read is reported and shows nothing', async () => {
+        const { director } = configure({ rankPoints: 0, storyFlags: {} });
+        const reports = TestBed.inject(CrashReportService);
+        const reported = vi.fn();
+        vi.spyOn(reports, 'reportRejection').mockReturnValue(reported);
+        vi.spyOn(TestBed.inject(SaveService), 'getProfile').mockRejectedValue(new Error('closed'));
+        await expect(director.vowLog()).resolves.toEqual({ rows: [], partner: null });
+        expect(reports.reportRejection).toHaveBeenCalledWith('story-director/vow-log');
+        expect(reported).toHaveBeenCalled();
+    });
+
+    it("names the Partner fielded now, for Vow 2's look", async () => {
+        const { director, storyState } = configure({
+            rankPoints: 0,
+            storyFlags: {},
+            story: { beats: {}, choices: { 'spine.vow-2': 'look' }, witnessed: {} },
+        });
+        const partner = { rosterId: 'p', species: 'Pikachu', dexNo: 25, name: 'Sparky', shiny: false };
+        vi.spyOn(storyState, 'peekCast').mockResolvedValue({
+            original: { hero: { ...partner, name: 'Hero' }, partner },
+            current: { hero: { ...partner, name: 'Hero' }, partner },
+        });
+        expect(await director.vowLog()).toEqual({
+            rows: [{ id: 'vow-2', headingKey: 'story.square.log.story.vows.wells', answerKey: 'story.keeper.arceus.first.vow.ask-opt.look' }],
+            partner: 'Sparky',
+        });
+    });
+});
+
 describe('StoryStateService campaign state (doc 35 §8)', () => {
     it('migrates a v1 record on first read without losing a beat', async () => {
         const { storyState, read } = configure({
@@ -1148,6 +1197,32 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         };
         return { ...configure({ rankPoints: 0, storyFlags: {}, story }, cleared), clock };
     }
+
+    it('lists the key items from the beats this save played, never from a witnessed one (doc 71 §21 item 6)', async () => {
+        const { director, storyState } = offlineAct4([...TO_M3, 'act4.terapagos']);
+        const member = (name: string) => ({ rosterId: name, species: 'Pikachu', dexNo: 25, name, shiny: false });
+        const pair = { hero: member('Pip'), partner: member('Ember') };
+        vi.spyOn(storyState, 'peekCast').mockResolvedValue({ original: pair, current: pair });
+        const view = await director.keyItems();
+        expect(view.names).toEqual({ player: 'Pip', partner: 'Ember' });
+        expect(view.items.map(item => [item.def.id, item.state])).toEqual([
+            ['cornerstone-mask', 'passed-on'],
+            ['wellspring-mask', 'passed-on'],
+            ['hearthflame-mask', 'passed-on'],
+            ['stellar-lamp', 'held'],
+        ]);
+        // Watching another player's farewell hands this save no bell.
+        await storyState.markWitnessed('act4.farewell', () => true);
+        expect((await director.keyItems()).items.map(item => item.def.id)).not.toContain('partner-bell');
+    });
+
+    it('still lists the key items when the roster will not read, with no names', async () => {
+        const { director, storyState } = offlineAct4(['act4.okidogi']);
+        vi.spyOn(storyState, 'peekCast').mockRejectedValue(new Error('roster closed'));
+        const view = await director.keyItems();
+        expect(view.names).toBeNull();
+        expect(view.items.map(item => item.def.id)).toEqual(['cornerstone-mask']);
+    });
 
     it("walks every beat from Charizard's letter to the epilogue, the walk held to the next game day", async () => {
         const cleared: string[] = [];

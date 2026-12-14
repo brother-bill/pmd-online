@@ -1919,7 +1919,8 @@
                     "charter": "Carta",
                     "town": "Pueblo",
                     "garden": "Jardín",
-                    "story": "Historia"
+                    "story": "Historia",
+                    "keys": "Objetos clave"
                 },
                 "state": {
                     "remembered": "Recordado",
@@ -1963,7 +1964,23 @@
                     },
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
+                    },
+                    "vows": {
+                        "heading": "Con tus propias palabras",
+                        "lake": "Lo que dijiste en el lago",
+                        "wells": "Lo que dijiste en la montaña de los pozos",
+                        "left": "Lo que dijiste al marcharte",
+                        "kept": "Lo que conservaste"
                     }
+                },
+                "keys": {
+                    "hint": "Lo que el equipo lleva por la historia. Los objetos clave no se gastan ni se venden.",
+                    "placeholder": "El equipo todavía no lleva nada para la historia.",
+                    "state": {
+                        "held": "Lo lleva el equipo",
+                        "passed-on": "Entregado"
+                    },
+                    "carried-by": "Lo lleva {{name}}"
                 }
             },
             "soon": {
@@ -7610,7 +7627,8 @@
                 "playdead": "Hacerse el muerto",
                 "showoff": "Gran número",
                 "shake": "Negar",
-                "dance": "Baile"
+                "dance": "Baile",
+                "little-dance": "Bailecito"
             },
             "portrait": {
                 "happy": "Cara feliz",
@@ -10444,7 +10462,7 @@
                     "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
                 },
                 "outro": {
-                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "1": "El matón huye hacia el Barranco con la máscara agrietada.",
                     "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
                 }
             },
@@ -11428,6 +11446,14 @@
                 "read": "Leerlo",
                 "pay": "Saldar la cuenta",
                 "pay-hint": "La tarifa se paga en el mostrador que nombra este aviso, no aquí en el tablón."
+            },
+            "region": {
+                "title": "Tablón de {{region}}",
+                "empty": "No hay nada publicado para {{region}} por ahora."
+            },
+            "lastlight": {
+                "title": "Tablón de Lastlight",
+                "empty-accepted": "No has aceptado nada de este tablón."
             }
         },
         "ledger": {
@@ -11594,6 +11620,50 @@
                     "use-named": "Empezar una historia con {{title}}",
                     "lines": "Diálogos de la historia ({{n}})",
                     "missing": "Esa plantilla no se puede usar en esta partida."
+                }
+            },
+            "lines": {
+                "open": "Líneas",
+                "open-named": "Líneas de {{title}}",
+                "title": "Líneas: {{title}}",
+                "hint": "Cada línea de esta escena, en el orden del guion, con todas las opciones de cada elección. Sugiere una redacción mejor para cualquiera, en cualquier idioma.",
+                "offline": "Para sugerir una redacción mejor hace falta el servidor del juego, y esta versión no tiene.",
+                "empty": "Esta escena no tiene líneas que mostrar.",
+                "answer": "Tu respuesta",
+                "narration": "Narración",
+                "who": {
+                    "hero": "Tú",
+                    "partner": "Tu compañero"
+                }
+            },
+            "suggest": {
+                "open": "Sugerir",
+                "open-named": "Sugerir una nueva redacción para la línea {{n}}, {{who}}",
+                "heading": "Sugerir una nueva redacción",
+                "language": "Idioma",
+                "current": "La línea en el archivo de idioma",
+                "missing": "Aún no hay traducción.",
+                "text": "Tu redacción",
+                "note": "Una nota para quien revisa (opcional)",
+                "hint": "Deja como están los nombres entre llaves dobles y las marcas entre corchetes: ahí el juego pone un nombre o da estilo a una palabra.",
+                "send": "Enviar",
+                "back": "Volver",
+                "texts-failed": "No se pudo cargar la línea. Revisa tu conexión e inténtalo de nuevo.",
+                "status": {
+                    "sending": "Enviando…",
+                    "sent": "Enviado. ¡Gracias! Espera a que el responsable lo revise. Una nueva sugerencia para esta línea sustituye a esta.",
+                    "empty": "Escribe primero la nueva redacción.",
+                    "unchanged": "La línea ya dice eso. Cambia algo y envíalo.",
+                    "markup": "El juego no puede mostrar ese marcado. Deja solo las marcas que ya tiene la línea.",
+                    "invalid": "No se pudo enviar. Una línea admite hasta {{text}} caracteres y una nota hasta {{note}}.",
+                    "signed-out": "No has iniciado sesión, así que no se envió nada. Inicia sesión desde Ajustes y vuelve a enviarlo: tu redacción sigue aquí.",
+                    "cap-reached": "Ya tienes {{n}} sugerencias esperando revisión. Podrás enviar más cuando se revisen algunas.",
+                    "line-gone": "Esta línea ya no está en el texto más reciente del juego. Actualiza el juego para ver la historia como es ahora.",
+                    "line-changed": "El texto más reciente del juego para esta línea es distinto del tuyo. Actualiza el juego y sugiere un cambio a la nueva redacción.",
+                    "throttled": "Son muchas sugerencias a la vez. Espera un minuto y vuelve a enviarlo.",
+                    "unavailable": "Ahora mismo no se puede comprobar el texto del juego. Inténtalo dentro de unos minutos.",
+                    "failed": "No se envió: no se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+                    "unavailable-build": "Las sugerencias necesitan el servidor del juego, y esta versión no tiene."
                 }
             }
         },
@@ -12552,6 +12622,9 @@
                 "report": {
                     "1": "BZZT. Índice de bienes robados: ciento cuatro. Índice de devueltos: pendiente. …BZZT. Esto complica el expediente.",
                     "2": "Todo complica tu expediente."
+                },
+                "panel": {
+                    "title": "El alijo"
                 }
             },
             "chime": {
@@ -15101,6 +15174,11 @@
                         "1": "Más fuerte. Sin duda más fuerte. Volved cuando la montaña se quede demasiado callada."
                     }
                 }
+            },
+            "witnessed-skip": "Ya viste esta escena antes, con otro equipo. Cualquier decisión que haya en ella sigue siendo tuya. ¿Verla de nuevo?",
+            "witnessed-skip-opt": {
+                "watch": "Verla",
+                "skip": "Saltarla"
             }
         },
         "act4": {
@@ -18620,6 +18698,7 @@
                 "speed-boost": "¡Impulso de {{name}} aumentó su velocidad de movimiento!",
                 "aftermath": "¡Resquicio de {{name}} estalló!",
                 "blocked-move": "¡{{ability}} de {{name}} bloqueó {{move}}!",
+                "bounced": "¡{{ability}} de {{name}} devolvió {{move}}!",
                 "shrugged": "¡{{ability}} de {{name}} hizo que el ataque no le afectara!",
                 "prevents-explosions": "¡{{ability}} de {{name}} impide las explosiones!",
                 "anger-point": "¡{{ability}} de {{name}} subió al máximo su Ataque y su At. Esp.!",
@@ -19346,6 +19425,7 @@
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!",
                 "forme-change": "¡{{name}} se levantó en una nueva Forma!",
+                "wave": "¡{{name}} entró en el combate!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: ¡Perdón! Perdón. ¿Estás bien?",

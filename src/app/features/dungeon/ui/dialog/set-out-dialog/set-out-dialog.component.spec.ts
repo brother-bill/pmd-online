@@ -89,6 +89,8 @@ describe('SetOutDialogComponent', () => {
     /** The home wallet the save holds (`profile.money`). */
     let wallet = 0;
     let cleared = true;
+    /** Every dungeon unlocked, not Tiny Woods alone (`ProgressService.isUnlocked`). */
+    let unlockAll = false;
     let peers: {
         peerId: string;
         species: string;
@@ -124,6 +126,7 @@ describe('SetOutDialogComponent', () => {
         partyLevel = 20;
         wallet = 0;
         cleared = true;
+        unlockAll = false;
         peers = [];
         inWorld = false;
         arrivedRegions = new Set(['the-hometown-wilds']);
@@ -166,7 +169,7 @@ describe('SetOutDialogComponent', () => {
                 {
                     provide: ProgressService,
                     useValue: {
-                        isUnlocked: (id: string) => id === TINY_WOODS.id,
+                        isUnlocked: (id: string) => unlockAll || id === TINY_WOODS.id,
                         isRegionArrived: (id: string) => arrivedRegions.has(id),
                         isCleared: () => cleared,
                     },
@@ -1479,7 +1482,7 @@ describe('SetOutDialogComponent', () => {
             const head = heading()!;
             expect(head.tagName).toBe('H3');
             expect(head.textContent).toContain(enText('story.line.main.name'));
-            // Read as two phrases, never run together ("Main StoryAct 2 of 3").
+            // Read as two phrases, never run together ("Main StoryAct 2 of 4").
             expect(head.textContent!.replace(/\s+/g, ' ').trim()).toBe(
                 `${enText('story.line.main.name')} ${enInstant('set_out.story.line_act', { n: 2, total: CAMPAIGN_ROUTE.length })}`,
             );
@@ -2235,7 +2238,7 @@ describe('SetOutDialogComponent', () => {
             tab('set_out.tab.story.name').click();
             await settle();
             const acts = groupButtons().filter(b => b.getAttribute('data-kind') === 'act');
-            expect(acts).toHaveLength(3);
+            expect(acts).toHaveLength(4);
             const fold = acts.find(b => b.getAttribute('aria-expanded') !== null)!;
             const before = fold.getAttribute('aria-expanded');
             const name = (b: HTMLButtonElement) => b.querySelector('.group-name')!.textContent;
@@ -2290,6 +2293,7 @@ describe('SetOutDialogComponent', () => {
                 clearedIds: [TINY_WOODS.id],
                 rankTier: 0,
                 storyFlags: {},
+                beats: new Set<string>(),
                 claimedQuestIds: [],
                 acceptedQuestIds: [],
             }).filter(quest => quest.mission.dungeonId === TINY_WOODS.id);
@@ -2321,6 +2325,32 @@ describe('SetOutDialogComponent', () => {
             await settle();
             const node = pane().querySelector('app-gate-map button.node[data-node="the-hometown-wilds"]')!;
             expect(node.querySelector('.sr-only')!.textContent).toContain(spoken);
+        });
+
+        it("never offers Kirlia's quests: they are posted on Lastlight's own board (doc 71 §15 item 16)", async () => {
+            // A4-2a played and every door open: the square's quests are still offered here.
+            storyBeats = { 'spine.act1.tutorial': true, 'spine.act4.lastlight': true };
+            unlockAll = true;
+            // The same save on Lastlight's board is offered the rumor, so the
+            // gate's leaving it out is the board's doing, not a closed door.
+            expect(
+                availableStoryQuests({
+                    tutorialSettled: true,
+                    unlockedIds: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                    clearedIds: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                    rankTier: 0,
+                    storyFlags: {},
+                    beats: new Set(['act1.tutorial', 'act4.lastlight']),
+                    claimedQuestIds: [],
+                    acceptedQuestIds: [],
+                    board: 'lastlight',
+                }).map(quest => quest.id),
+            ).toEqual(['loyal-three-rumor']);
+            const { ref } = await openFree();
+            await settle();
+            const offered = (ref.componentInstance!['storyQuests'] as () => { id: string }[])().map(quest => quest.id);
+            expect(offered).toContain('whismur-lost-sibling');
+            expect(offered).not.toContain('loyal-three-rumor');
         });
 
         it('a place shows its local wildlife under a heading', async () => {

@@ -1,5 +1,6 @@
 import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { BALANCE } from '../../src/app/shared/config/balance.config';
 import { DEFAULT_STARTER, openApp } from '../helpers/boot';
 import { mirrorAssets } from '../helpers/asset-mirror';
 import { routeWaresStock } from '../helpers/wares-stock';
@@ -34,6 +35,16 @@ import { IPHONE_13_PRO_INSETS, setSafeAreaInsets, type SafeAreaInsets } from '..
  *     safe area, and the X is what a tap at its center hits;
  *  4. a real Tab moves focus to a control in the dialog that shows the
  *     game's focus ring and is not under the pinned title.
+ *
+ * One more test on the same page, at the upright shape: a SIDEWAYS swipe on
+ * a paged grid (Kecleon's mega counter, which always has a second page)
+ * turns exactly one page, a short
+ * one turns none, the swipe's lift presses no ware, and a tap on a ware
+ * still presses it (doc 29 §3.4, `DragPage` on `PmdIconGridDirective` and
+ * `PmdCursorListDirective`). The lists take only the sideways move
+ * (`touch-action: pan-y`), so the reach-the-last-control drags above, which
+ * start in the middle of the column and often on a list, are the guard that
+ * the vertical scroll was kept.
  *
  * The story box is the one dialog that keeps its own box there
  * (`phoneLayout="keep"`: it sits at the bottom of the scene it narrates):
@@ -397,6 +408,69 @@ async function reachAndTapLast(page: Page, where: string, reader = false): Promi
     return tapped && result === 'hit' ? null : `${where}: a tap on "${name}" ${result === 'missed' ? 'landed elsewhere' : 'clicked nothing'}`;
 }
 
+/**
+ * A finger dragged `dx` CSS px sideways from `from` and lifted: CDP touch
+ * points, as `touchScroll` sends them. Waits for the lift's `pointerup` (or a
+ * `pointercancel`, had the browser taken the touch for a pan) to reach the
+ * page, and two frames for what it rendered, so the caller reads the state
+ * the swipe left. `__swipeClicks` counts the clicks that reached the window's
+ * BUBBLE phase meanwhile: a click a list swallowed (capture phase, on its
+ * host) never gets there.
+ */
+async function touchSwipe(page: Page, from: { x: number; y: number }, dx: number): Promise<void> {
+    await page.evaluate(() => {
+        const w = window as unknown as { __swipeLifted?: boolean; __swipeClicks?: number; __swipeOff?: AbortController };
+        w.__swipeOff?.abort();
+        const off = new AbortController();
+        w.__swipeOff = off;
+        w.__swipeLifted = false;
+        w.__swipeClicks = 0;
+        const lifted = () => (w.__swipeLifted = true);
+        window.addEventListener('pointerup', lifted, { capture: true, signal: off.signal });
+        window.addEventListener('pointercancel', lifted, { capture: true, signal: off.signal });
+        window.addEventListener('click', () => (w.__swipeClicks = (w.__swipeClicks ?? 0) + 1), { signal: off.signal });
+    });
+    const cdp = await page.context().newCDPSession(page);
+    try {
+        const y = Math.round(from.y);
+        const steps = 8;
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: Math.round(from.x), y }] });
+        for (let step = 1; step <= steps; step++) {
+            await cdp.send('Input.dispatchTouchEvent', {
+                type: 'touchMove',
+                touchPoints: [{ x: Math.round(from.x + (dx * step) / steps), y }],
+            });
+        }
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    } finally {
+        await cdp.detach();
+    }
+    await page.waitForFunction(() => (window as unknown as { __swipeLifted?: boolean }).__swipeLifted === true, undefined, {
+        timeout: 5_000,
+    });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+/** The topmost dialog's column, the same on two reads a frame apart: it is not scrolling. */
+const COLUMN_AT_REST = (): Promise<boolean> =>
+    new Promise<boolean>(resolve => {
+        const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
+        const column = pane?.querySelector<HTMLElement>('app-pmd-dialog-frame > .frame-column-shell > .frame-column');
+        const before = column?.scrollTop;
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve(!!column && column.scrollTop === before)));
+    });
+
+/** The shelf's page as the rail counts it and the first ware on it, read together. */
+const SHELF_PAGE = (): { counter: string; first: string } => {
+    const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
+    const grid = pane?.querySelector<HTMLElement>('[data-pmd-icon-window]');
+    const rail = grid?.parentElement?.querySelector('app-pmd-cursor-rail .counter');
+    return {
+        counter: rail?.textContent?.trim() ?? '',
+        first: grid?.querySelector('[role="gridcell"] button')?.getAttribute('aria-label') ?? '',
+    };
+};
+
 /** After a real Tab: focus is in the dialog, ringed, and not under the pinned title. */
 const FOCUS_FAULT = (where: string): string | null => {
     const pane = [...document.querySelectorAll<HTMLElement>('.cdk-overlay-pane:has(> cdk-dialog-container)')].pop();
@@ -531,4 +605,91 @@ test.describe('a phone: every audited dialog fills the screen and keeps every co
             expect(faults, `${shape.name}: the fill layout (PmdDialogFrameComponent, "Filling a phone's screen")`).toEqual([]);
         });
     }
+
+    test('upright 390x844: a sideways swipe turns one page of a shelf, and a tap still presses a ware', async () => {
+        // The mega counter: it carries every mega stone, whatever the day,
+        // so its shelf always has a second page (the green counter's 6 to 10
+        // wares a day can fit one).
+        const shape = SHAPES[2];
+        await page.setViewportSize(shape.viewport);
+        await setSafeAreaInsets(page, shape.insets);
+        const frame = page.locator('.cdk-overlay-pane > cdk-dialog-container app-pmd-dialog-frame');
+        await open(page, frame, 'megashop');
+        const grid = frame.locator('[data-pmd-icon-window]').first();
+        await expect(grid).toHaveCSS('touch-action', 'pan-y');
+        const start = await page.evaluate(SHELF_PAGE);
+        expect(start.counter, 'the shelf has a second page on a phone').toMatch(/^\S+ 1 \/ ([2-9]|\d\d+)$/);
+
+        /** A ware's cell, brought on screen: where a finger touches it, checked to land on it. */
+        const cellAt = async (index: number) => {
+            const cell = grid.locator('[role="gridcell"] button').nth(index);
+            await cell.scrollIntoViewIfNeeded();
+            // A page turn that moves focus can scroll the column to the new
+            // cursor, and a touch on a coasting column only stops it: no
+            // click (`reachAndTapLast`). So aim once it is at rest.
+            await page.waitForFunction(COLUMN_AT_REST, undefined, { timeout: 5_000 });
+            const box = (await cell.boundingBox())!;
+            const at = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+            expect(
+                await cell.evaluate((el, p) => {
+                    const hit = document.elementFromPoint(p.x, p.y);
+                    return !!hit && el.contains(hit);
+                }, at),
+                `a finger at ware ${index} touches it`,
+            ).toBe(true);
+            return { at, width: box.width };
+        };
+        const gridBox = (await grid.boundingBox())!;
+        const clicks = () => page.evaluate(() => (window as unknown as { __swipeClicks?: number }).__swipeClicks ?? 0);
+
+        // Under the threshold, and past Chromium's touch slop so it is no tap:
+        // nothing turns.
+        const short = Math.max(16, BALANCE.listDragPageMinPx - 6);
+        const first = await cellAt(0);
+        await touchSwipe(page, first.at, -short);
+        expect(await page.evaluate(SHELF_PAGE), 'a short slip turns nothing').toEqual(start);
+
+        // Past it: exactly one page, and the lift pressed no ware.
+        const long = Math.min(gridBox.width * 0.6, Math.max(BALANCE.listDragPageMinPx * 3, first.width));
+        await touchSwipe(page, { x: Math.min(first.at.x + long / 2, gridBox.x + gridBox.width - 4), y: first.at.y }, -long);
+        await expect.poll(() => page.evaluate(SHELF_PAGE).then(p => p.counter)).not.toBe(start.counter);
+        const turned = await page.evaluate(SHELF_PAGE);
+        expect(turned.counter, 'one swipe, one page').toBe(start.counter.replace(/ 1 \//, ' 2 /'));
+        expect(turned.first, 'the window moved').not.toBe(start.first);
+        expect(await clicks(), "the swipe's lift pressed nothing").toBe(0);
+
+        // A finger the other way turns back.
+        const back = await cellAt(0);
+        await touchSwipe(page, { x: Math.max(back.at.x - long / 2, gridBox.x + 4), y: back.at.y }, long);
+        await expect.poll(() => page.evaluate(SHELF_PAGE)).toEqual(start);
+
+        // A real tap on a ware still presses it: its click reaches the ware
+        // (no list swallowed it), and the shop puts its cursor there.
+        const ware = await cellAt(1);
+        const name = await grid.locator('[role="gridcell"] button').nth(1).getAttribute('aria-label');
+        await page.evaluate(() => {
+            const w = window as unknown as { __tapped?: string | null; __swipeOff?: AbortController };
+            w.__swipeOff?.abort();
+            const off = new AbortController();
+            w.__swipeOff = off;
+            w.__tapped = null;
+            window.addEventListener(
+                'click',
+                event => {
+                    const cell = event.target instanceof Element ? event.target.closest('[role="gridcell"] button') : null;
+                    w.__tapped = cell?.getAttribute('aria-label') ?? '(not a ware)';
+                },
+                { signal: off.signal },
+            );
+        });
+        await fingerTap(page, ware.at.x, ware.at.y);
+        await expect
+            .poll(() => page.evaluate(() => (window as unknown as { __tapped?: string | null }).__tapped), {
+                message: 'a tap on a ware clicks it',
+            })
+            .toBe(name);
+        await expect(grid.locator('[role="gridcell"] button[tabindex="0"]')).toHaveAttribute('aria-label', name!);
+        await page.evaluate(() => (window as unknown as { __swipeOff?: AbortController }).__swipeOff?.abort());
+        await closeAll(page, frame, 'megashop');
+    });
 });

@@ -19,6 +19,7 @@ import type {
 } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { storyMapCues, type StoryMapStage } from '../../lib/story-map/story-map';
+import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { cueLines } from './line-cues';
 import { castLines, lightScene, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
@@ -201,6 +202,14 @@ export interface Act2SquareContext {
      * context), the scene plays without it.
      */
     map?: StoryMapStage;
+    /**
+     * Nib's stash labels on screen (`stash-labels.ts`, doc 70 §14 item 7):
+     * A3-3b puts them up for its labels and singles out each as it is read,
+     * and A3-4a for Nib's look along the shelves. The story host takes the
+     * panel down when the scene ends. Absent (a spec's stand-in context), the
+     * labels are the narrator's lines alone.
+     */
+    stash?: StashLabelsStage;
 }
 
 export const ACT2_SQUARE_DEX_NOS = Object.values(ACT2_SQUARE_CAST).map(member => member.dexNo);

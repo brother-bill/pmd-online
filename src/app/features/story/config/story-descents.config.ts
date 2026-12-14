@@ -46,8 +46,28 @@ export interface StoryDescentDef {
      * Three (doc 71 A4-5c, Phase 1). A member with `mercy` reads that
      * `loyal-mercy-*` choice: `kind` brings it in weaker
      * (`BALANCE.loyalMercyHpScale`), the one mechanical ripple (doc 71 §13).
+     * Members with a `wave` stand one at a time (`descentCrewOpening`,
+     * `boss-waves.ts`).
      */
     crew?: readonly DescentCrewMember[];
+    /**
+     * Floors of the descent that play dark unless the team has lit them
+     * (doc 71 §8): the Chasm's B30F to B39F, lit by Terapagos's Stellar
+     * Lamp. The Lamp is not an item (doc 71 §21 item 6): `litBy` is the beat
+     * whose having played lights the band, read from each client's own save
+     * (`DungeonRunService.applyStoryDescent`). Darkness is local
+     * presentation, so two members of one party may see the band
+     * differently; nothing replicated reads it.
+     */
+    dark?: DescentDarkBand;
+}
+
+/** A descent's dark band and the beat that lights it. */
+export interface DescentDarkBand {
+    /** Inclusive, 1-based floors, as `DarknessBand.floors` counts them. */
+    floors: readonly [number, number];
+    /** The beat id (no `spine.` prefix) that lights the band once played. */
+    litBy: string;
 }
 
 export interface DescentCrewMember {
@@ -55,18 +75,44 @@ export interface DescentCrewMember {
     dexNo: number;
     /** The `loyal-mercy-<friend>` choice id whose `kind` answer weakens this member. */
     mercy?: string;
+    /**
+     * The wave this member fights in (doc 71 A4-5c: "three waves … one at a
+     * time"), counted from 1. A member with no wave stands from the start;
+     * wave 1 stands beside it, and each later wave stands on the tile the
+     * one before it fell on (`boss-waves.ts`). One member per wave.
+     */
+    wave?: number;
 }
 
 /**
- * Phase 1 of the finale: Pecharunt, then the Loyal Three, each answering to
- * the team's `loyal-mercy-*` (doc 71 §13.2, `loyalMercyChoiceId`).
+ * Phase 1 of the finale: Pecharunt, then the Loyal Three as three waves,
+ * one at a time, each answering to the team's `loyal-mercy-*` (doc 71
+ * §13.2, `loyalMercyChoiceId`).
  */
 export const CHASM_CREW: readonly DescentCrewMember[] = [
     { species: 'Pecharunt', dexNo: 1025 },
-    { species: 'Okidogi', dexNo: 1014, mercy: 'loyal-mercy-okidogi' },
-    { species: 'Munkidori', dexNo: 1015, mercy: 'loyal-mercy-munkidori' },
-    { species: 'Fezandipiti', dexNo: 1016, mercy: 'loyal-mercy-fezandipiti' },
+    { species: 'Okidogi', dexNo: 1014, mercy: 'loyal-mercy-okidogi', wave: 1 },
+    { species: 'Munkidori', dexNo: 1015, mercy: 'loyal-mercy-munkidori', wave: 2 },
+    { species: 'Fezandipiti', dexNo: 1016, mercy: 'loyal-mercy-fezandipiti', wave: 3 },
 ];
+
+/**
+ * The crew members whose wave comes after the first, in the order they
+ * stand (wave 2, then 3 …); empty for a crew with no waves.
+ */
+export function descentCrewWaves(crew: readonly DescentCrewMember[]): DescentCrewMember[] {
+    return crew.filter(member => member.wave !== undefined).sort((a, b) => (a.wave ?? 0) - (b.wave ?? 0));
+}
+
+/**
+ * The members standing when the fight opens, in spawn-slot order: every
+ * member with no wave, and the first wave. A crew with no waves stands
+ * whole, as before.
+ */
+export function descentCrewOpening(crew: readonly DescentCrewMember[]): DescentCrewMember[] {
+    const first = descentCrewWaves(crew)[0];
+    return crew.filter(member => member.wave === undefined || member === first);
+}
 
 /** Act 4's eight (doc 71 §1: lengths as approved in §17 Q4, the band as lowered in R59). */
 export const STORY_DESCENTS: readonly StoryDescentDef[] = [
@@ -77,7 +123,15 @@ export const STORY_DESCENTS: readonly StoryDescentDef[] = [
     { dungeonId: 'forest-path', beat: 'act4.fezandipiti', floors: 15, levelIndex: 50 },
     { dungeonId: 'uproar-forest', beat: 'act4.ogerpon', floors: 20, levelIndex: 51 },
     { dungeonId: 'crystal-cave-depths', beat: 'act4.terapagos', floors: 20, levelIndex: 53 },
-    { dungeonId: 'silent-chasm', beat: 'act4.pecharunt', floors: 40, levelIndex: 54, crew: CHASM_CREW },
+    {
+        dungeonId: 'silent-chasm',
+        beat: 'act4.pecharunt',
+        floors: 40,
+        levelIndex: 54,
+        crew: CHASM_CREW,
+        // Doc 71 §8: the Stellar Lamp is Terapagos's beat (A4-3b, optional).
+        dark: { floors: [30, 39], litBy: 'act4.terapagos' },
+    },
 ];
 
 /** The descent a run of `dungeonId` is, when the director handed it `beat`. */
@@ -89,12 +143,20 @@ export function storyDescentFor(dungeonId: string, beat: string | null | undefin
 /**
  * The capped copy of a registry dungeon: `floors` regular floors, then the
  * Keeper. Never longer than the dungeon itself.
+ *
+ * `lit` says whether the team holds what lights the descent's dark band
+ * (`StoryDescentDef.dark`); unlit, the band goes on the copy's `darkness`,
+ * which `darknessForFloor` reads on every floor build. Lit, or a descent
+ * with no band, the copy keeps the registry row's darkness (none today).
  */
-export function storyDescentDungeon(def: DungeonDef, descent: StoryDescentDef): DungeonDef {
+export function storyDescentDungeon(def: DungeonDef, descent: StoryDescentDef, lit = false): DungeonDef {
     const floors = Math.max(1, Math.min(def.floors, descent.floors - 1));
+    const dark = descent.dark && !lit ? { darkness: [{ floors: descent.dark.floors, level: 'dark' as const }] } : {};
     const crew = descent.crew;
-    if (!crew?.length) return { ...def, floors };
-    return { ...def, floors, boss: { ...def.boss, species: crew[0].species, dexNo: crew[0].dexNo, count: crew.length } };
+    if (!crew?.length) return { ...def, floors, ...dark };
+    // One spawn slot per body standing at the start: later waves stand on a fallen one's tile.
+    const opening = descentCrewOpening(crew);
+    return { ...def, floors, ...dark, boss: { ...def.boss, species: opening[0].species, dexNo: opening[0].dexNo, count: opening.length } };
 }
 
 /**

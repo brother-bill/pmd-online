@@ -378,6 +378,7 @@ class KeeperConverter {
             out.push(...this.block(spec.challenge, before));
             out.push({ kind: 'direction', do: 'pause', ms: BALANCE.playerStories.keeperFightCutMs });
             for (const change of spec.formeChanges ?? []) out.push(...this.block(change.beats, after));
+            for (const wave of spec.waveBreaks ?? []) out.push(...this.block(wave.beats, after));
             out.push({ kind: 'direction', do: 'flash', times: 1 });
         }
         out.push(...this.block(spec.outro, after));
@@ -424,7 +425,8 @@ function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection>): Sce
             kind: 'direction',
             do: 'shade',
             id: entry.shade,
-            ...(entry.hop !== undefined ? { hop: entry.hop } : {}),
+            // A pack's shade has no little dance (`dance`); its nearest is one hop.
+            ...(entry.hop !== undefined ? { hop: entry.hop } : entry.dance ? { hop: 1 } : {}),
             ...(entry.to ? { to: { x: entry.to.x, y: entry.to.y } } : {}),
             ...(entry.ms !== undefined ? { ms: entry.ms } : {}),
             ...(entry.out ? { out: true as const } : {}),
@@ -485,6 +487,8 @@ function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection>): Sce
     if ('anim' in entry) {
         return { kind: 'direction', do: 'anim', who: entry.anim, name: entry.name, ...(entry.fallback ? { fallback: entry.fallback } : {}) };
     }
+    // A pack has no little dance (`{ dance }`, little-dance.ts): its nearest is the dance's own Hop.
+    if ('dance' in entry) return { kind: 'direction', do: 'anim', who: entry.dance, name: 'Hop' };
     return { kind: 'direction', do: 'rings', look: entry.rings, ...(entry.on ? { on: entry.on } : {}) };
 }
 

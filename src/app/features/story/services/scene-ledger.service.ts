@@ -10,7 +10,7 @@ import { migrateStoryRecord } from '../lib/story-record';
 import { storyCampaigns } from '../lib/campaign-registry';
 import { StoryScript } from '../lib/story-script';
 import { hasSeenBeat, ledgerReplayLines, sceneLedgerActs, sceneLedgerGroups } from '../lib/scene-ledger';
-import type { LedgerMemory, SceneLedgerAct, SceneLedgerGroup, SceneLedgerScripts } from '../lib/scene-ledger';
+import type { LedgerMemory, LedgerSpeaker, SceneLedgerAct, SceneLedgerGroup, SceneLedgerScripts } from '../lib/scene-ledger';
 // Side-effecting import: registers the campaigns that ship with the game.
 import '../lib/campaigns';
 
@@ -25,6 +25,20 @@ export const SCENE_LEDGER_SCRIPTS = new InjectionToken<() => Promise<SceneLedger
     providedIn: 'root',
     factory: () => () => Promise.resolve(new Map()),
 });
+
+/** A scene's lines in the game language (`SceneLedgerService.lineReader`). */
+export interface SceneLineReader {
+    /** The line's words, its holes filled for this save, marks kept. */
+    text(key: string): string;
+    /** Who says it; null for narration. */
+    speaker(who: LedgerSpeaker): string | null;
+}
+
+/** The hero's and the Partner's names on a save with no team yet (never reached from the hub, but never blank). */
+export const SCENE_LINE_FALLBACK_NAMES = {
+    hero: 'story.ledger.lines.who.hero',
+    partner: 'story.ledger.lines.who.partner',
+} as const;
 
 /** Why a replay cannot stage its scene right now, so it is read in the story box instead. */
 export type SceneStageBlock =
@@ -269,6 +283,32 @@ export class SceneLedgerService {
             session.retire();
         }
         return true;
+    }
+
+    /**
+     * How a scene's lines read in the game language for this save, for the
+     * Lines list (#6273): the words with `{{player}}`, `{{partner}}` and
+     * `{{nib}}` filled in as the story box fills them, and who says each.
+     * Always the BASE key's words, never the Partner's species variant: the
+     * base key is the line a suggestion names. Reads the save, never writes.
+     */
+    async lineReader(): Promise<SceneLineReader> {
+        const [cast, params] = await Promise.all([this.storyState.peekCast(), this.storyState.storyParams()]);
+        const t = (key: string): string => {
+            const value: unknown = this.trans.instant(key, params);
+            return typeof value === 'string' ? value : key;
+        };
+        const script = cast ? new StoryScript(this.trans, cast.current, params) : null;
+        return {
+            text: key => (script ? script.t(key) : t(key)),
+            speaker: who => {
+                if (who === 'narrator') return null;
+                if (who === 'hero') return cast?.current.hero.name ?? t(SCENE_LINE_FALLBACK_NAMES.hero);
+                if (who === 'partner') return cast?.current.partner.name ?? t(SCENE_LINE_FALLBACK_NAMES.partner);
+                if ('voice' in who) return t(who.voice);
+                return who.name ?? this.storyState.speciesName(who.species);
+            },
+        };
     }
 
     /** What the save remembers, read once from local RxDB (never the network). */

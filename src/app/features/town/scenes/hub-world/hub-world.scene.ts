@@ -1,6 +1,7 @@
 import { SquareGuildLight } from './square-lighting';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import Phaser from 'phaser';
+import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
 import { inject, isDevMode } from '@angular/core';
@@ -96,6 +97,7 @@ import {
 import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
+import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
@@ -154,7 +156,7 @@ import {
 import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
-import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
+import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
@@ -401,6 +403,15 @@ const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
 };
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
+/**
+ * What a square visit's repeat stutter came to (`squareStutterReport`):
+ * `none` (outside the window, or the roll missed), `armed` (waiting on its
+ * delay), `skipped` (something held the screen when it was due), `over`
+ * (A3-2a played since the roll), `playing`, `played`, `interrupted` (a scene
+ * or a dialog came up mid-flicker) or `cancelled` (the visit ended).
+ */
+export type SquareStutterOutcome = 'none' | 'armed' | 'skipped' | 'over' | 'playing' | 'played' | 'interrupted' | 'cancelled';
+
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
 
 /** A road's live state this visit — the parts the base class does not own. */
@@ -463,6 +474,8 @@ export class HubWorldScene extends DistrictScene {
     private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** The Return's risen voices are canvas text: each is said to a screen reader too (`Act4SquareContext.announce`). */
+    private readonly storyAnnouncer = inject(LiveAnnouncer);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
     private readonly gallery = inject(AssetGalleryService);
@@ -606,6 +619,17 @@ export class HubWorldScene extends DistrictScene {
     private squareWeatherRevealed = false;
     /** What the last entry's weather did at the reveal (`squareWeatherEntryReport`). */
     private squareWeatherEntry?: SquareWeatherEntry;
+    /**
+     * This visit's repeat stutter (doc 70 §3 A3-0a, `square-stutter.ts`):
+     * the visit it was rolled for, its timer while armed, its look while
+     * it plays, and what it came to (`squareStutterReport`).
+     */
+    private squareStutter?: {
+        visit: number;
+        timer?: Phaser.Time.TimerEvent;
+        look?: SquareStutterHandle;
+        outcome: SquareStutterOutcome;
+    };
 
     /** The townsfolk the story stands up this visit (`townsfolkReport`). */
     private townsfolkExpected: string[] = [];
@@ -862,6 +886,8 @@ export class HubWorldScene extends DistrictScene {
         this.twoWeathersSaid = undefined;
         this.squareWeatherStaging = undefined;
         this.squareWeatherRevealed = false;
+        this.cancelSquareStutter();
+        this.squareStutter = undefined;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
@@ -1078,6 +1104,9 @@ export class HubWorldScene extends DistrictScene {
         // fetched, so the wait is the story's read of the save, and it is
         // bounded (`squareWeatherForReveal`).
         this.squareWeatherStaging = this.trackDebugLifecycle(this.refreshSquareWeather(), false, 'square weather');
+        // …and, from A3-0a until A3-2a, maybe one short stutter of the day
+        // grade later in this visit (doc 70 §3). Nothing waits on it.
+        void this.armSquareStutter();
         void this.trackDebugLifecycle(this.squareStaging.then(() => this.createSquareV4Extras()), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
@@ -3893,6 +3922,10 @@ export class HubWorldScene extends DistrictScene {
                         const nickname = await this.storyState.getChoice(NIB_NICKNAME_CHOICE_ID);
                         const hadNickname = (NIB_NICKNAMES as readonly string[]).includes(nickname ?? '');
                         if (!alive()) return null;
+                        // Told in the guild hall itself (`guild-hall-story.ts`), which
+                        // records it and sends the player back here; over the
+                        // `guild-hall` painting only when the hall's will not load.
+                        if (await this.handOffGuildHallStory({ beat: NIB_NAME_RETURNED_BEAT, hadNickname }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playNames(ctx, { hadNickname }), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -4027,6 +4060,7 @@ export class HubWorldScene extends DistrictScene {
                     restagePost,
                     weatherSky: spec => weatherSkyTexture(this, this.sheetLoader, spec),
                     map: this.storyMap,
+                    stash: this.stashLabels,
                 }),
             animations ?? (cast ? act2SquareAnimations(cast) : []),
         );
@@ -4038,6 +4072,7 @@ export class HubWorldScene extends DistrictScene {
             ...ctx,
             playMusic: track => this.musicService.play(track, { fadeInMs: 900, crossfadeMs: 900 }),
             playSfx: key => void this.battleSfx.play(key),
+            announce: text => void this.storyAnnouncer.announce(text, 'polite'),
         };
     }
 
@@ -4301,6 +4336,89 @@ export class HubWorldScene extends DistrictScene {
         this.squareWeatherLook?.stopFrame();
         this.squareWeatherLook?.look.destroy();
         this.squareWeatherLook = undefined;
+    }
+
+    /**
+     * The square's rare repeat stutter (doc 70 §3 A3-0a, §14 item 3): from
+     * A3-0a until A3-2a, each square visit rolls once, from this client's own
+     * save and a presentation roll (`Math.random`, never the gameplay
+     * stream; nothing goes on the wire), whether it gets one stutter and
+     * after what delay. Armed once per visit; leaving the square cancels it
+     * (`resetVisitState`, `onShutdown`).
+     */
+    private async armSquareStutter(): Promise<void> {
+        const visitId = this.hubVisitId;
+        if (this.squareStutter?.visit === visitId) return;
+        this.cancelSquareStutter();
+        const record: NonNullable<HubWorldScene['squareStutter']> = { visit: visitId, outcome: 'none' };
+        this.squareStutter = record;
+        try {
+            const plan = await this.storyDirector.squareStutterForVisit(Math.random);
+            if (!plan || !this.scene.isActive() || visitId !== this.hubVisitId || this.squareStutter !== record) return;
+            record.outcome = 'armed';
+            record.timer = this.time.delayedCall(plan.delayMs, () => {
+                this.fireSquareStutter(record).catch(this.crashReports.reportRejection('hub/square-stutter'));
+            });
+        } catch (error) {
+            this.crashReports.reportRejection('hub/square-stutter')(error);
+        }
+    }
+
+    /**
+     * The visit's stutter is due. Never during a scene: when a cutscene, a
+     * dialog or captured UI is up it is skipped for this visit, not queued.
+     * The story is read again first, since A3-2a may have played in the
+     * square since the roll.
+     */
+    private async fireSquareStutter(record: NonNullable<HubWorldScene['squareStutter']>): Promise<void> {
+        record.timer = undefined;
+        const current = () => this.squareStutter === record && record.visit === this.hubVisitId && this.scene.isActive();
+        if (!current() || record.outcome !== 'armed') return;
+        if (this.squareStutterBlocked()) {
+            record.outcome = 'skipped';
+            return;
+        }
+        const stillStuttering = await this.storyDirector.squareStutterActive();
+        if (!current()) return;
+        if (!stillStuttering) {
+            record.outcome = 'over';
+            return;
+        }
+        if (this.squareStutterBlocked()) {
+            record.outcome = 'skipped';
+            return;
+        }
+        record.outcome = 'playing';
+        const look = playSquareStutter(this, {
+            reducedMotion: this.effectiveReducedMotion(),
+            interrupted: () => !current() || this.squareStutterBlocked(),
+        });
+        record.look = look;
+        const how = await look.done;
+        if (record.look === look) record.look = undefined;
+        record.outcome = how;
+    }
+
+    /** A scene, a dialog, the menu or a focused field holds the screen: no stutter now. */
+    private squareStutterBlocked(): boolean {
+        return this.dialogBusy || this.cutsceneActive || this.departing || this.isUiCaptured() || this.hubMenu.open()
+            || this.dialogService.hasOpenDialogs();
+    }
+
+    private cancelSquareStutter(): void {
+        const record = this.squareStutter;
+        if (!record) return;
+        record.timer?.remove(false);
+        record.timer = undefined;
+        record.look?.cancel();
+        record.look = undefined;
+        if (record.outcome === 'armed') record.outcome = 'cancelled';
+    }
+
+    /** This visit's stutter, for specs and probes: which visit it was rolled for, and what it came to. */
+    squareStutterReport(): { visit: number; outcome: SquareStutterOutcome } | null {
+        const record = this.squareStutter;
+        return record ? { visit: record.visit, outcome: record.outcome } : null;
     }
 
     /**
@@ -4857,7 +4975,7 @@ export class HubWorldScene extends DistrictScene {
         // full-depth run parked at B77F stays full depth when the Keeper's
         // beat falls due meanwhile (`parkedDescentBeat`, owner 2026-11-04).
         const descentBeat = parkedDescentBeat(state, await this.storyDirector.bossBeatAt(def.id));
-        this.run.applyStoryDescent(descentBeat);
+        await this.run.applyStoryDescent(descentBeat);
         const resumeFloor = Math.min(state.floorNumber, this.run.totalFloors());
         this.run.setResume({
             ...parkedRunResume(state, resumeFloor),
@@ -5211,7 +5329,9 @@ export class HubWorldScene extends DistrictScene {
         // Story in a party (doc 68 §3.8): the starter's save decides the
         // boss scene. No field is a starter that predates it: ours decides.
         // The mid-run encounters (doc 70 §8.1) ride with it: no field stages none.
-        this.run.setPartyStory(payload.storyBeat === undefined ? null : {
+        // Our own save says whether the descent's dark band is lit; the
+        // read is awaited below, before the scene builds a floor.
+        const descentSettled = this.run.setPartyStory(payload.storyBeat === undefined ? null : {
             beat: payload.storyBeat || null,
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
@@ -5224,6 +5344,7 @@ export class HubWorldScene extends DistrictScene {
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
+        await descentSettled;
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
         this.run.markFollowingParty();
@@ -5363,7 +5484,7 @@ export class HubWorldScene extends DistrictScene {
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
         if (rescueSeed === null) {
-            this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
+            await this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
         }
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so
@@ -5525,6 +5646,7 @@ export class HubWorldScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
         this.rescueConfirmed = undefined;
         this.rescueTurnInDue = false;

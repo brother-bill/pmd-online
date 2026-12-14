@@ -63,7 +63,17 @@ import type { FlowerSpecies } from '../flower-genetics';
  * shop price and a dojo belt claiming the same emote. Ownership is DERIVED
  * from records already on disk (belts, bought prizes, the Garden Ledger)
  * and unioned with the stored purchases, which is `ChatService`'s proven
- * shape: idempotent, reload-safe, and no new record anywhere.
+ * shape: idempotent, reload-safe, and no new record anywhere. A `story` row
+ * is the story's own record: the beat it names has played on this save.
+ *
+ * ## Choreography
+ *
+ * One row is more than one animation: the little dance (doc 71 §15 item 9,
+ * `little-dance.ts`) is two held frames of the Walk cycle and a Hop, the
+ * choreography the hero's cutscenes play. Its row names it
+ * (`anim.choreography`) AND a chain like any other (`Hop -> Idle`), and the
+ * chain is what a surface that cannot play a choreography shows instead:
+ * a body whose driver cannot hold a frame, the club, the Wares preview.
  */
 
 export type EmoteKind = 'anim' | 'portrait' | 'emoji';
@@ -230,7 +240,18 @@ export type EmoteSource =
     /** A pond prize; the id is its `FISHING_PRIZES` row. */
     | { readonly kind: 'fishing'; readonly costTickets: number }
     /** A Garden Ledger first: this species' colours have all bloomed. */
-    | { readonly kind: 'ledger'; readonly species: FlowerSpecies };
+    | { readonly kind: 'ledger'; readonly species: FlowerSpecies }
+    /**
+     * Earned in the story: this save has played `beat` (no `spine.` prefix),
+     * read through `PLAYED_BEATS`. Never sold.
+     */
+    | { readonly kind: 'story'; readonly beat: string };
+
+/**
+ * A row that plays a choreography rather than one animation (see the file
+ * header). The one there is: the little dance (`little-dance.ts`).
+ */
+export type EmoteChoreography = 'little-dance';
 
 export interface EmoteDef {
     /** `<kind>.<slug>` — this is what travels on the wire. */
@@ -259,6 +280,11 @@ export interface EmoteDef {
          * spinning.
          */
         readonly loop?: boolean;
+        /**
+         * Play this choreography instead, where the body can (see the file
+         * header); the chain above is what it degrades to where it cannot.
+         */
+        readonly choreography?: EmoteChoreography;
     };
     /** `portrait` rows: the SpriteCollab emotion (a manifest "trait"). */
     readonly portrait?: { readonly emotion: string };
@@ -276,6 +302,7 @@ const shop = (tier: EmotePriceTier): EmoteSource => ({ kind: 'shop', tier });
 const dojo = (belt: DojoBelt): EmoteSource => ({ kind: 'dojo', belt });
 const pond = (costTickets: number): EmoteSource => ({ kind: 'fishing', costTickets });
 const ledger = (species: FlowerSpecies): EmoteSource => ({ kind: 'ledger', species });
+const story = (beat: string): EmoteSource => ({ kind: 'story', beat });
 
 /** `emoji` row. `sheet` present = one of the nine PMD reactions. */
 function emoji(slug: string, glyph: string, source: EmoteSource, sheet?: string): EmoteDef {
@@ -300,7 +327,7 @@ function anim(
     degradeTo: readonly string[],
     glyph: string,
     source: EmoteSource,
-    opts: { readonly loop?: boolean } = {},
+    opts: { readonly loop?: boolean; readonly choreography?: EmoteChoreography } = {},
 ): EmoteDef {
     const id = `anim.${slug}`;
     return {
@@ -309,7 +336,12 @@ function anim(
         nameKey: emoteNameKey(id),
         glyph,
         source,
-        anim: { animation, degradeTo, ...(opts.loop ? { loop: true } : {}) },
+        anim: {
+            animation,
+            degradeTo,
+            ...(opts.loop ? { loop: true } : {}),
+            ...(opts.choreography ? { choreography: opts.choreography } : {}),
+        },
     };
 }
 
@@ -406,6 +438,13 @@ export const EMOTE_REGISTRY: readonly EmoteDef[] = [
     anim('showoff', 'Appeal', ['Pose', 'Swing', 'Idle'], '🎭', dojo('white')),
     anim('shake', 'Shake', ['Rotate', 'Idle'], '🙅', dojo('green')),
     anim('dance', 'Dance', ['Twirl', 'Rotate', 'Idle'], '💃', dojo('brown'), LOOP),
+
+    // ─── the story's own ───
+    // The little dance (doc 71 §15 item 9): the hero's two-step wiggle and a
+    // hop, any species. Earned the night of the second Lantern Festival, the
+    // night the Partner learns it. Played once, like the cutscenes play it.
+    // Where the body cannot hold a Walk frame it hops (the chain).
+    anim('little-dance', 'Hop', ['Idle'], '🕺', story('act4.festival'), { choreography: 'little-dance' }),
 ];
 
 const BY_ID = new Map<string, EmoteDef>(EMOTE_REGISTRY.map(def => [def.id, def]));
@@ -463,6 +502,19 @@ export function ledgerEmoteIds(completedSpecies: readonly string[]): string[] {
     ).map(def => def.id);
 }
 
+/** The beats story rows are earned at, so a reader asks only about those. */
+export function storyEmoteBeats(): string[] {
+    return [...new Set(EMOTE_REGISTRY.flatMap(def => (def.source.kind === 'story' ? [def.source.beat] : [])))];
+}
+
+/** Emotes a set of played story beats has earned. */
+export function storyEmoteIds(playedBeats: readonly string[]): string[] {
+    const played = new Set(playedBeats);
+    return EMOTE_REGISTRY.filter(
+        def => def.source.kind === 'story' && played.has(def.source.beat),
+    ).map(def => def.id);
+}
+
 /**
  * The prize id a fishing emote is bought under. Kept as a function rather
  * than a second field so the two can never disagree: the `FISHING_PRIZES`
@@ -500,6 +552,11 @@ export function resolveEmoteAnimation(
         if (has(name)) return name;
     }
     return null;
+}
+
+/** The choreography an `anim` row plays where the body can, or null for one animation. */
+export function emoteChoreography(def: EmoteDef): EmoteChoreography | null {
+    return def.anim?.choreography ?? null;
 }
 
 /** Does this `anim` row keep the body doing it until the player moves or acts? */

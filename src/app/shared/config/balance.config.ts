@@ -608,6 +608,17 @@ export const BALANCE = {
      */
     descentMusicFadeMs: 2500,
     /**
+     * Giratina's turned and inverted arena (doc 70 §14 item 11,
+     * `inverted-arena.ts`; the HP shares that turn it are its config row).
+     * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
+     * so the 90° to 180° step and the turn back from 180° on the last hit
+     * take one and two of these. `invertMs`: the colors going negative as
+     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * `swayDegrees`: one swing of a hanging prop, there and back, and how
+     * far it swings each way.
+     */
+    invertedArena: { quarterTurnMs: 900, invertMs: 500, swayPeriodMs: 5200, swayDegrees: 6 },
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
@@ -1640,6 +1651,19 @@ export const BALANCE = {
         flash: { ms: 120, gapMs: 90 },
         emoteHoldMs: 550,
         animMaxMs: 1_600,
+    },
+
+    /**
+     * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
+     * two Walk frames held as a wiggle and then one Hop.
+     *
+     * - `stepMs`: how long each held frame (left, then right) stays up.
+     * - `hopMaxMs`: the longest the Hop holds the dance; a sprite with no
+     *   timing for it waits this long.
+     */
+    littleDance: {
+        stepMs: 260,
+        hopMaxMs: 900,
     },
 
     /**
@@ -2858,6 +2882,24 @@ export const BALANCE = {
      */
     squareWeatherReadyCapMs: 2000,
     /**
+     * The square's rare repeat stutter (doc 70 §3 A3-0a, §14 item 3): from
+     * A3-0a until A3-2a writes `act3.offer`, a square visit MAY get one short
+     * stutter of the day grade (`square-stutter.ts` says whether,
+     * `square-stutter-look.ts` draws it). `chance` is per visit, rolled on
+     * entry from a presentation stream (never the gameplay RNG), and
+     * `delayMs` the window after entry it fires in, uniform; a visit that
+     * ends first, or has a scene or a dialog up when it fires, has none.
+     * `look` is A3-0a's opening flicker cut short: dusk, dawn and night each
+     * `gradeMs`, with `gapMs` of the square's own light between them, and
+     * one `rumble` as it starts. Under reduced motion it is one held dusk
+     * for the same span, with no rumble.
+     */
+    squareStutter: {
+        chance: 0.3,
+        delayMs: { min: 8_000, max: 40_000 },
+        look: { gradeMs: 180, gapMs: 80, rumble: 'light' },
+    },
+    /**
      * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
      * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
      * middle setting, picked so a gloomy floor still shows the tile you are
@@ -3160,6 +3202,12 @@ export const BALANCE = {
         gluttonyBellyDrainSteps: 1,
         /** Contrary: every stat-stage change on the holder is reversed. */
         contraryStatScalar: -1,
+        /**
+         * Wonder Skin: scale on the accuracy of a status move another
+         * Pokémon aims at the holder, when the move can miss. The main
+         * series' half; Explorers of Sky never had the ability.
+         */
+        wonderSkinAccuracyScalar: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
@@ -8954,6 +9002,19 @@ export const BALANCE = {
          * while it waits.
          */
         spriteWaitMs: 1500,
+    },
+
+    /**
+     * The Vow page (doc 68 §3.4, #6487; `story-vow-page.ts`): the player's
+     * answer written into the Team Log letter by letter, slower than the
+     * text crawl's 25ms because a hand is writing it, then the page sliding
+     * away. Reduced motion writes at once and does not slide.
+     */
+    vowPage: {
+        /** One letter of the answer, with one pen stroke. */
+        letterMs: 70,
+        /** The written page sliding away into the Team Log. */
+        slideMs: 600,
     },
 } as const;
 

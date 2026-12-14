@@ -60,6 +60,9 @@ import { PortraitLoaderService } from '../../../../shared/lib/portraits/portrait
 import { spriteVariantFor, spriteVariantKey } from '../../../../shared/lib/sprites/sprite-variant';
 import { StoryStateService, type StoryCast } from '../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../story/services/story-director.service';
+import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
+import type { HeldKeyItem } from '../../../../shared/config/story-key-items.config';
+import { emoteBellSfx } from './emote-bell';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { HubChatterService } from '../../../story/services/hub-chatter.service';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -208,6 +211,7 @@ import {
 import type { ClickCandidate, ClickWalkEnd, ClickWalkTarget } from '../../../../core/scenes/district-kit/click-walk';
 import { hideClickWalkMarker, showClickWalkMarker } from '../../../../core/scenes/district-kit/click-walk-marker';
 import { loadStoryImage, BACKDROP_LOAD_TIMEOUT_MS } from '../../../story/scenes/story-backdrops';
+import { StashLabelsService } from '../../services/stash-labels.service';
 import { StoryMapService } from '../../services/story-map.service';
 import {
     REGION_STORIES,
@@ -216,7 +220,9 @@ import {
     regionStoryHandOffData,
     regionStoryPainting,
     type RegionStory,
+    type RegionStoryBack,
 } from '../region/region-story-handoff';
+import { GUILD_HALL_STORY_PAINTING, guildHallStoryHandOffData, type GuildHallStory } from './guild-hall-story';
 
 /** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
 const PEER_PROMPT_PREFIX = 'peer:';
@@ -316,6 +322,8 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     protected readonly storySay = inject(StorySayService);
     /** A cutscene's map (`story-map.ts`): handed to every story context, taken down when a scene ends. */
     protected readonly storyMap = inject(StoryMapService);
+    /** Nib's stash labels (`stash-labels.ts`): handed to the square's story context, taken down when a scene ends. */
+    protected readonly stashLabels = inject(StashLabelsService);
     protected readonly save = inject(SaveService);
     protected readonly interactionDb = inject(DatabaseService);
     protected readonly interactionAuth = inject(PmdAuthService);
@@ -546,6 +554,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      * at home, north or south never left the log.
      */
     private chatLayer?: SceneChatLayer;
+    /**
+     * The story's key items as this save holds them, for the bell an emote
+     * rings (`emoteBellSfx`): read on arrival and again after every story
+     * write, so an emote, which cannot wait on a read, asks this copy.
+     */
+    private emoteBellItems: readonly HeldKeyItem[] = [];
+    /** Which read of `emoteBellItems` is the latest; an older answer is dropped. */
+    private emoteBellRead = 0;
+    private readonly emoteSfx = inject(BattleSfxService);
     private lastPresenceSync = 0;
     /** `visiblePeersIn`'s last answer per location, and what it was computed from. */
     private visiblePeersMemo?: Map<PresenceLocation, { key: readonly unknown[]; peers: PeerPresence[] }>;
@@ -3564,10 +3581,39 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             portraits: this.portraits,
             particles: this.chatParticles,
             onParticle: (speakerId, sheetKey, at) => this.onEmoteParticle(speakerId, sheetKey, at),
+            // The held bell rings once as its holder's emote starts (doc 71
+            // §15 item 15); `emote-bell.ts` says whose bell rings on whom.
+            accentSfx: speakerId => emoteBellSfx(speakerId, this.emoteBellItems),
+            playSfx: key => void this.emoteSfx.play(key).catch(() => undefined),
             announce: text => void this.exitAnnouncer?.announce(text, 'polite'),
             listen: handler => this.onBus(AppEvents.CHAT_BUBBLE, handler),
             isActive: () => this.scene.isActive(),
         });
+        this.watchEmoteBells();
+    }
+
+    /**
+     * Keep `emoteBellItems` current for this visit: one read on arrival, and
+     * one more each time the story's revision moves (a beat played here, the
+     * party post's return among them).
+     */
+    private watchEmoteBells(): void {
+        this.emoteBellItems = [];
+        void this.readEmoteBells();
+        let seen = this.storyState.revision();
+        this.onFrame('update', () => {
+            const revision = this.storyState.revision();
+            if (revision === seen) return;
+            seen = revision;
+            void this.readEmoteBells();
+        });
+    }
+
+    /** `StoryDirectorService.keyItems` never throws; a failed read lists nothing, so nothing rings. */
+    private async readEmoteBells(): Promise<void> {
+        const read = ++this.emoteBellRead;
+        const { items } = await this.storyDirector.keyItems();
+        if (read === this.emoteBellRead) this.emoteBellItems = items;
     }
 
     /**
@@ -3920,8 +3966,9 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // unread: the box goes with the story, not over the next scene.
             if (run.cancelled) this.storySay.close();
             // However the scene ended (its last line, a skip, a scene change
-            // under it), a map it brought up goes with it.
+            // under it), a map or a stash panel it brought up goes with it.
             this.storyMap?.hide();
+            this.stashLabels?.hide();
             stopTalk();
             framing.clear();
             if (ownsVisit()) talk.end();
@@ -4259,19 +4306,60 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected async handOffRegionStory(story: RegionStory, alive: () => boolean): Promise<boolean> {
         const row = REGION_STORIES[story.beat];
-        if (row.waitsForPainting) {
-            const painted = await loadStoryImage(this, regionPaintingTextureKey(story.beat), regionStoryPainting(story.beat), BACKDROP_LOAD_TIMEOUT_MS);
+        return this.handOffStoryScene(
+            {
+                scene: row.scene,
+                painting: row.waitsForPainting ? { key: regionPaintingTextureKey(story.beat), path: regionStoryPainting(story.beat) } : null,
+                returns: row.returns,
+                data: back => regionStoryHandOffData({ story, back }),
+            },
+            alive,
+        );
+    }
+
+    /**
+     * Hand a story scene to the guild hall (`guild-hall-story.ts`), as
+     * `handOffRegionStory` hands one to a region: the hall's painting first,
+     * then the walker held, this map faded out and the hall loaded with the
+     * scene and the way back. False, with nothing done, when the hall's
+     * painting does not load: the caller tells it over the `guild-hall`
+     * painting instead.
+     */
+    protected async handOffGuildHallStory(story: GuildHallStory, alive: () => boolean): Promise<boolean> {
+        return this.handOffStoryScene(
+            {
+                scene: Scenes.GuildHall,
+                painting: GUILD_HALL_STORY_PAINTING,
+                returns: true,
+                data: back => guildHallStoryHandOffData({ story, back }),
+            },
+            alive,
+        );
+    }
+
+    /** The hand-off both of those make (see `handOffRegionStory`). */
+    private async handOffStoryScene(
+        to: {
+            scene: Scenes;
+            painting: { key: string; path: string } | null;
+            returns: boolean;
+            data: (back: RegionStoryBack | null) => object;
+        },
+        alive: () => boolean,
+    ): Promise<boolean> {
+        if (to.painting) {
+            const painted = await loadStoryImage(this, to.painting.key, to.painting.path, BACKDROP_LOAD_TIMEOUT_MS);
             if (!alive()) return true;
             if (!painted) return false;
         }
         const sprite = this.player?.sprite;
-        const back = row.returns && sprite
+        const back = to.returns && sprite
             ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
             : null;
         if (this.player) this.player.inputLocked = true;
         await this.fadeOut(500);
         if (!alive()) return true;
-        void this.transitionToLazy(row.scene, regionStoryHandOffData({ story, back }));
+        void this.transitionToLazy(to.scene, to.data(back));
         return true;
     }
 
@@ -4373,11 +4461,12 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
     }
 
     protected override onShutdown(): void {
-        // A cutscene's map and story box never outlive the map they were
-        // shown on. The script stops on its own (its run ended with the
-        // scene), and a line left open would sit over the next scene.
+        // A cutscene's map, stash panel and story box never outlive the map
+        // they were shown on. The script stops on its own (its run ended
+        // with the scene), and a line left open would sit over the next scene.
         if (this.cutsceneActive) {
             this.storyMap?.hide();
+            this.stashLabels?.hide();
             this.storySay.close();
         }
         this.departure?.cancel();

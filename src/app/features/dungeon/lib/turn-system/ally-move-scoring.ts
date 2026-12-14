@@ -43,7 +43,11 @@
  *
  * Status moves are not scored here: `EnemyAI` keeps their table and the
  * team-support shares, scored against this pick's value, and draws between
- * them and this pick with today's single weighted draw.
+ * them and this pick with today's single weighted draw. It also drops a foe
+ * whose ability turns a status move away (Good as Gold, Magic Bounce, a
+ * flag immunity: `statusMoveTurnedAway`), so a partner never spends its
+ * turn there; here the flag immunities already zero a damaging move.
+ * Wonder Skin reaches both through `strikeMoveAccuracy`.
  *
  * Pure apart from the facing it borrows: each probe turns the partner to a
  * facing and back, as the AI's other probes do. Nothing here draws from the

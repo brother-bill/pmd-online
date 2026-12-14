@@ -2,12 +2,16 @@ import {
     STORY_QUESTS,
     availableStoryQuests,
     getStoryQuest,
+    storyBeatIds,
+    storyQuestBoard,
     storyQuestToMission,
     tutorialSettled,
+    type StoryQuestDef,
 } from './story-quests';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { MissionSchema } from '@singularity/pmd-contracts';
+import { ACT4_BEATS } from '../lib/campaigns/act4.campaign';
 
 describe('story quests (doc 05 §3)', () => {
     it('every quest references real dungeons, items, and prerequisite quests', () => {
@@ -53,6 +57,7 @@ describe('story quests (doc 05 §3)', () => {
             clearedIds: [] as string[],
             rankTier: 1,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [] as string[],
             acceptedQuestIds: [] as string[],
         };
@@ -90,6 +95,7 @@ describe('story quests (doc 05 §3)', () => {
             unlockedIds: ['tiny-woods', 'mt-blaze'],
             rankTier: 5,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [],
             acceptedQuestIds: [],
         };
@@ -117,6 +123,7 @@ describe('story quests (doc 05 §3)', () => {
             clearedIds: ['mt-blaze'],
             rankTier: 1,
             storyFlags: {},
+            beats: new Set<string>(),
             claimedQuestIds: [],
             acceptedQuestIds: [],
         };
@@ -132,5 +139,122 @@ describe('story quests (doc 05 §3)', () => {
                 acceptedQuestIds: ['torchic-blaze-walk'],
             }).map(q => q.id),
         ).not.toContain('torchic-blaze-walk');
+    });
+
+    describe('a beat requirement (requires.beat)', () => {
+        // A fixture catalog, so the rule is pinned apart from the shipped
+        // quests (Kirlia's two, below, are the shipped use).
+        const gated: StoryQuestDef = {
+            ...STORY_QUESTS[0]!,
+            id: 'fixture-beat-gated',
+            titleKey: 'story.quest-title.fixture-beat-gated',
+            requires: { beat: 'square.post-intro' },
+            setsFlags: ['fixture_beat_gated'],
+            setsBeat: 'quest.fixture-beat-gated',
+        };
+        const sequel: StoryQuestDef = {
+            ...gated,
+            id: 'fixture-beat-sequel',
+            titleKey: 'story.quest-title.fixture-beat-sequel',
+            requires: { beat: 'quest.fixture-beat-gated' },
+            setsFlags: ['fixture_beat_sequel'],
+            setsBeat: undefined,
+        };
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [gated.mission.dungeonId],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set<string>(),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const ids = (beats: readonly string[]) =>
+            availableStoryQuests({ ...input, beats: new Set(beats) }, [gated, sequel]).map(q => q.id);
+
+        it('hides the quest until its beat has played, and shows it once it has', () => {
+            expect(ids([])).toEqual([]);
+            expect(ids(['act1.tutorial'])).toEqual([]);
+            expect(ids(['square.post-intro'])).toEqual(['fixture-beat-gated']);
+        });
+
+        it('opens a quest on the beat an earlier claim recorded (setsBeat)', () => {
+            expect(ids(['square.post-intro', 'quest.fixture-beat-gated'])).toEqual([
+                'fixture-beat-gated',
+                'fixture-beat-sequel',
+            ]);
+        });
+
+        it('reads the beats from a stored story record, without the spine prefix', () => {
+            const beats = storyBeatIds({
+                v: 3,
+                beats: { 'spine.square.post-intro': true, 'spine.act1.awakening': false },
+            });
+            expect([...beats]).toEqual(['square.post-intro']);
+            expect(ids([...beats])).toEqual(['fixture-beat-gated']);
+            expect(storyBeatIds(undefined).size).toBe(0);
+            // A record from before the tutorial is stamped on read, as
+            // `tutorialSettled` reads it.
+            expect(storyBeatIds({ v: 2, beats: { 'spine.act1.awakening': true } }).has('act1.tutorial')).toBe(true);
+            // A record newer than this client is read as having no beats.
+            expect(storyBeatIds({ v: 99, beats: 'unreadable' }).size).toBe(0);
+        });
+    });
+
+    // Doc 71 §15 item 16: Kirlia's two quests moved to Lastlight's own board,
+    // and open from A4-2a (`act4.lastlight`) instead of rank tier 5.
+    describe("a place's own board (StoryQuestDef.board)", () => {
+        const KIRLIA = ['loyal-three-rumor', 'loyal-three-hunt'];
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [] as string[],
+            unlockedIds: ['rock-path', 'forest-path', 'tiny-woods'],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set<string>([ACT4_BEATS.lastlight]),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const ids = (over: Partial<typeof input> & { board?: 'square' | 'lastlight' }) =>
+            availableStoryQuests({ ...input, ...over }).map(q => q.id);
+
+        it('posts the Loyal Three pair on Lastlight, every other quest on the square', () => {
+            for (const quest of STORY_QUESTS) {
+                expect(storyQuestBoard(quest), quest.id).toBe(KIRLIA.includes(quest.id) ? 'lastlight' : 'square');
+            }
+        });
+
+        it('opens the rumor on A4-2a, not on a rank, and keeps the shipped mission ids', () => {
+            const rumor = getStoryQuest('loyal-three-rumor')!;
+            expect(rumor.requires).toEqual({ beat: ACT4_BEATS.lastlight });
+            expect(getStoryQuest('loyal-three-hunt')!.requires).toEqual({ quest: 'loyal-three-rumor' });
+            expect(KIRLIA.map(id => storyQuestToMission(getStoryQuest(id)!).id)).toEqual([
+                'story-loyal-three-rumor',
+                'story-loyal-three-hunt',
+            ]);
+        });
+
+        it('offers them on Lastlight once A4-2a has played, whatever the rank', () => {
+            expect(ids({ board: 'lastlight', beats: new Set() })).toEqual([]);
+            expect(ids({ board: 'lastlight', rankTier: 9, beats: new Set() })).toEqual([]);
+            expect(ids({ board: 'lastlight' })).toEqual(['loyal-three-rumor']);
+            expect(ids({ board: 'lastlight', claimedQuestIds: ['loyal-three-rumor'] })).toEqual(['loyal-three-hunt']);
+            // A save that claimed the rumor before the move still opens the hunt.
+            expect(ids({ board: 'lastlight', storyFlags: { loyal_three_rumor: true }, beats: new Set() })).toEqual([
+                'loyal-three-hunt',
+            ]);
+        });
+
+        it('never offers them on the square, which is also what the gate offers', () => {
+            const everything = { rankTier: 99, claimedQuestIds: ['loyal-three-rumor'] };
+            expect(ids(everything).some(id => KIRLIA.includes(id))).toBe(false);
+            expect(ids({ ...everything, board: 'square' }).some(id => KIRLIA.includes(id))).toBe(false);
+            // …and Lastlight's board offers nothing of the square's.
+            expect(ids({ board: 'lastlight', rankTier: 99, clearedIds: ['tiny-woods'] })).toEqual(['loyal-three-rumor']);
+        });
+
+        it('takes a quest off its own board once accepted', () => {
+            expect(ids({ board: 'lastlight', acceptedQuestIds: ['loyal-three-rumor'] })).toEqual([]);
+        });
     });
 });
