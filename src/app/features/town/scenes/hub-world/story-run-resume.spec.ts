@@ -226,6 +226,7 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
             gallery: { open: () => false },
             progress: { whenLoaded: async () => undefined },
             layoutSeeds: { prepareFresh: vi.fn() },
+            seededAttempts: { prepareToday: vi.fn() },
             db: { listRunStates: async () => [] },
             session: { isActive: () => options.company, hasCompany: () => options.company },
             launchStoryRun: vi.fn(async () => undefined),
@@ -253,6 +254,8 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
         const { hub, open } = gateHub({ company: false });
         await open();
         expect(hub.layoutSeeds.prepareFresh).toHaveBeenCalledOnce();
+        // And today's released seeds (doc 87 §5.2, SR-5).
+        expect(hub.seededAttempts.prepareToday).toHaveBeenCalledOnce();
     });
 
     it('in a party nothing starts: story runs stay solo', async () => {

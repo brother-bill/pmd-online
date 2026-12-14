@@ -26,6 +26,20 @@ import { TurnCredentialsService } from './turn-credentials.service';
  */
 export type PartyInviteOutcome = 'pending' | 'joined' | 'declined' | 'busy' | 'full' | 'no-answer';
 
+/**
+ * What the inviter reads about an invite, by outcome: one line, `{{name}}`
+ * the invitee's pseudonym. The world roster row and the player card say the
+ * same words (#6461).
+ */
+export const PARTY_INVITE_OUTCOME_KEYS: Readonly<Record<PartyInviteOutcome, string>> = {
+    pending: 'story.zosma.invite.status.pending',
+    joined: 'story.zosma.invite.status.joined',
+    declined: 'story.zosma.invite.status.declined',
+    busy: 'story.zosma.invite.status.busy',
+    full: 'story.zosma.invite.status.full',
+    'no-answer': 'story.zosma.invite.status.no-answer',
+};
+
 const OUTCOME_OF_REPLY: Record<PartyInviteReply, PartyInviteOutcome> = {
     accept: 'joined',
     decline: 'declined',

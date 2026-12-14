@@ -95,6 +95,36 @@ export function record(
     return { seen: { ...seen, [key]: top }, ahead: nextAhead, verdict: 'next', ready };
 }
 
+/**
+ * An applied intent stood for every seq of `from` through `through` (a
+ * collapsed floor `move`, doc 39 §2.5.1): advance the watermark over them
+ * as if each had arrived, and drop whatever of them was buffered — those
+ * payloads are older copies of what was just applied. `ready` is what the
+ * advance released past `through`, in order, exactly as `record` reports it.
+ * At or below the watermark already, it changes nothing.
+ */
+export function cover(
+    seen: SeenBook,
+    ahead: AheadBook,
+    from: string | number,
+    through: number,
+): { seen: SeenBook; ahead: AheadBook; ready: number[] } {
+    const key = String(from);
+    const mark = seen[key] ?? 0;
+    if (!Number.isInteger(through) || through <= mark) return { seen, ahead, ready: [] };
+    const rest = (ahead[key] ?? []).filter(seq => seq > through);
+    const ready: number[] = [];
+    let top = through;
+    while (rest.length > 0 && rest[0] === top + 1) {
+        top = rest.shift()!;
+        ready.push(top);
+    }
+    const nextAhead = { ...ahead };
+    if (rest.length > 0) nextAhead[key] = rest;
+    else delete nextAhead[key];
+    return { seen: { ...seen, [key]: top }, ahead: nextAhead, ready };
+}
+
 /** Forget a sender entirely — a genuine departure (doc 39 §2.7's belt and braces). */
 export function prune(
     seen: SeenBook,

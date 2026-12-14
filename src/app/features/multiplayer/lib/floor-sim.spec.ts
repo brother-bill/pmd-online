@@ -3342,3 +3342,70 @@ describe('broken walls replay identically (wallBroken)', () => {
         expect(floorStateHash(joined)).toBe(floorStateHash(simA));
     });
 });
+
+describe('a collapsed walk is one move that still names every tile (doc 39 §2.5.1)', () => {
+    /** Four players, so three free steps stay under the world's tick quota. */
+    function fourPlayers(): FloorSimState {
+        let state = seedState();
+        state = upsertPeer(state, 'ccc-third', { x: 5, y: 8 }, 0);
+        return upsertPeer(state, 'ddd-fourth', { x: 5, y: 9 }, 0);
+    }
+    const walk = [{ x: 7, y: 5 }, { x: 8, y: 5 }, { x: 9, y: 6 }];
+
+    it('orders one peerMoved carrying the path, spending nothing, with the hash of three steps', () => {
+        const base = fourPlayers();
+
+        const separate = new FloorHost(2);
+        let stepped = base;
+        for (const to of walk) {
+            for (const event of separate.validate(stepped, PEER, { kind: 'move', to, roomIndex: 0 })) {
+                stepped = applyEvent(stepped, event);
+            }
+        }
+
+        const collapsed = new FloorHost(2);
+        const events = collapsed.validate(base, PEER, {
+            kind: 'move', to: walk[2], roomIndex: 0, via: [walk[0], walk[1]],
+        });
+        expect(events.map(event => event.body)).toEqual([
+            { kind: 'peerMoved', peerId: PEER, to: walk[2], roomIndex: 0, spd: undefined, via: [walk[0], walk[1]] },
+        ]);
+        const folded = replay(events, base);
+
+        expect(folded.peers[PEER]).toEqual(stepped.peers[PEER]);
+        expect(folded.peers[PEER].spent).toBe(0);
+        expect(folded.freeMoves).toBe(3);
+        expect(folded.round).toBe(stepped.round);
+        // Same position, same free-roam count; only the event seq differs.
+        expect(floorStateHash({ ...folded, seq: stepped.seq })).toBe(floorStateHash(stepped));
+        // The wire carries it, and a second reducer agrees.
+        const wire = parseFloorEvent(JSON.parse(JSON.stringify(events[0])));
+        expect(wire).toEqual(events[0]);
+        expect(floorStateHash(replay([wire!], base))).toBe(floorStateHash(folded));
+    });
+
+    it('lets a tile on the path join a fight the landing tile is out of range of', () => {
+        // The enemy is within range of the first tile only.
+        const base = seedEnemies(fourPlayers(), [
+            { enemyId: 'enemy-far', pos: { x: 2, y: 0 }, dir: 'down', species: 'Rattata', level: 5, shiny: false },
+        ]);
+        const pathTile = { x: 4, y: 3 };
+        const landing = { x: 12, y: 3 };
+        const state = replay(
+            new FloorHost(2).validate(base, 'ddd-fourth', { kind: 'move', to: landing, via: [pathTile] }),
+            base,
+        );
+        expect(state.peers['ddd-fourth'].pos).toEqual(landing);
+        expect(state.enemyParticipants?.['enemy-far']).toContain('ddd-fourth');
+    });
+
+    it('rolls the whole walk back when its landing tile is taken', () => {
+        const base = fourPlayers();
+        const events = new FloorHost(2).validate(base, PEER, {
+            kind: 'move', to: { x: 5, y: 5 }, via: [{ x: 6, y: 6 }],
+        });
+        expect(events.map(event => event.body)).toEqual([
+            { kind: 'moveRejected', peerId: PEER, at: { x: 6, y: 5 }, reason: 'occupied' },
+        ]);
+    });
+});

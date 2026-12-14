@@ -373,6 +373,59 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   is never recorded. It cannot be submitted later, because an attempt
   submitted later has no server times.
 
+#### §5.2.1 The client as built (SR-5, fleet job 9666, 2026-12-14)
+
+`SeededAttemptsService` (`features/dungeon/services/`, its requests a lazy
+chunk, `seeded-attempt-fetch.ts`) is the client side of SR-4's routes, all of
+them through `pmdRoute` with the session (the cookies, and one renewal on a
+401: `pmdApiFetch`'s handling, on the route definitions).
+
+- **Where an attempt's seed comes from.** Entering a fresh attempt asks once,
+  bounded by `BALANCE.seededOpenTimeoutMs` (4 s):
+  - A signed-in player's attempt is **opened** (`POST /pmd/seeded/attempts`)
+    and plays the ticket's server-held seed and generator, on the ticket's
+    day or week.
+  - A guest online plays the **released seed** (`GET /pmd/seeded/today`),
+    so their floors are everyone's, and is never recorded.
+  - Anything else (offline, a build with no server, a 5xx, no salt, a
+    timeout) plays as **phase 1**: the public seed, never recorded, never
+    submitted later.
+  - The open's two refusals stop the start with a line:
+    `seeded.daily-spent` (today's attempt was spent on this account, maybe
+    on another device) and `seeded.generator-mismatch` (reload for the
+    update).
+- **The save keeps what a reload needs.** The attempt in
+  `townRecords.daily.seeded` gains the server seed and its generator
+  (`seed`, `generatorVersion`) and the `attemptKey` (`recording`). A resume
+  lays the same floors and reports under the same key. It never opens a
+  second attempt.
+- **Checkpoints** go out as each floor comes up, beside SR-3's own
+  checkpoint, and nobody waits on them. A refused or lost one is a floor the
+  server does not hold, and the next report carries the depth on.
+- **The end** is written to the save as `pending` first, then sent once
+  (the result screen waits, bounded by `BALANCE.seededReportTimeoutMs`).
+  The answer is written back: `recorded` with the server's time
+  (`floorAt − startedAt`), or `refused` with its code. With no answer it
+  stays `pending` and is sent again when the gate is entered or a board
+  opens (`sendPendingEnds`). That is safe because the same end again
+  answers with the stored result. A signed-out player's owed ends wait for
+  their account.
+- **The result screen** says where the attempt stands: recorded with its
+  server time, still to be sent, refused, or not recorded (offline or a
+  guest). A signed-in player also gets a **Friends board** button.
+- **The friends board** (`SeededBoardDialogComponent`) reads
+  `GET /pmd/seeded/board` for today's day or this week. api-time builds the
+  board from the friends list it keeps and ranks it by depth, then by the
+  server's time. The client shows the rows in that order, the caller's own
+  row marked "(you)" in words. The two boards are two buttons with
+  `aria-pressed`, the rows a plain table, and a guest is told a board needs
+  an account. It opens from the result screen and from the seeded event
+  panel on Set Out Exploring. It is marked online-only, so a build with no
+  server shows its notice instead.
+- **The gate's panel** names the released seed once the gate has read it
+  (`SeededReleaseStore`), since that is the seed an online attempt plays,
+  and the public one otherwise.
+
 ### §5.3 Phase 3: public board, the weekly first (gated on #5940)
 
 - **The weekly goes public first:** its team and bag come from the server's

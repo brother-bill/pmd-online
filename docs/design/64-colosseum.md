@@ -671,7 +671,8 @@ Spoils after every bout, win or lose. That gives a loss too much, given R4.
 every template (v1's piece tables):
 
 - **plain:** Muscle Band, Wise Glasses, Defense Scarf, Zinc Band, Oran
-  Charm, Leftovers, the 18 type items, Rally Flag, Giant's Belt;
+  Charm, Leftovers, the 18 type items, Rally Flag, and Giant's Belt (no
+  longer offered since #6467, §9.4);
 - **held:** Choice Band and Specs, Focus Sash, Lum Berry, Quick Claw, TMs;
 - **game changers:** Reviver Seed, Call for Backup, Link Cable, Tera Shard,
   Heat Rock, Damp Rock;
@@ -1272,10 +1273,13 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
 - **Giant's Belt does nothing in the army run** (0.0pp at every bout in
   `items`): bouts are N v N, so no side is ever outnumbered two to one.
   The manual already says it rarely applies. Left as it is here, because
-  making it work is a content change (its text names the ratio). Still so
-  on 2026-12-12 (`giantsBelt` in `KIT_TEMPLATES`, `titanShare` 0.5): the
-  fix, dropping it from the army's offers or making it "when not
-  outnumbered", is under Open items.
+  making it work is a content change (its text names the ratio).
+  **Dropped from the offers** (#6467, 2026-12-14): the Spoils and the stall
+  draw from `OFFERED_KIT_TEMPLATES`, which leaves it out (`offered: false`
+  on its `KIT_TEMPLATES` row). The template stays, so a kit that already
+  holds one reads back and still shows its text; the wiki's kit table and
+  the harness's `items` probe list only offered pieces. Rewording it to
+  "when not outnumbered" would have made it a second Oran Charm.
 
 ### §9.5 Re-tune for 2 hearts and an honest opener (2026-10-30)
 
@@ -2806,10 +2810,9 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 Checked against the code on 2026-12-12. The #3120 children are built
 (§10); this is what the design still leaves undone.
 
-- #6467 **Giant's Belt does nothing in the army run** (§9.4): bouts are N v
-  N, so no side is ever outnumbered two to one. Drop it from the army's
-  offers, or make it "when not outnumbered" (its text names the ratio, so
-  either is a content change).
+- #6467 done **Giant's Belt does nothing in the army run** (§9.4): bouts are
+  N v N, so no side is ever outnumbered two to one. Dropped from the army's
+  offers on 2026-12-14.
 - #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
   the manual's as-built note): built on the run's start step, 2026-12-14.
 - #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase

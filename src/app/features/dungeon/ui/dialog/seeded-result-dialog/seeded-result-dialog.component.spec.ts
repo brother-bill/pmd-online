@@ -4,7 +4,9 @@ import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { enTranslation } from '../../../../../../testing/fakes/translation';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
+import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SeededResultDialogComponent, type SeededResultData } from './seeded-result-dialog.component';
+import { SeededBoardDialogComponent } from '../seeded-board-dialog/seeded-board-dialog.component';
 import type { SeededResult } from '../../../../../shared/lib/records/seeded-records';
 
 /**
@@ -24,12 +26,14 @@ const RESULT: SeededResult = {
 
 function render(data: SeededResultData) {
     const close = vi.fn();
+    const open = vi.fn();
     TestBed.configureTestingModule({
         imports: [SeededResultDialogComponent],
         providers: [
             { provide: DIALOG_DATA, useValue: data },
             { provide: DialogRef, useValue: { close, config: {} } },
             { provide: TranslationService, useValue: enTranslation() },
+            { provide: DialogService, useValue: { open } },
         ],
     });
     const fixture = TestBed.createComponent(SeededResultDialogComponent);
@@ -37,7 +41,7 @@ function render(data: SeededResultData) {
     const host = fixture.nativeElement as HTMLElement;
     const byId = <T extends HTMLElement>(id: string) => host.querySelector<T>(`[data-testid="${id}"]`)!;
     const fact = (key: string) => host.querySelector(`[data-fact="${key}"]`)!;
-    return { close, host, byId, fact };
+    return { close, open, host, byId, fact };
 }
 
 afterEach(() => TestBed.resetTestingModule());
@@ -92,5 +96,26 @@ describe('SeededResultDialogComponent', () => {
         expect(other.byId('seeded-result-note').textContent!.trim()).toBe(
             enInstant('dungeon.seeded.result.note_best', { floor: 99, time: '38:12' }),
         );
+    });
+
+    it('says an unrecorded attempt is on no board, and offers no board to a guest', () => {
+        const { byId, host } = render({ mode: 'daily', result: RESULT, best: null, presetId: null });
+        expect(byId('seeded-result-recording').textContent!.trim()).toBe(enText('dungeon.seeded.record.unrecorded'));
+        expect(host.querySelector('[data-testid="seeded-result-board"]')).toBeNull();
+    });
+
+    it('says a recorded attempt\'s server time, and opens the friends board on its mode (SR-5)', () => {
+        const recorded: SeededResult = {
+            ...RESULT,
+            recording: { attemptKey: '7d4c4a7e-9a0b-4c6d-8f7e-1a2b3c4d5e6f', state: 'recorded', timeMs: (38 * 60 + 40) * 1000 }, // gitleaks:allow (a test attemptKey uuid)
+        };
+        const { byId, open } = render({ mode: 'daily', result: recorded, best: null, presetId: null, board: true });
+        expect(byId('seeded-result-recording').textContent!.trim()).toBe(
+            enInstant('dungeon.seeded.record.recorded', { floor: 47, time: '38:40' }),
+        );
+        const board = byId('seeded-result-board');
+        expect(board.hasAttribute('libgamebtn')).toBe(true);
+        board.click();
+        expect(open).toHaveBeenCalledWith(SeededBoardDialogComponent, { data: { mode: 'daily' } });
     });
 });

@@ -107,7 +107,8 @@ import {
     retireThrough,
 } from '../lib/intent-outbox';
 import type { AheadBook, SeenBook } from '../lib/intent-seen';
-import { prune, record, seenOf } from '../lib/intent-seen';
+import { cover, prune, record, seenOf } from '../lib/intent-seen';
+import { collapseFreeStep } from '../lib/move-path';
 
 const DECOY_CARRIERS: ReadonlySet<string> = new Set(DECOY_CARRIER_KINDS);
 
@@ -1442,30 +1443,22 @@ export class FloorSyncService {
     }
 
     /**
-     * Who resolves strikes on this floor (doc 55 §4.11): `'host'` when the
-     * floor host does, absent on a legacy floor (and every spar).
-     */
-    floorCombat(): 'host' | undefined {
-        return this.state?.combat;
-    }
-
-    /**
-     * We hold the floor AND it is a host-combat floor: our own strikes go
-     * out as `strikeResolved` (`submitHostStrike`) instead of `peerActed`
-     * plus their HP.
+     * We hold a co-op floor, whose host resolves every strike (doc 55 §4.3):
+     * our own strikes go out as `strikeResolved` (`submitHostStrike`). False
+     * on a spar, whose hits stay owner-authoritative (doc 25).
      */
     hostResolvesCombat(): boolean {
-        return this.host !== null && this.state?.combat === 'host';
+        return this.host !== null && this.state !== null && !isSparring(this.state);
     }
 
     /**
-     * We are NOT this floor's host, and it resolves every strike (doc 55
-     * §4.4): our attacks go to it as a `strike` at decision time and nothing
-     * about them is rolled here. False under a legacy host (no `combat`),
-     * on the host itself, and on a spar (the stamp skips one).
+     * We are NOT this co-op floor's host (doc 55 §4.4): our attacks go to it
+     * as a `strike` at decision time and nothing about them is rolled here.
+     * False on the host itself and on a spar. Since #6466 there is no
+     * legacy floor to fall back to: the `combat` stamp is not read.
      */
     strikesViaHost(): boolean {
-        return this.host === null && this.state?.combat === 'host' && !this.isSparringFloor();
+        return this.host === null && this.state !== null && !isSparring(this.state);
     }
 
     /** Authority named by the applied floor state. */
@@ -1679,12 +1672,11 @@ export class FloorSyncService {
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
-        // Every client of this build stamps it, the host and the rest alike:
-        // the state hash covers `combat`, so a peer that waited to hear it
-        // would pull a snapshot on every floor. The elected host is this
-        // build unless a deploy landed mid-session; under an older host the
-        // first `stateHash` disagrees and the snapshot it pulls (no
-        // `combat`) puts the peer back on the legacy reports.
+        // Every client stamps it, the host and the rest alike: the state hash
+        // covers `combat`, so a peer that waited to hear it would pull a
+        // snapshot on every floor. Nothing in this build reads it any more
+        // (#6466); it stays for the builds before that, which go back to the
+        // legacy outcome reports on a floor without it.
         this.stampHostCombat();
         if (hostId === this.session.selfId) {
             this.host = new FloorHost(floor);
@@ -2046,10 +2038,8 @@ export class FloorSyncService {
      * FLOOR HOST: one of our own strikes, already resolved by our engine at
      * its hit frame (doc 55 ticket 6). It goes round our own queue as the
      * `attack` intent it always was — numbered, deduped and acknowledged
-     * like a peer's — and comes out as ONE `strikeResolved` (+ its KOs),
-     * which replaces the `peerActed` and the per-enemy `enemyHpSet` our
-     * strikes used to send. A follow-up swing is its own event that spends
-     * nothing, like a follow-up `peerActed`.
+     * like a peer's — and comes out as ONE `strikeResolved` (+ its KOs).
+     * A follow-up swing is its own event that spends nothing.
      */
     submitHostStrike(strike: HostStrikeOutcome): void {
         if (!this.hostResolvesCombat()) return;
@@ -2060,7 +2050,7 @@ export class FloorSyncService {
                 moveName: strike.moveName,
                 spd: strike.spd,
                 // Only ever read if a successor host gets the retry: it
-                // orders the legacy `peerActed`, particles and all.
+                // orders a `peerActed` from it, particles and all.
                 vfx: strike.strikes[0]?.vfx,
                 sfx: strike.strikes[0]?.sfx,
                 hitDelayMs: strike.hitDelayMs,
@@ -2161,7 +2151,12 @@ export class FloorSyncService {
             return;
         }
         const now = Date.now();
-        const allocated = allocate(this.intentOutbox, intent, now);
+        // A guest's free step folds the unacknowledged free steps before it
+        // (doc 39 §2.5.1): their resends then carry the whole walk at once.
+        // The host hands its own intents to itself and has nothing to fold.
+        const allocated = this.collapsible(intent)
+            ? collapseFreeStep(this.intentOutbox, intent, now)
+            : allocate(this.intentOutbox, intent, now);
         this.intentOutbox = allocated.box;
         const seq = allocated.entry.seq;
         numbered?.(seq);
@@ -2264,14 +2259,14 @@ export class FloorSyncService {
     }
 
     /**
-     * Host: the authoritative HP our own strike just left an enemy on, sent
-     * at the hit frame (doc 51 §1) instead of at round end. Ordered through
-     * the host's own queue so it lands right behind the strike's
-     * `peerActed`; the round-end diff stays as the back-stop.
+     * May this intent join the outbox's run of free steps (doc 39 §2.5.1)?
+     * A step that spends allowance never does, so a collapse cannot refund a
+     * turn; nor does a shopkeeper swap or a swap offer, whose `to` is not
+     * just a tile walked onto.
      */
-    hostReportStrikeHp(enemyId: string, hp: number): void {
-        if (!this.host || !this.state) return;
-        this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp, this.session.selfId));
+    private collapsible(intent: FloorIntent): intent is Extract<FloorIntent, { kind: 'move' }> {
+        return !this.host && intent.kind === 'move' && !intent.swap && !intent.swapOffer &&
+            !this.isSpendingIntent(intent);
     }
 
     /** Does this intent spend round allowance? (in-place reports don't). */
@@ -3080,12 +3075,31 @@ export class FloorSyncService {
         const received = record(this.intentSeen, this.intentAhead, from, envelope.seq);
         this.intentSeen = received.seen;
         this.intentAhead = received.ahead;
+        // A collapsed move stands for the next `via.length` seqs as well
+        // (doc 39 §2.5.1): the watermark passes over them, and any of them
+        // released or still buffered is an older copy of the walk it just
+        // carried, never applied after it (that would walk the peer back).
+        let releasable = received.ready;
+        for (let i = 0; i < releasable.length; i++) {
+            const intent = bySeq.get(releasable[i])?.intent;
+            const span = intent?.kind === 'move' ? intent.via?.length ?? 0 : 0;
+            if (span === 0) continue;
+            const through = releasable[i] + span;
+            const covered = cover(this.intentSeen, this.intentAhead, from, through);
+            this.intentSeen = covered.seen;
+            this.intentAhead = covered.ahead;
+            releasable = [
+                ...releasable.slice(0, i + 1),
+                ...releasable.slice(i + 1).filter(seq => seq > through),
+                ...covered.ready,
+            ];
+        }
         // Bound payload storage to the same accepted window as the seq book.
         // record() can evict a high seq when a lower missing one arrives.
-        const retained = new Set([...(received.ahead[from] ?? []), ...received.ready]);
+        const retained = new Set([...(this.intentAhead[from] ?? []), ...releasable]);
         for (const seq of bySeq.keys()) if (!retained.has(seq)) bySeq.delete(seq);
         const released: (() => void)[] = [];
-        for (const seq of received.ready) {
+        for (const seq of releasable) {
             const ready = bySeq.get(seq);
             if (!ready) {
                 this.failDesync('intent-lost', `Intent buffer lost ${sid(from)} #${seq}`);
@@ -3282,11 +3296,15 @@ export class FloorSyncService {
         // Make sure the peer exists in shared state before validating moves
         // (never off a swap offer: its `to` is the TEAMMATE's tile)
         if (intent.kind === 'move' && !intent.swapOffer && !this.state.peers[from]) {
-            this.state = upsertPeer(this.state, from, intent.to, intent.roomIndex);
+            // A collapsed walk seats them where it starts, so its steps count.
+            const first = intent.via?.[0];
+            this.state = first
+                ? upsertPeer(this.state, from, { ...first })
+                : upsertPeer(this.state, from, intent.to, intent.roomIndex);
         }
         // A throw that carries its thrower's sheet is the host's to resolve
         // (doc 55 ticket 8). One without (an older peer) keeps `peerThrew`.
-        if (intent.kind === 'throwItem' && intent.sheet && seq !== undefined && this.state.combat === 'host') {
+        if (intent.kind === 'throwItem' && intent.sheet && seq !== undefined && !isSparring(this.state)) {
             const events = this.host.throwItem(this.state, from, seq, intent,
                 () => this.onThrowIntent?.(from, seq, intent) ?? 'sheet');
             mplog('host-validate', `throw #${seq} from ${sid(from)} →`, events.map(e => e.body.kind).join(','));
@@ -3471,7 +3489,9 @@ export class FloorSyncService {
             // Every committed STEP, in order — unlike the 100ms presence
             // sample, this can't skip a tile a peer walked across. Tile
             // triggers (Monster Houses) hang off it.
+            // A collapsed walk (doc 39 §2.5.1) is every tile of it, in order.
             if (event.body.peerId !== this.session.selfId) {
+                for (const tile of event.body.via ?? []) this.onPeerStepped?.(event.body.peerId, { ...tile });
                 this.onPeerStepped?.(event.body.peerId, { ...event.body.to });
             }
         }
@@ -3738,12 +3758,12 @@ export class FloorSyncService {
         // The roster is read back off the reducer rather than the event body
         // so both halves of the fan-out (this, and the snapshot back-stop
         // below) quote the same frozen list.
-        // On a host-combat floor a non-host's own kill is the host's too
-        // (doc 55 §4.4): nothing removed or paid for it here, so it takes
-        // the same path a teammate's does. `creditedDefeats` keeps a kill
-        // this client did settle (a thrown item) from paying twice.
+        // On a co-op floor a non-host's own kill is the host's too (doc 55
+        // §4.4): nothing removed or paid for it here, so it takes the same
+        // path a teammate's does. `creditedDefeats` keeps a kill this client
+        // did settle (a trap) from paying twice.
         // So is the host's own kill with a thrown item (`ownThrowKills`).
-        const ownKillIsOrdered = !this.host && this.state.combat === 'host';
+        const ownKillIsOrdered = this.strikesViaHost();
         if (
             event.body.kind === 'enemyDefeated' &&
             (event.body.byPeerId !== this.session.selfId ||
@@ -4097,8 +4117,9 @@ export class FloorSyncService {
     }
 
     /**
-     * This build's floor host resolves every strike (doc 55 §4.11). Never on
-     * a spar: its owner-authoritative hit model is out of scope (doc 25).
+     * Stamp a co-op floor `combat: 'host'` (doc 55 §4.11). Never on a spar:
+     * its owner-authoritative hit model is out of scope (doc 25). Kept for
+     * the hash and for builds before #6466, which read it; this one does not.
      */
     private stampHostCombat(): void {
         if (!this.state || this.state.combat === 'host' || this.state.teams !== undefined) return;
@@ -4116,8 +4137,8 @@ export class FloorSyncService {
         if (!this.state) return;
         const newHostId = this.electFloorHost(this.state.floor);
         if (newHostId === this.session.selfId && !this.host) {
-            // We resolve strikes from here on, whoever held the floor before:
-            // a floor adopted from an older host had no `combat`.
+            // A floor adopted from an older host had no `combat`: stamp it
+            // for the builds that still read it.
             this.stampHostCombat();
             this.host = new FloorHost(this.state.floor, this.state.seq);
             this.intentSeen = { ...(this.state.intentSeen ?? {}) };

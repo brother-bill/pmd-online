@@ -204,6 +204,7 @@ import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
+import { SeededAttemptsService } from '../services/seeded-attempts.service';
 import {
     seededWeeklyBest,
     type SeededCheckpoint,
@@ -776,6 +777,7 @@ export class DungeonScene extends BaseScene {
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
@@ -2181,30 +2183,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * One of our strikes, at its hit frame (doc 51 §1): the attack goes on
-     * the wire now, so the host's reply races the rest of the swing instead
-     * of starting after it. The host follows it with the HP the strike left
-     * each enemy on — its peers used to wait for the round-end diff to see
-     * the host's own damage. The strike's other reports (a guest's damage,
-     * statuses, KOs) were held by FloorSync while it resolved
-     * (`onPlayerStrikeResolving`), and follow it out from here.
+     * One of our strikes, at its hit frame (doc 51 §1), resolved by our own
+     * engine: the floor host's on a co-op floor, which goes out as its
+     * `strikeResolved` (doc 55 ticket 6), or either seat's on a spar, which
+     * goes out as the `attack` (doc 25). A co-op non-host never gets here:
+     * its strikes go to the host at decision time (`sendOwnStrike`). The
+     * strike's other reports (a spar's hit on the other seat) were held by
+     * FloorSync while it resolved (`onPlayerStrikeResolving`), and follow it
+     * out from here.
      */
     private mirrorStrikeToParty(strike: PlayerStrike): void {
         try {
             if (!this.session.isActive() || !this.playerAdapter) return;
-            if (this.floorSync.hostResolvesCombat()) {
-                this.submitHostStrike(strike, this.playerAdapter.stats.travelSpeed ?? 1);
-                return;
-            }
-            this.submitAttack(strike, this.playerAdapter.stats.travelSpeed ?? 1);
-            if (!this.floorSync.isHosting()) return;
-            for (const enemy of this.enemies) {
-                // Overkill leaves a body below zero; the wire says 0
-                const hp = Math.max(0, enemy.stats.hp);
-                if (this.lastEnemyHpSync.get(enemy.id) === hp) continue;
-                this.lastEnemyHpSync.set(enemy.id, hp);
-                this.floorSync.hostReportStrikeHp(enemy.id, hp);
-            }
+            const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+            if (this.floorSync.hostResolvesCombat()) this.submitHostStrike(strike, spd);
+            else this.submitAttack(strike, spd);
         } finally {
             this.floorSync.releaseStrikeReports();
         }
@@ -4187,6 +4180,12 @@ export class DungeonScene extends BaseScene {
             void this.checkpointSeededAttempt().catch(
                 this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
             );
+            // A recorded attempt (doc 87 §5.2, SR-5) reports the floor too, as
+            // it comes up: the server stamps its own receipt, which is the
+            // board's time. Nobody waits on it. A resume reports its floor
+            // again, which the server answers with the first receipt.
+            const attemptKey = this.run.seededAttemptKey?.();
+            if (attemptKey) this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
@@ -11863,13 +11862,11 @@ export class DungeonScene extends BaseScene {
             enemies: Object.fromEntries(
                 Object.entries(roster.enemies).filter(([id]) => isReplicatedEnemyId(id)),
             ),
-            // Our own kills leave our board before the host orders them.
-            // Until it does they are pending, not missing. On a host-combat
-            // floor nothing of ours kills on our board (doc 55 §4.6): a body
-            // gone here that the host still has standing is wrongly dead.
-            defeated: this.floorSync.strikesViaHost()
-                ? roster.defeated
-                : [...roster.defeated, ...this.creditedDefeats],
+            // Nothing of ours kills on our board but a trap (doc 55 §4.6),
+            // and `placeSharedEnemy` holds off while that report is in our
+            // outbox: a body gone here that the host still has standing is
+            // wrongly dead.
+            defeated: roster.defeated,
         });
         if (isEmptyRepair(plan)) return;
         mplog(
@@ -11970,14 +11967,11 @@ export class DungeonScene extends BaseScene {
             // landed meanwhile, or the other caller placing it first.
             if (this.turnEngine !== engine || matches()) return null;
             // A kill of ours the host has not answered yet is pending, not
-            // missing. On a host-combat floor only the report still in our
-            // outbox says so (a thrown item, until doc 55 ticket 8): once the
-            // host has it, its roster is the answer.
-            const ownKillPending = this.floorSync.strikesViaHost()
-                ? this.floorSync.defeatReportPending(spawn.enemyId)
-                : this.creditedDefeats.has(spawn.enemyId);
+            // missing, and only the report still in our outbox says so (a
+            // trap's kill: strikes and throws are the host's). Once the host
+            // has it, its roster is the answer.
             if (
-                ownKillPending ||
+                this.floorSync.defeatReportPending(spawn.enemyId) ||
                 this.floorSync.sharedEnemyRoster()?.defeated.includes(spawn.enemyId)
             ) {
                 return null;
@@ -15144,7 +15138,8 @@ export class DungeonScene extends BaseScene {
         // Everything read before the run ends: its end, the deepest floor
         // (the last one's, the 99th on a clear), the turns, the time and
         // the team, leader first.
-        const result: SeededResult = {
+        const attemptKey = this.run.seededAttemptKey?.() ?? null;
+        let result: SeededResult = {
             key: run?.key ?? '',
             floor: this.dungeonTurnStore.floorNumber(),
             turns: this.dungeonTurnStore.turnNumber(),
@@ -15152,6 +15147,10 @@ export class DungeonScene extends BaseScene {
             end: seededEndOf(this.dungeonTurnStore.endReason()),
             team: this.snapshotPitParty().map(member => member.species),
             at: new Date().toISOString(),
+            // A recorded attempt's end is owed to the server from here on
+            // (SR-5): written as pending, so a reload before the answer
+            // still sends it (`SeededAttemptsService.sendPendingEnds`).
+            ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
         };
         this.carriedBagCustody?.release();
         this.run.endRun();
@@ -15161,7 +15160,14 @@ export class DungeonScene extends BaseScene {
         let best: SeededResult | null = null;
         if (run && result.key) {
             try {
-                const record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                let record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                if (attemptKey) {
+                    // The end, waited on once (bounded): the screen then says
+                    // whether the server recorded it, and with what time.
+                    const recording = await this.seededAttempts.end(attemptKey, result);
+                    result = { ...result, recording };
+                    if (recording.state !== 'pending') record = await this.townRecords.settleSeededEnd(run.mode, recording);
+                }
                 best = run.mode === 'weekly' ? seededWeeklyBest(record, result.key) : null;
             } catch (error) {
                 this.crashReports.reportRejection('dungeon/seeded-finish')(error);
@@ -15173,6 +15179,7 @@ export class DungeonScene extends BaseScene {
                 result,
                 best,
                 presetId: run && isSeededWeek(run) ? run.preset.id : null,
+                board: this.seededAttempts.boardOffered(),
             },
             ...STORY_DIALOG_BACKDROP,
         });

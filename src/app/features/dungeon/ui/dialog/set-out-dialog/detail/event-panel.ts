@@ -48,6 +48,8 @@ export interface EventPanel {
     readonly notes: readonly string[];
     /** "Read more" in the handbook; absent where the handbook has no page yet (the seeded runs). */
     readonly wiki?: { readonly label: string; readonly aria: string; readonly section: string };
+    /** The seeded runs' Friends board (doc 87 §5.2, SR-5): the button's words and which board it opens. */
+    readonly board?: { readonly label: string; readonly mode: 'daily' | 'weekly' };
 }
 
 /** How the panel writes a time: the active language, the device's own zone unless a spec pins one. */
