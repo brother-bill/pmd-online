@@ -268,7 +268,7 @@ import {
 } from '../lib/turn-system/unstuck';
 import { DungeonRunService } from '../services/dungeon-run.service';
 import type { RunResume } from '../services/dungeon-run.service';
-import { MusicService } from '../../../core/services/music/music.service';
+import { MusicService, type PlayOptions } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
@@ -329,6 +329,7 @@ import type { KeeperLine } from './keeper-scene';
 import type { FloorEncounterDef } from '../../story/config/story-floor-encounters.config';
 import { CHAT_SELF } from '../../multiplayer/lib/chat/chat-protocol';
 import { GraypatchWash } from '../../story/lib/graypatch-wash';
+import { descentSilence, NO_DESCENT_SILENCE, type DescentSilence } from '../lib/descent-silence';
 import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
@@ -1292,8 +1293,7 @@ export class DungeonScene extends BaseScene {
                     void scene.musicService.stop(600);
                     return;
                 }
-                const def = scene.run.dungeon();
-                if (def) scene.musicService.play(bgmForDungeon(def), { fadeInMs: 900, crossfadeMs: 900 });
+                scene.playFloorBgm({ fadeInMs: 900, crossfadeMs: 900 });
             },
             wait: ms => new Promise(resolve => scene.time.delayedCall(ms, () => resolve())),
             reportError: error => scene.crashReports.reportRejection('dungeon/floor-encounter')(error),
@@ -3560,10 +3560,12 @@ export class DungeonScene extends BaseScene {
 
         // Looping dungeon BGM: one track for the whole dungeon, floors 1–5
         // (play() no-ops when the track is already running, so per-floor
-        // rebuilds don't restart it)
+        // rebuilds don't restart it). A story descent's deep floors lose
+        // their color, then this music (doc 71 §8, `descent-silence.ts`).
         const runDef = this.run.dungeon();
+        this.applyDescentWash(bossFloor);
         if (runDef && !bossFloor) {
-            this.musicService.play(bgmForDungeon(runDef), { crossfadeMs: 500 });
+            this.playFloorBgm({ crossfadeMs: 500 });
         }
         // Full cinematic boss interaction (every dungeon guardian, same
         // script with its own portrait/sprite). In a party each client
@@ -11685,9 +11687,8 @@ export class DungeonScene extends BaseScene {
     private endMonsterHouseAmbush(): void {
         if (!this.monsterHouseAmbush) return;
         this.monsterHouseAmbush = false;
-        const def = this.run.dungeon();
-        if (!def || this.musicService.current() !== MONSTER_HOUSE_BGM) return;
-        this.musicService.play(bgmForDungeon(def), { crossfadeMs: 600 });
+        if (!this.run.dungeon() || this.musicService.current() !== MONSTER_HOUSE_BGM) return;
+        this.playFloorBgm({ crossfadeMs: 600 });
     }
 
     /** Per-frame while an ambush is live — cheap, and only then. */
@@ -14614,6 +14615,52 @@ export class DungeonScene extends BaseScene {
         return new StoryScript(this.trans, bossCutsceneCast(cast, stand), await this.storyState.storyParams());
     }
 
+    // ─── The descent's silence (doc 71 §8) ───
+
+    /** The whole-view wash a story descent's deep floor wears (`descent-silence.ts`). */
+    private descentWash?: GraypatchWash;
+
+    /**
+     * What this floor has lost to the descent: nothing on the Keeper's floor
+     * (its own scene and music), off a story descent, or in another dungeon.
+     * Local presentation only; a party's clients all hold the same descent.
+     */
+    private floorSilence(): DescentSilence {
+        if (!this.run.isActive() || this.run.onBossFloor()) return NO_DESCENT_SILENCE;
+        return descentSilence(this.run.dungeon()?.id, this.dungeonTurnStore.floorNumber(), !!this.run.descent());
+    }
+
+    /**
+     * Put this floor's wash up, from its first frame, or take the last
+     * floor's down. Built afresh each floor: a floor build may rebuild the
+     * camera's filters, and a stale wash would hold filters nobody draws.
+     */
+    private applyDescentWash(bossFloor: boolean): void {
+        this.descentWash?.destroy();
+        this.descentWash = undefined;
+        const silence = bossFloor ? NO_DESCENT_SILENCE : this.floorSilence();
+        if (silence.wash <= 0) return;
+        const wash = new GraypatchWash(this);
+        this.descentWash = wash;
+        void wash.wash(silence.wash, 0);
+    }
+
+    /**
+     * The floor's own track, or none on a floor the descent has silenced.
+     * Every return to the floor's music goes through here (a floor encounter
+     * letting go of it, a Monster House calming down), so nothing brings
+     * the track back on a silent floor.
+     */
+    private playFloorBgm(opts: PlayOptions): void {
+        const def = this.run.dungeon();
+        if (!def) return;
+        if (!this.floorSilence().music) {
+            if (this.musicService.current() !== null) void this.musicService.stop(BALANCE.descentMusicFadeMs);
+            return;
+        }
+        void this.musicService.play(bgmForDungeon(def), opts);
+    }
+
     // ─── Graypatch treatment (doc 15 A1-9 arena-tint fallback until P1.6) ───
 
     private graypatchArena?: GraypatchWash;
@@ -14772,12 +14819,7 @@ export class DungeonScene extends BaseScene {
                 roomIndexAt: pos => this.roomIndexAt(pos),
                 // The CUT is the point (doc 15): no fade
                 stopMusic: () => void this.musicService.stop(0),
-                resumeMusic: () => {
-                    const runDef = this.run.dungeon();
-                    if (runDef) {
-                        this.musicService.play(bgmForDungeon(runDef), { fadeInMs: 900 });
-                    }
-                },
+                resumeMusic: () => this.playFloorBgm({ fadeInMs: 900 }),
                 emotePartner: () => {
                     const ally = this.entityGrid?.getAllAllies()[0];
                     if (!ally) return;
