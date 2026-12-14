@@ -1,7 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import type { ElementRef } from '@angular/core';
 import { ChangeDetectionStrategy, Component, DestroyRef, afterNextRender, computed, effect, inject, signal, viewChild } from '@angular/core';
-import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
+import { LibGameCountComponent, LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { TouchDeckYieldService } from '../../../../core/services/touch-device/touch-deck-yield.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
@@ -18,7 +18,6 @@ import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
-import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
 import type { DeckRect, TouchDeckControls } from './touch-deck-band';
 import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, publishStoryInsets, storyBandInsets } from './touch-deck-band';
 
@@ -61,7 +60,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
 @Component({
     selector: 'app-touch-controls',
     standalone: true,
-    imports: [CountBadgeComponent],
+    imports: [LibGameCountComponent],
     changeDetection: ChangeDetectionStrategy.OnPush,
     template: `
         <!-- touchstart preventDefault: Safari ignores pointerdown's
@@ -129,7 +128,7 @@ import { START_ROOM_VAR, dockRoom, endBand, publishDockRoom, publishEndBand, pub
                 <!-- Friend requests waiting (owner 2026-12-02): START opens
                      the town menu, whose Friends row they are on. The label
                      says the count in words; the badge is decorative. -->
-                <app-count-badge class="start-badge" [count]="hubMenu.friendRequests()" />
+                <lib-game-count class="start-badge" [count]="hubMenu.friendRequests()" />
             </button>
             <button
                 type="button"
