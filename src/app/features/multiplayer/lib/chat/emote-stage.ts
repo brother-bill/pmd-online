@@ -1,7 +1,14 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { PORTRAIT_FALLBACK_EMOTION, emoteLoops, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
+import { PORTRAIT_FALLBACK_EMOTION, emoteChoreography, emoteLoops, resolveEmoteAnimation } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
+import {
+    LITTLE_DANCE_HOP,
+    LITTLE_DANCE_WALK,
+    littleDance,
+    type LittleDanceDriver,
+} from '../../../../shared/lib/cutscene-stage/little-dance';
 import type { EmoteHold } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 /**
  * Performing an emote in a Phaser scene (doc 23 §11.3).
@@ -31,6 +38,12 @@ import type { EmoteHold } from '../../../../shared/lib/pokemon-sprite/pmd-animat
  *   chain that only reaches Idle, a sheet that never landed, or a speaker
  *   with no driver (a peer whose ghost is not on this floor) gets a bubble
  *   instead: a body standing at rest shows nothing.
+ * - `anim` with a choreography (the little dance, doc 71 §15 item 9) —
+ *   `littleDance`, the one the cutscenes play: two held Walk frames and a
+ *   Hop, once, each step held as an emote so the walker's own `setIdle`
+ *   cannot stand the body up mid-step. A walk or a newer emote ends it where
+ *   it is. A body whose driver cannot hold a frame as an emote, or whose
+ *   manifest has no Walk, plays the row's chain instead (`Hop -> Idle`).
  * - `portrait` — ask the scene to load the 40×40 portrait, then bubble it.
  *   A species with no portrait manifest, a load that fails, or one that has
  *   not landed within `BALANCE.emotePortraitGraceMs` falls back to the glyph
@@ -107,7 +120,21 @@ export interface EmoteDriverLike {
     hasAnimation?(animName: string, direction: string): boolean;
     /** Fetch animations the body's narrowed load lacks (`PMDAnimationDriver.preloadAnimations`). */
     preloadAnimations?(names: readonly string[]): Promise<void>;
+    /**
+     * Show one frame of an animation and hold it, as an emote for
+     * `emoteHoldMs` (`PMDAnimationDriver.holdFrame`): the little dance's steps.
+     */
+    holdFrame?(animName: string, direction: string, frame: number, emoteHoldMs?: number): boolean;
+    /** Is an emote still holding the body (`PMDAnimationDriver.emoteHolding`)? */
+    readonly emoteHolding?: boolean;
+    /** Frames in one Walk cycle (`PMDAnimationDriver.getWalkFrameCount`). */
+    getWalkFrameCount?(): number;
+    /** Length in ms of one play of an animation; 0 with no timing (`PMDAnimationDriver.getAnimDurationMs`). */
+    getAnimDurationMs?(animName: string): number;
 }
+
+/** The animations the little dance plays, both in every sprite (`UNIVERSAL_ANIMATIONS`). */
+const LITTLE_DANCE_NAMES: readonly string[] = [LITTLE_DANCE_WALK, LITTLE_DANCE_HOP];
 
 export class EmoteStage {
     /**
@@ -190,6 +217,10 @@ export class EmoteStage {
             this.hooks.bubble(speakerId, name);
             return;
         }
+        if (emoteChoreography(def) === 'little-dance' && this.canDance(speakerId, driver)) {
+            this.performLittleDance(speakerId, def, driver);
+            return;
+        }
         const animName = resolveEmoteAnimation(def, n => this.hooks.hasAnimation(speakerId, n));
         if (!animName || animName === 'Idle') {
             // Nothing in the chain but the body's own rest (or, for a fake or
@@ -261,6 +292,98 @@ export class EmoteStage {
             if (still.endEmote) still.endEmote(facing);
             else still.setIdle(facing);
         });
+    }
+
+    /**
+     * Can this body play the little dance as an emote: hold a frame against
+     * its own rest, say when that hold has been let go, and play a held Hop?
+     * A body that cannot (a test double, a driver from before the dance)
+     * plays the row's chain instead.
+     */
+    private canDance(speakerId: string, driver: EmoteDriverLike): boolean {
+        return (
+            !!driver.holdFrame &&
+            !!driver.playEmote &&
+            typeof driver.emoteHolding === 'boolean' &&
+            this.hooks.hasAnimation(speakerId, LITTLE_DANCE_WALK)
+        );
+    }
+
+    /**
+     * The little dance, as an emote: the Walk and Hop sheets first (a town
+     * walker's narrowed load has no Hop), then `littleDance` on the body,
+     * once. As `performAnim`, the first use of a session waits a CDN round
+     * trip for the sheets rather than dancing the driver's stand-in.
+     */
+    private performLittleDance(speakerId: string, def: EmoteDef, driver: EmoteDriverLike): void {
+        const direction = driver.direction ?? driver.facing ?? 'down';
+        const missing = LITTLE_DANCE_NAMES.filter(
+            anim => this.hooks.hasAnimation(speakerId, anim) && driver.hasAnimation?.(anim, direction) === false,
+        );
+        if (!driver.preloadAnimations || missing.length === 0) {
+            this.danceOn(speakerId, def, driver, direction);
+            return;
+        }
+        const token = {};
+        this.waiting.set(speakerId, token);
+        void driver
+            .preloadAnimations(missing)
+            .catch(() => undefined)
+            .then(() => {
+                if (this.waiting.get(speakerId) !== token) return;
+                this.waiting.delete(speakerId);
+                // Re-read: the speaker may have left while the sheets loaded.
+                const still = this.hooks.driver(speakerId);
+                if (still) this.danceOn(speakerId, def, still, direction);
+            })
+            .catch(() => this.hooks.bubble(speakerId, def.glyph));
+    }
+
+    /**
+     * One little dance on `driver`. It stops where it is once the speaker
+     * moves or acts (the held step or Hop let go), emotes again, or leaves
+     * the scene: `alive` is the dance's own check before each step.
+     */
+    private danceOn(speakerId: string, def: EmoteDef, driver: EmoteDriverLike, direction: string): void {
+        const token = {};
+        this.holding.set(speakerId, token);
+        const tuning = BALANCE.littleDance;
+        // Has the dance a hold on the body now? Then a hold let go is the
+        // player walking off (or playing something else), not the dance.
+        let held = false;
+        const ours = () => this.holding.get(speakerId) === token && this.hooks.driver(speakerId) === driver;
+        const alive = () => ours() && !(held && driver.emoteHolding === false);
+        const body: LittleDanceDriver = {
+            holdFrame: (anim, dir, frame) => {
+                held = driver.holdFrame?.(anim, dir, frame, tuning.stepMs) === true;
+                return held;
+            },
+            playNamed: (anim, dir) => {
+                driver.playEmote?.(anim, dir, tuning.hopMaxMs);
+                held = true;
+            },
+            setIdle: dir => {
+                held = false;
+                driver.endEmote?.(dir);
+                driver.setIdle(dir);
+            },
+            hasAnimationInManifest: anim => this.hooks.hasAnimation(speakerId, anim),
+            getAnimDurationMs: anim => driver.getAnimDurationMs?.(anim) ?? 0,
+            getWalkFrameCount: () => driver.getWalkFrameCount?.() ?? 4,
+            ...(driver.preloadAnimations ? { preloadAnimations: (names: readonly string[]) => driver.preloadAnimations!(names) } : {}),
+        };
+        void littleDance(body, {
+            facing: direction as Direction8,
+            reducedMotion: this.hooks.reducedMotion === true,
+            wait: ms => new Promise<void>(resolve => this.hooks.delay(ms, resolve)),
+            alive,
+        })
+            .catch(() => {
+                if (ours()) this.hooks.bubble(speakerId, def.glyph);
+            })
+            .finally(() => {
+                if (this.holding.get(speakerId) === token) this.holding.delete(speakerId);
+            });
     }
 
     /**

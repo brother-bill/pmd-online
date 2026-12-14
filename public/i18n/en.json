@@ -9408,7 +9408,8 @@
                 "playdead": "Play Dead",
                 "showoff": "Grand Appeal",
                 "shake": "Shake Head",
-                "dance": "Dance"
+                "dance": "Dance",
+                "little-dance": "Little Dance"
             },
             "portrait": {
                 "happy": "Happy Face",

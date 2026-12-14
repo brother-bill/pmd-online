@@ -248,6 +248,175 @@ describe('EmoteStage — anim (doc 23 §11.3)', () => {
     });
 });
 
+/**
+ * A body that can dance: it holds a frame as an emote and says when that
+ * hold has been let go, as `PMDAnimationDriver` does. `walk()` is the
+ * player walking off, which lets any hold go.
+ */
+function dancingBody(log: string[], opts: { loaded?: Set<string> } = {}) {
+    let holding = false;
+    const body = {
+        facing: 'down',
+        playNamed: (anim: string, dir: string) => void log.push(`playNamed:${anim}:${dir}`),
+        setIdle: (dir: string) => void log.push(`setIdle:${dir}`),
+        playEmote: (anim: string, dir: string, hold: unknown) => {
+            holding = true;
+            log.push(`playEmote:${anim}:${dir}:${String(hold)}`);
+        },
+        endEmote: (dir: string) => {
+            if (!holding) return;
+            holding = false;
+            log.push(`endEmote:${dir}`);
+        },
+        holdFrame: (anim: string, dir: string, frame: number, ms?: number) => {
+            holding = ms !== undefined;
+            log.push(`holdFrame:${anim}:${dir}:${frame}:${ms}`);
+            return true;
+        },
+        get emoteHolding() {
+            return holding;
+        },
+        getWalkFrameCount: () => 4,
+        getAnimDurationMs: () => 500,
+        hasAnimation: (anim: string) => (opts.loaded ? opts.loaded.has(anim) : true),
+        preloadAnimations: (names: readonly string[]) => {
+            log.push(`preload:${names.join(',')}`);
+            for (const name of names) opts.loaded?.add(name);
+            return Promise.resolve();
+        },
+        walk: () => {
+            holding = false;
+            log.push('walk');
+        },
+    } satisfies EmoteDriverLike & { walk(): void };
+    return body;
+}
+
+/** Let the dance's awaits run, then fire the timers it set, `rounds` times. */
+async function dance(timers: Harness['timers'], rounds = 8): Promise<void> {
+    for (let i = 0; i < rounds; i++) {
+        for (let j = 0; j < 5; j++) await Promise.resolve();
+        timers.splice(0).forEach(t => t.cb());
+    }
+}
+
+describe('EmoteStage — the little dance (doc 71 §15 item 9)', () => {
+    const littleDance = getEmoteDef('anim.little-dance')!;
+    const step = BALANCE.littleDance.stepMs;
+
+    function stageFor(body: EmoteDriverLike | null, timers: Harness['timers'], opts: { reducedMotion?: boolean; hasAnimation?: (name: string) => boolean } = {}) {
+        const bubbles: string[] = [];
+        const stage = new EmoteStage({
+            driver: () => body,
+            hasAnimation: (_id, name) => (opts.hasAnimation ?? (() => true))(name),
+            bubble: (_id, text) => void bubbles.push(text),
+            delay: (ms, cb) => void timers.push({ ms, cb }),
+            reducedMotion: opts.reducedMotion,
+        });
+        return { stage, bubbles };
+    }
+
+    it('plays the cutscenes\' choreography: two held Walk steps, a held Hop, then rest facing the way it faced', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const { stage, bubbles } = stageFor(dancingBody(log), timers);
+        stage.perform('self', littleDance, 'Little Dance');
+        await dance(timers);
+        expect(log).toEqual([
+            'preload:Walk,Hop',
+            `holdFrame:Walk:left:1:${step}`,
+            `holdFrame:Walk:right:3:${step}`,
+            `playEmote:Hop:down:${BALANCE.littleDance.hopMaxMs}`,
+            'endEmote:down',
+            'setIdle:down',
+        ]);
+        // A body animation, like every anim row: no bubble over it.
+        expect(bubbles).toEqual([]);
+    });
+
+    it('holds each step as an emote, so the walker idling every frame cannot stand the body up mid-step', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const body = dancingBody(log);
+        const { stage } = stageFor(body, timers);
+        stage.perform('self', littleDance, 'Little Dance');
+        await dance(timers, 0);
+        await Promise.resolve();
+        expect(log.at(-1)).toBe(`holdFrame:Walk:left:1:${step}`);
+        expect(body.emoteHolding).toBe(true);
+        expect(timers.map(t => t.ms)).toEqual([step]);
+    });
+
+    it('stops where it is when the player walks off', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const body = dancingBody(log);
+        const { stage } = stageFor(body, timers);
+        stage.perform('self', littleDance, 'Little Dance');
+        for (let j = 0; j < 5; j++) await Promise.resolve();
+        body.walk();
+        await dance(timers);
+        expect(log).toEqual(['preload:Walk,Hop', `holdFrame:Walk:left:1:${step}`, 'walk']);
+    });
+
+    it('stops when the speaker emotes again, and the newer emote plays', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const { stage } = stageFor(dancingBody(log), timers);
+        stage.perform('self', littleDance, 'Little Dance');
+        for (let j = 0; j < 5; j++) await Promise.resolve();
+        stage.perform('self', getEmoteDef('anim.nap')!, 'Nap');
+        await dance(timers);
+        expect(log.filter(line => line.startsWith('holdFrame'))).toEqual([`holdFrame:Walk:left:1:${step}`]);
+        expect(log).toContain('playEmote:Sleep:down:until-moved');
+        expect(log.some(line => line.startsWith('playEmote:Hop'))).toBe(false);
+    });
+
+    it('is the two-step alone under reduced motion: no hop', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const { stage } = stageFor(dancingBody(log), timers, { reducedMotion: true });
+        stage.perform('self', littleDance, 'Little Dance');
+        await dance(timers);
+        expect(log.filter(line => line.startsWith('holdFrame'))).toHaveLength(2);
+        expect(log.some(line => line.includes('Hop:'))).toBe(false);
+        expect(log.slice(-2)).toEqual(['endEmote:down', 'setIdle:down']);
+    });
+
+    it('fetches the Hop a town walker has not loaded before it starts', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const { stage } = stageFor(dancingBody(log, { loaded: new Set(['Idle', 'Walk']) }), timers);
+        stage.perform('self', littleDance, 'Little Dance');
+        expect(log, 'nothing moves before the sheet lands').toEqual(['preload:Hop']);
+        await dance(timers);
+        expect(log.filter(line => line.startsWith('holdFrame'))).toHaveLength(2);
+    });
+
+    it('hops on a body that cannot hold a frame as an emote (the club, an older driver)', () => {
+        const h = harness();
+        h.stage.perform('self', littleDance, 'Little Dance');
+        expect(h.played).toEqual([{ anim: 'Hop', direction: 'left' }]);
+        h.runTimers();
+        expect(h.idled).toEqual(['left']);
+    });
+
+    it('hops on a sprite whose manifest has no Walk to borrow', async () => {
+        const log: string[] = [];
+        const timers: Harness['timers'] = [];
+        const { stage } = stageFor(dancingBody(log), timers, { hasAnimation: name => name !== 'Walk' });
+        stage.perform('self', littleDance, 'Little Dance');
+        expect(log).toEqual([`playEmote:Hop:down:${BALANCE.emoteAnimHoldMs}`]);
+    });
+
+    it('bubbles the name for a speaker this scene has no sprite for', () => {
+        const timers: Harness['timers'] = [];
+        const { stage, bubbles } = stageFor(null, timers);
+        stage.perform('peer-1', littleDance, 'Little Dance');
+        expect(bubbles).toEqual(['Little Dance']);
+    });
+});
+
 describe('EmoteStage — portrait (doc 23 §11.3)', () => {
     const happy = getEmoteDef('portrait.happy')!;
 
@@ -395,7 +564,7 @@ describe('EmoteStage — emoji (doc 23 §11.3)', () => {
 describe('EmoteStage — the one invariant', () => {
     it('leaves something visible for EVERY row, on the worst possible scene', () => {
         // No driver, no animations, no portraits, no particles.
-        for (const id of ['anim.dance', 'anim.pose', 'portrait.sad', 'emoji.happy', 'emoji.note']) {
+        for (const id of ['anim.dance', 'anim.pose', 'anim.little-dance', 'portrait.sad', 'emoji.happy', 'emoji.note']) {
             const bubbles: Harness['bubbles'] = [];
             const stage = new EmoteStage({
                 driver: () => null,

@@ -13,12 +13,14 @@ import {
 } from '@angular/core';
 import type { Signal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { Directionality } from '@angular/cdk/bidi';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../core/services/input/page-owner.service';
 import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
+import { DragPage } from '../../lib/input/drag-page';
 import { measureRowFit } from './row-fit';
 import { remeasureWhenLayoutSettles } from '../dialog/pmd-dialog-frame/layout-settled';
 import type { PmdCursorRailHost } from './pmd-cursor-list.directive';
@@ -253,6 +255,10 @@ export function fitIconColumns(
         '[style.overflow]': '"hidden"',
         '[style.flex]': '"1 1 0"',
         '[style.min-height]': '"0"',
+        // A sideways touch swipe turns the page (`DragPage`); the browser
+        // keeps the vertical pan, which a phone dialog in fill mode scrolls
+        // its column by. The cursor list's binding has the whole reason.
+        '[style.touch-action]': '"pan-y"',
         // PMD_PAGE_OWNER_ATTR: DialogService does not also scroll this pane.
         '[attr.data-pmd-page-owner]': '""',
         '(keydown)': 'onKeydown($event)',
@@ -473,10 +479,22 @@ export class PmdIconGridDirective<T> implements PmdCursorRailHost {
         // taken there stuck (layout-settled.ts has the Trade Post case).
         remeasureWhenLayoutSettles(() => this.remeasure());
 
+        // A sideways touch swipe turns one page, as a rail chevron does: in
+        // external mode through the consumer's `pageBy`, at an end of the
+        // internal list as `pageEdge`. Focus follows only when it was already
+        // in the grid, and the lift's click opens no cell (doc 29 §3.4, §6d).
+        const dir = inject(Directionality, { optional: true });
+        const unswipe = new DragPage({
+            pageBy: step => this.pageBy(step),
+            minPx: BALANCE.listDragPageMinPx,
+            rightToLeft: () => dir?.value === 'rtl',
+        }).attach(this.element);
+
         this.destroyRef.onDestroy(() => {
             this.destroyed = true;
             observer?.disconnect();
             unpage();
+            unswipe();
         });
     }
 
