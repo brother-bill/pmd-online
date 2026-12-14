@@ -366,7 +366,9 @@ Three rules fall out, and every proposal below obeys all three:
 moderation surface, and this project has no moderation system, no reporting
 flow, and no staff. Shipping free text into a children's game because it was
 easy is not a trade that is available. The closed list also survives i18n by
-construction, which free text does not.
+construction, which free text does not. The wall itself, its list of
+40 words, where it stands and its server shape are designed in
+[doc 92](92-lantern-wall.md) (2026-12-14).
 
 **On the negative list.** These are named and rejected on purpose. A shared
 persistent town is the natural reading of the owner's image, and it is the one
