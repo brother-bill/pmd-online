@@ -100,6 +100,16 @@ describe('eggMovesFor', () => {
         }
     });
 
+    it('reads the owner’s list for species newer than EoS and regional forms', () => {
+        expect(EGG_MOVE_POOL['grookey']).toContain('Fake Out');
+        // An Alolan Ninetales is asked about Alolan Vulpix, never plain Vulpix.
+        expect(eggMoveBaseSpecies('Ninetales-Alola')).toBe('Vulpix-Alola');
+        expect(EGG_MOVE_POOL['vulpixalola']).toContain('Freeze-Dry');
+        expect(EGG_MOVE_POOL['vulpix']).not.toContain('Freeze-Dry');
+        // EoS's list wins for a species EoS has: the owner's Pichu row is not read.
+        expect(EGG_MOVE_POOL['pichu']).toContain('Volt Tackle');
+    });
+
     it('gives a species with no egg moves in EoS none', () => {
         // EoS's list leaves Magikarp and Ditto off: they hatch with nothing.
         expect(eggMovesFor('Magikarp')).toEqual([]);

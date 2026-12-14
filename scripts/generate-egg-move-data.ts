@@ -1,18 +1,18 @@
 /**
  * Generates `src/app/shared/lib/pokemon-data/egg-moves.generated.ts`, the egg
- * moves each species can hatch with (doc 91 §5.1), from two local sources in
- * docs/faq/ (third-party and owner-supplied text, not committed; see
- * docs/faq/README.md):
+ * moves each species can hatch with (doc 91 §5.1), from two sources:
  *
- * - `eos-egg-moves.csv`: ShinxHijinx's PMD Info Spreadsheet, tab "[EoX]
+ * - `docs/faq/eos-egg-moves.csv` (third-party, not committed; see
+ *   docs/faq/README.md): ShinxHijinx's PMD Info Spreadsheet, tab "[EoX]
  *   Eggs/Egg Moves", exported as CSV. Explorers of Sky's own lists, for the
  *   species it has (National Dex 1 to 493). It differs from the mainline
  *   games' list (EoS Pichu can hatch with Volt Tackle), and it leaves out
  *   every species with no egg moves.
- * - `owner-egg-moves.txt`: the owner's "Egg Moves For <species>" list
- *   (2026-12-13), a mainline-style list for Gen 1 to 8 with the Alolan forms.
- *   Read only for species newer than EoS (Dex past 493) and regional forms;
- *   EoS's list wins for every species EoS has.
+ * - `docs/audit/egg-move-list-source.txt` (committed by the owner,
+ *   2026-12-14): the owner's "Egg Moves For <species>" list, a mainline-style
+ *   list for Gen 1 to 8 with the Alolan forms (361 blocks). Read only for
+ *   species newer than EoS (Dex past 493) and regional forms; EoS's list
+ *   wins for every species EoS has.
  *
  *   pnpm run generate:egg-moves             write the table
  *   pnpm run generate:egg-moves -- --check  fail when it would change
@@ -34,6 +34,7 @@ import { faqSourcePath } from './faq-source.ts';
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..');
 export const GENERATED_PATH = 'src/app/shared/lib/pokemon-data/egg-moves.generated.ts';
+export const OWNER_LIST_PATH = 'docs/audit/egg-move-list-source.txt';
 
 /** The last National Dex number Explorers of Sky has (Arceus). */
 export const EOS_LAST_DEX = 493;
@@ -41,7 +42,7 @@ export const EOS_LAST_DEX = 493;
 const gen = Dex.forGen(9);
 
 /** Source spellings @pkmn's own aliases do not cover. */
-const MOVE_ALIASES: Readonly<Record<string, string>> = { SmellingSalt: 'Smelling Salts' };
+const MOVE_ALIASES: Readonly<Record<string, string>> = { SmellingSalt: 'Smelling Salts', 'Smelling Salt': 'Smelling Salts' };
 
 /** Regional adjectives a source may put before a species, and @pkmn's forme. */
 const REGIONAL: Readonly<Record<string, string>> = {
@@ -55,6 +56,17 @@ export interface EggMoveRow {
     readonly moves: readonly string[];
 }
 
+/**
+ * Whether the game's dex carries this move: `pmdExists` in
+ * `pmd-generations.ts` keeps real past-generation data (`Past`) and drops
+ * the rest of @pkmn's nonstandard rows (Burn Up is `Unobtainable` in Gen 9),
+ * so a move it drops could never be taught.
+ */
+function inGameDex(name: string): boolean {
+    const move = gen.moves.get(name);
+    return move.exists && (move.isNonstandard === null || move.isNonstandard === 'Past');
+}
+
 /** A source line that names something @pkmn does not know. */
 export class EggMoveSourceError extends Error {}
 
@@ -66,11 +78,15 @@ export function gameMoveName(raw: string, where: string): string {
     return move.name;
 }
 
-/** "Alolan Vulpix", "Vulpix (Alolan Form)", "Vulpix-Alola" → @pkmn's species. */
+/**
+ * "Alolan Vulpix", "Vulpix Alolan", "Vulpix (Alolan Form)", "Vulpix-Alola"
+ * → @pkmn's species. Spacing and punctuation in a name do not matter
+ * (@pkmn compares ids: "Mr Mime", "Farfetchd", "Jangmo O", "Nidoran F").
+ */
 export function gameSpecies(raw: string, where: string): { id: string; num: number; regional: boolean } {
     let name = raw.trim().replace(/\s+/g, ' ');
     const before = /^(Alolan|Galarian|Hisuian|Paldean) (.+)$/.exec(name);
-    const after = /^(.+?) \((Alolan|Galarian|Hisuian|Paldean)(?: Form)?\)$/.exec(name);
+    const after = /^(.+?) \(?(Alolan|Galarian|Hisuian|Paldean)(?: Form)?\)?$/.exec(name);
     if (before) name = `${before[2]}-${REGIONAL[before[1]!]}`;
     else if (after) name = `${after[1]}-${REGIONAL[after[2]!]}`;
     const species = gen.species.get(name);
@@ -125,23 +141,25 @@ export function parseEosEggMoves(csv: string): EggMoveRow[] {
 /**
  * The owner's list: a heading line `Egg Moves For <species>` and then that
  * species' moves, one per line or several to a line split by commas, up to
- * the next heading. A tab-separated line is a table row whose first cell is
- * the move; a `Move` header row is skipped.
+ * the next heading. Lines before the first heading are the file's note,
+ * and a line of dashes separates blocks; both are skipped. A tab-separated
+ * line is a table row whose first cell is the move; a `Move` header row is
+ * skipped.
  */
 export function parseOwnerEggMoves(text: string): EggMoveRow[] {
     const rows: { id: string; where: string; moves: string[] }[] = [];
     let current: (typeof rows)[number] | null = null;
     for (const [index, raw] of text.split(/\r?\n/).entries()) {
         const line = raw.trim();
-        if (!line) continue;
+        if (!line || /^-+$/.test(line)) continue;
         const heading = /^Egg Moves For (.+?):?$/i.exec(line);
         if (heading) {
-            const where = `owner-egg-moves.txt:${index + 1}`;
+            const where = `egg-move-list-source.txt:${index + 1}`;
             current = { id: gameSpecies(heading[1]!, where).id, where, moves: [] };
             rows.push(current);
             continue;
         }
-        if (!current) throw new EggMoveSourceError(`owner-egg-moves.txt:${index + 1}: a move before any "Egg Moves For" heading`);
+        if (!current) continue;
         const cells = line.includes('\t') ? [line.split('\t')[0]!] : line.split(',');
         for (const cell of cells.map(c => c.trim()).filter(Boolean)) {
             if (/^moves?$/i.test(cell)) continue;
@@ -155,16 +173,21 @@ export function parseOwnerEggMoves(text: string): EggMoveRow[] {
  * The merged pool: EoS's list for every species EoS has, the owner's for a
  * species newer than EoS or a regional form. A row from the wrong source is
  * dropped and counted, never merged. Duplicates inside a list keep their
- * first place.
+ * first place. A move the game's dex does not carry is left out and listed
+ * (`notInGame`, as `species: move`), so the table's header can say so.
  */
 export function buildEggMovePool(
     eos: readonly EggMoveRow[],
     owner: readonly EggMoveRow[],
-): { pool: Record<string, string[]>; ownerSkipped: string[] } {
+): { pool: Record<string, string[]>; ownerSkipped: string[]; notInGame: string[] } {
     const pool: Record<string, string[]> = {};
+    const notInGame: string[] = [];
     const add = (row: EggMoveRow) => {
         const list = (pool[row.id] ??= []);
-        for (const move of row.moves) if (!list.includes(move)) list.push(move);
+        for (const move of row.moves) {
+            if (!inGameDex(move)) notInGame.push(`${row.id}: ${move}`);
+            else if (!list.includes(move)) list.push(move);
+        }
     };
     for (const row of eos) add(row);
     const ownerSkipped: string[] = [];
@@ -178,25 +201,21 @@ export function buildEggMovePool(
         add(row);
     }
     for (const id of Object.keys(pool)) if (pool[id]!.length === 0) delete pool[id];
-    return { pool, ownerSkipped };
+    return { pool, ownerSkipped, notInGame };
 }
 
-export function renderEggMovePool(pool: Readonly<Record<string, readonly string[]>>, ownerListRead: boolean): string {
+export function renderEggMovePool(pool: Readonly<Record<string, readonly string[]>>, notInGame: readonly string[] = []): string {
     const ids = Object.keys(pool).sort();
     const total = ids.reduce((n, id) => n + pool[id]!.length, 0);
     const body = ids.map(id => `    ${id}: [${pool[id]!.map(move => JSON.stringify(move)).join(', ')}],`).join('\n');
-    const newer = ownerListRead
-        ? '// Newer species and regional forms: the owner\'s list (docs/faq/owner-egg-moves.txt).'
-        : '// Newer species and regional forms: none yet. Generated without the owner\'s list\n' +
-          '// (docs/faq/owner-egg-moves.txt), so only EoS\'s species have egg moves.';
     return `// GENERATED by scripts/generate-egg-move-data.ts (pnpm run generate:egg-moves). Do not hand-edit.
 // Doc 91 §5.1. EoS species (Dex 1 to ${EOS_LAST_DEX}): ShinxHijinx's PMD Info Spreadsheet,
 // tab "[EoX] Eggs/Egg Moves" (docs/faq/eos-egg-moves.csv).
-${newer}
+// Newer species and regional forms: the owner's list (${OWNER_LIST_PATH}).
 // ${ids.length} species, ${total} moves, each list in its source's order. Keyed by @pkmn
 // species id as the source files it; \`eggMovesFor\` reads the row of a line's BASE form
 // (\`eggMoveBaseSpecies\`) and filters out moves the engine does not implement.
-
+${notInGame.length ? `// Left out, not in the game's move data: ${notInGame.join(', ')}.\n` : ''}
 export const EGG_MOVE_POOL: Readonly<Record<string, readonly string[]>> = {
 ${body}
 };
@@ -204,15 +223,15 @@ ${body}
 }
 
 /** The table from the local sources, and what was left out. */
-export function generate(options: { withoutOwnerList?: boolean } = {}): { text: string; ownerSkipped: string[] } {
+export function generate(): { text: string; ownerSkipped: string[] } {
     const eos = parseEosEggMoves(readFileSync(faqSourcePath('eos-egg-moves.csv'), 'utf8'));
-    const owner = options.withoutOwnerList ? [] : parseOwnerEggMoves(readFileSync(faqSourcePath('owner-egg-moves.txt'), 'utf8'));
-    const { pool, ownerSkipped } = buildEggMovePool(eos, owner);
-    return { text: renderEggMovePool(pool, !options.withoutOwnerList), ownerSkipped };
+    const owner = parseOwnerEggMoves(readFileSync(join(APP, OWNER_LIST_PATH), 'utf8'));
+    const { pool, ownerSkipped, notInGame } = buildEggMovePool(eos, owner);
+    return { text: renderEggMovePool(pool, notInGame), ownerSkipped };
 }
 
 function main(args: readonly string[]): number {
-    const { text, ownerSkipped } = generate({ withoutOwnerList: args.includes('--without-owner-list') });
+    const { text, ownerSkipped } = generate();
     const out = join(APP, GENERATED_PATH);
     if (args.includes('--check')) {
         const current = existsSync(out) ? readFileSync(out, 'utf8') : '';

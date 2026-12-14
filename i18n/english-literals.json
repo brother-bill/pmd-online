@@ -723,7 +723,7 @@
             "reason": "data-known 3: the move name (moves stay English, owner 2026-12-03) and the two forme names, English like a Mega's displayName (species and formes are #5348)"
         },
         "src/app/shared/lib/pokemon-data/egg-moves.generated.ts": {
-            "count": 851,
+            "count": 1514,
             "reason": "data-known: generated egg-move lists (doc 91 §5.1), move names, which stay English (owner)"
         },
         "src/app/shared/lib/pokemon-data/legendary.ts": {

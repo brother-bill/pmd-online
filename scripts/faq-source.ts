@@ -21,7 +21,6 @@ export type FaqFile =
     | 'evolution.txt'
     | 'iq skill.txt'
     | 'learnset-guide.txt'
-    | 'owner-egg-moves.txt'
     | 'pmd-eos-moves.raw.txt'
     | 'recruitment.txt';
 
