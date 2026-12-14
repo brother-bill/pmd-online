@@ -3806,7 +3806,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.map.walk.1"},
             {"kind":"direction","depth":0,"text":"The act card: ACT 3: NOT CHOSEN. CALLED. Complete."}
         ]},
-        {"id": "act3-epilogue-charizard-letter", "title": "Epilogue: Charizard's letter", "where": "The square, the entry after the card, at the job board (doc 70 §10.1; act3-north-cutscenes.ts).", "rows": [
+        {"id": "act3-epilogue-charizard-letter", "title": "Epilogue: Charizard's letter", "where": "The square, at the job board: the letter's notice, pinned from the morning after the card, and its Read it button (doc 70 §10.1; board-notices.ts; act3-north-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The hero and the Partner stand side by side in front of the board, turned to it. The camera pans to the board."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.letter.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.letter.1"},
@@ -3817,7 +3817,7 @@
             {"kind":"condition","depth":0,"text":"North-dragon = zekrom"},
             {"kind":"line","depth":1,"speaker":"narrator","key":"story.act3.letter.ps.zekrom"}
         ]},
-        {"id": "act3-epilogue-charter", "title": "Epilogue: the OVERDUE charter", "where": "The square, the entry after the letter, at Persian's bank counter (doc 70 §10.1; alakazam-charter; act3-north-cutscenes.ts). Pay only with 1,000 Poké.", "rows": [
+        {"id": "act3-epilogue-charter", "title": "Epilogue: the OVERDUE charter", "where": "The square, at Persian's bank counter: the OVERDUE notice pinned under the letter, and its Settle up button (doc 70 §10.1; alakazam-charter; board-notices.ts; act3-north-cutscenes.ts). Pay only with 1,000 Poké.", "rows": [
             {"kind":"direction","depth":0,"text":"The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.charter.open.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.charter.mochi.1"},

@@ -1386,9 +1386,19 @@ Still owed (everything below is staged on the square or over a painting):
   at the counter it names; the beat's scene takes it. Where the beat plays
   is decided (owner, 2026-12-14, #6490): the board closes and runs the
   registered scene, and a beat that needs a staged cast hands over to the
-  square from that scene, never by a second path. No notice uses it yet:
-  Charizard's letter is read at the board and the charter settled at
-  Persian's bank, as square scenes.
+  square from that scene, never by a second path. Both §10.1 beats use it
+  since 2026-12-14: their home is the board (`act3-epilogue.campaign.ts`,
+  `pushAt: []`, so a square entry pushes neither), and each is a notice
+  pinned only while its beat is due. Charizard's letter is a `read` notice
+  from the morning after the card; the charter, an OVERDUE notice "payable
+  at Persian's bank", is a `pay` notice once the letter is read. Their
+  buttons play the square's own scenes unchanged
+  (`provideSquareBoardScenes`, `HubWorldScene.playBoardBeat`): the letter
+  at the board, its P.S. read by `north-dragon`, and the charter at
+  Persian's bank, whose pay or leave, `spendMoney` and `alakazam-charter`
+  stay in that scene. A board opened anywhere but the square pins the
+  notices without their buttons. With no push, the Team Log's next line
+  names the board (`story.square.log.story.next.board`).
 - **Return jobs** (A3-4b): not board missions; a montage over the
   `pond-morning` painting.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
@@ -1625,7 +1635,9 @@ Act 4's payoffs are in doc 71 §18.
   as a guest; A3-2a stays personal.
 - **A3-4b, A3-4e, A3-7a, A3-7c, A3-7e and both epilogue beats are square
   scenes** (hub beats), told over a painting or under a night or dawn
-  grade, because their sets do not exist (§14.1). A3-7e is the square entry after
+  grade, because their sets do not exist (§14.1). The two epilogue beats
+  became the board's on 2026-12-14 (#6490): notices whose buttons play the
+  same square scenes (§14.1, "Board"). A3-7e is the square entry after
   Kyurem with priority above everything else, and opens the act card.
 - **A3-4c is the guild desk's** (`station` home, never pushed to the square).
 - **The act card's last line** points at Act 4 ("Act 4 is waiting. Talk to
@@ -1635,7 +1647,8 @@ Act 4's payoffs are in doc 71 §18.
 - **The charter**: `pay` is offered only with 1,000 Poké in hand; a failed
   payment, or a box closed unanswered, records `leave`. Persian waives the
   fee he named ("I didn't take the fee. Don't tell anyone."). The charter
-  plays the entry after the letter and stays required.
+  plays the entry after the letter and stays required (since 2026-12-14,
+  from its board notice once the letter is read).
 - **Giratina's question** gets no reply lines: its "Hm. That's what
   everybody says" is the challenge line after any answer. **Darkrai's
   verdict** is asked before the fight (the hero asks) and answered in the
@@ -2200,9 +2213,9 @@ question in doc 68's Open items (#5072).
 
 - #6487 **The Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as
   Vow 1 is; the screen is doc 68 §3.4's.
-- #6490 **Story on the quest board** (item 15, A3-4b): board notices with a
-  choice or a payment (Charizard's letter and the charter are square
-  scenes), and the return jobs as board missions rather than a montage.
+- #6490 **Story on the quest board** (item 15, A3-4b): the return jobs as
+  board missions rather than a montage. Charizard's letter and the OVERDUE
+  charter are board notices with actions since 2026-12-14 (§14.1, "Board").
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
   and the hideout (its stash panel is built, §14.1), and the sky of wells
   as a layer with its online pulses. Giratina's arena (item 11) is turned

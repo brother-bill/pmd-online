@@ -3729,6 +3729,7 @@
                         "boss-again": "Next: go back to {{dungeon}}. A scene waits on its deepest floor, even though you have cleared it before.",
                         "floor": "Next: {{dungeon}}, floor {{floor}}. A scene waits there.",
                         "square": "Next: a scene is waiting in Pokémon Square.",
+                        "board": "Next: a notice is waiting on the board in Pokémon Square.",
                         "landing": "Next: a scene is waiting down at the Landing.",
                         "grounds": "Next: a scene is waiting on the Guild Grounds.",
                         "town": "Next: a scene is waiting in town.",
@@ -15935,7 +15936,8 @@
                 "ps": {
                     "reshiram": "\"P.S. Likely. It said LIKELY.\"",
                     "zekrom": "\"P.S. I hope it was worth it to him. It wasn't to me.\""
-                }
+                },
+                "notice": "A letter in big, careful claw-writing, addressed \"To whoever reads the board.\""
             },
             "charter": {
                 "1": "I'll take payment on the team's behalf. For a small fee. One thousand Poké, and it's filed.",
@@ -15967,7 +15969,8 @@
                     "8": "He doesn't belong to anybody. Not even to us. He's his own.",
                     "9": "I don't take mochi. Mochi money is a debt you pay with yourself. Who sends it, I won't guess at my counter: guessing is how a bank gets robbed. The old harvest king in the apple woods kept this country's accounts before anybody kept mine. If anyone remembers who deals in mochi, he does.",
                     "10": "Persian drops the mochi into her strongbox and locks it. \"Evidence.\""
-                }
+                },
+                "notice": "CHARTER RENEWAL: \"Team Alakazam (3 members).\" Stamped OVERDUE. Payable at Persian's bank."
             },
             "magnemite-file": {
                 "notice": "BZZT. File reclassified: Team Rascal, VOLUNTEERS. This is irregular. BZZT."
