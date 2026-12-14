@@ -129,7 +129,7 @@ export interface SetOutListContext {
     readonly storyDungeons: ReadonlySet<string>;
     /** Story runs whose beat is due (R74), listed under their act; none by default. */
     readonly storyRuns?: readonly WaitingStoryRun[];
-    /** In a party: story runs are solo, so their rows do not launch. */
+    /** In a party: the gate does not start a story run for a party yet (#6488), so their rows do not launch. */
     readonly inParty?: boolean;
     readonly requestCounts: ReadonlyMap<string, PlaceRequestCounts>;
     /** The rail's filter: only places with requests, story quests included (Story and Free Exploration). */
