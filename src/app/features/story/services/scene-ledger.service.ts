@@ -306,6 +306,8 @@ export class SceneLedgerService {
                 if (who === 'hero') return cast?.current.hero.name ?? t(SCENE_LINE_FALLBACK_NAMES.hero);
                 if (who === 'partner') return cast?.current.partner.name ?? t(SCENE_LINE_FALLBACK_NAMES.partner);
                 if ('voice' in who) return t(who.voice);
+                // A chorus (StoryLine.chorus) is named as the story box names it.
+                if ('chorus' in who) return t('story.box.chorus');
                 return who.name ?? this.storyState.speciesName(who.species);
             },
         };

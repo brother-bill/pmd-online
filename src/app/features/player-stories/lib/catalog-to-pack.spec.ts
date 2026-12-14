@@ -1,10 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { checkScenePack, type ScenePackBlock } from '@singularity/pmd-contracts';
-import { EN_PACK } from '../../../../testing/en-pack';
+import { EN_PACK, enNode } from '../../../../testing/en-pack';
 import type { LedgerEntry } from '../../story/lib/scene-ledger';
 import { sceneLedgerScripts } from '../../town/lib/story-script/scene-ledger-scripts';
 import { STORY_SCRIPT, type ScriptScene, type ScriptSection } from '../../town/lib/story-script/story-script-catalog';
-import { builtCatalogScenes, CatalogConversionError, catalogSceneToPack, catalogScenePack, type CatalogConversion } from './catalog-to-pack';
+import {
+    builtCatalogScenes,
+    CATALOG_CHORUS_NAME_KEY,
+    CatalogConversionError,
+    catalogSceneToPack,
+    catalogScenePack,
+    type CatalogConversion,
+} from './catalog-to-pack';
 import { gameScenePackRegistries } from './pack-registries';
 import { validateScenePack } from './validate-pack';
 
@@ -183,6 +190,23 @@ describe('catalogSceneToPack', () => {
         for (const report of reports) {
             expect(report.empty, report.sceneId).toBe(converted(SCENES.find(scene => scene.id === report.sceneId)!).scene.blocks.length === 0);
         }
+    });
+
+    it('says a chorus as one faceless "Everyone", and counts it: a pack has no row of faces', () => {
+        const festival = converted(SCENES.find(scene => scene.id === 'act4-festival')!);
+        const lines = (blocks: readonly ScenePackBlock[]): ScenePackBlock[] =>
+            blocks.flatMap(block =>
+                block.kind === 'branch'
+                    ? [...lines(block.then), ...lines(block.otherwise ?? [])]
+                    : block.kind === 'choice'
+                      ? block.options.flatMap(option => lines(option.replies))
+                      : [block],
+            );
+        const oath = lines(festival.scene.blocks).find(block => block.kind === 'line' && 'key' in block.say && block.say.key === 'story.act4.festival.oath.1');
+        expect(oath?.kind === 'line' ? oath.who : null).toEqual({ voice: { key: CATALOG_CHORUS_NAME_KEY } });
+        expect(festival.report.choruses).toBe(1);
+        expect(enNode(CATALOG_CHORUS_NAME_KEY)).toBe('Everyone');
+        expect(SCENES.filter(scene => scene.id !== 'act4-festival').every(scene => converted(scene).report.choruses === 0)).toBe(true);
     });
 
     it('gives every choice and option an id a pack can hold, and reads an answer recorded under several options as any of them', () => {

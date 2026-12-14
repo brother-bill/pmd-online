@@ -969,7 +969,8 @@
             "party-start": "Tu grupo está eligiendo una respuesta.",
             "party-result": "El grupo eligió: {{option}}",
             "speaker": "{{name}}:",
-            "thinking": "{{name}}, pensando"
+            "thinking": "{{name}}, pensando",
+            "chorus": "Todos"
         },
         "casino": {
             "in-air": "{{bet}} Poké a {{side}}, en el aire…",
@@ -1107,6 +1108,13 @@
                 },
                 "raid_unreachable": {
                     "1": "No has podido llegar a la incursión de esta semana."
+                },
+                "join": {
+                    "asking": "Preguntando a tu grupo dónde está su expedición…",
+                    "not_found": "No se pudo contactar con tu grupo, o ya no está en una expedición.",
+                    "left_run": "Saliste de esta expedición; sigue adelante sin ti.",
+                    "stayed": "Te quedaste aquí; la expedición de tu grupo sigue sin ti.",
+                    "unknown_dungeon": "Tu grupo está en un lugar que esta versión del juego no conoce. Puede que haya una actualización pendiente."
                 }
             },
             "parked": {
@@ -15625,7 +15633,6 @@
                     "stay": "Latias y Latios sueltan dos farolillos, atados el uno al otro."
                 },
                 "oath": {
-                    "0": "(Todos juntos, a una sola voz.)",
                     "1": "Mientras arda un farol, nada encendido se pierde."
                 },
                 "ogerpon": {
@@ -18703,6 +18710,7 @@
                 "aftermath": "¡Resquicio de {{name}} estalló!",
                 "blocked-move": "¡{{ability}} de {{name}} bloqueó {{move}}!",
                 "bounced": "¡{{ability}} de {{name}} devolvió {{move}}!",
+                "screens-cleared": "¡{{ability}} de {{name}} disipó todo Reflejo y Pantalla de Luz!",
                 "shrugged": "¡{{ability}} de {{name}} hizo que el ataque no le afectara!",
                 "prevents-explosions": "¡{{ability}} de {{name}} impide las explosiones!",
                 "anger-point": "¡{{ability}} de {{name}} subió al máximo su Ataque y su At. Esp.!",

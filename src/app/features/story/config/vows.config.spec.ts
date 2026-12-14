@@ -13,10 +13,9 @@ import {
 } from './vows.config';
 
 /**
- * The one vow table. The keeper scenes in `features/dungeon` record their
- * answers under these ids and options today (`keeper-scenes.act2.ts`'s
- * `FIRST_VOW_CHOICE_ID` and Azelf's inline options, `.act3.ts`'s and
- * `.act4.ts`'s `*_VOW_CHOICE_ID` / `*_VOW_OPTIONS`), so they are pinned here
+ * The one vow table. The keeper scenes in `features/dungeon` import these
+ * ids and options and record their answers under them
+ * (`keeper-scenes.act2.ts`, `.act3.ts`, `.act4.ts`), so they are pinned here
  * as literals: a save already holds them, and renaming one here would
  * forget every answer recorded under the old one.
  */

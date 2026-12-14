@@ -46,7 +46,9 @@ const reader: SceneLineReader = {
         if (who === 'narrator') return null;
         if (who === 'hero') return 'Pip';
         if (who === 'partner') return 'Bub';
-        return 'voice' in who ? who.voice : (who.name ?? who.species);
+        if ('voice' in who) return who.voice;
+        if ('chorus' in who) return 'Everyone';
+        return who.name ?? who.species;
     },
 };
 

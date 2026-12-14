@@ -10,6 +10,7 @@ import {
     ACT4_FESTIVAL_BANK,
     ACT4_FESTIVAL_LINES,
     ACT4_FESTIVAL_MARKS,
+    ACT4_OATH_CHORUS,
     ACT4_OATH_GLYPH,
     act4AfterglowLanterns,
     act4FestivalAnimations,
@@ -18,16 +19,19 @@ import {
     act4FestivalScript,
     act4Lantern,
     act4LanternCount,
+    act4OathChorus,
     playAct4Festival,
     type Act4Actor,
     type Act4BankId,
     type Act4FestivalMemory,
 } from './act4-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
+import { TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
 
 /**
  * A4-4a staged: who stands on the bank for which save, whose lantern goes
- * where, the Partner's lighting brightest, the oath along the row, what
+ * where, the Partner's lighting brightest, the oath along the row and in
+ * one box with every face on stage, what
  * reduced motion turns off, a glyph over every speaker where their block
  * opens, and that the set comes down in a `finally` even when the box fails. Where the cast stands on the real map is
  * `landing-cutscene-ground.spec.ts`.
@@ -231,7 +235,8 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
             let opens = 0;
             for (const beat of act4FestivalBeats(memory)) {
                 const lineAt = (key: string) => events.findIndex((event, i) => i >= opens && 'line' in event && event.line === key);
-                const speakers = [...new Set(beat.lines.map(line => line.who).filter(who => who !== 'narrator'))];
+                // A chorus's glyph is the oath's row, run before its box (the oath's own tests below).
+                const speakers = [...new Set(beat.lines.map(line => line.who).filter(who => who !== 'narrator' && who !== 'chorus'))];
                 for (const who of speakers) {
                     const first = lineAt(beat.lines.find(line => line.who === who)!.key);
                     expect(first, `${beat.id}: ${who}`).toBeGreaterThanOrEqual(opens);
@@ -265,7 +270,7 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
         // The open, the oath and the close bracket every save; the Partner's lantern is the fallback when unanswered.
         const bare = act4FestivalScript(BARE);
         expect(bare[0]).toBe(ACT4_FESTIVAL_LINES.open);
-        expect(bare.at(-2)).toBe(ACT4_FESTIVAL_LINES.oath);
+        expect(bare.at(-2)?.map(line => line.key)).toEqual(ACT4_FESTIVAL_LINES.oath.map(line => line.key));
         expect(bare.at(-1)).toBe(ACT4_FESTIVAL_LINES.close);
         expect(bare).toContain(ACT4_FESTIVAL_LINES.fit);
     });
@@ -434,6 +439,26 @@ describe('A4-4a on stage: the Lamp oath', () => {
         // Staggered along the row with motion on.
         expect(director.wait).toHaveBeenCalledWith(expect.any(Number));
         expect(raw.faceStation).toHaveBeenCalledWith('pond', actorAt(actors, 'hero')!.sprite);
+    });
+
+    it('says the oath in one box, everyone on stage in it, each in their own coat, for every save', async () => {
+        for (const memory of [FULL, BARE, OTHER]) {
+            const { ctx, said, director } = harness({ still: true });
+            await playAct4Festival(ctx, memory);
+            const oath = said.filter(line => line.text === 'story.act4.festival.oath.1');
+            expect(oath).toHaveLength(1);
+            expect(oath[0].speaker).toBeUndefined();
+            expect(oath[0].chorus?.map(member => member.who)).toEqual(['hero', 'partner', 'whiscash', ...act4FestivalBank(memory)]);
+            expect(oath[0].chorus?.map(member => member.who)).toEqual(act4OathChorus(memory));
+            expect(oath[0].chorus?.find(member => member.who === 'hero')?.variant).toEqual({ shiny: true });
+            expect(oath[0].chorus?.find(member => member.who === 'tmshop')?.variant).toEqual(TM_KECLEON_COAT);
+            expect(oath[0].chorus?.find(member => member.who === 'whiscash')?.species).toBe('Whiscash');
+            // The row's glyphs run before the box says it.
+            expect(director.emote.mock.calls.some(call => call[1] === ACT4_OATH_GLYPH)).toBe(true);
+        }
+        // Celebi has gone by the oath; the narrator is nobody's face.
+        expect(ACT4_OATH_CHORUS).not.toContain('celebi');
+        expect(ACT4_OATH_CHORUS).not.toContain('narrator');
     });
 
     it('pops every glyph at once under reduced motion', async () => {

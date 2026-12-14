@@ -32,6 +32,8 @@ export interface BossPartyChoice {
     /** An option key or seeded, as in PartyVoteService. */
     tieBreak: string;
     speaker?: StorySpeakerInfo;
+    /** Ask it on the Vow page (`StoryChoice.vow`), the Partner watching; the verdict is recorded as any choice's. */
+    vow?: true;
 }
 
 export interface BossPassOptions {
@@ -193,6 +195,13 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * stand-in context): no bed.
      */
     placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
+    /**
+     * Players playing now, for the sky of wells' online pulses (a Keeper
+     * `{ sky }`, doc 70 §9, `sky-of-wells.ts`): read each frame while the sky
+     * is up. Null when it is not known (offline, api-time could not count,
+     * a build with no server). Absent (a stand-in context): the authored sky.
+     */
+    skyPulses?(): number | null;
     /**
      * Roll the credits (a Keeper `{ credits }`, doc 71 A4-6a): read this
      * client's save, open the roll, and resolve when the player closes it.

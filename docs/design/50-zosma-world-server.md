@@ -589,6 +589,18 @@ your world room (a server id, their pseudonym).
 - **Party presence gains `wid`**, the sender's world peer id (`''` when not
   in a world). Party members already swap a code, so telling them your world
   id adds no exposure.
+- **Party presence also carries `wld`**, the id of the world the sender is
+  seated in (from their `welcome`, `''` when not in a world; #6464). A member
+  away in a dungeon keeps it, since they keep their seat (§5.1). It is how
+  the party agrees which world it is in: `PartySessionService.partyWorld()`
+  (`features/multiplayer/lib/party-world.ts`) counts the members seated in
+  each world, ourselves included, and takes the fullest, a tie going to the
+  directory's fill order (Zosma first), then the default names' order, then
+  id order, so both sides of a 1–1 split pick the same world. It is
+  party-only, like `wid`, and never a `WORLD_PRESENCE_KEYS` entry: the world
+  presence projection never sends it and `fromWorldPresence` drops it on
+  receive, so a stranger can neither read which world a party sits in nor
+  claim one.
 - `townPeersIn(location)` is `peersIn(location)` from the party, plus every
   world peer in that location whose id is no party member's `wid`, minus
   `worldSelfId()`. **The party copy wins.** It is P2P, so it arrives sooner,
@@ -1324,7 +1336,7 @@ The contract also exports:
 | Client | `environment.worldUrl` (`wss://world.pmd-online.com`; the directory is the same host over https) |
 | Client BALANCE (#1114) | `partyMaxPlayers` (8), `partyInviteTimeoutMs` (30 000) |
 | Client BALANCE (doc 75) | `worldCafe` (the client's switch), `cafeActivityMinIntervalMs` (10 000, equal to `WORLD_CAFE.actMinIntervalMs`), `cafeMeal` (price, wage, daily wage cap, floors, buffs) |
-| Client wire (#1114) | party presence `wid`; world presence `pt`; world actions `pInvite`, `pInviteRe`; localStorage `pmd.world.rejoin` |
+| Client wire (#1114) | party presence `wid`, `wld` (#6464); world presence `pt`; world actions `pInvite`, `pInviteRe`; localStorage `pmd.world.rejoin` |
 | Contract and wire (doc 75) | client and server frame `t: 'cafe'`; `WORLD_CAFE` (the café's timings and bounds), `WORLD_CAFE_THEMES`, the café dish-id pattern; budget `cafe` |
 
 ## §15 Phased rollout
@@ -1402,9 +1414,9 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   where its run is, as often as it likes, with or without a rejoin, and
   shares every answer with a rejoin follow in flight. Nothing calls it yet.
 - #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
-  Party presence carries a member's world peer id (`wid`), not which world
-  they are in, and nothing offers the move; a player switches worlds by hand
-  from the Zosma row.
+  Party presence carries which world each member is in (`wld`, §7.2), and
+  `PartySessionService.partyWorld()` names the party's world, but nothing
+  offers the move yet; a player switches worlds by hand from the Zosma row.
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
 - none (not needed while one pod holds every world, §3.4) Scaling the relay

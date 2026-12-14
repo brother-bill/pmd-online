@@ -56,7 +56,7 @@ What stays open is in doc 88 §11.
 | `typeGuard` | 18 | adapt | ability kind `typeAbsorb` without the heal (the Levitate / Volt Absorb reaction in `strike-inputs.ts`) | no |
 | `weatherEvasion` | 18 | exists | ability kind `weatherEvasion` (Sand Veil); `clear` needs the null-weather case | no |
 | `explosionGuard` | 13 | new | explosion resolution (ability kind `suppressExplosions` stops them outright) | no |
-| `pierceScreens` | 13 | new | damage path: skip `reflect` / `lightScreen` on the target (Infiltrator is not built) | no |
+| `pierceScreens` | 13 | adapt | ability kind `bypassScreens` (Infiltrator) as a held source, its Reflect and Light Screen half only | no |
 | `weatherStatusGuard` | 13 | adapt | ability kind `statusImmunity`, gated on the floor weather | no |
 | `critImmunity` | 11 | exists | ability kind `critImmunity` (Battle Armor) | no |
 | `ppBoost` | 11 | new | move PP maximum at floor entry | no |
@@ -100,7 +100,7 @@ What stays open is in doc 88 §11.
 | `waterCure` | 1 | new | status cure on a water tile | no |
 | `weatherStatusImmunity` | 1 | adapt | ability kind `statusImmunity`, gated on Clear | no |
 
-Items by what their effect needs: **629** exist, **200** adapt, **81** new.
+Items by what their effect needs: **629** exist, **213** adapt, **68** new.
 
 ## Locked-chamber placements
 

@@ -5,6 +5,7 @@ import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_
 import { BOSS_ENDING_BGM, KEEPER_CUE_BGM } from '../../../shared/config/music-registry';
 import type { StoryProp } from '../../story/scenes/story-backdrops';
 import { storySfxCue, storySfxKey, TOWN_BELL_SFX } from '../../story/config/story-sound.config';
+import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../story/config/vows.config';
 
 /**
  * Act 4's Keeper scenes (doc 71 §4 to §6), Movements 1 to 3: Calyrex at the
@@ -510,11 +511,12 @@ export const TERAPAGOS_REVISIT = revisitOf('terapagos', 'calm');
 
 /**
  * Vow 3 (doc 13 §8, doc 71 §13.2): what the hero says as they fade. Asked
- * on each client alone (`local`): it is each player's own goodbye to their
- * own Partner (doc 71 §16.1). Read on the hill (A4-6c).
+ * on each client alone (`local`), on the Vow page (`vow: true`): it is each
+ * player's own goodbye to their own Partner (doc 71 §16.1). Read on the
+ * hill (A4-6c). The id and options are the vow table's (`vows.config.ts`),
+ * re-exported here for the town's scenes that read them.
  */
-export const THIRD_VOW_CHOICE_ID = 'vow-3';
-export const THIRD_VOW_OPTIONS = ['remember', 'thanks', 'count'] as const;
+export { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS };
 
 /**
  * THE bell (doc 14 §6): the one ring of the campaign, here and at the
@@ -563,6 +565,7 @@ const THIRD_VOW: KeeperChoice = {
     options: THIRD_VOW_OPTIONS,
     replies: { remember: LETS_GO, thanks: LETS_GO, count: LETS_GO },
     local: true,
+    vow: true,
 };
 
 /** A vow as the credits read it back: the choice that asked it, found in the scene that asks it. */
@@ -788,8 +791,9 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // What the mochi would do, in plain words, and the hero, tempted (doc 71 §23).
         narrator(`${P}.mochi.0b`),
         heroThinks(`${P}.mochi.0c`),
-        // "Keep it.": the one option, written by the pen.
-        { prompt: `${P}.keep-ask` },
+        // "Keep it.": the one option, written by the pen of the Vow page
+        // (A4-5c). Recorded nowhere: the unbinding's beat is its record.
+        { prompt: `${P}.keep-ask`, vow: true },
         hero(`${P}.keep.1`, 'Determined'),
         k(`${P}.keep.2`, 'Sad'),
         hero(`${P}.keep.3`),
