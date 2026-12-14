@@ -21,7 +21,7 @@ import { BALANCE } from '../../config/balance.config';
 
 import type { PMDBattleStats, PMDDamageContext, PMDDamageResult, PMDStatStages } from './pmd-types';
 import { defenseStageMultiplier, offenseStageMultiplier } from './pmd-types';
-import { isHalvedImmunity, toPMDEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
+import { isHalvedImmunity, pmdCompositeEffectiveness, PMD_NOT_EFFECTIVE, PMD_NEUTRAL } from './pmd-type-effectiveness';
 import { pmdGenerations as gens } from './pmd-generations';
 import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
@@ -64,10 +64,11 @@ export const CALC_OWN_POWER: ReadonlySet<string> = new Set([
  * into a Pidgey) is real half damage: the calc rolls with that defender slot
  * swapped for a type the move hits neutrally, and the PMD loop then applies
  * the chart's ×0.5 (the resolver's "It had little effect" line,
- * `isLittleEffect`). A declared true immunity (×0)
- * comes back as rolls of 1 with `typeEffectiveness` 0, and both callers deal
- * 0 for that: the combat resolver ("It doesn't affect…") and the wiki's
- * damage calculator.
+ * `isLittleEffect`). Types never grant an immunity (owner 2026-12-10), so
+ * every main-series ×0 pairing takes that path, Ghost into a Normal type and
+ * Electric into a Ground type included. A 0 `typeEffectiveness` is never the
+ * chart's: both callers still deal 0 for one (the combat resolver's "It
+ * doesn't affect…", the wiki's damage calculator).
  */
 export function calculatePMDDamage(
     attackerName: string,
@@ -348,27 +349,38 @@ function computePMDDamage(
     // Fixed damage bypasses the power formula, variance, crit and stat/ability
     // multipliers. Magnitude and Psywave alone apply their documented
     // type/STAB modifiers (EoS).
+    // Levitate: an ABILITY's immunity, which is the only kind a type match-up
+    // leaves (owner 2026-12-10: types never grant one). A Ground move does
+    // nothing to its holder, whichever path the damage takes, unless Gravity
+    // holds it down. Mold Breaker reaches it because the resolver suppresses
+    // the target's abilities for the strike, so none arrive here. Reported as
+    // a 0 effectiveness, the resolver's "It doesn't affect…".
+    const levitating = !context.typeless && !context.gravity && move.type === 'Ground' && defenderHas('levitate');
+
     // The fixed family (Seismic Toss, Night Shade, Sonic Boom, Super Fang …)
     // reads no type at all, as in Explorers of Sky: Seismic Toss hits a
     // Ghost in full (owner 2026-12-06, #5647). The one-hit-KO family applies
-    // no multiplier either, but a mainline 0x match-up stops it outright —
-    // reported as a 0 effectiveness, which is the resolver's "It doesn't
-    // affect…" line.
+    // no multiplier either, but fails outright on a main-series immune
+    // matchup (Fissure into a Flying type, Horn Drill into a Ghost), as EoS's
+    // `DoMoveOhko` does; a damaging move is only halved there. Reported as a
+    // 0 effectiveness, the resolver's "It doesn't affect…". Levitate stops
+    // both families' Ground members (Fissure).
     if (resolved.fixedDamage !== undefined && (resolved.fixedImmunityOnly || resolved.fixedIgnoresType)) {
-        const immune = !resolved.fixedIgnoresType && !context.typeless && defender.types.some(type =>
-            (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0);
+        const immune = levitating || (!!resolved.fixedImmunityOnly && !context.typeless && defender.types.some(type =>
+            (gen.types.get(move.type)?.effectiveness?.[type] ?? 1) === 0));
         const damage = immune ? 0 : resolved.fixedDamage;
+        const factor = immune ? 0 : 1;
         if (trace) {
             Object.assign(trace, {
                 path: 'fixed', moveType: move.type, category: move.category, level: attacker.level,
                 fixedDamage: resolved.fixedDamage, stab: 1,
-                mainlineTypeFactor: immune ? 0 : 1, pmdTypeFactor: immune ? 0 : 1,
+                mainlineTypeFactor: factor, pmdTypeFactor: factor,
             });
         }
         return {
             damage: [damage, damage],
             damageRolls: Array.from({ length: 16 }, () => damage),
-            typeEffectiveness: immune ? 0 : 1,
+            typeEffectiveness: factor,
             isCritical: false,
             isSTAB: false,
             description: buildDescription(attacker.name, defender.name, adapted.name,
@@ -380,11 +392,9 @@ function computePMDDamage(
         const stab = !!resolved.fixedTypeModifiers && !context.typeless &&
             attacker.types.includes(move.type);
         if (resolved.fixedTypeModifiers && !context.typeless) {
-            for (const type of defender.types) {
-                const mainline = gen.types.get(move.type)?.effectiveness?.[type] ?? 1;
-                effectiveness *= toPMDEffectiveness(mainline, move.type as TypeName, type as TypeName,
-                    context.iqSkills?.includes('Erratic Player') ?? false);
-            }
+            effectiveness = levitating ? 0 : pmdCompositeEffectiveness(
+                defender.types.map(type => gen.types.get(move.type)?.effectiveness?.[type] ?? 1),
+                context.iqSkills?.includes('Erratic Player') ?? false);
         }
         const damage = Math.max(1, Math.floor(resolved.fixedDamage * effectiveness *
             (stab ? STANDARD_STAB : 1)));
@@ -420,9 +430,9 @@ function computePMDDamage(
     // Ground into a Flying type): the same substitution as Scrappy above, so
     // the calc rolls that slot neutral instead of returning a flat 0 no ratio
     // can recover, and the PMD loop below applies the chart's ×0.5 from
-    // `chartTypes`. A true immunity is left alone: its 0 is the resolver's
-    // "It doesn't affect…".
-    const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t), attackType, t));
+    // `chartTypes`. Every main-series immunity is one (types never grant an
+    // immunity, owner 2026-12-10).
+    const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
     if (immunityHalved) {
         const neutral = neutralDefenderType(gen, attackType);
@@ -444,17 +454,12 @@ function computePMDDamage(
     // 1. Compute type effectiveness ratio: PMD vs mainline. The main-series
     // factor is the one the calc applied: ×1 for a halved slot it rolled
     // neutral above.
-    let mainlineTypeEff = 1.0;
-    let pmdTypeEff = 1.0;
-    chartTypes.forEach((defType, i) => {
-        const eff = mainlineFactor(defType);
-        mainlineTypeEff *= halvedSlots[i] ? 1 : eff;
-        pmdTypeEff *= toPMDEffectiveness(eff, attackType, defType, hasErratic);
-    });
+    const slotFactors = chartTypes.map(mainlineFactor);
+    const mainlineTypeEff = slotFactors.reduce((total, eff, i) => total * (halvedSlots[i] ? 1 : eff), 1);
+    const pmdTypeEff = pmdCompositeEffectiveness(slotFactors, hasErratic);
 
-    // Replace mainline type effectiveness when the base factor is nonzero.
-    // Only a true immunity still zeroes midDamage here; its 0 factor is what
-    // tells the callers to deal 0 (the final minimum below makes the rolls 1).
+    // Replace mainline type effectiveness. The calc rolled every halved slot
+    // neutral, so the main-series factor here is never 0.
     const typeAdjustment = mainlineTypeEff > 0 ? pmdTypeEff / mainlineTypeEff : pmdTypeEff;
     const adjustedDamage = midDamage * typeAdjustment;
     if (trace) {
@@ -642,7 +647,7 @@ function computePMDDamage(
     const isSTAB = !context.typeless && attackerTypes.includes(attackType);
 
     // Build description
-    const effLabel = getEffectivenessLabel(pmdTypeEff);
+    const effLabel = getEffectivenessLabel(levitating ? 0 : pmdTypeEff);
     const description = buildDescription(
         attacker.name,
         defender.name,
@@ -657,7 +662,7 @@ function computePMDDamage(
     return {
         damage: [pmdMin, pmdMax],
         damageRolls: rolls.map(r => Math.max(1, Math.floor(r))),
-        typeEffectiveness: pmdTypeEff,
+        typeEffectiveness: levitating ? 0 : pmdTypeEff,
         isCritical: context.isCritical ?? false,
         isSTAB,
         description,
