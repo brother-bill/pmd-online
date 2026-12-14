@@ -12,12 +12,16 @@ import { pitEnemyLevel } from '../../../shared/config/pit-config';
  * rule, solo, nothing kept, and the generator pin's refusal.
  */
 
-/** A game day on this build's generator (`SEEDED_GENERATOR_PINS`). */
-const DAY = '2026-12-20';
+/**
+ * A game day on this build's generator (`SEEDED_GENERATOR_PINS`), in a week
+ * that is too: a week is played on its Monday's generator, so the week of
+ * generator 17's first day (2026-W51, from Monday 2026-12-14) is still 16's.
+ */
+const DAY = '2026-12-22';
 /** A day pinned to the generator before this build's. */
 const OLD_DAY = '2026-12-12';
 /** The week `DAY` falls in. */
-const WEEK = '2026-W51';
+const WEEK = '2026-W52';
 
 /**
  * A floor as the scene builds its layout (`DungeonScene.buildDungeon`): the
@@ -60,6 +64,7 @@ describe('the seeded run mode (doc 87 §4.1, SR-2)', () => {
         // The other specs lean on DAY being playable here; a bump that
         // appends a pin row moves which day that is, and says so first.
         expect(daily().generatorVersion).toBe(GENERATOR_VERSION);
+        expect(seededWeekFor(WEEK)?.generatorVersion).toBe(GENERATOR_VERSION);
         expect(daily(OLD_DAY).generatorVersion).not.toBe(GENERATOR_VERSION);
     });
 

@@ -25,16 +25,31 @@
  *    3   kind       RESCUE_CODE_KINDS index (sos / a-ok / thank-you / mission)
  *    8   dungeon    registry index, 1..104
  *    8   floor      1..255
- *   32   seed       the run seed, uint32
+ *   32   seed       the run's PUBLIC seed, uint32
  *   11   species    national dex number, 0 = unspecified
- *   10   reserved   must be zero (room to grow without changing the length)
+ *   10   reserved   bit 0 (the lowest): offline; the other nine must be zero
  *   16   checksum   CRC-16/CCITT over the 84 payload bits
  * ```
  *
  * The 16-bit checksum is what makes a typo an error rather than a different
  * dungeon: one wrong symbol fails ~65535 times out of 65536. The reserved
- * field must read zero, so a future format that spends those bits is
- * refused here rather than misread.
+ * field's unspent bits must read zero, so a future format that spends them
+ * is refused here rather than misread.
+ *
+ * ## The offline bit (generator 17, doc 87 §9.2.3)
+ *
+ * The seed a code carries is the run's PUBLIC seed. Its floors are built
+ * from a LAYOUT seed, which api-time derives from it under a salt it holds
+ * for each generator version (`LayoutSeedService`), so a code with the bit
+ * clear (a salted code) needs that answer wherever it is typed in, and
+ * without it the run is refused by name rather than played on other floors.
+ * A code with the bit SET (an offline code) is its own layout seed: the run
+ * that minted it got no answer, played its public seed unsalted, and anyone
+ * can replay it with no server.
+ *
+ * Spending a reserved bit needed no format bump: a generator 16 build reads
+ * an offline code as `reserved` ("a newer rescue-code feature") and a salted
+ * one as `generator`, and both tell the player to update.
  *
  * ## The alphabet
  *
@@ -107,10 +122,15 @@ export interface RescueCodeFields {
     dungeonIndex: number;
     /** Floor the code is about, 1-based (the boss floor counts as one). */
     floor: number;
-    /** Run seed; only the low 32 bits travel. */
+    /** The run's public seed; only the low 32 bits travel. */
     seed: number;
     /** National dex number of the leader this code is about; 0 = unstated. */
     species?: number;
+    /**
+     * The seed is its own layout seed (an offline run's, doc 87 §9.2.3).
+     * Absent = false: a salted code, which asks the server for its layout.
+     */
+    offline?: boolean;
     /** Defaults to this build's GENERATOR_VERSION — tests override it. */
     generator?: number;
 }
@@ -122,9 +142,11 @@ export interface DecodedRescueCode {
     kind: RescueCodeKind;
     dungeonIndex: number;
     floor: number;
-    /** Unsigned — `seedFor()` is what a run seed should be started from. */
+    /** The public seed, unsigned — `seedFor()` is the int32 a run holds it as. */
     seed: number;
     species: number;
+    /** The offline bit: the seed is its own layout seed, played with no server. */
+    offline: boolean;
 }
 
 export type RescueCodeError =
@@ -179,6 +201,9 @@ const W = {
     species: 11,
     reserved: 10,
 } as const;
+
+/** The reserved field's bit that marks an offline code (its lowest). */
+const OFFLINE_BIT = 1;
 
 /** The checksum covers exactly the payload above it. */
 const PAYLOAD_BITS = Object.values(W).reduce((sum, bits) => sum + bits, 0);
@@ -258,7 +283,7 @@ export function encodeRescueCode(fields: RescueCodeFields): string {
     pushBits(payload, fields.floor, W.floor);
     pushBits(payload, fields.seed >>> 0, W.seed);
     pushBits(payload, species, W.species);
-    pushBits(payload, 0, W.reserved);
+    pushBits(payload, fields.offline ? OFFLINE_BIT : 0, W.reserved);
 
     const bits = [...payload];
     pushBits(bits, crc16(payload), CHECKSUM_BITS);
@@ -334,7 +359,7 @@ export function decodeRescueCode(
     const species = read(W.species);
     const reserved = read(W.reserved);
 
-    if (reserved !== 0) {
+    if ((reserved & ~OFFLINE_BIT) !== 0) {
         return fail(
             'reserved',
             "That code uses a newer rescue-code feature this game doesn't have yet.",
@@ -353,6 +378,7 @@ export function decodeRescueCode(
         floor,
         seed: seed >>> 0,
         species,
+        offline: (reserved & OFFLINE_BIT) !== 0,
     };
     if (generator !== expectedGenerator) {
         return {
@@ -367,9 +393,11 @@ export function decodeRescueCode(
 }
 
 /**
- * The run seed to start from. Seeds travel unsigned and `startRun` wants the
- * int32 the minting client held (`floorSeedFrom` does `| 0` either way, but
- * the two must AGREE about which number they are hashing).
+ * The code's public seed as the int32 the minting client held. Seeds travel
+ * unsigned and a run holds the int32 (`floorSeedFrom` does `| 0` either way,
+ * but the two must AGREE about which number they are hashing). For an
+ * offline code it is also the layout seed the run starts from; a salted
+ * code's layout seed is the server's answer for it (`LayoutSeedService`).
  */
 export function seedFor(code: DecodedRescueCode): number {
     return code.seed | 0;

@@ -54,6 +54,13 @@
  * same commit — the spec asserts nothing about WHY the floor moved, only
  * that a moved floor and a moved version travel together.
  *
+ * One thing sits BEFORE the floor and that spec cannot see: how an
+ * expedition's public seed becomes its layout seed (v17, the server's
+ * layout salt, pmd-contracts' `layout-seed.ts` and `LayoutSeedService`).
+ * `generator-version.layout-salt.spec.ts` pins that derivation's identity
+ * (its `v1` message formats, the `expedition` tag, the digest's first four
+ * bytes) and goes red pointing here when it moves, which is a bump too.
+ *
  * A bump also needs a new row in pmd-contracts' `SEEDED_GENERATOR_PINS`
  * (`seeded-gen.ts`, doc 87 §4.3), because the Daily Descent and the Weekly
  * Trial name the generator they are played on. Append
@@ -246,5 +253,19 @@
  *     and the gameplay `stream` moved on all three, and nothing else: the
  *     layout, traps, buried items, spawn tiles and wild movesets are v15's.
  *     A v15 code's floor promised other items on the same tiles.
+ * 17 — a public seed is no longer the layout seed (owner 2026-12-12, doc
+ *     87 §9.2). An expedition's floors are built from a layout seed api-time
+ *     derives from the public seed under a salt it holds for each generator
+ *     version (`GET /pmd/seeds/layout`, `LayoutSeedService`): HMAC-SHA256 of
+ *     `"pmd-layout:v1:expedition:<P>"` under that salt, its first four bytes.
+ *     A run that gets no answer plays its public seed unsalted and is marked
+ *     offline for its whole life, and its codes carry the offline bit (the
+ *     rescue code's reserved bit 0). Nothing about a floor built from a
+ *     layout seed moved, so `floor-purity.spec.ts` stayed green: what moved
+ *     is which floors a public seed names. A v16 expedition code would have
+ *     decoded here and walked other floors under its own name, so it is
+ *     refused by name like every older one, and the `seeds` channel's posts
+ *     with it. The pit, a raid, a dojo bout, a story run, the tutorial and
+ *     the seeded runs still build from their seed as given.
  */
-export const GENERATOR_VERSION = 16;
+export const GENERATOR_VERSION = 17;

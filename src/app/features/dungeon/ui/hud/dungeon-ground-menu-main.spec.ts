@@ -67,7 +67,8 @@ function render(opts: { canRest?: boolean; online?: boolean; share?: { kind: Cap
                 // No dungeon, no seed to share, unless the test names one.
                 capRunKind: () => share?.kind ?? 'expedition',
                 dungeon: () => (share?.dungeonId ? getDungeonById(share.dungeonId) ?? null : null),
-                runSeed: () => -2,
+                // A salted run: the line shares its public seed, -2, never the layout seed.
+                runSeeds: () => ({ publicSeed: -2, layoutSeed: 31337, layoutSource: 'salted' }),
             } },
             { provide: TranslationService, useValue: {
                 instant: (key: string, params?: Record<string, unknown>) =>
@@ -317,8 +318,8 @@ describe('the main page\'s Share seed row (owner 2026-12-12)', () => {
         const [component, config] = view.openComponent.mock.calls[0] as unknown as [unknown, { data: Record<string, unknown> }];
         expect(component).toBe(ShareSeedDialogComponent);
         const data = config.data;
-        // The run seed -2 travels unsigned.
-        expect(data).toMatchObject({ seed: 0xfffffffe, version: 'dev', generator: GENERATOR_VERSION });
+        // The public seed -2 travels unsigned, and a salted run is not offline.
+        expect(data).toMatchObject({ seed: 0xfffffffe, offline: false, version: 'dev', generator: GENERATOR_VERSION });
         expect(data['dungeon']).toBe('Tiny Woods');
         const decoded = decodeRescueCode(normalizeRescueCode(String(data['code'])));
         expect(decoded.ok && decoded.code).toMatchObject({

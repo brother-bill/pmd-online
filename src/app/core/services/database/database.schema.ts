@@ -425,6 +425,21 @@ export const pmdBagSchema = {
  * layout is derived from it — so a v0 bag needs no reshaping. It simply
  * arrives with nothing stuck, which is what it was.
  */
+/**
+ * pmdRunState v18 (doc 87 §9.2.3): a parked run's public seed and how its
+ * layout seed came from it. Every row before it was played unsalted, so its
+ * public seed is its `runSeed` and its source is `'offline'`, which is what
+ * it was. Exported so a spec runs a real v17 row through the exact function
+ * the database registers.
+ */
+export function pmdRunStateSeedsMigration(doc: unknown): unknown {
+    if (typeof doc !== 'object' || doc === null || Array.isArray(doc)) return doc;
+    const row = doc as Record<string, unknown>;
+    const runSeed = row['runSeed'];
+    if (typeof runSeed !== 'number' || !Number.isFinite(runSeed)) return doc;
+    return { ...row, publicSeed: runSeed | 0, layoutSource: 'offline' };
+}
+
 export const pmdBagMigrations = {
     2: (d: unknown) => d,
     1: (doc: unknown) => doc,
@@ -906,7 +921,7 @@ export const pmdProgressSchema = {
  * the awaiting-rescue lifecycle.
  */
 export const pmdRunStateSchema = {
-    version: 17,
+    version: 18,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -919,6 +934,19 @@ export const pmdRunStateSchema = {
         },
         runSeed: {
             type: 'number',
+        },
+        /** The run's public seed (v18, doc 87 §9.2.1): what Share seed shows
+         *  and an SOS code carries. `runSeed` is the layout seed. */
+        publicSeed: {
+            type: 'integer',
+            minimum: -2147483648,
+            maximum: 2147483647,
+        },
+        /** How `runSeed` came from `publicSeed` (v18): 'salted' by the
+         *  server's layout salt, 'offline' when it is the public seed. */
+        layoutSource: {
+            type: 'string',
+            enum: ['salted', 'offline'],
         },
         floorNumber: {
             type: 'number',

@@ -32,6 +32,7 @@ import {
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
+import { offlineSeeds, runSeedRecord, type LayoutSource, type RunSeedRecord, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { floorContentsSeed, freshContentsSalt } from '../lib/floor-contents';
 import { SEEDED_REFUSAL_KEYS, SEEDED_RUN_ID, seededKit, seededRunRefusal, seededSegmentDef } from '../lib/seeded-run';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
@@ -280,8 +281,16 @@ export class DungeonRunService implements RunInPlay {
     private readonly _descent = signal<StoryDescentDef | null>(null);
     readonly descent = this._descent.asReadonly();
     private readonly _onBossFloor = signal(false);
-    /** Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10). */
+    /**
+     * Per-run seed: floors derive from it (shared-seed MP + rescues, doc 10).
+     * It is the LAYOUT seed (doc 87 §9.2.1): for a salted expedition, the
+     * server's answer for the public seed below, and otherwise the public
+     * seed itself.
+     */
     private readonly _runSeed = signal<number>(0);
+    /** The seed the player sees and shares (`publicSeed`), and how the layout seed came from it. */
+    private _publicSeed = 0;
+    private _layoutSource: LayoutSource = 'offline';
     /**
      * This visit's contents salt (`floor-contents.ts`): a fresh number for
      * every run start, so a shared seed (an expedition code, a rescue, a
@@ -370,7 +379,7 @@ export class DungeonRunService implements RunInPlay {
      * Everything else about entry stays the real thing: the dungeon list,
      * the party panel, the scene, the tileset.
      */
-    private _pinnedSeed: number | null = null;
+    private _pinnedSeed: RunSeeds | null = null;
 
     /**
      * Is this a PARTY run (doc 10 §1: leader-only, no local allies)? A latch,
@@ -433,11 +442,19 @@ export class DungeonRunService implements RunInPlay {
     }
 
     /**
-     * Force the seed the next run started WITHOUT one will use (e2e only —
-     * `__pmdTestApi.pinNextRunSeed`). Pass null to drop an unused pin.
+     * Force the seed the next run started WITHOUT one will use: a mission
+     * code's resolved seeds (`RescueCodeService.startMissionRun`), or a bare
+     * number from e2e (`__pmdTestApi.pinNextRunSeed`), which is an OFFLINE
+     * seed: its own layout seed, no request (doc 87 §9.2.3), so the e2e floor
+     * seeds build what they always built. Pass null to drop an unused pin.
      */
-    pinNextRunSeed(seed: number | null): void {
-        this._pinnedSeed = seed;
+    pinNextRunSeed(seed: number | RunSeeds | null): void {
+        this._pinnedSeed = typeof seed === 'number' ? offlineSeeds(seed) : seed;
+    }
+
+    /** Is a seed pinned for the next seedless run start? The gate then asks for no fresh one. */
+    hasPinnedSeed(): boolean {
+        return this._pinnedSeed !== null;
     }
 
     /**
@@ -457,18 +474,32 @@ export class DungeonRunService implements RunInPlay {
     /**
      * `contents` is whether the run rolls its items and shiny coats on a
      * salt of its own (`floor-contents.ts`): every run but the authored ones.
+     *
+     * A bare number is a layout seed played as given, offline (every mode
+     * but a fresh expedition, and a run that knows only its layout seed);
+     * `RunSeeds` carry the public seed beside it. Returns the layout seed.
      */
-    private seedForNewRun(runSeed?: number, contents: 'salted' | 'replayed' = 'salted'): number {
+    private seedForNewRun(runSeed?: number | RunSeeds, contents: 'salted' | 'replayed' = 'salted'): number {
         this._runInstanceId = crypto.randomUUID();
         this._followingParty = false;
         this._contentsSalt = contents === 'salted' ? freshContentsSalt() : null;
         this._partyVotesEnabled = false;
         const pinned = this._pinnedSeed;
         this._pinnedSeed = null;
-        return runSeed ?? pinned ?? freshSeed();
+        const given = typeof runSeed === 'number' ? offlineSeeds(runSeed) : runSeed;
+        const seeds = given ?? pinned ?? offlineSeeds(freshSeed());
+        this._publicSeed = seeds.publicSeed;
+        this._layoutSource = seeds.layoutSource;
+        return seeds.layoutSeed;
     }
 
-    startRun(def: DungeonDef, runSeed?: number): void {
+    /**
+     * Start an expedition (a registry dungeon entered as itself). `runSeed`
+     * is the layout seed as a bare number (a party follower's, a board
+     * rescue's: offline), or the run's `RunSeeds` (a fresh run's or a code's,
+     * `LayoutSeedService`; a resume's, `runSeedsOf`).
+     */
+    startRun(def: DungeonDef, runSeed?: number | RunSeeds): void {
         this._missionPlan = null;
         this._sharedMissions = null;
         this._hostFirstClear = false;
@@ -528,6 +559,8 @@ export class DungeonRunService implements RunInPlay {
         this._sharedMissions = null;
         this._dungeon.set(dojoDungeonDef());
         this._runSeed.set(payload.seed);
+        this._publicSeed = payload.seed | 0;
+        this._layoutSource = 'offline';
         this._contentsSalt = null;
         this._sparring.set(payload);
         this._partyRun.set(this._partyPresent);
@@ -682,6 +715,8 @@ export class DungeonRunService implements RunInPlay {
         const dungeonId = this.modeDungeonId();
         if (dungeonId === undefined) return null;
         const payload: RunStartPayload = { dungeonId, runSeed: this._runSeed(), runId: this.runInstanceId() };
+        // The run's public seed, so a rejoiner's Share seed line is the party's.
+        if (this.capRunKind() === 'expedition') Object.assign(payload, this.seedRecord());
         // A rejoiner rolls the same contents as the party it rejoins.
         if (this._contentsSalt !== null) payload.contentsSalt = this._contentsSalt;
         if (this._missionPlan) payload.missionPlan = this._missionPlan;
@@ -864,6 +899,26 @@ export class DungeonRunService implements RunInPlay {
 
     runSeed(): number {
         return this._runSeed();
+    }
+
+    /** The run's public seed (doc 87 §9.2.1): what Share seed shows and a code carries. */
+    publicSeed(): number {
+        return this._publicSeed;
+    }
+
+    /** `'salted'` when api-time turned the public seed into the layout seed; `'offline'` when it is the layout seed. */
+    layoutSource(): LayoutSource {
+        return this._layoutSource;
+    }
+
+    /** The run's public seed, layout seed (`runSeed`) and how the one became the other. */
+    runSeeds(): RunSeeds {
+        return { publicSeed: this._publicSeed, layoutSeed: this._runSeed(), layoutSource: this._layoutSource };
+    }
+
+    /** The two fields a parked run and a run start carry beside `runSeed`. */
+    seedRecord(): RunSeedRecord {
+        return runSeedRecord(this.runSeeds());
     }
 
     /** Deterministic seed for a floor of the active run: its LAYOUT. */
