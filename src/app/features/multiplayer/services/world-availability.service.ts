@@ -4,8 +4,10 @@ import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
 import {
     WORLD_UNAVAILABLE_MESSAGE,
     WORLD_UNAVAILABLE_WHERE,
+    isIdleDrop,
     recheckDelayMs,
     recoversOnItsOwn,
+    reportsIdleDrop,
     worldUnavailableBudgetMessage,
     worldUnavailableCause,
     worldUnavailableTags,
@@ -36,6 +38,15 @@ import { WorldDirectoryService } from './world-directory.service';
  *    but the server's while the browser says it is offline) goes through the
  *    crash reporter's budget first (`worldUnavailableBudgetMessage`,
  *    2026-12-12): counted every time, sent on a sampled share of days.
+ *
+ * An idle drop (`isIdleDrop`: the relay's `bye{idle}`, a socket that stopped
+ * answering pings, most often a tab frozen in the background) is not an
+ * outage, since the next Join opens the world again (Sentry
+ * PMD-ONLINE-52/5Q, 2026-12-14). It gets the breadcrumb and nothing else,
+ * not even the budget's count, until the session has had
+ * `idleDropsBeforeReport` of them (`reportsIdleDrop`). A reconnect after one
+ * that fails is lost with another reason and reported as any loss, and every
+ * report carries the session's idle drops so far (`idle_drops`).
  *
  * And while it lasts, if waiting can mend it (`recoversOnItsOwn`), it checks
  * again by itself after `recheckMinMs`, doubling to `recheckMaxMs`: it asks
@@ -72,6 +83,8 @@ export class WorldAvailabilityService {
     /** Causes already sent to Sentry this session. */
     private readonly reported = new Set<WorldUnavailableCause>();
     private recheckTimer: ReturnType<typeof setTimeout> | null = null;
+    /** Idle drops this session (`isIdleDrop`). */
+    private idleDrops = 0;
     /** How many re-checks this spell of unavailability has scheduled (the backoff's step). */
     private recheckStep = 0;
 
@@ -112,10 +125,13 @@ export class WorldAvailabilityService {
             attempts: fromDirectory ? (load?.attempts ?? 0) : link.attempts,
             directoryMs: load?.durationMs ?? null,
             online: typeof navigator === 'undefined' ? null : navigator.onLine,
+            idleDrops: this.idleDrops,
         };
     }
 
     private announce(cause: WorldUnavailableCause): void {
+        const idle = isIdleDrop(cause, this.session.worldState());
+        if (idle) this.idleDrops += 1;
         const facts = this.facts(cause);
         const tags = worldUnavailableTags(cause, facts);
         this.crashReports.connectivityBreadcrumb({
@@ -129,6 +145,8 @@ export class WorldAvailabilityService {
                 online: tags['online'],
             },
         });
+        // An idle drop is a breadcrumb until the session has had enough of them.
+        if (idle && !reportsIdleDrop(this.idleDrops)) return;
         // The weather (a lost socket, a directory that failed outright or
         // timed out, an offline browser) is an expected-network kind: the
         // budget counts every spell and sends a sampled few.
