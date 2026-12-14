@@ -17,6 +17,7 @@
  *   pnpm run emit:map-obstacles hub
  *   pnpm run emit:map-obstacles north
  *   pnpm run emit:map-obstacles guild-hall
+ *   pnpm run emit:map-obstacles postoffice
  *   node --experimental-strip-types scripts/emit-map-obstacles.ts south
  */
 
@@ -53,6 +54,10 @@ const MAPS: Record<string, { url?: string; local?: string }> = {
     // (R83): Explorers' guild-middle painting, collision from a hand-drawn
     // mask (`author:zone-collision`).
     'guild-hall': { local: 'public/maps/guild-hall.json' },
+    // The Pelipper Post Office, behind the Guild Grounds' Pelipper door
+    // (doc 87 §2.4): the owner's Rescue Team painting, collision from a floor
+    // mask (`author:zone-collision`). No scene loads it until G-5.
+    postoffice: { local: 'public/maps/postoffice.json' },
     // The seven base terrains (doc 33 §2, W5a). `peak` is deliberately absent:
     // the dump ships it with no collision at all, so a fixture emitted from it
     // would say "every point is walkable" and the reach spec would pass for
