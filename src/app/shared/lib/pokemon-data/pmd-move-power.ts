@@ -198,8 +198,12 @@ export interface ResolvedMovePower {
     fixedTypeModifiers?: boolean;
     /**
      * The one-hit-KO family: the number is the effect, so no type multiplier
-     * touches it, but a mainline 0x match-up (Fissure into a Flying-type,
-     * Horn Drill into a Ghost) is still no effect at all.
+     * touches it, but it fails outright on a main-series immune matchup
+     * (Fissure into a Flying-type, Horn Drill into a Ghost), as Explorers of
+     * Sky's `DoMoveOhko` does (doc 01, decompiled 2026-12-13). A damaging
+     * move is only halved there (no type grants an immunity, owner
+     * 2026-12-10); a move whose whole effect is "knock out" has nothing to
+     * halve.
      */
     fixedImmunityOnly?: boolean;
     /**

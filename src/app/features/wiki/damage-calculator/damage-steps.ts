@@ -137,7 +137,8 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
     }
 
     if (trace.path === 'fixed' && trace.pmdTypeFactor === 0) {
-        // A fixed move into a main-series immunity: nothing else applies.
+        // A fixed move that does nothing: a Ground move into Levitate, or a
+        // one-hit KO into a main-series immune matchup. Nothing else applies.
     } else {
         if (!layers.flat && layers.burnWeakened) {
             step('story.wiki.calculator.step.burn', { factor: BALANCE.burnPhysicalScalar, ...span(rolls.map(roll => roll.afterBurn)) });

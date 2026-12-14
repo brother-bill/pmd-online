@@ -607,22 +607,18 @@ function foeFacingState(user: DungeonEntity, moveName: string): StatusType | nul
 }
 
 /**
- * The two type rules a partner reads off the MOVE rather than the state: a
- * powder (Stun Spore, Sleep Powder, Spore) on a Grass type, and a status
- * move that keeps its type's immunities (the dex's `ignoreImmunity: false`,
- * which is Thunder Wave) on a type its type cannot touch, as Electric cannot
- * touch Ground. `StatusEngine.apply` does not refuse either cast today (the
- * paralysis lands on a Sandshrew), so this is the partner's own caution and
- * not a copy of the engine's rule; the engine's is `statusRefused`.
+ * The type rule a partner reads off the MOVE rather than the state: a powder
+ * (Stun Spore, Sleep Powder, Spore) on a Grass type. `StatusEngine.apply`
+ * does not refuse that cast today, so this is the partner's own caution and
+ * not a copy of the engine's rule; the engine's is `statusRefused`. A move's
+ * TYPE shields nothing: no type is immune to another (owner 2026-12-10), so
+ * Thunder Wave lands on a Ground type.
  */
 function statusMoveTypeShielded(moveName: string, target: DungeonEntity): boolean {
-    const gen = pmdGenerations.get(9);
-    const dex = gen.moves.get(moveName);
+    const dex = pmdGenerations.get(9).moves.get(moveName);
     if (dex?.category !== 'Status') return false;
-    const types = target.stats.types;
     // Overcoat's powder immunity is `statusMoveTurnedAway`'s.
-    if (dex.flags.powder && types.includes('Grass')) return true;
-    return dex.ignoreImmunity === false && types.length > 0 && calcPMDTypeEffectiveness(dex.type, types, gen) === 0;
+    return !!dex.flags.powder && target.stats.types.includes('Grass');
 }
 
 /**
