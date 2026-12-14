@@ -25,6 +25,7 @@ import type { PresenceBody } from './parse';
 import { parsePresenceStatuses } from './party-status';
 import { TEAM_NAME_MAX_LENGTH } from '../../../shared/lib/team/team-name';
 import type { FloorEventBody, FloorIntent } from './protocol';
+import { MOVE_VIA_MAX } from './protocol';
 import type { TableEvent, TableIntentEnvelope, TableSnapshot } from './seq-table';
 import { initialTableState } from './seq-table';
 import { DOJO_DEFAULT_RULESET } from './dojo-ruleset';
@@ -131,6 +132,20 @@ describe('parse gate — move VFX', () => {
 });
 
 describe('parse gate — floor intents', () => {
+    it("carries a collapsed walk's path through both wire directions, bounded (doc 39 §2.5.1)", () => {
+        const path = (n: number) => Array.from({ length: n }, (_, x) => ({ x, y: 2 }));
+        const intent = { kind: 'move', to: { x: 9, y: 2 }, via: path(MOVE_VIA_MAX) };
+        expect(parseFloorIntent(JSON.parse(JSON.stringify(intent)))).toMatchObject(intent);
+        const event = { seq: 1, floor: 1, body: { kind: 'peerMoved', peerId: 'peer-a', to: { x: 9, y: 2 }, via: path(2) } };
+        expect(parseFloorEvent(JSON.parse(JSON.stringify(event)))).toMatchObject(event);
+        // An empty path is no path; a longer one, a bad tile or a non-array is refused.
+        expect(parseFloorIntent({ ...intent, via: [] })).toEqual({ kind: 'move', to: { x: 9, y: 2 } });
+        for (const via of [path(MOVE_VIA_MAX + 1), [{ x: -1, y: 0 }], [{ x: 1 }], 'path', {}, null]) {
+            expect(parseFloorIntent({ ...intent, via })).toBeNull();
+            expect(parseFloorEvent({ ...event, body: { ...event.body, via } })).toBeNull();
+        }
+    });
+
     it('carries a follow-up strike through both wire directions, and nothing else in its place', () => {
         const vfx = [{ particleKey: 'normal', attacker: { x: 1, y: 1 }, target: { x: 2, y: 1 } }];
         const intent = { kind: 'attack', direction: 'right', moveName: 'Fury Attack', vfx, followUp: true };

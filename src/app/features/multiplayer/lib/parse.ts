@@ -102,6 +102,7 @@ import {
     FLOOR_WEATHERS,
     MAX_SEAL_ATTESTATION_B64,
     MAX_WIRE_SEATS,
+    MOVE_VIA_MAX,
     PARTY_INVITE_REPLIES,
     PEER_CUES,
     PEER_ITEM_ACTIONS,
@@ -281,6 +282,11 @@ function tile(value: unknown): GridPos | null {
     const x = int(value['x'], 0, MAX_TILE);
     const y = int(value['y'], 0, MAX_TILE);
     return x === null || y === null ? null : { x, y };
+}
+
+/** A collapsed move's path (doc 39 §2.5.1): floor tiles, at most `MOVE_VIA_MAX`. */
+function movePath(value: unknown): GridPos[] | null {
+    return list(value, MOVE_VIA_MAX, tile);
 }
 
 /**
@@ -779,7 +785,8 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
             const spd = optional(raw['spd'], num);
             const swap = optional(raw['swap'], flag);
             const swapOffer = optional(raw['swapOffer'], flag);
-            if (!to || bad(roomIndex) || bad(spd) || bad(swap) || bad(swapOffer)) return null;
+            const via = optional(raw['via'], movePath);
+            if (!to || bad(roomIndex) || bad(spd) || bad(swap) || bad(swapOffer) || bad(via)) return null;
             return {
                 kind: 'move',
                 to,
@@ -787,6 +794,7 @@ export function parseFloorIntent(raw: unknown): FloorIntent | null {
                 spd: spd ?? undefined,
                 swap: swap ?? undefined,
                 swapOffer: swapOffer ?? undefined,
+                via: via && via.length > 0 ? via : undefined,
             };
         }
         case 'attack': {
@@ -1244,7 +1252,8 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const spd = optional(raw['spd'], num);
             const free = optional(raw['free'], flag);
             const swap = optional(raw['swap'], flag);
-            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free) || bad(swap)) return null;
+            const via = optional(raw['via'], movePath);
+            if (!peerId || !to || bad(roomIndex) || bad(spd) || bad(free) || bad(swap) || bad(via)) return null;
             return {
                 kind: 'peerMoved',
                 peerId,
@@ -1253,6 +1262,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 spd: spd ?? undefined,
                 free: free ?? undefined,
                 swap: swap ?? undefined,
+                via: via && via.length > 0 ? via : undefined,
             };
         }
         case 'peerActed': {
