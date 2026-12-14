@@ -20325,6 +20325,8 @@
             },
             "notice": {
                 "downloaded": "Your save was downloaded as {{name}}.",
+                "downloadedSigned": "Your save was downloaded as {{name}}, signed by the server as your account's save.",
+                "downloadedUnsigned": "Your save was downloaded as {{name}} from this device's copy. It is not signed by the server, and it loads just the same.",
                 "downloadFailed": "The save could not be downloaded right now. Try again in a moment.",
                 "loading": "Loading the save file, then restarting.",
                 "refused": "The save file could not be loaded right now. Nothing changed."

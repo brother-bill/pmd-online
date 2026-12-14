@@ -82,6 +82,51 @@ describe('save file', () => {
         if (read.ok) expect('slots' in read.blob).toBe(false);
     });
 
+    describe('signed and unsigned files (parent #5690)', () => {
+        const STAMPED = blob('Team Ember', {
+            verifiedBase: {
+                v: 1,
+                origin: 'export',
+                accountId: 7,
+                slot: 1,
+                revision: 4,
+                savedAt: STAMP,
+                blobHash: 'a'.repeat(64),
+                stampedAt: STAMP,
+                figures: { storyBeats: 0, clearedDungeons: 0, rosterSize: 0, money: 120, bankMoney: 0, rankPoints: 0, totalXp: 0, shinyCount: 0, highestUnlockedIndex: 1 },
+                keyId: '2026-12',
+                signature: 'c2lnbmF0dXJl',
+            },
+        });
+
+        it('reads a file the server signed, keeping the save\'s lineage stamp; the signature is never checked', () => {
+            const signed = edited(file => {
+                file['signed'] = { accountId: 7, slot: 1, savedAt: STAMP, revision: 4, blobHash: 'b'.repeat(64), signedAt: STAMP };
+                file['keyId'] = '2026-12';
+                // Not a signature of anything: the game reads, api-time verifies.
+                file['signature'] = 'bm90LWEtcmVhbC1zaWduYXR1cmU=';
+            }, STAMPED);
+            const read = parseSaveFile(signed);
+            expect(read).toMatchObject({ ok: true, teamName: 'Team Ember' });
+            if (read.ok) expect(read.blob.verifiedBase).toEqual(STAMPED.verifiedBase);
+        });
+
+        it('writes an unsigned file with the save\'s stamp inside, and reads it back with it', () => {
+            const text = serializeSaveFile(STAMPED, new Date(STAMP));
+            const file = JSON.parse(text) as Record<string, unknown>;
+            expect(file).not.toHaveProperty('signature');
+            const read = parseSaveFile(text);
+            expect(read.ok).toBe(true);
+            if (read.ok) expect(read.blob.verifiedBase).toEqual(STAMPED.verifiedBase);
+        });
+
+        it('reads an old file with no stamp and no signature as it always has', () => {
+            const read = parseSaveFile(serializeSaveFile(blob(), new Date(STAMP)));
+            expect(read.ok).toBe(true);
+            if (read.ok) expect('verifiedBase' in read.blob).toBe(false);
+        });
+    });
+
     it('refuses what is not JSON, and JSON that is not this game\'s save file', () => {
         expect(parseSaveFile('not json {')).toEqual({ ok: false, reason: 'unreadable' });
         expect(parseSaveFile('')).toEqual({ ok: false, reason: 'unreadable' });

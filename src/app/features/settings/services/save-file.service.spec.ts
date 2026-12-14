@@ -3,7 +3,7 @@ import { SAVE_SCHEMA_VERSION } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { DatabaseService } from '../../../core/services/database/database.service';
-import { SyncService } from '../../../core/services/sync/sync.service';
+import { SyncService, type SignedSaveExport } from '../../../core/services/sync/sync.service';
 import { SAVE_FILE_MAX_BYTES, parseSaveFile } from '../lib/save-file';
 import { SaveFileService } from './save-file.service';
 import { SET_ASIDE_SAVE_KEY, writeSetAsideSave } from '../../../core/services/sync/save-owner';
@@ -41,6 +41,7 @@ const BLOB = {
 describe('SaveFileService', () => {
     let order: string[];
     let block: SaveSlotSwitchBlock | null;
+    let exportSigned: () => Promise<SignedSaveExport | null>;
 
     function make(): SaveFileService {
         TestBed.configureTestingModule({
@@ -61,6 +62,10 @@ describe('SaveFileService', () => {
                             order.push('build');
                             return Promise.resolve(BLOB);
                         },
+                        exportSignedSave: () => {
+                            order.push('export');
+                            return exportSigned();
+                        },
                     },
                 },
                 { provide: SaveSlotsService, useFactory: () => saveSlotsStub({ block }) },
@@ -72,7 +77,28 @@ describe('SaveFileService', () => {
     beforeEach(() => {
         order = [];
         block = null;
+        exportSigned = () => Promise.resolve(null);
     });
+
+    /** Run `body` with the browser's download faked; resolves what each download held, as text. */
+    async function capturingDownloads(body: () => Promise<void>): Promise<string[]> {
+        const texts: Promise<string>[] = [];
+        const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+        URL.createObjectURL = vi.fn((made: Blob) => {
+            texts.push(blobText(made));
+            return 'blob:pmd/3';
+        });
+        URL.revokeObjectURL = vi.fn();
+        const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => order.push('click'));
+        try {
+            await body();
+            return await Promise.all(texts);
+        } finally {
+            click.mockRestore();
+            URL.createObjectURL = original.create;
+            URL.revokeObjectURL = original.revoke;
+        }
+    }
 
     afterEach(() => TestBed.resetTestingModule());
 
@@ -87,9 +113,9 @@ describe('SaveFileService', () => {
         const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => order.push('click'));
         const timeout = vi.spyOn(window, 'setTimeout');
         try {
-            const name = await make().download(new Date(2026, 11, 3, 9));
-            expect(name).toBe('pmd-online-team-ember-2026-12-03.json');
-            expect(order).toEqual(['settled', 'build', 'click']);
+            const written = await make().download(new Date(2026, 11, 3, 9));
+            expect(written).toEqual({ name: 'pmd-online-team-ember-2026-12-03.json', signed: false });
+            expect(order).toEqual(['settled', 'export', 'build', 'click']);
             const read = parseSaveFile(await texts[0]!);
             expect(read).toMatchObject({ ok: true, teamName: 'Team Ember', blob: BLOB });
             expect(timeout).toHaveBeenCalledWith(expect.any(Function), BALANCE.saveFileUrlRevokeMs);
@@ -98,6 +124,34 @@ describe('SaveFileService', () => {
             timeout.mockRestore();
             URL.createObjectURL = original.create;
             URL.revokeObjectURL = original.revoke;
+        }
+    });
+
+    it('writes the file the server signed, as it came, when there is one', async () => {
+        const text = '{"format":"pmd-online-save","signature":"c2ln"}';
+        exportSigned = () => Promise.resolve({ text, teamName: 'Team Signed' });
+        let written: unknown;
+        const texts = await capturingDownloads(async () => {
+            written = await make().download(new Date(2026, 11, 3, 9));
+        });
+        expect(written).toEqual({ name: 'pmd-online-team-signed-2026-12-03.json', signed: true });
+        expect(texts).toEqual([text]);
+        // Nothing built from the device: the server's file is the file.
+        expect(order).toEqual(['settled', 'export', 'click']);
+    });
+
+    it('falls back to the unsigned file from this device when the signed export fails or throws', async () => {
+        for (const fails of [() => Promise.resolve(null), () => Promise.reject(new Error('boom'))]) {
+            exportSigned = fails;
+            order = [];
+            let written: unknown;
+            const texts = await capturingDownloads(async () => {
+                written = await make().download(new Date(2026, 11, 3, 9));
+            });
+            expect(written).toEqual({ name: 'pmd-online-team-ember-2026-12-03.json', signed: false });
+            expect(parseSaveFile(texts[0]!)).toMatchObject({ ok: true, blob: BLOB });
+            expect(order).toEqual(['settled', 'export', 'build', 'click']);
+            TestBed.resetTestingModule();
         }
     });
 

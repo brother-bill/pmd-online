@@ -20976,6 +20976,8 @@
             },
             "notice": {
                 "downloaded": "Tu partida se ha descargado como {{name}}.",
+                "downloadedSigned": "Tu partida se ha descargado como {{name}}, firmada por el servidor como la partida de tu cuenta.",
+                "downloadedUnsigned": "Tu partida se ha descargado como {{name}} a partir de la copia de este dispositivo. No está firmada por el servidor, y se carga igual.",
                 "downloadFailed": "Ahora mismo no se ha podido descargar la partida. Inténtalo de nuevo en un momento.",
                 "loading": "Cargando el archivo de partida y reiniciando.",
                 "refused": "Ahora mismo no se ha podido cargar el archivo de partida. No ha cambiado nada."

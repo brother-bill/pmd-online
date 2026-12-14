@@ -2097,6 +2097,8 @@
         "saveSlots.file.loaded": ["1f6f0eda7bd92a13","1f6f0eda7bd92a13"],
         "saveSlots.file.notice.downloadFailed": ["5445d67480799a79","5445d67480799a79"],
         "saveSlots.file.notice.downloaded": ["69c798eb1e619e17","69c798eb1e619e17"],
+        "saveSlots.file.notice.downloadedSigned": ["2ba3c3e9da5c084b","2ba3c3e9da5c084b"],
+        "saveSlots.file.notice.downloadedUnsigned": ["24e4a1e27179a184","24e4a1e27179a184"],
         "saveSlots.file.notice.loading": ["7ad25200004fb275","7ad25200004fb275"],
         "saveSlots.file.notice.refused": ["12c9d8f0ce2c31d7","12c9d8f0ce2c31d7"],
         "saveSlots.file.refused.invalid": ["a05ed420f6b06e60","a05ed420f6b06e60"],
