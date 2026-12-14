@@ -30,6 +30,15 @@ describe('scene-sync: the party scene is the floor host’s to move (owner repor
             expect(advanceScene(outro, at('outro', 2))).toBe(outro);
         });
 
+        it('walks a Hiding floor a peek at a time, then opens the intro (doc 71 §15 item 7)', () => {
+            expect(advanceScene(undefined, at('hiding'))).toEqual(at('hiding'));
+            expect(advanceScene(at('hiding', 1), at('hiding', 2))).toEqual(at('hiding', 2));
+            expect(advanceScene(at('hiding', 3), at('intro', 0))).toEqual(at('intro', 0));
+            const intro = at('intro', 0);
+            expect(advanceScene(intro, at('hiding', 3))).toBe(intro);
+            expect(advanceScene(at('hiding', 2), at('hiding', 1))).toEqual(at('hiding', 2));
+        });
+
         it('starts over for another scene', () => {
             expect(advanceScene(at('done', 4), at('intro', 0, bossSceneId(12)))).toEqual(at('intro', 0, bossSceneId(12)));
         });
@@ -74,13 +83,22 @@ describe('scene-sync: the party scene is the floor host’s to move (owner repor
             expect(scenePhaseCheck('outro', SCENE, at('battle'), false)).toBe('ahead');
         });
 
+        it('holds a Hiding floor guest to the host: behind once the host is in its intro, ahead in an intro the host never ordered', () => {
+            expect(scenePhaseCheck('hiding', SCENE, at('hiding', 2), false)).toBe('ok');
+            expect(scenePhaseCheck('hiding', SCENE, at('intro', 0), false)).toBe('behind');
+            expect(scenePhaseCheck('intro', SCENE, at('hiding', 1), false)).toBe('ahead');
+            expect(sceneVerdict({ sceneId: SCENE, want: 'intro', shared: at('hiding', 2), leading: false })).toBe('wait');
+            expect(sceneVerdict({ sceneId: SCENE, want: 'intro', shared: at('intro', 0), leading: false })).toBe('proceed');
+        });
+
         it('calls a guest still reading what the host finished BEHIND (harmless)', () => {
             expect(scenePhaseCheck('intro', SCENE, at('battle'), false)).toBe('behind');
             expect(scenePhaseCheck('outro', SCENE, at('done'), false)).toBe('behind');
         });
 
-        it('lets every client play the intro on arrival, ordered or not; anything later needs an order', () => {
+        it('lets every client open its floor on arrival, ordered or not; anything later needs an order', () => {
             expect(scenePhaseCheck('intro', SCENE, null, false)).toBe('ok');
+            expect(scenePhaseCheck('hiding', SCENE, null, false)).toBe('ok');
             expect(scenePhaseCheck('battle', SCENE, null, false)).toBe('ahead');
             expect(scenePhaseCheck('battle', SCENE, at('battle', 0, bossSceneId(5)), false)).toBe('ahead');
         });

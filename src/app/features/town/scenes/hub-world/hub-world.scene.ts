@@ -8,6 +8,7 @@ import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
 import { drawnGhostBox, ghostAtPoint, onGhostDestroyed } from '../district/peer-ghosts';
 import type { GhostBox } from '../district/peer-ghosts';
+import type { SquareBoardStage } from '../../lib/board-notice/square-board-scenes';
 import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
 import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -68,6 +69,7 @@ import type {
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
+import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest, storyQuestTitle } from '../../../story/config/story-quests';
@@ -367,21 +369,12 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { peerFacing, townPose } from '../../../multiplayer/lib/presence-pose';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { followRunIn } from '../district/town-run-follow';
+import { setOutIn } from './set-out-handoff';
+import { mountNoticeBoard, preloadNoticeBoard } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { GateStepInLatch, gateStepInZone } from './gate-step-in';
 import { MapPreviewStateService } from '../../../../core/services/dev-state/map-preview-state.service';
 import { StoryDevStateService } from '../../../../core/services/dev-state/story-dev-state.service';
-
-/** The town's notice board — `objects/` key, and how it is drawn (W1). */
-const MISSION_BOARD_KEY = 'Mission_Board.None';
-/**
- * Where the art's feet are in its 72² frame, as a fraction: PMDO pads object
- * frames, and this sheet's board runs y 3…53 of 72. Anchoring at the frame's
- * own bottom edge would leave the board hanging 19px above the ground.
- */
-const MISSION_BOARD_FEET = 54 / 72;
-/** Frame size on screen — a visible board of ~36×28 world px. */
-const MISSION_BOARD_PX = 40;
 
 /** What `claimedRescueSeed` read before a run (see there). */
 interface ClaimedRescueSeed {
@@ -453,7 +446,7 @@ const JIRACHI_SLEEPER: SleeperIdentity = {
     lineKey: JIRACHI_ASLEEP_LINE_KEY,
 };
 
-export class HubWorldScene extends DistrictScene {
+export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
@@ -811,10 +804,7 @@ export class HubWorldScene extends DistrictScene {
         // happened to draw underneath it, which was a hedge — "it would be
         // nice if we updated the bulletin board to not be a bush" (owner
         // playtest 2026-09-15).
-        this.load.image(
-            MISSION_BOARD_KEY,
-            this.assetService.getAssetUrl(`objects/${MISSION_BOARD_KEY}.png`),
-        );
+        preloadNoticeBoard({ load: this.load, assetUrl: path => this.assetService.getAssetUrl(path) });
     }
 
     /**
@@ -841,8 +831,16 @@ export class HubWorldScene extends DistrictScene {
      */
     private pleaUnanswered = false;
 
+    /**
+     * A Set Out choice a region map made at its own gate and handed here
+     * (`set-out-handoff.ts`), taken at entry like a follow. Read per entry,
+     * as the follow is.
+     */
+    private arrivalSetOut: SetOutResult | null = null;
+
     protected override onInit(data?: object): void {
         this.arrivalFollow = followRunIn(data);
+        this.arrivalSetOut = setOutIn(data);
         this.pleaUnanswered = (data as { pleaUnanswered?: unknown } | undefined)?.pleaUnanswered === true;
     }
 
@@ -1170,7 +1168,7 @@ export class HubWorldScene extends DistrictScene {
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
         if (station.key === 'board') {
             // v5 paints its notice board; a prop on it would be a second one.
-            if (!this.layout.boardPainted) this.createMissionBoard(point);
+            if (!this.layout.boardPainted) this.standNoticeBoard(point);
             return;
         }
         if (!station.feature) return;
@@ -1189,38 +1187,14 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
-     * The bulletin board, as a board (W1).
-     *
-     * Three numbers, and each of them is read off the sheet rather than
-     * guessed:
-     *
-     * - `Mission_Board.None` is a 72² frame holding art that runs x 4…67 and
-     *   y 3…53 — PMDO pads its object frames, the way `Fence.Flip` holds a
-     *   one-cell post in a 48² frame (doc 31 §2.3's first idea). So the
-     *   sprite is FEET-anchored at the art's own feet (`MISSION_BOARD_FEET`,
-     *   row 54 of 72) and not at the frame's bottom edge, which would hang
-     *   the whole board 19px in the air above the spot the prompt measures.
-     * - `MISSION_BOARD_PX` scales the 72² frame so the visible board is
-     *   ~36×28 world px — a shade over two tiles, which is what the painting
-     *   draws its own stalls and signposts at. At native size it is 64 wide
-     *   and swamps the crossroads.
-     * - it draws in the ambient band by its row, so the leader walks BEHIND
-     *   the board when they are north of it and in front when they are south,
-     *   the same rule every flower bed is on (`ambientPropDepth`).
-     *
-     * The prompt is not moved to it — the prompt measures the STATION point,
-     * and the point is what moved (see `SQUARE_STATIONS`): the board now
-     * stands exactly where the walk-up radius is centred, so "[E] Bulletin
-     * Board" names the prop in the walk-up prompt.
+     * The bulletin board, as a board (W1): the shared notice-board prop
+     * (`notice-board-prop.ts` says how it is anchored, sized and sorted).
+     * The station point moved to where the board stands (see
+     * `SQUARE_STATIONS`), so "[E] Bulletin Board" names the prop.
      */
-    private createMissionBoard(point: MapPoint): void {
-        if (!this.textures.exists(MISSION_BOARD_KEY)) return;
-        const board = this.add
-            .image(point.x, point.y, MISSION_BOARD_KEY)
-            .setOrigin(0.5, MISSION_BOARD_FEET)
-            .setDisplaySize(MISSION_BOARD_PX, MISSION_BOARD_PX)
-            .setDepth(ambientPropDepth(point.y));
-        this.registerLightingArt({ sprite: board, kind: 'actor' });
+    private standNoticeBoard(point: MapPoint): void {
+        const board = mountNoticeBoard(this, point);
+        if (board) this.registerLightingArt({ sprite: board, kind: 'actor' });
     }
 
     // ─── what walking up and pressing E does ───
@@ -3189,6 +3163,16 @@ export class HubWorldScene extends DistrictScene {
             await this.followPartyRun(follow);
             if (this.run.isActive() || !alive()) return;
         }
+        // Handed a Set Out choice by a region map that opened the gate itself
+        // (doc 68 §5): taken on the gate's own path, so the SOS refusal, a
+        // parked run's resume and the seeded and rescue starts all apply. One
+        // that sits out leaves the player here, and the entry carries on.
+        const setOut = this.arrivalSetOut;
+        this.arrivalSetOut = null;
+        if (setOut && !this.run.isActive()) {
+            const left = await this.takeSetOutResult(setOut);
+            if (left || this.run.isActive() || !alive()) return;
+        }
         // Lazy repair before anything reads the home ladder: a save that met
         // the registry's old auto-mark has the plot beat and no home tier,
         // which locks the deeds forever (audit 2026-09-11 §F1). Silent and
@@ -3818,29 +3802,9 @@ export class HubWorldScene extends DistrictScene {
                         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
                         return beat;
                     }
-                    case CHARIZARD_LETTER_BEAT: {
-                        // §10.1: the letter on the board, the morning after the card.
-                        const dragon = await this.northDragon();
-                        if (!alive()) return null;
-                        await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
-                        return beat;
-                    }
-                    case OVERDUE_CHARTER_BEAT: {
-                        // §10.1: the OVERDUE charter, settled at Persian's bank.
-                        const money = (await this.save.getProfile()).money ?? 0;
-                        if (!alive()) return null;
-                        const answer = await this.playAct2Square(
-                            null,
-                            ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
-                            script,
-                            ACT3_NORTH_DEX_NOS,
-                        );
-                        if (!alive()) return null;
-                        await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
-                        await this.recordStoryBeat(due, beat);
-                        return beat;
-                    }
+                    // §10.1's letter and charter are the board's notices
+                    // (#6490): their buttons play them here, through
+                    // `playBoardBeat`, never a square entry.
                     // ─── Act 4 (doc 71), Movements 0 to 2 (the square's share) ───
                     case 'act4.two-seats':
                         // A4-0a: Tyranitar on the stone, the map's margin note.
@@ -4097,6 +4061,52 @@ export class HubWorldScene extends DistrictScene {
         if (crossing && alive()) await this.storyState.setChoice(RETURN_CROSSING_CHOICE.id, crossing);
         await this.recordStoryBeat(due, 'act4.return');
         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT4_COMPLETE_CARD);
+    }
+
+    /**
+     * A board notice's beat, staged on the square (doc 70 §10.1, item 15,
+     * #6490). The board has closed and handed over here
+     * (`provideSquareBoardScenes`); `owns` is the board's visit, which a
+     * scene change, a save swap or an account change ends. The scenes are
+     * the ones a square entry used to push: Charizard's letter at the board,
+     * the OVERDUE charter at Persian's bank, whose pay or leave and
+     * `spendMoney` stay Persian's. Resolves true when the scene played to its
+     * end; the board then records the beat with the director, so nothing here
+     * marks it. The charter's answer (`alakazam-charter`) is recorded here,
+     * as it always was.
+     */
+    async playBoardBeat(beat: string, owns: () => boolean): Promise<boolean> {
+        const alive = () => owns() && this.scene.isActive();
+        if (!alive() || this.cutsceneActive || !this.player) return false;
+        const script = await this.buildStoryScript();
+        if (!script || !alive()) return false;
+        return this.playingBeat(beat, async (): Promise<boolean> => {
+            switch (beat) {
+                case CHARIZARD_LETTER_BEAT: {
+                    // §10.1: the letter on the board, the morning after the card.
+                    const dragon = await this.northDragon();
+                    if (!alive()) return false;
+                    await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
+                    return alive();
+                }
+                case OVERDUE_CHARTER_BEAT: {
+                    // §10.1: the OVERDUE charter, settled at Persian's bank.
+                    const money = (await this.save.getProfile()).money ?? 0;
+                    if (!alive()) return false;
+                    const answer = await this.playAct2Square(
+                        null,
+                        ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
+                        script,
+                        ACT3_NORTH_DEX_NOS,
+                    );
+                    if (!alive()) return false;
+                    await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
+                    return alive();
+                }
+                default:
+                    return false;
+            }
+        });
     }
 
     /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
@@ -5057,28 +5067,45 @@ export class HubWorldScene extends DistrictScene {
         // whose Map view is the world map (decided 2026-11-03).
         void this.worldMap.openGate(focus ? { focus } : undefined).then(def => {
             this.selectOpen = false;
-            // Visit [region] (doc 69 R2): the region's own map, as a door.
-            if (isRegionVisit(def)) {
-                if (isRegionSceneKey(def.sceneKey)) void this.transitionToLazy(def.sceneKey, { from: 'gate' });
-                else this.transitionToKey(def.sceneKey, {});
-                return;
-            }
-            // A story run left for later (R74), from the Story tab.
-            if (isStoryRunChoice(def)) {
-                void this.launchStoryRunFromGate(def.runId);
-                return;
-            }
-            const seeded = seededModeOfGateId(def?.id);
-            if (seeded) {
-                void this.launchSeeded(seeded);
-            } else if (def?.id === PIT_ID) {
-                void this.launchPit();
-            } else if (def?.id === RAID_ID) {
-                void this.launchRaid();
-            } else if (def) {
-                void this.launchRun(def);
-            }
+            return this.takeSetOutResult(def);
         });
+    }
+
+    /**
+     * What the gate closed with, taken: the ONE handler for a Set Out answer,
+     * whether the square's own gate gave it or a region map's gate handed it
+     * here (`set-out-handoff.ts`). A region visit walks to that map; a story
+     * run, a seeded run, the Pit, the Raid or a place each start by their own
+     * path (`launchRun` for a place, so the SOS refusal, a parked run's
+     * resume, the unfinished-run offer and a claimed rescue's seed all
+     * apply). Undefined, backing out, does nothing.
+     *
+     * Resolves true when the answer is a visit, which leaves the square
+     * whatever happens next; a run that started reads `run.isActive()`.
+     */
+    private async takeSetOutResult(def: SetOutResult | undefined): Promise<boolean> {
+        // Visit [region] (doc 69 R2): the region's own map, as a door.
+        if (isRegionVisit(def)) {
+            if (isRegionSceneKey(def.sceneKey)) void this.transitionToLazy(def.sceneKey, { from: 'gate' });
+            else this.transitionToKey(def.sceneKey, {});
+            return true;
+        }
+        // A story run left for later (R74), from the Story tab.
+        if (isStoryRunChoice(def)) {
+            await this.launchStoryRunFromGate(def.runId);
+            return false;
+        }
+        const seeded = seededModeOfGateId(def?.id);
+        if (seeded) {
+            await this.launchSeeded(seeded);
+        } else if (def?.id === PIT_ID) {
+            await this.launchPit();
+        } else if (def?.id === RAID_ID) {
+            await this.launchRaid();
+        } else if (def) {
+            await this.launchRun(def);
+        }
+        return false;
     }
 
     /**

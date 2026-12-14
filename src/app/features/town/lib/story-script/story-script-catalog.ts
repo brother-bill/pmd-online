@@ -448,6 +448,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('silhouette' in entry) return stage(silhouetteWords(entry.silhouette));
     if ('shade' in entry) return stage(shadeWords(entry));
     if ('ascend' in entry) return stage('The hero goes white, shrinks into a small light and rises up out of sight, shedding twinkles, and is gone (a fade under Reduce motion).');
+    if ('sky' in entry) return stage(entry.sky === 'wells' ? 'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion).' : entry.sky === 'yours' ? 'One small light, low on the horizon, pulses brighter: yours.' : 'The camera comes back down from the sky.');
     if ('prop' in entry) return stage(`Prop: ${entry.prop}${entry.at === 'hero' ? ', over the hero' : ''}.`);
     if ('cameo' in entry) return stage(`${entry.cameo.species} appears in the painting.`);
     if ('pause' in entry) return stage(`A silence, ${Math.round(entry.pause / 1000)} seconds, no box.`);
@@ -606,7 +607,7 @@ function keeperChoice(spec: KeeperSceneSpec, asked: KeeperChoice, keeper: string
  * the outro's choice, the money line, and the aside once the Keeper has gone.
  */
 export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): ScriptEntry[] {
-    const out: ScriptEntry[] = [stage(`${keeper} arrives (${spec.mood}).`)];
+    const out: ScriptEntry[] = [...hidingEntries(spec, keeper), stage(`${keeper} arrives (${spec.mood}).`)];
     const present = (spec.cast ?? []).filter(member => member.present).map(member => member.name ?? member.species);
     if (present.length) out.push(stage(`With ${present.join(' and ')}.`));
     if (spec.wash === 'graypatch') out.push(stage('The arena is gray (a graypatch).'));
@@ -631,6 +632,23 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     if (spec.parting?.length) out.push(...keeperBlock(spec, spec.parting, keeper));
     if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
     if (spec.pass) out.push(stage('The floor is passed without a fight.'));
+    return out;
+}
+
+/**
+ * A Hiding floor (doc 71 §15 item 7): the floor without its Keeper, and
+ * each peek's block as the team reaches the one before. Nothing without
+ * `peeks`.
+ */
+function hidingEntries(spec: KeeperSceneSpec, keeper: string): ScriptEntry[] {
+    const peeks = spec.peeks ?? [];
+    if (peeks.length === 0) return [];
+    const out: ScriptEntry[] = [stage(`A Hiding floor: ${keeper} is not on it, and the team walks it freely, following the mask.`)];
+    peeks.forEach((peek, i) => {
+        out.push(stage(i === 0 ? 'Peek 1: the mask bush stands on it.' : `Peek ${i} reached: its bush goes. Peek ${i + 1}: the mask bush stands on it.`));
+        out.push(...keeperBlock(spec, peek, keeper));
+    });
+    out.push(stage(`Peek ${peeks.length} reached: its bush goes, and ${keeper} jumps out there.`));
     return out;
 }
 
@@ -2520,7 +2538,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charizard-letter',
             title: "Epilogue: Charizard's letter",
-            where: 'The square, the entry after the card, at the job board (doc 70 §10.1; act3-north-cutscenes.ts).',
+            where: "The square, at the job board: the letter's notice, pinned from the morning after the card, and its Read it button (doc 70 §10.1; board-notices.ts; act3-north-cutscenes.ts).",
             beatId: 'act3.epilogue.charizard-letter',
             entries: [
                 stage('The hero and the Partner stand side by side in front of the board, turned to it. The camera pans to the board.'),
@@ -2534,7 +2552,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charter',
             title: 'Epilogue: the OVERDUE charter',
-            where: "The square, the entry after the letter, at Persian's bank counter (doc 70 §10.1; alakazam-charter; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
+            where: "The square, at Persian's bank counter: the OVERDUE notice pinned under the letter, and its Settle up button (doc 70 §10.1; alakazam-charter; board-notices.ts; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
             beatId: 'act3.epilogue.charter',
             entries: [
                 stage("The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."),
@@ -2736,7 +2754,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ogerpon',
             title: 'Ogerpon',
-            where: 'Uproar Forest boss floor (A4-3a, key scene). The hiding is narrated: no boss-less boss floor yet.',
+            where: 'Uproar Forest boss floor (A4-3a, key scene). The first visit is a Hiding floor: three peeks to follow before Ogerpon is on it.',
             beatId: 'act4.ogerpon',
             dungeonId: 'uproar-forest',
             entries: [DESCENT(20, 85), ...keeperSceneEntries(OGERPON_FIRST, 'Ogerpon')],

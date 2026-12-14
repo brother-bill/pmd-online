@@ -80,10 +80,12 @@ describe('the fixed, one-hit-KO and variable families', () => {
         expect(calculatePMDDamage('Eevee', 'Gastly', 'Return', { ...real, attackerIq: 0 }).typeEffectiveness).toBe(1);
     });
 
-    it('a one-hit KO still stops at a main-series immunity', () => {
+    it('a one-hit KO still fails on a main-series immune matchup (EoS DoMoveOhko), unlike a damaging move', () => {
         const drill = calculatePMDDamage('Rhyhorn', 'Gastly', 'Horn Drill', { ...real, defenderHp: 30 });
         expect(drill.damage).toEqual([0, 0]);
         expect(drill.typeEffectiveness).toBe(0);
+        expect(calculatePMDDamage('Diglett', 'Pidgey', 'Fissure', { ...real, defenderHp: 30 }).damage).toEqual([0, 0]);
+        expect(calculatePMDDamage('Krabby', 'Rattata', 'Guillotine', { ...real, defenderHp: 30 }).damage).toEqual([30, 30]);
     });
 
     it('refuses to guess the real HP', () => {
@@ -231,6 +233,7 @@ describe('the EoS fixed and HP rules (Bulbapedia, each move\'s Explorers row)', 
         expect(at(128)).toMatchObject({ fixedDamage: 15, fixedTypeModifiers: true });
         expect(at(383).fixedDamage).toBe(44);
         expect(at(128).fixedImmunityOnly).toBeUndefined();
+        expect(at(128).fixedIgnoresType).toBeUndefined();
         expect(resolveMovePower(getPMDMove('Psywave'), { ...real, attackerLevel: 1, psywaveRatio: 128 }, 10).fixedDamage)
             .toBe(1);
     });

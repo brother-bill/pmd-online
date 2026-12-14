@@ -11,6 +11,8 @@ import type { LegendRingLook } from '../../../shared/lib/cutscene-stage/legend-r
 import type { Direction8, GridPosition } from '../../../shared/types/grid';
 import type { JointBody } from '../../../shared/lib/sprites/body-joints';
 import type { OffsetData } from '../../../shared/lib/sprites/accessory-pose';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
+import { dungeonPropDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 
 /**
  * The ONE player of the runner's staging directions (`KeeperStagingDirection`:
@@ -564,4 +566,79 @@ export function stagingNames(entry: KeeperStagingDirection, id: KeeperActorId): 
     if ('dance' in entry) return entry.dance === id;
     if ('rings' in entry) return (entry.on ?? 'keeper') === id;
     return false;
+}
+
+// ─── A prop on a live floor (a Hiding floor's mask bush) ───
+
+/** A story prop standing on a live floor's tile (`layFloorProp`). */
+export interface FloorProp {
+    /** Its image, while it stands. */
+    readonly image: Phaser.GameObjects.Image;
+    /** Take it off the floor: it pops out, or (Reduce motion) goes at once. Resolves once it is gone. */
+    remove(): Promise<void>;
+    /** Gone at once (the floor went away under it). */
+    destroy(): void;
+}
+
+/** What `layFloorProp` lays on: the scene's display list and tweens. */
+export type FloorPropScene = Pick<Phaser.Scene, 'add' | 'tweens'>;
+
+/**
+ * The art a floor prop is drawn with: its texture key, and the load that
+ * puts it in the cache (true once it is there). The caller names it (a story
+ * prop is `storyPropTextureKey` and `loadStoryProp`), so this file reads no
+ * scene's art table.
+ */
+export interface FloorPropArt {
+    readonly key: string;
+    load(): Promise<boolean>;
+}
+
+/**
+ * Lay a prop (a story prop, `STORY_PROPS`) on a live floor's `tile`: its bottom on
+ * the tile's lower edge, sorted with the actors on that row as any
+ * tile-sized prop is (`dungeonPropDepth`). It pops in (a short grow from
+ * nothing, `inMs`), or under Reduce motion appears at once with no pop and
+ * no tween. This client's own presentation: nothing goes on the wire. Null
+ * when the art is not on the CDN, or `alive` went false while it loaded.
+ */
+export async function layFloorProp(
+    scene: FloorPropScene,
+    art: FloorPropArt,
+    tile: GridPosition,
+    opts: { reducedMotion: boolean; inMs: number; outMs: number; alive?: () => boolean },
+): Promise<FloorProp | null> {
+    if (!(await art.load())) return null;
+    if (opts.alive && !opts.alive()) return null;
+    const image = scene.add
+        .image(tileToWorld(tile.x), tileToWorld(tile.y) + DungeonConfig.TILE.TILE_SIZE / 2, art.key)
+        .setOrigin(0.5, 1)
+        .setDepth(dungeonPropDepth(tile.y));
+    let gone = false;
+    const destroy = () => {
+        if (gone) return;
+        gone = true;
+        scene.tweens.killTweensOf(image);
+        image.destroy();
+    };
+    if (!opts.reducedMotion) {
+        image.setScale(0).setAlpha(0);
+        scene.tweens.add({ targets: image, scale: 1, alpha: 1, duration: opts.inMs, ease: 'Back.Out' });
+    }
+    return {
+        image,
+        destroy,
+        remove: async () => {
+            if (gone) return;
+            if (opts.reducedMotion) {
+                destroy();
+                return;
+            }
+            scene.tweens.killTweensOf(image);
+            await bounded(new Promise<void>(resolve => {
+                scene.tweens.add({ targets: image, scale: 0, alpha: 0, duration: opts.outMs, ease: 'Back.In', onComplete: () => resolve() });
+            }));
+            destroy();
+        },
+    };
 }

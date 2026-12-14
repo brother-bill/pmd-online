@@ -31,6 +31,8 @@ interface FakePresence {
     maxHp: number;
     /** The ordered-scene capability; absent is a build from before it. */
     ssv?: number;
+    /** A Hiding floor's `hiding` phase capability; absent is a build from before it. */
+    hsv?: number;
 }
 
 class FakeSession {
@@ -57,8 +59,11 @@ class FakeSession {
     onSparArenaState = vi.fn();
 }
 
-const presence = (peerId: string, build: 'new' | 'old' = 'new'): FakePresence => ({
-    peerId, floor: 1, location: 'dungeon', hp: 20, maxHp: 20, ...(build === 'new' ? { ssv: 1 } : {}),
+/** `scene`: a build with the ordered scene and without a Hiding floor's phase. */
+const presence = (peerId: string, build: 'new' | 'scene' | 'old' = 'new'): FakePresence => ({
+    peerId, floor: 1, location: 'dungeon', hp: 20, maxHp: 20,
+    ...(build === 'old' ? {} : { ssv: 1 }),
+    ...(build === 'new' ? { hsv: 1 } : {}),
 });
 /** What a build from before the ordered scene keeps of a snapshot: no `scene`. */
 const oldBuildParse = (state: FloorSimState): FloorSimState => {
@@ -87,6 +92,10 @@ describe('the party scene on the floor stream (scene-sync.ts)', () => {
 
         it('parses the event and the snapshot field, and refuses a phase it does not know', () => {
             expect(parseFloorEvent(sceneEvent(4, 'battle'))).toEqual(sceneEvent(4, 'battle'));
+            // A Hiding floor's walk (doc 71 §15 item 7): the peeks reached ride `step`.
+            expect(parseFloorEvent(sceneEvent(4, 'hiding', 2))).toEqual(sceneEvent(4, 'hiding', 2));
+            expect(parseFloorSnapshot(JSON.parse(JSON.stringify({ ...initialFloorState(1, LOW), scene: scene('hiding', 1) })))?.scene)
+                .toEqual(scene('hiding', 1));
             expect(parseFloorEvent({ seq: 4, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase: 'victory', step: 0 } }))
                 .toBeNull();
             expect(parseFloorEvent({ seq: 4, floor: 1, body: { kind: 'scenePhase', sceneId: SCENE, phase: 'intro', step: -1 } }))
@@ -245,6 +254,19 @@ describe('the party scene on the floor stream (scene-sync.ts)', () => {
                 expect(session.snapshotRequests).toBe(asked);
                 expect(sync.desync()).toBeNull();
                 expect(sync.scene()).toBeNull();
+            });
+
+            it('plays a Hiding floor only while every member speaks its phase (presence `hsv`)', () => {
+                startFloor(HIGH);
+                expect(sync.partySpeaksHiding()).toBe(true);
+                expect(sync.hostAnnounceScenePhase(SCENE, 'hiding', 1)).toBe(true);
+                // A build with the ordered scene but not the phase joins: the party
+                // says no, so no client opens the floor on it.
+                session.presence = [presence(HIGH), presence('yyy-scene', 'scene')];
+                expect(sync.partySpeaksScene()).toBe(true);
+                expect(sync.partySpeaksHiding()).toBe(false);
+                session.presence = [presence(HIGH), presence('yyy-old', 'old')];
+                expect(sync.partySpeaksHiding()).toBe(false);
             });
 
             it('two new builds still hold each other to the scene', async () => {

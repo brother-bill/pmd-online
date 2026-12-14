@@ -200,9 +200,13 @@ export interface MoveMechanicFields {
     readonly status: string | null;
     /** `status-chance.ts`: the dex's top-level volatile (Wrap's trap, Confuse Ray's confusion). */
     readonly volatileStatus: string | null;
-    /** `recoil-drain.ts`. */
+    /**
+     * `recoil-drain.ts`: after a hit that dealt damage, the user takes this
+     * share of its own MAX HP, at least 1 (`recoilDamage`; Take Down, Brave
+     * Bird). Not a share of the damage, as EoS charges it.
+     */
     readonly recoil: DamageFraction | null;
-    /** `recoil-drain.ts`. */
+    /** `recoil-drain.ts`: a share of the damage dealt. */
     readonly drain: DamageFraction | null;
     /**
      * `recoil-drain.ts`: on a miss, the user takes this share of the damage

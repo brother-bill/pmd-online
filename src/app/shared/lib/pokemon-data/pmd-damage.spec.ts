@@ -517,15 +517,31 @@ describe('a main-series immunity is real half damage (Explorers of Sky, #5647)',
         expect(erratic.damage[1]).toBeGreaterThan(1);
     });
 
-    it('the two true immunities still report 0, and a neutral hit carries no flag', () => {
-        expect(calculatePMDDamage('Gastly', 'Rattata', 'Lick', base).typeEffectiveness).toBe(0);
-        expect(calculatePMDDamage('Pikachu', 'Diglett', 'Thunder Shock', base).typeEffectiveness).toBe(0);
+    it('types never grant an immunity: Ghost into Normal and Electric into Ground are halved too (owner 2026-12-10)', () => {
+        for (const [attacker, defender, move] of [['Gastly', 'Rattata', 'Lick'], ['Pikachu', 'Diglett', 'Thunder Shock']] as const) {
+            const halved = explainPMDDamage(attacker, defender, move, base);
+            expect(halved.result.typeEffectiveness, move).toBe(0.5);
+            expect(halved.trace.immunityHalved, move).toBe(true);
+            expect(halved.result.damage[0], move).toBeGreaterThan(1);
+        }
+        expect(calculatePMDDamage('Pikachu', 'Diglett', 'Thunder Shock', { ...base, iqSkills: ['Erratic Player'] })
+            .typeEffectiveness).toBe(0.25);
         expect(explainPMDDamage('Rattata', 'Pidgey', 'Tackle', base).trace.immunityHalved).toBeUndefined();
     });
 
-    it('an ability immunity is not a type immunity: Levitate still floors a Ground move to 1', () => {
-        const floated = calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', { ...base, defenderAbility: 'Levitate' });
+    it('an ability still grants one: Levitate reports a Ground move as 0, on every damage path, until Gravity', () => {
+        const levitate = { ...base, defenderAbility: 'Levitate' };
+        const floated = calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', levitate);
+        expect(floated.typeEffectiveness).toBe(0);
         expect(floated.damage).toEqual([1, 1]);
+        expect(calculatePMDDamage('Diglett', 'Bronzor', 'Magnitude', { ...levitate, magnitudeLevel: 7 }).typeEffectiveness).toBe(0);
+        const fissure = calculatePMDDamage('Diglett', 'Bronzor', 'Fissure', { ...levitate, defenderHp: 30 });
+        expect(fissure.typeEffectiveness).toBe(0);
+        expect(fissure.damage).toEqual([0, 0]);
+        expect(calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', { ...levitate, gravity: true }).typeEffectiveness)
+            .toBeGreaterThan(0);
+        expect(calculatePMDDamage('Diglett', 'Bronzor', 'Earthquake', { ...base, defenderAbility: 'Heatproof' }).typeEffectiveness)
+            .toBeGreaterThan(0);
     });
 });
 

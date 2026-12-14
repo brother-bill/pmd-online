@@ -157,6 +157,20 @@ describe('story script catalog', () => {
         ]);
     });
 
+    it('renders the sky of wells: up, the player\'s own light, and down again', () => {
+        const rows = scriptRows(
+            keeperSceneEntries({ mood: 'calm', intro: [{ sky: 'wells' }, { sky: 'yours' }, { sky: 'away' }], challenge: [], outro: [] }, 'Arceus'),
+        );
+        const directions = rows.filter(row => row.kind === 'direction').map(row => ('text' in row ? row.text : ''));
+        expect(directions).toEqual([
+            'Arceus arrives (calm).',
+            'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion).',
+            'One small light, low on the horizon, pulses brighter: yours.',
+            'The camera comes back down from the sky.',
+            'The fight.',
+        ]);
+    });
+
     it('labels options as the story box does', () => {
         expect(optionLabelKey('story.act1.bell.5', 'ask')).toBe('story.act1.bell.5-opt.ask');
         expect(optionLabelKey('story.act1.mew.offer.prompt', 'story.act1.mew.offer.quiz')).toBe('story.act1.mew.offer.quiz');

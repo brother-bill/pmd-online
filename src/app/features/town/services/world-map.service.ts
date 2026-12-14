@@ -104,8 +104,11 @@ export class WorldMapService {
 
     /**
      * Open Set Out Exploring; resolves with its answer. A second ask while it
-     * is up waits on the same gate. `data.focus` opens it on one row (the
-     * board's Daily Descent notice, doc 87 §4.4).
+     * is up waits on the same gate. `data.focus` opens it on one row or one
+     * region (`SetOutDialogData.focus`): the board's Daily Descent notice
+     * (doc 87 §4.4), a region map's door or its own gate (doc 68 §5). A
+     * region map that opens it hands the answer to the square
+     * (`set-out-handoff.ts`), which starts the run.
      */
     openGate(data?: SetOutDialogData): Promise<SetOutResult | undefined> {
         this.gate ??= this.runGate(data);

@@ -1654,6 +1654,22 @@ export const BALANCE = {
     },
 
     /**
+     * A Hiding floor (doc 71 §15 item 7, `hiding-floor.ts`): the boss floor
+     * with no boss on it yet, and three peeks to follow across it.
+     *
+     * - `peekReachTiles`: a walker this many tiles from the peek, or nearer
+     *   (Chebyshev: a diagonal neighbor is one), has reached it. One is
+     *   standing beside the bush; the bush's own tile counts too.
+     * - `bushInMs` / `bushOutMs`: the mask bush's pop in at a peek and out
+     *   once it is reached. Under Reduce motion it appears and goes at once.
+     */
+    hidingFloor: {
+        peekReachTiles: 1,
+        bushInMs: 260,
+        bushOutMs: 200,
+    },
+
+    /**
      * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
      * two Walk frames held as a wiggle and then one Hop.
      *
@@ -1808,6 +1824,59 @@ export const BALANCE = {
         },
         glow: { radiusPx: 44, flickerShare: 0.12, alpha: 0.5, bands: 5, color: 0xff9a3c },
         embers: { count: 7, risePx: 30, lifeMs: 1_400, swayPx: 3, sizePx: 1, color: 0xffc35a },
+    },
+
+    /**
+     * The sky of wells over Arceus's Hidden Land (`sky-of-wells.ts`, doc 70
+     * §14 item 12): a night drawn in code over the top of the view, full of
+     * small lit well mouths, raised by a `{ sky }` direction. In world px
+     * (the dungeon's 24px tiles; the camera's zoom enlarges them with the
+     * sprites) and ms.
+     *
+     * - `wells`: how many mouths besides the player's own, at least
+     *   `minGap` apart (in sky heights, across `aspect`: the band's width
+     *   over its height on a 16:9 view), each `rxPx` wide (`top` overhead,
+     *   `horizon` far off) times 0.8 to 1.2, and `flatten` tall for its
+     *   width (round overhead, a thin oval at the horizon). They sit in
+     *   `vBand` of the sky's height, clear of the horizon.
+     * - `yours`: the player's own, low on the horizon at `v`, across `uBand`
+     *   of the view, `rxPx` wide. Marked, it pulses every `pulseMs` to
+     *   `boost` times as bright, its halo swelling to `haloSwell` times its
+     *   size, with a ring growing off its rim to `ringScale` times its
+     *   width.
+     * - `horizonShare`: where the sky's lower edge sits, a share of the
+     *   view's height; `fadePx` the soft edge under it, in `fadeBands` steps.
+     * - `night`: the sky's color at the top and at the horizon, in `bands`
+     *   steps, at `alpha`.
+     * - `glow`: the mouths' light: `base` brightness (± `spread` from well
+     *   to well), a flicker of `flickerShare` at `flickerHz` (`lampNoise`,
+     *   slow: a lamp, not a fire), a halo `haloScale` times the mouth.
+     * - `panShare`: how far the sky comes down from above as it arrives (a
+     *   share of the view's height: the camera tilting up), over `inMs`;
+     *   it goes back up over `awayMs`. `markMs`: the player's light coming
+     *   up when it is pointed at.
+     * - Reduce motion: the sky is cut in and out (no pan, no fade), every
+     *   mouth burns steady, and the player's light is marked by a steady
+     *   brighter glow and ring.
+     */
+    skyOfWells: {
+        wells: 56,
+        minGap: 0.085,
+        aspect: 2.9,
+        rxPx: { top: 4.5, horizon: 1.6 },
+        flatten: { top: 0.78, horizon: 0.36 },
+        vBand: [0.05, 0.84],
+        yours: { v: 0.93, uBand: [0.36, 0.64], rxPx: 2.2, pulseMs: 1_400, boost: 2.8, haloSwell: 1.8, ringScale: 3.2 },
+        horizonShare: 0.62,
+        fadePx: 18,
+        fadeBands: 6,
+        night: { top: 0x060a1c, horizon: 0x1c2452, bands: 10, alpha: 1 },
+        glow: { base: 0.72, spread: 0.22, flickerShare: 0.28, flickerHz: 0.7, haloScale: 2.4 },
+        colors: { rim: 0x7a6a56, mouth: 0xd8782c, core: 0xffe7a0, halo: 0xffb34a, ring: 0xffd36a },
+        panShare: 0.35,
+        inMs: 1_600,
+        awayMs: 1_100,
+        markMs: 700,
     },
 
     /**
@@ -3742,8 +3811,8 @@ export const BALANCE = {
      * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
      * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
      * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
-     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
-     * not read this yet; it still charges the dex's share of the damage.
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`; combat
+     * charges both through `recoilDamage` (`move-rules/recoil-drain.ts`).
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**

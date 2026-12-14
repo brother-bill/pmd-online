@@ -24,11 +24,12 @@ export {
 export {
     toPMDEffectiveness,
     calcPMDTypeEffectiveness,
+    pmdCompositeEffectiveness,
+    isNearNeutral,
     isLittleEffect,
     PMD_SUPER_EFFECTIVE,
     PMD_NOT_EFFECTIVE,
     PMD_IMMUNE,
-    PMD_TRUE_IMMUNE,
     PMD_NEUTRAL,
 } from './pmd-type-effectiveness';
 
@@ -193,8 +194,9 @@ export { EOS_NOT_STAGES, EOS_STAT_STAGES } from './move-rules/stat-stages';
 export { EOS_TRAPS, NON_EOS_TRAP_MOVE_IDS } from './move-rules/trapping';
 export {
     EOS_DRAIN_SHARE,
+    EOS_RECOIL_MAX_HP_CAP,
     EOS_RECOIL_MAX_HP_SHARE,
-    resolveRecoilMaxHp,
+    recoilDamage,
 } from './move-rules/recoil-drain';
 export { ohkoAccuracy, ohkoRefusal, type OhkoBody } from './move-rules/ohko';
 export {

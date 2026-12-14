@@ -20,6 +20,7 @@ import {
     rollPresent,
     rollHitCount,
     rollPsywave,
+    recoilDamage,
     strikeDamageFactor,
     offenseStageMultiplier,
     moveBaseCritRate,
@@ -349,7 +350,7 @@ const notVeryEffective = (target: DungeonEntity): LogLine =>
 const littleEffect = (target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.little-effect', { target: who(target) });
 
-/** The line a landed hit's type factor earns, or null for a neutral or a true immunity's 0. */
+/** The line a landed hit's type factor earns, or null for a neutral or an immunity's 0 (an ability's: no type is immune to another). */
 function effectivenessLine(effectiveness: number, target: DungeonEntity): LogLine | null {
     if (effectiveness > 1) return superEffective(target);
     if (isLittleEffect(effectiveness)) return littleEffect(target);
@@ -2427,8 +2428,9 @@ export class CombatResolver {
      * Huge Power and the MIDDLE damage roll, through every balance layer a
      * landed hit goes through (`landOn`). None of those is drawn: a miss has
      * always cost the seeded stream the accuracy draw alone, and still does.
-     * Like recoil it is never more than the target had to lose (the owner's
-     * recoil ruling, 2026-12-10), so a kick that would have overkilled a
+     * It is never more than the target had to lose (the owner's ruling of
+     * 2026-12-10, made for recoil while recoil was still a share of the
+     * damage dealt), so a kick that would have overkilled a
      * nearly fainted foe crashes for half of that foe's HP. A target the
      * move cannot touch (a Ghost) would have taken nothing, which still
      * costs the 1.
@@ -3023,9 +3025,8 @@ export class CombatResolver {
             (context.tryMercyEndure?.() ?? false);
         if (mercyGuard) finalDamage = Math.max(0, target.stats.hp - mercyHp);
 
-        // Apply damage. `hpLost` is the HP the hit actually took, which is
-        // what recoil is a share of (below): an overkill's extra damage was
-        // never dealt to anyone.
+        // Apply damage. `hpLost` is the HP the hit actually took: recoil
+        // (below) is charged only when it is above 0.
         const hpLost = Math.min(finalDamage, Math.max(0, target.stats.hp));
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
@@ -3164,21 +3165,19 @@ export class CombatResolver {
         }
         // Rock Head: the holder pays no recoil at all — checked here rather
         // than zeroing the number, so nothing reports a 0-damage recoil hit.
-        // Recoil is the move's share of the HP the target actually lost
-        // (`hpLost`), never of the rolled number: a Brave Bird that rolled
-        // 1,800 into a 40 HP foe costs a third of 40, not 600 (Discord
-        // 2026-12-09, owner 2026-12-10). So no recoil is ever larger than
-        // the move's share of the target's HP before the hit.
+        // Recoil is the move's share of the USER'S max HP (doc 83 §3.7,
+        // #6484), as EoS's `CalcRecoilDamageFixed` charges it: an eighth for
+        // Take Down or Brave Bird, a quarter for Head Smash, at least 1,
+        // whatever the hit rolled. It was the dex's share of the HP the
+        // target lost before, which an overkill made huge (Discord
+        // 2026-12-09). Nothing is charged when the hit took no HP.
         if (
             recoilShare &&
             hpLost > 0 &&
             attacker.stats.hp > 0 &&
             !abilityIgnoresRecoil(attacker)
         ) {
-            const recoil = Math.max(
-                1,
-                Math.floor((hpLost * recoilShare[0]) / recoilShare[1]),
-            );
+            const recoil = recoilDamage(recoilShare, attacker.stats.maxHp);
             context.recordFatalDamage?.(attacker, { source: DEFEAT_SOURCE.recoil, move: moveName, damage: recoil });
             attacker.stats.hp = Math.max(0, attacker.stats.hp - recoil);
             context.addMessage('dungeon.log.combat.recoil', { name: who(attacker) });

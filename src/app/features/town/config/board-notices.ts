@@ -1,4 +1,5 @@
 import { getTownFeature } from '../../../shared/config/town/town-features';
+import { CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../story/lib/campaigns/act3-epilogue.campaign';
 
 /**
  * Generic bulletin-board notices (doc 13 §7's notice kind, made data —
@@ -153,6 +154,26 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
         keyBase: 'story.act3.magnemite-file',
         requires: { beats: ['act3.nib'] },
         once: true,
+    },
+    {
+        // §10.1 (doc 70 item 15, #6490): Charizard's letter, pinned up the
+        // morning after Act 3's card, until it is read. Its button hands
+        // over to the square's scene at the board, which reads the P.S. by
+        // `north-dragon` (`playCharizardLetter`).
+        id: 'act3-charizard-letter',
+        keyBase: 'story.act3.letter',
+        requires: { beats: ['act3.complete'], notBeats: [CHARIZARD_LETTER_BEAT] },
+        action: { kind: 'read', beat: CHARIZARD_LETTER_BEAT, labelKey: NOTICE_ACTION_LABELS.read },
+    },
+    {
+        // §10.1: the OVERDUE charter, pinned under the letter until it is
+        // settled. Its button hands over to the square's scene at Persian's
+        // bank, which asks pay or leave and takes the fee
+        // (`playCharter`, `alakazam-charter`): the board takes no money.
+        id: 'act3-overdue-charter',
+        keyBase: 'story.act3.charter',
+        requires: { beats: [CHARIZARD_LETTER_BEAT], notBeats: [OVERDUE_CHARTER_BEAT] },
+        action: { kind: 'pay', beat: OVERDUE_CHARTER_BEAT, labelKey: NOTICE_ACTION_LABELS.pay },
     },
     {
         // R34: A1-8's client, D, remembered an old road that had gone

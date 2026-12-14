@@ -1,6 +1,11 @@
 import { BOARD_NOTICES, NOTICE_ACTION_LABELS, availableNotices, type NoticeDef } from './board-notices';
 import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
+import { ACT3_EPILOGUE_CAMPAIGN, CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT } from '../../story/lib/campaigns/act3-epilogue.campaign';
+import { isCampaignActive, isCampaignComplete, playableBeats } from '../../story/lib/campaign';
+import { runStoryMoment } from '../../story/lib/story-director';
+import { emptyCampaignsRecord } from '../../story/lib/story-record';
+import { emptyGateSnapshot } from '../../../shared/lib/progression-gate/gate';
 import en from '../../../../../public/i18n/en.json';
 import es from '../../../../../public/i18n/es.json';
 import ja from '../../../../../public/i18n/ja.json';
@@ -59,6 +64,63 @@ describe('board notices', () => {
         // None of the seeded notices are rank-gated; the filter is for
         // future rows — assert it doesn't throw and stays empty here.
         expect(gated).toEqual([]);
+    });
+
+    describe("§10.1's letter and charter (doc 70 item 15, #6490)", () => {
+        /** The director's own rule (`StoryDirectorService.dueBeat`) over the shipped epilogue. */
+        const due = (beats: string[], beat: string) => {
+            const snapshot = { ...emptyGateSnapshot(), beats: new Set(beats) };
+            const campaign = ACT3_EPILOGUE_CAMPAIGN;
+            return isCampaignActive(campaign, snapshot) && !isCampaignComplete(campaign, snapshot) &&
+                playableBeats(campaign, snapshot).some(entry => entry.id === beat);
+        };
+        const pinned = (beats: string[], id: string) => availableNotices(state({ beats })).some(n => n.id === id);
+        const SAVES = [
+            [],
+            ['act3.map'],
+            ['act3.complete'],
+            ['act3.complete', CHARIZARD_LETTER_BEAT],
+            ['act3.complete', CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT],
+            ['act3.complete', CHARIZARD_LETTER_BEAT, OVERDUE_CHARTER_BEAT, 'act3.epilogue.complete'],
+        ];
+        const NOTICES = [
+            { id: 'act3-charizard-letter', beat: CHARIZARD_LETTER_BEAT, kind: 'read' },
+            { id: 'act3-overdue-charter', beat: OVERDUE_CHARTER_BEAT, kind: 'pay' },
+        ] as const;
+
+        it('pins each notice exactly while its beat is due', () => {
+            for (const beats of SAVES) {
+                for (const { id, beat } of NOTICES) {
+                    expect(pinned(beats, id), `${id} on ${beats.join(', ') || 'a fresh save'}`).toBe(due(beats, beat));
+                }
+            }
+            // The walk the player sees: nothing, the letter, the charter under it, nothing.
+            expect(SAVES.map(beats => NOTICES.filter(n => pinned(beats, n.id)).map(n => n.id))).toEqual([
+                [], [], ['act3-charizard-letter'], ['act3-overdue-charter'], [], [],
+            ]);
+        });
+
+        it("each carries its beat's action: the letter is read, the charter paid", () => {
+            for (const { id, beat, kind } of NOTICES) {
+                const notice = BOARD_NOTICES.find(n => n.id === id)!;
+                expect(notice.action, id).toEqual({ kind, beat, labelKey: NOTICE_ACTION_LABELS[kind] });
+                expect(ACT3_EPILOGUE_CAMPAIGN.beats.find(b => b.id === beat)?.home, id).toEqual({ kind: 'board' });
+            }
+        });
+
+        it('the square never hands either beat out; the board is their home', () => {
+            const square = { kind: 'hub-enter' } as const;
+            const board = { kind: 'station', where: 'board' } as const;
+            const moment = (at: typeof square | typeof board, beats: string[]) => runStoryMoment(
+                at, { ...emptyGateSnapshot(), beats: new Set(beats) }, emptyCampaignsRecord(), [ACT3_EPILOGUE_CAMPAIGN]).due;
+            for (const beats of [['act3.complete'], ['act3.complete', CHARIZARD_LETTER_BEAT]]) {
+                expect(moment(square, beats), beats.join(', ')).toBeNull();
+            }
+            expect(moment(board, ['act3.complete'])).toEqual(
+                expect.objectContaining({ delivery: 'home', beat: expect.objectContaining({ id: CHARIZARD_LETTER_BEAT }) }));
+            expect(moment(board, ['act3.complete', CHARIZARD_LETTER_BEAT])).toEqual(
+                expect.objectContaining({ delivery: 'home', beat: expect.objectContaining({ id: OVERDUE_CHARTER_BEAT }) }));
+        });
     });
 
     describe('a notice with an action (doc 70 item 15, #6490)', () => {

@@ -1953,6 +1953,7 @@
                         "boss-again": "Siguiente: vuelve a {{dungeon}}. Una escena te espera en su piso más profundo, aunque ya lo hayas superado.",
                         "floor": "Siguiente: {{dungeon}}, piso {{floor}}. Allí te espera una escena.",
                         "square": "Siguiente: una escena te espera en la Plaza Pokémon.",
+                        "board": "Siguiente: un aviso te espera en el tablón de la Plaza Pokémon.",
                         "landing": "Siguiente: una escena te espera abajo, en el Embarcadero.",
                         "grounds": "Siguiente: una escena te espera en el Recinto del Gremio.",
                         "town": "Siguiente: una escena te espera en el pueblo.",
@@ -12706,7 +12707,8 @@
                 },
                 "short": {
                     "1": "El equipo no lleva 1.000 Poké encima."
-                }
+                },
+                "notice": "RENOVACIÓN DE ACREDITACIÓN: “Equipo Alakazam (3 miembros)”. Sello: ATRASADA. Se paga en el banco de Persian."
             },
             "corsola": {
                 "notice": "CORSOLA HA DEJADO DE VENDER CONCHAS. Corsola las está REGALANDO. A ALGUIEN. Le preguntamos a quién. Corsola sonrió. Fue una sonrisa rara. Informad, gremio. Firmado: los gemelos (uno de nosotros)."
@@ -12767,7 +12769,8 @@
                 "ps": {
                     "reshiram": "“P. D.: Probablemente. Dijo PROBABLEMENTE.”",
                     "zekrom": "“P. D.: Espero que a él le mereciera la pena. A mí no.”"
-                }
+                },
+                "notice": "Una carta con letra de garra, grande y cuidadosa, dirigida “A quien lea el tablón”."
             },
             "magnemite-file": {
                 "notice": "BZZT. Expediente reclasificado: Equipo Granuja, VOLUNTARIOS. Esto es irregular. BZZT."
@@ -15912,8 +15915,9 @@
                         "1": "¡Gapon! ¡Gapon! ¡DEVOLVÉDMELAS!"
                     },
                     "hide": {
-                        "0": "No hay nadie en la arena. Una máscara verde azulada asoma por un arbusto, y un grito, ¡Gapon!, llega de un sitio completamente distinto.",
-                        "1": "El equipo sigue el grito por todo el piso, una, dos, tres veces. A la tercera, Ogerpon salta de su escondite, muerta de miedo."
+                        "0": "No hay nadie en la arena. Una máscara verde azulada asoma por un arbusto y vuelve a esconderse.",
+                        "1": "El arbusto está vacío. ¡Gapon! El grito llega de un sitio completamente distinto, y allí asoma la máscara.",
+                        "2": "Vacío otra vez. ¡Gapon!, más cerca esta vez. La máscara espera en el borde más lejano del piso."
                     },
                     "intro": {
                         "1": "(el chasquido de una máscara de madera) ¡GAPON! …Oléis a mis máscaras. ¡LADRONES!",
@@ -16602,7 +16606,19 @@
                 "alola": "La brisa del mar llega hasta este manantial. Aquí, un Pokémon cuya evolución tiene forma de Alola puede tomar esa forma.",
                 "hisui": "La niebla de la montaña cubre este manantial, como en una era antigua. Aquí, un Pokémon cuya evolución tiene forma de Hisui puede tomar esa forma.",
                 "galar": "Flores de manzano flotan en este manantial. Aquí, un Pokémon cuya evolución tiene forma de Galar puede tomar esa forma."
-            }
+            },
+            "clock": "Hora del pueblo: {{phase}}, {{townTime}} ({{time}} en tu hora). Las formas que dependen de la hora siguen este reloj. Las horas de abajo están en tu hora local.",
+            "hour": {
+                "day": "Día",
+                "dusk": "Anochecer",
+                "night": "Noche"
+            },
+            "hour-window": "{{window}}: de {{start}} a {{end}}",
+            "hour-open": "Disponible ahora",
+            "hour-opens": "Empieza a las {{time}}",
+            "hour-level": "Necesita Nv {{level}}",
+            "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
+            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",
