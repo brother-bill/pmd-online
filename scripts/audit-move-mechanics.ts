@@ -459,6 +459,7 @@ const FIELD_LABEL: Readonly<Record<MechanicField, string>> = {
     volatileStatus: 'volatile',
     recoil: 'recoil',
     drain: 'drain',
+    crash: 'crash',
     priority: 'priority',
     range: 'range',
     damageRule: 'damage rule',

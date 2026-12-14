@@ -34,11 +34,12 @@ import type {
     MoveHpCost,
     MoveTrap,
     PMDBeamShape,
+    DamageFraction,
     PMDDamageResult,
     PMDMove,
     PMDVfxAnchor,
 } from '../../../../shared/lib/pokemon-data';
-import { landedDamage } from './landed-damage';
+import { landedDamage, type LandedDamage } from './landed-damage';
 import {
     onPlayerTeam,
     strikeDamageContext,
@@ -46,6 +47,7 @@ import {
     strikeIsSureHit,
     strikeMoveAccuracy,
     strikeMoveType,
+    type StrikeMoveType,
     type StrikeUse,
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
@@ -87,6 +89,7 @@ import {
     abilityCritBonus,
     abilityCritsPoisoned,
     abilityExtraPpCost,
+    abilityBlocksIndirectDamage,
     abilityIgnoresRecoil,
     abilityMaxesOffenseOnCrit,
     abilityRollsPower,
@@ -2320,6 +2323,158 @@ export class CombatResolver {
         return usedMoveOn(attacker, moveName, target);
     }
 
+    /**
+     * What one rolled number takes off `target` once every balance layer has
+     * had its say (`landedDamage`): a burn, the enemy tuning knob, the
+     * target's screens, the floor's conditions. The landed hit reads it, and
+     * so does a missed crash move's would-be hit (`crashOnMiss`).
+     */
+    private static landOn(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        move: PMDMove | null,
+        moveName: string,
+        context: TurnEngineContext,
+        use: StrikeUse,
+        roll: number,
+        flat: boolean,
+        conditions: StrikeMoveType['conditions'],
+        effectType: StrikeMoveType['effectType'],
+    ): LandedDamage & { readonly screenScalar: number } {
+        // Burned attackers deal reduced physical damage (any side) — except
+        // Guts holders: its line says a burn does not weaken their physical
+        // hits, and pmd-damage already applies their statused x2 boost.
+        const burnWeakened =
+            move?.category === 'Physical' &&
+            hasStatus(attacker, 'burn') &&
+            !hasActiveAbility(attacker, 'Guts');
+
+        // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
+        // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
+        // hostile, so both halves of that test are pinned to what they
+        // actually mean rather than to the faction flags alone:
+        //  - a remote peer is never an "enemy" for tuning. enemyDamageScalar
+        //    is a difficulty knob for the AI; running player-vs-player
+        //    damage through it would silently rescale every spar.
+        //  - a remote peer is always player-SIDE, whichever team they are
+        //    on, so an enemy that does swing at a fighter in a hazard arena
+        //    is tuned exactly as it is in co-op.
+        // In a run with no teams every mirror is already an ally, so neither
+        // clause changes a single co-op number.
+        // The Colosseum's two sides are equals (doc 64 §3.2): no tuning at all.
+        const attackerIsEnemy =
+            context.neutralSides !== true && isEnemy(attacker) && attacker.isRemotePeer !== true;
+        const targetIsPlayerSide =
+            target.isPlayer || target.isAlly || target.isRemotePeer === true;
+
+        // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
+        // halves the matching category, after the enemy tuning layer.
+        const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
+        // The floor conditions' factor (dungeon moves 2/2: the sports, the
+        // terrains) and Me First's boost, on the same landed number. Exactly
+        // 1 on a floor without them, so the arithmetic below is unchanged.
+        const floorScalar = flat
+            ? 1
+            : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
+
+        // The layers themselves are `landedDamage` (landed-damage.ts), the
+        // arithmetic the wiki's damage calculator runs too.
+        const landed = landedDamage(roll, {
+            flat,
+            burnWeakened,
+            enemyTuning: attackerIsEnemy && targetIsPlayerSide
+                ? {
+                      range: move?.range ?? 'front-1',
+                      isBoss: attacker.isBoss,
+                      isRaidBoss: attacker.isRaidBoss,
+                      attackerLevel: attacker.stats.level,
+                      attackerHpFraction:
+                          attacker.stats.maxHp > 0
+                              ? attacker.stats.hp / attacker.stats.maxHp
+                              : 1,
+                  }
+                : null,
+            screenScalar,
+            floorScalar,
+        });
+        return { ...landed, screenScalar };
+    }
+
+    /**
+     * Crash damage (doc 83 §3.7, `mechanics.crash`): a missed Jump Kick or
+     * High Jump Kick hurts its user by a share (half) of the damage the
+     * strike would have dealt, at least 1, as EoS's `DoMoveJumpKick` and
+     * `DoMoveHiJumpKick` do.
+     *
+     * The would-be hit is this strike against this target with no crit, no
+     * Huge Power and the MIDDLE damage roll, through every balance layer a
+     * landed hit goes through (`landOn`). None of those is drawn: a miss has
+     * always cost the seeded stream the accuracy draw alone, and still does.
+     * Like recoil it is never more than the target had to lose (the owner's
+     * recoil ruling, 2026-12-10), so a kick that would have overkilled a
+     * nearly fainted foe crashes for half of that foe's HP. A target the
+     * move cannot touch (a Ghost) would have taken nothing, which still
+     * costs the 1.
+     *
+     * Magic Guard holds it off, as it holds off recoil; Rock Head does not
+     * (it refuses recoil, and a crash is not recoil). It can faint the
+     * user, which the turn engine's dead-sweep handles like a recoil KO.
+     */
+    private static crashOnMiss(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        moveName: string,
+        move: PMDMove,
+        context: TurnEngineContext,
+        use: StrikeUse,
+        share: DamageFraction,
+    ): void {
+        if (attacker.stats.hp <= 0 || abilityBlocksIndirectDamage(attacker)) return;
+        const setDamage = setDamageOf(attacker);
+        const { conditions, effectType } = strikeMoveType(attacker, move, context, setDamage !== null);
+        let wouldBe: PMDDamageResult;
+        try {
+            wouldBe = setDamage !== null
+                ? setDamageResult(setDamage)
+                : calculatePMDDamage(attacker.speciesName, target.speciesName, moveName, {
+                      ...strikeDamageContext(attacker, target, moveName, use, context, false),
+                      powerAbilityFired: false,
+                  });
+        } catch (error) {
+            console.error(`[Combat] ${attacker.speciesName}'s ${moveName} → ${target.speciesName}: crash damage calc failed`, error);
+            if (error instanceof MovePowerError && isDevMode()) throw error;
+            wouldBe = placeholderDamage(attacker, moveName);
+        }
+        const rule = moveDamageRule(move.id);
+        const flat = rule === 'fixed' || rule === 'ohko' || setDamage !== null;
+        const rolls = wouldBe.damageRolls;
+        const roll = rolls[Math.floor(rolls.length / 2)] ?? 0;
+        const landed = this.landOn(attacker, target, move, moveName, context, use, roll, flat, conditions, effectType);
+        const wouldHaveDealt = Math.min(Math.max(0, landed.landed), Math.max(0, target.stats.hp));
+        const damage = Math.max(1, Math.floor((wouldHaveDealt * share[0]) / share[1]));
+
+        context.recordFatalDamage?.(attacker, { source: DEFEAT_SOURCE.crash, move: moveName, damage });
+        attacker.stats.hp = Math.max(0, attacker.stats.hp - damage);
+        context.addMessage('dungeon.log.combat.crashed', { name: who(attacker), amount: damage });
+        // Destiny Bond counts it, as it counts recoil.
+        const shared: LogLine[] = [];
+        this.shareDestinyBond(attacker, damage, context, shared);
+        for (const line of shared) context.addMessage(line);
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        if (attacker.stats.hp <= 0) {
+            context.addMessage(fainted(attacker));
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: attacker.id,
+            });
+        }
+    }
+
     private static resolveSingleTarget(
         attacker: DungeonEntity,
         target: DungeonEntity,
@@ -2472,6 +2627,9 @@ export class CombatResolver {
             applyPracticeSwingerOnMiss(attacker);
             // Wary Fighter IQ: flag the miss so the AI backs off next turn.
             if (iqWaryFighter(attacker)) attacker.stats.waryRetreat = true;
+            // Jump Kick and High Jump Kick crash (doc 83 §3.7).
+            const crash = typeless ? null : getMoveMechanics(moveName).crash;
+            if (crash && move) this.crashOnMiss(attacker, target, moveName, move, context, use, crash);
             return {
                 hit: false,
                 damage: 0,
@@ -2619,62 +2777,19 @@ export class CombatResolver {
             };
         }
 
-        // Burned attackers deal reduced physical damage (any side) — except
-        // Guts holders: its line says a burn does not weaken their physical
-        // hits, and pmd-damage already applies their statused x2 boost.
-        const burnWeakened =
-            move?.category === 'Physical' &&
-            hasStatus(attacker, 'burn') &&
-            !hasActiveAbility(attacker, 'Guts');
-
-        // Enemy tuning layer (balance.config.ts): enemy → player/ally hits
-        // only. Sparring (doc 25 §4) makes an opposing peer's mirror read as
-        // hostile, so both halves of that test are pinned to what they
-        // actually mean rather than to the faction flags alone:
-        //  - a remote peer is never an "enemy" for tuning. enemyDamageScalar
-        //    is a difficulty knob for the AI; running player-vs-player
-        //    damage through it would silently rescale every spar.
-        //  - a remote peer is always player-SIDE, whichever team they are
-        //    on, so an enemy that does swing at a fighter in a hazard arena
-        //    is tuned exactly as it is in co-op.
-        // In a run with no teams every mirror is already an ally, so neither
-        // clause changes a single co-op number.
-        // The Colosseum's two sides are equals (doc 64 §3.2): no tuning at all.
-        const attackerIsEnemy =
-            context.neutralSides !== true && isEnemy(attacker) && attacker.isRemotePeer !== true;
-        const targetIsPlayerSide =
-            target.isPlayer || target.isAlly || target.isRemotePeer === true;
-
-        // Reflect / Light Screen (doc 30 §1.1): the TARGET's own screen
-        // halves the matching category, after the enemy tuning layer.
-        const screenScalar = flat ? 1 : screenScalarFor(target, move?.category);
-        // The floor conditions' factor (dungeon moves 2/2: the sports, the
-        // terrains) and Me First's boost, on the same landed number. Exactly
-        // 1 on a floor without them, so the arithmetic below is unchanged.
-        const floorScalar = flat
-            ? 1
-            : floorConditionDamageScale(conditions, effectType, moveName, attacker, target) * (use.damageScale ?? 1);
-
-        // The layers themselves are `landedDamage` (landed-damage.ts), the
-        // arithmetic the wiki's damage calculator runs too.
-        const landed = landedDamage(damageResult.damageRolls[rollIndex], {
+        const landed = this.landOn(
+            attacker,
+            target,
+            move,
+            moveName,
+            context,
+            use,
+            damageResult.damageRolls[rollIndex],
             flat,
-            burnWeakened,
-            enemyTuning: attackerIsEnemy && targetIsPlayerSide
-                ? {
-                      range: move?.range ?? 'front-1',
-                      isBoss: attacker.isBoss,
-                      isRaidBoss: attacker.isRaidBoss,
-                      attackerLevel: attacker.stats.level,
-                      attackerHpFraction:
-                          attacker.stats.maxHp > 0
-                              ? attacker.stats.hp / attacker.stats.maxHp
-                              : 1,
-                  }
-                : null,
-            screenScalar,
-            floorScalar,
-        });
+            conditions,
+            effectType,
+        );
+        const { screenScalar } = landed;
         const rawDamage = landed.afterBurn;
         const screenedDamage = landed.landed;
 
