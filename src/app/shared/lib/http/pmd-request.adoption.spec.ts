@@ -25,6 +25,9 @@ const CEILINGS: Readonly<Record<string, Ceiling>> = {
     // Follow-up: the clock measures the round trip around the fetch itself.
     'core/services/clock/server-clock.service.ts': { pmdApiFetch: 1 },
     'core/services/pmd-read/pmd-read.service.ts': { pmdRequest: 1 },
+    // Stays: the Discord link start (`/auth/discord/link`, asked as JSON) has
+    // no route definition in pmd-contracts or auth-contract.
+    'core/services/auth/pmd-auth.service.ts': { pmdRequest: 1 },
     // Stays: the Twitch link start (`/auth/twitch/link`, asked as JSON) has
     // no route definition in pmd-contracts or auth-contract.
     'core/services/transfer/brobot-transfer.service.ts': { pmdRequest: 1 },
