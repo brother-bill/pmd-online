@@ -102,3 +102,69 @@ export function placeStoryPortrait(
     const smallest = STORY_PORTRAIT.dockedSizes[STORY_PORTRAIT.dockedSizes.length - 1];
     return { mode: 'stacked', size: Math.max(smallest, STORY_PORTRAIT.minSize) };
 }
+
+/**
+ * A chorus (`StoryLine.chorus`, doc 71 §7: the town saying the Lamp oath):
+ * every speaker's face in one row INSIDE the box, over the line, the name
+ * tag "Everyone" under the row. Never above the box: a row of a dozen faces
+ * floating over it is the tall box this file exists to keep on screen.
+ *
+ * The row scales before it wraps. The faces take the largest size at which
+ * the whole chorus fits ONE row of the box's width; when even the smallest
+ * size does not, the row wraps onto more rows at that size (the festival's
+ * fourteen on a desktop, a phone held upright, a big UI-size preference at
+ * the minimum magnification), and the box's body scrolls what does not fit,
+ * as it does for any long line. One row, because the box sits over the very
+ * cast saying the line: two rows of the largest faces covered half of a
+ * 1080p screen (probe, 2026-12-14). The compact box's (a phone's) smallest
+ * face is below `STORY_PORTRAIT.minSize`: a face in a crowd is one of many,
+ * and the name tag says who speaks, not the face.
+ *
+ * Design px, as everything in this file.
+ */
+export const STORY_CHORUS = {
+    /** Face sizes, largest first, in the full box. */
+    sizes: [56, 48, 40] as const,
+    /** Face sizes, largest first, in the compact box. */
+    compactSizes: [40, 32] as const,
+    /** Rows the chorus may take before the faces shrink. */
+    maxRows: 1,
+    /** Space between two faces, across and down. */
+    gap: 4,
+} as const;
+
+/**
+ * How the chorus row is drawn: each face's size, and how many go on a row.
+ * A chorus that wraps is spread evenly over its rows (fourteen as 7 and 7,
+ * never 13 and a lone face under them), so `perRow` can be fewer than fit.
+ */
+export interface StoryChorusLayout {
+    size: number;
+    perRow: number;
+}
+
+/** Faces of `size` that fit across `width`. Never under one: a face too wide for the box still gets a row. */
+function chorusPerRow(width: number, size: number): number {
+    return Math.max(1, Math.floor((width + STORY_CHORUS.gap) / (size + STORY_CHORUS.gap)));
+}
+
+/**
+ * The chorus row's sizing rule: the largest face at which `count` faces fit
+ * one row, else the smallest, wrapping onto rows spread evenly.
+ */
+export function placeStoryChorus(count: number, contentWidth: number, compact: boolean): StoryChorusLayout {
+    const sizes = compact ? STORY_CHORUS.compactSizes : STORY_CHORUS.sizes;
+    const faces = Math.max(1, count);
+    for (const size of sizes) {
+        const fit = chorusPerRow(contentWidth, size);
+        if (Math.ceil(faces / fit) <= STORY_CHORUS.maxRows) return { size, perRow: Math.min(fit, faces) };
+    }
+    const smallest = sizes[sizes.length - 1];
+    const rows = Math.ceil(faces / chorusPerRow(contentWidth, smallest));
+    return { size: smallest, perRow: Math.ceil(faces / rows) };
+}
+
+/** The row's width for `layout`: `perRow` faces and the gaps between them, design px. */
+export function storyChorusRowWidth(layout: StoryChorusLayout): number {
+    return layout.perRow * (layout.size + STORY_CHORUS.gap) - STORY_CHORUS.gap;
+}

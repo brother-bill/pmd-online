@@ -143,6 +143,14 @@ test("each speaker links to their voice note, and every speaker with ten lines o
     assert.ok(indexDoc.getElementById('voice-alakazam'), 'and the note is on the index');
 });
 
+test('a line said in unison names everyone who says it, under one "Everyone"', async () => {
+    const doc = await render(parts.find(part => part.path === `${SCRIPT_PATH}act4/`)!);
+    const oath = doc.querySelector('[data-line="story.act4.festival.oath.1"]')!;
+    assert.ok(oath, 'the Lamp oath is listed');
+    assert.equal(oath.querySelector('[data-speaker]')?.textContent, 'Everyone');
+    assert.match(oath.querySelector('.story-script-how')?.textContent ?? '', /^\(together: You, Partner, Whiscash, /);
+});
+
 test('a translation written against older English is flagged; a missing one is null', async () => {
     const key = 'story.act1.intro.find.1';
     const state = emptyTranslationState(['es', 'ja']);

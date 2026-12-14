@@ -114,6 +114,7 @@ import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type { AmbienceService } from '../../../core/services/ambience/ambience.service';
+import type { PopulationService } from '../../multiplayer/services/population.service';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
 import { CREDITS_ROLL_DIALOG } from '../../../core/dialogs/credits-roll.dialog';
 import { creditsRollData } from './keeper-credits';
@@ -198,6 +199,12 @@ export interface BossFloorHost {
     readonly battleSfx: BattleSfxService;
     /** The place's ambient bed, for a Keeper scene's `ambience` (absent in a stand-in host: no bed). */
     readonly placeSound?: AmbienceService;
+    /**
+     * Players playing now (`PopulationService`), for the sky of wells'
+     * online pulses (`BossEncounterContext.skyPulses`). Absent in a stand-in
+     * host: the authored sky.
+     */
+    readonly population?: Pick<PopulationService, 'watch' | 'population'>;
     readonly uiSettings: UiSettingsService;
     readonly phoneLayout: PhoneLayoutService;
     readonly assetService: AssetService;
@@ -461,6 +468,11 @@ export class BossFloor {
      * boss-floor visit. Never rejects.
      */
     private bossVisit: Promise<BossVisit> = Promise.resolve('revisit');
+    /**
+     * Ends the population watch the sky of wells started (`skyPulses`).
+     * Null until a sky first asks for the count; ended at scene shutdown.
+     */
+    private stopWatchingPopulation: (() => void) | null = null;
     private bossChoiceAbort?: AbortController;
     /**
      * Whether this save is still owed the boss's story reward
@@ -1043,6 +1055,23 @@ export class BossFloor {
         return guestStoryOutcome(sceneBeat, await this.ownStoryBeat(), tally);
     }
 
+    /**
+     * Players playing now, for the sky of wells' online pulses (doc 70 §9).
+     * The first read starts the population watch (`PopulationService.watch`,
+     * ref-counted with the title's and the square's), so only a floor that
+     * raises the sky polls; the watch runs until scene shutdown. The count a
+     * square or title already read is shown at once and refreshed by it.
+     * Null with no population on the host, before any count, or when
+     * api-time could not count (and always in a build with no server, where
+     * the watch reads nothing): the authored sky.
+     */
+    private skyPulses(): number | null {
+        const population = this.host.population;
+        if (!population) return null;
+        this.stopWatchingPopulation ??= population.watch();
+        return population.population()?.online ?? null;
+    }
+
     /** Scene shutdown, first half: reject an open party choice. */
     abortChoice(): void {
         this.bossChoiceAbort?.abort();
@@ -1052,6 +1081,8 @@ export class BossFloor {
     /** Scene shutdown, second half: drop the camera hold and the floor's measurements. */
     shutdown(): void {
         this.stopSceneWatch();
+        this.stopWatchingPopulation?.();
+        this.stopWatchingPopulation = null;
         this.scenePhase = null;
         this.dropHiding();
         this.dropInvertedArena();
@@ -2317,6 +2348,7 @@ export class BossFloor {
             reframe: () => this.bossScene?.camera.refresh(),
             cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
             placeSound: this.host.placeSound,
+            skyPulses: () => this.skyPulses(),
             // The roll is this client's own: its save, its pace. Not a box,
             // so it is not a step of the scene the host orders.
             rollCredits: async credits => {
