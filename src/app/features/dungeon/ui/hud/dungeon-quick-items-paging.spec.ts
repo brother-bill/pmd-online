@@ -356,16 +356,20 @@ describe('the wheel and a swipe page the strip (doc 86 §4)', () => {
                     pointerType: 'touch',
                 }),
             );
+        // The click a finger's lift sends (`detail` 1): `element.click()` is a
+        // key or pad press (`detail` 0), which DragPage never swallows.
+        const lift = (target: HTMLElement) =>
+            target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
         pointer('pointerdown', 200, view.cell(2));
         pointer('pointerup', 200 - BALANCE.quickBarSwipeMinPx - 10, view.cell(2));
-        view.cell(2).click();
+        lift(view.cell(2));
         view.flush();
         expect(view.count()).toBe('2/3');
         expect(used).toEqual([]);
         // A tap: the stack is pressed
         pointer('pointerdown', 100, view.cell(1));
         pointer('pointerup', 103, view.cell(1));
-        view.cell(1).click();
+        lift(view.cell(1));
         expect(view.count()).toBe('2/3');
         expect(used).toEqual([2]);
         // A swipe to the right brings the slots back
