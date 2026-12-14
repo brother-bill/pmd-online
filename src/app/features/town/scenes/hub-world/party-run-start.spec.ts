@@ -4,6 +4,8 @@ import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service
 import type { MissionOfferCollection } from '../../../multiplayer/services/party-session.service';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
+import { RASCAL_CHASE_ID, STORY_RUNS } from '../../../story/config/story-runs.config';
+import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 
 /**
@@ -171,5 +173,97 @@ describe('startPartyRun — one first-clear cap per run', () => {
         // Freed mid-run: a rejoiner is no longer told to stage it.
         run.settleFloorBeat('act3.corsola-bound');
         expect(run.describeForParty(12)?.storyFloors).toEqual([]);
+    });
+});
+
+/**
+ * A story run for the party (doc 68 §3.2 item 5b): the same run start as an
+ * expedition's, less what a story run never has. No member is asked for
+ * missions (the plan is empty) and there is no first-clear cap. `storyBeat`
+ * is the run's own beat when it is due on the starter's save, `''` otherwise.
+ */
+describe('startPartyRun — a story run', () => {
+    let run: DungeonRunService;
+    let sent: Sent[];
+    let asked: string[];
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startStoryRun(RASCAL_CHASE_ID, 4242);
+        sent = [];
+        asked = [];
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function storyDeps(due: boolean): PartyRunStartDeps {
+        return {
+            session: {
+                supportsPartyVotes: () => true,
+                collectMissionOffers: async () => {
+                    asked.push('offers');
+                    return { offers: [], membersCleared: true };
+                },
+                broadcastRunStart: (dungeonId, runSeed, extras) => {
+                    sent.push({ dungeonId, runSeed, extras: extras ?? {} });
+                },
+            },
+            answer: {
+                acceptedMissions: async () => {
+                    asked.push('accepted');
+                    return [];
+                },
+                isCleared: async () => {
+                    asked.push('cleared');
+                    return true;
+                },
+            },
+            run,
+            story: {
+                bossBeatAt: async () => {
+                    asked.push('boss-beat');
+                    return null;
+                },
+                dueBeat: async (id: string) => (due ? ({ beat: { id } } as DueStoryBeat) : null),
+            },
+            chooseStory: async () => undefined,
+        };
+    }
+
+    it('starts it under its own id with an empty plan, no cap and the run’s beat when it is due', async () => {
+        await startPartyRun(storyDeps(true), RASCAL_CHASE_ID);
+
+        expect(asked).toEqual([]);
+        expect(sent).toHaveLength(1);
+        expect(sent[0]).toMatchObject({ dungeonId: RASCAL_CHASE_ID, runSeed: 4242 });
+        expect(sent[0].extras).toMatchObject({
+            missionPlan: { dungeonId: RASCAL_CHASE_ID, entries: [] },
+            runId: run.runInstanceId(),
+            partyVoteVersion: 1,
+            storyBeat: STORY_RUNS[RASCAL_CHASE_ID].beat,
+            storyFloors: [],
+        });
+        expect(sent[0].extras.hostFirstClear).toBeUndefined();
+        expect(sent[0].extras.floor).toBeUndefined();
+        // A rejoiner is told the same run.
+        expect(run.describeForParty(2)).toMatchObject({
+            dungeonId: RASCAL_CHASE_ID,
+            runSeed: 4242,
+            floor: 2,
+            storyBeat: STORY_RUNS[RASCAL_CHASE_ID].beat,
+        });
+    });
+
+    it('says "none" when the beat is not due on the starter’s save', async () => {
+        await startPartyRun(storyDeps(false), RASCAL_CHASE_ID);
+
+        expect(sent[0].extras.storyBeat).toBe('');
+    });
+
+    it('a resume carries the parked floor', async () => {
+        await startPartyRun(storyDeps(true), RASCAL_CHASE_ID, { floor: 3 });
+
+        expect(sent[0].extras.floor).toBe(3);
     });
 });
