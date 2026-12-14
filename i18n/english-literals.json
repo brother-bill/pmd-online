@@ -831,7 +831,7 @@
             "reason": "internal 10: Phaser/WebGL error-name matching and Sentry tag text; render-failure page does not show error"
         },
         "src/app/shell/test-api/audit-dialogs.ts": {
-            "count": 2,
+            "count": 16,
             "reason": "internal: e2e test API"
         },
         "src/app/shell/test-api/dungeon-stage-diagnostics.ts": {

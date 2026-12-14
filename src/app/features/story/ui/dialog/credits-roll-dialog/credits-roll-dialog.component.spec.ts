@@ -11,7 +11,7 @@ import { UiSettingsService } from '../../../../../core/services/ui-settings/ui-s
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { CREDITS_DATA } from '../../../../../shared/components/dialog/credits-dialog/credits-dialog.component';
 import type { CreditsData } from '../../../../../shared/lib/credits/notice-credits';
-import { CreditsRollDialogComponent, provideCreditsRollDialog } from './credits-roll-dialog.component';
+import { provideCreditsRollDialog, type CreditsRollDialogComponent } from './credits-roll-dialog.component';
 
 const NAMES: CreditsData = {
     notices: [],

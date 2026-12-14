@@ -185,13 +185,13 @@ const MAX_FRAME_MS = 100;
         `
             :host {
                 display: block;
-                width: min(720px, 94vw, var(--pmd-dialog-room-w, 94vw));
+                width: min(720px, calc(var(--pmd-dialog-room-w, 94vw) * var(--ui-dialog-zoom-inv, 0.3333)));
             }
 
             app-pmd-dialog-frame.size-full {
                 width: 100%;
-                height: var(--pmd-dialog-room-h, 92dvh);
-                max-height: var(--pmd-dialog-room-h, 92dvh);
+                height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
+                max-height: calc(var(--pmd-dialog-room-h, 92dvh) * var(--ui-dialog-zoom-inv, 0.3333));
             }
 
             /* A phone's screen: the frame is the whole safe area (as the handbook's). */
@@ -298,7 +298,7 @@ const MAX_FRAME_MS = 100;
                 width: 100%;
                 aspect-ratio: 16 / 9;
                 margin: 0 auto 6px;
-                border: 1px solid var(--hud-panel-border, rgba(255, 255, 255, 0.25));
+                border: var(--hud-panel-border);
                 border-radius: 4px;
                 image-rendering: pixelated;
                 object-fit: cover;
