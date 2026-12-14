@@ -1359,7 +1359,11 @@ Still owed (everything below is staged on the square or over a painting):
   `sky-of-wells` painting (gray daytime wells, not the night of lit well
   mouths the line describes) left `STORY_BACKDROPS` on 2026-11-29 and stays
   out; the CDN still serves it.
-- **Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as Vow 1 is.
+- **Vow UI** (item 13, #6487, done 2026-12-14): Vow 2 is a Keeper choice
+  (`vow-2`), as Vow 1 is, asked on the Vow page (`vow: true`,
+  `story-vow-page.ts`, beside the story box), the Partner watching. It is
+  still the party's vote. The pen is a stand-in, the text crawl's blip
+  (`vowPen`), until #6495 generates the real one.
 - **Observatory map** (item 2): **since art pass 2 (2026-11-04)** the
   Observatory is a walkable region map (`ObservatoryScene`, the Northern
   Reach's Visit; `feature/region/observatory.png`, drawn after the A3-7a
@@ -2221,8 +2225,10 @@ what the build approximated, and this is what is still undone. The Long
 Walk's real-time wait (§15.3) is built; whether to keep it is the owner's
 question in doc 68's Open items (#5072).
 
-- #6487 **The Vow UI** (item 13): Vow 2 is a Keeper choice (`vow-2`), as
-  Vow 1 is; the screen is doc 68 §3.4's.
+- #6487 done **The Vow UI** (item 13): Vow 2 is asked on the Vow page
+  (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
+  doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
+  (`vowPen`); generating the real one is #6495.
 - #6490 **Story on the quest board** (item 15, A3-4b): the return jobs as
   board missions rather than a montage. Charizard's letter and the OVERDUE
   charter are board notices with actions since 2026-12-14 (§14.1, "Board").

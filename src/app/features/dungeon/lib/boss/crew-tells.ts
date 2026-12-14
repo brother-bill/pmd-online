@@ -11,6 +11,13 @@ import type { CombatResult } from '../turn-system/combat-result';
  * Pure: the boss floor hands it each enemy strike (`TurnEngine.onEnemyStruck`)
  * and prints what it answers. It draws nothing from the RNG: each member's
  * lines go in turn, so a replay of the fight says the same lines.
+ *
+ * In a party (doc 68 §3.2 item 5b) the floor host simulates the crew, and
+ * every other client replays the host's strikes with the host's hits
+ * (`TurnEngine.replayEnemyAttack`), which hands them to `onEnemyStruck` as
+ * well. So every client says the lines, in the same order, from its own
+ * `CrewTells` and with no message of their own on the wire. A member who
+ * joins mid-fight starts each crew member's lines from the first.
  */
 export class CrewTells {
     /** Spawn-slot body id → its `after-hit` keys. */

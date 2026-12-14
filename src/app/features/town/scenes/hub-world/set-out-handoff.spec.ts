@@ -139,6 +139,21 @@ describe('a Set Out choice handed to the square', () => {
         expect(hub['resolveFrozenRun']).not.toHaveBeenCalled();
     });
 
+    it('a Join asks the party where its run is, on the gate\'s own join path', async () => {
+        const { hub, enterWith } = square();
+        const join = vi.spyOn(HubWorldScene.prototype as unknown as { joinPartyRunFromGate: (id: string | null) => Promise<void> }, 'joinPartyRunFromGate')
+            .mockResolvedValue(undefined);
+        try {
+            await enterWith({ kind: 'join-run', dungeonId: TINY_WOODS.id });
+            expect(join).toHaveBeenCalledExactlyOnceWith(TINY_WOODS.id);
+        } finally {
+            join.mockRestore();
+        }
+        expect(hub['run']['startRun']).not.toHaveBeenCalled();
+        // Nothing started, so the square's own entry carries on.
+        expect(hub['resolveFrozenRun']).toHaveBeenCalledOnce();
+    });
+
     it('the Pit takes its own path', async () => {
         const { hub, enterWith } = square();
         await enterWith({ id: PIT_ID } as DungeonDef);
@@ -187,6 +202,8 @@ describe('setOutIn', () => {
         expect(setOutIn({ setOut: { id: PIT_ID } })).toEqual({ id: PIT_ID });
         expect(setOutIn({ setOut: { kind: 'visit', regionId: 'r', sceneKey: 'S' } })).toEqual({ kind: 'visit', regionId: 'r', sceneKey: 'S' });
         expect(setOutIn({ setOut: { kind: 'story-run', runId: RASCAL_CHASE_ID } })).toEqual({ kind: 'story-run', runId: RASCAL_CHASE_ID });
+        expect(setOutIn({ setOut: { kind: 'join-run', dungeonId: TINY_WOODS.id } })).toEqual({ kind: 'join-run', dungeonId: TINY_WOODS.id });
+        expect(setOutIn({ setOut: { kind: 'join-run', dungeonId: null } })).toEqual({ kind: 'join-run', dungeonId: null });
     });
 
     it('takes nothing that is not one', () => {
@@ -196,6 +213,8 @@ describe('setOutIn', () => {
         expect(setOutIn({ setOut: [TINY_WOODS] })).toBeNull();
         expect(setOutIn({ setOut: { kind: 'visit', regionId: 'r' } })).toBeNull();
         expect(setOutIn({ setOut: { kind: 'story-run' } })).toBeNull();
+        expect(setOutIn({ setOut: { kind: 'join-run' } })).toBeNull();
+        expect(setOutIn({ setOut: { kind: 'join-run', dungeonId: 7 } })).toBeNull();
         expect(setOutIn({ setOut: { id: 7 } })).toBeNull();
         // A follow is not a Set Out choice.
         expect(setOutIn({ followRun: { dungeonId: TINY_WOODS.id } })).toBeNull();

@@ -9,12 +9,19 @@ import type { Direction8 } from '../../../shared/types/grid';
  * A story run is NOT a registry dungeon, and the run keeps it that way:
  * its own id (so no mission, parked run, clear or first-clear reward of a
  * real dungeon can ever attach to it), its own small spawn pool, no SOS
- * (`DungeonRunService.isStoryRun`), a quicksave under that id so a reload
- * resumes the same run (R73), and a solo party
- * (doc 68 §3.8 wants host-driven story scenes; a story run in a party is
- * the next step, see doc 68 §3.2). Its boss fight is a Keeper scene keyed by
- * the run's id in `boss-encounters.config.ts`, and the gang's fall plays the
- * run's `beat` (`BossFloor.recordBossStoryBeat`).
+ * (`DungeonRunService.isStoryRun`), and a quicksave under that id so a
+ * reload resumes the same run (R73). Its boss fight is a Keeper scene keyed
+ * by the run's id in `boss-encounters.config.ts`, and the gang's fall plays
+ * the run's `beat` (`BossFloor.recordBossStoryBeat`).
+ *
+ * In a party (doc 68 §3.2 item 5b, §3.8) a story run is the starter's run:
+ * its run start goes out under the run's id (`startPartyRun`), every member
+ * builds the same run from it (`HubWorldScene.followPartyRun`), and a
+ * rejoiner from the whereabouts answer (`describeForParty`). The starter
+ * plays the beat as its own; each follower's save is credited by
+ * `guestStoryOutcome` against it. A member on a build from before party
+ * story runs cannot build the id and sits the run out. The square and the
+ * Dungeon Gate do not start one in a party yet.
  *
  * The chase wears its own tileset, `BackLanes` (art pass 2, 2026-11-04):
  * rooftops for walls, lit house fronts where a wall meets the lane, wet
@@ -85,7 +92,9 @@ export interface StoryRunCrewMember {
  *   that would catch them (`DungeonEntity.spares`). Nib.
  *
  * Words and a target filter only: no tell changes a number, draws from the
- * RNG, or reaches another client (a story run is solo).
+ * RNG, or goes on the wire. In a party every client says the lines from the
+ * floor host's strikes (`crew-tells.ts`); Nib's filter is the host's, which
+ * simulates the crew.
  */
 export type CrewTell = { kind: 'after-hit'; keys: readonly string[] } | { kind: 'spares-partner' };
 

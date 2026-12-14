@@ -692,15 +692,13 @@ describe('tutorial runs', () => {
         expect(service.runSeed()).toBe(42);
     });
 
-    it('starts a story run (the Back Lanes, doc 68 §2.4): solo, its own pool, three floors, its crew', async () => {
-        service.notePartyPresence(true);
+    it('starts a story run (the Back Lanes, doc 68 §2.4): its own pool, three floors, its crew', async () => {
         expect(service.startStoryRun(RASCAL_CHASE_ID, 7)).toBe(true);
         expect(service.isStoryRun()).toBe(true);
         expect(service.dungeon()?.id).toBe(RASCAL_CHASE_ID);
         expect(service.partyRun()).toBe(false);
         expect(service.capRunKind()).toBe('story');
         expect(service.totalFloors()).toBe(3);
-        expect(service.describeForParty(1)).toBeNull();
         expect(service.storyRun()?.crew.map(member => member.species)).toEqual(['Sableye', 'Zangoose', 'Shuppet']);
         const pool = await service.buildEnemyPool(1);
         expect(pool.length).toBeGreaterThan(0);
@@ -710,6 +708,53 @@ describe('tutorial runs', () => {
         service.startRun(getDungeonByIndex(1)!);
         expect(service.isStoryRun()).toBe(false);
         expect(service.storyRun()).toBeUndefined();
+    });
+
+    describe('a story run in a party (doc 68 §3.2 item 5b)', () => {
+        it('started with company it is a party run', () => {
+            service.notePartyPresence(true);
+            expect(service.startStoryRun(RASCAL_CHASE_ID, 7)).toBe(true);
+            expect(service.partyRun()).toBe(true);
+        });
+
+        it('company that arrives during it latches the party run', () => {
+            service.startStoryRun(RASCAL_CHASE_ID, 7);
+            expect(service.partyRun()).toBe(false);
+            service.notePartyPresence(true);
+            expect(service.partyRun()).toBe(true);
+            service.notePartyPresence(false);
+            expect(service.partyRun()).toBe(true);
+        });
+
+        it('a rejoiner gets the story run from describeForParty', async () => {
+            service.notePartyPresence(true);
+            service.startStoryRun(RASCAL_CHASE_ID, 7);
+            service.setRunInstanceId('chase-run');
+            service.setContentsSalt(31);
+            service.setMissionPlan({ dungeonId: RASCAL_CHASE_ID, entries: [] });
+            await service.setPartyStory({ beat: 'act2.rascal-chase', starter: true, floors: [] });
+            expect(service.describeForParty(2)).toEqual({
+                dungeonId: RASCAL_CHASE_ID,
+                runSeed: 7,
+                runId: 'chase-run',
+                contentsSalt: 31,
+                missionPlan: { dungeonId: RASCAL_CHASE_ID, entries: [] },
+                floor: 2,
+                storyBeat: 'act2.rascal-chase',
+                storyFloors: [],
+            });
+            // Everything else stays a story run's: no cap, no public seed.
+            service.setHostFirstClear(true);
+            expect(service.describeForParty(1)?.hostFirstClear).toBeUndefined();
+            expect(service.describeForParty(1)?.publicSeed).toBeUndefined();
+        });
+
+        it('a run walked out of is not followed back into', () => {
+            service.notePartyPresence(true);
+            service.startStoryRun(RASCAL_CHASE_ID, 7);
+            service.endRun();
+            expect(service.leftThisSession(RASCAL_CHASE_ID, 7)).toBe(true);
+        });
     });
 
     it('stays solo despite party presence before or during the tutorial', () => {

@@ -1,6 +1,7 @@
 import type { KeeperBeat, KeeperCastMember, KeeperLine, KeeperSceneSpec } from './keeper-scene';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../story/scenes/summit-staging';
+import { SECOND_VOW_CHOICE_ID, SECOND_VOW_OPTIONS } from '../../story/config/vows.config';
 
 /**
  * Act 3's Keeper scenes (doc 70 §4, §6), Movements 1 and 3: Dialga at the
@@ -306,11 +307,12 @@ export const YVELTAL_QUESTION_OPTIONS = ['deny', 'admit', 'silent'] as const;
 export const DARKRAI_VERDICT_CHOICE_ID = 'darkrai-verdict';
 export const DARKRAI_VERDICT_OPTIONS = ['condemn', 'concede'] as const;
 /**
- * The second vow (doc 70 §9, doc 68 §3.4). The Vow UI is not built; asked
- * as a Keeper choice, as Vow 1 is (`FIRST_VOW_CHOICE_ID`).
+ * The second vow (doc 70 §9, doc 68 §3.4). Asked on the Vow page
+ * (`vow: true`) as the party's vote, as Vow 1 is (`FIRST_VOW_CHOICE_ID`);
+ * the id and options are the vow table's (`vows.config.ts`), re-exported
+ * here for the town's scenes that read them.
  */
-export const SECOND_VOW_CHOICE_ID = 'vow-2';
-export const SECOND_VOW_OPTIONS = ['answered', 'both', 'look'] as const;
+export { SECOND_VOW_CHOICE_ID, SECOND_VOW_OPTIONS };
 /**
  * The dragon the team asked (doc 70 §10, A3-7a): whichever of Reshiram and
  * Zekrom played first. Recorded by A3-7c (`hub-world.scene.ts`) from the
@@ -538,6 +540,7 @@ export const ARCEUS_FIRST: KeeperSceneSpec = {
         promptKey: 'story.keeper.arceus.first.vow.ask',
         asker: 'keeper',
         options: SECOND_VOW_OPTIONS,
+        vow: true,
         // The Partner's line is doc 13's, kept whole; only its lead-in reads the vow.
         replies: {
             answered: [{ emote: 'partner', glyph: '?' }, partner('story.keeper.arceus.first.vow.answered.1', 'Determined')],
