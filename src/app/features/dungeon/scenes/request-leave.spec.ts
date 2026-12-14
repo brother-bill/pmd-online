@@ -166,4 +166,50 @@ describe('leave the dungeon after a finished request', () => {
         await h.answer(true);
         expect(h.carryFallenOut).toHaveBeenCalledOnce();
     });
+
+    describe("a rescue whose reward another rescuer took (#6019, found at a stairs)", () => {
+        const rescueId = 'player-rescue-42';
+        const queueRewardGone = (scene: DungeonScene) =>
+            (scene as unknown as { requestLeave: { queue(kind: 'reward-gone', id: string): void } })
+                .requestLeave.queue('reward-gone', rescueId);
+        const logKeys = (store: InstanceType<typeof DungeonTurnStore>) => store.messages().map(m => m.key);
+
+        it('Leave is a live escape exit under its own words, not the request-done ones', async () => {
+            const h = setup();
+            queueRewardGone(h.scene);
+            call(h.scene, 'pollRequestLeaveOffer');
+            expect(h.ask.mock.calls[0][0]).toMatchObject({
+                title: 'story.dungeon.rescue-reward-gone.title',
+                body: 'story.dungeon.rescue-reward-gone.body',
+            });
+            await h.answer(true);
+            expect(h.store.endReason()).toBe('escape');
+            expect(h.stop).toHaveBeenCalledOnce();
+            // The results keep the plain escape heading (`loot-return.spec.ts`).
+            expect((h.scene as unknown as { leftAfterRequest: boolean }).leftAfterRequest).toBe(false);
+            expect(logKeys(h.store)).toContain('dungeon.log.rescue.reward-gone-leaving');
+            expect(logKeys(h.store)).not.toContain('dungeon.log.mission.leaving');
+        });
+
+        it('Continue changes nothing', async () => {
+            const h = setup();
+            queueRewardGone(h.scene);
+            call(h.scene, 'pollRequestLeaveOffer');
+            await h.answer(false);
+            expect(h.store.endReason()).toBeNull();
+            expect(h.stop).not.toHaveBeenCalled();
+            call(h.scene, 'pollRequestLeaveOffer');
+            expect(h.ask).toHaveBeenCalledOnce();
+        });
+
+        it('in a party, Leave is the same per-member exit', async () => {
+            const h = setup({ party: true });
+            queueRewardGone(h.scene);
+            call(h.scene, 'pollRequestLeaveOffer');
+            expect(h.ask.mock.calls[0][0].note).toBe('story.dungeon.request-leave.party-note');
+            await h.answer(true);
+            expect(h.reportLeftRun).toHaveBeenCalledOnce();
+            expect(h.store.endReason()).toBe('escape');
+        });
+    });
 });

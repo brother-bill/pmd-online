@@ -331,6 +331,7 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import { rescueRewardGone } from '../../../dungeon/lib/rescue-reward/rescue-reward-gone';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { LayoutSeedService, type LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
@@ -5446,7 +5447,7 @@ export class HubWorldScene extends DistrictScene {
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
+        const rewardGone = rescueRewardGone(carriedMissions.get(job.id), job);
         // The job's seed is the fallen run's LAYOUT seed: the floors with no
         // public seed to go with them, so the run plays it offline.
         return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };
