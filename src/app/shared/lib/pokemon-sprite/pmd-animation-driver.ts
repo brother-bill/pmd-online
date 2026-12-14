@@ -83,6 +83,13 @@ export interface IDungeonAnimationDriver {
     onVariantChanged?(): void;
     playNamed(animName: string, direction: Direction8): void;
     /**
+     * Show ONE frame of an animation and hold it there (the little dance's
+     * held Walk frames, `little-dance.ts`). True when that frame is up;
+     * false when the sprite cannot show it (not loaded yet: the body stands
+     * as it was). Optional because a test double does not need it.
+     */
+    holdFrame?(animName: string, direction: Direction8, frame: number): boolean;
+    /**
      * An emote's body animation (doc 23 §11.3): `playNamed`, held against
      * `setIdle` until `endEmote` (see the class's `playEmote`). Optional
      * because a test double does not need it; `EmoteStage` falls back to
@@ -782,6 +789,45 @@ export class PMDAnimationDriver implements IDungeonAnimationDriver {
         // Use current direction as fallback, then resolve to an animation
         // that is actually loaded, then to a playable direction of it
         this.playOnce(animName, direction || this.currentDirection);
+    }
+
+    /**
+     * Show frame `frame` of `animName` (wrapped to its length) facing
+     * `direction`, body and shadow, and hold it: paused, so it stays up until
+     * the next walk, rest or play, each of which starts its own animation
+     * over the pause. The little dance holds two Walk frames this way
+     * (`little-dance.ts`, doc 71 §15 item 9); no animation the driver had
+     * could stand still on a chosen frame.
+     *
+     * Only the named animation: when it is not loaded (a narrowed set), the
+     * load is asked for as any play asks for it, and this returns false with
+     * the body left as it was, so the caller can do something else with the
+     * beat. Never a stand-in frame of another animation, which would read
+     * as the wrong pose rather than a missing one. Any play ends a held
+     * emote, and so does this.
+     */
+    holdFrame(animName: string, direction: Direction8, frame: number): boolean {
+        this.emoteHold = null;
+        if (!this.spritesAlive()) return false;
+        const manager = this.live();
+        if (!manager) return false;
+        if (this.resolveLoadedAnim(manager, animName, direction) !== animName) return false;
+        const d = this.resolvePlayableDirection(manager, animName, direction);
+        const ak = manager.getAnimationKey(animName, d);
+        if (!hasLiveAnimationFrames(this.scene.anims.get(ak))) return false;
+        this.currentDirection = d;
+        const hold = (target: GameObjects.Sprite, key: string) => {
+            const frames = this.scene.anims.get(key)?.frames;
+            if (!frames?.length) return;
+            const index = ((Math.trunc(frame) % frames.length) + frames.length) % frames.length;
+            target.anims.timeScale = 1;
+            target.play({ key, repeat: 0 }, true);
+            target.anims.pause(frames[index]);
+        };
+        hold(this.sprite, ak);
+        const sk = manager.getShadowAnimationKey(animName, d);
+        this.playShadow(sk, () => hold(this.shadow, sk));
+        return true;
     }
 
     /**
