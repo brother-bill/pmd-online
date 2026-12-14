@@ -396,7 +396,7 @@ export interface StoryLineEntry {
     readonly id: string;
     readonly name: string;
     readonly picked: boolean;
-    /** "Act 2 of 3": the first act not done; "All 3 acts done" once every one is. */
+    /** "Act 2 of 4": the first act not done; "All 4 acts done" once every one is. */
     readonly progress: string;
 }
 

@@ -1,12 +1,17 @@
 /**
  * `/wiki/story-script/` (#5818, owner 2026-12-06): every line of PMD Online's
  * story, in English, Spanish and Japanese, by act and scene, with notes on
- * each character's voice and a Suggest edit button on every line.
+ * each character's voice. Read-only: since #6273 a better wording is
+ * suggested in the game, from the scene ledger's Lines on a scene the save
+ * has seen, and these pages only point there (`#how`, which every section
+ * page links to). The house rules and the voices stay, because they are what
+ * somebody suggesting in the game should read first.
  *
  * Pages:
- * - `/wiki/story-script/`: what this is, how to suggest an edit, the house
- *   rules for a line (placeholders, marks, line breaks), every character's
- *   voice (`voice-notes.json` beside this file), and the parts below.
+ * - `/wiki/story-script/`: what this is, where in the game to suggest a
+ *   line, the house rules for a line (placeholders, marks, line breaks),
+ *   every character's voice (`voice-notes.json` beside this file), and the
+ *   parts below.
  * - `/wiki/story-script/<section>/`: one per section of the story browser's
  *   catalog (`features/town/lib/story-script/story-script-catalog.ts`), every
  *   built scene in story order, each row as the catalog lists it: who says
@@ -21,18 +26,15 @@
  * `story-script-site-snapshot.spec.ts` (beside the catalog) holds equal to it.
  * The snapshot carries keys, never text. Every sentence is read from the
  * packs (`public/i18n/<lang>.json`) at build time, verbatim, holes and marks
- * included, because that exact string is what a suggestion replaces: the
- * Suggest edit script sends it back as `current`, and api-time refuses one
- * that is no longer what the game's `main` holds.
+ * included: the line as the game's text files hold it, which is also what
+ * the game's Suggest shows as the line now.
  *
  * A translation is flagged when it was written against older English
  * (`i18n/translation-state.json`, by `translation-state`'s own rules in
  * @singularity/pmd-contracts), so a translator can see which lines to read
  * first.
  *
- * Suggest edit is `suggest-edit.ts`, the page's module script
- * (`SitePage.script`): without it every button stays hidden and the page
- * says why.
+ * No page here loads a script or carries a form (page.spec.ts).
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
@@ -55,7 +57,6 @@ export const ACTS_SEGMENT = 'acts';
 const here = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 export const SNAPSHOT_FILE = here('./script.snapshot.json');
 export const VOICE_NOTES_FILE = here('./voice-notes.json');
-export const SUGGEST_SCRIPT = here('./suggest-edit.ts');
 const PACK_FILE = (lang: GameLanguage) => here(`../../../../public/i18n/${lang}.json`);
 const STATE_FILE = here('../../../../i18n/translation-state.json');
 
@@ -230,51 +231,20 @@ function within(candidates: readonly string[], { min, max }: { min: number; max:
 
 // ─── rendering ───
 
-/** The page's one dialog, which `suggest-edit.ts` fills and opens. Hidden until then. */
-function suggestDialog(): Html {
-    return html`<dialog class="story-script-dialog" id="suggest-edit" aria-labelledby="suggest-edit-title" data-suggest-dialog>
-<form>
-<h2 id="suggest-edit-title">Suggest an edit</h2>
-<p><span data-suggest-speaker></span> · <code data-suggest-key></code></p>
-<p><label for="suggest-locale">Language</label>
-<select id="suggest-locale" name="locale">
-${GAME_LANGUAGES.map(lang => html`<option value="${lang}">${GAME_LANGUAGE_NAMES[lang]}</option>
-`)}</select></p>
-<p>The line now:</p>
-<blockquote class="story-script-current" data-suggest-current></blockquote>
-<p><label for="suggest-text">Your wording</label>
-<textarea id="suggest-text" name="text" rows="5" maxlength="4000"></textarea></p>
-<p><label for="suggest-note">A note for the reviewer (optional)</label>
-<textarea id="suggest-note" name="note" rows="2" maxlength="500"></textarea></p>
-<p class="story-script-status" role="status" data-suggest-status></p>
-<p class="story-script-actions"><button class="site-button" type="submit">Send suggestion</button>
-<button class="site-button site-button-quiet" type="button" data-suggest-cancel>Close</button></p>
-</form>
-</dialog>
-`;
-}
-
-/** The sentence that stands in for the buttons until the script runs, and for good without it. */
-const NO_SCRIPT = html`<p class="site-in-short" data-suggest-off>Suggest edit needs JavaScript. Without it, this page is still the whole script to read.</p>
-`;
-
 interface RenderContext {
     packs: Packs;
     texts: LineTexts;
     notes: ReadonlyMap<string, VoiceNote>;
 }
 
-/** Each line's row number on its page, for the ids its button points at. */
-let rowCounter = 0;
-
-function textBlock(row: { key: string }, id: string, ctx: RenderContext): Html {
+function textBlock(row: { key: string }, ctx: RenderContext): Html {
     const texts = ctx.texts.get(row.key)!;
     return html`<div class="story-script-texts">
 ${texts.map(
     t => html`<p class="story-script-text"><span class="story-script-lang">${GAME_LANGUAGE_NAMES[t.lang]}</span> ${
         t.text === null
             ? html`<span class="story-script-missing" lang="en" data-text data-locale="${t.lang}" data-missing>Not translated yet</span>`
-            : html`<span lang="${t.lang}" id="${id}-${t.lang}" data-text data-locale="${t.lang}">${t.text}</span>`
+            : html`<span lang="${t.lang}" data-text data-locale="${t.lang}">${t.text}</span>`
     }${t.stale ? html` <span class="story-script-stale">(written for older English)</span>` : null}</p>
 `,
 )}</div>
@@ -300,7 +270,6 @@ function renderRow(row: SnapshotRow, ctx: RenderContext): Html | null {
         return html`<li class="story-script-condition"${depth}><strong>${tidy(row.text, ctx.packs)}:</strong></li>
 `;
     }
-    const id = `l${++rowCounter}`;
     const who =
         row.kind === 'option'
             ? html`<span class="story-script-speaker" data-speaker>Answer</span>`
@@ -313,8 +282,7 @@ function renderRow(row: SnapshotRow, ctx: RenderContext): Html | null {
     ].filter(Boolean);
     return html`<li class="story-script-line"${depth} data-line="${row.key}">
 <p class="story-script-who">${who}${how.length ? html` <span class="story-script-how">(${how.join(', ')})</span>` : null} <code>${row.key}</code></p>
-${textBlock(row, id, ctx)}<button class="site-button site-button-quiet" type="button" aria-describedby="${id}-en" data-suggest hidden>Suggest edit</button>
-</li>
+${textBlock(row, ctx)}</li>
 `;
 }
 
@@ -330,16 +298,15 @@ ${scene.rows.map(row => renderRow(row, ctx))}</ol>
 
 /** A section page's body: where it sits, its scenes, then each scene. */
 export function sectionBody(title: string, scenes: readonly SnapshotScene[], ctx: RenderContext): Html {
-    rowCounter = 0;
-    return html`<p class="site-lede">Every line of ${title}, in story order, in English, Spanish and Japanese. Who says each one links to how they talk: keep that voice in anything you suggest.</p>
-<p>Back to <a href="${SCRIPT_PATH}">the story script</a>, with <a href="${SCRIPT_PATH}#how">how to suggest an edit</a>, <a href="${SCRIPT_PATH}#rules">the rules for a line</a> and <a href="${SCRIPT_PATH}#voices">every character's voice</a>.</p>
-${NO_SCRIPT}<nav aria-labelledby="scenes">
+    return html`<p class="site-lede">Every line of ${title}, in story order, in English, Spanish and Japanese. Who says each one links to how they talk: keep that voice in anything you suggest in the game.</p>
+<p>Back to <a href="${SCRIPT_PATH}">the story script</a>, with <a href="${SCRIPT_PATH}#how">where to suggest a line</a>, <a href="${SCRIPT_PATH}#rules">the rules for a line</a> and <a href="${SCRIPT_PATH}#voices">every character's voice</a>.</p>
+<nav aria-labelledby="scenes">
 <h2 id="scenes">Scenes</h2>
 <ol>
 ${scenes.map(scene => html`<li><a href="#scene-${scene.id}">${scene.title}</a></li>
 `)}</ol>
 </nav>
-${scenes.map(scene => renderScene(scene, ctx))}${suggestDialog()}`;
+${scenes.map(scene => renderScene(scene, ctx))}`;
 }
 
 /** Lines (and prompts and answers) a scene list carries. */
@@ -356,17 +323,20 @@ export interface PartEntry {
 
 /** The index page's body. */
 export function indexBody(parts: readonly PartEntry[], notes: readonly VoiceNote[]): Html {
-    return html`<p class="site-lede">Every line PMD Online’s story says, in the order you hear it, in all three languages the game speaks. Spot a clumsy line, a typo or a better translation? Suggest an edit. The owner reads every suggestion, and the ones that land go into the game.</p>
+    return html`<p class="site-lede">Every line PMD Online’s story says, in the order you hear it, in all three languages the game speaks. Spot a clumsy line, a typo or a better translation? Suggest a new wording in the game. The owner reads every suggestion, and the ones that land go into the game.</p>
 <p><strong>Spoilers: this is the whole story, ending included.</strong> If you have not played it yet, <a href="/wiki/story/">the story page</a> tells you what it is about without giving it away.</p>
 <section aria-labelledby="how">
-<h2 id="how">How to suggest an edit</h2>
+<h2 id="how">How to suggest a line</h2>
+<p>Suggestions are made in <a href="/">PMD Online</a> itself, on a scene your team has already seen. This page is the script to read.</p>
 <ol>
-<li>Sign in to <a href="/">PMD Online</a> in this browser (Settings, Account). A suggestion is always someone’s, so it needs an account.</li>
-<li>Find the line in the parts below and press <strong>Suggest edit</strong> under it. Pick the language you are correcting, write your wording, and add a note for the reviewer if it helps (“Alakazam speaks in haiku: this was 5-8-5”).</li>
-<li>Send it. It waits in a queue until the owner reviews it. Sending another suggestion for the same line and language replaces the one waiting, and up to 200 can wait at once.</li>
+<li>Open your <strong>Team Log</strong> (the Notice Board in the Guild Hall is one way in) and pick its <strong>Story</strong> tab.</li>
+<li>Press <strong>Scenes</strong>. That opens the <strong>Scene Ledger</strong>: every scene of the story, by act.</li>
+<li>Beside a scene you have seen, press <strong>Lines</strong>. Every line of that scene is listed, both sides of every choice.</li>
+<li>Press <strong>Suggest</strong> beside the line. Pick the language you are correcting, write your wording, and add a note for the reviewer if it helps (“Alakazam speaks in haiku: this was 5-8-5”). Then press <strong>Send</strong>.</li>
 </ol>
-<p>Each line shows its key (<code>story.act1.intro.find.1</code>), which names it in the game’s text files. A translation marked “written for older English” was translated before its English line last changed, so it is the first to check.</p>
-${NO_SCRIPT}</section>
+<p>Sending needs you signed in (Settings, Account): a suggestion is always someone’s. It waits until the owner reviews it, and a new suggestion for the same line replaces the one waiting.</p>
+<p>Each line here shows its key (<code>story.act1.intro.find.1</code>), which names it in the game’s text files. A translation marked “written for older English” was translated before its English line last changed, so it is the first to check.</p>
+</section>
 <section aria-labelledby="rules">
 <h2 id="rules">The rules for a line</h2>
 <ul>
@@ -404,9 +374,9 @@ export function sectionTexts(title: string): { title: string; description: strin
         title: within([`Story script: ${title}`, `${title}: script`], LIMITS.title),
         description: within(
             [
-                `Every line of "${title}" in PMD Online's story, in English, Spanish and Japanese, with who says it. Suggest a better wording for any line.`,
-                `Every line of "${title}" in PMD Online's story, in English, Spanish and Japanese. Suggest a better wording.`,
-                `One part of PMD Online's story script, every line in English, Spanish and Japanese, with who says it. Suggest a better wording.`,
+                `Every line of "${title}" in PMD Online's story, in English, Spanish and Japanese, with who says it and how each character talks.`,
+                `Every line of "${title}" in PMD Online's story, in English, Spanish and Japanese, with who says it.`,
+                `One part of PMD Online's story script, every line in English, Spanish and Japanese, with who says it and how they talk.`,
             ],
             LIMITS.description,
         ),
@@ -438,9 +408,9 @@ export async function pages(): Promise<SitePage[]> {
     }));
     const index: SitePage = {
         path: SCRIPT_PATH,
-        title: 'PMD Online story script: every line, open to edits',
+        title: 'PMD Online story script: every line, in three languages',
         description:
-            "Every line of PMD Online's story in English, Spanish and Japanese, by act and scene, with each character's voice. Suggest a better wording for any line.",
+            "Every line of PMD Online's story in English, Spanish and Japanese, by act and scene, with each character's voice and the rules a line keeps.",
         h1: 'The story script',
         parent: PARENT_PATH,
         hub: { label: 'The story script', order: 0 },
@@ -456,7 +426,6 @@ export async function pages(): Promise<SitePage[]> {
             ogType: 'article',
             body: () => sectionBody(part.title, part.scenes, ctx),
             jsonLd: site => [articleNode(page, site.origin)],
-            script: SUGGEST_SCRIPT,
         };
         return page;
     });

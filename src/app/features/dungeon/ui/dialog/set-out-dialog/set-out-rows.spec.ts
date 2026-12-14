@@ -70,10 +70,10 @@ function context(overrides: Partial<SetOutListContext> = {}, rows: Partial<GateR
 }
 
 describe('set out rows', () => {
-    it('Story: three acts; the current one is open with its places, required ones marked', () => {
+    it('Story: four acts; the current one is open with its places, required ones marked', () => {
         const items = storyItems(context());
         const acts = items.filter(entry => entry.row.kind === 'act');
-        expect(acts).toHaveLength(3);
+        expect(acts).toHaveLength(4);
         const act1 = acts[0].row as ActRow;
         expect(act1.state).toBe('current');
         expect(act1.expanded).toBe(true);
@@ -84,7 +84,7 @@ describe('set out rows', () => {
         expect(places.filter(entry => entry.required)).toHaveLength(7);
         expect(places.every(entry => entry.act === 1 && entry.campaignId === 'act1')).toBe(true);
         // Keyed by line: the act's fold, and each place under it.
-        expect(acts.map(entry => entry.id)).toEqual(['act:main:1', 'act:main:2', 'act:main:3']);
+        expect(acts.map(entry => entry.id)).toEqual(['act:main:1', 'act:main:2', 'act:main:3', 'act:main:4']);
         expect(places[0].id).toBe(`act:main:1/${places[0].row.id}`);
         // Deep Dark Crater (the Growlithe quest's place, doc 05 §3) is one of
         // Act 1's three side trips, so its row reads "Side trip", never a word
@@ -385,12 +385,12 @@ describe('set out rows', () => {
                     id: MAIN_STORY_LINE_ID,
                     name: t('story.line.main.name'),
                     picked: true,
-                    progress: t('set_out.story.line_act', { n: 1, total: 3 }),
+                    progress: t('set_out.story.line_act', { n: 1, total: 4 }),
                 },
             ]);
             expect(pickedCurrentAct(context())?.campaignId).toBe('act1');
             const done = context({ actStates: storyActStates(CAMPAIGN_ROUTE, () => true) });
-            expect(storyLineStrip(done)[0].progress).toBe(t('set_out.story.line_done', { total: 3 }));
+            expect(storyLineStrip(done)[0].progress).toBe(t('set_out.story.line_done', { total: 4 }));
             expect(pickedCurrentAct(done)).toBeNull();
         });
 

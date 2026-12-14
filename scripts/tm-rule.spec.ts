@@ -48,10 +48,10 @@ const KEPT_BY_THE_RULE: readonly string[] = ['Agility', 'Air Slash', 'Bug Buzz']
  * (`libs/pmd-shared/pmd-contracts/src/market-items.generated.ts`, from
  * `pnpm run generate:market-items`), which ship from pmd-shared, so the row
  * lands with that regeneration. #6320's check cleared Ice Spinner and Stored
- * Power on 2026-12-13, and crash damage on a miss (#6485) cleared Supercell
- * Slam on 2026-12-14.
+ * Power on 2026-12-13, and they went on sale with theirs. Crash damage on a
+ * miss (#6485) cleared Supercell Slam on 2026-12-14, and it waits for its own.
  */
-const AWAITING_CONTRACTS: readonly string[] = ['Ice Spinner', 'Stored Power', 'Supercell Slam'];
+const AWAITING_CONTRACTS: readonly string[] = ['Supercell Slam'];
 
 /** The price Sky gives every TM past TM50, which a Scarlet and Violet disc takes. */
 const SCARLET_VIOLET_PRICE = 6500;
@@ -105,9 +105,10 @@ test('the Scarlet and Violet rows are exactly the moves the rule admits', async 
     }
     const expected = [...admitted].filter(move => !decided.has(move));
     assert.deepEqual(sorted(SCARLET_VIOLET_TM_MOVES), sorted(expected));
-    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared
-    // and Heat Wave; more only as a held move's check clears.
-    assert.ok(rows.size >= 127, `at least the 127 built on 2026-12-13; got ${rows.size}`);
+    // The 120 of doc 06 section 3.11, the six its 2026-12-13 checks cleared,
+    // Heat Wave, and Stored Power and Ice Spinner (#6320); more only as a
+    // held move's check clears.
+    assert.ok(rows.size >= 129, `at least the 129 sold since 2026-12-14; got ${rows.size}`);
 });
 
 test('the rule keeps the catalog pass\'s three non-Mystery Dungeon rows and brings Heat Wave back', async () => {
@@ -153,11 +154,17 @@ test('the rule leaves out what a Mystery Dungeon table left out, what the engine
     for (const move of ['Fire Pledge', 'Grass Pledge', 'Water Pledge', 'Flip Turn', 'Temper Flare', 'Tera Blast']) {
         assert.ok(rows.has(move), move);
     }
-    // The moves whose checks cleared since (#6320's two, #6485's Supercell
-    // Slam) read `same`, and wait on the contract regeneration for their
-    // discs (`AWAITING_CONTRACTS`).
-    const cleared = checkIfReached([...AWAITING_CONTRACTS]);
-    for (const move of AWAITING_CONTRACTS) assert.equal(cleared.get(move), 'same', move);
+    // The two #6320's check cleared on 2026-12-13 read `same` and are sold
+    // since the contract regeneration for their discs.
+    const cleared = checkIfReached(['Stored Power', 'Ice Spinner']);
+    for (const move of ['Stored Power', 'Ice Spinner']) {
+        assert.equal(cleared.get(move), 'same', move);
+        assert.ok(rows.has(move), move);
+    }
+    // Those still waiting on the regeneration (#6485's Supercell Slam) read
+    // `same` too (`AWAITING_CONTRACTS`).
+    const waiting = checkIfReached([...AWAITING_CONTRACTS]);
+    for (const move of AWAITING_CONTRACTS) assert.equal(waiting.get(move), 'same', move);
 });
 
 test('a Scarlet and Violet disc costs 6,500 and takes its tier from the move', () => {

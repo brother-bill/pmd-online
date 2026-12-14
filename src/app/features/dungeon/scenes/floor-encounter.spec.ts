@@ -652,3 +652,118 @@ describe('FloorEncounter staging (the runner\'s directions on a floor)', () => {
         });
     });
 });
+
+/**
+ * The skip for a key scene this save witnessed early (doc 68 §3.8): asked
+ * once, before the scene's first word, solo only. Skipping drops every block
+ * the floor would say or stage; the fight and the beat still happen.
+ */
+describe('FloorEncounter: the skip for a witnessed scene (doc 68 §3.8)', () => {
+    const MOUTH = 'act4.mouth';
+    const CHASM = { dungeonId: 'silent-chasm', floor: 1 };
+
+    function withSkip(
+        floor: ReturnType<typeof fakeFloor>,
+        opts: { witnessed: readonly string[]; answer?: boolean },
+    ) {
+        const asked: string[] = [];
+        const host: FloorEncounterHost = {
+            ...floor.host,
+            hasWitnessed: async beat => opts.witnessed.includes(beat),
+            askSkip: async def => {
+                asked.push(def.beat);
+                return opts.answer ?? false;
+            },
+        };
+        return { host, asked };
+    }
+
+    async function reachMouth(host: FloorEncounterHost, state: ReturnType<typeof fakeFloor>['state']) {
+        const scene = new FloorEncounter(host);
+        await scene.arm(MOUTH);
+        state.leader = { x: 9, y: 9 };
+        scene.poll();
+        await settle();
+        return scene;
+    }
+
+    it('offers it only when the scene was witnessed, and watching plays it unchanged', async () => {
+        const plain = fakeFloor(CHASM);
+        await reachMouth(plain.host, plain.state);
+        expect(plain.calls.said.length).toBeGreaterThan(0);
+
+        const unseen = fakeFloor(CHASM);
+        const notWitnessed = withSkip(unseen, { witnessed: [] });
+        await reachMouth(notWitnessed.host, unseen.state);
+        expect(notWitnessed.asked).toEqual([]);
+        expect(unseen.calls.said).toEqual(plain.calls.said);
+
+        const watched = fakeFloor(CHASM);
+        const watch = withSkip(watched, { witnessed: [MOUTH], answer: false });
+        await reachMouth(watch.host, watched.state);
+        expect(watch.asked).toEqual([MOUTH]);
+        expect(watched.calls.said).toEqual(plain.calls.said);
+        expect(watched.calls.played).toEqual([MOUTH]);
+    });
+
+    it('skipping says nothing and still plays the beat', async () => {
+        const floor = fakeFloor(CHASM);
+        const skip = withSkip(floor, { witnessed: [MOUTH], answer: true });
+        const scene = await reachMouth(skip.host, floor.state);
+        expect(skip.asked).toEqual([MOUTH]);
+        expect(floor.calls.said).toEqual([]);
+        expect(floor.calls.played).toEqual([MOUTH]);
+        expect(floor.calls.settled).toEqual([MOUTH]);
+        // The floor's music is handed back as after a watched scene.
+        expect(floor.calls.music).toEqual([true, false]);
+        expect(scene.current()).toEqual({ beat: MOUTH, phase: 'done' });
+    });
+
+    it('is never offered in a party, so the party sees one scene', async () => {
+        const word: PartyStoryWord = { beat: null, starter: true, floors: [MOUTH] };
+        const floor = fakeFloor({ ...CHASM, word, party: true });
+        const party = withSkip(floor, { witnessed: [MOUTH], answer: true });
+        await reachMouth(party.host, floor.state);
+        expect(party.asked).toEqual([]);
+        expect(floor.calls.said.length).toBeGreaterThan(0);
+        expect(floor.calls.played).toEqual([MOUTH]);
+    });
+
+    it('a mini-boss: asked once as the team reaches it, and the fight and the beat still happen', async () => {
+        const floor = fakeFloor();
+        const skip = withSkip(floor, { witnessed: [CORSOLA], answer: true });
+        const encounter = new FloorEncounter(skip.host);
+        await encounter.arm(CORSOLA);
+        expect(floor.calls.spawned).toEqual([floorEncounterEnemyId(CORSOLA)]);
+        floor.state.leader = { x: 20, y: 3 };
+        encounter.poll();
+        await settle();
+        expect(skip.asked).toEqual([CORSOLA]);
+        expect(floor.calls.said).toEqual([]);
+        expect(floor.calls.played).toEqual([]);
+
+        floor.state.enemyAt = null;
+        encounter.poll();
+        await settle();
+        expect(skip.asked).toEqual([CORSOLA]);
+        expect(floor.calls.said).toEqual([]);
+        expect(floor.calls.played).toEqual([CORSOLA]);
+    });
+
+    it('a save that cannot be read offers nothing, and the scene plays in full', async () => {
+        const errors: unknown[] = [];
+        const floor = fakeFloor(CHASM);
+        const host: FloorEncounterHost = {
+            ...floor.host,
+            hasWitnessed: async () => {
+                throw new Error('closed');
+            },
+            askSkip: async () => true,
+            reportError: error => void errors.push(error),
+        };
+        await reachMouth(host, floor.state);
+        expect(errors).toHaveLength(1);
+        expect(floor.calls.said.length).toBeGreaterThan(0);
+        expect(floor.calls.played).toEqual([MOUTH]);
+    });
+});

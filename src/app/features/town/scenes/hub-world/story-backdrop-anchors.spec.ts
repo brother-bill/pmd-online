@@ -20,8 +20,6 @@ import {
     LASTLIGHT_STAGING,
     MASKS_ON_THE_ROAD,
     NAMES_STAGING,
-    RETURN_HILL_STAGING,
-    THREE_SEATS_STAGING,
 } from './act4-square-cutscenes';
 import { SALTLIGHT_EPILOGUE_STAGING } from '../district/act2-saltlight-epilogue';
 import { SALTLIGHT_STAGING } from '../district/act2-landing-cutscenes';
@@ -115,11 +113,6 @@ const FLOOR: Partial<Record<StoryBackdrop, readonly Rgb[]>> = {
         [219, 134, 31],
         [227, 141, 30],
         [165, 110, 61],
-    ],
-    // The hilltop's grass, lit and in shade (A4-6b, A4-6c).
-    'hill-dusk': [
-        [93, 94, 64],
-        [57, 69, 57],
     ],
     // The boards by the counter and the rug (A4-7a, the credits' recruits).
     'guild-hall': [
@@ -264,8 +257,6 @@ const PAINTING_CAST_ANCHORS: Anchor[] = [
     ...stagingAnchors('A3-7a The Observatory', 'observatory', OBSERVATORY_STAGING),
     ...stagingAnchors('A4-1a Harrowfield', 'harrowfield', HARROWFIELD_STAGING),
     ...stagingAnchors('A4-2a Lastlight', 'lastlight', LASTLIGHT_STAGING, { lampent: 'air' }),
-    ...stagingAnchors('A4-6b Three seats', 'hill-dusk', THREE_SEATS_STAGING, { starly: 'air' }, ['from']),
-    ...stagingAnchors('A4-6c The Return', 'hill-dusk', RETURN_HILL_STAGING),
     ...stagingAnchors('A4-7a Names', 'guild-hall', NAMES_STAGING, { nib: 'air' }),
 ];
 

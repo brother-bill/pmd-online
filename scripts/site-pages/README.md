@@ -30,7 +30,7 @@ build's. The e2e and community builds do not run the generator.
 | `core/check.ts` | The rules the written output must meet. No pmd imports, so it can move to `libs/kit` |
 | `core/site.ts` | The site-wide facts: origin, footer notice, default share image, the game's linkable URLs |
 | `core/site.css` | The one stylesheet, written as `/static/site.<hash>.css` |
-| `pages/story-script/` | The Story script (#5818): every story line by act and scene, with Suggest edit |
+| `pages/story-script/` | The Story script (#5818): every story line by act and scene, read-only; a line is suggested in the game's scene ledger (#6273) |
 | `pages/search/` | `/wiki/search/`: every page listed, and with its script (`search.ts`) the search results |
 | `core/spec-fixtures.ts` | What the core's specs share (a valid page, a throwaway build) |
 | `data/` | Snapshots the pages read so the build stays offline (`species-portraits.json`, `pnpm run generate:site-portraits`) |
@@ -74,9 +74,8 @@ A page ticket owns `pages/<name>/**` and never edits `core/`.
      it with `<script type="module" src>`. Same-origin and external, so the
      site's CSP (`script-src 'self'`, in the superproject's
      `deploy/pages/pmd-online/_headers`) runs it with no hash to keep in
-     step; an inline script would need one. The Story script (Suggest
-     edit) and the search page have one. The page must still read whole
-     without it.
+     step; an inline script would need one. The search page has one.
+     The page must still read whole without it.
 6. Data comes from the game's own modules: import them with a relative
    path and the `.ts` extension
    (`../../../../src/app/shared/config/dungeon-registry.ts`). They load in

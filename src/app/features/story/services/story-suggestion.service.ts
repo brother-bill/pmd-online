@@ -84,9 +84,10 @@ const BY_STATUS: Readonly<Record<number, StorySuggestionOutcome>> = {
 
 /**
  * Scene ledger suggestions (#6273): a player proposes a better wording for a
- * line of a scene they have seen, the way the wiki's Story script page does
- * (`scripts/site-pages/pages/story-script/suggest-edit.ts`), through the same
- * api-time route (`POST /pmd/story/suggestions`).
+ * line of a scene they have seen, through api-time's
+ * `POST /pmd/story/suggestions`. This is the one place a line is suggested:
+ * the wiki's Story script pages took suggestions until #6273 part 3 and are
+ * read-only now, pointing here.
  *
  * - `linesFor(beatId)`: the scene's lines, flattened (`sceneSuggestLines`).
  * - `texts(key)`: the line in each locale exactly as the language file holds

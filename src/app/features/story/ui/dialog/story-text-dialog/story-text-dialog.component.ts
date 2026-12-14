@@ -22,11 +22,14 @@ import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portr
 import { portraitCoatKey } from '../../../../../shared/lib/portraits/portrait-face';
 import type { PortraitCoat } from '../../../../../shared/lib/portraits/portrait-face';
 import { UI_SFX_VOLUME } from '../../../../../shared/config/ui-sfx.config';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { prefersReducedMotion } from '../../../../../shared/lib/motion/reduced-motion';
 import { RankBadgeComponent } from '../../../../../shared/components/rank-badge/rank-badge.component';
 import type { RankBadgeView } from '../../../../../shared/config/rank.config';
 import type { StoryPortraitMode, StoryPortraitPlacement, StoryPortraitRoom } from './story-portrait-placement';
 import { STORY_CHORUS, STORY_PORTRAIT, placeStoryChorus, placeStoryPortrait, storyChorusRowWidth } from './story-portrait-placement';
 import { parseStoryMarkup } from './story-markup';
+import { StoryVowPageComponent, VowPen } from './story-vow-page';
 import { PhoneLayoutService } from '../../../../dungeon/services/phone-layout/phone-layout.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { StoryTapAdvanceService } from '../../../../../core/services/dialog/story-tap-advance.service';
@@ -112,10 +115,32 @@ export interface StoryPartyChoice {
     choose(option: string): void;
 }
 
+/**
+ * A vow (doc 68 §3.4, #6487): a choice the box asks with the screen dimmed
+ * and the prompt alone, and whose answer it then writes into a Team Log
+ * page, letter by letter with the pen sound, before reading on
+ * (`story-vow-page.ts`). The answer is the option this client records: its
+ * own pick, or the party's verdict (`StoryPartyChoice.result`).
+ */
+export interface StoryVow {
+    /** Who watches the page being written (the Partner): their face beside it. */
+    watcher?: StorySpeaker;
+}
+
 export interface StoryChoice {
     id: string;
     options: StoryChoiceOption[];
     party?: StoryPartyChoice;
+    /** Ask it as a vow (`StoryVow`). The close result is the same as any choice's. */
+    vow?: StoryVow;
+}
+
+/** The Vow page on screen: its pen, and what it writes. */
+interface VowPageState {
+    pen: VowPen;
+    text: string;
+    lang: string | null;
+    reduced: boolean;
 }
 
 /**
@@ -327,9 +352,10 @@ export type StoryTextResult = Record<string, string>;
     selector: 'app-story-text-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [LibGameButtonDirective, PmdDialogFrameComponent, RankBadgeComponent],
+    imports: [LibGameButtonDirective, PmdDialogFrameComponent, RankBadgeComponent, StoryVowPageComponent],
     host: {
         '[style.--story-portrait-gap.px]': 'portraitGap',
+        '[class.vow-dim]': 'vowDim()',
         '(document:keydown.enter)': 'onKey($event)',
         '(document:keydown.space)': 'onKey($event)',
     },
@@ -375,8 +401,11 @@ export type StoryTextResult = Record<string, string>;
                             <span class="speaker-name">{{ name }}</span>
                         }
                     </div>
-                } @else if (speaker()) {
-                    <!-- Painted for as long as someone is speaking, image or no
+                } @else if (speaker() && !vowDim()) {
+                    <!-- A vow's prompt sits alone (doc 68 §3.4): no face
+                         while it is asked and written; the speaker label
+                         beside the line still names the asker.
+                         Painted for as long as someone is speaking, image or no
                          image: this box holding its place IS the fix for the
                          jarring swap. A speaker with no face (a crowd, an unseen
                          voice, a face that failed or does not exist) gets the
@@ -444,6 +473,25 @@ export type StoryTextResult = Record<string, string>;
                              tags (story-markup.ts), newlines kept. -->
                         <p class="story-line story-line-sizer" aria-hidden="true" [attr.data-text]="fullText()" [attr.data-line]="lineSerial()"></p>
                     </div>
+                    @if (vowPage(); as page) {
+                        @if (page.pen.phase() !== 'done') {
+                            <!-- The Vow page (story-vow-page.ts) in place of the
+                                 options: the answer written into the Team Log.
+                                 The box's own read-on control below is how a
+                                 press reaches it. -->
+                            <app-story-vow-page
+                                [title]="t('story.square.log.title')"
+                                [text]="page.text"
+                                [lang]="page.lang"
+                                [shown]="page.pen.shown()"
+                                [leaving]="page.pen.phase() === 'leaving'"
+                                [reduced]="page.reduced"
+                                [slideMs]="vowSlideMs"
+                                [watching]="!!vow()?.watcher"
+                                [watcherUrl]="vowWatcherUrl()"
+                                [watcherMissing]="vowWatcherMissing()" />
+                        }
+                    }
                     @if (choiceVisible()) {
                         <div class="choice-list" role="group" [attr.aria-label]="t('story.box.choices')">
                             @for (opt of currentChoice()!.options; track opt.key; let i = $index) {
@@ -483,10 +531,11 @@ export type StoryTextResult = Record<string, string>;
                              finish the crawl, because a press that lands
                              just after the crawl ends picks the first reply. -->
                         <button
+                            #advanceHint
                             type="button"
                             class="advance-hint"
-                            [class.ready]="typingDone()"
-                            [attr.data-prompt]="currentChoice() ? '' : null"
+                            [class.ready]="advanceReady()"
+                            [attr.data-prompt]="currentChoice() && !vowPage() ? '' : null"
                             [attr.aria-label]="t('story.box.advance')"
                             (click)="advance(); $event.stopPropagation()">
                             <span aria-hidden="true">▼</span>
@@ -530,6 +579,17 @@ export type StoryTextResult = Record<string, string>;
 
             :host {
                 display: block;
+            }
+
+            /* A vow is asked on a dimmed screen (doc 68 §3.4). A spread
+               shadow from the panel covers everything around it, the canvas
+               and the HUD alike, and takes no pointer events, so a tap off
+               the box still reads on. The frame's own drop shadow is kept
+               under it. Instant, so Reduce motion needs no case of its own. */
+            :host(.vow-dim) .story-box {
+                box-shadow:
+                    0 0 0 200vmax rgba(0, 0, 0, 0.6),
+                    0 6px 24px rgba(0, 0, 0, 0.5);
             }
 
             .story-box {
@@ -1052,6 +1112,18 @@ export class StoryTextDialogComponent {
     private partyTimer?: ReturnType<typeof setInterval>;
     private partyGeneration = 0;
 
+    /**
+     * The Vow page on screen (`story-vow-page.ts`), from the pick until the
+     * line after it shows. Its pen's phase is `done` once it has slid away,
+     * which is how a managed box that went idle on the vow's line keeps the
+     * options from coming back.
+     */
+    protected readonly vowPage = signal<VowPageState | null>(null);
+    /** The watcher's face (`StoryVow.watcher`), loaded as the vow's line comes up. */
+    protected readonly vowWatcherUrl = signal<string | null>(null);
+    protected readonly vowWatcherMissing = signal(false);
+    protected readonly vowSlideMs = BALANCE.vowPage.slideMs;
+
     private typeTimer?: ReturnType<typeof setInterval>;
     private static readonly CHAR_MS = 25;
 
@@ -1060,6 +1132,7 @@ export class StoryTextDialogComponent {
     private readonly portraitBox = viewChild<ElementRef<HTMLElement>>('portraitBox');
     private readonly speakerName = viewChild<ElementRef<HTMLElement>>('speakerName');
     private readonly chorusRow = viewChild<ElementRef<HTMLElement>>('chorusRow');
+    private readonly advanceHint = viewChild<ElementRef<HTMLButtonElement>>('advanceHint');
 
     protected readonly portraitGap = STORY_PORTRAIT.dockGap;
     /** Where the face is drawn right now (see `layoutPortrait`). */
@@ -1109,10 +1182,28 @@ export class StoryTextDialogComponent {
 
     protected readonly currentChoice = computed(() => this.currentLine().choice ?? null);
 
-    /** Options render only once the prompt line finishes typing (doc 14 §4). */
+    /** The current line's choice is a vow (`StoryVow`). */
+    protected readonly vow = computed(() => this.currentChoice()?.vow ?? null);
+
+    /**
+     * The screen dims and the prompt sits alone (doc 68 §3.4) while a vow is
+     * asked and its page written, until the page has slid away.
+     */
+    protected readonly vowDim = computed(() => this.vow() !== null && this.vowPage()?.pen.phase() !== 'done');
+
+    /**
+     * Options render only once the prompt line finishes typing (doc 14 §4),
+     * and give way to the Vow page once a vow is answered.
+     */
     protected readonly choiceVisible = computed(
-        () => this.currentChoice() !== null && this.typingDone(),
+        () => this.currentChoice() !== null && this.typingDone() && this.vowPage() === null,
     );
+
+    /** The ▼ means "more to come": the line typed, or the Vow page written. */
+    protected readonly advanceReady = computed(() => {
+        const page = this.vowPage();
+        return page ? page.pen.phase() === 'written' : this.typingDone();
+    });
 
     /** The line's plain, item, key-term and buyer runs (`story-markup.ts`), tags taken out. */
     private readonly fullParts = computed(() => parseStoryMarkup(this.currentLine().text));
@@ -1167,6 +1258,7 @@ export class StoryTextDialogComponent {
         inject(DestroyRef).onDestroy(() => {
             this.stopTyping();
             this.stopPartyChoice();
+            this.clearVowPage();
             // Never strand a caller awaiting a batch: a scene handoff closes
             // every dialog (DialogService.closeAll) and this box goes with it.
             this.settleBatch?.(this.picks);
@@ -1186,6 +1278,16 @@ export class StoryTextDialogComponent {
             untracked(() => {
                 const el = this.optionEls()[index]?.nativeElement;
                 if (el && this.documentRef.activeElement !== el) el.focus();
+            });
+        });
+        // The options a vow was answered with are gone, and focus with
+        // them: it goes to the read-on control, which is what a press now
+        // reaches (pad A clicks it, a screen reader lands on it).
+        afterRenderEffect(() => {
+            if (!this.vowPage()) return;
+            untracked(() => {
+                const hint = this.advanceHint()?.nativeElement;
+                if (hint && this.documentRef.activeElement !== hint) hint.focus();
             });
         });
         // The face's placement, decided before the frame paints — on what
@@ -1268,6 +1370,12 @@ export class StoryTextDialogComponent {
 
     protected advance(): void {
         if (this.idle()) return;
+        // A Vow page owns the press: it finishes the writing, then reads on.
+        const page = this.vowPage();
+        if (page) {
+            page.pen.press();
+            return;
+        }
         // First interaction skips the typewriter; the next one advances
         if (this.typed() < this.totalChars()) {
             this.stopTyping();
@@ -1282,7 +1390,7 @@ export class StoryTextDialogComponent {
     /** Record the pick, then move on — one pick per prompt line. */
     protected pickAt(optionIndex: number): void {
         const choice = this.currentChoice();
-        if (!choice || !this.typingDone()) return;
+        if (!choice || !this.typingDone() || this.vowPage()) return;
         const option = choice.options[optionIndex];
         if (!option || this.picks[choice.id] !== undefined) return;
         if (choice.party) {
@@ -1294,7 +1402,67 @@ export class StoryTextDialogComponent {
         }
         this.picks[choice.id] = option.key;
         this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textConfirm });
+        if (choice.vow) {
+            this.writeVow(choice, option.key);
+            return;
+        }
         this.advanceLine();
+    }
+
+    /**
+     * Write the answer into the Vow page (`story-vow-page.ts`), then read on
+     * exactly as a pick does. `key` is the option this client records: its
+     * own pick, or the party's verdict. Its already-resolved label is what
+     * the page writes.
+     */
+    private writeVow(choice: StoryChoice, key: string): void {
+        this.clearVowPage();
+        const option = choice.options.find(candidate => candidate.key === key);
+        const text = option?.label ?? key;
+        const reduced = prefersReducedMotion();
+        const pen: VowPen = new VowPen({
+            text,
+            reduced,
+            letterMs: BALANCE.vowPage.letterMs,
+            slideMs: BALANCE.vowPage.slideMs,
+            stroke: () => this.soundFx.play('vowPen', { volume: UI_SFX_VOLUME.vowPen }),
+            done: () => {
+                if (this.vowPage()?.pen === pen) this.advanceLine();
+            },
+        });
+        this.vowPage.set({ pen, text, lang: option?.lang ?? null, reduced });
+        pen.start();
+    }
+
+    private clearVowPage(): void {
+        this.vowPage()?.pen.stop();
+        this.vowPage.set(null);
+    }
+
+    /** Load the face of whoever watches this line's vow being written, if anyone. */
+    private async loadVowWatcher(): Promise<void> {
+        this.vowWatcherUrl.set(null);
+        this.vowWatcherMissing.set(false);
+        const watcher = this.vow()?.watcher;
+        if (!watcher) return;
+        const id = portraitIdOf(watcher);
+        if (id === null) {
+            this.vowWatcherMissing.set(true);
+            return;
+        }
+        const serial = this.lineSerial();
+        const current = (): boolean => this.lineSerial() === serial;
+        try {
+            const face = await this.portraits.getFace(id, watcher.variant, watcher.emotion);
+            if (!face) {
+                if (current()) this.vowWatcherMissing.set(true);
+                return;
+            }
+            await this.portraits.preloadTraits(id, face.variant, [face.trait]);
+            if (current()) this.vowWatcherUrl.set(this.portraits.buildImageUrl(id, face.variant, face.trait));
+        } catch {
+            if (current()) this.vowWatcherMissing.set(true);
+        }
     }
 
     private advanceLine(): void {
@@ -1317,6 +1485,8 @@ export class StoryTextDialogComponent {
     /** Start the next line: portrait first (synchronously where it can be). */
     private showLine(): void {
         this.lineSerial.update(serial => serial + 1);
+        this.clearVowPage();
+        void this.loadVowWatcher();
         this.applyPortrait();
         this.startTyping();
         this.startPartyChoice();
@@ -1371,6 +1541,12 @@ export class StoryTextDialogComponent {
             this.typed.set(this.totalChars());
             this.picks[choice.id] = option;
             this.partyPicked.set(true);
+            // A vow's verdict is written on the page, which a screen reader
+            // hears once; no second announcement of the same words.
+            if (choice.vow) {
+                this.writeVow(choice, option);
+                return;
+            }
             const result = this.t('story.box.party-result', {
                 option: choice.options.find(candidate => candidate.key === option)?.label ?? option,
             });
