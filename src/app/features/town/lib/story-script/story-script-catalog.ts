@@ -2858,16 +2858,16 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-names',
             title: 'Names, out loud',
-            where: 'The square, the first entry after the act card, told over the guild hall painting (A4-7a, key scene). Nib is "Nib" from here on.',
+            where: 'The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall\'s painting will not load (act4-square-cutscenes.ts). Nib is "Nib" from here on.',
             beatId: 'epilogue.names',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between.'),
                 ...t4(A4.names.open),
                 ...t4(A4.names.call),
                 ...t4(A4.names.nib),
                 when('if Nib had a nickname (nib-nickname)', t4(A4.names.nickname)),
                 ...t4(A4.names.gang),
-                stage('The black lifts.'),
+                stage('The hall fades out; back in the square, where the player stood.'),
             ],
         },
         {

@@ -220,7 +220,9 @@ import {
     regionStoryHandOffData,
     regionStoryPainting,
     type RegionStory,
+    type RegionStoryBack,
 } from '../region/region-story-handoff';
+import { GUILD_HALL_STORY_PAINTING, guildHallStoryHandOffData, type GuildHallStory } from './guild-hall-story';
 
 /** A peer's ghost as a walk-up (`[E]` opens their card): `peer:<their peer id>`. */
 const PEER_PROMPT_PREFIX = 'peer:';
@@ -4304,19 +4306,60 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
      */
     protected async handOffRegionStory(story: RegionStory, alive: () => boolean): Promise<boolean> {
         const row = REGION_STORIES[story.beat];
-        if (row.waitsForPainting) {
-            const painted = await loadStoryImage(this, regionPaintingTextureKey(story.beat), regionStoryPainting(story.beat), BACKDROP_LOAD_TIMEOUT_MS);
+        return this.handOffStoryScene(
+            {
+                scene: row.scene,
+                painting: row.waitsForPainting ? { key: regionPaintingTextureKey(story.beat), path: regionStoryPainting(story.beat) } : null,
+                returns: row.returns,
+                data: back => regionStoryHandOffData({ story, back }),
+            },
+            alive,
+        );
+    }
+
+    /**
+     * Hand a story scene to the guild hall (`guild-hall-story.ts`), as
+     * `handOffRegionStory` hands one to a region: the hall's painting first,
+     * then the walker held, this map faded out and the hall loaded with the
+     * scene and the way back. False, with nothing done, when the hall's
+     * painting does not load: the caller tells it over the `guild-hall`
+     * painting instead.
+     */
+    protected async handOffGuildHallStory(story: GuildHallStory, alive: () => boolean): Promise<boolean> {
+        return this.handOffStoryScene(
+            {
+                scene: Scenes.GuildHall,
+                painting: GUILD_HALL_STORY_PAINTING,
+                returns: true,
+                data: back => guildHallStoryHandOffData({ story, back }),
+            },
+            alive,
+        );
+    }
+
+    /** The hand-off both of those make (see `handOffRegionStory`). */
+    private async handOffStoryScene(
+        to: {
+            scene: Scenes;
+            painting: { key: string; path: string } | null;
+            returns: boolean;
+            data: (back: RegionStoryBack | null) => object;
+        },
+        alive: () => boolean,
+    ): Promise<boolean> {
+        if (to.painting) {
+            const painted = await loadStoryImage(this, to.painting.key, to.painting.path, BACKDROP_LOAD_TIMEOUT_MS);
             if (!alive()) return true;
             if (!painted) return false;
         }
         const sprite = this.player?.sprite;
-        const back = row.returns && sprite
+        const back = to.returns && sprite
             ? { scene: this.scene.key as Scenes, at: { x: sprite.x, y: sprite.y }, facing: this.player.direction }
             : null;
         if (this.player) this.player.inputLocked = true;
         await this.fadeOut(500);
         if (!alive()) return true;
-        void this.transitionToLazy(row.scene, regionStoryHandOffData({ story, back }));
+        void this.transitionToLazy(to.scene, to.data(back));
         return true;
     }
 
