@@ -741,6 +741,149 @@ describe('PartyRejoinService', () => {
         });
     });
 
+    describe('locating the party’s run for the gate’s Join (doc 50 §7a.5)', () => {
+        const woods: RunStartPayload = { dungeonId: 'tiny-woods', runSeed: 99, floor: 3 };
+        const cave: RunStartPayload = { dungeonId: 'thunderwave-cave', runSeed: 7, floor: 2 };
+
+        /** The outcomes the locate logged, in order (doc 52 §4). */
+        const locateLog = (): string[] =>
+            eventLog.system.mock.calls
+                .filter(([, kind]) => kind === 'locate')
+                .map(([, , extra]) => (extra as { detail: string }).detail);
+
+        /** Settled yet, and with what? Read after the microtasks it would settle in. */
+        function watch(promise: Promise<RunStartPayload | null>): () => RunStartPayload | null | 'pending' {
+            let result: RunStartPayload | null | 'pending' = 'pending';
+            void promise.then(run => (result = run));
+            return () => result;
+        }
+
+        beforeEach(() => {
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+        });
+
+        it('resolves with the first answer that carries a run, without any rejoin', async () => {
+            const found = watch(rejoin.locatePartyRun());
+            expect(session.whereRequests).toBe(1);
+            session.onWhereabouts?.({ location: 'hub' }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(found()).toBe('pending');
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, 'ccc-third');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(found()).toEqual(woods);
+            expect(locateLog()).toEqual(['found tiny-woods']);
+            // Its re-ask died with it.
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs * 2);
+            expect(session.whereRequests).toBe(1);
+        });
+
+        it('with a dungeon given, skips an answer from another run the party is split into', async () => {
+            const found = watch(rejoin.locatePartyRun('tiny-woods'));
+            session.onWhereabouts?.({ location: 'dungeon', run: cave }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(found()).toBe('pending');
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, 'ccc-third');
+            await vi.advanceTimersByTimeAsync(0);
+            expect(found()).toEqual(woods);
+        });
+
+        it('re-asks every partyWhereaboutsRetryMs, then gives up with null', async () => {
+            const found = watch(rejoin.locatePartyRun());
+            const resends = Math.ceil(BALANCE.partyWhereaboutsWaitMs / BALANCE.partyWhereaboutsRetryMs) - 1;
+            for (let i = 1; i <= resends; i++) {
+                await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsRetryMs);
+                expect(session.whereRequests).toBe(1 + i);
+            }
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs);
+            expect(found()).toBeNull();
+            expect(session.whereRequests).toBe(1 + resends);
+            expect(locateLog()).toEqual(['nothing']);
+        });
+
+        it('answers null at once, asking nobody, outside a party or with no live peer', async () => {
+            session.leaveParty();
+            await expect(rejoin.locatePartyRun()).resolves.toBeNull();
+            session.joinParty('AB2CD3');
+            await expect(rejoin.locatePartyRun()).resolves.toBeNull();
+            expect(session.whereRequests).toBe(0);
+            expect(locateLog()).toEqual(['no party', 'no party']);
+        });
+
+        it('answers null when the party is left mid-wait, and hears nothing from the next one', async () => {
+            const found = watch(rejoin.locatePartyRun());
+            session.leaveParty();
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsRetryMs);
+            expect(found()).toBeNull();
+            expect(session.whereRequests).toBe(1);
+            expect(locateLog()).toEqual(['no party:left']);
+        });
+
+        it('answers null when the party is replaced under the same code, even if the new room answers', async () => {
+            const found = watch(rejoin.locatePartyRun());
+            session.joinParty('QK7PW3');
+            session.peerAppears();
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(found()).toBeNull();
+            expect(locateLog()).toEqual(['no party:left']);
+        });
+
+        it('can be asked by two callers at once, and both hear the run', async () => {
+            const first = watch(rejoin.locatePartyRun());
+            const second = watch(rejoin.locatePartyRun('tiny-woods'));
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(first()).toEqual(woods);
+            expect(second()).toEqual(woods);
+            // …and asked again afterwards, as often as the gate likes.
+            const third = watch(rejoin.locatePartyRun());
+            await vi.advanceTimersByTimeAsync(BALANCE.partyWhereaboutsWaitMs);
+            expect(third()).toBeNull();
+            expect(locateLog()).toEqual(['found tiny-woods', 'found tiny-woods', 'nothing']);
+        });
+
+        it('shares answers with a rejoin follow in flight: both callers hear, the follow stays one-shot', async () => {
+            session.leaveParty();
+            rememberParty('QK7PW3');
+            await startRejoin();
+            session.peerAppears();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            expect(rejoin.followPending()).toBe(true);
+            const found = watch(rejoin.locatePartyRun('tiny-woods'));
+
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(woods);
+            expect(found()).toEqual(woods);
+            expect(rejoin.followPending()).toBe(false);
+
+            // A later locate leaves the spent follow alone.
+            const again = watch(rejoin.locatePartyRun());
+            session.onWhereabouts?.({ location: 'dungeon', run: woods }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(again()).toEqual(woods);
+            expect(follow).toHaveBeenCalledTimes(1);
+            rejoin.followRejoinedParty(vi.fn());
+            expect(rejoin.followPending()).toBe(false);
+        });
+
+        it('lets a rejoin follow hear the run a locate filtered out', async () => {
+            session.leaveParty();
+            rememberParty('QK7PW3');
+            await startRejoin();
+            session.peerAppears();
+            const follow = vi.fn();
+            rejoin.followRejoinedParty(follow);
+            const found = watch(rejoin.locatePartyRun('tiny-woods'));
+            session.onWhereabouts?.({ location: 'dungeon', run: cave }, FRIEND);
+            await vi.advanceTimersByTimeAsync(0);
+            expect(follow).toHaveBeenCalledExactlyOnceWith(cave);
+            expect(found()).toBe('pending');
+        });
+    });
+
     describe('whether a follow is still owed — what the Expedition Board waits on', () => {
         const dungeonAnswer: RunStartPayload = { dungeonId: 'tiny-woods', runSeed: 99, floor: 3 };
 

@@ -54,6 +54,9 @@ export type RejoinStatus = 'idle' | 'rejoining' | 'rejoined' | 'empty' | 'offlin
  * 3. **Follow the party.** `followRejoinedParty` asks where they are and
  *    hands the caller the run to follow. Hub → stay, dungeon →
  *    `followPartyRun`, which is the same path a live `runStart` takes.
+ *    The same question, without the rejoin and its once-per-session latch,
+ *    is `locatePartyRun`: the gate's Join asks it of the party it is in
+ *    (doc 50 §7a.5), and every answer reaches both.
  * 4. **Look after the page's lifecycle** (doc 52 §3.2 causes 3-4). On
  *    `pagehide` it says goodbye to the room so a teammate does not keep a
  *    ghost of this page's id, while keeping the code for the reload; a
@@ -149,6 +152,11 @@ export class PartyRejoinService {
     private followCallback: ((run: RunStartPayload | null) => void) | null = null;
     /** One follow question in flight; its answers land here. */
     private following: ((run: RunStartPayload | null) => void) | null = null;
+    /**
+     * Every `locatePartyRun` still waiting. Each hears every answer, beside
+     * the rejoin follow, and none of them takes an answer from another.
+     */
+    private readonly locates = new Set<(payload: PartyWhereabouts, fromPeerId: string) => void>();
     /** Work parked until the rejoin stops being in-flight. */
     private onSettled: (() => void) | null = null;
     /** `pagehide` said goodbye to a party, so a back/forward-cache restore rejoins it. */
@@ -324,6 +332,71 @@ export class PartyRejoinService {
     whenFollowSettled(): Promise<void> {
         if (!this._followPending()) return Promise.resolve();
         return new Promise(resolve => this.followWaiters.push(resolve));
+    }
+
+    /**
+     * "Where is the party's run?", asked of the party this session is in now
+     * (doc 50 §7a.5, the gate's Join). Resolves with the first answer that
+     * carries a run, and with `dungeonId` given only a run in that dungeon:
+     * a party can be split across two runs. `null` when nobody claims one
+     * inside `partyWhereaboutsWaitMs`.
+     *
+     * Unlike `followRejoinedParty` it needs no rejoin and has no latch: it
+     * can be asked any number of times, by any number of callers at once,
+     * and a rejoin follow in flight hears the same answers. It never moves
+     * the player or the world; what to do with the run is the caller's.
+     *
+     * `null` at once with no party, or no live peer to answer (the question
+     * would reach nobody), and `null` as soon as the party it was asked of
+     * is left or replaced (the session epoch, as `ownsActiveAttempt` reads
+     * it), checked on every answer and every re-ask.
+     */
+    locatePartyRun(dungeonId?: string): Promise<RunStartPayload | null> {
+        if (!this.session.isActive() || !this.session.hasLivePeers()) {
+            this.logLocate('no party');
+            return Promise.resolve(null);
+        }
+        const epoch = this.session.connectionEpoch();
+        const code = this.session.shareCode();
+        const sameParty = (): boolean =>
+            this.session.connectionEpoch() === epoch && this.session.shareCode() === code;
+        return new Promise(resolve => {
+            let wait: ReturnType<typeof setTimeout> | null = null;
+            let resend: ReturnType<typeof setInterval> | null = null;
+            const finish = (run: RunStartPayload | null, outcome: string): void => {
+                if (wait) clearTimeout(wait);
+                if (resend) clearInterval(resend);
+                this.locates.delete(hear);
+                this.logLocate(outcome);
+                resolve(run);
+            };
+            const hear = (payload: PartyWhereabouts, fromPeerId: string): void => {
+                if (!sameParty()) {
+                    finish(null, 'no party:left');
+                    return;
+                }
+                const run = payload.run;
+                if (!run) return;
+                if (dungeonId !== undefined && run.dungeonId !== dungeonId) return;
+                mplog('host', `located ${sid(fromPeerId)} in ${run.dungeonId}`);
+                finish(run, `found ${run.dungeonId}`);
+            };
+            this.locates.add(hear);
+            this.session.requestWhereabouts();
+            // Armed before the resend, as `askWhereabouts` does: when the two
+            // land on one tick the question is over and nothing is re-asked.
+            wait = setTimeout(
+                () => finish(null, sameParty() ? 'nothing' : 'no party:left'),
+                BALANCE.partyWhereaboutsWaitMs,
+            );
+            resend = setInterval(() => {
+                if (!sameParty()) {
+                    finish(null, 'no party:left');
+                    return;
+                }
+                this.session.requestWhereabouts();
+            }, BALANCE.partyWhereaboutsRetryMs);
+        });
     }
 
     // ─── internals ───
@@ -520,6 +593,10 @@ export class PartyRejoinService {
     }
 
     private receiveWhereabouts(payload: PartyWhereabouts, fromPeerId: string): void {
+        // Every locate hears it, and so does the rejoin follow below: the
+        // locates first, because they never throw, and a follow callback
+        // that did would otherwise keep the answer from them.
+        for (const hear of [...this.locates]) hear(payload, fromPeerId);
         if (!this.following) return;
         // A hub answer does not end the question: a party can be split
         // across the square and a floor, and the floor is where the run is.
@@ -552,6 +629,16 @@ export class PartyRejoinService {
         } finally {
             this.releaseFollowWaiters();
         }
+    }
+
+    /**
+     * A locate's outcome in the event log (doc 52 §4): `found <dungeon>`,
+     * `nothing`, `no party`, or `no party:left` for a party left or replaced
+     * mid-wait. A `system` entry, not a `rejoin` one: the rejoin's summary
+     * and history are the reload's story, and a locate is not part of it.
+     */
+    private logLocate(outcome: string): void {
+        this.eventLog.system('party', 'locate', { detail: outcome });
     }
 
     private releaseFollowWaiters(): void {
