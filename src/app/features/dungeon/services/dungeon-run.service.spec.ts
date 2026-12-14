@@ -14,6 +14,7 @@ import { firstClearLevelCap } from '../lib/progression/first-clear-cap';
 import type { TurnMessage } from '../../../shared/types/turn-message';
 import { bossLevel, dungeonExpLadderScale, dungeonLevel, enemyLevelForFloor, getDungeonById, getDungeonByIndex } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { offlineSeeds, saltedSeeds } from '../../../shared/lib/run-seeds/run-seeds';
 import { DungeonTurnStore } from '../lib/turn-system/dungeon-turn.store';
 import { FeatureGateService } from '../../town/services/feature-gate.service';
 import { fakeFeatureGates } from '../../../../testing/fake-feature-gates';
@@ -435,13 +436,22 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
             runSeed: 4242,
             runId: service.runInstanceId(),
             contentsSalt: service.contentsSalt(),
+            publicSeed: 4242,
+            layoutSource: 'offline',
             floor: 3,
         });
     });
 
     it('omits floor 1, which is where a follower lands anyway', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId(), contentsSalt: service.contentsSalt() });
+        expect(service.describeForParty(1)).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 4242,
+            runId: service.runInstanceId(),
+            contentsSalt: service.contentsSalt(),
+            publicSeed: 4242,
+            layoutSource: 'offline',
+        });
     });
 
     it('names the pit and the raid by their own ids, not the skin they wear', () => {
@@ -484,6 +494,8 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
             runSeed: 4242,
             runId: service.runInstanceId(),
             contentsSalt: service.contentsSalt(),
+            publicSeed: 4242,
+            layoutSource: 'offline',
             floor: 3,
             hostFirstClear: true,
         });
@@ -492,7 +504,14 @@ describe('describing a run for a rejoining teammate (doc 10 §2)', () => {
     it('a host who has cleared it says nothing, the same as an older host', () => {
         service.startRun(getDungeonByIndex(1)!, 4242);
         service.setHostFirstClear(false);
-        expect(service.describeForParty(1)).toEqual({ dungeonId: 'tiny-woods', runSeed: 4242, runId: service.runInstanceId(), contentsSalt: service.contentsSalt() });
+        expect(service.describeForParty(1)).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 4242,
+            runId: service.runInstanceId(),
+            contentsSalt: service.contentsSalt(),
+            publicSeed: 4242,
+            layoutSource: 'offline',
+        });
     });
 
     it('describes only the run it was set for: every run start clears it', () => {
@@ -825,5 +844,62 @@ describe('the last run log before chat unlocks', () => {
         dieOnTheFloor('Tiny Woods');
         expect(service.lastRunLog()).toMatchObject({ dungeonName: 'Tiny Woods', outcome: 'defeat' });
         expect(service.lastRunLog()!.lines.map(line => line.key)).toContain('dungeon.log.combat.fainted');
+    });
+});
+
+/**
+ * A run's two seeds (doc 87 §9.2.1): `runSeed` stays the LAYOUT seed, and
+ * the public seed and its source ride beside it.
+ */
+describe('the public seed beside the layout seed', () => {
+    let service: DungeonRunService;
+    const woods = () => getDungeonById('tiny-woods')!;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        service = TestBed.inject(DungeonRunService);
+    });
+
+    it('builds a salted run from its layout seed and shares its public seed', () => {
+        service.startRun(woods(), saltedSeeds(7, 4242));
+        expect(service.runSeed()).toBe(4242);
+        expect(service.publicSeed()).toBe(7);
+        expect(service.layoutSource()).toBe('salted');
+        expect(service.runSeeds()).toEqual(saltedSeeds(7, 4242));
+        expect(service.seedRecord()).toEqual({ publicSeed: 7, layoutSource: 'salted' });
+        // The floors are the layout seed's, exactly as an offline run on it.
+        const floor = service.floorSeed(2);
+        service.startRun(woods(), 4242);
+        expect(service.floorSeed(2)).toBe(floor);
+    });
+
+    it('plays a bare seed (a follower, a board rescue, e2e) as offline', () => {
+        service.startRun(woods(), 99);
+        expect(service.runSeeds()).toEqual(offlineSeeds(99));
+        service.pinNextRunSeed(5);
+        expect(service.hasPinnedSeed()).toBe(true);
+        service.startRun(woods());
+        expect(service.hasPinnedSeed()).toBe(false);
+        expect(service.runSeeds()).toEqual(offlineSeeds(5));
+    });
+
+    it('takes a pinned code’s resolved seeds whole', () => {
+        service.pinNextRunSeed(saltedSeeds(11, 12));
+        service.startRun(woods());
+        expect(service.runSeeds()).toEqual(saltedSeeds(11, 12));
+    });
+
+    it('keeps every other run mode offline on its own seed', () => {
+        service.startPitRun(21);
+        expect(service.runSeeds()).toEqual(offlineSeeds(21));
+        service.startTutorialRun(22);
+        expect(service.runSeeds()).toEqual(offlineSeeds(22));
+    });
+
+    it('tells a rejoiner the public seed of an expedition only', () => {
+        service.startRun(woods(), saltedSeeds(7, 4242));
+        expect(service.describeForParty(1)).toMatchObject({ runSeed: 4242, publicSeed: 7, layoutSource: 'salted' });
+        service.startPitRun(21);
+        expect(service.describeForParty(1)).not.toHaveProperty('publicSeed');
     });
 });

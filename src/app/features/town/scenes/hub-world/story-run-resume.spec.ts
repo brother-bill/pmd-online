@@ -225,6 +225,7 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
             chat: { inputCaptured: () => false },
             gallery: { open: () => false },
             progress: { whenLoaded: async () => undefined },
+            layoutSeeds: { prepareFresh: vi.fn() },
             db: { listRunStates: async () => [] },
             session: { isActive: () => options.company, hasCompany: () => options.company },
             launchStoryRun: vi.fn(async () => undefined),
@@ -246,6 +247,12 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
         expect(hub.launchStoryRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID);
         expect(hub.launchRun).not.toHaveBeenCalled();
         expect(hub.selectOpen).toBe(false);
+    });
+
+    it('asks for the next fresh expedition seed as the gate opens (doc 87 §9.2.3)', async () => {
+        const { hub, open } = gateHub({ company: false });
+        await open();
+        expect(hub.layoutSeeds.prepareFresh).toHaveBeenCalledOnce();
     });
 
     it('in a party nothing starts: story runs stay solo', async () => {

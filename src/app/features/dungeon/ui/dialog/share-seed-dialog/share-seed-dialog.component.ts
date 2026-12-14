@@ -126,8 +126,12 @@ export class ShareSeedDialogComponent {
     protected readonly data = inject<SharedSeed>(DIALOG_DATA);
     private readonly trans = inject(TranslationService);
 
-    /** The line Copy puts on the clipboard, in the player's language. */
-    protected readonly line = this.t('dungeon.hud.shareSeed.line', {
+    /**
+     * The line Copy puts on the clipboard, in the player's language. An
+     * offline seed says so (doc 87 §9.2.3): it plays with no server, and it
+     * is never ranked.
+     */
+    protected readonly line = this.t(this.data.offline ? 'dungeon.hud.shareSeed.line_offline' : 'dungeon.hud.shareSeed.line', {
         dungeon: this.data.dungeon,
         seed: this.data.seed,
         code: this.data.code,

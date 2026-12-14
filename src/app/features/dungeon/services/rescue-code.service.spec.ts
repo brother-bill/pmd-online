@@ -17,6 +17,11 @@ import { DUNGEON_REGISTRY, getDungeonById } from '../../../shared/config/dungeon
 import { encodeRescueCode } from '../lib/rescue-code/rescue-code';
 import { fingerprintFloor } from '../../../../testing/floor-fingerprint';
 import type { Mission } from '@singularity/pmd-contracts';
+import { LayoutSeedService, type LayoutSeedRefusal } from './layout-seed.service';
+import { offlineSeeds, saltedSeeds, type RunSeeds } from '../../../shared/lib/run-seeds/run-seeds';
+
+/** The stand-in server's layout seed for a public seed: any number but the seed itself. */
+const layoutFor = (publicSeed: number) => (publicSeed ^ 0x5a5a5a5a) | 0;
 
 /**
  * The offline rescue loop (doc 16 tier 3): mint an SOS, take it on from a
@@ -55,6 +60,8 @@ function harness(
         cancelAnswer?: Partial<RescueJob> | null;
         /** Whether taking an offer back actually brings it home. */
         offerComesBack?: boolean;
+        /** What the server says about a salted code: its layout seed (the default), or a refusal. */
+        layout?: 'answers' | LayoutSeedRefusal;
     } = {},
 ) {
     const states = [...(seed.states ?? [])];
@@ -86,13 +93,23 @@ function harness(
     // The run service's seed pin, for real: the launch below reads it the
     // way `launchRun` → `startRun` does, so a spec sees the seed the run
     // would actually have been started on.
-    let pinned: number | null = null;
+    let pinned: number | RunSeeds | null = null;
     const run = {
         isActive: () => seed.runActive ?? false,
-        pinNextRunSeed: (next: number | null) => (pinned = next),
+        pinNextRunSeed: (next: number | RunSeeds | null) => (pinned = next),
     };
     /** Every run the square was asked to launch, with the seed it would take. */
-    const launches: { dungeonId: string; seed: number | null }[] = [];
+    const launches: { dungeonId: string; seed: number | RunSeeds | null }[] = [];
+    // The server's salt, as `LayoutSeedService.resolveCode` answers: an
+    // offline code is its own layout seed, a salted one asks.
+    const layoutSeeds = {
+        salts: () => true,
+        resolveCode: vi.fn(async (code: { seed: number; offline: boolean }): Promise<RunSeeds | LayoutSeedRefusal> => {
+            if (code.offline) return offlineSeeds(code.seed);
+            const layout = seed.layout ?? 'answers';
+            return layout === 'answers' ? saltedSeeds(code.seed, layoutFor(code.seed)) : layout;
+        }),
+    };
     const square = {
         openDebugRun: async (dungeonId: string) => {
             launches.push({ dungeonId, seed: pinned });
@@ -130,6 +147,7 @@ function harness(
             { provide: RescueService, useValue: rescue },
             { provide: RescueOfferEscrowService, useValue: rescueOffers },
             { provide: PmdAuthService, useValue: { accountVersion: 1 } },
+            { provide: LayoutSeedService, useValue: layoutSeeds },
         ],
     });
     return {
@@ -141,6 +159,7 @@ function harness(
         launches,
         dialogs,
         pinned: () => pinned,
+        layoutSeeds,
         refuseWith: (result: typeof acceptResult) => (acceptResult = result),
     };
 }
@@ -283,6 +302,27 @@ describe('the all-clear brings the team home', () => {
         expect(revived.inventory).toEqual(frozen.inventory);
         expect(revived.floorNumber).toBe(frozen.floorNumber);
         expect(revived.runSeed).toBe(frozen.runSeed);
+    });
+
+    it('names a salted run by its public seed, never its layout seed (doc 87 §9.2.3)', async () => {
+        const frozen = runState({ runSeed: layoutFor(0x2468), publicSeed: 0x2468, layoutSource: 'salted', rescueJobId: null });
+        const kit = harness({ states: [frozen] });
+        const sos = kit.codes.read(kit.codes.sosCodeFor(frozen, 'Lucario')!);
+        if (!sos.ok) throw new Error('unreadable');
+        expect(sos.code.seed).toBe(0x2468);
+        expect(sos.code.offline).toBe(false);
+        // The rescuer cannot take on its own run, matched by the same seed.
+        expect(await kit.codes.acceptSosCode(sos)).toBe('own-run');
+        // An offline code on the same number is another run's floors.
+        const offline = kit.codes.read(
+            encodeRescueCode({ kind: 'a-ok', dungeonIndex: MT_THUNDER.index, floor: 4, seed: 0x2468, offline: true }),
+        );
+        if (!offline.ok) throw new Error('unreadable');
+        expect(await kit.codes.redeemAokCode(offline)).toBe('no-match');
+        const aok = kit.codes.read(kit.codes.aokCodeFor(sos.code, 'Pikachu')!);
+        if (!aok.ok) throw new Error('unreadable');
+        expect(aok.code.offline).toBe(false);
+        expect(await kit.codes.redeemAokCode(aok)).toBe('revived');
     });
 
     it('does not thaw a run from a different seed', async () => {
@@ -449,14 +489,40 @@ describe('mission codes: a run on a shared seed', () => {
         }
     });
 
-    it('starts the run through the square, on the code’s seed, and drops the pin', async () => {
+    it('starts the run through the square, on the server’s layout seed for the code’s, and drops the pin', async () => {
         const kit = harness();
         const reading = missionReading(kit);
         expect(await kit.codes.startMissionRun(reading)).toBe('started');
-        expect(kit.launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: 0x2c0ffee }]);
+        expect(kit.launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: saltedSeeds(0x2c0ffee, layoutFor(0x2c0ffee)) }]);
         // Every dialog closes before the handoff, as the hub's own do.
         expect(kit.dialogs.closeAll).toHaveBeenCalledTimes(1);
         expect(kit.pinned()).toBeNull();
+    });
+
+    it('plays an offline code as its own layout seed (doc 87 §9.2.3)', async () => {
+        const kit = harness({ layout: 'seed-unreachable' });
+        const reading = kit.codes.read(kit.codes.missionCodeFor(MT_THUNDER.id, 0x2c0ffee, true)!);
+        if (!reading.ok) throw new Error('unreadable');
+        expect(reading.code.offline).toBe(true);
+        expect(await kit.codes.startMissionRun(reading)).toBe('started');
+        expect(kit.launches).toEqual([{ dungeonId: MT_THUNDER.id, seed: offlineSeeds(0x2c0ffee) }]);
+    });
+
+    it('refuses a salted code by name when the server gives no layout seed, before any dialog closes', async () => {
+        for (const refusal of ['seed-unreachable', 'seed-retired'] as const) {
+            const kit = harness({ layout: refusal });
+            expect(await kit.codes.startMissionRun(missionReading(kit))).toBe(refusal);
+            expect(kit.launches).toHaveLength(0);
+            expect(kit.dialogs.closeAll).not.toHaveBeenCalled();
+            expect(kit.pinned()).toBeNull();
+        }
+    });
+
+    it('mints offline codes in a build that cannot salt them', () => {
+        const kit = harness();
+        kit.layoutSeeds.salts = () => false;
+        const reading = kit.codes.read(kit.codes.missionCodeFor(MT_THUNDER.id, 5)!);
+        expect(reading.ok && reading.code.offline).toBe(true);
     });
 
     it('drops the pin even when the square declines to launch', async () => {

@@ -28,6 +28,7 @@ import type {
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
+import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -2302,6 +2303,11 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor.
+ *
+ * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
+ * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
+ * public seed is not `runSeed`, refuses the run start, since the follower
+ * would share a seed whose floors are not the party's.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;
@@ -2317,7 +2323,11 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const hostFirstClear = optional(raw['hostFirstClear'], flag);
     const storyBeat = optional(raw['storyBeat'], v => text(v));
     const storyFloors = optional(raw['storyFloors'], v => list(v, MAX_STORY_FLOORS, entry => id(entry)));
+    const publicSeed = optional(raw['publicSeed'], v => int(v, -0x80000000, 0x7fffffff));
+    const layoutSource = optional(raw['layoutSource'], v => (isLayoutSource(v) ? v : null));
     if (dungeonId === null || runSeed === null) return null;
+    if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
+    if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
     if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
@@ -2325,6 +2335,10 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
+    if (publicSeed !== undefined && layoutSource !== undefined) {
+        payload.publicSeed = publicSeed;
+        payload.layoutSource = layoutSource;
+    }
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;

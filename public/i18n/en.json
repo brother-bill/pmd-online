@@ -2232,6 +2232,14 @@
                     "continue": "Continue",
                     "leave": "Leave"
                 }
+            },
+            "seed": {
+                "unreachable": {
+                    "1": "This seed needs a connection to the game's server. Try again when you are online."
+                },
+                "retired": {
+                    "1": "This seed needs the newest version of the game. Reload for the update."
+                }
             }
         },
         "act1": {
@@ -11250,7 +11258,9 @@
                     "locked": "You haven't reached {{dungeon}} yet, so you can't set out for it.",
                     "sos": "Your team is still down in a dungeon waiting for a rescue. No new expeditions until they're home.",
                     "parked": "You already have an expedition waiting in {{dungeon}}. Finish or abandon it from the Expeditions tab first.",
-                    "rescue_here": "You're carrying a rescue job in {{dungeon}}, and its floors come first. Finish or drop it before starting a shared run there."
+                    "rescue_here": "You're carrying a rescue job in {{dungeon}}, and its floors come first. Finish or drop it before starting a shared run there.",
+                    "seed_unreachable": "This seed needs a connection to the game's server. Try again when you are online.",
+                    "seed_retired": "This seed needs the newest version of the game. Reload for the update, then try again."
                 }
             },
             "error": {
@@ -19490,6 +19500,7 @@
                 "body": "Send this to a friend, or post it for other players. Anyone who types the expedition code in at the town's bulletin board walks these floors and meets these Pokémon, with the same kinds of loot in the same places. What each item turns out to be, and which Pokémon are shiny, are rolled fresh for every run.",
                 "label": "Seed to share",
                 "line": "{{dungeon}}, seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
+                "line_offline": "{{dungeon}}, offline seed {{seed}}. Expedition code: {{code}} (game {{version}}, dungeon generator v{{generator}})",
                 "copy": "Copy",
                 "copied": "Copied. Paste it wherever you're sharing it.",
                 "copy_failed": "Couldn't reach the clipboard. Select the text above and copy it yourself.",

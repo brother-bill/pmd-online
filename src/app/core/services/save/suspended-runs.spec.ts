@@ -66,6 +66,8 @@ describe('a suspended run on the wire', () => {
         id: 'sky-tower',
         dungeonId: 'sky-tower',
         runSeed: 4242,
+        publicSeed: -77,
+        layoutSource: 'salted',
         floorNumber: 12,
         belly: 61,
         inventory: [
@@ -161,6 +163,22 @@ describe('a suspended run on the wire', () => {
         expect(parkedRunOf(record)!.runSeed, 'the same record, the same floors').toBe(row.runSeed);
     });
 
+    it('keeps a salted run’s public seed only beside its own seed (doc 87 §9.2.3)', () => {
+        const base = {
+            dungeonId: 'sky-tower', floor: 3, belly: 80, loot: [], bag: [], slot: 1 as const,
+            suspendedAt: '2026-12-09T13:40:00.000Z', storedAt: '2026-12-09T13:40:01.000Z',
+        };
+        expect(parkedRunOf({ ...base, detail: { runSeed: 5, publicSeed: 6, layoutSource: 'salted' } })).toMatchObject({
+            runSeed: 5, publicSeed: 6, layoutSource: 'salted',
+        });
+        // A derived seed has no public seed to go with it: offline.
+        const derived = parkedRunOf({ ...base, detail: { publicSeed: 6, layoutSource: 'salted' } })!;
+        expect(derived).not.toHaveProperty('publicSeed');
+        expect(derived).not.toHaveProperty('layoutSource');
+        // A field that does not read is left out.
+        expect(parkedRunOf({ ...base, detail: { runSeed: 5, publicSeed: 2 ** 40, layoutSource: 'maybe' } })).not.toHaveProperty('layoutSource');
+    });
+
     it('never rebuilds an id the run store cannot hold, or the tutorial\'s row', () => {
         const base = { floor: 1, belly: 1, loot: [], bag: [], suspendedAt: '2026-12-09T13:40:00.000Z', slot: 1 as const, storedAt: '2026-12-09T13:40:00.000Z' };
         expect(parkedRunOf({ ...base, dungeonId: 'x'.repeat(33) })).toBeNull();
@@ -229,6 +247,8 @@ describe('suspended runs in the save blob', () => {
                 moveRankPoints: { '33': 4 },
                 cafeMeal: { dish: 'berry-stew', floorsLeft: 3 },
                 storyDescentBeat: null,
+                publicSeed: 17,
+                layoutSource: 'salted',
             });
             const wire = JSON.parse(JSON.stringify({ suspendedRuns: suspendedRunsForBlob([parked]) })) as { suspendedRuns: unknown };
             expect(blobSuspendedRuns(wire)).toEqual([parked]);

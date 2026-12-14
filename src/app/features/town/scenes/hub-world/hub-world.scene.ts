@@ -333,6 +333,8 @@ import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
+import { LayoutSeedService, type LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
+import { offlineSeeds, runSeedsOf, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
 import { RescueCodeDialogComponent } from '../../../dungeon/ui/dialog/rescue-code-dialog/rescue-code-dialog.component';
@@ -374,11 +376,22 @@ const MISSION_BOARD_PX = 40;
 
 /** What `claimedRescueSeed` read before a run (see there). */
 interface ClaimedRescueSeed {
-    seed: number;
+    /**
+     * The fallen run's seeds: a code's, resolved (`LayoutSeedService.resolveCode`),
+     * or a board job's layout seed, played offline (doc 87 §9.2.3). A salted
+     * code nothing answered for is the refusal instead.
+     */
+    seeds: RunSeeds | LayoutSeedRefusal;
     startJobId: number | null;
     rewardGone: boolean;
     job: RescueJob | null;
 }
+
+/** What the square says when a salted code's run cannot start (doc 87 §9.2.3). */
+const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
+    'seed-unreachable': 'story.hub.seed.unreachable.1',
+    'seed-retired': 'story.hub.seed.retired.1',
+};
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
@@ -439,6 +452,8 @@ export class HubWorldScene extends DistrictScene {
     private readonly rescueOffers = inject(RescueOfferEscrowService);
     private readonly gifts = inject(GiftService);
     private readonly rescueCodes = inject(RescueCodeService);
+    /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
+    private readonly layoutSeeds = inject(LayoutSeedService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
@@ -4808,7 +4823,8 @@ export class HubWorldScene extends DistrictScene {
         // leaving a job row to say so, wherever it is resumed from (this
         // board or the gate): it comes back rested all the same.
         rescued ||= thawedByAllClear(state);
-        this.run.startRun(def, state.runSeed);
+        // The parked run's own seeds: its layout seed, never asked again.
+        this.run.startRun(def, runSeedsOf(state));
         // The parked floors keep their layout and their Pokémon and roll
         // fresh items and shiny coats (owner 2026-12-06): a rescued team, or
         // one that parked beside a shiny, does not find the same box or the
@@ -4889,6 +4905,10 @@ export class HubWorldScene extends DistrictScene {
             return;
         }
         this.selectOpen = true;
+        // The next fresh expedition's public seed, asked for now while the
+        // player chooses, so its start finds the salted answer already in
+        // (doc 87 §9.2.3).
+        this.layoutSeeds.prepareFresh();
         await this.progress.whenLoaded();
         // Not awaited: this returns once the gate is UP — `openStation` and
         // the test hooks await it. The door is Set Out Exploring (doc 69 G1),
@@ -5015,7 +5035,9 @@ export class HubWorldScene extends DistrictScene {
                 return 'raid-unreachable';
             }
         } else {
-            this.run.startRun(def!, payload.runSeed);
+            // `runSeed` is the starter's layout seed, so a follower never
+            // asks the server; the public seed only feeds Share seed.
+            this.run.startRun(def!, runSeedsOf(payload));
         }
         // Resumed expedition: land on the resumer's floor (same seed +
         // different floor was the "we see different dungeons" split-brain).
@@ -5159,12 +5181,24 @@ export class HubWorldScene extends DistrictScene {
         // fainting on purpose. Every run start rolls its own salt, the
         // rescue's included (`DungeonRunService.seedForNewRun`).
         const rescue = await this.claimedRescueSeed(def.id);
+        // A salted SOS code with no answer from the server is refused by
+        // name, never played on other floors under the code's name (doc 87
+        // §9.2.3).
+        const rescueSeed = rescue?.seeds ?? null;
+        if (typeof rescueSeed === 'string') {
+            await this.sayStory([this.storyText(SEED_REFUSAL_LINES[rescueSeed])]);
+            return;
+        }
         // A shared SOS whose reward item another rescuer took while this
         // claim was carried: say so before the run, not at the turn-in. The
         // job read above is the one answer used; nothing new is asked.
         if (rescue?.rewardGone && rescue.job && !(await this.continueWithoutRescueReward(rescue.job))) return;
-        const rescueSeed = rescue?.seed ?? null;
-        this.run.startRun(def, rescueSeed ?? undefined);
+        // A fresh run's public seed goes through the server's salt (doc 87
+        // §9.2.3: salted when it answers, offline when it does not). A
+        // pinned seed (a mission code's, already resolved; e2e's) is taken
+        // by the run start as it is.
+        const seeds = rescueSeed ?? (this.run.hasPinnedSeed() ? undefined : await this.layoutSeeds.takeFresh());
+        this.run.startRun(def, seeds);
         // Setting out on a board rescue we hold the live claim on: the server
         // moves its deadline from the start-by time to the claim's cap, and
         // the poster's board reads "on the way". Once per claim (a claim
@@ -5176,7 +5210,7 @@ export class HubWorldScene extends DistrictScene {
         // The campaign's run of an Act 4 dungeon is a capped story descent
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
-        if (rescueSeed === null || rescueSeed === undefined) {
+        if (rescueSeed === null) {
             this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
         }
         // Party sessions share the seed so everyone generates the
@@ -5277,7 +5311,10 @@ export class HubWorldScene extends DistrictScene {
             if (!code) continue;
             const reading = this.rescueCodes.read(code);
             if (reading.ok && reading.dungeon.id === dungeonId) {
-                return { seed: reading.seed, startJobId: null, rewardGone: false, job: null };
+                // An offline code is its own layout seed; a salted one asks
+                // the server for it, the one request a code rescue makes.
+                const seeds = await this.layoutSeeds.resolveCode({ seed: reading.seed, offline: reading.code.offline });
+                return { seeds, startJobId: null, rewardGone: false, job: null };
             }
         }
         const carriedMissions = new Map<number, Mission>();
@@ -5301,7 +5338,9 @@ export class HubWorldScene extends DistrictScene {
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
         const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
-        return { seed: seed | 0, startJobId, rewardGone, job };
+        // The job's seed is the fallen run's LAYOUT seed: the floors with no
+        // public seed to go with them, so the run plays it offline.
+        return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };
     }
 
     /**
