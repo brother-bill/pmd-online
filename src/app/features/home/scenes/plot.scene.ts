@@ -99,7 +99,7 @@ import { hasPlotPropColliders } from '../../../shared/config/camp-3d-pilot.confi
 import { releaseCollider } from '../../../core/scenes/district-kit/collider-swap';
 import { activeGamepad, padButtonPressed, padDirection } from '../../../shared/lib/input/gamepad-poll';
 import { InputBindingsService } from '../../../core/services/input/input-bindings.service';
-import { INPUT_ACTIONS, PLOT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS, PLOT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { Home3dWalkService } from '../services/home-3d-walk.service';
 import { Camp3dWalkService } from '../services/camp-3d-walk.service';
 import { View3dHandoverService } from '../services/view-3d-handover.service';
@@ -6857,6 +6857,29 @@ export class PlotScene extends DistrictScene {
      */
     protected override canDepart(_name: string): boolean {
         return !this.interiorOpen && !this.visitBusy;
+    }
+
+    /**
+     * The Tab menu's Travel page leaves the camp and its house as a road
+     * does (`town-travel.ts`), on the road's own terms (`canDepart`), and
+     * not while visiting another player's home: the Travel page's "Your
+     * camp" would be a lie there, and the visit's road out is the way back.
+     */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
+    protected override travelAllowed(): boolean {
+        return this.canDepart('travel') && !this.visits.visit();
+    }
+
+    /**
+     * What the camp binds while its walker walks, which the turn-in-place
+     * hold leaves to it: the house verbs, the editor (Ⓨ), and the 3D
+     * camera's turns, zoom, recenter (C) and HUD focus.
+     */
+    protected override faceInPlaceTakenBy(): readonly InputAction[] {
+        return [...PLOT_ACTIONS, INPUT_ACTIONS.HOME_EDITOR, ...CAMP_3D_CAMERA_ACTIONS, INPUT_ACTIONS.CAMP_HUD_FOCUS];
     }
 
     /** A road out of the camp waits for the camp's 3D view, as every exit does (ticket #3303). */

@@ -277,6 +277,37 @@ export class HubWorldPlayer {
     public inputLocked = false;
 
     /**
+     * Turn in place (wiki comments, owner reply 2026-12-09: "rotate in place
+     * without the View Tile option"): while one of these keys, or the pad
+     * button, is held, a direction turns the walker and takes no step. The
+     * dungeon's own hold (`FACE_IN_PLACE_KEYS` / `FACE_IN_PLACE_BUTTON`),
+     * so one hold means one thing in town and on a floor; the map hands
+     * over only the routes it does not use for something else
+     * (`DistrictScene.faceInPlaceRoutes`). Off until `enableFaceInPlace`.
+     */
+    private faceKeys: Phaser.Input.Keyboard.Key[] = [];
+    private faceButton: number | null = null;
+
+    /** Arm the turn-in-place hold on these keys (Phaser key names) and this pad button (null: none). */
+    public enableFaceInPlace(keys: readonly string[], button: number | null): void {
+        const kb = this.scene.input?.keyboard;
+        this.faceKeys = kb ? keys.map(key => kb.addKey(key)) : [];
+        this.faceButton = button;
+    }
+
+    /** Is the turn-in-place hold down this frame (a bound key, or the pad's / touch deck's button)? */
+    private faceHeld(gamepad: Gamepad | null): boolean {
+        if (this.faceKeys.some(key => key.isDown)) return true;
+        return this.faceButton !== null && padButtonPressed(gamepad, this.faceButton);
+    }
+
+    /** Turning in place right now: the hold is down and the walker takes input (`__pmdTestApi`, specs). */
+    public get facingInPlace(): boolean {
+        return this.facingHeld;
+    }
+    private facingHeld = false;
+
+    /**
      * Do the keys, the stick and a click walk move this walker now? Not
      * while a cutscene holds it, a dialog owns input, or its scene is not
      * ready for the player: still loading or already leaving (owner
@@ -370,6 +401,7 @@ export class HubWorldPlayer {
 
         this.steerSpeed = 0;
         this.lastPace = 0;
+        this.facingHeld = false;
         if (!this.takesInput()) {
             this.autoWalk?.cancel();
             (this.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -415,6 +447,25 @@ export class HubWorldPlayer {
             const turned = turnWalkInput(this.velocity, this.inputYaw);
             this.velocity.x = turned.x;
             this.velocity.y = turned.y;
+        }
+
+        // Turn in place: the direction asked for turns the walker, and no
+        // step is taken. A click walk under way stops, as any key ends one.
+        if (this.faceHeld(gamepad)) {
+            this.facingHeld = true;
+            this.autoWalk?.cancel();
+            // A turn cuts a flourish short, as a step does, so the new
+            // facing shows at once.
+            if (this.velocity.x !== 0 || this.velocity.y !== 0) this.oneShotAnimUntil = 0;
+            this.updateDirection();
+            this.velocity.x = 0;
+            this.velocity.y = 0;
+            this.intended.x = 0;
+            this.intended.y = 0;
+            body.setVelocity(0, 0);
+            this.shadow.setPosition(this.sprite.x, this.sprite.y);
+            if (Date.now() >= this.oneShotAnimUntil) this.setIdle();
+            return;
         }
 
         // A key or the stick always wins over a click walk, and ends it.

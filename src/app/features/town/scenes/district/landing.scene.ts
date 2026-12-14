@@ -166,6 +166,11 @@ export class LandingScene extends DistrictScene {
         return true;
     }
 
+    /** The Tab menu's Travel page leaves from here (`town-travel.ts`). */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
     protected override districtStations(): readonly DistrictStationDef[] {
         return SOUTH_STATIONS;
     }

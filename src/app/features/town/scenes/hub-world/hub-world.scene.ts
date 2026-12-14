@@ -2595,6 +2595,11 @@ export class HubWorldScene extends DistrictScene {
         return true;
     }
 
+    /** The Tab menu's Travel page leaves from here (`town-travel.ts`). */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
     protected override peerGhostAt(at: { x: number; y: number }): string | null {
         return ghostAtPoint(at, [...this.hubGhosts].map(([peerId, ghost]) => [peerId, ghost.sprite] as const));
     }

@@ -690,6 +690,11 @@ export class GuildGroundsScene extends DistrictScene {
         return true;
     }
 
+    /** The Tab menu's Travel page leaves from here (`town-travel.ts`). */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
     // ─── Marowak's Colosseum (doc 64 §7) ───
 
     /**

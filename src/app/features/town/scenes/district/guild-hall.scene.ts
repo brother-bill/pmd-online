@@ -179,6 +179,11 @@ export class GuildHallScene extends DistrictScene {
         return true;
     }
 
+    /** The Tab menu's Travel page leaves from here (`town-travel.ts`). */
+    protected override townTravelEnabled(): boolean {
+        return true;
+    }
+
     protected override presenceExtras(): Record<string, string | number> {
         return { zoneId: GUILD_HALL_ZONE_ID };
     }

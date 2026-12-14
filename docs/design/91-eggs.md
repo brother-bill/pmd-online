@@ -2,16 +2,21 @@
 
 _Provenance: first written 2026-12-13 by fleet job 9476 as the plan that
 [doc 88](88-exclusive-items.md) §11.1 asks for (ticket EX-8, #6449, epic
-#84). **Rewritten the same day by fleet job 9482** after the owner answered
-its gate. The owner's answer (2026-12-13) sets three rules: **be faithful to
-Explorers of Sky and invent nothing except how an egg hatches**; **an egg
-hatches once the game day has rolled over AND it has been walked 250 steps
-in a dungeon in the bag**; and **newer Pokémon (not in EoS) can come from
-eggs if they have egg moves**. The owner also supplied the sources in §1.
-Everything else here is this plan's reading of those sources. Choices the
-sources leave open are marked **(decided)** and can be overruled. The two it
-would not make alone are in §12. **Nothing is built: no code, no schema, no
-item.** Content lands through the tickets in §11 once the owner approves._
+#84). Rewritten the same day by fleet job 9482 after the owner's first
+answer, which set three rules: **be faithful to Explorers of Sky and invent
+nothing except how an egg hatches**; **an egg hatches after a day roll and
+250 steps walked in a dungeon in the bag**; and **newer Pokémon (not in EoS)
+can come from eggs if they have egg moves**. The owner also supplied the
+sources in §1. **The owner approved the plan on 2026-12-13** (recorded
+2026-12-14 by fleet job 9581) with three more answers: **an Egg hatches at
+the first daily roll after roughly a day has passed, with slack, not a hard
+24 hours** (§2.1); **Eggs wait in storage in a tab of their own, and an Egg
+can be carried in the bag, because it is walked** (§3.4, §9); **a hatchling
+brings its egg item by a random chance, not always** (§6). Everything else
+here is this plan's reading of those sources. Choices the sources leave open
+are marked **(decided)** and can be overruled. One question stays with the
+owner (§12 Q1). **Nothing is built yet: no code, no schema, no item.** The
+build tickets are in §11._
 
 ## §0 In one screen
 
@@ -25,26 +30,30 @@ item.** Content lands through the tickets in §11 once the owner approves._
   Spinda's Café, has no host: our café is the cooking game (doc 45), with
   no drink counter.
 - **One Egg at a time** (§3.4), as in EoS.
-- **How it hatches** (§2), the owner's rule: **the game day has rolled over
-  since the Egg arrived** (02:00 New York, the game's one day boundary,
-  read from the server's clock) **and** the Egg has been **walked 250 steps
-  in a dungeon** while in the bag. Either can come first. The Egg is an item
-  in the bag, so it has to be carried into a dungeon.
+- **Where it waits** (§3.4, §9). In the bag, where it is walked, or in
+  **the Eggs tab of Kangaskhan's storage**, apart from the item list
+  (owner, 2026-12-13).
+- **How it hatches** (§2), the owner's rule: **at the first daily roll
+  after about a day has passed** since the Egg arrived (02:00 New York, the
+  game's one day boundary, read from the server's clock; an hour of slack,
+  so an Egg that arrives just after a roll hatches at the next one) **and**
+  once it has been **walked 250 steps in a dungeon** while in the bag.
+  Either can come first.
 - **What hatches** (§4). The species fixed at turn-in, **at level 1** (EoS).
   Its empty move slots are filled with random **egg moves** from EoS's own
   egg-move list (§5). For species newer than EoS, the list the owner
   supplied.
-- **The egg item** (§6). One of the 15 babies may hatch with its egg item,
-  which helps only that Pokémon. A female baby of a species that has both
-  genders never does (EoS). **Owner question Q2:** no source gives EoS's
-  chance.
-- **A faint** (§2.4). **Owner question Q1:** the collapse cut would take a
-  lone Egg (half of one, rounded down, leaves none). Is a carried Egg lost
-  like any item, or is it kept?
+- **The egg item** (§6). One of the 15 babies **may** hatch with its egg
+  item, by a random chance (owner): `BALANCE.eggs.itemChance`, 0.5 to start.
+  It helps only that Pokémon. A female baby of a species that has both
+  genders never does (EoS).
+- **A faint** (§2.4). **Owner question Q1, still open on #6449:** the
+  collapse cut would take a lone Egg. Is a carried Egg lost like any item,
+  or kept? Ticket EG-9 builds the answer; nothing else waits on it.
 - **The save** (§8). One `eggs` record on `pmdTownRecords`: **a save-schema
   version bump will be required.** pmd-contracts gains the egg rules the
   server re-runs and a register origin `egg`.
-- **Children** (§11): EG-1 to EG-8.
+- **Tickets** (§11): EG-1 to EG-9, filed 2026-12-14 under #6449.
 
 ---
 
@@ -57,12 +66,12 @@ item.** Content lands through the tickets in §11 once the owner approves._
 | Odd floors give males and even floors give females, where the species has both. | The same (§3.3). |
 | An Egg can also come from a patron at Spinda's Café when you make a drink. | No host: there is no Juice Bar in the game (§3.5). |
 | Only one Egg is kept at a time. | The same (§3.4). |
-| The Egg waits at Chansey's Day Care and hatches after 6 to 9 days, where a day passes each time you leave a dungeon. | **The owner's rule replaces this** (§2): a day roll and 250 dungeon steps with the Egg in the bag. |
+| The Egg waits at Chansey's Day Care and hatches after 6 to 9 days, where a day passes each time you leave a dungeon. | **The owner's rule replaces this** (§2): the first daily roll after about a day, and 250 dungeon steps with the Egg in the bag. It waits in the bag or in the Eggs tab of Kangaskhan's storage. |
 | The hatchling comes at level 1 and asks to join. | The same (§4). |
 | Its blank move slots can be filled with random egg moves, and a Pokémon that already knows four moves at level 1 gets at most one. | The same (§5). |
 | Each species draws from an egg-move list of its own, which is not the mainline games' list. | EoS's list for EoS's species, the owner's list for newer ones (§5.1). |
 | A forgotten egg move can never be relearned. | Not changed here: the Guild Grounds' relearner already sells egg moves (§5.4). |
-| A baby can hatch with its egg item, which helps only that Pokémon, and only while it is a baby. A female of a species with both genders never hatches with one. | The same (§6). |
+| A baby can hatch with its egg item, which helps only that Pokémon, and only while it is a baby. A female of a species with both genders never hatches with one. | The same, by a random chance the owner set (§6). |
 | Legendary Pokémon cannot come from an Egg (Kecleon probably not either). | The same (§3.2). |
 
 **The sources**, all supplied or pointed to by the owner on 2026-12-13:
@@ -89,37 +98,60 @@ These guides are their authors' writing, so the repository does not carry
 them (`docs/faq/README.md`). EG-1 saves the two egg-move sources under
 `docs/faq/` (gitignored), adds their rows to that README, and commits only
 the generated table (§5.1). The owner's list reaches EG-1 through its
-ticket brief, which must quote the owner's 2026-12-13 answer.
+ticket brief, which quotes the owner's 2026-12-13 answers.
 
-**No source gives** the chance that a baby brings its egg item (§12 Q2),
-which notices EoS lets carry "???", or how often a Pokémon with four
-level-1 moves gets its one egg move. A search on 2026-12-13 found none.
+**No source gives** EoS's chance that a baby brings its egg item (the
+owner set a random chance instead, §6), which notices EoS lets carry "???",
+or how often a Pokémon with four level-1 moves gets its one egg move. A
+search on 2026-12-13 found none.
 
 ## §2 How an egg hatches (the owner's rule)
 
-An Egg hatches when **both** of these hold:
+An Egg is **due** when **both** of these hold:
 
-1. **The day has rolled over.** `gameDayKey(now) > receivedDay`, where
-   `receivedDay` is the game day the Egg arrived on (`gameDayKey`,
-   pmd-contracts `game-day.ts`: New York, 02:00). It does not need 24
-   hours (owner): an Egg won at 01:30 has its roll at 02:00.
+1. **A daily roll has come after about a day** (§2.1).
 2. **It has been walked 250 steps** (`BALANCE.eggs.hatchSteps`, the owner's
-   number) in a dungeon while it was in the bag.
+   number) in a dungeon while it was in the bag (§2.2).
 
-### 2.1 The clock
+### 2.1 The day
 
-- **The server's instant.** `receivedDay` and the roll check read
+The owner (2026-12-13): an Egg hatches at a daily roll once about a day has
+passed, and 24 hours are not enforced hard. If a player times it so the Egg
+arrives a few minutes after a roll, it hatching at the next roll, a few
+minutes short of a day, is fine.
+
+- **The rule.** `eggHatchDueAt(receivedAt)` in pmd-contracts (EG-1) is
+  `nextGameDayRollover(receivedAt + 24 h − slack)` (`game-day.ts`: the roll
+  is 02:00 New York, the game's one day boundary). The day half is met once
+  the server's instant reaches it.
+- **The slack** (decided, tunable): `EGG_HATCH_SLACK_MINUTES = 60`, in
+  pmd-contracts beside the rule, because api-time re-runs it. "A few
+  minutes" is the owner's case; an hour covers it with room for a player
+  who is a little late.
+- **What a player waits**, with that slack:
+
+  | The Egg arrives | It hatches at | Wait |
+  |---|---|---|
+  | 02:00 to 03:00 (within the hour after a roll) | the next roll | 23 to 24 hours |
+  | any other time | the roll after the next | 24 to 47 hours, about 36 on average |
+
+  Examples: an Egg won at 02:10 hatches at 02:00 the next day; one won at
+  09:00 waits through the next 02:00 (17 hours on) and hatches at the
+  02:00 after it; one won at 01:30 skips the roll half an hour away and
+  hatches at the one after, 24½ hours on.
+- **The server's instant.** `receivedAt` and the due check read
   `ServerClock.now()`, and only while `ServerClock.trusted()` is true, so
   changing the device's date does nothing. An Egg received while the clock
-  is untrusted stores `receivedDay: null` and is stamped at the first
-  trusted read, and the egg row says "Waiting to hear the time" until then.
+  is untrusted stores `receivedAt: null` and is stamped at the first
+  trusted read, and its row says "Waiting to hear the time" until then.
 - **The register checks it too** (decided). For a signed-in player a
   hatchling is a new Pokémon, and every new Pokémon is minted by the Guild
   Register (doc 28). EG-2 adds a register origin `egg`, whose mint api-time
   checks: this account claimed the notice, the notice carries an Egg by the
-  shared rule (§3.1), the mint's game day is later than the claim's, and
-  this Egg has not hatched before. A guest has no register, so a guest's
-  Egg is checked on the client only, like every guest acquisition.
+  shared rule (§3.1), the mint's server time has reached
+  `eggHatchDueAt(the claim's server time)`, and this Egg has not hatched
+  before. A guest has no register, so a guest's Egg is checked on the
+  client only, like every guest acquisition.
 
 ### 2.2 The steps
 
@@ -127,27 +159,28 @@ An Egg hatches when **both** of these hold:
   (`DungeonPlayer.onStepLanded`). A warp, a knockback, a Teleport and a
   turn spent standing do not count. Every dungeon counts: story, daily,
   rescue, the Pit and the Dojo's floors.
-- **Only with the Egg in the bag.** An Egg left with Kangaskhan keeps its
-  count but gains no steps. The town, homes and camps count nothing.
+- **Only with the Egg in the bag.** An Egg in the Eggs tab keeps its count
+  but gains no steps; the day half runs wherever it is. The town, homes and
+  camps count nothing.
 - **Your own steps.** In a party each player's Egg counts that player's own
   leader. The count lives on the player's own client and is written to
   the Egg's record when the floor changes and when the run ends, like the
   run's other bag state.
 - **Not checked by the server** (decided). Steps happen inside the P2P
   dungeon loop, which api-time never sees, so the register checks the day
-  roll and leaves steps to the client, like every other in-dungeon event.
+  and leaves steps to the client, like every other in-dungeon event.
 
 ### 2.3 When it hatches
 
-- **In town, never mid-dungeon** (decided). An Egg that meets both rules
-  inside a dungeon finishes the run as an Egg. Back in town, one toast
-  says "Your Egg is moving! It's about to hatch." and the Egg's row (in
-  the bag, or at Kangaskhan's) gets **Hatch**. No dialog opens by itself.
-  EoS's hatchling also waits for you in town.
+- **In town, never mid-dungeon** (decided). An Egg that becomes due inside
+  a dungeon finishes the run as an Egg. Back in town, one toast says "Your
+  Egg is moving! It's about to hatch." and the Egg's row (in the bag, or in
+  the Eggs tab) gets **Hatch**. No dialog opens by itself. EoS's hatchling
+  also waits for you in town.
 - **A full roster.** At the register's cap (`rosterCap`, 1000) the Egg does
   not hatch. It says why and waits. An Egg is never lost to this.
 
-### 2.4 A faint (owner question Q1)
+### 2.4 A faint (owner question Q1, still open)
 
 The collapse cut (`applyCollapseItemLoss`, `expedition-settlement.ts`)
 keeps `floor(qty × (1 − collapseItemLossPct))` of each row: half of one,
@@ -157,11 +190,12 @@ Eggs never leave the Day Care.
 
 | | **A. Kept** (recommended) | B. Lost, like any item |
 |---|---|---|
-| Rule | On a collapse the Egg goes to Kangaskhan's storage with its steps and day kept | The cut takes it, as it takes a lone Apple |
+| Rule | On a collapse the Egg goes to the Eggs tab with its steps and arrival time kept | The cut takes it, as it takes a lone Apple |
 | Player reads | "Your Egg was sent back to Kangaskhan." | "Lost: Egg" with the other lost items |
 | Why | An Egg is one of a kind, at most one is held, and a new one waits on a lucky "???" notice | Carrying it is the risk the steps rule asks for |
 
-A rescue keeps the whole bag, the Egg included, either way.
+A rescue keeps the whole bag, the Egg included, either way. EG-9 builds the
+owner's answer. Until it lands, today's cut applies (B).
 
 ## §3 Where eggs come from
 
@@ -169,10 +203,10 @@ A rescue keeps the whole bag, the Egg included, either way.
 
 - **A daily board notice's "???" reward** (EoS's mission reward). Chosen by
   the notice's id, in a pure `boardEgg(mission)` in pmd-contracts (EG-1),
-  shaped like `boardTreasure` (`board-treasure.ts`): a hash of
-  `board-egg:<mission id>` against `BALANCE.eggs.boardChance`. It lives in
-  pmd-contracts because api-time re-runs it (§2.1). Every player sees the
-  same notice carry the same "???", and the grant id is fixed
+  shaped like `boardTreasure` (`shared/lib/items/board-treasure.ts`): a
+  hash of `board-egg:<mission id>` against `BALANCE.eggs.boardChance`. It
+  lives in pmd-contracts because api-time re-runs it (§2.1). Every player
+  sees the same notice carry the same "???", and the grant id is fixed
   (`mission:<id>:egg`), so a second turn-in cannot pay twice.
 - **Any rating** (decided). The first plan limited eggs to 5★ notices, but
   no source limits EoS's "???" to a rank, so this plan does not.
@@ -215,10 +249,18 @@ A rescue keeps the whole bag, the Egg included, either way.
 Odd `targetFloor` gives a male and even gives a female, where the species
 has both. A species with one gender, or none, keeps its own.
 
-### 3.4 One Egg at a time
+### 3.4 One Egg at a time, in the bag or the Eggs tab
 
-- A player holds at most one waiting Egg (EoS), in the bag or with
-  Kangaskhan.
+- **A player holds at most one waiting Egg** (EoS), either in the bag or in
+  the Eggs tab of Kangaskhan's storage.
+- **In the bag** (owner): the Egg is an item, `egg`, one bag slot, qty 1,
+  so it can be carried into a dungeon and walked. A new Egg arrives in the
+  bag; with the bag full it goes to the Eggs tab, and the receipt says so.
+- **In storage, its own tab** (owner): Kangaskhan's storage dialog gains a
+  third tab, **Eggs**, beside Bag and Storage. The Egg is never in the
+  Storage tab's item list, never counts against storage's slots, and moves
+  only between the bag and the Eggs tab (**Take along**, **Leave here**).
+  With no Egg the tab says "No Egg is waiting here."
 - **A second Egg** (decided). A player holding an Egg sees an Egg notice's
   reward as "???" with the note "You can carry only one Egg." Turning it
   in pays its money and rank points and no Egg. The board is honest about
@@ -272,12 +314,13 @@ has both. A species with one gender, or none, keeps its own.
     Whistle, Faint Attack → Feint Attack, Hi Jump Kick → High Jump Kick)
     and fails on a name it cannot match to the move data, so a typo never
     becomes a silent gap.
-- **`eggMovesFor` reads it** (decided). Today it reads the mainline dex, and
-  its comment says EoS has no egg moves, which the sources show is wrong.
-  One list serves the hatch and the relearner's egg page, so the two cannot
-  disagree. It keeps its two rules: the base form's list (`eggMoveBaseSpecies`)
-  and only moves the engine implements (`filterImplementedMoves`). A species
-  on neither source has no egg moves.
+- **`eggMovesFor` reads it** (decided; `features/dungeon/lib/progression/
+  move-learn.ts`). Today it reads the mainline dex, and its comment says
+  EoS has no egg moves, which the sources show is wrong. One list serves
+  the hatch and the relearner's egg page, so the two cannot disagree. It
+  keeps its two rules: the base form's list (`eggMoveBaseSpecies`) and only
+  moves the engine implements (`filterImplementedMoves`). A species on
+  neither source has no egg moves.
 
 ### 5.2 How many
 
@@ -316,7 +359,13 @@ plan does not change. §13 lists the difference for the owner.
   **Never a female of a species with both genders** (EoS). So a female
   Pichu never brings a Thundershard. Smoochum and Happiny, female-only,
   can.
-- **The chance:** owner question Q2.
+- **The chance** (owner, 2026-12-13: a random chance, not always). An
+  eligible hatchling brings its item when a draw from the Egg's id,
+  `mixSeed(seed, EGG_ITEM_DRAW)`, falls under `BALANCE.eggs.itemChance`
+  (decided, tunable: **0.5**, since no source gives EoS's number). The draw
+  is made once, at the hatch, so reopening the dialog or reloading cannot
+  reroll it. With the female rule, a two-gender baby brings its item about
+  a quarter of the time.
 - **How it travels** (decided). An ordinary stack in the bag or storage
   (`thundershard`, qty 1), so every item site EX-1 builds for the
   `exclusive` category handles it unchanged. The **binding** lives in the
@@ -354,8 +403,9 @@ nothing to apply to.
 EG-3 writes it.
 
 - **In the bag, an item `egg`** (one bag slot, qty 1, cannot be sold,
-  traded, sent by Post Vault or listed). It can be deposited with
-  Kangaskhan and taken back.
+  traded, sent by Post Vault or listed).
+- **In storage, the Eggs tab** (§3.4) reads the same record with a place
+  of `storage`. The Egg is not a row in storage's item list.
 - **Its details, one `eggs` record on `pmdTownRecords`**, read through a
   tolerant `eggRecordOf`:
 
@@ -363,16 +413,17 @@ EG-3 writes it.
   |---|---|
   | `id` | the grant id, `mission:<id>:egg` |
   | `species`, `gender`, `floor` | fixed at turn-in (§3) |
-  | `receivedDay` | the game day it arrived, or null until the clock is trusted |
+  | `receivedAt` | the server instant it arrived (ms), or null until the clock is trusted |
+  | `place` | `bag` or `storage` while it waits |
   | `steps` | dungeon steps walked in the bag, up to `hatchSteps` |
   | `state` | `waiting` or `hatched` |
   | `rosterId`, `itemId`, `hatchedAt` | written at the hatch; `itemId` null without an item |
 
   A hatched record without an item is dropped once its roster entry has
   landed. One with an item is kept, as the binding (§6). The bag's `egg`
-  stack and the waiting record must agree; `eggRecordOf` treats a waiting
-  record with no `egg` item anywhere as lost (the collapse, under Q1's B)
-  and an `egg` item with no record as nothing.
+  stack and a waiting record with `place: 'bag'` must agree; `eggRecordOf`
+  treats a bag Egg's record with no `egg` item in the bag as lost (the
+  collapse under today's cut) and an `egg` item with no record as nothing.
 - **Why there.** `pmdTownRecords` already syncs (`townRecords`, declared
   `z.unknown()` in pmd-contracts), so Eggs travel with a cloud save with no
   change to the save's contract. A new top-level property moves the
@@ -380,26 +431,33 @@ EG-3 writes it.
   `pnpm run generate:save-schema-fixture`. No new collection: RxDB's free
   tier caps open collections at 13, the game opens 15, and doc 74 is
   folding them down.
-- **pmd-contracts** (EG-1): `boardEgg`, the hatch rule both sides read
-  (`hatchSteps` is the app's; the day rule is shared), and `egg` in
-  `RegisterOriginSchema`. api-time's register then needs the new origin
+- **pmd-contracts** (EG-1): `boardEgg`, `eggHatchDueAt` with
+  `EGG_HATCH_SLACK_MINUTES` (§2.1; `hatchSteps` is the app's), and `egg`
+  in `RegisterOriginSchema`. api-time's register then needs the new origin
   (EG-2).
 
 ## §9 What the player sees
 
 - **The bag row:** "Egg", with its state in words: "Walked 120 of 250
-  steps", "Waiting for tomorrow", "Waiting to hear the time", "Ready to
-  hatch!". A bar may sit beside the words, never instead of them.
-- **Kangaskhan's counter:** the same row while it is deposited, with
-  "Steps only count in your bag."
+  steps", "Can hatch from Tuesday, 8:00 AM" (the due roll, in the
+  player's own time zone), "Waiting to hear the time", "Ready to hatch!".
+  A bar may sit
+  beside the words, never instead of them.
+- **Kangaskhan's Eggs tab:** the same row, with "Steps only count in your
+  bag." and **Take along**. The bag tab's Egg row has **Leave here**.
 - **In a dungeon:** nothing per step. One log line when the count reaches
   250 ("Your Egg moved!").
 - **The board, the receipt, the toast and the hatch dialog:** §3.1, §3.4,
   §2.3 and §4.
 - **A bound egg item's bag row** names its Pokémon ("Pichu's"), beside
   doc 88 §6's "works from the bag" marker.
-- **The wiki** gains an Eggs entry: where they come from, the day and the
-  250 steps, one at a time, level 1 and egg moves, the egg items.
+- **The wiki** gains an Eggs entry: where they come from, the day roll and
+  the 250 steps, one at a time, the Eggs tab, level 1 and egg moves, the
+  egg items and their chance.
+- **Accessibility.** The Eggs tab is a tab of the existing
+  `PmdTabStripComponent` (Angular Aria), so arrows, Tab, the pad and touch
+  reach it as they reach Bag and Storage; every state is words, never color
+  or a bar alone.
 
 ## §10 Fidelity, in one list
 
@@ -409,43 +467,54 @@ one Egg at a time; level 1; random egg moves in the empty slots, at most
 one with four level-1 moves; EoS's own egg-move lists; the 15 egg items,
 babies only, never a female of a two-gender species.
 
-What the owner set: the hatch rule (a day roll and 250 steps in the bag),
-and newer species with egg moves.
+What the owner set: the hatch rule (the first daily roll after about a
+day, with slack, and 250 steps in the bag), the Egg carried in the bag and
+kept in a storage tab of its own, the egg item by a random chance, and
+newer species with egg moves.
 
-What this plan decided where the sources stop: the step's definition, the
-hatch waiting for town, no rank limit and a 5% placeholder chance, the
-second-Egg note, every empty slot filled, one list for the hatch and the
-relearner, the record's shape. Two it leaves to the owner (§12).
+What this plan decided where the sources stop: the hour of slack, the
+step's definition, the hatch waiting for town, no rank limit and a 5%
+placeholder notice chance, a 50% placeholder item chance, the second-Egg
+note, every empty slot filled, one list for the hatch and the relearner,
+the record's shape. One it leaves to the owner (§12 Q1).
 
-## §11 Children
+## §11 Tickets
 
-Filed only after the owner approves, all under EX-8 (#6449).
+Approved by the owner 2026-12-13. Filed 2026-12-14 by fleet job 9581 as
+children of EX-8 (#6449), keyed EG-1 to EG-9. The board gives each its
+number at filing, after this commit; EG-1 writes those numbers into this
+table and §13 as its first change.
 
-| # | Ticket | Depends on |
+| Id | Ticket | Depends on |
 |---|---|---|
-| EG-1 | Data and contracts: save both egg-move sources under `docs/faq/` (README rows), `scripts/generate-egg-move-data.ts` → `egg-moves.generated.ts`, `eggMovesFor` reads it (fix its comment); pmd-contracts `boardEgg`, the day rule, `egg` in `RegisterOriginSchema` | approval |
-| EG-2 | api-time: the register's `egg` mint (claim exists, `boardEgg` true, a later game day than the claim, one per Egg id) | EG-1 |
+| EG-1 | Data and contracts: save both egg-move sources under `docs/faq/` (README rows), `scripts/generate-egg-move-data.ts` → `egg-moves.generated.ts`, `eggMovesFor` reads it (fix its comment); pmd-contracts `boardEgg`, `eggHatchDueAt` and its slack, `egg` in `RegisterOriginSchema` | approval (given) |
+| EG-2 | api-time: the register's `egg` mint (claim exists, `boardEgg` true, the server time past `eggHatchDueAt` of the claim's, one per Egg id) | EG-1 |
 | EG-3 | The save: the `egg` item (no sale, trade or listing), `eggs` on `pmdTownRecords` (version bump, identity strategy, fixture), `eggRecordOf`, an egg service in `features/town`, the narrow token the dungeon reaches it through (dungeon comes before town in `FEATURE_ORDER`) | EG-1 |
-| EG-4 | The source: `eggSpeciesFor` (floor table, base forms, the exclusions, the owner's newer-species rule), gender by floor, the board's "???" and one-Egg note, the turn-in grant and receipt, `BALANCE.eggs` | EG-3 |
-| EG-5 | The walk: the step count from `onStepLanded` with the Egg in the bag, written at floor change and run end; the collapse rule from Q1; the bag and Kangaskhan rows; the "Your Egg moved!" line | EG-3 |
-| EG-6 | The hatch: the due check (trusted day roll and steps), the toast and Hatch action in town, the roster cap, level 1, level-1 moves, egg moves, coat, the item roll (Q2, the female rule), the register mint or a guest's local add, the dialog, i18n, the wiki entry; unit specs (same notice gives the same species, odd and even floors, a device clock moved forward hatches nothing, 249 steps hatch nothing, a deposited Egg gains no steps, a female Pichu never brings a Thundershard, a Pokémon with four level-1 moves gets one egg move) and one e2e journey on a pinned `ServerClock` | EG-2, EG-4, EG-5 |
+| EG-4 | The source: `eggSpeciesFor` (floor table, base forms, the exclusions, the owner's newer-species rule), gender by floor, the board's "???" and one-Egg note, the turn-in grant (bag, or the Eggs tab when the bag is full) and receipt, `BALANCE.eggs` | EG-3 |
+| EG-5 | The walk and where the Egg waits: the step count from `onStepLanded` with the Egg in the bag, written at floor change and run end; the storage dialog's Eggs tab with Take along and Leave here; the bag row; the "Your Egg moved!" line | EG-3 |
+| EG-6 | The hatch: the due check (trusted `eggHatchDueAt` and steps), the toast and Hatch action in town, the roster cap, level 1, level-1 moves, egg moves, coat, the item draw (`itemChance`, the female rule), the register mint or a guest's local add, the dialog, i18n, the wiki entry; unit specs and one e2e journey on a pinned `ServerClock` | EG-2, EG-4, EG-5 |
 | EG-7 | The egg items: EX-1's bag hook reads bindings, the co-op `{ item, rosterId }` set, then the 15 rows as their kinds are wired (five with EX-1, five after EX-4, five after EX-6) | EG-6, EX-1 |
-| EG-8 | Art: an egg item icon, the wobble and crack frames (EX-7's lane) | in parallel |
+| EG-8 | Art: an egg item icon, the Eggs tab's Egg, the wobble and crack frames (EX-7's lane) | in parallel |
+| EG-9 | The Egg on a team collapse, as the owner answers §12 Q1 | EG-5, the owner's Q1 |
 
 ## §12 Questions for the owner
 
-| # | Question | Options | Recommended |
-|---|---|---|---|
-| Q1 | A carried Egg when the team collapses (§2.4) | A. Kept: sent to Kangaskhan with its steps and day. B. Lost, like any item (today's cut takes a lone one) | **A**: one Egg at a time and a rare source make a loss feel like a bug, and the walk is already the cost |
-| Q2 | How often a baby brings its egg item (§6). No source gives EoS's chance; a female of a two-gender species never does | Always (when not excluded); a chance (say half) | **Always**: the female rule already halves it for most babies, and an item tied to one Pokémon cannot be had again |
+| # | Question | Options | Recommended | Answer |
+|---|---|---|---|---|
+| Q1 | A carried Egg when the team collapses (§2.4) | A. Kept: sent to the Eggs tab with its steps and arrival time. B. Lost, like any item (today's cut takes a lone one) | **A**: one Egg at a time and a rare source make a loss feel like a bug, and the walk is already the cost | Open on #6449 |
+| Q2 | How often a baby brings its egg item (§6). No source gives EoS's chance; a female of a two-gender species never does | Always (when not excluded); a chance | Always | **A random chance, not always** (owner, 2026-12-13); `itemChance` 0.5 to start |
+| Q3 | When the day half is met (§2.1) | The first roll after the Egg arrived; the first roll after a full day | — | **The first daily roll after roughly a day, with slack** (owner, 2026-12-13) |
+| Q4 | Where a waiting Egg is kept (§3.4) | Only in the bag; only in storage | — | **Both: a storage tab of its own, and the bag, where it is walked** (owner, 2026-12-13) |
 
 ## §13 Open items
 
-- #6449 EG-1 to EG-8 (§11), filed as their own tickets once the owner
-  approves this plan and answers §12.
+- #6449 EG-1 to EG-9 (§11), filed 2026-12-14 as children of #6449; EG-1
+  writes their board numbers into §11 and here.
+- #6449 Q1, a carried Egg on a team collapse (§2.4, §12): open with the
+  owner. EG-9 builds the answer.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and
   how often a four-move hatchling gets its egg move: if the owner finds a
-  source, it replaces the decided reading in §3.1, §5.2 or §12 Q2.
+  source, it replaces the decided reading in §3.1, §5.2 or §6.
 - none (owner's call, outside this plan) EoS gives each locked starter a
   preset egg move (§5.3); the game's starters have none.
 - none (owner's call, outside this plan) EoS never relearns an egg move;
@@ -453,6 +522,6 @@ Filed only after the owner approves, all under EX-8 (#6449).
 - none (owner's call, outside this plan) A Juice Bar at Spinda's Café would
   bring EoS's second Egg source (§3.5).
 - none (EG-2 decides it with api-time's code in hand) Whether api-time's
-  board claim record keeps the game day EG-2's check needs, or the egg mint
-  records its own, and whether the mint can also check the species against
-  the floor's table.
+  board claim record keeps the server time EG-2's check needs, or the egg
+  mint records its own, and whether the mint can also check the species
+  against the floor's table.

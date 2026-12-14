@@ -106,6 +106,7 @@ import { ROSTER_SORTS } from './shared/lib/roster/roster-query';
 import type { LoadingStatus } from './core/services/scene/scene-loading.service';
 import type { StatusWeather } from './features/dungeon/lib/status/describe-status';
 import { GRAPHICS_MODES } from './shared/lib/graphics/graphics-settings';
+import { TOWN_TRAVEL_STOPS } from './features/town/config/town-travel';
 
 /**
  * Every i18n key the app names has an English row.
@@ -340,6 +341,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     // as `<dungeonId>.<slot>`, one hole so only the slots a voice lists count.
     'story.guardian.*': one(GUARDIAN_TEMPLATE_SLOTS),
     'story.guardian.voice.*': one(guardianVoiceLines()),
+    // The town menu's Travel page (`town-travel.ts`): each stop's name and line.
+    'story.hub_menu.travel_stop.*.name': one(TOWN_TRAVEL_STOPS.map(stop => stop.id)),
+    'story.hub_menu.travel_stop.*.detail': one(TOWN_TRAVEL_STOPS.map(stop => stop.id)),
     // A1-4's town tour (`groundsStopLine`, R84): each Guild Grounds place, open or still to come.
     'story.act1.guild.tour.grounds.*.*': one(GROUNDS_TOUR_STOPS.map(stop => stop.place), ['open', 'soon']),
     'story.act1.mew.questions.*': one(MEW_QUESTIONS.flatMap(q =>
