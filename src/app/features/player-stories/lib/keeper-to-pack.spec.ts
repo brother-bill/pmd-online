@@ -99,6 +99,7 @@ describe('keeperSceneToPack: the 1.6 proof over every Keeper scene', () => {
             ambience: !!spec.ambience,
             sky: keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'sky' in beat),
             credits: keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'credits' in beat),
+            hoard: keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'hoard' in beat),
         };
         expect(dropped.map(drop => drop.field)).toEqual(KEEPER_DROPPED_FIELDS.filter(field => has[field]));
 
@@ -134,6 +135,18 @@ describe('keeperSceneToPack: the 1.6 table', () => {
         expect(said(blocksOf(spec)).slice(-4)).toEqual(['k.before', 'k.told.1', 'k.told.2', 'k.end']);
         const { dropped } = keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Zapdos', packId: PACK_ID });
         expect(dropped).toEqual([{ field: 'credits', keys: [] }]);
+    });
+
+    it('drops a { hoard } (a pack has none to hang or lift) and reports it', () => {
+        const spec = tiny({
+            intro: [{ hoard: 'hang' }, { who: 'keeper', key: 'k.intro' }],
+            outro: [{ who: 'keeper', key: 'k.outro' }, { hoard: 'lift' }, { who: 'narrator', key: 'k.after-lift' }],
+        });
+        const blocks = said(blocksOf(spec));
+        expect(blocks).not.toContain('hoard');
+        expect(blocks.slice(-2)).toEqual(['k.outro', 'k.after-lift']);
+        const { dropped } = keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Zapdos', packId: PACK_ID });
+        expect(dropped).toEqual([{ field: 'hoard', keys: [] }]);
     });
 
     it('plays the blocks in order, with the fight cut between challenge and outro', () => {

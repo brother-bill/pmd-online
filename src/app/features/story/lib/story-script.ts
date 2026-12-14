@@ -40,6 +40,13 @@ export function speakerOf(who: StorySpeakerInfo, emotion: string, castId?: strin
     };
 }
 
+/**
+ * Who joins a chorus (`StoryScript.chorus`): the hero, the Partner, or
+ * anyone else, with the cast id the scene knows them by (talk staging's
+ * `who`, as `castLines` gives a lone speaker).
+ */
+export type StoryChorusMember = 'hero' | 'partner' | { who: StorySpeakerInfo; castId?: string };
+
 /** The resolved story cast (structural twin of StoryStateService's cast). */
 export interface StoryScriptCast {
     hero: StorySpeakerInfo;
@@ -136,6 +143,28 @@ export class StoryScript {
     voice(nameKey: string): (key: string, extra?: Record<string, string>) => StoryLine {
         const name = this.t(nameKey);
         return (key, extra) => ({ text: this.t(key, extra), speaker: { name } });
+    }
+
+    /**
+     * A line said by all of `members` at once, in unison (`StoryLine.chorus`,
+     * doc 71 §7: the town's Lamp oath): one box, every face in a row, each in
+     * its own coat, the line typed once, and the name "Everyone". Every face
+     * wears `emotion`.
+     */
+    chorus(
+        members: readonly StoryChorusMember[],
+        key: string,
+        emotion = 'Normal',
+        extra?: Record<string, string>,
+    ): StoryLine {
+        return {
+            text: this.t(key, extra),
+            chorus: members.map(member =>
+                member === 'hero' || member === 'partner'
+                    ? speakerOf(this.cast[member], emotion, member)
+                    : speakerOf(member.who, emotion, member.castId),
+            ),
+        };
     }
 
     /**

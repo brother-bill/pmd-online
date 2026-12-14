@@ -508,6 +508,7 @@ describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
                 'mvs',
                 'dsv',
                 'ssv',
+                'hsv',
             ]) {
                 expect(keys, partyOnly).not.toContain(partyOnly);
             }

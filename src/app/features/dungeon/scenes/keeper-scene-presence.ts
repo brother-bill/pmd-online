@@ -84,6 +84,7 @@ function conditionGroups(spec: KeeperSceneSpec): Map<string, Set<string> | 'bool
         spec.after ?? [],
         ...(spec.formeChanges ?? []).map(change => change.beats),
         ...(spec.waveBreaks ?? []).map(wave => wave.beats),
+        ...(spec.peeks ?? []),
     ];
     const choices = [spec.choice, spec.outroChoice].filter((choice): choice is KeeperChoice => !!choice);
     const walk = (block: readonly (KeeperBeat | KeeperBlock[number])[]): void => {
@@ -263,6 +264,8 @@ export function keeperPresenceFindings(input: KeeperPresenceInput): string[] {
         const resolve = (block: KeeperBlock): KeeperBeat[] =>
             block.flatMap(entry => (isKeeperVariant(entry) ? (holds(entry.when, save) ? entry.lines : (entry.otherwise ?? [])) : [entry]));
 
+        // A Hiding floor's peeks: said on the floor before the Keeper is on it.
+        (spec.peeks ?? []).forEach((peek, i) => say(`peek ${i}`, resolve(peek), new Set(['hero', 'partner', ...guestsHere])));
         // The intro's stage: the arrival, the choice, the challenge (or a pass's whole scene).
         const first = freshStage(true);
         say('intro', resolve(spec.intro), first);

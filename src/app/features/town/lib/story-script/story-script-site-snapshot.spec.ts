@@ -30,7 +30,7 @@ const UPDATE_GOLDENS = nodeProcess?.env['UPDATE_GOLDENS'] === '1';
 
 /** One row of a scene as the page lists it. Mirrors `scriptRows`, keeping what names the voice. */
 type SnapshotRow =
-    | { kind: 'line'; depth: number; speaker: string; key: string; voice?: string; bubble?: true; thought?: true }
+    | { kind: 'line'; depth: number; speaker: string; key: string; voice?: string; bubble?: true; thought?: true; chorus?: string[] }
     | { kind: 'prompt'; depth: number; speaker: string; key: string }
     | { kind: 'option'; depth: number; key: string }
     | { kind: 'condition'; depth: number; text: string }
@@ -80,6 +80,8 @@ function rows(entries: readonly ScriptEntry[], depth = 0): SnapshotRow[] {
                 ...(entry.voice ? { voice: entry.voice } : {}),
                 ...(entry.bubble ? { bubble: true as const } : {}),
                 ...(entry.thought ? { thought: true as const } : {}),
+                // A chorus names everyone who says it, each as a lone line names them.
+                ...(entry.chorus ? { chorus: entry.chorus.map(member => member.cast?.name ?? member.speaker) } : {}),
             });
         } else {
             out.push({ kind: 'direction', depth, text: entry.direction });

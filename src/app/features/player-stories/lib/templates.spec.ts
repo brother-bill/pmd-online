@@ -4,7 +4,7 @@ import type { ScenePack, ScenePackBlock, ScenePackCondition } from '@singularity
 import { EN_PACK, enNode } from '../../../../testing/en-pack';
 import { BOSS_ENCOUNTERS } from '../../dungeon/config/boss-encounters.config';
 import { sceneLedgerScripts } from '../../town/lib/story-script/scene-ledger-scripts';
-import { builtCatalogScenes, catalogSceneToPack } from './catalog-to-pack';
+import { builtCatalogScenes, CATALOG_CHORUS_NAME_KEY, catalogSceneToPack } from './catalog-to-pack';
 import { scenePackKeys } from './keeper-to-pack';
 import { gameScenePackRegistries } from './pack-registries';
 import { PackRuntime } from './pack-runtime';
@@ -81,7 +81,11 @@ function ledgerKeys(value: unknown): Set<string> {
         if (typeof item !== 'object' || item === null) return;
         for (const [field, inner] of Object.entries(item)) {
             if ((field === 'key' || field === 'promptKey' || field === 'labelKey' || field === 'voice') && typeof inner === 'string') keys.add(inner);
-            else walk(inner);
+            else {
+                // A chorus is said under the box's "Everyone", which a pack names as its voice.
+                if (field === 'chorus') keys.add(CATALOG_CHORUS_NAME_KEY);
+                walk(inner);
+            }
         }
     };
     walk(value);

@@ -206,6 +206,19 @@ describe('scene ledger replay', () => {
         expect(said).toEqual({ text: 'k.all', speaker: { name: 'story.speaker.everyone' } });
     });
 
+    it('replays a chorus in one box: every face in its order and coat, the line once', () => {
+        const chorus: LedgerSpeaker = { chorus: ['hero', 'partner', { species: 'Kecleon', dexNo: 352, variant: { variantId: '0001' } }] };
+        const [said] = ledgerReplayLines([line('k.oath', chorus, 'Happy')], ctx());
+        expect(said.text).toBe('k.oath');
+        expect(said.speaker).toBeUndefined();
+        expect(said.chorus?.map(member => [member.who ?? member.name, member.emotion])).toEqual([
+            ['hero', 'Happy'],
+            ['partner', 'Happy'],
+            ['Kecleon!', 'Happy'],
+        ]);
+        expect(said.chorus?.[2].variant).toEqual({ variantId: '0001' });
+    });
+
     it('draws a cast member in its fixed coat: the purple TM Kecleon replays purple (R36)', () => {
         const [said] = ledgerReplayLines([line('k.tm', { species: 'Kecleon', dexNo: 352, variant: { variantId: '0001' } })], ctx());
         expect(said.speaker).toEqual({ dexNo: 352, name: 'Kecleon!', emotion: 'Normal', species: 'Kecleon', variant: { variantId: '0001' } });

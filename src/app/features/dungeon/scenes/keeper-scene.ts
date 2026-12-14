@@ -13,14 +13,17 @@ import type { AmbienceId } from '../../../core/services/ambience/ambience-regist
 import type { BossSceneBgm } from '../../../shared/config/music-registry';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { KEEPER_REVEAL_CUES, playRevealBeat } from './boss-reveal';
-import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
+import { overBackdrop, placeStoryActor, placeStoryProp, loadStoryImage, loadStoryProp, loadStorySheet, storyPropTextureKey, type StoryBackdrop, type StoryProp } from '../../story/scenes/story-backdrops';
+import { LANTERN_ART } from '../../story/config/lantern-art.config';
 import { BACKDROP_UNDER_CAST_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { DUNGEON_ACTOR_DEPTH, dungeonActorDepth } from '../../../shared/lib/pokemon-sprite/dungeon-depth';
 import { legendRingFrame, playLegendRings } from '../../../shared/lib/cutscene-stage/legend-rings';
 import { hideSilhouette, showSilhouette } from '../../../shared/lib/cutscene-stage/silhouette';
+import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { lightKeeperFire, type KeeperFire, type KeeperFireArtLoader } from './keeper-fire';
+import { hangKeeperHoard, type KeeperHoard, type KeeperHoardArtLoader } from './keeper-hoard';
 import { KeeperChains, type KeeperChainAnchor, type KeeperChainState } from './keeper-chains';
 import type { BodyJoint } from '../../../shared/lib/sprites/body-joints';
 import { DIR_ORDER } from '../../../shared/lib/grid/grid-util';
@@ -199,6 +202,7 @@ export type KeeperDirection =
     | { prompt: string }
     | KeeperCueDirection
     | KeeperFireDirection
+    | KeeperHoardDirection
     | KeeperChainsDirection
     | KeeperCreditsDirection
     | KeeperStagingDirection;
@@ -216,6 +220,21 @@ export type KeeperDirection =
 export interface KeeperFireDirection {
     fire: 'lit' | 'out';
     at?: { x: number; y: number };
+}
+
+/**
+ * Pecharunt's hoard on the Keeper's stage (doc 71 A4-5c, §15 item 10:
+ * `keeper-hoard.ts`). Like the fire, it is the stage's: `{ hoard: 'hang' }`
+ * hangs everything ever taken in the arena's dark above the room, swaying
+ * (held still under Reduce motion), through every later block of that half
+ * of the scene; `{ hoard: 'lift' }` sends it all up and out of sight with a
+ * sweep of motes (a fade where it hangs under Reduce motion), and the scene
+ * goes on at once while it rises. A lift with nothing hanging (the outro's
+ * stage is a new one) hangs it first, already there. A floor encounter's
+ * runner drops the direction, and a scene pack has no hoard.
+ */
+export interface KeeperHoardDirection {
+    hoard: 'hang' | 'lift';
 }
 
 /**
@@ -285,7 +304,7 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
     'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'dance', 'rings', 'fire', 'chains',
-    'silhouette', 'shade', 'ascend', 'sky', 'credits',
+    'hoard', 'silhouette', 'shade', 'ascend', 'sky', 'credits',
 ] as const;
 
 /**
@@ -582,6 +601,17 @@ export interface KeeperSceneSpec {
      */
     waveBreaks?: readonly KeeperWaveBreak[];
     /**
+     * A Hiding floor's peeks (doc 71 §15 item 7, `hiding-floor.config.ts`):
+     * one block a peek, in the order the team follows them. Each is said on
+     * the live floor, before the Keeper is on the board, as the mask bush
+     * shows at that peek's tile (only the lines, `{ sfx }` and the staging
+     * directions a floor plays: `floorEncounterBeats`). When the floor
+     * could not play them (a party with a member whose build does not
+     * speak the `hiding` phase), the intro says them first instead
+     * (`BossEncounterContext.peeksPlayed`).
+     */
+    peeks?: readonly KeeperBlock[];
+    /**
      * No fight (doc 68 A2-4c, Jirachi going to sleep): `challenge` is not
      * said, and the outro, its choice, the reward and `after` all play in
      * the intro, which ends by passing the floor without a fight
@@ -702,6 +732,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     }
     for (const change of spec.formeChanges ?? []) beats(everyBeat(change.beats));
     for (const wave of spec.waveBreaks ?? []) beats(everyBeat(wave.beats));
+    for (const peek of spec.peeks ?? []) beats(everyBeat(peek));
     if (spec.reward) keys.push(spec.reward.key);
     return keys;
 }
@@ -761,6 +792,8 @@ export class KeeperStage {
     private readonly facings = new Map<string, Direction8>();
     /** The stage's fire (`{ fire }`), burning or gone to its cold ring; it comes down with the stage. */
     private fire: KeeperFire | null = null;
+    /** The stage's hoard (`{ hoard }`), hanging or lifting; it comes down with the stage. */
+    private hoard: KeeperHoard | null = null;
     /** The stage's chains (`{ chains }`), made on the first; they come down with the stage. */
     private chainRig: KeeperChains | null = null;
     private destroyed = false;
@@ -900,6 +933,39 @@ export class KeeperStage {
         await this.fire?.out();
     }
 
+    /**
+     * `{ hoard: 'hang' }`: hang the hoard round the Keeper's tile. One
+     * already hanging stays as it is. `atOnce` hangs it already there.
+     */
+    async hangHoard(atOnce = false): Promise<void> {
+        if (this.destroyed || this.hoard?.state === 'hanging') return;
+        this.hoard?.destroy();
+        this.hoard = null;
+        const keeper = { x: tileToWorld(this.ctx.bossTile.x), y: tileToWorld(this.ctx.bossTile.y) };
+        const hoard = await hangKeeperHoard(this.ctx.scene, keeper, DungeonConfig.TILE.TILE_SIZE, {
+            reducedMotion: () => motionReduced(this.ctx),
+            loader: keeperHoardLoader(this.ctx.scene),
+            atOnce,
+        });
+        // The scene ended, or the stage came down, while its art loaded.
+        if (this.destroyed || this.ctx.isActive?.() === false) {
+            hoard.destroy();
+            return;
+        }
+        this.hoard = hoard;
+    }
+
+    /** `{ hoard: 'lift' }`: send the hoard up (hung first, at once, when nothing hangs); the scene does not wait for it. */
+    async liftHoard(): Promise<void> {
+        if (this.hoard?.state !== 'hanging') await this.hangHoard(true);
+        this.hoard?.lift();
+    }
+
+    /** The stage's hoard, for a spec; null before the first `{ hoard }`. */
+    get hoardState(): KeeperHoard['state'] | null {
+        return this.hoard?.state ?? null;
+    }
+
     /** The stage's chains, for a spec; null before the first `{ chains }`. */
     get chains(): KeeperChains | null {
         return this.chainRig;
@@ -938,6 +1004,8 @@ export class KeeperStage {
         this.facings.clear();
         this.fire?.destroy();
         this.fire = null;
+        this.hoard?.destroy();
+        this.hoard = null;
         this.chainRig?.destroy();
         this.chainRig = null;
     }
@@ -948,6 +1016,16 @@ function keeperFireLoader(scene: Phaser.Scene): KeeperFireArtLoader {
     return {
         ring: async () => ((await loadStoryProp(scene, 'campfire')) ? storyPropTextureKey('campfire') : null),
         strip: (key, path, frame) => loadStorySheet(scene, key, path, frame),
+    };
+}
+
+/** The hoard's art off the CDN: the front door prop, and the festival's paper lantern (its whole sheet, hook and all: it hangs). */
+function keeperHoardLoader(scene: Phaser.Scene): KeeperHoardArtLoader {
+    return {
+        art: async kind => {
+            if (kind === 'door') return (await loadStoryProp(scene, 'doorDusk')) ? storyPropTextureKey('doorDusk') : null;
+            return (await loadStoryImage(scene, LANTERN_ART.texture, LANTERN_ART.path, LANTERN_ART.loadTimeoutMs)) ? LANTERN_ART.texture : null;
+        },
     };
 }
 
@@ -1029,6 +1107,9 @@ async function sayBeats(
             else if ('fire' in entry) {
                 if (entry.fire === 'lit') await bounded(stage?.lightFire(entry.at ?? KEEPER_FIRE_OFFSET) ?? Promise.resolve());
                 else await bounded(stage?.putOutFire() ?? Promise.resolve());
+            } else if ('hoard' in entry) {
+                if (entry.hoard === 'hang') await bounded(stage?.hangHoard() ?? Promise.resolve());
+                else await bounded(stage?.liftHoard() ?? Promise.resolve());
             } else if ('enter' in entry) await stage?.enter(entry.enter);
             else if ('leave' in entry) await stage?.leave(entry.leave);
             else if ('black' in entry) {
@@ -1065,7 +1146,10 @@ async function sayBeats(
                     sky = null;
                 } else {
                     if (!sky) {
-                        const raising = raiseSkyOfWells(ctx.scene, { reducedMotion: () => motionReduced(ctx) });
+                        const raising = raiseSkyOfWells(ctx.scene, {
+                            reducedMotion: () => motionReduced(ctx),
+                            pulses: () => ctx.skyPulses?.() ?? null,
+                        });
                         sky = (await bounded(raising)) ?? null;
                         // A sky that comes up after its deadline is nobody's: it goes as it arrives.
                         if (!sky) void raising.then(late => late.destroy(), () => undefined);
@@ -1255,6 +1339,15 @@ export async function offerWitnessedSkip(ctx: BossEncounterContext): Promise<voi
  * their lines and their staging; the choices, their replies, the fight, the
  * reward and the beat writes all still happen.
  */
+/**
+ * The intro as this floor says it: a Hiding floor's peeks first when the
+ * floor did not play them (`KeeperSceneSpec.peeks`), then the intro.
+ */
+export function introBlock(ctx: Pick<BossEncounterContext, 'peeksPlayed'>, spec: Pick<KeeperSceneSpec, 'intro' | 'peeks'>): KeeperBlock {
+    if (!spec.peeks?.length || ctx.peeksPlayed) return spec.intro;
+    return [...spec.peeks.flat(), ...spec.intro];
+}
+
 function heardBlock(ctx: BossEncounterContext, block: KeeperBlock, holds: (condition: KeeperCondition) => boolean): KeeperBeat[] {
     if (ctx.witnessedSkip?.skipped === true) return [];
     return resolveKeeperBlock(block, holds);
@@ -1467,7 +1560,7 @@ async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, 
         if (!active()) return;
         player.face('up');
         ctx.setEncounterStep?.('keeper.intro');
-        await sayBeats(ctx, spec, heardBlock(ctx, spec.intro, holds), stage);
+        await sayBeats(ctx, spec, heardBlock(ctx, introBlock(ctx, spec), holds), stage);
         if (!active()) return;
 
         if (spec.choice) {
