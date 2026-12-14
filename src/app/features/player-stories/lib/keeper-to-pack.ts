@@ -64,6 +64,9 @@ import { describeKeeperCondition } from '../../town/lib/story-script/story-scrip
  *   blocks stay, as lines.
  * - A `{ hoard }` (Pecharunt's hanging things, `keeper-hoard.ts`) is
  *   dropped and reported as `hoard`: a pack has no hoard to hang or lift.
+ * - A line's `voice` (the Loyal Three's bound and free voices,
+ *   `KeeperLine.voice`) is dropped and not reported: a pack line has no
+ *   voice, and the line is kept whole, its words saying what the voice did.
  *
  * Pure, and the only code (with PS-3's catalog converter) that reads a
  * Keeper scene for the player's stories, so a change to a Keeper field
@@ -355,6 +358,7 @@ class KeeperConverter {
             ...(line.emotion ? { emotion: line.emotion } : {}),
             ...(line.thought ? { thought: true as const } : {}),
             ...(line.offstage ? { offstage: true as const } : {}),
+            // No `voice` (KeeperLine.voice): a pack line has none, and the words carry it.
         };
     }
 

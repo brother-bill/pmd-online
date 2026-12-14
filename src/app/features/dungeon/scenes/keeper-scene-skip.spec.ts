@@ -243,3 +243,27 @@ describe('the skip for a witnessed Keeper scene (doc 68 §3.8)', () => {
         expect(h.passWithoutFight).toHaveBeenCalledTimes(1);
     });
 });
+
+// Not the skip: the runner's line mapping, on this file's harness.
+describe("the Keeper runner hands a line's voice to the story box (StoryLine.voice, doc 71 §5)", () => {
+    it('says a bound line bound and a free line free, and a line with no voice with none', async () => {
+        const voiced: KeeperSceneSpec = {
+            mood: 'calm',
+            intro: [{ who: 'keeper', key: 'intro.bound', voice: 'bound' }],
+            challenge: [{ who: 'keeper', key: 'challenge.plain' }],
+            outro: [
+                { who: 'keeper', key: 'outro.free', voice: 'free' },
+                { who: 'keeper', key: 'outro.thought', voice: 'free', thought: true },
+            ],
+        };
+        const h = harness();
+        await playScene(h, voiced);
+        const lines = h.say.mock.calls.flatMap(([batch]) => batch).filter((entry): entry is StoryLine => typeof entry !== 'string');
+        const voiceOf = (key: string) => lines.find(entry => entry.text === key);
+        expect(voiceOf('intro.bound')?.voice).toBe('bound');
+        expect(voiceOf('outro.free')?.voice).toBe('free');
+        expect(voiceOf('outro.thought')).toMatchObject({ voice: 'free', thought: true });
+        expect(voiceOf('challenge.plain')).toBeDefined();
+        expect(voiceOf('challenge.plain')).not.toHaveProperty('voice');
+    });
+});

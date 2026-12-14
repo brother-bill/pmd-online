@@ -14,7 +14,17 @@ import {
 } from './keeper-scene';
 import { AZELF_FIRST } from './keeper-scenes.act2';
 import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID } from './keeper-scenes.act3';
-import { ACT4_KEEPER_SCENES, CHIME_LOST_AND_FOUND, CREDITS_VOWS, DARKRAI_MOUTH, PECHARUNT_FIRST, THIRD_VOW_CHOICE_ID } from './keeper-scenes.act4';
+import {
+    ACT4_KEEPER_SCENES,
+    CHIME_LOST_AND_FOUND,
+    CREDITS_VOWS,
+    DARKRAI_MOUTH,
+    FEZANDIPITI_FIRST,
+    MUNKIDORI_FIRST,
+    OKIDOGI_FIRST,
+    PECHARUNT_FIRST,
+    THIRD_VOW_CHOICE_ID,
+} from './keeper-scenes.act4';
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
 import { storySfxCue } from '../../story/config/story-sound.config';
 import { keeperSceneAnimations } from './cutscene-assets';
@@ -327,5 +337,53 @@ describe("Pecharunt's credits (doc 71 A4-6a): the roll, not narrated boxes", () 
             expect(enNode(`${P}.${gone}`)).toBeUndefined();
         }
         for (const kept of ['1', '3', '5', '7', '8', '9']) expect(spoken).toContain(`${P}.${kept}`);
+    });
+});
+
+describe("The Loyal Three's voices (doc 71 §5, §15 item 6): bound while the chain holds, free from the snap until it re-forms", () => {
+    const LOYAL = { OKIDOGI_FIRST, MUNKIDORI_FIRST, FEZANDIPITI_FIRST } as const;
+    const lines = (beats: readonly KeeperBeat[]): KeeperLine[] => beats.filter((entry): entry is KeeperLine => !isKeeperDirection(entry));
+    const keeperVoices = (beats: readonly KeeperBeat[]) => lines(beats).filter(line => line.who === 'keeper').map(line => line.voice);
+    /** The outro split at its chain directions: held, glows taut, breaks, re-forms. */
+    const outroAt = (spec: KeeperSceneSpec) => {
+        const outro = spec.outro as KeeperBeat[];
+        const chains = outro.flatMap((entry, at) => (isKeeperDirection(entry) && 'chains' in entry ? [at] : []));
+        // NECK_CHAIN_HELD, taut, release, then NECK_CHAIN_REFORMS (the one that reaches back down).
+        const reforms = outro.findIndex(entry => isKeeperDirection(entry) && 'chains' in entry && 'from' in entry && !('reach' in entry));
+        return { outro, release: chains[2]!, reforms };
+    };
+
+    for (const [name, spec] of Object.entries(LOYAL)) {
+        it(`${name}: bound before the fight and through it`, () => {
+            const before = [...(spec.intro as KeeperBeat[]), ...(spec.challenge as KeeperBeat[])];
+            expect(keeperVoices(before).length).toBeGreaterThan(0);
+            expect(new Set(keeperVoices(before))).toEqual(new Set(['bound']));
+        });
+
+        it(`${name}: free from the break to the re-forming, bound again after it and in the parting reply`, () => {
+            const { outro, release, reforms } = outroAt(spec);
+            expect(outro[release]).toEqual({ chains: 'keeper', state: 'release' });
+            expect(reforms).toBeGreaterThan(release);
+            const free = keeperVoices(outro.slice(release, reforms));
+            expect(free.length).toBeGreaterThan(0);
+            expect(new Set(free)).toEqual(new Set(['free']));
+            const after = keeperVoices(outro.slice(reforms));
+            expect(after.length).toBeGreaterThan(0);
+            expect(new Set(after)).toEqual(new Set(['bound']));
+            expect(keeperVoices(spec.outroChoice?.replies['kind'] ?? [])).toEqual(['bound']);
+        });
+
+        it(`${name}: only the Keeper's own lines carry a voice`, () => {
+            const others = lines(keeperSceneBeats(spec)).filter(line => line.who !== 'keeper');
+            expect(others.length).toBeGreaterThan(0);
+            for (const line of others) expect(line.voice, line.key).toBeUndefined();
+        });
+    }
+
+    it('no other Act 4 scene speaks in a voice', () => {
+        const voiced = Object.entries(ACT4_KEEPER_SCENES)
+            .filter(([, spec]) => lines(keeperSceneBeats(spec)).some(line => line.voice !== undefined))
+            .map(([name]) => name);
+        expect(voiced.sort()).toEqual(Object.keys(LOYAL).sort());
     });
 });
