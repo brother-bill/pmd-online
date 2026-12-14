@@ -10,9 +10,14 @@ The table that sorts all 52 rows is
 `src/app/shared/config/flat-furniture-3d.config.ts` (`FLAT_FURNITURE_3D`).
 The ten slots are in `src/app/shared/config/model-registry.ts`, each a
 `placeholder('<id>')` named by its furniture id. Until a slot ships, its
-piece is hidden in 3D (`hiddenIn3d`). The one exception is the clover patch,
-which stands as the shipped `scenery_grass_clump` meanwhile. The plain
-`weeds` row already uses that clump and needs no model of its own.
+piece is hidden in 3D (`hiddenIn3d`), unless its entry names a shipped
+stand-in (`meanwhile`). Four do. The clover patch stands as the shipped
+`scenery_grass_clump`. The three cushions stand as a whole-room set's floor
+cushion (#6016): `cushion` and `yarn_cushion` as Emberglow Parlor's square,
+red, tufted `ember_floor_cushion`, and `pokeball_cushion` as Snug Burrow's round
+`burrow_floor_cushion`. A stand-in retires itself the moment the row's own
+slot ships. The plain `weeds` row already uses the clump and needs no model
+of its own.
 
 Nothing reads the table yet. The room and the yard pick it up in later
 #4720 tickets, so a model that ships before those tickets land waits in the
