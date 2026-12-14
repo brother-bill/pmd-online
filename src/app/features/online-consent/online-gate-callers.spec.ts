@@ -6,14 +6,15 @@ import { APP_ROOT, appSourceFiles, appSourceText } from '../../../testing/app-so
  * Every online mode a player starts goes through the online-play gate
  * (`OnlineConsentService`) before it opens a room: a P2P party
  * (`PartySessionService.createParty` / `joinParty`, which the tables, spars,
- * the café and home visits all ride) or Zosma (`joinWorld`).
+ * the café and home visits all ride) or Zosma (`joinWorld`, and `moveWorld`,
+ * which opens another world's room beside the one held).
  *
  * So a file outside the session itself that opens one of those rooms must
  * also ask the gate, or be listed here with why it need not. A new entry
  * point that does neither fails, which is the point: it is how an online
  * mode would ship without the notice.
  */
-const OPENS_A_ROOM = /\.(joinParty|createParty|joinWorld)\(/;
+const OPENS_A_ROOM = /\.(joinParty|createParty|joinWorld|moveWorld)\(/;
 const ASKS_THE_GATE = /\bOnlineConsentService\b/;
 
 /** Files that open a room without asking the gate themselves, and why that is right. */
