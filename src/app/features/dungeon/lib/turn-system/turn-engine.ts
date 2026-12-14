@@ -101,6 +101,7 @@ import {
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
     abilityBlocksWeatherChip,
+    abilityClearsScreensOnFloorEntry,
     abilityNamed,
     hasAbilityMechanic,
 } from './ability-engine';
@@ -227,6 +228,9 @@ import type { EngineRoundDiagnostics } from '../../../../shared/types/engine-rou
  */
 const FAINTED = 'dungeon.log.combat.fainted';
 const REVIVED = 'dungeon.log.item.revived';
+
+/** The screens Screen Cleaner takes down (Aurora Veil lays these two as well). */
+const SCREEN_CLEANER_CLEARS: readonly StatusType[] = ['reflect', 'lightScreen'];
 
 /**
  * `ENTITY_DEFEATED.defeatedBy` for an enemy no blow felled: the floor's own
@@ -1579,6 +1583,7 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.applyFloorEntryPickup();
+            this.applyScreenCleaner(this.everyoneOnFloor());
         }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
@@ -3204,6 +3209,9 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.enemies.push(enemy);
         this.ppTracker.initEntity(enemy.id, enemy.moves);
+        // A Screen Cleaner that walks onto the floor mid-way clears it as
+        // one there from the start would (the main series' switch-in).
+        this.applyScreenCleaner([enemy]);
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -6613,6 +6621,31 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (taken.length > 0) {
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: taken, cause: 'pickup' });
+        }
+    }
+
+    /**
+     * Screen Cleaner: when one of `arrivals` holds it (everyone, as a floor
+     * begins; a late spawn, as it lands), Reflect and Light Screen end on
+     * every Pokémon on the floor, both sides. One line names the holder,
+     * and only when a screen actually came down. A teammate's mirror is
+     * left to its own client, which sees the same arrival. No draws.
+     */
+    private applyScreenCleaner(arrivals: readonly DungeonEntity[]): void {
+        const cleaner = arrivals.find(body => body.stats.hp > 0 && abilityClearsScreensOnFloorEntry(body));
+        if (!cleaner) return;
+        let cleared = false;
+        for (const body of this.everyoneOnFloor()) {
+            if (body.isRemotePeer) continue;
+            for (const screen of SCREEN_CLEANER_CLEARS) {
+                if (this.statusEngine.cure(body, screen)) cleared = true;
+            }
+        }
+        if (cleared) {
+            this.addMessage('dungeon.log.ability.screens-cleared', {
+                name: who(cleaner),
+                ability: abilityNamed(cleaner, 'floorEntryClearScreens'),
+            });
         }
     }
 
