@@ -68,14 +68,14 @@ async function clearBoss(scene: DungeonScene): Promise<void> {
 describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)', () => {
     let run: DungeonRunService;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         // A follower obeying the starter's run start: same run id, the
         // starter's word that Uxie's scene plays on the boss floor.
         run.startRun(FOGGY, 77);
         run.setRunInstanceId('shared-run');
-        run.setPartyStory({ beat: 'act2.uxie', starter: false });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: false });
     });
 
     afterEach(() => TestBed.resetTestingModule());
@@ -120,7 +120,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
         // same shared run id, landing on the party's floor.
         run.startRun(FOGGY, 77);
         run.setRunInstanceId('shared-run');
-        run.setPartyStory({ beat: 'act2.uxie', starter: false });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: false });
         run.setJoiningInProgress();
         walk([4]);
         const { scene, director } = makeScene(run, 'act2.uxie');
@@ -132,7 +132,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('the host decides: a guest whose own beat is due plays nothing when the starter’s save has none', async () => {
-        run.setPartyStory({ beat: null, starter: false });
+        await run.setPartyStory({ beat: null, starter: false });
         walk([1, 2, 3, 4]);
         const { scene, director } = makeScene(run, 'act2.uxie');
 
@@ -143,7 +143,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('the starter plays its own beat whatever its tally', async () => {
-        run.setPartyStory({ beat: 'act2.uxie', starter: true });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: true });
         const { scene, director } = makeScene(run, 'act2.uxie');
 
         await clearBoss(scene);
@@ -153,7 +153,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('a follower of a starter too old to say keeps its own save’s beat', async () => {
-        run.setPartyStory(null);
+        await run.setPartyStory(null);
         const { scene, director } = makeScene(run, 'act2.uxie');
 
         await clearBoss(scene);
@@ -161,11 +161,11 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
         expect(director.played).toHaveBeenCalledTimes(1);
     });
 
-    it('carries the starter’s word to a rejoiner', () => {
+    it('carries the starter’s word to a rejoiner', async () => {
         expect(run.describeForParty(3)?.storyBeat).toBe('act2.uxie');
-        run.setPartyStory({ beat: null, starter: true });
+        await run.setPartyStory({ beat: null, starter: true });
         expect(run.describeForParty(3)?.storyBeat).toBe('');
-        run.setPartyStory(null);
+        await run.setPartyStory(null);
         expect(run.describeForParty(3)?.storyBeat).toBeUndefined();
     });
 });

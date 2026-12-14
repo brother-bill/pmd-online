@@ -150,7 +150,8 @@ export type DungeonWeather =
  * radius"). EoS's own three levels, named rather than numbered:
  *
  *  - `none` — everything is drawn, which is what every floor did before the
- *    feature existed and what every floor still does today.
+ *    feature existed and what every floor but the Chasm descent's dark band
+ *    (doc 71 §8) still does today.
  *  - `dim`  — a wider hall radius; the floor reads as gloomy, not blind.
  *  - `dark` — EoS's canon 2 tiles in a hall; a room you stand IN is lit whole.
  */
@@ -199,6 +200,9 @@ export interface DungeonDef {
      * the owner, so the mechanic ships built and switched OFF, and turning a
      * dungeon on is a one-line edit here in review.
      * `records/handoffs/2026-09-21-darkness-floors.md` proposes which rows.
+     * The one place it is on is a story descent's capped copy: the Chasm's
+     * B30F to B39F without the Stellar Lamp (doc 71 §8,
+     * `StoryDescentDef.dark`, `storyDescentDungeon`).
      */
     darkness?: DungeonDarkness;
     /**
@@ -548,7 +552,8 @@ export function weatherPoolFor(dungeon: DungeonDef): DungeonWeather[] {
 
 /**
  * This floor's visibility level. `none` unless the dungeon declares
- * otherwise, which today is every dungeon — see `DungeonDef.darkness`.
+ * otherwise: no registry row does, and the one def that does is a story
+ * descent's copy (the Chasm's dark band) — see `DungeonDef.darkness`.
  *
  * Bands are matched in order and the FIRST hit wins, so an overlapping pair
  * is a readable override ("dark from 20 down, except 25–27") rather than an
