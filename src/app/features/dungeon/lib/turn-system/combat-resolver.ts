@@ -85,6 +85,7 @@ import {
     abilityBlocksStatDrop,
     abilitySurvivesOHKO,
     abilityBlocksMoveFlag,
+    abilityTurnsStatusMove,
     abilityBlocksSecondaries,
     abilityCritBonus,
     abilityCritsPoisoned,
@@ -1866,6 +1867,22 @@ export class CombatResolver {
                 move: moveName,
             });
         }
+        // Good as Gold and Magic Bounce turn Roar and Whirlwind away. A
+        // bounce would blow the user off instead, which nothing here builds,
+        // so Magic Bounce refuses them as Good as Gold does (its line says so).
+        const turned = withAbilitiesSuppressed(
+            attacker,
+            target,
+            () => abilityTurnsStatusMove(target, pmdGenerations.get(9).moves.get(moveName)),
+            moveName,
+        );
+        if (turned && attacker.id !== target.id) {
+            return logLine('dungeon.log.ability.blocked-move', {
+                name: who(target),
+                ability: turned.ability,
+                move: moveName,
+            });
+        }
         if (abilityResistsWarp(target)) {
             return logLine('dungeon.log.ability.suction-cups', {
                 name: who(target),
@@ -2572,6 +2589,49 @@ export class CombatResolver {
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };
+        }
+
+        // Good as Gold and Magic Bounce: a status move another Pokémon aims
+        // at the holder fails, or lands on its user instead. Beside
+        // Soundproof and for its reasons: before the accuracy roll, so it
+        // holds against a sure hit and is never a miss to profit from. The
+        // bounce resolves the same move from the holder at the user, all of
+        // it (accuracy, Protect, the user's own abilities), and a bounced
+        // move is not bounced again (`StrikeUse.bounced`). Draws nothing
+        // unless the holder is there to turn it.
+        if (!typeless && target.id !== attacker.id && move?.category === 'Status') {
+            const turned = abilityTurnsStatusMove(target, pmdGenerations.get(9).moves.get(moveName), use.bounced);
+            if (turned?.kind === 'block') {
+                const blocked = logLine('dungeon.log.ability.blocked-move', {
+                    name: who(target),
+                    ability: turned.ability,
+                    move: moveName,
+                });
+                context.addMessage(blocked);
+                return {
+                    hit: false,
+                    damage: 0,
+                    messages: [blocked],
+                    targetDefeated: false,
+                    targetId: target.id,
+                    ...moveVfx(move),
+                    attackerPosition: { ...attacker.position },
+                    targetPosition: { ...target.position },
+                };
+            }
+            if (turned?.kind === 'bounce') {
+                const bounced = logLine('dungeon.log.ability.bounced', {
+                    name: who(target),
+                    ability: turned.ability,
+                    move: moveName,
+                });
+                context.addMessage(bounced);
+                const back = this.resolveSingleTarget(target, attacker, moveName, context, false, 1, {
+                    ...use,
+                    bounced: true,
+                });
+                return { ...back, messages: [bounced, ...back.messages] };
+            }
         }
 
         // Pollen Puff on a teammate (`allyHeal`, move-rules/ally-heal.ts): a

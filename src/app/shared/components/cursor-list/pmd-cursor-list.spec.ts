@@ -1,5 +1,6 @@
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { Component, signal } from '@angular/core';
+import { Directionality } from '@angular/cdk/bidi';
+import { Component, EventEmitter, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -409,6 +410,125 @@ describe('appPmdCursorList', () => {
         // …and the next key press continues from there, not from row 0.
         await press('ArrowDown');
         expect(buttons()[3].getAttribute('aria-current')).toBe('true');
+    });
+
+    /**
+     * A sideways touch swipe (doc 29 §3.4, `DragPage`): one page per swipe,
+     * the lift's click pressing nothing, a mouse drag and a tap left alone,
+     * and the vertical pan left to the browser for the dialog's column.
+     */
+    describe('a sideways swipe', () => {
+        const MIN = BALANCE.listDragPageMinPx;
+
+        function pointer(target: Element, type: string, x: number, y: number, pointerType = 'touch'): void {
+            target.dispatchEvent(
+                new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 7, pointerType, clientX: x, clientY: y }),
+            );
+        }
+
+        /** Down on `target`, lifted `dx` px sideways, then the click a lift sends (`detail` 1). */
+        async function swipe(target: Element, dx: number, pointerType = 'touch', dy = 0): Promise<void> {
+            pointer(target, 'pointerdown', 200, 100, pointerType);
+            pointer(target, 'pointerup', 200 + dx, 100 + dy, pointerType);
+            target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+        }
+
+        function app(): HostComponent {
+            return fixture.componentInstance;
+        }
+
+        it('leaves the browser the vertical pan only, on the host itself', () => {
+            // jsdom's style declaration drops `touch-action` (it knows no such
+            // property), so the binding is read where Angular writes it.
+            const set = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+            const again = TestBed.createComponent(HostComponent);
+            again.detectChanges();
+            const list = (again.nativeElement as HTMLElement).querySelector<HTMLElement>('.list')!;
+            const written = set.mock.calls
+                .filter((_, i) => set.mock.contexts[i] === list.style)
+                .map(([name, value]) => `${name}: ${value}`);
+            set.mockRestore();
+            expect(written).toContain('touch-action: pan-y');
+            again.destroy();
+        });
+
+        it('a swipe to the left turns ONE page, to the right turns back, and the lift presses no row', async () => {
+            await swipe(buttons()[1], -(MIN + 40));
+            expect(windowStart()).toBe(PAGE + 1);
+            expect(counter()).toBe('Page 2 / 3');
+            expect(app().activated).toBeNull();
+
+            await swipe(buttons()[0], MIN + 1);
+            expect(windowStart()).toBe(1);
+            expect(app().activated).toBeNull();
+        });
+
+        it('is mirrored when the list reads right to left', async () => {
+            TestBed.resetTestingModule();
+            await TestBed.configureTestingModule({
+                imports: [HostComponent],
+                providers: [
+                    { provide: TranslationService, useValue: transStub },
+                    { provide: Directionality, useValue: { value: 'rtl', valueSignal: signal('rtl'), change: new EventEmitter() } },
+                ],
+            }).compileComponents();
+            fixture = TestBed.createComponent(HostComponent);
+            fixture.detectChanges();
+            host = fixture.nativeElement as HTMLElement;
+            await swipe(buttons()[0], MIN + 10);
+            expect(windowStart()).toBe(PAGE + 1);
+        });
+
+        it('a tap, a short slip and a mostly vertical drag turn nothing, and the tap still presses', async () => {
+            await swipe(buttons()[2], 0);
+            expect(app().activated).toBe(2);
+            app().activated = null;
+
+            await swipe(buttons()[1], -(MIN - 1));
+            expect(windowStart()).toBe(1);
+            expect(app().activated).toBe(1);
+            app().activated = null;
+
+            await swipe(buttons()[1], -(MIN + 10), 'touch', MIN + 40);
+            expect(windowStart()).toBe(1);
+        });
+
+        it('a mouse drag turns nothing: a mouse has the chevrons and the wheel', async () => {
+            await swipe(buttons()[1], -(MIN + 80), 'mouse');
+            expect(windowStart()).toBe(1);
+            // A mouse drag that ends on the row it started on is a click.
+            expect(app().activated).toBe(1);
+        });
+
+        it('pulls focus to the new page only when focus was already in the list', async () => {
+            // Focus on a row (beforeEach): the cursor row follows, as for PgDn.
+            await swipe(buttons()[1], -(MIN + 10));
+            expect(document.activeElement).toBe(buttons()[0]);
+            expect(buttons()[0].textContent).toContain(`Item ${PAGE}`);
+
+            // Focus on the ▼ chevron: a swipe turns the page and leaves it there.
+            const next = chevrons()[1];
+            next.focus();
+            await swipe(buttons()[0], -(MIN + 10));
+            expect(windowStart()).toBe(2 * PAGE + 1);
+            expect(document.activeElement).toBe(next);
+        });
+
+        it('a keyboard press after a swipe is not swallowed', async () => {
+            const row = buttons()[1];
+            pointer(row, 'pointerdown', 200, 100);
+            pointer(row, 'pointerup', 200 - MIN - 10, 100);
+            fixture.detectChanges();
+            await fixture.whenStable();
+            fixture.detectChanges();
+            // The lift sent no click; the next Enter's click (`detail` 0) presses.
+            expect(windowStart()).toBe(PAGE + 1);
+            buttons()[0].dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 }));
+            expect(app().activated).toBe(PAGE);
+        });
     });
 });
 

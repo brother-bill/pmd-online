@@ -51,7 +51,8 @@ function press(target: Element, key: string): KeyboardEvent {
                                 ngGridCellWidget
                                 [class.on]="slot.active"
                                 [attr.aria-label]="slot.item"
-                                (focus)="g.pointTo(slot.index)">
+                                (focus)="g.pointTo(slot.index)"
+                                (click)="pressed.push(slot.item)">
                                 {{ slot.item }}
                             </button>
                         </span>
@@ -68,6 +69,22 @@ function press(target: Element, key: string): KeyboardEvent {
 })
 class IconHostComponent {
     readonly items = signal(Array.from({ length: 15 }, (_, i) => `item-${i}`));
+    /** The cells a click pressed (a cell's tap opens its actions in a dialog). */
+    readonly pressed: string[] = [];
+}
+
+/** A pointer event as a finger (or a mouse) sends it, at viewport px. */
+function pointer(target: Element, type: string, x: number, y: number, pointerType = 'touch'): void {
+    target.dispatchEvent(
+        new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 3, pointerType, clientX: x, clientY: y }),
+    );
+}
+
+/** Down on `target`, lifted `dx` px sideways, then the click a lift sends (`detail` 1). */
+function swipeOn(target: Element, dx: number, pointerType = 'touch', dy = 0): void {
+    pointer(target, 'pointerdown', 300, 100, pointerType);
+    pointer(target, 'pointerup', 300 + dx, 100 + dy, pointerType);
+    target.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
 }
 
 describe('PmdIconGridDirective', () => {
@@ -326,6 +343,81 @@ describe('PmdIconGridDirective', () => {
         expect(root().querySelector('.icell.empty')).not.toBeNull();
         expect(grid().pageCount()).toBe(1);
     });
+
+    /** A sideways touch swipe (doc 29 §3.4, `DragPage`). */
+    describe('a sideways swipe', () => {
+        const MIN = BALANCE.listDragPageMinPx;
+
+        function cellButton(i: number): HTMLButtonElement {
+            return iconCells()[i].querySelector<HTMLButtonElement>('button')!;
+        }
+
+        it('leaves the browser the vertical pan only, on the host itself', () => {
+            // jsdom's style declaration drops `touch-action`, so the binding
+            // is read where Angular writes it.
+            const set = vi.spyOn(CSSStyleDeclaration.prototype, 'setProperty');
+            const again = TestBed.createComponent(IconHostComponent);
+            again.detectChanges();
+            const el = (again.nativeElement as HTMLElement).querySelector<HTMLElement>('.igrid')!;
+            const written = set.mock.calls
+                .filter((_, i) => set.mock.contexts[i] === el.style)
+                .map(([name, value]) => `${name}: ${value}`);
+            set.mockRestore();
+            expect(written).toContain('touch-action: pan-y');
+            again.destroy();
+        });
+
+        it('a swipe to the left turns ONE page, to the right turns back, and the lift opens no cell', () => {
+            swipeOn(cellButton(4), -(MIN + 60));
+            sync();
+            expect(grid().pageIndex()).toBe(1);
+            expect(fixture.componentInstance.pressed).toEqual([]);
+
+            swipeOn(cellButton(0), MIN + 1);
+            sync();
+            expect(grid().pageIndex()).toBe(0);
+            expect(fixture.componentInstance.pressed).toEqual([]);
+        });
+
+        it('past the last page it reports pageEdge, as PgDn does', () => {
+            const edges: (1 | -1)[] = [];
+            const sub = grid().pageEdge.subscribe(direction => edges.push(direction));
+            swipeOn(cellButton(0), -(MIN + 10));
+            sync();
+            swipeOn(cellButton(0), -(MIN + 10));
+            sync();
+            expect(grid().pageIndex()).toBe(1);
+            expect(edges).toEqual([1]);
+            sub.unsubscribe();
+        });
+
+        it('a tap still opens the cell; a short slip, a vertical drag and a mouse drag turn nothing', () => {
+            swipeOn(cellButton(2), 0);
+            expect(fixture.componentInstance.pressed).toEqual(['item-2']);
+            swipeOn(cellButton(2), -(MIN - 1));
+            swipeOn(cellButton(2), -(MIN + 5), 'touch', MIN + 30);
+            swipeOn(cellButton(2), -(MIN + 80), 'mouse');
+            sync();
+            expect(grid().pageIndex()).toBe(0);
+            expect(fixture.componentInstance.pressed).toEqual(['item-2', 'item-2', 'item-2', 'item-2']);
+        });
+
+        it('pulls focus to the new page only when focus was already in the grid', () => {
+            cellButton(1).focus();
+            sync();
+            swipeOn(cellButton(1), -(MIN + 10));
+            sync();
+            expect(grid().pageIndex()).toBe(1);
+            expect(root().querySelector('.igrid')!.contains(document.activeElement)).toBe(true);
+
+            const above = root().querySelector<HTMLButtonElement>('.above')!;
+            above.focus();
+            swipeOn(cellButton(0), MIN + 10);
+            sync();
+            expect(grid().pageIndex()).toBe(0);
+            expect(document.activeElement).toBe(above);
+        });
+    });
 });
 
 /**
@@ -536,6 +628,17 @@ describe('PmdIconGridDirective — external pages', () => {
         await settle();
         expect(host().turns).toEqual([1]);
         expect(grid().pageIndex()).toBe(1);
+    });
+
+    it('a sideways swipe pages the CONSUMER, and its lift presses nothing', async () => {
+        const MIN = BALANCE.listDragPageMinPx;
+        const clicked = vi.fn();
+        gridEl().addEventListener('click', clicked);
+        swipeOn(button(pCells()[3]), -(MIN + 20));
+        await settle();
+        expect(host().turns).toEqual([1]);
+        expect(grid().pageIndex()).toBe(1);
+        expect(clicked).not.toHaveBeenCalled();
     });
 
     it('does not steal focus for a page turned from OUTSIDE the grid', async () => {

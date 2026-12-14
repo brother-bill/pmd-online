@@ -13,6 +13,29 @@ const ABILITY_TUNING = BALANCE.abilities;
  */
 export type WeatherAbilityVerdict = 'rain' | 'sun' | 'sandstorm' | 'hail' | 'clear';
 
+/** The dex move flags an ability can make its holder immune to (`moveFlagImmunity`). */
+export type MoveFlagImmunity = 'sound' | 'bullet' | 'powder';
+
+/**
+ * Every major status (status-engine's `STATUS_META` rows marked `major`),
+ * and the drowsiness that comes before a sleep: what Leaf Guard (in sun)
+ * and Comatose keep off their holder. Napping is one, so Rest fails for
+ * either. Listed here because this file may not import the status engine;
+ * `holder-immunity-abilities.spec.ts` holds it to the table.
+ */
+export const MAJOR_STATUSES_AND_DROWSY: readonly StatusType[] = [
+    'sleep',
+    'yawn',
+    'napping',
+    'nightmare',
+    'poison',
+    'badPoison',
+    'burn',
+    'paralysis',
+    'freeze',
+    'petrified',
+];
+
 /** Every `WeatherAbilityVerdict`, for the parsers that read one off the wire. */
 export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain', 'sun', 'sandstorm', 'hail', 'clear'];
 
@@ -100,12 +123,13 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. Six of them are Explorers of
- * Sky's (Honey Gather, Klutz, Leaf Guard, Quick Feet, Slow Start, Stall):
- * each needs a piece this engine lacks (a weather read where a status
- * lands, a timed or conditional travel speed on floor entry, a held item
- * switch, the AI's ranged-move choice, Treasure Box contents). The rest
- * came after Explorers of Sky. `docs/audit/ability-coverage.md`
+ * lists them by name as not implemented yet. Five of them are Explorers of
+ * Sky's (Honey Gather, Klutz, Quick Feet, Slow Start, Stall): each needs a
+ * piece this engine lacks (a timed or conditional travel speed on floor
+ * entry, a held item switch, the AI's ranged-move choice, Treasure Box
+ * contents). Leaf Guard made six until the status engine learned to read
+ * the floor's sky where a status lands (`StatusEngine.getWeather`, #6486).
+ * The rest came after Explorers of Sky. `docs/audit/ability-coverage.md`
  * (`pnpm run audit:abilities`) lists every one, most common first, with the
  * species that hold it.
  */
@@ -163,8 +187,12 @@ export type PMDAbilityMechanic =
           /** Motor Drive: the absorbed hit makes the holder move one level faster. */
           boostSpeed?: boolean;
       }
-    /** The holder can never be afflicted by these statuses (Limber, Insomnia…). */
-    | { kind: 'statusImmunity'; statuses: StatusType[] }
+    /**
+     * The holder can never be afflicted by these statuses (Limber, Insomnia…).
+     * With `weather`, only while that sky is up: Leaf Guard's sun, read where
+     * the status lands (`StatusEngine.getWeather`).
+     */
+    | { kind: 'statusImmunity'; statuses: StatusType[]; weather?: string }
     /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…; Big Pecks: Defense only). */
     | { kind: 'statDropImmunity'; only?: 'atk' | 'def' | 'accuracy' }
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
@@ -207,8 +235,33 @@ export type PMDAbilityMechanic =
     | { kind: 'statChangeScalar'; scalar: number }
     /** Only super-effective (or typeless) damage reaches the holder (Wonder Guard). */
     | { kind: 'superEffectiveOnly' }
-    /** Moves carrying this dex flag cannot touch the holder (Soundproof; Bulletproof's `bullet`). */
-    | { kind: 'moveFlagImmunity'; flag: 'sound' | 'bullet' }
+    /**
+     * Moves carrying this dex flag cannot touch the holder (Soundproof;
+     * Bulletproof's `bullet`; Overcoat's `powder`, which keeps Effect Spore
+     * off it too).
+     */
+    | { kind: 'moveFlagImmunity'; flag: MoveFlagImmunity }
+    /** Sandstorm and hail never chip the holder (Overcoat). */
+    | { kind: 'weatherChipImmunity' }
+    /**
+     * Whatever reads "is this target asleep" counts the holder as asleep,
+     * though it acts as normal (Comatose). Bad Dreams and Hex read it
+     * (`countsAsAsleep` in the status engine).
+     */
+    | { kind: 'countsAsAsleep' }
+    /** Status moves other Pokémon aim at the holder fail (Good as Gold). */
+    | { kind: 'statusMoveImmunity' }
+    /**
+     * A status move another Pokémon aims at the holder, if the dex marks it
+     * as one that can be turned back (`reflectable`), is used on its user
+     * instead (Magic Bounce).
+     */
+    | { kind: 'reflectStatusMoves' }
+    /**
+     * A status move another Pokémon aims at the holder, if it can miss, rolls
+     * at `scalar` times its accuracy (Wonder Skin).
+     */
+    | { kind: 'statusMoveAccuracyScalar'; scalar: number }
     /** Sleep-family durations rolled on the holder are scaled (Early Bird). */
     | { kind: 'sleepDurationScalar'; scalar: number }
     /** No affliction on the holder outlasts `turns` (Natural Cure). */
@@ -1162,6 +1215,46 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         // up the drain's table, so a slow-down one step down cancels it.
         // The belly is the team's and its clock is the leader's.
         mechanic: { kind: 'bellyDrainSteps', steps: ABILITY_TUNING.gluttonyBellyDrainSteps },
+    },
+    'Leaf Guard': {
+        name: 'Leaf Guard',
+        description:
+            'In sunny weather no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it.',
+        // The sky is read where the status lands (`StatusEngine.getWeather`),
+        // so a status cast before the sun came out stays, as in the main series.
+        mechanic: { kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY], weather: 'sunny' },
+    },
+    Overcoat: {
+        name: 'Overcoat',
+        description:
+            "Powder and spore moves, such as Sleep Powder, Stun Spore and Spore, have no effect on it, and neither does an Effect Spore it strikes. Sandstorm and hail never take HP from it.",
+        mechanic: { kind: 'moveFlagImmunity', flag: 'powder' },
+        also: [{ kind: 'weatherChipImmunity' }],
+    },
+    Comatose: {
+        name: 'Comatose',
+        description:
+            'It is always half asleep, though it acts as normal, so no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it. Bad Dreams torments it as it would a sleeper, and Hex hits it as hard as it hits a Pokémon with a status.',
+        mechanic: { kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY] },
+        also: [{ kind: 'countsAsAsleep' }],
+    },
+    'Good as Gold': {
+        name: 'Good as Gold',
+        description:
+            "A status move another Pokémon aims at it fails, whoever uses it. A move that works on a whole team or the whole floor, such as Reflect or a weather, is not aimed at it and still works.",
+        mechanic: { kind: 'statusMoveImmunity' },
+    },
+    'Wonder Skin': {
+        name: 'Wonder Skin',
+        description:
+            'A status move another Pokémon aims at it lands half as often as it would anywhere else, if the move can miss at all.',
+        mechanic: { kind: 'statusMoveAccuracyScalar', scalar: ABILITY_TUNING.wonderSkinAccuracyScalar },
+    },
+    'Magic Bounce': {
+        name: 'Magic Bounce',
+        description:
+            'A status move another Pokémon aims at it that can be turned back, such as Thunder Wave, Growl, Spore or Leech Seed, bounces off it and lands on the Pokémon that used it instead. A bounced move is not bounced again, and Roar and Whirlwind just fail against it.',
+        mechanic: { kind: 'reflectStatusMoves' },
     },
 };
 
