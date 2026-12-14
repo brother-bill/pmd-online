@@ -16,6 +16,7 @@ import type {
     PlayerStoryTemplateEntry,
 } from '../../../services/scene-ledger.service';
 import { defaultOpenSections } from '../../../lib/scene-ledger';
+import { SceneLinesDialogComponent, type SceneLinesDialogData } from '../scene-lines-dialog/scene-lines-dialog.component';
 import type { SceneLedgerAct, SceneLedgerEntry } from '../../../lib/scene-ledger';
 
 /** Which sections the player left open, per browser (a set of section ids). */
@@ -106,6 +107,10 @@ function writeOpen(open: ReadonlySet<string>): void {
  *   with a scene seen) and its latest chapter are open.
  * - **Jump to an act**: one button per act above the list opens it and moves
  *   focus to its heading.
+ * - **Lines** (#6273): beside each seen card, a second button opens the
+ *   scene's lines over the ledger (`SceneLinesDialogComponent`), where a
+ *   player can suggest a better wording for any of them. A locked row has
+ *   none.
  *
  * Every control is a lib button, so Tab and the dialog's roving walk reach
  * them from a keyboard or a pad with the gold ring, and Enter or Space (or
@@ -290,7 +295,7 @@ function writeOpen(open: ReadonlySet<string>): void {
                                         <ul class="ledger-rows" role="list" [id]="bodyId(chapter.id)" [hidden]="!isOpen(chapter.id)">
                                             @if (isOpen(chapter.id)) {
                                                 @for (entry of chapter.entries; track entry.beatId) {
-                                                    <li>
+                                                    <li class="ledger-item">
                                                         @if (entry.titleKey; as titleKey) {
                                                             <button
                                                                 type="button"
@@ -302,6 +307,16 @@ function writeOpen(open: ReadonlySet<string>): void {
                                                                 (click)="replay(entry)">
                                                                 <span class="ledger-glyph" aria-hidden="true">▶</span>
                                                                 <span class="ledger-name">{{ t(titleKey) }}</span>
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                libGameBtn
+                                                                variant="secondary"
+                                                                class="ledger-lines"
+                                                                [attr.data-lines]="entry.beatId"
+                                                                [attr.aria-label]="t('story.ledger.lines.open-named', { title: t(titleKey) })"
+                                                                (click)="openLines(entry.beatId, titleKey)">
+                                                                {{ t('story.ledger.lines.open') }}
                                                             </button>
                                                         } @else {
                                                             <span class="ledger-locked" data-locked>
@@ -426,6 +441,13 @@ function writeOpen(open: ReadonlySet<string>): void {
                 padding: 0;
             }
 
+            .ledger-item {
+                display: flex;
+                align-items: flex-start;
+                gap: 6px;
+                margin-bottom: 4px;
+            }
+
             .ledger-row,
             .ledger-locked {
                 display: flex;
@@ -433,12 +455,19 @@ function writeOpen(open: ReadonlySet<string>): void {
                 flex-direction: row;
                 align-items: baseline;
                 gap: 8px;
-                width: 100%;
+                flex: 1 1 auto;
+                min-width: 0;
                 /* 24 CSS px here, 44 under a finger (styles.scss): 44px would be 132 at zoom 3. */
                 min-height: var(--ui-target-min, 24px);
-                margin-bottom: 4px;
                 text-align: left;
                 font-size: calc(12px * var(--ui-font-scale, 1));
+                line-height: 1.4;
+            }
+
+            .ledger-lines {
+                flex: 0 0 auto;
+                min-height: var(--ui-target-min, 24px);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
                 line-height: 1.4;
             }
 
@@ -730,6 +759,17 @@ export class SceneLedgerDialogComponent {
             .finally(() => this.playing.set(null));
     }
 
+    /**
+     * A seen scene's lines, and Suggest on each (#6273), over the ledger.
+     * Focus comes back to this row's Lines button when it closes, however
+     * it closed (Escape, B, the X).
+     */
+    protected openLines(beatId: string, titleKey: string): void {
+        this.dialogs
+            .open<SceneLinesDialogComponent, SceneLinesDialogData, void>(SceneLinesDialogComponent, { data: { beatId, titleKey } })
+            .closed.subscribe(() => this.focusLater('data-lines', beatId));
+    }
+
     protected actName(act: SceneLedgerAct): string {
         return this.t(act.nameKey, { n: String(act.act) });
     }
@@ -749,7 +789,7 @@ export class SceneLedgerDialogComponent {
     }
 
     /** Focus the control whose `attribute` is `value`, once the list has drawn it. */
-    private focusLater(attribute: 'data-beat' | 'data-toggle', value: string): void {
+    private focusLater(attribute: 'data-beat' | 'data-toggle' | 'data-lines', value: string): void {
         requestAnimationFrame(() => {
             const controls = this.host.nativeElement.querySelectorAll<HTMLElement>(`[${attribute}]`);
             [...controls].find(control => control.getAttribute(attribute) === value)?.focus();

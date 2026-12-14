@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ALAKAZAM_HAND_STYLES, STORY_TRAIL_DASH } from './alakazam-hand.styles';
 import type { StoryLayerView } from './story-layer';
 
 /**
@@ -6,6 +7,8 @@ import type { StoryLayerView } from './story-layer';
  * space under the same transform as the painting: the route,
  * beacons and party flags. `aria-hidden`: every fact here is also in the
  * chrome's summary line and the nodes' accessible names (`story-layer.ts`).
+ * A segment in Alakazam's hand (Act 4's, `StoryLayerSegment.hand`) is drawn
+ * in the cutscene map's style (`alakazam-hand.styles.ts`), not the trail's.
  * It takes no pointer input; the node buttons over it do.
  */
 @Component({
@@ -17,7 +20,12 @@ import type { StoryLayerView } from './story-layer';
         @if (view(); as v) {
             <svg class="route" viewBox="0 0 1920 1080" width="1920" height="1080">
                 @for (segment of v.segments; track segment.act) {
-                    <path [class]="'segment segment-' + segment.state" [attr.d]="segment.d" />
+                    @if (segment.hand) {
+                        <path class="hand-road-under" [attr.d]="segment.d" />
+                        <path [class]="'hand-road hand-' + segment.state" [attr.d]="segment.d" [attr.data-hand]="segment.act" />
+                    } @else {
+                        <path [class]="'segment segment-' + segment.state" [attr.d]="segment.d" />
+                    }
                 }
                 @for (beacon of v.beacons; track beacon.regionId) {
                     <g class="beacon" [class.bright]="beacon.bright" [attr.data-beacon]="beacon.regionId">
@@ -35,6 +43,7 @@ import type { StoryLayerView } from './story-layer';
         }
     `,
     styles: [
+        ALAKAZAM_HAND_STYLES,
         `
             :host {
                 position: absolute;
@@ -60,7 +69,11 @@ import type { StoryLayerView } from './story-layer';
                 opacity: 0.7;
                 stroke-linecap: round;
                 stroke-linejoin: round;
-                stroke-dasharray: 2 22;
+                stroke-dasharray: ${STORY_TRAIL_DASH};
+            }
+
+            .hand-done {
+                opacity: 0.7;
             }
 
             .segment-done {

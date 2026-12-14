@@ -11599,6 +11599,50 @@
                     "lines": "Diálogos de la historia ({{n}})",
                     "missing": "Esa plantilla no se puede usar en esta partida."
                 }
+            },
+            "lines": {
+                "open": "Líneas",
+                "open-named": "Líneas de {{title}}",
+                "title": "Líneas: {{title}}",
+                "hint": "Cada línea de esta escena, en el orden del guion, con todas las opciones de cada elección. Sugiere una redacción mejor para cualquiera, en cualquier idioma.",
+                "offline": "Para sugerir una redacción mejor hace falta el servidor del juego, y esta versión no tiene.",
+                "empty": "Esta escena no tiene líneas que mostrar.",
+                "answer": "Tu respuesta",
+                "narration": "Narración",
+                "who": {
+                    "hero": "Tú",
+                    "partner": "Tu compañero"
+                }
+            },
+            "suggest": {
+                "open": "Sugerir",
+                "open-named": "Sugerir una nueva redacción para la línea {{n}}, {{who}}",
+                "heading": "Sugerir una nueva redacción",
+                "language": "Idioma",
+                "current": "La línea en el archivo de idioma",
+                "missing": "Aún no hay traducción.",
+                "text": "Tu redacción",
+                "note": "Una nota para quien revisa (opcional)",
+                "hint": "Deja como están los nombres entre llaves dobles y las marcas entre corchetes: ahí el juego pone un nombre o da estilo a una palabra.",
+                "send": "Enviar",
+                "back": "Volver",
+                "texts-failed": "No se pudo cargar la línea. Revisa tu conexión e inténtalo de nuevo.",
+                "status": {
+                    "sending": "Enviando…",
+                    "sent": "Enviado. ¡Gracias! Espera a que el responsable lo revise. Una nueva sugerencia para esta línea sustituye a esta.",
+                    "empty": "Escribe primero la nueva redacción.",
+                    "unchanged": "La línea ya dice eso. Cambia algo y envíalo.",
+                    "markup": "El juego no puede mostrar ese marcado. Deja solo las marcas que ya tiene la línea.",
+                    "invalid": "No se pudo enviar. Una línea admite hasta {{text}} caracteres y una nota hasta {{note}}.",
+                    "signed-out": "No has iniciado sesión, así que no se envió nada. Inicia sesión desde Ajustes y vuelve a enviarlo: tu redacción sigue aquí.",
+                    "cap-reached": "Ya tienes {{n}} sugerencias esperando revisión. Podrás enviar más cuando se revisen algunas.",
+                    "line-gone": "Esta línea ya no está en el texto más reciente del juego. Actualiza el juego para ver la historia como es ahora.",
+                    "line-changed": "El texto más reciente del juego para esta línea es distinto del tuyo. Actualiza el juego y sugiere un cambio a la nueva redacción.",
+                    "throttled": "Son muchas sugerencias a la vez. Espera un minuto y vuelve a enviarlo.",
+                    "unavailable": "Ahora mismo no se puede comprobar el texto del juego. Inténtalo dentro de unos minutos.",
+                    "failed": "No se envió: no se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+                    "unavailable-build": "Las sugerencias necesitan el servidor del juego, y esta versión no tiene."
+                }
             }
         },
         "speaker": {
@@ -12556,6 +12600,9 @@
                 "report": {
                     "1": "BZZT. Índice de bienes robados: ciento cuatro. Índice de devueltos: pendiente. …BZZT. Esto complica el expediente.",
                     "2": "Todo complica tu expediente."
+                },
+                "panel": {
+                    "title": "El alijo"
                 }
             },
             "chime": {

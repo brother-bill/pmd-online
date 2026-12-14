@@ -4030,6 +4030,7 @@ export class HubWorldScene extends DistrictScene {
                     restagePost,
                     weatherSky: spec => weatherSkyTexture(this, this.sheetLoader, spec),
                     map: this.storyMap,
+                    stash: this.stashLabels,
                 }),
             animations ?? (cast ? act2SquareAnimations(cast) : []),
         );
