@@ -2324,6 +2324,19 @@ describe('SetOutDialogComponent', () => {
             expect(node.querySelector('.sr-only')!.textContent).toContain(spoken);
         });
 
+        it("never offers Kirlia's quests: they are posted on Lastlight's own board (doc 71 §15 item 16)", async () => {
+            // A4-2a played and every door open: the square's quests are still offered here.
+            storyBeats = { 'spine.act1.tutorial': true, 'spine.act4.lastlight': true };
+            TestBed.overrideProvider(ProgressService, {
+                useValue: { isUnlocked: () => true, isRegionArrived: (id: string) => arrivedRegions.has(id), isCleared: () => cleared },
+            });
+            const { ref } = await openFree();
+            await settle();
+            const offered = (ref.componentInstance!['storyQuests'] as () => { id: string }[])().map(quest => quest.id);
+            expect(offered).toContain('whismur-lost-sibling');
+            expect(offered).not.toContain('loyal-three-rumor');
+        });
+
         it('a place shows its local wildlife under a heading', async () => {
             await openFree();
             // Free Exploration opens on the Hometown Wilds; Tiny Woods is its first row.
