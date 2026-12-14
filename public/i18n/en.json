@@ -8921,6 +8921,7 @@
                 "return": "Return",
                 "source": {
                     "starvation": "starvation",
+                    "crash": "crash damage",
                     "recoil": "recoil",
                     "contact": "contact retaliation",
                     "weather": "the weather",
@@ -19147,6 +19148,7 @@
                 "intercepted": "{{name}} intercepted the attack!",
                 "grit": "{{name}} held on with sheer grit!",
                 "drained": "{{name}} drained {{amount}} HP!",
+                "crashed": "{{name}} kept going and crashed! (−{{amount}} HP)",
                 "recoil": "{{name}} is damaged by recoil!",
                 "mist": "{{name}} is protected by Mist!",
                 "move-inert": "{{move}} doesn't have an effect yet.",

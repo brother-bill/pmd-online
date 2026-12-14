@@ -30,6 +30,7 @@ export interface DamageSource {
 export const DEFEAT_SOURCE = {
     starvation: { key: 'story.dungeon.defeat.source.starvation' },
     recoil: { key: 'story.dungeon.defeat.source.recoil' },
+    crash: { key: 'story.dungeon.defeat.source.crash' },
     contact: { key: 'story.dungeon.defeat.source.contact' },
     weather: { key: 'story.dungeon.defeat.source.weather' },
     trap: { key: 'story.dungeon.defeat.source.trap' },
