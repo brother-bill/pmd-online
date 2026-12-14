@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { eggMoveBaseSpecies, eggMovesFor, relearnableMoves } from './move-learn';
 import { isMoveImplemented } from '../turn-system/move-support';
+import { EGG_MOVE_POOL, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 
 /**
  * The relearner's and the egg tutor's stock (doc 30 §1.5).
@@ -70,27 +71,54 @@ describe('eggMoveBaseSpecies', () => {
 });
 
 describe('eggMovesFor', () => {
-    it('reads the base form’s egg learnset for every stage of a line', async () => {
-        const base = await eggMovesFor('Charmander');
+    it('reads the base form’s egg-move list for every stage of a line', () => {
+        const base = eggMovesFor('Charmander');
         expect(base.length).toBeGreaterThan(0);
-        // Charizard has no egg learnset of its own; asking it must not
-        // answer "no egg moves" — it answers Charmander's list.
-        expect(await eggMovesFor('Charizard')).toEqual(base);
+        // Charizard has no egg-move list of its own; asking it must not
+        // answer "no egg moves": it answers Charmander's list.
+        expect(eggMovesFor('Charizard')).toEqual(base);
+    });
+
+    it('reads Explorers of Sky’s list, not the mainline one (doc 91 §5.1)', () => {
+        // EoS Pichu can hatch with Volt Tackle; the mainline Gen 8 list has
+        // Electric Terrain instead.
+        expect(EGG_MOVE_POOL['pichu']).toContain('Volt Tackle');
+        expect(EGG_MOVE_POOL['pichu']).not.toContain('Electric Terrain');
+        // A Pikachu is asked about Pichu, and only implemented moves come out.
+        const implemented = EGG_MOVE_POOL['pichu'].filter(move => isMoveImplemented(move));
+        expect(eggMovesFor('Pikachu')).toEqual([...implemented].sort((a, b) => a.localeCompare(b)));
+    });
+
+    it('spells every source name the game’s way', () => {
+        // The sheet writes Hi Jump Kick, Faint Attack and GrassWhistle.
+        expect(EGG_MOVE_POOL['riolu']).toContain('High Jump Kick');
+        expect(EGG_MOVE_POOL['vulpix']).toContain('Feint Attack');
+        expect(EGG_MOVE_POOL['bulbasaur']).toContain('Grass Whistle');
+        const known = new Set<string>([...pmdGenerations.get(9).moves].map(move => move.name));
+        for (const [species, moves] of Object.entries(EGG_MOVE_POOL)) {
+            for (const move of moves) expect(known.has(move), `${species}: ${move}`).toBe(true);
+        }
+    });
+
+    it('gives a species with no egg moves in EoS none', () => {
+        // EoS's list leaves Magikarp and Ditto off: they hatch with nothing.
+        expect(eggMovesFor('Magikarp')).toEqual([]);
+        expect(eggMovesFor('Ditto')).toEqual([]);
     });
 
     it('offers moves the level-up table never will', async () => {
-        const egg = await eggMovesFor('Charmander');
+        const egg = eggMovesFor('Charmander');
         const levelUp = await relearnableMoves('Charmander', 100);
         expect(egg.some(move => !levelUp.includes(move))).toBe(true);
     });
 
-    it('only offers moves the engine can actually perform', async () => {
-        for (const move of await eggMovesFor('Charmander')) {
+    it('only offers moves the engine can actually perform', () => {
+        for (const move of eggMovesFor('Charmander')) {
             expect(isMoveImplemented(move), move).toBe(true);
         }
     });
 
-    it('answers an unknown species with an empty stock, not a throw', async () => {
-        await expect(eggMovesFor('Notamon')).resolves.toEqual([]);
+    it('answers an unknown species with an empty stock, not a throw', () => {
+        expect(eggMovesFor('Notamon')).toEqual([]);
     });
 });

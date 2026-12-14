@@ -370,7 +370,7 @@ export function shippedSources(): MoveSources {
     return {
         species: [...pmdGenerations.get(9).species].map(species => species.name),
         levelUpMoves: (species, level) => relearnableMoves(species, level),
-        eggMoves: species => eggMovesFor(species),
+        eggMoves: species => Promise.resolve(eggMovesFor(species)),
         tmMoves: Object.values(ITEM_REGISTRY).flatMap(item => (item.effect?.kind === 'teach-move' ? [item.effect.move] : [])),
         defaultMoveset: (species, level) => getDefaultMoveset(species, level),
         bossMoveset: (species, level, bpCap) => getBossMoveset(species, level, 9, bpCap),
