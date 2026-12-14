@@ -18,7 +18,15 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
  *
  * Two scenes: Team Alakazam passing through the square (a town scene, A1-3)
  * and Bidoof at Tiny Woods (a boss scene: its intro on the arena, the fight
- * won for the replay on the leader's first turn, its outro). The list's
+ * won for the replay on the leader's first turn, its outro).
+ *
+ * And a seen scene's Lines with Suggest on one (#6273), walked by keyboard
+ * alone as a guest: Tab to Lines, a line's Suggest, typing, the language
+ * changed by key, Send (the sign-in message, and no request leaves),
+ * Escape, and focus back on Lines. What each answer says, Back, and the
+ * form in a build with no server are `scene-lines-dialog.component.spec.ts`.
+ *
+ * The list's
  * folding, counts, locked rows and remembered sections are
  * `scene-ledger-dialog.component.spec.ts`; the park, write, put-back and walk
  * home in order are `scene-ledger-stage.service.spec.ts`.
@@ -117,6 +125,15 @@ async function openLedgerAt(page: Page, chapter: string): Promise<Locator> {
     return ledger;
 }
 
+/** Press Tab until one of `target` holds focus; a walk that never gets there fails by name. */
+async function tabUntil(page: Page, target: Locator, what: string): Promise<void> {
+    for (let presses = 0; presses < 80; presses++) {
+        if (await target.evaluateAll(controls => controls.some(control => control === document.activeElement))) return;
+        await page.keyboard.press('Tab');
+    }
+    throw new Error(`Tab never reached ${what}`);
+}
+
 /**
  * Press `beatId`'s row and read its scene through, answering any choice
  * with its first option, until the replay has put everything back. Returns
@@ -184,5 +201,58 @@ test.describe('the scene ledger replays a scene on its stage', () => {
         expect(await replayState(page)).toMatchObject({ phase: null, parked: false, scene: 'HubWorldScene' });
         expect(await page.evaluate(() => (window as any).__pmdTestApi.isDungeonCleared('tiny-woods')), 'the replay\'s clear was not kept').toBe(false);
         expect(await exportSave(page)).toEqual(before);
+    });
+});
+
+test.describe('Lines and Suggest on a seen scene (#6273)', () => {
+    test('a guest walks the suggest form by keyboard: the sign-in message, nothing sent, and focus back on Lines', async ({ game }) => {
+        await game.skipWithoutAssets();
+        const page = game.page;
+        const sent: string[] = [];
+        const route = '**/api/pmd/story/suggestions';
+        await page.route(route, request => {
+            sent.push(request.request().method());
+            return request.fulfill({ status: 503, body: '{}' });
+        });
+        try {
+            const ledger = await openLedgerAt(page, 'chapter:act1');
+            const lines = ledger.locator('[data-lines="act1.alakazam-sighting"]');
+            await tabUntil(page, lines, 'the Lines of Team Alakazam passes through');
+            await page.keyboard.press('Enter');
+
+            const dialog = page.locator('[data-testid="scene-lines"]');
+            const suggest = dialog.locator('[data-suggest]');
+            await expect(suggest.first()).toBeVisible();
+            await tabUntil(page, suggest, "a line's Suggest");
+            await page.keyboard.press('Space');
+
+            const text = dialog.locator('[data-field="text"]');
+            await expect(text, 'the form opens on the box').toBeFocused();
+            await page.keyboard.type('A better line: ');
+            await expect(text).toHaveValue(/A better line: /);
+
+            // The language, one field up, changed by key; the wording typed stays.
+            const locale = dialog.locator('[data-field="locale"]');
+            await page.keyboard.press('Shift+Tab');
+            await expect(locale).toBeFocused();
+            await expect(locale).toHaveValue('en');
+            await page.keyboard.press('ArrowDown');
+            await expect(locale).toHaveValue('es');
+            await expect(text).toHaveValue(/A better line: /);
+
+            const send = page.locator('[data-action="send"]');
+            await tabUntil(page, send, 'Send');
+            await page.keyboard.press('Enter');
+            await expect(page.locator('[data-testid="scene-lines-status"]')).toHaveText(/not signed in/);
+            await expect(text, 'the wording is kept to send after signing in').toHaveValue(/A better line: /);
+
+            await page.keyboard.press('Escape');
+            await expect(dialog).toHaveCount(0);
+            await expect(lines, 'focus is back on Lines').toBeFocused();
+            expect(sent, 'no suggestion left the page').toEqual([]);
+        } finally {
+            await page.unroute(route);
+            await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
+        }
     });
 });

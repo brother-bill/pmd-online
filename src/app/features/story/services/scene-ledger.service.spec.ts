@@ -118,6 +118,20 @@ describe('SceneLedgerService', () => {
         expect(beats).not.toContain('act2.saltlight');
     });
 
+    it('reads a scene’s lines for the Lines list (#6273): who says each, in words, and writes nothing', async () => {
+        const { ledger, writes, spies } = setup();
+        const reader = await ledger.lineReader();
+        expect(reader.speaker('narrator')).toBeNull();
+        expect(reader.speaker('hero')).toBe('Pikachu');
+        expect(reader.speaker('partner')).toBe('Eevee');
+        expect(reader.speaker({ species: 'Bidoof', dexNo: 399 })).toBe('Bidoof');
+        expect(reader.speaker({ species: 'Kecleon', dexNo: 352, name: 'Kip' })).toBe('Kip');
+        expect(reader.speaker({ voice: 'story.voice.everyone' })).toBe('story.voice.everyone');
+        expect(reader.text('story.act1.bidoof.savings')).toBe('story.act1.bidoof.savings');
+        expect(writes).toEqual([]);
+        for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+    });
+
     it('replays in a story box of its own, read-only, and writes nothing at all', async () => {
         const { ledger, writes, said, retire, spies } = setup();
         await expect(ledger.replayLines('act1.bidoof')).resolves.toBe(true);

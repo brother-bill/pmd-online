@@ -15,6 +15,11 @@ import { STORY_LIGHT_DEPTH, overBlack, type BackdropPoint, type HeldBlack } from
  * same day, `vast-ice-summit` (the owner's pick), on the CDN since
  * 2026-11-30.
  *
+ * `hill-dusk` (the hill above town at dusk) left the table on 2026-12-14:
+ * A4-6b and the Return's second half, the only beats that drew it, sit on
+ * the square's own hill now, A1-6's set (`hill-set.ts`, doc 71 §15 item
+ * 13). The CDN still serves it, as it does `sky-of-wells`.
+ *
  * Every key here is in `docs/reference/story-backdrops/upload-allowlist.json`
  * with its sha256, and its native PNG beside it (`story-backdrops.spec.ts`
  * holds all three equal); `pnpm run audit:story-backdrops` checks the CDN
@@ -47,8 +52,6 @@ export const STORY_BACKDROPS = {
     // Art pass 2 (2026-11-04), the beats pass 1 left on plain black:
     /** A4-7a Nib's name and A4-6a the credits ("The guild, some time later"). */
     'guild-hall': 'feature/story/guild-hall.png',
-    /** A4-6b and the Return's second half (A4-6c): the hill above town at dusk. */
-    'hill-dusk': 'feature/story/hill-dusk.png',
     /** A3-4b: the stash goes home; the last parcel at the pond. */
     'pond-morning': 'feature/story/pond-morning.png',
     /** A2-1b Ho-Oh's `after`: Mt. Faraway's summit over the sea, where Lugia answers. */
