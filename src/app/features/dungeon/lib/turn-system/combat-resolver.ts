@@ -34,6 +34,7 @@ import type {
     MoveHpCost,
     MoveTrap,
     PMDBeamShape,
+    DamageFraction,
     PMDDamageResult,
     PMDMove,
     PMDVfxAnchor,
@@ -2339,7 +2340,7 @@ export class CombatResolver {
         flat: boolean,
         conditions: StrikeMoveType['conditions'],
         effectType: StrikeMoveType['effectType'],
-    ): LandedDamage {
+    ): LandedDamage & { readonly screenScalar: number } {
         // Burned attackers deal reduced physical damage (any side) — except
         // Guts holders: its line says a burn does not weaken their physical
         // hits, and pmd-damage already applies their statused x2 boost.
@@ -2378,7 +2379,7 @@ export class CombatResolver {
 
         // The layers themselves are `landedDamage` (landed-damage.ts), the
         // arithmetic the wiki's damage calculator runs too.
-        return landedDamage(roll, {
+        const landed = landedDamage(roll, {
             flat,
             burnWeakened,
             enemyTuning: attackerIsEnemy && targetIsPlayerSide
@@ -2396,6 +2397,7 @@ export class CombatResolver {
             screenScalar,
             floorScalar,
         });
+        return { ...landed, screenScalar };
     }
 
     /**
@@ -2787,6 +2789,7 @@ export class CombatResolver {
             conditions,
             effectType,
         );
+        const { screenScalar } = landed;
         const rawDamage = landed.afterBurn;
         const screenedDamage = landed.landed;
 
