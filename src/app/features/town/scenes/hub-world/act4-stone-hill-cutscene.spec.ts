@@ -8,23 +8,29 @@ import {
     ACT4_SQUARE_CAST,
     ACT4_SQUARE_LINES,
     HOLD_IT_MARKS,
+    THREE_SEATS_ANIMATIONS,
+    THREE_SEATS_MARKS,
     TWO_SEATS_MARKS,
     act4HoldItAnimations,
     act4TwoSeatsAnimations,
     playHoldIt,
+    playThreeSeats,
     playTwoSeats,
 } from './act4-square-cutscenes';
+import { HILL_SET } from './hill-set';
 import type { Act3SquareContext } from './act3-square-cutscenes';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { SQUARE_GUILD_CROSSROADS } from './square-stations';
 
 /**
- * A4-0a "Two seats" and A4-1c "Hold it for me", staged on the square:
- * Tyranitar on the crossroads stone with the pair below him and Starly
- * flying in and off; and the pair side by side on the hill at night, their
- * backs to the camera.
+ * A4-0a "Two seats", A4-1c "Hold it for me" and A4-6b "Three seats", staged
+ * on the square: Tyranitar on the crossroads stone with the pair below him
+ * and Starly flying in and off; the pair side by side on the hill at night,
+ * their backs to the camera; and the hill at dusk as A1-6 set it
+ * (`hill-set.ts`), Tyranitar and Starly in the first of three places and
+ * Alakazam walking up to the middle one.
  *
- * Both casts are held to the square's ground here, on both squares and from
+ * Every cast is held to the square's ground here, on both squares and from
  * every arrival point (`squareSceneFaults`, the scenes' `stage-audit`
  * marker), and the rest is read off one recorded run.
  */
@@ -146,18 +152,24 @@ const keys = (table: readonly { key: string }[]) => table.map(entry => entry.key
 const offset = (from: { x: number; y: number }, mark: StagePoint): StagePoint => ({ x: from.x + mark.x, y: from.y + mark.y });
 const twoSeats: Play = ctx => playTwoSeats(ctx);
 const holdIt: Play = ctx => playHoldIt(ctx);
+const threeSeats: Play = ctx => playThreeSeats(ctx, { paidCharter: false });
+const threeSeatsPaid: Play = ctx => playThreeSeats(ctx, { paidCharter: true });
 
 for (const square of SQUARE_CASES) {
-    describe(`A4-0a and A4-1c keep to the ground: ${square.name}`, () => {
+    describe(`A4-0a, A4-1c and A4-6b keep to the ground: ${square.name}`, () => {
         for (const [name, play, least] of [
             ['A4-0a "Two seats"', twoSeats, 4],
             // The pair, and Pecharunt's shadow down the hill.
             ['A4-1c "Hold it for me"', holdIt, 3],
+            // Tyranitar, Starly on his head, and Alakazam walking up.
+            ['A4-6b "Three seats"', threeSeats, 3],
         ] as const) {
             it(`${name}: stands the whole cast on the ground, or on a post or in the air`, async () => {
                 const say = sayingBox([]);
                 const run = (ctx: Record<string, unknown>) => play(ctx as unknown as Act3SquareContext);
                 expect(await squareSceneFaults(square, run, { say })).toEqual([]);
+                // With motion too: the walks are held to the same ground.
+                expect(await squareSceneFaults(square, run, { say, reducedMotion: () => false })).toEqual([]);
                 const { cast } = await playOnSquare(square, square.layout.descriptor.spawnDefault, run, { say });
                 // An early return cannot pass for clean ground.
                 expect(cast.length).toBe(least);
@@ -395,6 +407,106 @@ describe('A4-1c "Hold it for me", staged', () => {
         expect(destroyed).toBe(1);
         expect(playerVisible.at(-1)).toBe(true);
         expect(restoreTheme).toHaveBeenCalledOnce();
+        expect(restoreCamera).toHaveBeenCalledOnce();
+    });
+});
+
+describe('A4-6b "Three seats", on the square\'s hill (A1-6\'s set, doc 71 §15 item 13)', () => {
+    const L = ACT4_SQUARE_LINES.threeSeats;
+    const hill = LIVE.anchors.get('hill') ?? LIVE.layout.hillPoint;
+    const onHill = (mark: StagePoint): StagePoint => offset(hill, mark);
+
+    it('says every line of the table in order, the charter exchange only when it was paid (no text changes)', async () => {
+        expect((await recordedRun(LIVE, threeSeats)).said).toEqual([...keys(L.open), ...keys(L.talk), ...keys(L.close)]);
+        expect((await recordedRun(LIVE, threeSeatsPaid)).said).toEqual([...keys(L.open), ...keys(L.talk), ...keys(L.pay), ...keys(L.close)]);
+    });
+
+    it('declares what each species plays, before the first spawn: Alakazam walks, the others sit', async () => {
+        const run = await recordedRun(LIVE, threeSeats);
+        expect(run.order[0]).toBe('ensureLoaded');
+        const byName = new Map(THREE_SEATS_ANIMATIONS.map(need => [need.species, need.animations]));
+        expect(byName.get(ACT4_SQUARE_CAST.alakazam.species)).toEqual(CUTSCENE_WALK_ANIMATIONS);
+        expect(byName.get(ACT4_SQUARE_CAST.tyranitar.species)).toEqual(SPRITE_STILL_ANIMATIONS);
+        for (const { species } of run.spawns) expect(byName.has(species), `${species} is spawned undeclared`).toBe(true);
+    });
+
+    it('sits Tyranitar in the first place facing the town, Starly in the air on his head, the walker hidden, the camera up-slope', async () => {
+        const run = await recordedRun(LIVE, threeSeats);
+        const tyranitar = run.spawns.find(entry => entry.species === ACT4_SQUARE_CAST.tyranitar.species)!;
+        const starly = run.spawns.find(entry => entry.species === ACT4_SQUARE_CAST.starly.species)!;
+        expect(tyranitar.at).toEqual(onHill(THREE_SEATS_MARKS.tyranitar));
+        expect(tyranitar.opts['facing']).toBe(HILL_SET.facing);
+        expect(starly.at).toEqual(onHill(THREE_SEATS_MARKS.starly));
+        expect(starly.opts['footing']).toBe('air');
+        expect(starly.at.x).toBe(tyranitar.at.x);
+        expect(starly.at.y).toBeLessThan(tyranitar.at.y);
+        expect(run.playerVisible).toEqual([false, true]);
+        expect(run.lookAtLine.get(L.open[0].key)).toEqual({ kind: 'cut', at: onHill(HILL_SET.camera) });
+        expect(run.restoreCamera).toHaveBeenCalledOnce();
+    });
+
+    it('walks Alakazam up the slope on "Footsteps." to the middle place, and leaves the third empty', async () => {
+        const run = await recordedRun(LIVE, threeSeats, { reducedMotion: false });
+        const alakazam = run.cast.find(entry => entry.species === ACT4_SQUARE_CAST.alakazam.species)!;
+        const spawn = run.spawns.find(entry => entry.species === ACT4_SQUARE_CAST.alakazam.species)!;
+        expect(spawn.at).toEqual(onHill(THREE_SEATS_MARKS.from));
+        // Up the hill: from below the places, to the middle one.
+        expect(spawn.at.y).toBeGreaterThan(hill.y);
+        expect(alakazam.walks.map(walk => walk.asked)).toEqual([onHill(THREE_SEATS_MARKS.alakazam)]);
+        // Seated and facing the town by the next block.
+        expect(run.facingAtLine.get(L.talk[0].key)?.get(ACT4_SQUARE_CAST.alakazam.species)).toBe(HILL_SET.facing);
+        const third = onHill(THREE_SEATS_MARKS.third);
+        for (const member of run.cast) {
+            expect(member.spawn, member.species).not.toEqual(third);
+            for (const walk of member.walks) expect(walk.asked, member.species).not.toEqual(third);
+        }
+    });
+
+    it('turns Alakazam to the third place, Tyranitar to him for "Leave it?", and both back to the town on "Leave it."', async () => {
+        const run = await recordedRun(LIVE, threeSeatsPaid);
+        const alakazam = ACT4_SQUARE_CAST.alakazam.species;
+        const tyranitar = ACT4_SQUARE_CAST.tyranitar.species;
+        // A line's turn shows on the next line's record (the record is taken before the line's own cue runs).
+        expect(run.facingAtLine.get('story.act4.three-seats.4')?.get(alakazam)).toBe('right');
+        expect(run.facingAtLine.get('story.act4.three-seats.5')?.get(tyranitar)).toBe('right');
+        expect(run.facingAtLine.get(L.pay[0].key)?.get(alakazam)).toBe(HILL_SET.facing);
+        expect(run.facingAtLine.get(L.pay[0].key)?.get(tyranitar)).toBe(HILL_SET.facing);
+        expect(run.directorCalls).toEqual([{ kind: 'emote', species: alakazam, glyph: '…', line: L.pay[0].key }]);
+    });
+
+    it('under reduced motion sits Alakazam in his place from the start, and nobody walks', async () => {
+        const run = await recordedRun(LIVE, threeSeats, { reducedMotion: true });
+        const spawn = run.spawns.find(entry => entry.species === ACT4_SQUARE_CAST.alakazam.species)!;
+        expect(spawn.at).toEqual(onHill(THREE_SEATS_MARKS.alakazam));
+        expect(spawn.opts['facing']).toBe(HILL_SET.facing);
+        expect(run.cast.every(entry => entry.walks.length === 0)).toBe(true);
+    });
+
+    it('strikes the set and gives everything back when the box fails mid-scene', async () => {
+        const playerVisible: boolean[] = [];
+        const restoreCamera = vi.fn();
+        let destroyed = 0;
+        await expect(
+            playOnSquare(
+                LIVE,
+                LIVE.layout.descriptor.spawnDefault,
+                ctx => {
+                    const stage = ctx['stage'] as CutsceneStage;
+                    const destroyAll = stage.destroyAll.bind(stage);
+                    stage.destroyAll = () => ((destroyed += 1), destroyAll());
+                    return playThreeSeats(ctx as unknown as Act3SquareContext, { paidCharter: true });
+                },
+                {
+                    say: async () => {
+                        throw new Error('box closed');
+                    },
+                    setPlayerVisible: (visible: boolean) => void playerVisible.push(visible),
+                    restoreCamera,
+                },
+            ),
+        ).rejects.toThrow('box closed');
+        expect(destroyed).toBe(1);
+        expect(playerVisible.at(-1)).toBe(true);
         expect(restoreCamera).toHaveBeenCalledOnce();
     });
 });
