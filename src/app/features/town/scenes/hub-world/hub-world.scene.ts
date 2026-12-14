@@ -4861,7 +4861,7 @@ export class HubWorldScene extends DistrictScene {
         // full-depth run parked at B77F stays full depth when the Keeper's
         // beat falls due meanwhile (`parkedDescentBeat`, owner 2026-11-04).
         const descentBeat = parkedDescentBeat(state, await this.storyDirector.bossBeatAt(def.id));
-        this.run.applyStoryDescent(descentBeat);
+        await this.run.applyStoryDescent(descentBeat);
         const resumeFloor = Math.min(state.floorNumber, this.run.totalFloors());
         this.run.setResume({
             ...parkedRunResume(state, resumeFloor),
@@ -5215,7 +5215,9 @@ export class HubWorldScene extends DistrictScene {
         // Story in a party (doc 68 §3.8): the starter's save decides the
         // boss scene. No field is a starter that predates it: ours decides.
         // The mid-run encounters (doc 70 §8.1) ride with it: no field stages none.
-        this.run.setPartyStory(payload.storyBeat === undefined ? null : {
+        // Our own save says whether the descent's dark band is lit; the
+        // read is awaited below, before the scene builds a floor.
+        const descentSettled = this.run.setPartyStory(payload.storyBeat === undefined ? null : {
             beat: payload.storyBeat || null,
             starter: false,
             ...(payload.storyFloors ? { floors: payload.storyFloors } : {}),
@@ -5228,6 +5230,7 @@ export class HubWorldScene extends DistrictScene {
         this.run.setRunInstanceId(payload.runId ?? `legacy-${payload.runSeed}`);
         this.run.setPartyVotesEnabled(!!payload.runId && payload.partyVoteVersion === 1);
         if (inProgress) this.run.setJoiningInProgress();
+        await descentSettled;
         // A dungeon that fails to load treats a follower as the Rest door does
         // (`dungeon-load-recovery.ts`): its run stays saved, never merged.
         this.run.markFollowingParty();
@@ -5367,7 +5370,7 @@ export class HubWorldScene extends DistrictScene {
         // (doc 68 §3.9, `story-descents.config.ts`); free play is the full
         // depth, and so is a rescue (the fallen team's floors are the full ones).
         if (rescueSeed === null) {
-            this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
+            await this.run.applyStoryDescent(await this.storyDirector.bossBeatAt(def.id));
         }
         // Party sessions share the seed so everyone generates the
         // exact same floors (doc 10 §2) — and the starter's missions, so

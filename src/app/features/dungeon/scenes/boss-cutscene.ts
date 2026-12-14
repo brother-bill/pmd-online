@@ -16,7 +16,7 @@ import type {
 } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM, bossOutroTrack } from '../../../shared/config/music-registry';
 import type { CutsceneActor, CutsceneBody } from './floor-staging';
-import type { KeeperSceneSpec } from './keeper-scene';
+import type { KeeperCreditsDirection, KeeperSceneSpec } from './keeper-scene';
 import { playRevealBeat, TEMPLATE_REVEAL_CUE } from './boss-reveal';
 import { GUARDIAN_NOTE_SLOTS, guardianLineKey } from '../config/guardian-voices.config';
 import { bossStoryRewardMoney, GUARDIAN_CHEST_EMPTY_KEY } from '../lib/boss-story-reward';
@@ -193,6 +193,13 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * stand-in context): no bed.
      */
     placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
+    /**
+     * Roll the credits (a Keeper `{ credits }`, doc 71 A4-6a): read this
+     * client's save, open the roll, and resolve when the player closes it.
+     * Absent (a stand-in context): the runner says the lines between its
+     * blocks as boxes.
+     */
+    rollCredits?: (credits: KeeperCreditsDirection['credits']) => Promise<void>;
 }
 
 /**

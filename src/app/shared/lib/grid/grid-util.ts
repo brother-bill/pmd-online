@@ -138,6 +138,25 @@ export function angleToDir8(radians: number): Direction8 {
     return OCTANT_DIRS[octant];
 }
 
+/**
+ * Turn a step (dx, dy) by `quarterTurns` quarter turns, CLOCKWISE on screen
+ * (y grows down) for a positive count, counter-clockwise for a negative one:
+ * one turn takes right (1, 0) to down (0, 1). What a Phaser camera turned
+ * by `quarterTurns × 90°` does to a world step on its way to the screen, so
+ * `-quarterTurns` takes a step the player pressed on screen back to the
+ * world (Giratina's turned arena, `inverted-arena.ts`). Never a `-0`.
+ */
+export function rotateStepQuarterTurns(dx: number, dy: number, quarterTurns: number): { dx: number; dy: number } {
+    let x = dx;
+    let y = dy;
+    for (let i = 0; i < ((quarterTurns % 4) + 4) % 4; i++) {
+        const nx = -y;
+        y = x;
+        x = nx;
+    }
+    return { dx: x || 0, dy: y || 0 };
+}
+
 /** Chessboard distance — PMD range/adjacency metric (diagonals count 1). */
 export function chebyshev(a: GridPosition, b: GridPosition): number {
     return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));

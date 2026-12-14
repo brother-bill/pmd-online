@@ -24,6 +24,8 @@ import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
+import { getRegion } from '../../../../../shared/config/regions/regions.config';
+import { scopeToRegion } from './region-board-scope';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { StoryTextDialogComponent } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryTextData, StoryTextResult, StoryLine } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -35,7 +37,9 @@ import {
     getStoryQuest,
     tutorialSettled,
 } from '../../../../story/config/story-quests';
-import { availableNotices, noticeSeenFlag } from '../../../config/board-notices';
+import { availableNotices, noticeSeenFlag, type NoticeAction } from '../../../config/board-notices';
+import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
+import type { DueStoryBeat } from '../../../../story/lib/story-director';
 import { BOARD } from '../../../../../shared/config/balance.config';
 import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../../dungeon/lib/progression';
@@ -96,6 +100,23 @@ import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features'
 
 /** Per-instance ids for the notes region's label. */
 let notesLabelSeq = 0;
+
+/** One generic notice as this visit shows it (board-notices.ts), resolved. */
+interface BoardNoticeView {
+    id: string;
+    text: string;
+    once: boolean;
+    /** Names a pay notice's hint, which describes its button. */
+    hintId: string;
+    /** The button, when the notice has one and its beat is due with a scene to play. */
+    action: (NoticeAction & { label: string }) | null;
+}
+
+/** What `handOffBoard` gives the story it hands the board to. */
+interface BoardHandoff {
+    readonly owns: () => boolean;
+    say(lines: (string | StoryLine)[]): Promise<StoryTextResult | null>;
+}
 
 /**
  * One posting on the board, whichever tab pinned it up.
@@ -248,8 +269,8 @@ interface BoardRow {
         '[class.short]': 'short()',
     },
     template: `
-        <app-pmd-dialog-frame [label]="t('story.board.label')" scroll="none">
-            <h2 class="title" pmdDialogHeader>{{ t('story.board.title') }}</h2>
+        <app-pmd-dialog-frame [label]="regionName ? boardTitle : t('story.board.label')" scroll="none">
+            <h2 class="title" pmdDialogHeader>{{ boardTitle }}</h2>
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
@@ -412,11 +433,27 @@ interface BoardRow {
                 }
                 <!-- Generic notices (doc 13 §7 / doc 14 P1 #5): pinned text,
                      never an acceptable mission — town-feature announcements
-                     ride here (board-notices.ts). -->
+                     ride here (board-notices.ts). A notice with an action
+                     (doc 70 item 15) gets one button that hands the board to
+                     its beat, as the wrongness note's does; a pay notice
+                     says where the fee is paid, and the board takes none. -->
                 @for (note of boardNotices(); track note.id) {
-                <div class="wrongness-note pmd-notice-card" role="note">
+                <div class="wrongness-note pmd-notice-card" role="note" [attr.data-board-notice]="note.id">
                     <span class="pin" aria-hidden="true">📌</span>
+                    @if (note.action; as action) {
+                    <div class="note-body wrongness-body">
+                        <span>{{ note.text }}</span>
+                        @if (action.kind === 'pay') {
+                        <span class="pay-hint" [id]="note.hintId">{{ t('story.board.notice-action.pay-hint') }}</span>
+                        }
+                        <button type="button" libGameBtn variant="secondary" class="wrongness-talk" data-board-notice-action
+                            [disabled]="noticeActionRequested()"
+                            [attr.aria-describedby]="action.kind === 'pay' ? note.hintId : null"
+                            (click)="playNoticeAction(note)">{{ action.label }}</button>
+                    </div>
+                    } @else {
                     <span class="note-body">{{ note.text }}</span>
+                    }
                 </div>
                 }
             </div>
@@ -771,6 +808,12 @@ export class BulletinBoardDialogComponent {
     protected readonly dialogRef = injectDialogRef(BULLETIN_BOARD_DIALOG);
     /** Optional: opened from the gate's "requests for this place" (doc 69 G4). */
     private readonly openedFor = injectDialogData(BULLETIN_BOARD_DIALOG);
+    /**
+     * A region map's board (doc 68 §5): the square's postings narrowed to
+     * this region's dungeons (`region-board-scope.ts`), never postings of its
+     * own. Undefined: the square's board.
+     */
+    private readonly regionId = this.openedFor?.regionId;
     private readonly save = inject(SaveService);
     private readonly dialogService = inject(DialogService);
     private readonly sync = inject(SyncService);
@@ -784,13 +827,26 @@ export class BulletinBoardDialogComponent {
     private readonly claiming = signal<ReadonlySet<string>>(new Set());
     /** Above `tabs`: their labels are read as the field initializes. */
     private readonly trans = inject(TranslationService);
+    /** The region's short name ("Sealed Coast") on a region board; null on the square's. */
+    protected readonly regionName: string | null = (() => {
+        if (this.regionId === undefined) return null;
+        const region = getRegion(this.regionId);
+        return region ? this.t(`${region.keyBase}.short`) : null;
+    })();
+    protected readonly boardTitle = this.regionName
+        ? this.t('story.board.region.title', { region: this.regionName })
+        : this.t('story.board.title');
+    /**
+     * Expeditions are the player's own parked runs, not postings in any one
+     * region, so that tab stays on the square's board only.
+     */
     protected readonly tabs = [
         { key: 'daily' as const, label: this.t('story.board.tab.daily') },
         { key: 'story' as const, label: this.t('story.board.tab.story') },
         { key: 'rescue' as const, label: this.t('story.board.tab.rescue') },
         { key: 'accepted' as const, label: this.t('story.board.tab.accepted') },
         { key: 'expeditions' as const, label: this.t('story.board.tab.expeditions') },
-    ];
+    ].filter(tab => this.regionId === undefined || tab.key !== 'expeditions');
     protected readonly tab = signal<
         'daily' | 'story' | 'rescue' | 'accepted' | 'expeditions'
     >('daily');
@@ -1071,7 +1127,7 @@ export class BulletinBoardDialogComponent {
     protected readonly rows = computed<BoardRow[]>(() => {
         switch (this.tab()) {
             case 'daily':
-                return this.missions().map(mission => {
+                return scopeToRegion(this.missions(), this.regionId, mission => mission.dungeonId).map(mission => {
                     const title = this.missionTitle(mission);
                     // Both states refuse a second accept (the id is the doc's
                     // key); the label says which one it is. A claimed job
@@ -1103,7 +1159,7 @@ export class BulletinBoardDialogComponent {
                     };
                 });
             case 'story':
-                return this.storyQuests().map(quest => ({
+                return scopeToRegion(this.storyQuests(), this.regionId, quest => quest.mission.dungeonId).map(quest => ({
                     id: quest.id,
                     title: this.t('story.board.quest-title', { title: this.t(quest.titleKey) }),
                     detail: this.t('story.board.detail.reward', {
@@ -1120,7 +1176,7 @@ export class BulletinBoardDialogComponent {
                     run: () => this.acceptStory(quest),
                 }));
             case 'accepted':
-                return this.accepted().map(doc => {
+                return scopeToRegion(this.accepted(), this.regionId, doc => this.asMission(doc).dungeonId).map(doc => {
                     const mission = this.asMission(doc);
                     const title = this.missionTitle(mission);
                     const done = doc.status === 'completed';
@@ -1182,7 +1238,9 @@ export class BulletinBoardDialogComponent {
                 // Codes come FIRST and are there signed out, because signed
                 // out is exactly when they are the only rescue there is
                 // (doc 16 tier 3).
-                const codes: BoardRow[] = [
+                // A region board lists postings in its dungeons only, and the
+                // codes are no dungeon's: they stay on the square's board.
+                const codes: BoardRow[] = this.regionId !== undefined ? [] : [
                     {
                         id: 'rescue-codes',
                         title: this.t('story.board.codes.title'),
@@ -1222,7 +1280,7 @@ export class BulletinBoardDialogComponent {
                 // finished call still owed to a frozen run on this device is
                 // settled by the Hub's expedition review (the Expeditions
                 // tab), which is also what tells the player it expired.
-                const owned: BoardRow[] = this.mineJobs()
+                const owned: BoardRow[] = scopeToRegion(this.mineJobs(), this.regionId, job => job.dungeonId)
                     .filter((job): job is RescueJob & { status: 'open' | 'claimed' } =>
                         (job.status === 'open' || job.status === 'claimed') && this.ownsSos(job))
                     .flatMap(job => [{
@@ -1249,7 +1307,8 @@ export class BulletinBoardDialogComponent {
                 // SOS a first rescue already paid out says so, with no offer
                 // item: accepting it now earns the rescue points alone. Other
                 // rescuers on the way never reorder it (`rescueJobRow`).
-                return codes.concat(owned, sortRescueJobs(this.rescueJobs()).map(job => this.rescueJobRow(job)));
+                const open = scopeToRegion(sortRescueJobs(this.rescueJobs()), this.regionId, job => job.dungeonId);
+                return codes.concat(owned, open.map(job => this.rescueJobRow(job)));
             }
         }
     });
@@ -1306,6 +1365,13 @@ export class BulletinBoardDialogComponent {
     protected readonly listLabel = computed(() => this.t(BulletinBoardDialogComponent.LIST_LABELS[this.tab()]));
 
     protected readonly emptyMessage = computed(() => {
+        // A region board says the region has nothing posted, in one keyed
+        // line, unless the reason is the rescue board's own (signed out, or
+        // a build with no server).
+        const regionEmpty = this.regionName === null
+            ? null
+            : this.t('story.board.region.empty', { region: this.regionName });
+        if (regionEmpty !== null && (this.tab() !== 'rescue' || (this.online && this.signedIn()))) return regionEmpty;
         switch (this.tab()) {
             case 'daily':
                 return this.t('story.board.empty.daily');
@@ -1375,7 +1441,11 @@ export class BulletinBoardDialogComponent {
     /** Generic board notices this visit (board-notices.ts), resolved. */
     /** Names the notes region (see the template's note on aria-labelledby). */
     protected readonly notesLabelId = `board-notes-label-${++notesLabelSeq}`;
-    protected readonly boardNotices = signal<{ id: string; text: string; once: boolean }[]>([]);
+    protected readonly boardNotices = signal<BoardNoticeView[]>([]);
+    /** A notice's button was pressed this visit: one handoff per board, as the wrongness note's. */
+    protected readonly noticeActionRequested = signal(false);
+    private readonly noticeRows = inject(BOARD_NOTICE_ROWS);
+    private readonly boardBeatScenes = inject(BOARD_BEAT_SCENES);
 
     /** The seeded runs' record, read once this open (doc 87 §4.4); empty until it lands. */
     private readonly seededRecord = signal<PmdSeededRecord>({});
@@ -1385,6 +1455,8 @@ export class BulletinBoardDialogComponent {
      * cleared, `SPECIALS_OPEN_AFTER`), as the gate's row is.
      */
     protected readonly seededNotice = computed<string | null>(() => {
+        // The Daily Descent is the square's notice only (doc 68 §5).
+        if (this.regionId !== undefined) return null;
         if (!this.progress.isCleared(SPECIALS_OPEN_AFTER)) return null;
         const status = seededStatusLine(
             {
@@ -1498,18 +1570,27 @@ export class BulletinBoardDialogComponent {
                 .filter(f => profile.storyFlags[f] === true && f.startsWith('board-notice-'))
                 .map(f => f.slice('board-notice-'.length)),
         );
-        const active = availableNotices({
-            beats,
-            rankTier: rankForRp(profile.rankPoints).tier,
-            seen,
-        });
-        this.boardNotices.set(
-            active.map(n => ({
+        const active = availableNotices(
+            {
+                beats,
+                rankTier: rankForRp(profile.rankPoints).tier,
+                seen,
+            },
+            this.noticeRows,
+        );
+        const views: BoardNoticeView[] = [];
+        for (const n of active) {
+            views.push({
                 id: n.id,
                 text: this.trans.instant(`${n.keyBase}.notice`),
                 once: n.once === true,
-            })),
-        );
+                hintId: `${this.notesLabelId}-${n.id}-hint`,
+                action: n.action && (await this.noticeActionReady(n.action))
+                    ? { ...n.action, label: this.t(n.action.labelKey) }
+                    : null,
+            });
+        }
+        this.boardNotices.set(views);
         for (const notice of active.filter(n => n.once)) {
             await this.save.setStoryFlag(noticeSeenFlag(notice.id));
         }
@@ -1546,6 +1627,98 @@ export class BulletinBoardDialogComponent {
     protected async readWrongness(): Promise<void> {
         if (!this.wrongnessCancellationReady() || this.wrongnessReadRequested() || this.closed() || this.destroyRef.destroyed) return;
         this.wrongnessReadRequested.set(true);
+        await this.handOffBoard(
+            'board/wrongness-partner',
+            owns => this.wrongnessPartnerLines(owns),
+            async (handoff, lines) => { await handoff.say(lines); },
+        );
+    }
+
+    /**
+     * The Partner's reply to the canceled road, or null when there is no
+     * recorded Partner to say it.
+     */
+    private async wrongnessPartnerLines(owns: () => boolean): Promise<StoryLine[] | null> {
+        const collections = await this.db.collections();
+        if (!owns()) return null;
+        // getProfile can create a fresh profile. This optional reaction reads only
+        // an existing anchor and never calls cast(), which may backfill one.
+        const document = await collections.pmdProfile.findOne('main').exec();
+        if (!owns() || !document) return null;
+        const { partnerRosterId: partnerId, heroRosterId: heroId } = document.toJSON();
+        if (!partnerId) return null;
+        const roster = await this.save.getRoster();
+        if (!owns()) return null;
+        const partner = roster.find(entry => entry.id === partnerId);
+        if (!partner) return null;
+        // The hero's one line is said only by a recorded hero; with none, the Partner speaks alone.
+        const hero = heroId && heroId !== partnerId ? roster.find(entry => entry.id === heroId) : undefined;
+        const line = (key: string, who: { dexNo: number; species: string }, emotion: string): StoryLine => ({
+            text: String(this.trans.instant(key)),
+            speaker: { dexNo: who.dexNo, name: this.storyState.speciesName(who.species), emotion },
+        });
+        // #5072 R42: the pair are rattled by the post and say what little they know
+        // (Alakazam's "silence spreads", the guild's W-4), without solving it.
+        return [
+            line('story.act1.wrongness1.partner.1', partner, 'Surprised'),
+            ...(hero ? [line('story.act1.wrongness1.hero.1', hero, 'Worried')] : []),
+            line('story.act1.wrongness1.partner.2', partner, 'Worried'),
+            line('story.act1.wrongness1.partner.3', partner, 'Worried'),
+            line('story.act1.wrongness1.partner.4', partner, 'Determined'),
+        ];
+    }
+
+    /**
+     * A notice's button (doc 70 item 15, #6490): the board hands itself to
+     * the notice's beat, through the same handoff as the wrongness reply.
+     * The beat's scene (`BOARD_BEAT_SCENES`) plays once the board has closed;
+     * when it says the beat happened, the director records it as played at
+     * its home. A pay scene takes its own fee; the board never does.
+     */
+    protected async playNoticeAction(note: BoardNoticeView): Promise<void> {
+        const action = note.action;
+        if (!action || this.noticeActionRequested() || this.closed() || this.destroyRef.destroyed) return;
+        this.noticeActionRequested.set(true);
+        await this.handOffBoard<{ scene: BoardBeatScene; due: DueStoryBeat }>(
+            'board/notice-action',
+            async owns => {
+                const scene = this.boardBeatScenes.get(action.beat);
+                if (!scene) return null;
+                const due = await this.storyDirector.dueBeat(action.beat);
+                return owns() && due ? { scene, due } : null;
+            },
+            async (handoff, { scene, due }) => {
+                const happened = await scene({ beat: action.beat, kind: action.kind, owns: handoff.owns, say: handoff.say });
+                if (happened && handoff.owns()) await this.storyDirector.played(due, handoff.owns);
+            },
+        );
+    }
+
+    /** A notice shows its button only while its beat has a scene and is due. */
+    private async noticeActionReady(action: NoticeAction): Promise<boolean> {
+        if (!this.boardBeatScenes.has(action.beat)) return false;
+        return (await this.storyDirector.dueBeat(action.beat)) !== null;
+    }
+
+    /**
+     * Hands the board to a story over the scene it was opened on (A1-8's
+     * Partner reply, a notice's beat), keeping the visit's scene and save
+     * epochs safe throughout:
+     *
+     * 1. `prepare` runs while the board is still open, and a null answer
+     *    leaves the board where it is.
+     * 2. The board closes, and `play` runs after it has, unless the visit
+     *    was lost meanwhile or another dialog took the screen.
+     * 3. A scene change, a save swap or an account change retires the
+     *    handoff at once: `owns()` goes false and the one story box the
+     *    handoff opened is closed. A box opened by anyone else is never
+     *    touched.
+     */
+    private async handOffBoard<T>(
+        where: string,
+        prepare: (owns: () => boolean) => Promise<T | null>,
+        play: (handoff: BoardHandoff, prepared: T) => Promise<void>,
+    ): Promise<void> {
         const visit = this.captureWrongnessVisit();
         if (!visit || !visit.owns()) return;
         let handedOff = false;
@@ -1576,54 +1749,34 @@ export class BulletinBoardDialogComponent {
         epochObserver = effect(() => { this.sceneService.currentScene(); if (!owns()) retire(); }, {
             injector: this.environmentInjector, manualCleanup: true,
         });
+        const say = async (lines: (string | StoryLine)[]): Promise<StoryTextResult | null> => {
+            if (!owns() || this.dialogService.hasOpenDialogs()) return null;
+            const opened = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
+                StoryTextDialogComponent, { data: { lines }, disableClose: true,
+                    backdropClass: 'cdk-overlay-transparent-backdrop' });
+            response = opened;
+            responseOpen = true;
+            responseClose?.unsubscribe();
+            responseClose = opened.closed.subscribe(() => { responseOpen = false; });
+            const finished = firstValueFrom(opened.closed, { defaultValue: undefined });
+            // A synchronous allocation callback can retire the scene while opening.
+            if (!owns()) opened.close();
+            const result = await finished;
+            return owns() ? (result ?? {}) : null;
+        };
         try {
             if (!owns()) return;
-            const collections = await this.db.collections();
-            if (!owns()) return;
-            // getProfile can create a fresh profile. This optional reaction reads only
-            // an existing anchor and never calls cast(), which may backfill one.
-            const document = await collections.pmdProfile.findOne('main').exec();
-            if (!owns() || !document) return;
-            const { partnerRosterId: partnerId, heroRosterId: heroId } = document.toJSON();
-            if (!partnerId) return;
-            const roster = await this.save.getRoster();
-            if (!owns()) return;
-            const partner = roster.find(entry => entry.id === partnerId);
-            if (!partner) return;
-            // The hero's one line is said only by a recorded hero; with none, the Partner speaks alone.
-            const hero = heroId && heroId !== partnerId ? roster.find(entry => entry.id === heroId) : undefined;
-            const line = (key: string, who: { dexNo: number; species: string }, emotion: string): StoryLine => ({
-                text: String(this.trans.instant(key)),
-                speaker: { dexNo: who.dexNo, name: this.storyState.speciesName(who.species), emotion },
-            });
-            // #5072 R42: the pair are rattled by the post and say what little they know
-            // (Alakazam's "silence spreads", the guild's W-4), without solving it.
-            const lines: StoryLine[] = [
-                line('story.act1.wrongness1.partner.1', partner, 'Surprised'),
-                ...(hero ? [line('story.act1.wrongness1.hero.1', hero, 'Worried')] : []),
-                line('story.act1.wrongness1.partner.2', partner, 'Worried'),
-                line('story.act1.wrongness1.partner.3', partner, 'Worried'),
-                line('story.act1.wrongness1.partner.4', partner, 'Determined'),
-            ];
-            if (!owns()) return;
+            const prepared = await prepare(owns);
+            if (!owns() || prepared === null) return;
             // Subscribe before close: CDK destroys the component BEFORE closed emits.
             const boardClosed = firstValueFrom(this.dialogRef.closed);
             handedOff = true;
             this.dialogRef.close();
             await boardClosed;
             if (!owns() || this.dialogService.hasOpenDialogs()) return;
-            const opened = this.dialogService.open<StoryTextDialogComponent, StoryTextData, StoryTextResult>(
-                StoryTextDialogComponent, { data: { lines }, disableClose: true,
-                    backdropClass: 'cdk-overlay-transparent-backdrop' });
-            response = opened;
-            responseOpen = true;
-            responseClose = opened.closed.subscribe(() => { responseOpen = false; });
-            const finished = firstValueFrom(opened.closed);
-            // A synchronous allocation callback can retire the scene while opening.
-            if (!owns()) opened.close();
-            await finished;
+            await play({ owns, say }, prepared);
         } catch (error) {
-            this.crashReports.reportRejection('board/wrongness-partner')(error);
+            this.crashReports.reportRejection(where)(error);
         } finally {
             retire();
         }
