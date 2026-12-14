@@ -591,3 +591,45 @@ describe('HubWorldScene hub-enter moment — the square re-asks, with company', 
         });
     }
 });
+
+/**
+ * A4-7a, Nib's name (doc 71 §15 item 20): the square hands it to the guild
+ * hall, which tells it, records it and sends the player back
+ * (`guild-hall-names.spec.ts`). Only when the hall's painting will not load
+ * does the square tell it over the `guild-hall` painting, as before, and
+ * record it itself.
+ */
+describe('HubWorldScene hub-enter moment — A4-7a goes to the guild hall', () => {
+    function namesScene(opts: { hallLoads: boolean; nickname: string | null }) {
+        const made = makeScene({ held: ['act1.awakening', 'act1.tutorial'] });
+        Object.assign(made.scene, {
+            raiseStoryMoment: vi.fn(async () => ({ beat: { id: 'epilogue.names' } })),
+            handOffGuildHallStory: vi.fn(async () => opts.hallLoads),
+            playAct2Square: vi.fn(async () => undefined),
+            recordStoryBeat: vi.fn(async () => undefined),
+        });
+        Object.assign((made.scene as unknown as { storyState: object }).storyState, {
+            getChoice: vi.fn(async (id: string) => (id === 'nib-nickname' ? opts.nickname : null)),
+        });
+        const stubs = made.scene as unknown as Record<'handOffGuildHallStory' | 'playAct2Square' | 'recordStoryBeat', ReturnType<typeof vi.fn>>;
+        return { scene: made.scene, stubs };
+    }
+
+    it('hands it to the hall with the nickname fact, and neither plays nor records it in the square', async () => {
+        const { scene, stubs } = namesScene({ hallLoads: true, nickname: 'keepsake' });
+        expect(await enterSquare(scene)).toBe('epilogue.names');
+        expect(stubs.handOffGuildHallStory).toHaveBeenCalledOnce();
+        expect(stubs.handOffGuildHallStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.names', hadNickname: true });
+        expect(stubs.playAct2Square).not.toHaveBeenCalled();
+        expect(stubs.recordStoryBeat).not.toHaveBeenCalled();
+    });
+
+    it("tells it over the painting and records it here when the hall's painting will not load", async () => {
+        const { scene, stubs } = namesScene({ hallLoads: false, nickname: null });
+        expect(await enterSquare(scene)).toBe('epilogue.names');
+        expect(stubs.handOffGuildHallStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.names', hadNickname: false });
+        expect(stubs.playAct2Square).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat.mock.calls[0][1]).toBe('epilogue.names');
+    });
+});
