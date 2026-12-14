@@ -48,6 +48,24 @@ export interface StoryDescentDef {
      * (`BALANCE.loyalMercyHpScale`), the one mechanical ripple (doc 71 §13).
      */
     crew?: readonly DescentCrewMember[];
+    /**
+     * Floors of the descent that play dark unless the team has lit them
+     * (doc 71 §8): the Chasm's B30F to B39F, lit by Terapagos's Stellar
+     * Lamp. The Lamp is not an item (doc 71 §21 item 6): `litBy` is the beat
+     * whose having played lights the band, read from each client's own save
+     * (`DungeonRunService.applyStoryDescent`). Darkness is local
+     * presentation, so two members of one party may see the band
+     * differently; nothing replicated reads it.
+     */
+    dark?: DescentDarkBand;
+}
+
+/** A descent's dark band and the beat that lights it. */
+export interface DescentDarkBand {
+    /** Inclusive, 1-based floors, as `DarknessBand.floors` counts them. */
+    floors: readonly [number, number];
+    /** The beat id (no `spine.` prefix) that lights the band once played. */
+    litBy: string;
 }
 
 export interface DescentCrewMember {
@@ -77,7 +95,15 @@ export const STORY_DESCENTS: readonly StoryDescentDef[] = [
     { dungeonId: 'forest-path', beat: 'act4.fezandipiti', floors: 15, levelIndex: 50 },
     { dungeonId: 'uproar-forest', beat: 'act4.ogerpon', floors: 20, levelIndex: 51 },
     { dungeonId: 'crystal-cave-depths', beat: 'act4.terapagos', floors: 20, levelIndex: 53 },
-    { dungeonId: 'silent-chasm', beat: 'act4.pecharunt', floors: 40, levelIndex: 54, crew: CHASM_CREW },
+    {
+        dungeonId: 'silent-chasm',
+        beat: 'act4.pecharunt',
+        floors: 40,
+        levelIndex: 54,
+        crew: CHASM_CREW,
+        // Doc 71 §8: the Stellar Lamp is Terapagos's beat (A4-3b, optional).
+        dark: { floors: [30, 39], litBy: 'act4.terapagos' },
+    },
 ];
 
 /** The descent a run of `dungeonId` is, when the director handed it `beat`. */
@@ -89,12 +115,18 @@ export function storyDescentFor(dungeonId: string, beat: string | null | undefin
 /**
  * The capped copy of a registry dungeon: `floors` regular floors, then the
  * Keeper. Never longer than the dungeon itself.
+ *
+ * `lit` says whether the team holds what lights the descent's dark band
+ * (`StoryDescentDef.dark`); unlit, the band goes on the copy's `darkness`,
+ * which `darknessForFloor` reads on every floor build. Lit, or a descent
+ * with no band, the copy keeps the registry row's darkness (none today).
  */
-export function storyDescentDungeon(def: DungeonDef, descent: StoryDescentDef): DungeonDef {
+export function storyDescentDungeon(def: DungeonDef, descent: StoryDescentDef, lit = false): DungeonDef {
     const floors = Math.max(1, Math.min(def.floors, descent.floors - 1));
+    const dark = descent.dark && !lit ? { darkness: [{ floors: descent.dark.floors, level: 'dark' as const }] } : {};
     const crew = descent.crew;
-    if (!crew?.length) return { ...def, floors };
-    return { ...def, floors, boss: { ...def.boss, species: crew[0].species, dexNo: crew[0].dexNo, count: crew.length } };
+    if (!crew?.length) return { ...def, floors, ...dark };
+    return { ...def, floors, ...dark, boss: { ...def.boss, species: crew[0].species, dexNo: crew[0].dexNo, count: crew.length } };
 }
 
 /**

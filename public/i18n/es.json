@@ -11428,6 +11428,10 @@
                 "read": "Leerlo",
                 "pay": "Saldar la cuenta",
                 "pay-hint": "La tarifa se paga en el mostrador que nombra este aviso, no aquí en el tablón."
+            },
+            "region": {
+                "title": "Tablón de {{region}}",
+                "empty": "No hay nada publicado para {{region}} por ahora."
             }
         },
         "ledger": {
