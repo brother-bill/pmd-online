@@ -11954,6 +11954,9 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: savedRunIdFor(this.run, def),
             runSeed: this.run.runSeed(),
+            // Its public seed and how the layout seed came from it (doc 87
+            // §9.2.3), so a resume never asks the server again.
+            ...this.run.seedRecord?.(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
             // Without this floor's gains (`floor-gains.ts`): a reload resumes
@@ -12179,7 +12182,7 @@ export class DungeonScene extends BaseScene {
         // The same code a board-free SOS gets. Null for a dungeon a code
         // cannot name, and then the board post stands on its own.
         const code = this.rescueCodes.sosCodeFor(
-            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed(), ...this.run.seedRecord?.() },
             this.leaderEntry?.species,
         );
 
@@ -12194,6 +12197,7 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: def.id,
             runSeed: this.run.runSeed(),
+            ...this.run.seedRecord?.(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
             inventory: fromBag ?? inventory,
@@ -12287,7 +12291,7 @@ export class DungeonScene extends BaseScene {
         postLimit = false,
     ): Promise<boolean> {
         const code = this.rescueCodes.sosCodeFor(
-            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed(), ...this.run.seedRecord?.() },
             this.leaderEntry?.species,
         );
         if (!code) {
@@ -12300,6 +12304,7 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: def.id,
             runSeed: this.run.runSeed(),
+            ...this.run.seedRecord?.(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
             inventory: this.dungeonTurnStore

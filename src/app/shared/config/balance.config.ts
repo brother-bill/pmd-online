@@ -940,6 +940,15 @@ export const BALANCE = {
      */
     playerNameTimeoutMs: 10_000,
     /**
+     * Salted layout seeds (`LayoutSeedService`, doc 87 §9.2.3): how long an
+     * expedition start waits for `GET /pmd/seeds/layout`. The Set Out gate
+     * asks as it opens, so a run start usually finds the answer there and
+     * this only binds when the network is down. A fresh run that gets no
+     * answer by then plays its public seed offline; a salted code is refused.
+     * A timeout is reported to `ConnectionHealthService.record`.
+     */
+    layoutSeedTimeoutMs: 3_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,

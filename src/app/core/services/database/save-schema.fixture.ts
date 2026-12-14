@@ -577,13 +577,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 17,
-        "fingerprint": "693bda36",
+        "version": 18,
+        "fingerprint": "fd6d2ea6",
         "previous": {
-            "version": 16,
-            "commit": "e2bfa4c3",
+            "version": 17,
+            "commit": "3f61ef68",
             "schema": {
-                "version": 16,
+                "version": 17,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -684,6 +684,14 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "integer",
                         "minimum": 0,
                         "maximum": 1000
+                    },
+                    "moveRankPoints": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 250
+                        }
                     },
                     "cafeMeal": {
                         "type": "object",

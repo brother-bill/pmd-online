@@ -1,6 +1,8 @@
 import { HubWorldScene } from './hub-world.scene';
 import { rescueJobToMission } from '../../../dungeon/services/rescue.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
+import { offlineSeeds, saltedSeeds, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
+import type { LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
 
 vi.mock('phaser', async () =>
     (await import('../../../../../testing/phaser.mock')).phaserModuleMock(),
@@ -11,7 +13,17 @@ const job = (extra: Partial<RescueJob> = {}): RescueJob => ({
     teamName: 'Team Fallen', leaderSpecies: 'Pikachu', status: 'claimed', createdAt: '2026-11-10T00:00:00Z', ...extra,
 });
 
-interface ClaimedSeed { seed: number; startJobId: number | null; rewardGone: boolean; job: RescueJob | null }
+interface ClaimedSeed { seeds: RunSeeds | LayoutSeedRefusal; startJobId: number | null; rewardGone: boolean; job: RescueJob | null }
+
+/** The stand-in server's answer for a salted code: its layout seed, or a refusal. */
+type LayoutAnswer = 'answers' | LayoutSeedRefusal;
+const layoutFor = (publicSeed: number) => (publicSeed ^ 0x5a5a5a5a) | 0;
+const layoutSeeds = (answer: LayoutAnswer = 'answers') => ({
+    resolveCode: vi.fn(async (code: { seed: number; offline: boolean }) => {
+        if (code.offline) return offlineSeeds(code.seed);
+        return answer === 'answers' ? saltedSeeds(code.seed, layoutFor(code.seed)) : answer;
+    }),
+});
 
 function seedFor(
     mine: RescueJob[],
@@ -21,6 +33,7 @@ function seedFor(
         { id: 'player-rescue-42', status: 'accepted', missionJson: rescueJobToMission(job()) },
     ],
     read: () => unknown = () => ({ ok: false }),
+    layout: LayoutAnswer = 'answers',
 ) {
     const listOpen = vi.fn(async () => open);
     const listMine = vi.fn(async () => mine);
@@ -28,6 +41,7 @@ function seedFor(
         save: { getMissions: async () => missions },
         rescue: { listMine, listOpen },
         rescueCodes: { read },
+        layoutSeeds: layoutSeeds(layout),
     }) as HubWorldScene;
     const run = (HubWorldScene.prototype as unknown as Record<string, (id: string) => Promise<ClaimedSeed | null>>)['claimedRescueSeed'];
     return { seed: run.call(scene, dungeonId), listOpen, listMine };
@@ -44,7 +58,7 @@ const plain = async (seed: Promise<ClaimedSeed | null>) => {
 describe("a claimed rescue replays the fallen team's seed", () => {
     it('reads the seed off my live claim, and names it for the set-out signal', async () => {
         const h = seedFor([job()], []);
-        expect(await plain(h.seed)).toEqual({ seed: 987654, startJobId: 42, rewardGone: false });
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: false });
         expect(h.listOpen).not.toHaveBeenCalled();
     });
 
@@ -52,7 +66,7 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     // second entry after a faint) replays the seed and sends nothing.
     it('names no set-out signal for a claim that already started', async () => {
         expect(await plain(seedFor([job({ startedAt: '2026-11-10T01:00:00Z' })], []).seed))
-            .toEqual({ seed: 987654, startJobId: null, rewardGone: false });
+            .toEqual({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: false });
     });
 
     // api-time #552: a claim past its 6 hours is cleared off `mine`, and the
@@ -60,7 +74,7 @@ describe("a claimed rescue replays the fallen team's seed", () => {
     it('finds a lapsed claim on the open board', async () => {
         const h = seedFor([], [job({ id: 7, seed: '1' }), job({ status: 'open' })]);
         // No live claim, so nothing to start: reaching the marker offers the claim again.
-        expect(await plain(h.seed)).toEqual({ seed: 987654, startJobId: null, rewardGone: false });
+        expect(await plain(h.seed)).toEqual({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: false });
     });
 
     it('has no seed when the job is gone, or for another dungeon', async () => {
@@ -76,7 +90,7 @@ describe('a carried rescue whose reward another rescuer took', () => {
     it('is rewardGone when the carried mission promises an item and the job says it was paid', async () => {
         const live = job({ rewardClaimed: true });
         const read = await seedFor([live], []).seed;
-        expect(read).toEqual({ seed: 987654, startJobId: 42, rewardGone: true, job: live });
+        expect(read).toEqual({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: live });
         // The job read back is what the mission is rebuilt from: points only.
         expect(rescueJobToMission(read!.job!).reward.item).toBeUndefined();
     });
@@ -96,19 +110,42 @@ describe('a carried rescue whose reward another rescuer took', () => {
 
     it('is never rewardGone for a rescue taken off a code, which has no server to ask', async () => {
         const code = [{ id: 'player-rescue-code-ABCDEFGH', status: 'accepted', missionJson: { dungeonId: 'tiny-woods', reward: { money: 0, rp: 10, item: 'joy_seed' } } }];
-        const h = seedFor([job({ rewardClaimed: true })], [], 'tiny-woods', code, () => ({ ok: true, seed: 55, dungeon: { id: 'tiny-woods' } }));
-        expect(await h.seed).toEqual({ seed: 55, startJobId: null, rewardGone: false, job: null });
+        const h = seedFor([job({ rewardClaimed: true })], [], 'tiny-woods', code, () => ({ ok: true, seed: 55, code: { offline: true }, dungeon: { id: 'tiny-woods' } }));
+        expect(await h.seed).toEqual({ seeds: offlineSeeds(55), startJobId: null, rewardGone: false, job: null });
         expect(h.listMine).not.toHaveBeenCalled();
+    });
+});
+
+// Doc 87 §9.2.3: an SOS code carries the fallen run's PUBLIC seed. An
+// offline one is its own layout seed; a salted one asks the server, and
+// with no answer the rescue is refused by name at the gate.
+describe('a code rescue and the layout salt', () => {
+    const code = [{ id: 'player-rescue-code-ABCDEFGH', status: 'accepted', missionJson: { dungeonId: 'tiny-woods' } }];
+    const reading = (offline: boolean) => () => ({ ok: true, seed: 55, code: { offline }, dungeon: { id: 'tiny-woods' } });
+
+    it('plays a salted code on the layout seed the server answers', async () => {
+        expect((await seedFor([], [], 'tiny-woods', code, reading(false)).seed)?.seeds).toEqual(saltedSeeds(55, layoutFor(55)));
+    });
+
+    it('plays an offline code as it is, whatever the server says', async () => {
+        expect((await seedFor([], [], 'tiny-woods', code, reading(true), 'seed-unreachable').seed)?.seeds).toEqual(offlineSeeds(55));
+    });
+
+    it('carries the refusal for a salted code nothing answered for', async () => {
+        for (const refusal of ['seed-unreachable', 'seed-retired'] as const) {
+            expect((await seedFor([], [], 'tiny-woods', code, reading(false), refusal).seed)?.seeds).toBe(refusal);
+        }
     });
 });
 
 describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     function launch(
-        claim: ClaimedSeed | { seed: number; startJobId: number | null } | null,
+        claim: ClaimedSeed | { seeds: RunSeeds | LayoutSeedRefusal; startJobId: number | null } | null,
         start = vi.fn(async () => ({ kind: 'unsupported' as const })),
         answer: string | undefined = undefined,
     ) {
         const startRun = vi.fn();
+        const takeFresh = vi.fn(async () => saltedSeeds(1234, layoutFor(1234)));
         const changeScene = vi.fn(async () => undefined);
         const sayStory = vi.fn(async () => (answer === undefined ? {} : { 'rescue-reward-gone': answer }));
         const refreshAcceptedMission = vi.fn(async () => true);
@@ -116,7 +153,8 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
             pendingSosState: async () => null,
             db: { listRunStates: async () => [] },
             claimedRescueSeed: async () => claim,
-            run: { startRun, rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn() },
+            run: { startRun, rerollFloorContents: vi.fn(), applyStoryDescent: vi.fn(), hasPinnedSeed: () => false },
+            layoutSeeds: { takeFresh },
             storyDirector: { bossBeatAt: async () => null },
             session: { isActive: () => false },
             rescue: { start },
@@ -127,13 +165,13 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
             changeScene,
         });
         const run = (HubWorldScene.prototype as unknown as Record<string, (def: { id: string }) => Promise<void>>)['launchRun'];
-        return { done: run.call(hub, { id: 'tiny-woods' }), start, startRun, changeScene, sayStory, refreshAcceptedMission };
+        return { done: run.call(hub, { id: 'tiny-woods' }), start, startRun, takeFresh, changeScene, sayStory, refreshAcceptedMission };
     }
 
     const gone = job({ rewardClaimed: true });
 
     it('asks Continue or Leave, once, when the reward is gone', async () => {
-        const h = launch({ seed: 987654, startJobId: 42, rewardGone: true, job: gone }, undefined, 'leave');
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, 'leave');
         await h.done;
         expect(h.sayStory).toHaveBeenCalledExactlyOnceWith([{
             text: 'story.hub.rescue.reward-gone.line',
@@ -148,7 +186,7 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it.each([['leave'], [undefined]])('Leave (%s) starts no run, sends no start and keeps the mission as it was', async answer => {
-        const h = launch({ seed: 987654, startJobId: 42, rewardGone: true, job: gone }, undefined, answer);
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, answer);
         await h.done;
         expect(h.startRun).not.toHaveBeenCalled();
         expect(h.start).not.toHaveBeenCalled();
@@ -157,44 +195,68 @@ describe('setting out on a claimed rescue (pmdStartRescue)', () => {
     });
 
     it('Continue rewrites the mission to points only, then sets out and signals the start', async () => {
-        const h = launch({ seed: 987654, startJobId: 42, rewardGone: true, job: gone }, undefined, 'continue');
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: true, job: gone }, undefined, 'continue');
         await h.done;
         expect(h.refreshAcceptedMission).toHaveBeenCalledExactlyOnceWith(rescueJobToMission(gone));
         expect(h.refreshAcceptedMission.mock.invocationCallOrder[0]).toBeLessThan(h.startRun.mock.invocationCallOrder[0]);
-        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, 987654);
+        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, offlineSeeds(987654));
         expect(h.start).toHaveBeenCalledExactlyOnceWith(42);
         expect(h.changeScene).toHaveBeenCalledOnce();
     });
 
     it('Continue on a claim already started sets out with no start signal', async () => {
-        const h = launch({ seed: 987654, startJobId: null, rewardGone: true, job: gone }, undefined, 'continue');
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: null, rewardGone: true, job: gone }, undefined, 'continue');
         await h.done;
-        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, 987654);
+        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, offlineSeeds(987654));
         expect(h.start).not.toHaveBeenCalled();
         expect(h.changeScene).toHaveBeenCalledOnce();
     });
 
     it('asks nothing while the reward is there', async () => {
-        const h = launch({ seed: 987654, startJobId: 42, rewardGone: false, job: job() });
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42, rewardGone: false, job: job() });
         await h.done;
         expect(h.sayStory).not.toHaveBeenCalled();
         expect(h.startRun).toHaveBeenCalledOnce();
     });
 
     it('signals once, on the claimed job, and enters whatever the answer (a 404 included)', async () => {
-        const h = launch({ seed: 987654, startJobId: 42 });
+        const h = launch({ seeds: offlineSeeds(987654), startJobId: 42 });
         await h.done;
         expect(h.start).toHaveBeenCalledExactlyOnceWith(42);
-        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, 987654);
+        expect(h.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, offlineSeeds(987654));
         expect(h.changeScene).toHaveBeenCalledOnce();
     });
 
     it('sends nothing for an ordinary run, a code rescue or a claim already started', async () => {
-        for (const claim of [null, { seed: 5, startJobId: null }]) {
+        for (const claim of [null, { seeds: offlineSeeds(5), startJobId: null }]) {
             const h = launch(claim);
             await h.done;
             expect(h.start).not.toHaveBeenCalled();
             expect(h.changeScene).toHaveBeenCalledOnce();
+        }
+    });
+
+    it('starts a fresh run on the salted seeds the gate asked for, and a rescue on its own (doc 87 §9.2.3)', async () => {
+        const fresh = launch(null);
+        await fresh.done;
+        expect(fresh.takeFresh).toHaveBeenCalledOnce();
+        expect(fresh.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, saltedSeeds(1234, layoutFor(1234)));
+        const rescue = launch({ seeds: saltedSeeds(55, 66), startJobId: null });
+        await rescue.done;
+        expect(rescue.takeFresh).not.toHaveBeenCalled();
+        expect(rescue.startRun).toHaveBeenCalledWith({ id: 'tiny-woods' }, saltedSeeds(55, 66));
+    });
+
+    it('refuses a salted code rescue the server gave no layout seed for, by name', async () => {
+        for (const [refusal, line] of [
+            ['seed-unreachable', 'story.hub.seed.unreachable.1'],
+            ['seed-retired', 'story.hub.seed.retired.1'],
+        ] as const) {
+            const h = launch({ seeds: refusal, startJobId: null });
+            await h.done;
+            expect(h.sayStory).toHaveBeenCalledExactlyOnceWith([line]);
+            expect(h.startRun).not.toHaveBeenCalled();
+            expect(h.changeScene).not.toHaveBeenCalled();
         }
     });
 });

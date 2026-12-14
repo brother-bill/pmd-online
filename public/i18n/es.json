@@ -1068,6 +1068,14 @@
                     "continue": "Continuar",
                     "leave": "Salir"
                 }
+            },
+            "seed": {
+                "unreachable": {
+                    "1": "Esta semilla necesita conexión con el servidor del juego. Vuelve a intentarlo cuando estés en línea."
+                },
+                "retired": {
+                    "1": "Esta semilla necesita la versión más reciente del juego. Recarga para actualizar."
+                }
             }
         },
         "act1": {
@@ -9446,7 +9454,9 @@
                     "locked": "Aún no has llegado a {{dungeon}}, así que no puedes partir hacia allí.",
                     "sos": "Tu equipo sigue atrapado en una mazmorra esperando un rescate. No hay nuevas expediciones hasta que vuelva.",
                     "parked": "Ya tienes una expedición esperando en {{dungeon}}. Termínala o abandónala antes desde la pestaña Expediciones.",
-                    "rescue_here": "Llevas un rescate en {{dungeon}} y sus pisos van primero. Termínalo o descártalo antes de empezar allí una partida compartida."
+                    "rescue_here": "Llevas un rescate en {{dungeon}} y sus pisos van primero. Termínalo o descártalo antes de empezar allí una partida compartida.",
+                    "seed_unreachable": "Esta semilla necesita conexión con el servidor del juego. Vuelve a intentarlo cuando estés en línea.",
+                    "seed_retired": "Esta semilla necesita la versión más reciente del juego. Recarga para actualizar y vuelve a intentarlo."
                 }
             },
             "error": {
@@ -19077,6 +19087,7 @@
                 "body": "Envíasela a un amigo o publícala para otros jugadores. Quien escriba el código de expedición en el tablón de anuncios del pueblo recorrerá estos pisos y se cruzará con estos Pokémon, con los mismos tipos de botín en los mismos lugares. Qué objeto es cada uno, y qué Pokémon son variocolor, se decide de nuevo en cada partida.",
                 "label": "Semilla para compartir",
                 "line": "{{dungeon}}, semilla {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
+                "line_offline": "{{dungeon}}, semilla sin conexión {{seed}}. Código de expedición: {{code}} (juego {{version}}, generador de mazmorras v{{generator}})",
                 "copy": "Copiar",
                 "copied": "Copiado. Pégalo donde lo quieras compartir.",
                 "copy_failed": "No se pudo acceder al portapapeles. Selecciona el texto de arriba y cópialo tú.",

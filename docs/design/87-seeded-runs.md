@@ -422,7 +422,17 @@ one post per seed, with no pings.
   and generator versions. The pit, a raid, a dojo bout, a story run and the
   tutorial list no row, because a code cannot carry their floors.
 
-### §9.2 The server-held salt (planned by fleet job 9471, not built)
+### §9.2 The server-held salt (planned by fleet job 9471; client built by fleet job 9553)
+
+**Client status (fleet job 9553, 2026-12-14).** salt-client is built:
+`LayoutSeedService` (`features/dungeon/services/`, its request a lazy chunk,
+`layout-seed-fetch.ts`), the run's seeds as `RunSeeds`
+(`shared/lib/run-seeds/`), `PmdRunState` v18 (`publicSeed`, `layoutSource`),
+the rescue code's offline bit (reserved bit 0), and `GENERATOR_VERSION` 17
+with its `SEEDED_GENERATOR_PINS` row from 2026-12-15. A rescue code the
+rescuer types in resolves at the gate (`claimedRescueSeed`), and a mission
+code in the code dialog before it closes. `floor-purity.spec.ts` kept every
+hash; only its `PINNED_GENERATOR_VERSION` moved with the version.
 
 The owner's pick (2026-12-12): the visible seed stays public, and a salt the
 server holds for each game version makes a run reproducible by the server,

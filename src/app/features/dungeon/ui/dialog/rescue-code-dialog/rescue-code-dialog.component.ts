@@ -813,6 +813,8 @@ const MISSION_REFUSALS: Record<MissionRunRefusal, string> = {
     sos: 'story.rescue_code.mission.refusal.sos',
     parked: 'story.rescue_code.mission.refusal.parked',
     'rescue-here': 'story.rescue_code.mission.refusal.rescue_here',
+    'seed-unreachable': 'story.rescue_code.mission.refusal.seed_unreachable',
+    'seed-retired': 'story.rescue_code.mission.refusal.seed_retired',
 };
 
 /** One keyed sentence per way an SOS code can be refused. */
