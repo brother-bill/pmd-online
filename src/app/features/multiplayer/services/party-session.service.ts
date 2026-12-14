@@ -543,6 +543,16 @@ export interface PeerPresence {
      * events, and desyncs. Party-only.
      */
     ssv?: number;
+    /**
+     * 1 = this build speaks a Hiding floor's `hiding` scene phase (doc 71
+     * §15 item 7, `scene-sync.ts`): the boss floor walked before its boss
+     * is on it. A CAPABILITY, sent whatever we are doing. The floor plays
+     * only while every member advertises it: an older build's parser does
+     * not know the phase, so it would drop the host's `scenePhase` and
+     * refuse every snapshot that carries it. Without it the party plays the
+     * ordinary floor, and the intro says the peeks. Party-only.
+     */
+    hsv?: number;
 
     /**
      * Fishing pose (doc 27, T3): 0/absent = not fishing, 1 = line in the
@@ -661,6 +671,8 @@ interface PresencePayload {
     dsv: number;
     /** 1 = this build speaks the ordered party scene (see PeerPresence.ssv). */
     ssv: number;
+    /** 1 = this build speaks a Hiding floor's `hiding` phase (see PeerPresence.hsv). */
+    hsv: number;
     /** Fishing pose: 0 none, 1 line in the water, 2 splash (see PeerPresence). */
     fs: number;
     /** Our world peer id ('' = not in a world) — see PeerPresence.wid. Never sent to the world. */
@@ -1028,6 +1040,7 @@ export class PartySessionService {
         vf: 0,
         dsv: 1,
         ssv: 1,
+        hsv: 1,
         fs: 0,
         wid: '',
         cs: '',

@@ -378,6 +378,8 @@ class KeeperConverter {
         const out: ScenePackBlock[] = [];
         if (spec.entranceSfx) out.push({ kind: 'direction', do: 'sfx', sound: spec.entranceSfx });
         out.push(...this.guestEntrances());
+        // A Hiding floor's peeks, as the intro says them where the floor cannot play them.
+        for (const peek of spec.peeks ?? []) out.push(...this.block(peek, before));
         out.push(...this.block(spec.intro, before));
         if (spec.choice) out.push(this.choice(spec.choice, before));
         if (!spec.pass) {

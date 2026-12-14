@@ -4334,12 +4334,18 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.masks.3"},
             {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
-        {"id": "act4-ogerpon", "title": "Ogerpon", "where": "Uproar Forest boss floor (A4-3a, key scene). The hiding is narrated: no boss-less boss floor yet.", "rows": [
+        {"id": "act4-ogerpon", "title": "Ogerpon", "where": "Uproar Forest boss floor (A4-3a, key scene). The first visit is a Hiding floor: three peeks to follow before Ogerpon is on it.", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 20 of 85 floors. The stairs below the Keeper are roped off."},
-            {"kind":"direction","depth":0,"text":"Ogerpon arrives (unseen)."},
+            {"kind":"direction","depth":0,"text":"A Hiding floor: Ogerpon is not on it, and the team walks it freely, following the mask."},
+            {"kind":"direction","depth":0,"text":"Peek 1: the mask bush stands on it."},
             {"kind":"direction","depth":0,"text":"Prop: maskBush."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.ogerpon.first.hide.0"},
+            {"kind":"direction","depth":0,"text":"Peek 1 reached: its bush goes. Peek 2: the mask bush stands on it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.ogerpon.first.hide.1"},
+            {"kind":"direction","depth":0,"text":"Peek 2 reached: its bush goes. Peek 3: the mask bush stands on it."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.ogerpon.first.hide.2"},
+            {"kind":"direction","depth":0,"text":"Peek 3 reached: its bush goes, and Ogerpon jumps out there."},
+            {"kind":"direction","depth":0,"text":"Ogerpon arrives (unseen)."},
             {"kind":"line","depth":0,"speaker":"Ogerpon","key":"story.act4.ogerpon.first.intro.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.ogerpon.first.intro.1b"},
             {"kind":"line","depth":0,"speaker":"Ogerpon","key":"story.act4.ogerpon.first.challenge.1"},

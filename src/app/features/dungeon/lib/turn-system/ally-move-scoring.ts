@@ -63,6 +63,7 @@ import {
     moveDamageRule,
     pmdGenerations,
     PMD_VARIABLE_DAMAGE,
+    recoilDamage,
     weatherSkipsCharge,
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDMove } from '../../../../shared/lib/pokemon-data';
@@ -259,7 +260,9 @@ function useValue(
     const hurt: DungeonEntity[] = [];
     let value = 0;
     let knocksOut = false;
-    let recoilHp = 0;
+    // How many of the caught foes the strike is expected to land on: combat
+    // charges one recoil for each target a hit took HP from.
+    let recoilHits = 0;
     const weakTypePicker = iqWeakTypePicker(entity);
     for (const target of hostiles) {
         const key = `${moveName ?? ''}|${target.id}`;
@@ -277,7 +280,7 @@ function useValue(
         }
         if (weakTypePicker && estimate.effectiveness > 1) worth *= 1 + BALANCE.allyWeakTypePickerLean;
         value += worth * targetWeight(entity, target);
-        recoilHp += Math.min(estimate.expected, hp);
+        recoilHits += estimate.hitChance;
         hurt.push(target);
     }
     if (value <= 0 || !moveName) return { value, hurt, knocksOut };
@@ -287,10 +290,13 @@ function useValue(
     // in sun, the resolver's `weatherSkipsCharge`) or No-Charger skips it.
     const skipsCharge = weatherSkipsCharge(moveName, context.getWeather?.()) || iqNoCharger(entity);
     if (getMoveMechanics(moveName).charge && !skipsCharge) value *= BALANCE.allyChargeMoveShare;
-    // Recoil, as a share of the partner's own max HP.
+    // Recoil, as a share of the partner's own max HP. Combat charges the
+    // move's max-HP share for every landed hit (`recoilDamage`, doc 83
+    // §3.7), not a share of the damage, so a hard hit costs no more.
     if (entity.stats.maxHp > 0 && !abilityIgnoresRecoil(entity)) {
         let recoil = 0;
-        if (dex?.recoil) recoil += (recoilHp * dex.recoil[0]) / dex.recoil[1];
+        const recoilShare = getMoveMechanics(moveName).recoil;
+        if (recoilShare) recoil += recoilHits * recoilDamage(recoilShare, entity.stats.maxHp);
         if (dex?.mindBlownRecoil) recoil += entity.stats.maxHp / 2;
         value -= (BALANCE.allyRecoilWeight * recoil) / entity.stats.maxHp;
     }

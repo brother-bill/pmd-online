@@ -1662,6 +1662,22 @@ export const BALANCE = {
     },
 
     /**
+     * A Hiding floor (doc 71 §15 item 7, `hiding-floor.ts`): the boss floor
+     * with no boss on it yet, and three peeks to follow across it.
+     *
+     * - `peekReachTiles`: a walker this many tiles from the peek, or nearer
+     *   (Chebyshev: a diagonal neighbor is one), has reached it. One is
+     *   standing beside the bush; the bush's own tile counts too.
+     * - `bushInMs` / `bushOutMs`: the mask bush's pop in at a peek and out
+     *   once it is reached. Under Reduce motion it appears and goes at once.
+     */
+    hidingFloor: {
+        peekReachTiles: 1,
+        bushInMs: 260,
+        bushOutMs: 200,
+    },
+
+    /**
      * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
      * two Walk frames held as a wiggle and then one Hop.
      *
@@ -3803,8 +3819,8 @@ export const BALANCE = {
      * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
      * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
      * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
-     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
-     * not read this yet; it still charges the dex's share of the damage.
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`; combat
+     * charges both through `recoilDamage` (`move-rules/recoil-drain.ts`).
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**

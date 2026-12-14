@@ -582,6 +582,17 @@ export interface KeeperSceneSpec {
      */
     waveBreaks?: readonly KeeperWaveBreak[];
     /**
+     * A Hiding floor's peeks (doc 71 §15 item 7, `hiding-floor.config.ts`):
+     * one block a peek, in the order the team follows them. Each is said on
+     * the live floor, before the Keeper is on the board, as the mask bush
+     * shows at that peek's tile (only the lines, `{ sfx }` and the staging
+     * directions a floor plays: `floorEncounterBeats`). When the floor
+     * could not play them (a party with a member whose build does not
+     * speak the `hiding` phase), the intro says them first instead
+     * (`BossEncounterContext.peeksPlayed`).
+     */
+    peeks?: readonly KeeperBlock[];
+    /**
      * No fight (doc 68 A2-4c, Jirachi going to sleep): `challenge` is not
      * said, and the outro, its choice, the reward and `after` all play in
      * the intro, which ends by passing the floor without a fight
@@ -702,6 +713,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     }
     for (const change of spec.formeChanges ?? []) beats(everyBeat(change.beats));
     for (const wave of spec.waveBreaks ?? []) beats(everyBeat(wave.beats));
+    for (const peek of spec.peeks ?? []) beats(everyBeat(peek));
     if (spec.reward) keys.push(spec.reward.key);
     return keys;
 }
@@ -1255,6 +1267,15 @@ export async function offerWitnessedSkip(ctx: BossEncounterContext): Promise<voi
  * their lines and their staging; the choices, their replies, the fight, the
  * reward and the beat writes all still happen.
  */
+/**
+ * The intro as this floor says it: a Hiding floor's peeks first when the
+ * floor did not play them (`KeeperSceneSpec.peeks`), then the intro.
+ */
+export function introBlock(ctx: Pick<BossEncounterContext, 'peeksPlayed'>, spec: Pick<KeeperSceneSpec, 'intro' | 'peeks'>): KeeperBlock {
+    if (!spec.peeks?.length || ctx.peeksPlayed) return spec.intro;
+    return [...spec.peeks.flat(), ...spec.intro];
+}
+
 function heardBlock(ctx: BossEncounterContext, block: KeeperBlock, holds: (condition: KeeperCondition) => boolean): KeeperBeat[] {
     if (ctx.witnessedSkip?.skipped === true) return [];
     return resolveKeeperBlock(block, holds);
@@ -1467,7 +1488,7 @@ async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, 
         if (!active()) return;
         player.face('up');
         ctx.setEncounterStep?.('keeper.intro');
-        await sayBeats(ctx, spec, heardBlock(ctx, spec.intro, holds), stage);
+        await sayBeats(ctx, spec, heardBlock(ctx, introBlock(ctx, spec), holds), stage);
         if (!active()) return;
 
         if (spec.choice) {

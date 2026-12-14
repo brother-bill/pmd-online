@@ -146,6 +146,7 @@ export type MoveHpCost =
  */
 export interface MoveMechanicsOverride {
     readonly hits?: MoveHitCount | null;
+    /** A share of the user's MAX HP (`resolveRecoil`), not of the damage. */
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;
     readonly crash?: DamageFraction | null;
