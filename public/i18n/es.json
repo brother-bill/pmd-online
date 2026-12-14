@@ -11138,6 +11138,8 @@
             "start": {
                 "title": "La campaña del ejército",
                 "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "marowak": "Marowak golpea la arena con su hueso: «¿Primera vez en mi arena? Pregunta y te enseño cómo funciona todo.»",
+                "howTo": "¿Cómo funciona esto?",
                 "go": "Pagar {{fee}} P y entrar",
                 "short": "Necesitas llevar {{fee}} P para entrar.",
                 "last": "Última campaña:"
