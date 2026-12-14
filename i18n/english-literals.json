@@ -463,7 +463,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 661,
+            "count": 664,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
@@ -547,7 +547,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/evolution-line.ts": {
-            "count": 7,
+            "count": 8,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/lib/friend-area-words.ts": {
@@ -595,7 +595,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki-treasure.content.ts": {
-            "count": 145,
+            "count": 151,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {

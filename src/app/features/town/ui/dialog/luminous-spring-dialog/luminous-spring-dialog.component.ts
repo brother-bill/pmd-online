@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, inject, signal } from '@angular/core';
+import {
+    ChangeDetectionStrategy,
+    Component,
+    DestroyRef,
+    ElementRef,
+    Injector,
+    afterNextRender,
+    computed,
+    inject,
+    signal,
+} from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
 import { registerEvolution } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
@@ -8,13 +18,19 @@ import { pokemonName } from '../../../../../shared/lib/team/pokemon-nickname';
 import { EvolutionSceneService } from '../../../services/evolution-scene.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import {
+    EVOLUTION_HOURS,
     LUMINOUS_RIBBON_ID,
+    evolutionHourAt,
+    evolutionHourSpan,
     evolutionNeedsFor,
     evolutionOptionsFor,
     regionalSpringAt,
     spendableHeldItem,
 } from '../../../../dungeon/lib/progression';
-import type { EvolutionNeed, EvolutionOption, EvolutionSite } from '../../../../dungeon/lib/progression';
+import type { EvolutionHour, EvolutionNeed, EvolutionOption, EvolutionSite } from '../../../../dungeon/lib/progression';
+import { TownLightingService } from '../../../../../core/services/scene-lighting/town-lighting.service';
+import { lightingPhaseAtTime } from '../../../../../shared/lib/lighting/lighting-clock';
+import { HUB_CLOCK_PHASE_KEYS, formatTownTime } from '../../hub-clock/hub-clock.component';
 import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { depositBox } from '../../../../../shared/config/deposit-box.config';
@@ -27,6 +43,7 @@ import { COLUMN_HOLD_MS } from '../../../../../shared/config/column-vfx.config';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslateService } from '@ngx-translate/core';
 import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
+import { pmdGenerations } from '../../../../../shared/lib/pokemon-data';
 
 /** An item a need or an option names: its art, its name, and how many the player holds. */
 interface ItemView {
@@ -60,10 +77,41 @@ export interface LuminousSpringDialogData {
     regionId?: string;
 }
 
+/**
+ * One form of an evolution the game clock decides (Rockruff's three
+ * Lycanroc), as the Spring lists it: its window in the player's own time,
+ * and either the option to take now or why it is locked.
+ */
+interface HourView {
+    toSpecies: string;
+    toTypes: string;
+    hour: EvolutionHour;
+    /** `Night, 9:00 PM to 5:00 AM`, in the player's time zone. */
+    window: string;
+    /** The game clock is in this window now (whatever the level). */
+    now: boolean;
+    /** On offer now: the button's option. */
+    option?: EvolutionOption;
+    /** Locked: when it opens (or that it is open now), and the level it still needs. Empty when on offer. */
+    states: string[];
+}
+
+/** Each window's name, spelled out so the i18n key check sees every key. */
+export const SPRING_HOUR_KEYS: Readonly<Record<EvolutionHour, string>> = {
+    day: 'story.spring.hour.day',
+    dusk: 'story.spring.hour.dusk',
+    night: 'story.spring.hour.night',
+};
+
+/** How often an open Spring re-reads the game clock, so a window that opens or closes shows. */
+export const SPRING_CLOCK_TICK_MS = 15_000;
+
 interface EvolutionRow {
     member: PmdRosterEntry;
     options: EvolutionOption[];
     needs: NeedView[];
+    /** The forms the game clock decides between, in the day's order (empty for most). */
+    hours: HourView[];
 }
 
 /**
@@ -91,6 +139,14 @@ interface EvolutionRow {
  * evolving spends that held copy first (player reports 2026-12-04: a Gligar
  * given its Razor Fang to hold, as the main series has it, was told it had
  * none). A copy another team member holds is named in the need line.
+ *
+ * An evolution the game clock decides (owner 2026-12-14: a Rockruff
+ * becomes the Lycanroc of the hour; a player raised one for Midnight,
+ * evolved it at midnight and got Midday, with no sign of any rule) lists
+ * every form it can take, with each window written out in the player's own
+ * time: the open one is the button, the others say when they open. The
+ * game clock is the town sky's (`TownLightingService.now()`, New York
+ * time), and one line says so, naming the phase it is in now.
  */
 @Component({
     selector: 'app-luminous-spring-dialog',
@@ -107,6 +163,9 @@ interface EvolutionRow {
             <p class="hint">{{ t('story.spring.ribbon-covers') }}</p>
             @if (regionalSpring; as spring) {
             <p class="hint">{{ t(spring.hintKey) }}</p>
+            }
+            @if (hasHours()) {
+            <p class="hint clock" data-testid="spring-clock">{{ clockLine() }}</p>
             }
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
@@ -145,6 +204,38 @@ interface EvolutionRow {
                         </button>
                         }
                     </span>
+                    }
+                    @if (row.hours.length > 0) {
+                    <ul class="hours">
+                        @for (form of row.hours; track form.toSpecies) {
+                        <li class="hour" [class.now]="form.now" [attr.data-hour]="form.hour">
+                            @if (form.option; as option) {
+                            <button
+                                type="button"
+                                libGameBtn variant="secondary" class="action"
+                                [attr.aria-label]="
+                                    t('story.spring.evolve-hour-aria', { species: nameOf(row.member), into: option.toSpecies, window: form.window })
+                                "
+                                (click)="evolve(row.member, option)">
+                                → {{ form.toSpecies }}&ngsp;
+                                <small class="types">{{ form.toTypes }}</small>&ngsp;
+                                <span class="window">{{ form.window }}</span>&ngsp;
+                                <small class="open">{{ t('story.spring.hour-open') }}</small>
+                            </button>
+                            } @else {
+                            <!-- The ngsp spaces keep a screen reader from running the parts together. -->
+                            <span class="hour-line">
+                                {{ form.toSpecies }}&ngsp;
+                                <small class="types">{{ form.toTypes }}</small>&ngsp;
+                                <span class="window">{{ form.window }}</span>
+                                @for (state of form.states; track state) {
+                                &ngsp;<span class="locked">{{ state }}</span>
+                                }
+                            </span>
+                            }
+                        </li>
+                        }
+                    </ul>
                     }
                     @if (row.needs.length > 0) {
                     <ul class="needs">
@@ -254,6 +345,53 @@ interface EvolutionRow {
                 margin-left: 4px;
             }
 
+            .hours {
+                flex: 1 0 100%;
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .hour {
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+            }
+
+            /* The window the game clock is in: a gold edge, so the open
+               form reads at a glance even while its level is not reached
+               (and the words say it too). */
+            .hour.now {
+                border-left: 3px solid var(--pmd-gold);
+                padding-left: 6px;
+            }
+
+            .hour-line {
+                display: inline-flex;
+                flex-wrap: wrap;
+                align-items: baseline;
+                gap: 2px 6px;
+            }
+
+            .window {
+                margin-left: 4px;
+            }
+
+            .hour-line .window {
+                margin-left: 0;
+            }
+
+            .open {
+                color: var(--pmd-ok);
+                margin-left: 4px;
+            }
+
+            .locked {
+                color: var(--pmd-warn);
+            }
+
             .needs {
                 flex: 1 0 100%;
                 list-style: none;
@@ -320,6 +458,8 @@ export class LuminousSpringDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly injector = inject(Injector);
     private readonly translate = inject(TranslateService);
+    /** The game clock: the town sky's instant (a developer's pinned hour included). */
+    private readonly lighting = inject(TownLightingService);
 
     /** Missing keys render AS the key (doc 14 §3) rather than as blank UI. */
     protected t(key: string, params?: Record<string, unknown>): string {
@@ -331,17 +471,57 @@ export class LuminousSpringDialogComponent {
     private readonly brokenIcons = signal<ReadonlySet<string>>(new Set());
     protected readonly ribbons = signal(0);
     protected readonly notice = signal('');
+    /** The game clock when the rows were last read (`SPRING_CLOCK_TICK_MS`). */
+    private readonly now = signal(new Date(0));
+    protected readonly hasHours = computed(() => this.rows().some(row => row.hours.length > 0));
+    /** The one line saying whose clock the hours are on, and where it is now. */
+    protected readonly clockLine = computed(() => {
+        const now = this.now();
+        return this.t('story.spring.clock', {
+            phase: this.t(HUB_CLOCK_PHASE_KEYS[lightingPhaseAtTime(now)]),
+            townTime: formatTownTime(now, documentLocale(this.host.nativeElement.ownerDocument)),
+            time: this.localTime(now),
+        });
+    });
 
     /** The white column chases the green one; cleared if the dialog closes
      *  first, so a timer cannot fire a beam into a torn-down scene. */
     private columnTimer?: ReturnType<typeof setTimeout>;
+    /** Re-reads the game clock while the Spring is open. */
+    private readonly clockTimer: ReturnType<typeof setInterval>;
 
     constructor() {
         void this.refresh();
-        this.dialogRef.closed.subscribe(() => clearTimeout(this.columnTimer));
+        this.clockTimer = setInterval(() => this.tick(), SPRING_CLOCK_TICK_MS);
+        this.dialogRef.closed.subscribe(() => {
+            clearTimeout(this.columnTimer);
+            clearInterval(this.clockTimer);
+        });
+        inject(DestroyRef).onDestroy(() => clearInterval(this.clockTimer));
+    }
+
+    /**
+     * The clock moved on: a new window re-reads the rows (the open form
+     * changes), anything else only the clock line's time.
+     */
+    private tick(): void {
+        const now = this.lighting.now();
+        if (!this.hasHours()) return;
+        if (evolutionHourAt(now) !== evolutionHourAt(this.now())) {
+            void this.refresh();
+            return;
+        }
+        this.now.set(now);
     }
 
     protected async evolve(member: PmdRosterEntry, option: EvolutionOption): Promise<void> {
+        // The rows were read a few seconds ago at most; the hour may have
+        // turned since, and the form is the hour's, never the row's.
+        if (option.condition === 'time' && option.hour !== evolutionHourAt(this.lighting.now())) {
+            await this.refresh();
+            this.notice.set(this.t('story.spring.hour-passed'));
+            return;
+        }
         if (option.condition === 'ribbon') {
             const spent = await this.spend(member, LUMINOUS_RIBBON_ID);
             if (!spent) {
@@ -442,6 +622,8 @@ export class LuminousSpringDialogComponent {
             this.save.getBag(),
             this.save.getStorage(),
         ]);
+        const now = this.lighting.now();
+        this.now.set(now);
         const ribbons = bag.find(e => e.itemId === LUMINOUS_RIBBON_ID)?.qty ?? 0;
         const bagItemIds = bag.map(e => e.itemId);
         const held = (itemId: string, member: PmdRosterEntry): Omit<ItemView, 'id' | 'name'> => {
@@ -467,15 +649,20 @@ export class LuminousSpringDialogComponent {
                         own ? [...bagItemIds, own] : bagItemIds,
                         member.moves,
                         member.gender,
-                        this.siteFor(member),
+                        this.siteFor(member, now),
                     ] as const;
+                    const options = evolutionOptionsFor(...args);
+                    const needs = evolutionNeedsFor(...args);
                     return {
                         member,
-                        options: evolutionOptionsFor(...args),
-                        needs: evolutionNeedsFor(...args).map(need => this.needView(need, member, id => held(id, member))),
+                        options: options.filter(option => option.condition !== 'time'),
+                        needs: needs
+                            .filter(need => need.need !== 'time')
+                            .map(need => this.needView(need, member, id => held(id, member))),
+                        hours: this.hourViews(member, options, needs, now),
                     };
                 })
-                .filter(row => row.options.length > 0 || row.needs.length > 0),
+                .filter(row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0),
         );
     }
 
@@ -484,12 +671,77 @@ export class LuminousSpringDialogComponent {
      * the Guild Register's own test, so the Spring never makes a species
      * the register would refuse on the next sync.
      */
-    private siteFor(member: PmdRosterEntry): EvolutionSite {
+    private siteFor(member: PmdRosterEntry, at: Date): EvolutionSite {
         const species = member.species;
         return {
             springRegion: this.regionalSpring?.regionId ?? null,
+            at,
             ...(member.registered === true ? { accepts: (to: string) => registerEvolution(species, to) !== null } : {}),
         };
+    }
+
+    /**
+     * The forms the game clock decides between, in the day's order: an
+     * option the clock and the level allow now, or a `time` need, each with
+     * its window in the player's own time.
+     */
+    private hourViews(
+        member: PmdRosterEntry,
+        options: readonly EvolutionOption[],
+        needs: readonly EvolutionNeed[],
+        now: Date,
+    ): HourView[] {
+        const open = evolutionHourAt(now);
+        const views: HourView[] = [];
+        for (const hour of EVOLUTION_HOURS) {
+            const option = options.find(row => row.condition === 'time' && row.hour === hour);
+            const need = needs.find(row => row.need === 'time' && row.hour === hour);
+            const toSpecies = option?.toSpecies ?? need?.toSpecies;
+            if (!toSpecies) continue;
+            const span = evolutionHourSpan(hour, now);
+            const window = this.t('story.spring.hour-window', {
+                window: this.t(SPRING_HOUR_KEYS[hour]),
+                start: this.localTime(span.start),
+                end: this.localTime(span.end),
+            });
+            const states: string[] = [];
+            if (!option) {
+                states.push(
+                    hour === open
+                        ? this.t('story.spring.hour-open')
+                        : this.t('story.spring.hour-opens', { time: this.localTime(span.start) }),
+                );
+                // Only a level it has not reached: a level-30 Rockruff waits for the hour alone.
+                if (need?.level && member.level < need.level) {
+                    states.push(this.t('story.spring.hour-level', { level: need.level }));
+                }
+            }
+            views.push({
+                toSpecies,
+                toTypes: (option?.toTypes ?? this.typesOf(need?.toSpecies)).join('/'),
+                hour,
+                window,
+                now: hour === open,
+                ...(option ? { option } : {}),
+                states,
+            });
+        }
+        return views;
+    }
+
+    /** A species' types, for a locked form's line. */
+    private typesOf(species: string | undefined): readonly string[] {
+        return species ? (pmdGenerations.get(9).species.get(species)?.types ?? []) : [];
+    }
+
+    /** `9:00 PM`: an instant on the player's own clock, in the page's language. */
+    private localTime(instant: Date): string {
+        const lang = documentLocale(this.host.nativeElement.ownerDocument);
+        try {
+            return new Intl.DateTimeFormat(lang, { hour: 'numeric', minute: '2-digit' }).format(instant);
+        } catch {
+            return new Intl.DateTimeFormat('en', { hour: 'numeric', minute: '2-digit' }).format(instant);
+        }
     }
 
     /** A game region's name, in the player's language. */
@@ -552,6 +804,9 @@ export class LuminousSpringDialogComponent {
                 };
             case 'register':
                 return { toSpecies: into, text: this.t('story.spring.need-register-line', { into }), sources: [] };
+            case 'time':
+                // Listed in the row's hours (`hourViews`), never as a need line.
+                return { toSpecies: into, text: '', sources: [] };
         }
     }
 

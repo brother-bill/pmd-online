@@ -13,6 +13,8 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { EvolutionSceneService } from '../../../services/evolution-scene.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { RosterIdentityService } from '../../../../../core/services/save/roster-identity.service';
+import { TownLightingService } from '../../../../../core/services/scene-lighting/town-lighting.service';
+import { documentLocale } from '../../../../../shared/lib/util/intl-locale';
 
 const shinyCharmander: PmdRosterEntry = {
     id: 'shiny-charmander',
@@ -144,6 +146,8 @@ describe('LuminousSpringDialogComponent — a shiny evolves into a shiny', () =>
  */
 describe('LuminousSpringDialogComponent — what an evolution still needs', () => {
     let fixture: ReturnType<typeof TestBed.createComponent<LuminousSpringDialogComponent>>;
+    /** The game clock the Spring reads (`TownLightingService.now()`): noon in New York, EST. */
+    let springNow = new Date('2026-12-14T17:00:00Z');
 
     function member(id: string, species: string, dexNo: number, extra: Partial<PmdRosterEntry> = {}): PmdRosterEntry {
         return { ...shinyCharmander, id, species, dexNo, level: 30, shiny: false, partySlot: -1, ...extra };
@@ -183,6 +187,7 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: EvolutionSceneService, useValue: { playRoster: vi.fn() } },
                 { provide: DIALOG_DATA, useValue: data },
+                { provide: TownLightingService, useValue: { now: () => springNow } },
             ],
         }).compileComponents();
         fixture = TestBed.createComponent(LuminousSpringDialogComponent);
@@ -194,7 +199,10 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
         return fixture.nativeElement as HTMLElement;
     }
 
-    afterEach(() => fixture?.destroy());
+    afterEach(() => {
+        fixture?.destroy();
+        springNow = new Date('2026-12-14T17:00:00Z');
+    });
 
     const text = (el: Element | null | undefined) => (el?.textContent ?? '').replace(/\s+/g, ' ').trim();
 
@@ -352,6 +360,113 @@ describe('LuminousSpringDialogComponent — what an evolution still needs', () =
             expect(text(el.querySelector('.need-line'))).toBe(
                 '→ Raichu-Alola: the Guild Register cannot record this evolution for a registered Pokémon yet.',
             );
+        });
+    });
+    /**
+     * Discord 2026-12 (owner design 2026-12-14): a Rockruff raised for
+     * Midnight Lycanroc, evolved at midnight, became Midday Lycanroc, and
+     * the Spring said nothing of a rule. Now the hour on the game clock
+     * (New York time, the town sky's) decides the form, and the Spring
+     * lists all three with their hours in the player's own time.
+     */
+    describe('the forms the hour decides: Rockruff', () => {
+        // New York civil time in December is EST (UTC-5).
+        const at = (iso: string) => new Date(iso);
+        const local = (instant: string) =>
+            new Intl.DateTimeFormat(documentLocale(), { hour: 'numeric', minute: '2-digit' }).format(at(instant));
+        const rockruff = (level = 30) => member('rockruff', 'Rockruff', 744, { level });
+        const settle = async () => {
+            for (let i = 0; i < 3; i++) {
+                await new Promise(resolve => setTimeout(resolve, 0));
+                fixture.detectChanges();
+            }
+        };
+        const rows = (el: HTMLElement) => [...el.querySelectorAll<HTMLElement>('li.hour')];
+
+        it('at midnight, lists the three forms with their hours, and only Midnight is pickable', async () => {
+            springNow = at('2026-12-15T05:00:00Z'); // 00:00 in New York
+            const el = await open([rockruff()]);
+
+            expect(text(el.querySelector('[data-testid="spring-clock"]'))).toBe(
+                `Town time: Night, 12:00 AM (${local('2026-12-15T05:00:00Z')} your time). ` +
+                    'A form that depends on the hour follows this clock. The hours below are in your own time.',
+            );
+            expect(rows(el).map(row => row.dataset['hour'])).toEqual(['day', 'dusk', 'night']);
+            expect(rows(el).map(row => row.classList.contains('now'))).toEqual([false, false, true]);
+
+            // Day and dusk: their next stretch, and when it opens.
+            const [day, dusk, night] = rows(el);
+            const dayWindow = `Day: ${local('2026-12-15T10:00:00Z')} to ${local('2026-12-16T00:00:00Z')}`;
+            const duskWindow = `Dusk: ${local('2026-12-16T00:00:00Z')} to ${local('2026-12-16T02:00:00Z')}`;
+            expect(text(day)).toBe(`Lycanroc Rock ${dayWindow} Opens at ${local('2026-12-15T10:00:00Z')}`);
+            expect(text(dusk)).toBe(`Lycanroc-Dusk Rock ${duskWindow} Opens at ${local('2026-12-16T00:00:00Z')}`);
+            expect(day.querySelector('button')).toBeNull();
+            expect(dusk.querySelector('button')).toBeNull();
+
+            // Night: the stretch it is in, as the one button.
+            const nightWindow = `Night: ${local('2026-12-15T02:00:00Z')} to ${local('2026-12-15T10:00:00Z')}`;
+            const button = night.querySelector<HTMLButtonElement>('button.action');
+            expect(button?.getAttribute('aria-label')).toBe(`Evolve Rockruff into Lycanroc-Midnight, ${nightWindow}`);
+            expect(text(button)).toBe(`→ Lycanroc-Midnight Rock ${nightWindow} Open now`);
+            // No other evolution button, and no need line for the shut forms.
+            expect(el.querySelectorAll('button.action')).toHaveLength(1);
+            expect(el.querySelector('.need')).toBeNull();
+
+            button!.click();
+            await settle();
+            expect(await TestBed.inject(SaveService).getRoster()).toEqual([
+                expect.objectContaining({ id: 'rockruff', species: 'Lycanroc-Midnight', dexNo: 745, level: 30 }),
+            ]);
+        });
+
+        it.each([
+            ['2026-12-15T00:00:00Z', 'dusk', 'Lycanroc-Dusk'], // 19:00, dusk's first minute
+            ['2026-12-15T01:59:00Z', 'dusk', 'Lycanroc-Dusk'], // 20:59, its last
+            ['2026-12-15T02:00:00Z', 'night', 'Lycanroc-Midnight'], // 21:00
+            ['2026-12-14T10:00:00Z', 'day', 'Lycanroc'], // 05:00
+            ['2026-12-14T23:59:00Z', 'day', 'Lycanroc'], // 18:59
+        ] as const)('at %s, the open form is %s: %s', async (instant, hour, form) => {
+            springNow = at(instant);
+            const el = await open([rockruff()]);
+            const open_ = rows(el).filter(row => row.classList.contains('now'));
+            expect(open_.map(row => row.dataset['hour'])).toEqual([hour]);
+            expect(open_[0].querySelector('button')?.getAttribute('aria-label')).toContain(`into ${form},`);
+            expect(el.querySelectorAll('button.action')).toHaveLength(1);
+        });
+
+        it('below level 25, shows the open window and the level every form still needs, with nothing to press', async () => {
+            const el = await open([rockruff(20)]); // noon
+            expect(el.querySelector('button.action')).toBeNull();
+            const [day, dusk] = rows(el);
+            expect(day.classList.contains('now')).toBe(true);
+            expect([...day.querySelectorAll('.locked')].map(text)).toEqual(['Open now', 'Needs Lv 25']);
+            expect([...dusk.querySelectorAll('.locked')].map(text)).toEqual([
+                `Opens at ${local('2026-12-15T00:00:00Z')}`,
+                'Needs Lv 25',
+            ]);
+        });
+
+        it('when the hour turns between reading the rows and pressing, evolves nothing and shows the new hour', async () => {
+            springNow = at('2026-12-15T01:59:00Z'); // 20:59, dusk
+            const el = await open([rockruff()]);
+            const dusk = el.querySelector<HTMLButtonElement>('li.hour[data-hour="dusk"] button.action');
+            expect(dusk).not.toBeNull();
+
+            springNow = at('2026-12-15T02:00:00Z'); // 21:00, night
+            dusk!.click();
+            await settle();
+            expect(await TestBed.inject(SaveService).getRoster()).toEqual([
+                expect.objectContaining({ id: 'rockruff', species: 'Rockruff' }),
+            ]);
+            expect(text(el)).toContain('The hour has turned: the Spring now offers a different form.');
+            expect(el.querySelector('li.hour[data-hour="dusk"] button')).toBeNull();
+            expect(el.querySelector('li.hour[data-hour="night"] button.action')).not.toBeNull();
+        });
+
+        it('shows no clock line when nobody on the roster evolves by the hour', async () => {
+            const el = await open([member('skitty', 'Skitty', 300)], [{ itemId: 'moon_stone', qty: 1 }]);
+            expect(el.querySelector('[data-testid="spring-clock"]')).toBeNull();
+            expect(el.querySelector('li.hour')).toBeNull();
         });
     });
 });

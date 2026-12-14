@@ -577,6 +577,101 @@ describe('{ fire }', () => {
     });
 });
 
+describe('{ sky } (Arceus\'s sky of wells, sky-of-wells.ts, doc 70 §14 item 12)', () => {
+    /** Whether the sky (the scene's one graphics here) was up while each box was. */
+    function watchSky(h: ReturnType<typeof harness>, drawn: Drawn[]): boolean[] {
+        const seen: boolean[] = [];
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            seen.push(drawn.filter(o => o.kind === 'graphics').some(o => o.active));
+            return say(lines);
+        };
+        return seen;
+    }
+
+    it('is a block-local direction: no key, no box, never a staging one', () => {
+        for (const sky of ['wells', 'yours', 'away'] as const) {
+            expect(isKeeperDirection({ sky })).toBe(true);
+            expect(isKeeperStagingDirection({ sky })).toBe(false);
+        }
+        expect(keeperSceneKeys(spec([{ sky: 'wells' }, line('a'), { sky: 'yours' }, line('b'), { sky: 'away' }]))).toEqual(['a', 'b']);
+    });
+
+    it('comes up on `wells`, stays through the lines, and goes on `away`', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        const seen = watchSky(h, drawn);
+        await playKeeperIntro(h.ctx, spec([line('before'), { sky: 'wells' }, line('a'), { sky: 'yours' }, line('b'), { sky: 'away' }, line('after')]));
+        expect(seen).toEqual([false, true, true, false]);
+        expect(h.batches).toEqual([['before'], ['a'], ['b'], ['after']]);
+        const sky = drawn.filter(o => o.kind === 'graphics');
+        expect(sky).toHaveLength(1);
+        expect(sky[0]!.calls.filter(call => call.startsWith('strokeEllipse')).length).toBeGreaterThan(40);
+    });
+
+    it('is cleared at the end of its block when nothing sent it away', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        const seen = watchSky(h, drawn);
+        await playKeeperIntro(h.ctx, spec([{ sky: 'wells' }, line('a')], { challenge: [line('c')] }));
+        expect(seen).toEqual([true, false]);
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('is taken down at once when the visit ends mid-block', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        let active = true;
+        h.ctx.isActive = () => active;
+        const say = h.ctx.say;
+        h.ctx.say = async lines => {
+            active = false;
+            return say(lines);
+        };
+        await playKeeperIntro(h.ctx, spec([{ sky: 'wells' }, line('a'), line('b')]));
+        expect(drawn.every(o => !o.active)).toBe(true);
+    });
+
+    it('raises the sky for `yours` when it is not up yet, once', async () => {
+        const h = harness();
+        const drawn = drawable(h);
+        const seen = watchSky(h, drawn);
+        await playKeeperIntro(h.ctx, spec([{ sky: 'yours' }, line('a'), { sky: 'wells' }, line('b')]));
+        expect(seen).toEqual([true, true]);
+        expect(drawn.filter(o => o.kind === 'graphics')).toHaveLength(1);
+    });
+
+    it('under Reduce motion appears and goes with no tween: no pan, no fade, no flicker', async () => {
+        const h = harness({ reduced: true });
+        const drawn = drawable(h);
+        const tweened: unknown[] = [];
+        const tweens = h.ctx.scene.tweens as unknown as Record<string, (config: { targets: unknown }) => unknown>;
+        const add = tweens['add']!;
+        tweens['add'] = config => (tweened.push(config.targets), add(config));
+        const counters = vi.fn();
+        tweens['addCounter'] = counters;
+        await playKeeperIntro(h.ctx, spec([{ sky: 'wells' }, line('a'), { sky: 'yours' }, line('b'), { sky: 'away' }]));
+        const sky = drawn.find(o => o.kind === 'graphics')!;
+        expect(sky.active).toBe(false);
+        expect(sky.calls).toContain('setPosition(0,0)');
+        expect(tweened.flat()).not.toContain(sky);
+        expect(counters).not.toHaveBeenCalled();
+    });
+
+    it("Arceus's scene: up on the narrator's sky, the player's light on the line that points at it, down before the vow", () => {
+        const intro = ACT3.ARCEUS_FIRST.intro;
+        const at = (entry: object) => intro.findIndex(beat => JSON.stringify(beat) === JSON.stringify(entry));
+        const key = (k: string) => intro.findIndex(beat => 'key' in beat && beat.key === k);
+        const skies = intro.filter(beat => 'sky' in beat);
+        expect(skies).toEqual([{ sky: 'wells' }, { sky: 'yours' }, { sky: 'away' }]);
+        expect(at({ sky: 'wells' })).toBe(key('story.keeper.arceus.first.intro.3') - 1);
+        // "(one hoof toward a small light, low on the horizon) That one's yours."
+        expect(at({ sky: 'yours' })).toBe(key('story.keeper.arceus.first.intro.9') - 1);
+        expect(at({ sky: 'away' })).toBe(key('story.keeper.arceus.first.intro.10') + 1);
+        expect(at({ sky: 'away' })).toBeLessThan(intro.findIndex(beat => 'walk' in beat));
+    });
+});
+
 describe('{ parting } and { ascend }: a goodbye before the white, then the results heading (owner playtest 2026-11-29)', () => {
     /** The hero's sprite with the calls the light needs, and a scene that can draw the orb. */
     function partingHarness(reduced: boolean) {
