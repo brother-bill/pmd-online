@@ -69,7 +69,7 @@ import {
 } from '../../../../story/lib/campaigns/campaign-route';
 import { StoryDevStateService } from '../../../../../core/services/dev-state/story-dev-state.service';
 import { JIRACHI_FESTIVAL_DAY, JIRACHI_WEEK_LENGTH, jirachiDayBeat, jirachiFestivalDue, type JirachiWeekState } from '../../../../story/lib/jirachi-week';
-import { availableStoryQuests, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
+import { availableStoryQuests, storyBeatIds, tutorialSettled, type StoryQuestDef } from '../../../../story/config/story-quests';
 import { rankForRp } from '../../../lib/progression';
 import { rowSlotsUsed } from '../../../../../shared/lib/items/item-stacking';
 import { playableStoryCampaigns } from '../../../../story/lib/campaign-registry';
@@ -2773,7 +2773,7 @@ export class SetOutDialogComponent {
         }
     }
 
-    /** The old gate's story-quest read, unchanged. */
+    /** The old gate's story-quest read: the square board's quests (`StoryQuestDef.board`). */
     private async loadStoryQuests(): Promise<void> {
         try {
             const [missions, profile] = await Promise.all([this.save.getMissions(), this.save.getProfile()]);
@@ -2795,8 +2795,13 @@ export class SetOutDialogComponent {
                     clearedIds,
                     rankTier: rankForRp(profile.rankPoints).tier,
                     storyFlags: profile.storyFlags,
+                    beats: storyBeatIds(profile.story),
                     claimedQuestIds: storyIds(status => status === 'claimed'),
                     acceptedQuestIds: storyIds(status => status !== 'claimed'),
+                    // The gate offers what the square's board does: a quest
+                    // posted on a place's own board (Kirlia's at Lastlight)
+                    // is offered there only, and counted here once taken.
+                    board: 'square',
                 }),
             );
         } catch {

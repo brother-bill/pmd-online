@@ -66,6 +66,7 @@ import {
 } from './move-support';
 import {
     drawsAttacks,
+    countsAsAsleep,
     hasAfflictingStatus,
     hasStatus,
     isExposed,
@@ -85,7 +86,14 @@ import {
     type AllyDamageOption,
 } from './ally-move-scoring';
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
-import { activeAbilities, activeAbility } from './ability-engine';
+import {
+    abilityBlocksMoveFlag,
+    abilityTurnsStatusMove,
+    activeAbilities,
+    activeAbility,
+    isAimedStatusMove,
+    withAbilitiesSuppressed,
+} from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
 
 /**
@@ -609,23 +617,53 @@ function foeFacingState(user: DungeonEntity, moveName: string): StatusType | nul
 function statusMoveTypeShielded(moveName: string, target: DungeonEntity): boolean {
     const dex = pmdGenerations.get(9).moves.get(moveName);
     if (dex?.category !== 'Status') return false;
+    // Overcoat's powder immunity is `statusMoveTurnedAway`'s.
     return !!dex.flags.powder && target.stats.types.includes('Grass');
+}
+
+/**
+ * Would an ability of `target`'s turn `user`'s status move away before it
+ * did anything there? Soundproof, Bulletproof and Overcoat (the move's dex
+ * flag), Good as Gold (it fails) and Magic Bounce (it comes back on the
+ * user): the resolver's own rules (`abilityBlocksMoveFlag`,
+ * `abilityTurnsStatusMove`), asked as the resolver asks them, so a Mold
+ * Breaker or a move that ignores abilities walks through. Only a move aimed
+ * at the target is asked: a Reflect or a weather the AI scores against the
+ * foes it faces is never turned away by them. Reads no RNG.
+ */
+function statusMoveTurnedAway(user: DungeonEntity, moveName: string, target: DungeonEntity): boolean {
+    if (target.id === user.id) return false;
+    const dex = pmdGenerations.get(9).moves.get(moveName);
+    if (!dex || !isAimedStatusMove(dex)) return false;
+    return withAbilitiesSuppressed(
+        user,
+        target,
+        () => abilityBlocksMoveFlag(target, dex.flags) || !!abilityTurnsStatusMove(target, dex),
+        moveName,
+    );
 }
 
 /**
  * Could `moveName`, laying `state`, actually land on `target`? Asks the
  * engine's own refusal rule (`statusRefused`: type and ability immunity,
  * Safeguard, the same state or another major already up) with the source
- * and payload the resolver would pass, after the move's own type rule
- * (`statusMoveTypeShielded`). An Encore or Disable with nothing cast yet
- * names no move, and the resolver fails it before it asks.
+ * and payload the resolver would pass, and the floor's sky (Leaf Guard in
+ * sun), after the move's own type rule (`statusMoveTypeShielded`). An Encore
+ * or Disable with nothing cast yet names no move, and the resolver fails it
+ * before it asks.
  */
-function statusCanLand(user: DungeonEntity, moveName: string, state: StatusType, target: DungeonEntity): boolean {
+function statusCanLand(
+    user: DungeonEntity,
+    moveName: string,
+    state: StatusType,
+    target: DungeonEntity,
+    weather: string | null | undefined,
+): boolean {
     if (statusMoveTypeShielded(moveName, target)) return false;
     const named = target.stats.lastMoveUsed;
     if ((state === 'encore' || state === 'disable') && !named) return false;
     const sourceless = !!MOVE_INFLICTED_STATUSES[moveName] && SOURCELESS_INFLICTED.has(state);
-    return !statusRefused(target, state, sourceless ? undefined : user, named ? { moveName: named } : undefined);
+    return !statusRefused(target, state, sourceless ? undefined : user, named ? { moveName: named } : undefined, weather);
 }
 
 /**
@@ -635,13 +673,18 @@ function statusCanLand(user: DungeonEntity, moveName: string, state: StatusType,
  * lays a state on them, only those it can land on. Null when nobody is
  * left, so the move is not a candidate at all.
  */
-function partnerStatusReach(user: DungeonEntity, moveName: string, reach: DungeonEntity[]): DungeonEntity[] | null {
+function partnerStatusReach(
+    user: DungeonEntity,
+    moveName: string,
+    reach: DungeonEntity[],
+    weather: string | null | undefined,
+): DungeonEntity[] | null {
     const drops = foeStageDrops(moveName);
     const worth = reach.filter(t => worthAStatusTurn(t) && (!drops || stagesLeftToDrop(t, drops)));
     if (worth.length === 0) return null;
     const state = foeFacingState(user, moveName);
     if (!state) return worth;
-    const landable = worth.filter(t => statusCanLand(user, moveName, state, t));
+    const landable = worth.filter(t => statusCanLand(user, moveName, state, t, weather));
     return landable.length > 0 ? landable : null;
 }
 
@@ -818,7 +861,8 @@ function sureDamage(
             attackerHpFraction: attacker.stats.maxHp > 0 ? attacker.stats.hp / attacker.stats.maxHp : 1,
             defenderHpFraction: foe.stats.maxHp > 0 ? foe.stats.hp / foe.stats.maxHp : 1,
             attackerHasStatus: hasAfflictingStatus(attacker),
-            defenderHasStatus: hasAfflictingStatus(foe),
+            // Comatose counts as asleep, as `strikeDamageContext` reads it.
+            defenderHasStatus: hasAfflictingStatus(foe) || countsAsAsleep(foe),
             defenderPoisoned: isPoisoned(foe),
             isCritical: false,
             isTeamMember: true,
@@ -2998,8 +3042,15 @@ export class EnemyAI {
                 let reach = partner && rangedFacing && context
                     ? this.rangedStatusReach(entity, name, targets, rangedFacing, context)
                     : this.statusMoveTargets(entity, name, targets, context);
+                // A foe whose ability turns the move away (Good as Gold,
+                // Magic Bounce, Soundproof's Sing, Overcoat's Spore) is no
+                // target for it, for an enemy and a partner alike: with no
+                // other foe left in reach the move is no candidate at all.
+                const unturned = reach.filter(t => !statusMoveTurnedAway(entity, name, t));
+                if (unturned.length === 0 && reach.length > 0) continue;
+                reach = unturned;
                 if (partner) {
-                    const landable = partnerStatusReach(entity, name, reach);
+                    const landable = partnerStatusReach(entity, name, reach, context?.getWeather?.());
                     if (!landable) continue;
                     reach = landable;
                 }

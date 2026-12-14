@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { Animations, GameObjects, Textures, Types } from 'phaser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fakePhaserScene, makeSpriteManifest } from '../../../../testing/phaser-scene.fake';
+import { BALANCE } from '../../config/balance.config';
 import { PokemonSpriteManager } from './pokemon-sprite-manager';
 import { PMDAnimationDriver, setPokemonBaseTint } from './pmd-animation-driver';
 import { tileToWorld } from '../../config/dungeon-grid/dungeon.config';
@@ -475,5 +476,83 @@ describe('PMDAnimationDriver.playWalk across a turn', () => {
         driver.playNamed('Attack', 'right');
         driver.playWalk('up');
         expect(lastPlay(sprite).startFrame).toBeUndefined();
+    });
+});
+
+describe('PMDAnimationDriver.holdFrame (the little dance, doc 71 §15 item 9)', () => {
+    /** The stock fake has no `pause`; Phaser's own stops the clock and sets the frame. */
+    async function holding(initial?: string[]) {
+        const ctx = await setup(initial);
+        for (const target of [ctx.sprite, ctx.shadow]) {
+            const pause = vi.fn((frame?: Animations.AnimationFrame) => {
+                target.anims.isPlaying = false;
+                if (frame) Object.assign(target.anims, { currentFrame: frame });
+                return target;
+            });
+            Object.assign(target.anims, { pause });
+        }
+        return ctx;
+    }
+    const pausedAt = (target: GameObjects.Sprite) => vi.mocked(target.anims.pause).mock.calls.at(-1)?.[0];
+
+    it('stands body and shadow still on one frame of the walk, facing the way asked', async () => {
+        const { fake, driver, sprite, shadow } = await holding();
+        expect(driver.holdFrame('Walk', 'left', 1)).toBe(true);
+        for (const target of [sprite, shadow]) {
+            const key = target.anims.currentAnim!.key;
+            expect(key).toMatch(/_Walk_(shadow_)?left$/);
+            expect(pausedAt(target)).toBe(fake.scene.anims.get(key)!.frames[1]);
+            expect(target.anims.isPlaying).toBe(false);
+        }
+        expect(driver.facing).toBe('left');
+        expect(driver.shownAnimation).toBe('Walk');
+    });
+
+    it('wraps the frame to the cycle, so a four-pose walk asked for pose 5 holds pose 1', async () => {
+        const { fake, driver, sprite } = await holding();
+        driver.holdFrame('Walk', 'right', 5);
+        expect(pausedAt(sprite)).toBe(fake.scene.anims.get(sprite.anims.currentAnim!.key)!.frames[1]);
+    });
+
+    it('lets the next rest take the body back off the held frame', async () => {
+        const { driver, sprite } = await holding();
+        driver.holdFrame('Walk', 'left', 3);
+        driver.setIdle('down');
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
+    });
+
+    it('holds the frame against the walker idling when asked to hold it as an emote, until a walk', async () => {
+        const { driver, sprite } = await holding();
+        expect(driver.emoteHolding).toBe(false);
+        expect(driver.holdFrame('Walk', 'left', 1, 260)).toBe(true);
+        expect(driver.emoteHolding).toBe(true);
+        driver.setIdle('down');
+        expect(sprite.anims.currentAnim!.key, 'the walker standing still').toMatch(/_Walk_left$/);
+        expect(sprite.anims.isPlaying).toBe(false);
+
+        driver.playWalk('up');
+        expect(driver.emoteHolding).toBe(false);
+        driver.setIdle('up');
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_up');
+    });
+
+    it('lets a held frame go once its hold and the backstop are past', async () => {
+        const { driver, sprite } = await holding();
+        const now = vi.spyOn(Date, 'now').mockReturnValue(1_000);
+        driver.holdFrame('Walk', 'left', 1, 260);
+        now.mockReturnValue(1_000 + 260 + BALANCE.emoteHoldBackstopMs);
+        expect(driver.emoteHolding).toBe(false);
+        driver.setIdle('down');
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
+    });
+
+    it('holds nothing of a walk that is not loaded: false, the body as it was, and the walk asked for', async () => {
+        const { driver, sprite, manager } = await holding(['Idle']);
+        driver.setIdle('down');
+        const load = vi.spyOn(manager, 'loadAnimations');
+        expect(driver.holdFrame('Walk', 'left', 1)).toBe(false);
+        expect(sprite.anims.currentAnim!.key).toContain('_Idle_down');
+        expect(sprite.anims.pause).not.toHaveBeenCalled();
+        expect(load).toHaveBeenCalledWith(['Walk']);
     });
 });

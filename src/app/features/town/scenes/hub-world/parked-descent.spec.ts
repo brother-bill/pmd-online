@@ -15,7 +15,7 @@ import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
 import { playableBeats } from '../../../story/lib/campaign';
 import { ACT4_CAMPAIGN, ACT4_MOVEMENTS, ACT4_TWO_SEATS_AFTER } from '../../../story/lib/campaigns/act4.campaign';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
-import { PLAYED_BEATS } from '../../../story/services/played-beats';
+import { PLAYED_BEATS } from '../../../../core/services/story/played-beats';
 
 /**
  * A parked expedition resumes as what it WAS (owner 2026-11-04): a

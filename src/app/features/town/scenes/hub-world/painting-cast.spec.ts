@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
-import { backdropTextureKey, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
+import type Phaser from 'phaser';
+import { backdropTextureKey, overBackdrop, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
 import type { BackdropPoint } from '../../../story/scenes/story-staging';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { CutsceneAnimationDecl } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { PAINTING_GLYPH_DEPTH, cueLines, paintingAnimations } from './painting-cast';
+import { PAINTING_FOLD, PAINTING_GLYPH_DEPTH, PaintingCast, cueLines, paintingAnimations, type PaintingCastHost, type PaintingEntrance } from './painting-cast';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 import { ACT3_SQUARE_LINES, HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, playHalfturn, playHourBefore, playNib } from './act3-square-cutscenes';
@@ -204,6 +205,8 @@ function harness(backdrop: StoryBackdrop | null, opts: { still?: boolean; painti
         director: { wait: vi.fn(async () => undefined), emote: vi.fn(async () => undefined), panTo: vi.fn(async () => undefined) },
         script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
         speciesName: (species: string) => species,
+        // The Return's risen voices are told to a screen reader (`Act4SquareContext.announce`).
+        announce: vi.fn(),
         say: vi.fn(async (lines: (string | StoryLine)[]): Promise<StoryTextResult> => {
             for (const line of lines) {
                 if (typeof line === 'string') continue;
@@ -612,5 +615,63 @@ describe('paintingAnimations and cueLines', () => {
         );
         for (const line of lines) line.onShow?.();
         expect(order).toEqual(['own a', 'cue a', 'cue b']);
+    });
+});
+
+describe('PaintingCast.enter: the fold arrival (doc 70 §14 item 4)', () => {
+    const role = { species: 'Palkia', facing: 'left', at: { x: 232, y: 114 } } as const;
+
+    /** Hold the door of dusk, enter Palkia with `entrance`, and report every tween that ran (an instant change is not one). */
+    async function enter(entrance: number | PaintingEntrance | undefined, still = false) {
+        const h = harness('door-of-dusk', { still });
+        const held = await overBackdrop(h.scene as unknown as Phaser.Scene, 'door-of-dusk', 0);
+        const cast = await PaintingCast.stand<'palkia'>(h.ctx as unknown as PaintingCastHost, held, {}, { still, animations: [] });
+        const tweens: { target: string; from: Record<string, unknown>; to: Record<string, unknown>; duration: number }[] = [];
+        const instant = h.scene.tweens.add.getMockImplementation()!;
+        h.scene.tweens.add.mockImplementation(tween => {
+            const { targets, duration, onComplete: _onComplete, ease: _ease, ...to } = tween;
+            const target = targets as FakeObject;
+            tweens.push({ target: target.name, from: Object.fromEntries(Object.keys(to).map(key => [key, target[key]])), to, duration });
+            instant(tween);
+        });
+        const sheetsBefore = h.scene.add.rectangle.mock.calls.length;
+        const actor = await cast.enter('palkia', role, entrance);
+        const palkia = h.staged.find(member => member.species === 'Palkia')!;
+        return { tweens, flashes: h.scene.add.rectangle.mock.calls.length - sheetsBefore, actor, palkia };
+    }
+
+    it('flashes once, pale and well under the door of dusk\'s own flare, then opens the body from a seam at its mark', async () => {
+        const { tweens, flashes, actor, palkia } = await enter({ arrive: 'fold' });
+        expect(actor).not.toBeNull();
+        expect(flashes).toBe(1);
+        // The door's flare in A3-2a peaks at 0.45 of a warm color.
+        expect(PAINTING_FOLD.peak).toBeLessThan(0.45 * 0.75);
+        const flashUp = tweens.findIndex(tween => tween.target === 'sheet' && tween.to['alpha'] === PAINTING_FOLD.peak);
+        const unfold = tweens.findIndex(tween => tween.target === 'Palkia');
+        expect(flashUp).toBeGreaterThanOrEqual(0);
+        expect(unfold).toBeGreaterThan(flashUp);
+        expect(tweens[unfold]).toEqual({ target: 'Palkia', from: { scaleX: 0 }, to: { scaleX: 1 }, duration: PAINTING_FOLD.unfoldMs });
+        // No fade: the fold is the whole entrance, and the flash goes back out.
+        expect(tweens.filter(tween => tween.target === 'Palkia')).toHaveLength(1);
+        expect(tweens.filter(tween => tween.target === 'sheet').map(tween => tween.to['alpha'])).toEqual([PAINTING_FOLD.peak, 0]);
+        expect(palkia.sprite).toMatchObject({ x: role.at.x, y: role.at.y, alpha: 1, scaleX: 1 });
+    });
+
+    it('under reduced motion cuts to the mark: no flash, no fold, no tween at all', async () => {
+        const { tweens, flashes, actor, palkia } = await enter({ arrive: 'fold' }, true);
+        expect(actor).not.toBeNull();
+        expect(tweens).toEqual([]);
+        expect(flashes).toBe(0);
+        expect(palkia.sprite).toMatchObject({ x: role.at.x, y: role.at.y, alpha: 1, scaleX: 1 });
+    });
+
+    it('leaves every other entrance as it was: a fade at the mark, no flash', async () => {
+        for (const entrance of [undefined, 900, { inMs: 900 }, { arrive: 'fade' as const }]) {
+            const { tweens, flashes, palkia } = await enter(entrance);
+            expect(flashes, JSON.stringify(entrance)).toBe(0);
+            expect(tweens.map(tween => [tween.target, tween.to]), JSON.stringify(entrance)).toEqual([['Palkia', { alpha: 1 }]]);
+            expect(tweens[0]?.duration, JSON.stringify(entrance)).toBe(typeof entrance === 'number' ? 900 : (entrance?.inMs ?? 500));
+            expect(palkia.sprite.scaleX).toBe(1);
+        }
     });
 });

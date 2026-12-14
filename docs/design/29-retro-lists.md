@@ -348,10 +348,33 @@ rendered there is nothing off-window to momentum-scroll in the first place.
    written), one page per tap,
    glyph in an `aria-hidden` span. `disabled` + `visibility: hidden` at the
    ends, so the row does not reflow between pages.
-3. **Drag-to-page was designed and never built** (R2, #6475). A
-   vertical pointer drag past a threshold turns one page, `touch-action:
-   pan-x`, synthetic click suppressed past the threshold. It waited on a
-   browser test because *the threshold is the design*.
+3. **A sideways swipe turns one page** (R2, #6475, built 2026-12-14). A
+   touch or pen swipe over a cursor list or an icon grid that travels
+   `BALANCE.listDragPageMinPx` (24 CSS px) sideways, and further sideways
+   than up or down, turns ONE page on the lift: to the left the next page,
+   to the right the previous one, mirrored right to left
+   (`shared/lib/input/drag-page.ts`, bound on the host of
+   `PmdCursorListDirective` and `PmdIconGridDirective`, so every consumer
+   has it). The host carries `touch-action: pan-y` as a host style binding.
+   A swipe turns the page the way a ▲/▼ tap does: focus follows only when
+   it was already in the list (§3.2), and the click its lift may send is
+   swallowed on the host, so it presses no row, no Buy and no cell's
+   actions (§6d). A mouse drag does nothing.
+
+   **The axis changed from this section's first design** (operator's call,
+   2026-12-14; the owner may overrule). It was a VERTICAL drag with
+   `touch-action: pan-x`. Since 2026-12-01 a phone dialog is in fill mode
+   (`PmdDialogFrameComponent`): the whole column scrolls vertically, and a
+   cursor list's body is the screen above the footer, so a vertical page
+   drag there would take that scroll away and hide Leave and Buy under the
+   list (`e2e/tests/dialog-phone-fill.spec.ts` drags from the middle of the
+   column, often on a list, to reach the last control). Sideways also
+   matches the dungeon quick-item strip (doc 86 §4). Of three options, A
+   (sideways everywhere) was chosen over vertical outside fill mode only
+   and vertical everywhere. The threshold was the design, so the browser
+   test is in that spec: a real CDP swipe past it turns exactly one page, a
+   short one turns none, a tap still presses, and the column's vertical
+   reach checks stay green.
 
 ### 3.5 Behavior across the 0.75×–2× player scale range
 
@@ -1917,9 +1940,14 @@ fractional-pixel clip, and the container that must not be sized by the
 list. It did NOT touch `cursor-list/` only in the end: a consumer has to
 bound the list's container, which is a line of the consumer's CSS.
 
-**R2 — drag-to-page touch gestures. Not built** (#6475). Vertical pointer drag ≥24px = one page, `touch-action: pan-x`,
-synthetic click suppressed past the threshold. It waited on a browser test
-because the threshold *is* the design.
+**R2 — swipe-to-page touch gestures. SHIPPED 2026-12-14** (#6475). Designed
+as a vertical pointer drag ≥24px with `touch-action: pan-x`; built SIDEWAYS
+with `touch-action: pan-y` instead (the operator's choice, A over vertical
+outside fill mode and vertical everywhere), because a phone dialog's
+fill-mode column scrolls vertically and a vertical page drag would take
+that scroll away (§3.4 item 3). Part 1 is the shared gesture,
+`shared/lib/input/drag-page.ts`; part 2 binds it on the cursor list and
+the icon grid and adds the browser test to `dialog-phone-fill.spec.ts`.
 
 **R3 — `semantics="multi"`. ANSWERED 2026-09-14, and not by building it.**
 The plan was to grow grid semantics INTO `PmdCursorListDirective` for rows
@@ -1957,7 +1985,7 @@ where the session can run it; `git status --porcelain` in the handoff).
 
 Checked against the code on 2026-12-12. R1, R3, R4 and R5 (the sweep, §7b)
 and the four adopters (§6–§6g) are built, and `story-text-dialog` no longer
-listens for arrows on the document (R6). This is what the doc still leaves
+listens for arrows on the document (R6). R2 was built on 2026-12-14. This is what the doc still leaves
 undone.
 
 - none (the probe is stale and its checks moved to
@@ -1965,6 +1993,9 @@ undone.
   **Port `scripts/probe-register-keys.cjs` to the register's box.** The
   probe's own header says every assertion has a unit-spec home; deleting it
   is the tidy end, porting it buys nothing.
-- #6475 **R2, drag-to-page on touch** (§3.4). Not built: a touch player
-  pages with the rail's ▲/▼ arrows today. An idea ticket; the threshold is
-  the design, so it needs a browser test.
+- #6475 done **R2, swipe-to-page on touch** (§3.4 item 3). Built
+  2026-12-14 as a SIDEWAYS swipe with `touch-action: pan-y`, not the
+  vertical drag first designed: the operator chose it (A over vertical
+  outside fill mode and vertical everywhere) so a phone dialog's
+  fill-mode column keeps its vertical scroll. Browser test in
+  `e2e/tests/dialog-phone-fill.spec.ts`.
