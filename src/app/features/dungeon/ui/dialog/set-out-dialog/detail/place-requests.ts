@@ -11,8 +11,9 @@ import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
  * seeded board (`generateDailyBoard` on the server game day, the board's own
  * offline fallback) and the save's mission docs.
  *
- * The counts also carry the place's open story quests (`availableStoryQuests`,
- * the ones not yet taken): a story mission is a request too (owner
+ * The counts also carry the place's open story quests (`availableStoryQuests`
+ * on the square's board, the ones not yet taken; a quest posted on a place's
+ * own board is counted only once taken): a story mission is a request too (owner
  * 2026-11-06), counted apart so the row chips and the map say which is which.
  * A story quest once taken is a mission doc like any other, so it is counted
  * as taken, never twice.
