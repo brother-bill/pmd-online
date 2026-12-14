@@ -1465,9 +1465,6 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
       counts "One, two." (the without-Tyranitar line), and the walk's
       "Tyranitar walks with the team" is not staged.
-    - **A party member who has not reached the festival** sees Pecharunt's
-      scene only if the starter's save calls for it (the party word); there
-      is no template boss for them.
     - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
       yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
       bargain, the chalk star). Post-game slot 2 and campaign beacons are
@@ -1491,7 +1488,18 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
   save; Phase 2, the unbinding and the farewell then play **per client**,
   each player's own Partner and their own choices, and the run ends for
   everyone at once ("This part is yours."). A member before that beat sees
-  the template boss and no scene.
+  the template boss and no scene. **Built** (2026-12-14, #6488): the
+  "template boss" is the row's wild pair (`PECHARUNT_WILD_FIRST` /
+  `_REVISIT`). The `silent-chasm` row names the beat a follower's own save
+  needs before it takes the party's scene (`partyNeeds: 'act4.festival'`),
+  and `partySceneBeat` (`party-story.ts`) hands a follower without it no
+  scene beat. Its outcome is `none`: nothing witnessed, no `alsoPlays`, no
+  choice written. The run's length and Phase 1's crew stay the party's (the
+  descent comes from the party word), so only the scene and the save's
+  writes differ. Vow 3 is asked per player (`local: true`), so no vote waits
+  on that member, and since the party's scene orders only its phases, a
+  shorter scene on one client holds nobody: the fight waits for readers
+  (`readerHoldMs`), and the run's end needs no other client's `done`.
 - **The Loyal Three waves** read the host's `loyal-mercy` for timing (the
   host drives combat, doc 55); each guest's own answers are recorded on
   their save.
@@ -2361,9 +2369,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 
 - #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
   Pecharunt's outro choice; the screen is doc 68 §3.4's.
-- #6488 **A party member before the festival** at Pecharunt (§16.1): there
-  is no per-member scene or template boss for them; they see the starter's
-  scene through the party word.
+- #6488 done **A party member before the festival** at Pecharunt (§16.1):
+  they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
   beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
   Lastlight board.
