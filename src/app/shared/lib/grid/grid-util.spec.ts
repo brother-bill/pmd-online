@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_OFFSETS, CARDINAL_FIRST_OFFSETS, ROW_MAJOR_OFFSETS, angleToDir8 } from './grid-util';
+import { ALL_OFFSETS, CARDINAL_FIRST_OFFSETS, ROW_MAJOR_OFFSETS, angleToDir8, rotateStepQuarterTurns } from './grid-util';
 
 /**
  * The ordered neighbour tables replaced local copies whose walk order fed a
@@ -99,5 +99,34 @@ describe('angleToDir8', () => {
         expect(angleToDir8(Math.atan2(1, 0))).toBe('down');
         expect(angleToDir8(Math.atan2(-1, 0))).toBe('up');
         expect(angleToDir8(Math.atan2(-1, -1))).toBe('up-left');
+    });
+});
+
+describe('rotateStepQuarterTurns', () => {
+    it('turns a step clockwise on screen (y down) per quarter turn', () => {
+        expect(rotateStepQuarterTurns(1, 0, 1)).toEqual({ dx: 0, dy: 1 });
+        expect(rotateStepQuarterTurns(0, 1, 1)).toEqual({ dx: -1, dy: 0 });
+        expect(rotateStepQuarterTurns(0, -1, 1)).toEqual({ dx: 1, dy: 0 });
+        expect(rotateStepQuarterTurns(1, -1, 1)).toEqual({ dx: 1, dy: 1 });
+        expect(rotateStepQuarterTurns(0, -1, 2)).toEqual({ dx: 0, dy: 1 });
+        expect(rotateStepQuarterTurns(-1, 1, 2)).toEqual({ dx: 1, dy: -1 });
+    });
+
+    it('takes a negative count counter-clockwise, and wraps every four', () => {
+        expect(rotateStepQuarterTurns(0, -1, -1)).toEqual({ dx: -1, dy: 0 });
+        expect(rotateStepQuarterTurns(0, -1, 3)).toEqual(rotateStepQuarterTurns(0, -1, -1));
+        expect(rotateStepQuarterTurns(1, 1, 4)).toEqual({ dx: 1, dy: 1 });
+        expect(rotateStepQuarterTurns(1, 1, 0)).toEqual({ dx: 1, dy: 1 });
+        for (let n = -4; n <= 4; n++) {
+            const step = rotateStepQuarterTurns(1, -1, n);
+            expect(rotateStepQuarterTurns(step.dx, step.dy, -n)).toEqual({ dx: 1, dy: -1 });
+        }
+    });
+
+    it('never hands back a -0', () => {
+        for (let n = 0; n < 4; n++) {
+            const { dx, dy } = rotateStepQuarterTurns(0, 0, n);
+            expect(Object.is(dx, -0) || Object.is(dy, -0)).toBe(false);
+        }
     });
 });
