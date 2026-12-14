@@ -26,7 +26,7 @@
  * Pure: no Angular.
  */
 import type { StoryCampaign } from './campaign';
-import type { StoryScript } from './story-script';
+import type { StoryScript, StorySpeakerInfo } from './story-script';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { PortraitCoat } from '../../../shared/lib/portraits/portrait-face';
 
@@ -48,7 +48,15 @@ export interface LedgerVoice {
     voice: string;
 }
 
-export type LedgerSpeaker = 'hero' | 'partner' | 'narrator' | LedgerCast | LedgerVoice;
+/**
+ * A line said in unison (`StoryLine.chorus`, doc 71 §7): every one of these
+ * faces in a row, the name "Everyone" (`StoryScript.chorus`).
+ */
+export interface LedgerChorus {
+    chorus: readonly ('hero' | 'partner' | LedgerCast)[];
+}
+
+export type LedgerSpeaker = 'hero' | 'partner' | 'narrator' | LedgerCast | LedgerVoice | LedgerChorus;
 
 export interface LedgerLine {
     kind: 'line';
@@ -362,10 +370,21 @@ function speak(
     if (who === 'partner') return ctx.script.partner(key, face, extra);
     if (who === 'narrator') return { text: ctx.script.t(key, extra) };
     if ('voice' in who) return ctx.script.voice(who.voice)(key, extra);
-    return ctx.script.as({
+    if ('chorus' in who) {
+        const members = who.chorus.map(member =>
+            member === 'hero' || member === 'partner' ? member : { who: ledgerCastInfo(member, ctx) },
+        );
+        return ctx.script.chorus(members, key, face, extra);
+    }
+    return ctx.script.as(ledgerCastInfo(who, ctx))(key, face, extra);
+}
+
+/** A cast speaker as the script speaks them: a proper name, or the species' display name. */
+function ledgerCastInfo(who: LedgerCast, ctx: LedgerReplayContext): StorySpeakerInfo {
+    return {
         species: who.species,
         dexNo: who.dexNo,
         name: who.name ?? ctx.speciesName(who.species),
         ...(who.variant ? { variant: who.variant } : {}),
-    })(key, face, extra);
+    };
 }
