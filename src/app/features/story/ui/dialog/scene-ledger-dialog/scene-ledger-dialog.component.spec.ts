@@ -1,6 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
+import { pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
+import { Subject } from 'rxjs';
 import { SCENE_LEDGER_OPEN_KEY, SceneLedgerDialogComponent, replayResultKey, storyResultKey } from './scene-ledger-dialog.component';
 import type { SceneLedgerDialogData } from './scene-ledger-dialog.component';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
@@ -15,6 +17,7 @@ import { DialogService } from '../../../../../core/services/dialog/dialog.servic
 import { LEDGER_ACT_KEY } from '../../../lib/scene-ledger';
 import type { SceneLedgerAct } from '../../../lib/scene-ledger';
 import { enText } from '../../../../../../testing/en-pack';
+import { SceneLinesDialogComponent } from '../scene-lines-dialog/scene-lines-dialog.component';
 
 const transStub = {
     instant: (key: string, params?: Record<string, string>) => {
@@ -193,6 +196,44 @@ describe('SceneLedgerDialogComponent', () => {
         expect(toggle('act:1').getAttribute('aria-expanded')).toBe('true');
         expect(toggle('chapter:act1').getAttribute('aria-expanded')).toBe('true');
         expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.replay.done'));
+    });
+
+    describe('Lines (#6273)', () => {
+        const lines = (el: HTMLElement) => [...el.querySelectorAll<HTMLButtonElement>('[data-lines]')];
+
+        it('gives every seen row a lib Lines button named for its scene, and a locked row none', async () => {
+            const { el, toggle, fixture } = await render(ACTS);
+            toggle('act:1').click();
+            fixture.detectChanges();
+            toggle('chapter:act1').click();
+            fixture.detectChanges();
+            expect(lines(el).map(button => button.getAttribute('data-lines'))).toEqual(['act1.awakening', 'act1.bidoof', 'act2.sea-sound']);
+            const button = lines(el)[0];
+            expect(button.hasAttribute('libgamebtn')).toBe(true);
+            expect(button.textContent?.trim()).toBe(enText('story.ledger.lines.open'));
+            expect(button.getAttribute('aria-label')).toBe(
+                enText('story.ledger.lines.open-named').replace('{{title}}', enText('story.ledger.scene.act1-awakening')),
+            );
+            expect(el.querySelector('[data-locked]')?.closest('li')?.querySelector('[data-lines]')).toBeNull();
+        });
+
+        it.each(['Enter', ' '] as const)('opens the scene’s lines over the ledger on %j, and puts focus back on Lines when they close', async key => {
+            const { el, open, fixture } = await render(ACTS);
+            document.body.appendChild(el);
+            const closed = new Subject<void>();
+            open.mockReturnValue({ closed });
+            const button = el.querySelector<HTMLButtonElement>('[data-lines="act2.sea-sound"]')!;
+            expect(pressActivationKey(button, key)).toBe(true);
+            expect(open).toHaveBeenCalledWith(SceneLinesDialogComponent, {
+                data: { beatId: 'act2.sea-sound', titleKey: 'story.ledger.scene.act2-sea-sound' },
+            });
+            el.querySelector<HTMLButtonElement>('[data-toggle="act:1"]')!.focus();
+            closed.next();
+            fixture.detectChanges();
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            expect(document.activeElement).toBe(button);
+            el.remove();
+        });
     });
 
     it('says so when the save has seen no scene yet', async () => {

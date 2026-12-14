@@ -3188,7 +3188,7 @@
             {"kind":"direction","depth":0,"text":"Black."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.open.2"},
-            {"kind":"direction","depth":0,"text":"The labels, one by one (a list panel with portraits is doc 70 §14 item 7)."},
+            {"kind":"direction","depth":0,"text":"The labels' panel comes up: four paper tags, each a face and Nib's words (none for the old dear on Canal Street). Each is singled out as it is read, and the panel goes after the last."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.stash.label.3"},
@@ -3329,6 +3329,7 @@
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act3.nib.3c","thought":true},
             {"kind":"line","depth":0,"speaker":"Zangoose","key":"story.act3.nib.4"},
             {"kind":"line","depth":0,"speaker":"▯▯▯","key":"story.act3.nib.5"},
+            {"kind":"direction","depth":0,"text":"As ▯▯▯ looks along the shelves, the labels' panel comes up (A3-3b's four tags), and goes on the next line."},
             {"kind":"line","depth":0,"speaker":"▯▯▯","key":"story.act3.nib.6"},
             {"kind":"line","depth":0,"speaker":"▯▯▯","key":"story.act3.nib.7"},
             {"kind":"line","depth":0,"speaker":"Zangoose","key":"story.act3.nib.taken.1"},
@@ -4723,8 +4724,8 @@
             {"kind":"direction","depth":0,"text":"Played by Pecharunt's scene above: the farewell, Vow 3, the hero rising out of the Chasm as a light (a fade under Reduce motion), the bell, a quiet beat, then the white, the credits, and the results titled \"The bell rang\" (never \"Dungeon cleared!\"). Its last line:"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.pecharunt.first.bell.3"}
         ]},
-        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.", "rows": [
-            {"kind":"direction","depth":0,"text":"Black."},
+        {"id": "act4-three-seats", "title": "Three seats", "where": "The square, the first entry after the farewell, on the square's own hill at dusk, A1-6's set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.", "rows": [
+            {"kind":"direction","depth":0,"text":"The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.open.3"},
@@ -4743,7 +4744,7 @@
             {"kind":"line","depth":1,"speaker":"Tyranitar","key":"story.act4.three-seats.pay.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.close.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.three-seats.close.2"},
-            {"kind":"direction","depth":0,"text":"The black lifts."}
+            {"kind":"direction","depth":0,"text":"The hill fades back to the square."}
         ]},
         {"id": "act4-return", "title": "The Return", "where": "The Old Well at dusk, then the hill (A4-6c, key scene, personal; return-crossing is this client's own). Then the act card.", "rows": [
             {"kind":"direction","depth":0,"text":"Black. The walker hides; the Partner sits alone on the rim of the Old Well. Dusk tint; the black lifts on the well."},
@@ -4797,7 +4798,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.bell.1"},
             {"kind":"direction","depth":0,"text":"The hero comes down the hill path to the well, the bell ringing in their paw."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.bell.2"},
-            {"kind":"direction","depth":0,"text":"Black: the hill. A tail flame on the ridge (a flare)."},
+            {"kind":"direction","depth":0,"text":"The well fades to the square's hill at evening, as A1-6 set it: the pair sit side by side facing the town. A tail flame on the ridge (a flare)."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.hill.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.return.hill.2"},
             {"kind":"direction","depth":0,"text":"The Partner turns to the hero."},
