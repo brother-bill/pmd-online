@@ -14626,8 +14626,9 @@ export class DungeonScene extends BaseScene {
      * Local presentation only; a party's clients all hold the same descent.
      */
     private floorSilence(): DescentSilence {
-        if (!this.run.isActive() || this.run.onBossFloor()) return NO_DESCENT_SILENCE;
-        return descentSilence(this.run.dungeon()?.id, this.dungeonTurnStore.floorNumber(), !!this.run.descent());
+        const def = this.run.dungeon();
+        if (!def || !this.run.isActive() || this.run.onBossFloor()) return NO_DESCENT_SILENCE;
+        return descentSilence(def.id, this.dungeonTurnStore.floorNumber(), !!this.run.descent());
     }
 
     /**
