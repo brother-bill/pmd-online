@@ -443,6 +443,13 @@ export class BossFloor {
      */
     private partySceneNeed: Promise<PartySceneNeed | null> | null = null;
     /**
+     * A story run's FOLLOWER: the run's beat when it is due on this
+     * follower's own save, else null (`readStoryRunOwnBeat`). Read once per
+     * visit beside `bossStoryBeat`, so the scene's own writes (its choices)
+     * cannot change the answer between the outro and the fall.
+     */
+    private storyRunOwnBeat: Promise<string | null> | null = null;
+    /**
      * The party's story scene fell back to the guardian template this visit
      * (a legacy peer, or no party votes): nobody saw the Keeper's scene, so
      * a guest witnesses nothing (doc 68 §3.8).
@@ -969,6 +976,7 @@ export class BossFloor {
     askStoryBeat(): void {
         this.bossStoryBeat = this.raiseBossFloorMoment();
         this.partySceneNeed = this.readPartySceneNeed();
+        this.storyRunOwnBeat = this.readStoryRunOwnBeat();
         this.storySceneFellBack = false;
         this.witnessedSkip = null;
     }
@@ -1014,6 +1022,18 @@ export class BossFloor {
         }
     }
 
+    /**
+     * A story run's follower (doc 68 §3.2 item 5b): the run's beat when the
+     * director would hand it out on this follower's own save now
+     * (`dueBeat`), else null. Null as well for the starter, solo, and
+     * outside a story run, where nothing asks.
+     */
+    private async readStoryRunOwnBeat(): Promise<string | null> {
+        const story = this.host.run.storyRun?.();
+        if (!story || !this.host.run.isFollowingParty?.()) return null;
+        return (await this.host.storyDirector.dueBeat(story.beat)) ? story.beat : null;
+    }
+
     /** The beat this save's director handed this floor, or null. */
     private async ownStoryBeat(): Promise<string | null> {
         return (await (this.bossStoryBeat ?? Promise.resolve(null)))?.beat.id ?? null;
@@ -1036,11 +1056,28 @@ export class BossFloor {
      * the party's, and their own save asks again when it plays the beat.
      */
     private async guestOutcome(): Promise<GuestStoryOutcome | null> {
+        const story = this.host.run.storyRun?.();
+        if (story) return this.storyRunGuestOutcome(story.beat);
         const word = this.host.run.partyStory?.() ?? null;
         if (!word || word.starter) return null;
         const sceneBeat = this.storySceneFellBack ? null : partySceneBeat(word, null, await this.partySceneNeed);
         const tally = this.host.run.storyTally?.(this.host.dungeonTurnStore.floorNumber()) ?? { done: 0, total: 0 };
         return guestStoryOutcome(sceneBeat, await this.ownStoryBeat(), tally);
+    }
+
+    /**
+     * A story run's follower (doc 68 §3.2 item 5b): the scene is the run's
+     * own, whoever started it, so the follower is judged against the run's
+     * beat, with its own save's answer (`storyRunOwnBeat`) and its share of
+     * the run's floors. Null for the starter and solo, who play the beat as
+     * the run's owner. A scene that fell back to the template was seen by
+     * nobody, so it is `none`, as on an expedition.
+     */
+    private async storyRunGuestOutcome(beat: string): Promise<GuestStoryOutcome | null> {
+        if (!this.host.run.isFollowingParty?.()) return null;
+        const own = await (this.storyRunOwnBeat ?? this.readStoryRunOwnBeat());
+        const tally = this.host.run.storyTally?.(this.host.dungeonTurnStore.floorNumber()) ?? { done: 0, total: 0 };
+        return guestStoryOutcome(this.storySceneFellBack ? null : beat, own, tally);
     }
 
     /** Scene shutdown, first half: reject an open party choice. */
@@ -1064,6 +1101,7 @@ export class BossFloor {
         this.bossSceneBoxCovers = null;
         this.bossStoryBeat = null;
         this.partySceneNeed = null;
+        this.storyRunOwnBeat = null;
         this.witnessedSkip = null;
     }
 
@@ -1103,6 +1141,7 @@ export class BossFloor {
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
         this.partySceneNeed = null;
+        this.storyRunOwnBeat = null;
         this.witnessedSkip = null;
         // A new arena is a new scene: nothing of the last one's phase carries.
         this.stopSceneWatch();
@@ -3236,7 +3275,11 @@ export class BossFloor {
      * the director handed this boss floor, whatever act it is in (Act 2's
      * Keepers, doc 68). A story run's fall plays the run's own beat, which
      * lives in town (the square hands the chase out), so the director was
-     * never asked for it here.
+     * never asked for it here: solo and for the run's starter, as it is; for
+     * a follower in a party (doc 68 §3.2 item 5b), by `guestStoryOutcome`
+     * against that beat, so a follower behind the starter or below
+     * `BALANCE.storyGuestCreditShare` of the run witnesses a key one
+     * (`act3.chime`) and gets nothing of one that is not (`act2.rascal-chase`).
      */
     private async recordBossStoryBeat(): Promise<void> {
         const outcome = await this.guestOutcome();
@@ -3245,6 +3288,11 @@ export class BossFloor {
         this.bossStoryBeat = null;
         const storyRun = this.host.run.storyRun?.();
         if (storyRun) {
+            if (outcome !== null) {
+                const write = guestStoryWrite(outcome);
+                if (write === 'witness') await this.host.storyDirector.witnessed(storyRun.beat);
+                if (write !== 'play') return;
+            }
             await this.host.storyDirector.playedBeat(storyRun.beat);
             return;
         }

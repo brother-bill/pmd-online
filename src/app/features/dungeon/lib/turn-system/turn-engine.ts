@@ -683,10 +683,12 @@ export class TurnEngine implements TurnEngineContext {
      */
     onEnemyActed?: (enemy: DungeonEntity, action: EntityAction, hits?: ReplicatedHit[]) => void;
     /**
-     * One enemy strike resolved on THIS client (never a puppet's replay):
-     * what it did to each target. The boss floor reads it for a story
-     * crew's tells (doc 68 §2.4: Zangoose apologizes after every hit it
-     * lands, Sableye brags). Words only: it must never change an outcome.
+     * One enemy strike and what it did to each target: resolved on this
+     * client (solo, or the floor host), or the floor host's hits replayed
+     * on a puppet (`replayEnemyAttack`), so every client of a party hears
+     * of the same strikes in the same order. The boss floor reads it for a
+     * story crew's tells (doc 68 §2.4: Zangoose apologizes after every hit
+     * it lands, Sableye brags). Words only: it must never change an outcome.
      */
     onEnemyStruck?: (enemy: DungeonEntity, results: readonly CombatResult[]) => void;
     /**
@@ -7257,6 +7259,11 @@ export class TurnEngine implements TurnEngineContext {
         }
         this.emitParticleForCombat(results, resolvedMove, direction);
         await this.tracked('damage-flash', this.playDamageFlashes(results, landed));
+        // The host's strike, as the host's own enemy phase tells it
+        // (`playCombatStrikes`): after its flashes, before its faints. The
+        // results are the host's hits, so a story crew's tell (`crew-tells.ts`)
+        // says the same line here as on the host's screen.
+        this.onEnemyStruck?.(enemy, results);
         await this.tracked('defeat', this.handleDefeatedEntities(results, enemy, moveName));
         // Enemy weather moves flip the floor weather on puppets too (the
         // host flipped its copy inside its own enemy phase)

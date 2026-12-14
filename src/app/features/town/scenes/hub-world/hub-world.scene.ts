@@ -161,7 +161,7 @@ import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
+import { isStoryRunId, RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
 import {
     ACT3_SQUARE_DEX_NOS,
     NIB_NICKNAME_CHOICE,
@@ -3934,9 +3934,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return tookEmber ? beat : null;
                     }
                     case 'act2.rascal-chase': {
-                        // The chase is a solo story run (`story-runs.config.ts`);
-                        // its beat is played by the gang's fall, not here.
-                        // In a party the Partner says it is solo, and nothing is asked.
+                        // The chase is a story run (`story-runs.config.ts`); its
+                        // beat is played by the gang's fall, not here. The square
+                        // still starts it solo only: in a party the Partner says
+                        // so, and nothing is asked (part 2 of #6488 opens this door).
                         const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
                         if (answer === 'go' && alive()) await this.launchRascalChase(script);
                         return null;
@@ -4176,17 +4177,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * A solo story run from the square, through the gate's own handoff
+     * A story run from the square, through the gate's own handoff
      * (Square → Dungeon). A run of it already parked (a reload, a Rest) is
      * resumed rather than started over (R73): a fresh run's first quicksave
      * would overwrite it, and the player asked for the same chase.
      * `parked` is the board's Resume, which already holds the state.
+     *
+     * With company it is the party's run (doc 68 §3.2 item 5b): the run
+     * start goes out through `startPartyRun`, a resume on its parked floor,
+     * and every member follows (`followPartyRun`). The square and the gate
+     * still refuse to start one in a party (`launchRascalChase`,
+     * `launchStoryRunFromGate`) until that door is opened.
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
-        if (state) {
-            this.run.setResume(parkedRunResume(state, Math.min(state.floorNumber, this.run.totalFloors())));
+        const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
+        if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
+        if (this.session.isActive() && this.session.hasCompany()) {
+            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined);
         }
         await this.changeScene();
     }
@@ -5300,7 +5309,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.db.clearRunState(parked.dungeonId);
         }
 
-        const isSpecialRun = payload.dungeonId === PIT_ID || payload.dungeonId === RAID_ID;
+        // A story run (doc 68 §3.2 item 5b) goes by its own id, never a
+        // registry dungeon's. A member on a build from before party story
+        // runs does not know the id and sits out below as `unknown-dungeon`.
+        const isStoryRun = isStoryRunId(payload.dungeonId);
+        const isSpecialRun = payload.dungeonId === PIT_ID || payload.dungeonId === RAID_ID || isStoryRun;
         const def = isSpecialRun ? null : getDungeonById(payload.dungeonId);
         if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
@@ -5331,6 +5344,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 await this.sayStory([this.storyText('story.hub.party.raid_unreachable.1')]);
                 return 'raid-unreachable';
             }
+        } else if (isStoryRun) {
+            // The starter's layout seed, as an expedition's; a story run
+            // shares no public seed (it has no Share seed line).
+            if (!this.run.startStoryRun(payload.dungeonId, payload.runSeed)) return 'unknown-dungeon';
         } else {
             // `runSeed` is the starter's layout seed, so a follower never
             // asks the server; the public seed only feeds Share seed.
