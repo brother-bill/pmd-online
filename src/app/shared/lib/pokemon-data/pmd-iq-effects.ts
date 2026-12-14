@@ -56,7 +56,7 @@ export const IQ_SKILL_EFFECTS: Readonly<Record<string, string>> = {
     'Counter Hitter':
         'When a physical attack hits it, there is a small chance it sends a quarter of that damage back.',
     'Erratic Player':
-        'Type matchups swing harder both ways: strong hits get stronger and weak hits weaker.',
+        'Type matchups swing harder both ways: strong hits get stronger and weak hits weaker. A hit that is close to neutral stays neutral.',
     Haggler: 'When it leads, the Kecleon shops buy and sell at 20% better prices.',
     'Clutch Performer': 'At a quarter of its HP or less, it becomes much harder to hit.',
     Collector: 'A foe it knocks out sometimes leaves a box behind.',

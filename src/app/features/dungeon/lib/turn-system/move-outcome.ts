@@ -11,7 +11,7 @@
  *    call);
  *  - or every result that landed did nothing and said so: no damage, heal,
  *    status, cure or stage moved, and one of the lines below in its messages
- *    (a Ghost a Normal move cannot touch, Recover at full HP, a stat already
+ *    (a Ground move into Levitate, Recover at full HP, a stat already
  *    at its cap, Endeavor against a foe with less HP).
  *
  * A hit that changed nothing the result reports, and printed none of those

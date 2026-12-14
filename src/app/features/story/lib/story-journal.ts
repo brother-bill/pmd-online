@@ -137,6 +137,9 @@ function whereBeatWaits(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJourn
             return { key: 'story.square.log.story.next.floor', dungeonId: home.dungeonId, params: { floor: home.floor } };
         case 'hub':
             return { key: 'story.square.log.story.next.square' };
+        case 'board':
+            // A board notice's beat (doc 70 item 15): it is never pushed, so say where it is pinned.
+            return { key: 'story.square.log.story.next.board' };
         case 'district':
             if (home.id === Scenes.DistrictSouth) return { key: 'story.square.log.story.next.landing' };
             if (home.id === Scenes.DistrictNorth) return { key: 'story.square.log.story.next.grounds' };

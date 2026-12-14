@@ -555,6 +555,7 @@ export class WorldRoom implements Room {
     // ── Connection ───────────────────────────────────────────────────────────
 
     private async connect(): Promise<void> {
+        if (this.closed) return;
         const epoch = ++this.epoch;
         this.attemptsMade += 1;
         // Past its lifetime (a long run while parked): a fresh ticket, not a refusal.
@@ -631,6 +632,9 @@ export class WorldRoom implements Room {
         }
         const n = this.failures++;
         this.setStatus({ state: 'reconnecting', attempt: this.failures });
+        // Its listener may have left the room (a world move gives up a room
+        // lost before `welcome`): a closed room never tries again.
+        if (this.closed) return;
         const base = BALANCE.worldReconnectBaseMs;
         const ceiling = Math.min(BALANCE.worldReconnectMaxMs, base * 2 ** (n + 1));
         const delay = base + this.random() * (ceiling - base);
@@ -674,6 +678,7 @@ export class WorldRoom implements Room {
             ? a.restartFirstRetryMs + this.random() * a.restartFirstJitterMs
             : a.restartRetryMs + this.random() * a.restartJitterMs;
         this.setStatus({ state: 'restarting' });
+        if (this.closed) return;
         if (this.retryTimer !== null) clearTimeout(this.retryTimer);
         this.retryTimer = setTimeout(() => {
             this.retryTimer = null;

@@ -8,6 +8,7 @@ import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
 import { drawnGhostBox, ghostAtPoint, onGhostDestroyed } from '../district/peer-ghosts';
 import type { GhostBox } from '../district/peer-ghosts';
+import type { SquareBoardStage } from '../../lib/board-notice/square-board-scenes';
 import type { DistrictPromptTarget, DistrictStationNpc } from '../district/district.scene';
 import { aboveTextureKey, belowTextureKey, districtCacheKey } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictDescriptor, DistrictExit } from '../../../../core/scenes/district-kit/district-descriptor';
@@ -453,7 +454,7 @@ const JIRACHI_SLEEPER: SleeperIdentity = {
     lineKey: JIRACHI_ASLEEP_LINE_KEY,
 };
 
-export class HubWorldScene extends DistrictScene {
+export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
@@ -3818,29 +3819,9 @@ export class HubWorldScene extends DistrictScene {
                         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
                         return beat;
                     }
-                    case CHARIZARD_LETTER_BEAT: {
-                        // §10.1: the letter on the board, the morning after the card.
-                        const dragon = await this.northDragon();
-                        if (!alive()) return null;
-                        await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
-                        return beat;
-                    }
-                    case OVERDUE_CHARTER_BEAT: {
-                        // §10.1: the OVERDUE charter, settled at Persian's bank.
-                        const money = (await this.save.getProfile()).money ?? 0;
-                        if (!alive()) return null;
-                        const answer = await this.playAct2Square(
-                            null,
-                            ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
-                            script,
-                            ACT3_NORTH_DEX_NOS,
-                        );
-                        if (!alive()) return null;
-                        await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
-                        await this.recordStoryBeat(due, beat);
-                        return beat;
-                    }
+                    // §10.1's letter and charter are the board's notices
+                    // (#6490): their buttons play them here, through
+                    // `playBoardBeat`, never a square entry.
                     // ─── Act 4 (doc 71), Movements 0 to 2 (the square's share) ───
                     case 'act4.two-seats':
                         // A4-0a: Tyranitar on the stone, the map's margin note.
@@ -4097,6 +4078,52 @@ export class HubWorldScene extends DistrictScene {
         if (crossing && alive()) await this.storyState.setChoice(RETURN_CROSSING_CHOICE.id, crossing);
         await this.recordStoryBeat(due, 'act4.return');
         if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, ACT4_COMPLETE_CARD);
+    }
+
+    /**
+     * A board notice's beat, staged on the square (doc 70 §10.1, item 15,
+     * #6490). The board has closed and handed over here
+     * (`provideSquareBoardScenes`); `owns` is the board's visit, which a
+     * scene change, a save swap or an account change ends. The scenes are
+     * the ones a square entry used to push: Charizard's letter at the board,
+     * the OVERDUE charter at Persian's bank, whose pay or leave and
+     * `spendMoney` stay Persian's. Resolves true when the scene played to its
+     * end; the board then records the beat with the director, so nothing here
+     * marks it. The charter's answer (`alakazam-charter`) is recorded here,
+     * as it always was.
+     */
+    async playBoardBeat(beat: string, owns: () => boolean): Promise<boolean> {
+        const alive = () => owns() && this.scene.isActive();
+        if (!alive() || this.cutsceneActive || !this.player) return false;
+        const script = await this.buildStoryScript();
+        if (!script || !alive()) return false;
+        return this.playingBeat(beat, async (): Promise<boolean> => {
+            switch (beat) {
+                case CHARIZARD_LETTER_BEAT: {
+                    // §10.1: the letter on the board, the morning after the card.
+                    const dragon = await this.northDragon();
+                    if (!alive()) return false;
+                    await this.playAct2Square(null, ctx => playCharizardLetter(ctx, { dragon }), script, ACT3_NORTH_DEX_NOS);
+                    return alive();
+                }
+                case OVERDUE_CHARTER_BEAT: {
+                    // §10.1: the OVERDUE charter, settled at Persian's bank.
+                    const money = (await this.save.getProfile()).money ?? 0;
+                    if (!alive()) return false;
+                    const answer = await this.playAct2Square(
+                        null,
+                        ctx => playCharter(ctx, { canPay: money >= CHARTER_FEE, charge: () => this.save.spendMoney(CHARTER_FEE) }),
+                        script,
+                        ACT3_NORTH_DEX_NOS,
+                    );
+                    if (!alive()) return false;
+                    await this.storyState.setChoice(ALAKAZAM_CHARTER_CHOICE.id, answer ?? 'leave');
+                    return alive();
+                }
+                default:
+                    return false;
+            }
+        });
     }
 
     /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
