@@ -19146,6 +19146,7 @@
                 "speed-boost": "{{name}}'s Speed Boost raised its movement speed!",
                 "aftermath": "{{name}}'s Aftermath exploded!",
                 "blocked-move": "{{name}}'s {{ability}} blocked the {{move}}!",
+                "bounced": "{{name}}'s {{ability}} bounced the {{move}} back!",
                 "shrugged": "{{name}}'s {{ability}} shrugged the attack off!",
                 "prevents-explosions": "{{name}}'s {{ability}} prevents explosions!",
                 "anger-point": "{{name}}'s {{ability}} maxed out its Attack and Sp. Atk!",

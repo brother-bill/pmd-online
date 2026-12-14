@@ -26,6 +26,10 @@ const STATUS_WORDS: Partial<Record<StatusType, RegExp>> = {
     burn: /\bburned\b/,
     infatuation: /\binfatuated\b/,
     terrified: /\bTerrified\b/,
+    petrified: /\bpetrified\b/,
+    nightmare: /\bnightmare\b/,
+    // Napping is what Rest lays, so a line refusing it says Rest fails.
+    napping: /\bRest fails\b/,
 };
 
 /** How a line names the store's weather tokens (and a setter's). */
@@ -54,6 +58,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     contactRecoil: { 0.5: 'half the damage' },
     statusBleed: { 0.5: 'half as much' },
     bellyDrainSteps: { 1: 'twice as fast' },
+    statusMoveAccuracyScalar: { 0.5: 'half as often' },
 };
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
@@ -74,6 +79,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.scalar;
         case 'bellyDrainSteps':
             return mechanic.steps;
+        case 'statusMoveAccuracyScalar':
+            return mechanic.scalar;
         default:
             return undefined;
     }
@@ -122,6 +129,7 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             for (const status of mechanic.statuses) {
                 out.push(STATUS_WORDS[status] ?? `<no word for ${status}>`);
             }
+            if (mechanic.weather) out.push(WEATHER_WORDS[mechanic.weather] ?? `<no word for ${mechanic.weather}>`);
             break;
         case 'statDropImmunity':
             out.push(
@@ -193,6 +201,22 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'moveFlagImmunity':
             out.push(/have no effect on it/);
+            if (mechanic.flag === 'powder') out.push(/\bEffect Spore\b/);
+            break;
+        case 'weatherChipImmunity':
+            out.push(/Sandstorm and hail never take HP from it/);
+            break;
+        case 'countsAsAsleep':
+            out.push(/acts as normal/, /Bad Dreams torments it/, /Hex hits it/);
+            break;
+        case 'statusMoveImmunity':
+            out.push(/status move another Pokémon aims at it fails/, /whole team or the whole floor/);
+            break;
+        case 'statusMoveAccuracyScalar':
+            out.push(/status move another Pokémon aims at it/, /if the move can miss/);
+            break;
+        case 'reflectStatusMoves':
+            out.push(/status move another Pokémon aims at it/, /lands on the Pokémon that used it/, /not bounced again/);
             break;
         case 'bellyDrainSteps':
             out.push(/While it leads the team/, /cancel out/);
