@@ -1643,6 +1643,19 @@ export const BALANCE = {
     },
 
     /**
+     * The little dance (doc 71 §15 item 9, `little-dance.ts`): any species,
+     * two Walk frames held as a wiggle and then one Hop.
+     *
+     * - `stepMs`: how long each held frame (left, then right) stays up.
+     * - `hopMaxMs`: the longest the Hop holds the dance; a sprite with no
+     *   timing for it waits this long.
+     */
+    littleDance: {
+        stepMs: 260,
+        hopMaxMs: 900,
+    },
+
+    /**
      * The credits roll (doc 71 A4-6a, `CreditsRollDialogComponent`), which
      * Pecharunt's `{ credits }` opens. It scrolls at `scrollPxPerSec` (CSS
      * px of the roll) after a `startHoldMs` hold on the title; under Reduce
