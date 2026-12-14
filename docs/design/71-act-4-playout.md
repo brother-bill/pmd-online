@@ -1405,9 +1405,18 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Ogerpon's Hiding floor** (item 7): narrated (`hide.0`, `hide.1`)
       before the fight on an ordinary Keeper floor.
     - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
-      items**: today each is the beat having played. Since art pass 2 the
-      masks and the lamp are on screen as the lines say them (staged props),
-      still not items.
+      items**: still each is the beat having played (§21 item 6), and since
+      2026-12-14 that is what the Team Log lists: `STORY_KEY_ITEMS`
+      (`shared/config/story-key-items.config.ts`) names each item, who
+      carries it, the beat that hands it over and the beat that ends it,
+      and `heldKeyItems` reads them off the played beats with no save
+      field. The Key items page shows each one carried or passed on
+      ("Returned to Ogerpon.", "Tied to the Partner's lantern"), and the
+      two bells of item 15 are rows there too. They never feed
+      `GateSnapshot.keys`: a key that comes and goes is what doc 21 forbids.
+      Since art pass 2 the masks and the lamp are also on screen as the
+      lines say them (staged props). The bells' ring on an emote is not
+      built.
     - **The little dance emote** (item 9). The crossing's own music cue
       shipped with ticket #5223 (`KEEPER_CUE_BGM.crossing`).
     - **The Gate's "Story: N of M floors"** and the dotted road line (items
@@ -1419,9 +1428,14 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       shared style (`alakazam-hand.styles.ts`), its dash and weight unlike
       the other acts' trail as well as its color. Locked, it is the plain
       locked trail, since the road is not on the map before Act 3 ends.
-    - **The quest move** (item 16): quests cannot gate on a beat yet, and
-      Lastlight has no board; `loyal-three-rumor` and `loyal-three-hunt` are
-      unchanged.
+    - **The quest move** (item 16): built 2026-12-14 (#6490). Lastlight's
+      board is a station that opens the bulletin board as Kirlia's
+      (`BulletinBoardDialogData.board: 'lastlight'`), posting only the
+      quests homed there (`StoryQuestDef.board`). `loyal-three-rumor` opens
+      on `act4.lastlight` (A4-2a) instead of rank tier 5, and the square's
+      board and the Set Out gate offer neither quest until it is taken.
+      The mission ids are the shipped ones, so a save that took either
+      before keeps it.
     - **Rescue runs** of a story descent are not capped (the rescuer plays
       the dungeon's full length); the party word still carries the beat.
     - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
@@ -1741,7 +1755,9 @@ the text above was corrected:
     (`story.chatter.<id>.<n>`, `story.campaign.<id>.name`), outside
     `story.act4.*`.
 11. **Quests cannot gate on a beat** and Lastlight has no board: §15 item 16
-    waits (§15 item 20).
+    waited (§15 item 20). Both are built since 2026-12-14 (#6490):
+    `requires.beat`, and Lastlight's own board, which carries Kirlia's two
+    quests from A4-2a.
 
 **Part 2** (2026-11-03):
 
@@ -1884,6 +1900,11 @@ subtree. The act card is `story.campaign.act4.card.*`.
    friend's `loyal-mercy` is asked after its snap; a `kind` answer adds the
    friend's one reply line, then the chain pulls it away.
 6. **The masks, the Stellar Lamp and the ribbon are beats, not items.**
+   The Team Log's Key items page (2026-12-14) lists them, and the two
+   bells, from the beats a save played (`heldKeyItems`), never stored and
+   never a gate key. A key scene only witnessed in another player's party
+   hands that save nothing. A save keeps no order between beats, so a
+   ribbon won after the festival is listed as tied to the lantern too.
 7. **Descent levels**: level indices 52 (Apple Woods, Tiny Meadow), 54 (the
    Paths), 56 (Uproar Forest), 58 (Crystal Cave Depths), 60 (the Chasm), a
    step above the Northern Reach as §1 proposes. The descent's enemies are
@@ -2378,9 +2399,9 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Pecharunt's outro choice; the screen is doc 68 §3.4's.
 - #6488 done **A party member before the festival** at Pecharunt (§16.1):
   they meet the wild Pecharunt, and their save keeps nothing of the finale.
-- #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
-  beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
-  Lastlight board.
+- #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and
+  Lastlight's own board (a station, `board: 'lastlight'`), where
+  `loyal-three-rumor` and `loyal-three-hunt` are posted from A4-2a.
 - #6491 **Evensong as a visitable district and Zosma room** (item 14), with
   the region maps' world rooms.
 - #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
@@ -2403,8 +2424,9 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   row.
 - #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13 and 15):
   Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and Found's
-  count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
-  bells as key items; the little dance as a hero emote; the choral oath box
+  count); the bells ringing when their holder emotes (item 15; the masks,
+  the lamp, the ribbon and the bells are listed as key items since
+  2026-12-14); the little dance as a hero emote; the choral oath box
   and the lantern wall's closed vocabulary (designed in doc 92); the
   Return's rising subtitles. The credits roll is built (2026-12-14, §9),
   and item 3's dotted road on the Gate map is drawn (2026-12-14).

@@ -60,6 +60,9 @@ export function buildGateSnapshot(input: GateSnapshotInput): GateSnapshot {
         // that dropped it; it is a bag item, not a progression key item, and
         // feeding it here would make a door in the web open and shut again
         // as the player used it — which is the one thing doc 21 §3.5 forbids.
+        // The story's key items (the masks, the Stellar Lamp, the bells) stay
+        // out for the same reason: they come and go with beats, and are
+        // read through `heldKeyItems` (`story-key-items.config.ts`), never here.
         tokens: {},
         keys: new Set(),
         regions: new Set(input.arrivedRegionIds ?? []),

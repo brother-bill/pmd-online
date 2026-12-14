@@ -1919,7 +1919,8 @@
                     "charter": "Carta",
                     "town": "Pueblo",
                     "garden": "Jardín",
-                    "story": "Historia"
+                    "story": "Historia",
+                    "keys": "Objetos clave"
                 },
                 "state": {
                     "remembered": "Recordado",
@@ -1964,6 +1965,15 @@
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
                     }
+                },
+                "keys": {
+                    "hint": "Lo que el equipo lleva por la historia. Los objetos clave no se gastan ni se venden.",
+                    "placeholder": "El equipo todavía no lleva nada para la historia.",
+                    "state": {
+                        "held": "Lo lleva el equipo",
+                        "passed-on": "Entregado"
+                    },
+                    "carried-by": "Lo lleva {{name}}"
                 }
             },
             "soon": {
@@ -10444,7 +10454,7 @@
                     "2": "Kirlia: “Derrotadlo y las Sendas volverán a respirar.”"
                 },
                 "outro": {
-                    "1": "El matón huye hacia el Bosque Bullicioso con la máscara agrietada.",
+                    "1": "El matón huye hacia el Barranco con la máscara agrietada.",
                     "2": "Kirlia: “Ogerpon resiste gracias a equipos como el vuestro. Gracias.”"
                 }
             },
@@ -11432,6 +11442,10 @@
             "region": {
                 "title": "Tablón de {{region}}",
                 "empty": "No hay nada publicado para {{region}} por ahora."
+            },
+            "lastlight": {
+                "title": "Tablón de Lastlight",
+                "empty-accepted": "No has aceptado nada de este tablón."
             }
         },
         "ledger": {
