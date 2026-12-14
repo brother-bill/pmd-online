@@ -32,6 +32,7 @@ import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
+import { clearVerifiedBase } from '../sync/verified-base';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
@@ -1146,7 +1147,8 @@ export class DatabaseService {
      * life of the page: slot 1 is `pmd_online_db`, as it always was, and a
      * switch to another slot reloads rather than reopening.
      */
-    private readonly DB_NAME = this.indexedDbSeam?.name ?? saveDatabaseName(activeSaveSlot());
+    private readonly saveSlot = activeSaveSlot();
+    private readonly DB_NAME = this.indexedDbSeam?.name ?? saveDatabaseName(this.saveSlot);
     /** The connections and revisions a reopen works from (`save-database-reopen.ts`). */
     private readonly reopen = new SaveReopen();
     /** What the first `close` of the current reopen said, for its report. */
@@ -1619,6 +1621,9 @@ export class DatabaseService {
             } catch (error) {
                 this.logger.error('Failed to remove the local save database:', error);
             }
+            // The slot's lineage stamp described the save just thrown away
+            // (`verified-base.ts`); a restore that follows stamps it again.
+            clearVerifiedBase(this.saveSlot);
             return await this.initDatabase();
         } finally {
             this.closedSave.endReplace();

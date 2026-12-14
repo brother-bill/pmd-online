@@ -43,15 +43,28 @@ export class SaveFileService {
 
     /**
      * Write the slot in use to a file the browser downloads, once every
-     * queued write has landed. Resolves the file's name; rejects when the
-     * save cannot be assembled (the caller says so).
+     * queued write has landed. Resolves the file's name and which kind of
+     * file it is; rejects when the save cannot be assembled (the caller says
+     * so).
+     *
+     * Signed in and online, the file is the one api-time signs
+     * (`SyncService.exportSignedSave`, parent #5690). Otherwise (a guest,
+     * offline, the server refusing or not answering, or a save the server's
+     * copy is not) it is written from this device's own copy, unsigned, as
+     * before, its lineage stamp (`verifiedBase`) inside the save either way.
      */
-    async download(now: Date = new Date()): Promise<string> {
+    async download(now: Date = new Date()): Promise<SaveFileDownload> {
         await this.db.saveSettled();
+        const signed = await this.sync.exportSignedSave().catch(() => null);
+        if (signed) {
+            const name = saveFileName(signed.teamName, now);
+            downloadTextFile(this.document, signed.text, name, BALANCE.saveFileUrlRevokeMs);
+            return { name, signed: true };
+        }
         const blob = await this.sync.buildSaveBlob();
         const name = saveFileName(blob.profile.teamName, now);
         downloadTextFile(this.document, serializeSaveFile(blob, now), name, BALANCE.saveFileUrlRevokeMs);
-        return name;
+        return { name, signed: false };
     }
 
     /**
@@ -93,6 +106,15 @@ export class SaveFileService {
         }
         return parseSaveFile(text);
     }
+}
+
+/**
+ * A Download save, written (`SaveFileService.download`): the file's name, and
+ * whether api-time signed it (true) or it was written from this device's copy.
+ */
+export interface SaveFileDownload {
+    readonly name: string;
+    readonly signed: boolean;
 }
 
 /** A save put aside in the slot in use (`SaveFileService.setAside`). */
