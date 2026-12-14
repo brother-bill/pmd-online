@@ -148,6 +148,7 @@ export interface MoveMechanicsOverride {
     readonly hits?: MoveHitCount | null;
     readonly recoil?: DamageFraction | null;
     readonly drain?: DamageFraction | null;
+    readonly crash?: DamageFraction | null;
     readonly priority?: number;
     /** In steps (`StageSteps`), not the dex's mainline stages. */
     readonly boosts?: StageSteps | null;

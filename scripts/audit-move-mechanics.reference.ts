@@ -511,11 +511,11 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
         source: `${BP}Poltergeist_(move)`,
     },
     supercellslam: {
-        explorers: 'No Mystery Dungeon game. Main series: damage; a miss hurts the user by half its max HP.',
-        differs: true,
-        gap: 'plain damage: a miss costs the user nothing (no crash damage, #6485)',
+        explorers: 'No Mystery Dungeon game. Main series: damage; a miss hurts the user by half its max HP. Doc 83 §4.8 gives it EoS\'s Jump Kick shape instead: half the damage the miss would have dealt (#6485).',
+        differs: false,
+        gap: '',
         owner: 'recoil-drain',
-        file: RESOLVER,
+        file: 'src/app/shared/lib/pokemon-data/move-rules/recoil-drain.ts',
         source: `${BP}Supercell_Slam_(move)`,
     },
     temperflare: {

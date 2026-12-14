@@ -7143,6 +7143,7 @@
                 "return": "戻る",
                 "source": {
                     "starvation": "はらぺこ",
+                    "crash": "じめんに　げきとつ",
                     "recoil": "はんどう",
                     "contact": "せっしょくの はんげき",
                     "weather": "てんき",
@@ -18712,6 +18713,7 @@
                 "intercepted": "{{name}}は こうげきを うけとめた！",
                 "grit": "{{name}}は きあいで もちこたえた！",
                 "drained": "{{name}}は HPを {{amount}} すいとった！",
+                "crashed": "{{name}}は　いきおいあまって　じめんに　ぶつかった！（−{{amount}}）",
                 "recoil": "{{name}}は はんどうで ダメージを うけた！",
                 "mist": "{{name}}は しろいきりに まもられている！",
                 "move-inert": "{{move}}には まだ こうかが ない。",
