@@ -1,4 +1,3 @@
-import type { ShopCheckoutChoice } from '../kecleon-shop';
 import type { EntityAction } from './entity-types';
 
 /**
@@ -28,4 +27,10 @@ export type PlayerInput =
     | { readonly kind: 'choice'; readonly prompt: 'learn-move'; readonly forget: string | null }
     /** An item stepped on with the bag full: the slot dropped for it, or null to leave it. */
     | { readonly kind: 'choice'; readonly prompt: 'full-bag'; readonly drop: number | null }
-    | { readonly kind: 'choice'; readonly prompt: 'checkout'; readonly answer: ShopCheckoutChoice };
+    /**
+     * Kecleon's checkout: `ShopCheckoutChoice`'s three answers, spelled out
+     * rather than imported, because `kecleon-shop.ts` reaches back into the
+     * turn system. The engine hands a `ShopCheckoutChoice` to this field, so
+     * a fourth answer there fails to compile until it is added here.
+     */
+    | { readonly kind: 'choice'; readonly prompt: 'checkout'; readonly answer: 'pay' | 'put-back' | 'steal' };
