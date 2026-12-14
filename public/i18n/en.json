@@ -17684,6 +17684,29 @@
                 "failed": "The scene could not be staged this time. Your save is as it was.",
                 "lines-company": "With other players around, a scene replays as its lines only.",
                 "lines-dungeon": "On a dungeon floor, a scene replays as its lines only."
+            },
+            "tabs": "Scene ledger pages",
+            "tab": {
+                "scenes": "Scenes",
+                "stories": "Your stories"
+            },
+            "stories": {
+                "hint": "Scenes you write yourself. They stay on this device and change nothing in your game.",
+                "unavailable": "This device cannot keep stories: its browser storage is turned off.",
+                "new": "New story",
+                "empty": "No stories yet. New story starts one.",
+                "scenes": "{{n}} scenes",
+                "play": "Play",
+                "edit": "Edit",
+                "play-named": "Play {{title}}",
+                "edit-named": "Edit {{title}}",
+                "unreadable": "{{n}} stories on this device could not be read. They were kept, unchanged.",
+                "result": {
+                    "missing": "That story is no longer on this device.",
+                    "unreadable": "That story cannot be played. Edit it and look at Check.",
+                    "unavailable": "Stories cannot be played here right now. Try again from the town.",
+                    "solo": "That story stands a scene on a map, which plays only when you are on your own. Leave the party to play it."
+                }
             }
         },
         "speaker": {
@@ -18173,7 +18196,357 @@
         "playerStories": {
             "editor": {
                 "title": "Scene editor",
-                "notBuilt": "The scene editor is still being built. Your stories will be written here."
+                "tabs": "Editor pages",
+                "tab": {
+                    "script": "Script",
+                    "cast": "Cast",
+                    "check": "Check"
+                },
+                "loading": "Opening your story…",
+                "open": {
+                    "missing": "This story is no longer on this device.",
+                    "unreadable": "This story cannot be read on this device. It was kept, and nothing was changed.",
+                    "unavailable": "This device cannot keep stories: its browser storage is turned off."
+                },
+                "column": {
+                    "outline": "Outline",
+                    "entry": "Edit",
+                    "preview": "Preview"
+                },
+                "undo": "Undo",
+                "redo": "Redo",
+                "back": {
+                    "outline": "Back to the outline",
+                    "entry": "Back to editing"
+                },
+                "toPreview": "Preview this",
+                "fold": "Fold",
+                "unfold": "Unfold",
+                "seconds": "{{seconds}} s",
+                "times": "{{n}} times",
+                "switch": {
+                    "on": "On",
+                    "off": "Off"
+                },
+                "shake": {
+                    "light": "Light",
+                    "heavy": "Heavy"
+                },
+                "stage": {
+                    "blank": "the blank stage",
+                    "image": "your picture"
+                },
+                "new": {
+                    "pack": "My story",
+                    "act": "Act",
+                    "scene": "Scene",
+                    "option": "An answer"
+                },
+                "speaker": {
+                    "narrator": "Narrator",
+                    "hero": "You",
+                    "partner": "Partner"
+                },
+                "row": {
+                    "pack": "Story: {{title}}",
+                    "act": "Act {{n}}: {{title}}",
+                    "scene": "Scene {{n}}: {{title}}",
+                    "sceneStart": "{{scene}} (starts the story)",
+                    "then": "If so:",
+                    "otherwise": "Otherwise:",
+                    "option": "Answer: {{label}}",
+                    "add": "Add…",
+                    "position": "{{n}} of {{total}}. {{reading}}",
+                    "empty": "(not written yet)",
+                    "line": "{{who}}: {{text}}",
+                    "lineEmotion": "{{who}} ({{emotion}}): {{text}}",
+                    "lineThought": "{{who}}, thinking: {{text}}",
+                    "lineThoughtEmotion": "{{who}} ({{emotion}}), thinking: {{text}}",
+                    "choice": "Choice: {{prompt}} ({{n}} answers)",
+                    "branch": "If {{when}}",
+                    "goto": "Go to scene {{scene}}",
+                    "end": "The end",
+                    "direction": "Stage: {{what}}"
+                },
+                "direction": {
+                    "enter": "{{who}} comes on stage",
+                    "leave": "{{who}} leaves",
+                    "pan": "the camera follows {{who}}",
+                    "walk": "{{who}} walks to {{to}}",
+                    "face": "{{who}} turns to {{to}}",
+                    "emote": "{{who}} shows {{glyph}}",
+                    "anim": "{{who}} plays {{name}}",
+                    "pause": "a pause of {{seconds}} s",
+                    "blackOn": "the screen goes black",
+                    "blackOff": "the black lifts",
+                    "whiteOn": "the screen goes white",
+                    "whiteOff": "the white lifts",
+                    "flash": "a flash, {{n}} times",
+                    "shakeLight": "a light shake",
+                    "shakeHeavy": "a heavy shake",
+                    "music": "music: {{track}}",
+                    "musicOff": "the music stops",
+                    "sfx": "sound: {{sound}}",
+                    "set": "raise the flag {{flag}}",
+                    "other": "{{kind}}",
+                    "fixed": "This direction came with a template or a file. It can be moved or deleted here, not changed.",
+                    "kind": {
+                        "enter": "Enter",
+                        "leave": "Leave",
+                        "black": "Black screen",
+                        "pause": "Pause",
+                        "prompt": "Question",
+                        "prop": "Prop",
+                        "cameo": "Cameo",
+                        "white": "White screen",
+                        "music": "Music",
+                        "sfx": "Sound",
+                        "walk": "Walk",
+                        "face": "Turn",
+                        "emote": "Emote",
+                        "pan": "Camera follows",
+                        "shake": "Shake",
+                        "flash": "Flash",
+                        "anim": "Animation",
+                        "rings": "Rings",
+                        "fire": "Fire",
+                        "chains": "Chains",
+                        "silhouette": "Silhouette",
+                        "shade": "Shade",
+                        "ascend": "Ascent",
+                        "set": "Raise a flag"
+                    }
+                },
+                "condition": {
+                    "flag": "the flag {{flag}} is raised",
+                    "choice": "the answer to {{choice}} was {{option}}",
+                    "premise": "the answer to {{premise}} is {{option}}",
+                    "seen": "scene {{scene}} has played",
+                    "not": "not ({{what}})",
+                    "and": " and "
+                },
+                "anchor": {
+                    "keeper": "the Keeper's spot",
+                    "center": "the center",
+                    "left": "the left",
+                    "right": "the right",
+                    "front": "the front",
+                    "back": "the back",
+                    "up": "the top",
+                    "down": "the bottom",
+                    "up-left": "the top left",
+                    "up-right": "the top right",
+                    "down-left": "the bottom left",
+                    "down-right": "the bottom right"
+                },
+                "field": {
+                    "packTitle": "The story's title",
+                    "actTitle": "The act's title",
+                    "sceneTitle": "The scene's title",
+                    "stage": "Stage: {{stage}}",
+                    "music": "Music: {{track}}",
+                    "speaker": "Who speaks: {{who}}",
+                    "emotion": "Face: {{emotion}}",
+                    "say": "What they say",
+                    "thought": "A thought, not said aloud",
+                    "prompt": "The question",
+                    "option": "Answer {{n}}",
+                    "gotoScene": "Go to: {{scene}}",
+                    "direction": "Direction: {{kind}}",
+                    "who": "Who: {{who}}",
+                    "to": "To: {{to}}",
+                    "facing": "Facing: {{to}}",
+                    "glyph": "Shows: {{glyph}}",
+                    "anim": "Animation: {{name}}",
+                    "pause": "How long",
+                    "flash": "How many flashes",
+                    "shake": "How hard",
+                    "sound": "Sound: {{sound}}",
+                    "flag": "The flag's name"
+                },
+                "act": {
+                    "add": "Add an act",
+                    "remove": "Delete this act",
+                    "full": "This story already has as many acts as it can hold.",
+                    "removed": "Act deleted. Undo brings it back."
+                },
+                "scene": {
+                    "add": "Add a scene",
+                    "addAfter": "Add a scene after this one",
+                    "start": "The story starts here",
+                    "remove": "Delete this scene",
+                    "full": "This act already has as many scenes as it can hold.",
+                    "removed": "Scene deleted. Undo brings it back."
+                },
+                "move": {
+                    "up": "Move up",
+                    "down": "Move down",
+                    "edge": "It cannot move any further that way."
+                },
+                "block": {
+                    "remove": "Delete this row",
+                    "removed": "Row deleted. Undo brings it back."
+                },
+                "add": {
+                    "hint": "What comes next?",
+                    "kinds": "Kinds of row",
+                    "line": "A line",
+                    "choice": "A choice",
+                    "branch": "An \"if\"",
+                    "direction": "A stage direction",
+                    "goto": "Go to a scene",
+                    "end": "The end"
+                },
+                "arm": {
+                    "hint": "The rows under this play only when it applies. Use Add… under it to write them."
+                },
+                "option": {
+                    "add": "Add an answer",
+                    "remove": "Remove the last answer"
+                },
+                "branch": {
+                    "when": "Plays when {{when}}.",
+                    "kind": "What it asks",
+                    "seen": "A scene has played",
+                    "flag": "A flag is raised",
+                    "choice": "An answer was picked",
+                    "pick": "Pick which"
+                },
+                "cast": {
+                    "hint": "The Pokémon your story stars, besides you and your Partner.",
+                    "add": "Add a Pokémon",
+                    "name": "Their name (optional)",
+                    "change": "Change the Pokémon",
+                    "remove": "Remove from the cast",
+                    "empty": "No one yet.",
+                    "full": "The cast is full.",
+                    "removed": "Removed from the cast. Lines they had are listed in Check."
+                },
+                "picker": {
+                    "search": "Search",
+                    "clear": "Clear the search",
+                    "none": "Nothing matches.",
+                    "back": "Back",
+                    "speaker": "Who speaks",
+                    "emotion": "Face",
+                    "scene": "Scene",
+                    "flag": "Flag",
+                    "answer": "Answer",
+                    "direction": "Stage direction",
+                    "who": "Who",
+                    "anchor": "Where",
+                    "facing": "Facing",
+                    "glyph": "What shows",
+                    "anim": "Animation",
+                    "sound": "Sound",
+                    "stage": "Stage",
+                    "music": "Music",
+                    "species": "Pokémon"
+                },
+                "music": {
+                    "preview": "Preview this track",
+                    "silence": "Silence",
+                    "keep": "Leave it as it is",
+                    "row": "{{track}} ({{use}})",
+                    "use": {
+                        "explore": "exploring",
+                        "reveal": "a reveal",
+                        "danger": "danger",
+                        "dread": "dread",
+                        "boss": "a boss",
+                        "legendary": "a legend",
+                        "town": "town",
+                        "rest": "rest",
+                        "night": "night",
+                        "heartfelt": "heartfelt",
+                        "triumph": "triumph",
+                        "farewell": "farewell",
+                        "sacred": "sacred",
+                        "sea": "the sea",
+                        "comedy": "comedy",
+                        "festival": "a festival",
+                        "ambience": "ambience"
+                    }
+                },
+                "check": {
+                    "clear": "Nothing to fix. Your story can be played.",
+                    "count": "{{n}} things to fix. Pick one to go to it.",
+                    "finding": "{{where}}: {{what}}",
+                    "castPlace": "Cast, {{who}}",
+                    "code": {
+                        "contract": {
+                            "empty": "This is empty. Write something here.",
+                            "tooLong": "This is too long. Make it shorter.",
+                            "tooMany": "There are too many here. Remove some.",
+                            "tooLarge": "The story is too big to keep. Remove some scenes or lines.",
+                            "shape": "This is not written the way a story can hold. Undo the last change, or delete this row."
+                        },
+                        "unknownSpecies": "There is no Pokémon called {{name}}. Pick another.",
+                        "unknownTrack": "There is no track called {{name}}. Pick another.",
+                        "retiredTrack": "The track {{name}} is no longer offered. Pick another.",
+                        "unknownBackdrop": "There is no painting called {{name}}. Pick another stage.",
+                        "unknownProp": "There is no prop called {{name}}. Delete this row.",
+                        "unknownSound": "There is no sound called {{name}}. Pick another.",
+                        "unknownAnimation": "There is no animation called {{name}}. Pick another.",
+                        "unknownRingLook": "There are no rings called {{name}}. Delete this row.",
+                        "unknownEmotion": "There is no face called {{name}}. Pick another emotion.",
+                        "unknownMap": "There is no map called {{name}}. Pick another stage.",
+                        "mapStageNotYet": "A map cannot be a stage yet. Pick a painting or the blank stage.",
+                        "unknownKey": "One of our lines here is missing from the game. Write your own words instead.",
+                        "keyRenamed": "One of our lines here has moved. Write your own words, or pick the line again.",
+                        "keySplit": "One of our lines here was split in two. Write your own words instead.",
+                        "keyMerged": "One of our lines here was joined with another. Write your own words instead.",
+                        "keyRemoved": "One of our lines here was removed from the game. Write your own words instead.",
+                        "duplicateId": "The name {{name}} is used twice. Delete one of them.",
+                        "unknownAct": "It goes to an act that is gone. Pick another scene.",
+                        "unknownScene": "It names a scene that was deleted. Pick another scene.",
+                        "unknownCast": "{{name}} is not in the cast. Add them on the Cast tab, or pick someone else.",
+                        "unknownBody": "{{name}} is not on stage. Add them to the cast, or pick someone else.",
+                        "unknownAnchor": "This stage has no place called {{name}}. Pick another place.",
+                        "unknownImage": "The picture {{name}} is not in this story. Pick another stage.",
+                        "unknownPremise": "It asks about {{name}}, which the story never asks. Change the condition.",
+                        "unknownPremiseOption": "It names an answer, {{name}}, that the question does not have. Change the condition.",
+                        "unknownChoice": "It asks about the choice {{name}}, which is gone. Change the condition.",
+                        "unknownOption": "It names an answer, {{name}}, that the choice does not have. Change the condition.",
+                        "unknownFlag": "It asks about the flag {{name}}, which nothing raises. Add a \"Raise a flag\" direction, or change the condition.",
+                        "unknownSilhouette": "It names a silhouette, {{name}}, that is not on stage. Delete this row.",
+                        "splitsParty": "A choice that goes to another scene cannot be played by a party. Move the \"Go to\" out of the choice.",
+                        "unsafeText": "This text holds characters a story may not show. Write it again."
+                    }
+                },
+                "preview": {
+                    "line": "Read it in the story box",
+                    "playScene": "Play from this scene",
+                    "playStory": "Play the story",
+                    "fixFirst": "Fix the {{n}} things in Check first.",
+                    "none": "Pick a line, a choice or a scene to preview it."
+                },
+                "played": {
+                    "played": "Back in the editor.",
+                    "noScene": "Your story could not play here. Try again from the town.",
+                    "noCast": "Your story needs your Partner, who has not joined you yet.",
+                    "solo": "This story stands a scene on a map, which plays only when you are on your own. Leave the party to play it.",
+                    "busy": "Your story could not play right now. Try again in a moment, from the town."
+                },
+                "save": {
+                    "new": "A new story. It is kept on this device once you change it.",
+                    "saved": "Saved on this device.",
+                    "pending": "Saving…",
+                    "saving": "Saving…",
+                    "blocked": "Not saved yet: fix the {{n}} things in Check.",
+                    "conflict": "Not saved: this story was changed in another tab.",
+                    "full": "Not saved: this device has no room for it.",
+                    "unavailable": "Not saved: this device cannot keep stories."
+                },
+                "leave": {
+                    "title": "Leave without saving?",
+                    "blocked": "Your last changes cannot be saved until the {{n}} things in Check are fixed. Leaving now loses them.",
+                    "conflict": "This story was changed in another tab, so your last changes were not saved. Leaving now loses them.",
+                    "full": "This device has no room for your last changes. Leaving now loses them.",
+                    "yes": "Leave",
+                    "no": "Keep editing"
+                },
+                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again."
             },
             "premise": {
                 "happened": "Already happened",
