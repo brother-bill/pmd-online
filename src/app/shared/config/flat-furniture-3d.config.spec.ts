@@ -133,14 +133,19 @@ describe('FLAT_FURNITURE_3D', () => {
         ]));
     });
 
-    it('gives each model piece its own slot, bar the weeds on the shipped grass clump, with the clover patch on it meanwhile', () => {
+    it('gives each model piece its own slot, bar the weeds on the shipped grass clump, with the clover patch and three cushions on a stand-in meanwhile', () => {
         expect(FLAT_FURNITURE_3D['weeds']).toEqual({ kind: 'model', modelId: 'scenery_grass_clump' });
         expect(FLAT_FURNITURE_3D['weeds_clover']).toEqual({ kind: 'model', modelId: 'weeds_clover', meanwhile: 'scenery_grass_clump' });
+        // #6016: the square, red cushions stand as the ember set's floor cushion, the round one as the burrow set's.
+        expect(FLAT_FURNITURE_3D['cushion']).toEqual({ kind: 'model', modelId: 'cushion', meanwhile: 'ember_floor_cushion' });
+        expect(FLAT_FURNITURE_3D['yarn_cushion']).toEqual({ kind: 'model', modelId: 'yarn_cushion', meanwhile: 'ember_floor_cushion' });
+        expect(FLAT_FURNITURE_3D['pokeball_cushion']).toEqual({ kind: 'model', modelId: 'pokeball_cushion', meanwhile: 'burrow_floor_cushion' });
         const own = Object.entries(FLAT_FURNITURE_3D).filter(([id, entry]) => entry.kind === 'model' && id !== 'weeds');
         expect(own).toHaveLength(25);
         for (const [id, entry] of own) expect(entry, id).toMatchObject({ kind: 'model', modelId: id });
-        // Only the clover patch has a meanwhile: the rest hide until their model ships.
-        expect(own.filter(([, entry]) => entry.kind === 'model' && entry.meanwhile !== undefined).map(([id]) => id)).toEqual(['weeds_clover']);
+        // Only the clover patch and those cushions have a meanwhile: the rest hide until their model ships.
+        expect(own.filter(([, entry]) => entry.kind === 'model' && entry.meanwhile !== undefined).map(([id]) => id).sort())
+            .toEqual(['cushion', 'pokeball_cushion', 'weeds_clover', 'yarn_cushion']);
     });
 
     it('keeps the new slots outside the room\'s list, reached only through the table', () => {
@@ -261,6 +266,11 @@ describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', ()
         expect(flatModelSlot(def('picnic_blanket'), ship(MODEL_REGISTRY, 'picnic_blanket'))).toBe('picnic_blanket');
         const { scenery_grass_clump: _clump, ...noClump } = MODEL_REGISTRY;
         expect(flatModelSlot(def('weeds_clover'), noClump)).toBeNull();
+        // The cushions' stand-ins, retired the moment the cushion's own slot ships.
+        expect(flatModelSlot(def('cushion'))).toBe('ember_floor_cushion');
+        expect(flatModelSlot(def('yarn_cushion'))).toBe('ember_floor_cushion');
+        expect(flatModelSlot(def('pokeball_cushion'))).toBe('burrow_floor_cushion');
+        expect(flatModelSlot(def('cushion'), ship(MODEL_REGISTRY, 'cushion'))).toBe('cushion');
     });
 
     it('has no slot for a flat, panel or hidden entry, or a row the table does not hold', () => {
@@ -274,6 +284,7 @@ describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', ()
         expect(hiddenIn3d(def('picnic_blanket'), ship(MODEL_REGISTRY, 'picnic_blanket'))).toBe(false);
         expect(hiddenIn3d(def('weeds'))).toBe(false);
         expect(hiddenIn3d(def('weeds_clover'))).toBe(false);
+        for (const id of ['cushion', 'pokeball_cushion', 'yarn_cushion']) expect(hiddenIn3d(def(id)), id).toBe(false);
         for (const id of ['rug_round', 'tile_wonder', 'window', 'wall_wreath', 'bench']) expect(hiddenIn3d(def(id)), id).toBe(false);
     });
 
@@ -284,7 +295,8 @@ describe('flatFurniture3d, flatModelSlot, hiddenIn3d and what the views ask', ()
         expect(flatModelAsk(row('weeds_clover'), ship(MODEL_REGISTRY, 'weeds_clover'))).toBe('weeds_clover');
         // A placeholder: the library makes no request and stands nothing, but a staging registry stands the staged file.
         expect(flatModelAsk(row('picnic_blanket'))).toBe('picnic_blanket');
-        expect(flatModelAsk(row('cushion'))).toBe('cushion');
+        expect(flatModelAsk(row('fairy_ring'))).toBe('fairy_ring');
+        expect(flatModelAsk(row('cushion'))).toBe('ember_floor_cushion');
         // A wall row's slot, which only the room stands (on the wall face).
         for (const id of ['wall_plant_shelf', 'explorer_bag', 'festival_wind_chime']) expect(flatModelAsk(row(id)), id).toBe(id);
         expect(flatModelAsk(row('explorer_bag'), ship(MODEL_REGISTRY, 'explorer_bag'))).toBe('explorer_bag');
