@@ -37,7 +37,7 @@ function beatDue(id: string): DueStoryBeat {
     };
 }
 
-function makeScene(run: DungeonRunService, ownDue: string | null) {
+function makeScene(run: DungeonRunService, ownDue: string | null, beats: readonly string[] = []) {
     const director = {
         moment: vi.fn(async () => ({ due: ownDue ? beatDue(ownDue) : null, nudgeKeys: [] })),
         played: vi.fn(async (_due: DueStoryBeat) => undefined),
@@ -48,7 +48,10 @@ function makeScene(run: DungeonRunService, ownDue: string | null) {
         run,
         dungeonTurnStore: { floorNumber: () => BOSS_FLOOR },
         storyDirector: director,
-        storyState: { markBeat: vi.fn(async () => undefined) },
+        storyState: {
+            markBeat: vi.fn(async () => undefined),
+            hasBeat: vi.fn(async (id: string) => beats.includes(id)),
+        },
     }) as DungeonScene;
     return { scene, director };
 }
@@ -164,5 +167,100 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
         expect(run.describeForParty(3)?.storyBeat).toBe('');
         run.setPartyStory(null);
         expect(run.describeForParty(3)?.storyBeat).toBeUndefined();
+    });
+});
+
+/**
+ * The Silent Chasm's finale in a party (doc 71 §16.1, #6488): a member whose
+ * own save is before `act4.festival` meets the wild Pecharunt, and its save
+ * keeps nothing of the finale: no witness, no beat, no `alsoPlays`.
+ */
+describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', () => {
+    const CHASM = getDungeonById('silent-chasm')!;
+    const CHASM_BOSS = 40;
+    const FESTIVAL = ['act4.festival'];
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(CHASM, 91);
+        run.setRunInstanceId('chasm-run');
+        run.setPartyStory({ beat: 'act4.pecharunt', starter: false });
+        for (let floor = 1; floor <= CHASM_BOSS; floor++) run.notePresentOnFloor(floor);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function chasmScene(ownDue: string | null, beats: readonly string[]) {
+        const made = makeScene(run, ownDue, beats);
+        (made.scene as unknown as { dungeonTurnStore: { floorNumber: () => number } }).dungeonTurnStore = { floorNumber: () => CHASM_BOSS };
+        return made;
+    }
+
+    const sceneBeatOf = async (scene: DungeonScene) => callBoss(scene, 'sceneStoryBeat') as Promise<string | null>;
+    const outcomeOf = async (scene: DungeonScene) => callBoss(scene, 'guestOutcome') as Promise<string | null>;
+
+    it('a follower before the festival plays no story scene and writes nothing', async () => {
+        const { scene, director } = chasmScene(null, []);
+        bossFloorOf(scene).askStoryBeat();
+
+        // No beat for the scene: the row's wild pair plays (`bossSceneSource`).
+        expect(await sceneBeatOf(scene)).toBeNull();
+        expect(await outcomeOf(scene)).toBe('none');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.witnessed).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(director.playedBeat).not.toHaveBeenCalled();
+    });
+
+    it('a follower whose save cannot be read is treated as before the festival, and the failure is reported', async () => {
+        const { scene, director } = chasmScene(null, FESTIVAL);
+        const report = vi.fn();
+        Object.assign(scene, {
+            storyState: { markBeat: vi.fn(async () => undefined), hasBeat: vi.fn(async () => { throw new Error('closed'); }) },
+            crashReports: { reportRejection: vi.fn(() => report) },
+        });
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBeNull();
+        await callBoss(scene, 'recordBossStoryBeat');
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('a follower past the festival is unchanged: it witnesses the finale', async () => {
+        const { scene, director } = chasmScene(null, FESTIVAL);
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBe('act4.pecharunt');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.witnessed).toHaveBeenCalledWith('act4.pecharunt');
+        expect(director.played).not.toHaveBeenCalled();
+        expect(director.playedBeat).not.toHaveBeenCalled();
+    });
+
+    it('a follower with the finale due plays it, the unbinding and the farewell, as before', async () => {
+        const { scene, director } = chasmScene('act4.pecharunt', [...FESTIVAL, 'act4.walk']);
+        await clearBoss(scene);
+
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act4.pecharunt']);
+        expect(director.playedBeat.mock.calls).toEqual([['act4.unbinding'], ['act4.farewell']]);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('the starter is never asked: its own beat plays', async () => {
+        run.setPartyStory({ beat: 'act4.pecharunt', starter: true });
+        const { scene, director } = chasmScene('act4.pecharunt', []);
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBe('act4.pecharunt');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.played).toHaveBeenCalledTimes(1);
+        expect(director.playedBeat).toHaveBeenCalledTimes(2);
+        expect(director.witnessed).not.toHaveBeenCalled();
     });
 });
