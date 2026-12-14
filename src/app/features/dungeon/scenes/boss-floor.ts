@@ -4,7 +4,7 @@ import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
-import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
@@ -41,6 +41,8 @@ import {
     bossCutsceneTile,
 } from '../lib/boss/boss-cutscene-staging';
 import { BossSceneCamera } from '../lib/cutscene/boss-scene-camera';
+import { InvertedArena, type InvertedArenaSnapshot } from '../lib/boss/inverted-arena';
+import { invertedArenaFor } from '../config/inverted-arena.config';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
 import { stageDirection } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -101,7 +103,7 @@ import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '..
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
-import { guestStoryOutcome, guestStoryWrite, partySceneBeat, type GuestStoryOutcome } from '../../story/lib/party-story';
+import { guestStoryOutcome, guestStoryWrite, partySceneBeat, type GuestStoryOutcome, type PartySceneNeed } from '../../story/lib/party-story';
 import type { StoryScript } from '../../story/lib/story-script';
 import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
@@ -336,6 +338,12 @@ export class BossFloor {
     /** Remaining HP-fraction triggers for the current bossScript (doc 03 §1). */
     private bossScriptThresholds: number[] = [];
     /**
+     * Giratina's turned, inverted arena (doc 70 §14 item 11,
+     * `inverted-arena.ts`) while its fight is on: null on every other arena,
+     * and before the fight starts or after it ends.
+     */
+    private invertedArena: InvertedArena | null = null;
+    /**
      * A `phases` boss (owner R82, `boss-phases.ts`), for this arena visit:
      * the forme the fight is on (`formeIndex`, into `BossDef.phases`), the
      * one whose body actually stands (`formeStanding`: behind `formeIndex`
@@ -372,6 +380,13 @@ export class BossFloor {
      * mid-fight rebuild keeps the answer rather than asking again.
      */
     bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
+    /**
+     * What the party's scene asks of this FOLLOWER's own save
+     * (`BossEncounter.story.partyNeeds`, doc 71 §16.1), read once per visit
+     * beside `bossStoryBeat` and kept as long: null for the starter, solo,
+     * or a row that asks nothing.
+     */
+    private partySceneNeed: Promise<PartySceneNeed | null> | null = null;
     /**
      * The party's story scene fell back to the guardian template this visit
      * (a legacy peer, or no party votes): nobody saw the Keeper's scene, so
@@ -633,7 +648,28 @@ export class BossFloor {
     /** Ask the director, once per visit, for the beat the guardian's fall plays. */
     askStoryBeat(): void {
         this.bossStoryBeat = this.raiseBossFloorMoment();
+        this.partySceneNeed = this.readPartySceneNeed();
         this.storySceneFellBack = false;
+    }
+
+    /**
+     * A follower's own save against the party scene's need (`partyNeeds`):
+     * Pecharunt's finale plays for a member at `act4.festival` or past it,
+     * and the wild Pecharunt for one before it. Null when nothing is asked.
+     */
+    private async readPartySceneNeed(): Promise<PartySceneNeed | null> {
+        const word = this.host.run.partyStory?.() ?? null;
+        const dungeonId = this.host.run.dungeon()?.id;
+        const need = dungeonId ? bossStoryPartyNeed(dungeonId) : null;
+        if (!word || word.starter || !need) return null;
+        try {
+            return { beat: need.beat, met: await this.host.storyState.hasBeat(need.needs) };
+        } catch (error) {
+            // An unread save is not ready for the scene: the wild pair, and
+            // nothing of the finale written to it.
+            this.host.crashReports.reportRejection('dungeon/party-scene-need')(error);
+            return { beat: need.beat, met: false };
+        }
     }
 
     /** The beat this save's director handed this floor, or null. */
@@ -644,10 +680,11 @@ export class BossFloor {
     /**
      * The beat whose scene plays here (doc 68 §3.8): in a party the
      * starter's save decides (`RunStartPayload.storyBeat`), so every member
-     * plays one scene and its votes line up; solo, ours.
+     * plays one scene and its votes line up; solo, ours. A follower whose
+     * own save is not ready for that scene (`partySceneNeed`) plays none.
      */
     private async sceneStoryBeat(): Promise<string | null> {
-        return partySceneBeat(this.host.run.partyStory?.() ?? null, await this.ownStoryBeat());
+        return partySceneBeat(this.host.run.partyStory?.() ?? null, await this.ownStoryBeat(), await this.partySceneNeed);
     }
 
     /**
@@ -659,7 +696,7 @@ export class BossFloor {
     private async guestOutcome(): Promise<GuestStoryOutcome | null> {
         const word = this.host.run.partyStory?.() ?? null;
         if (!word || word.starter) return null;
-        const sceneBeat = this.storySceneFellBack ? null : word.beat;
+        const sceneBeat = this.storySceneFellBack ? null : partySceneBeat(word, null, await this.partySceneNeed);
         const tally = this.host.run.storyTally?.(this.host.dungeonTurnStore.floorNumber()) ?? { done: 0, total: 0 };
         return guestStoryOutcome(sceneBeat, await this.ownStoryBeat(), tally);
     }
@@ -674,6 +711,7 @@ export class BossFloor {
     shutdown(): void {
         this.stopSceneWatch();
         this.scenePhase = null;
+        this.dropInvertedArena();
         if (this.bossScene) {
             this.bossScene.camera.destroy();
             this.host.stage.events.off('update', this.bossScene.step);
@@ -681,6 +719,7 @@ export class BossFloor {
         }
         this.bossSceneBoxCovers = null;
         this.bossStoryBeat = null;
+        this.partySceneNeed = null;
     }
 
     /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
@@ -718,6 +757,7 @@ export class BossFloor {
         this.host.run.enterBossFloor();
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
+        this.partySceneNeed = null;
         // A new arena is a new scene: nothing of the last one's phase carries.
         this.stopSceneWatch();
         this.scenePhase = null;
@@ -1311,6 +1351,59 @@ export class BossFloor {
                 }
             }
         }
+    }
+
+    /**
+     * Mount the arena's own world over the fight, once the intro is over
+     * and the fight is on (first visit and revisit alike): Giratina's turned,
+     * inverted arena (`inverted-arena.config.ts`); nothing on any other
+     * arena. Local presentation: each client mounts its own, from its own
+     * board's HP, its own Reduce motion and its own leader.
+     */
+    mountInvertedArena(): void {
+        this.dropInvertedArena();
+        const row = invertedArenaFor(this.host.run.dungeon()?.id);
+        if (!row) return;
+        this.invertedArena = new InvertedArena(this.host.stage, row, {
+            bossHpShare: () => this.bossHpShare(),
+            reducedMotion: () => this.host.uiSettings.reduceMotion(),
+            turnInput: turns => this.host.player?.setViewQuarterTurns(turns),
+        });
+    }
+
+    /** The fight is over (the outro, a Pit trial won): turn back, give the colors back, then take it down. */
+    endInvertedArena(): void {
+        this.invertedArena?.end();
+    }
+
+    /** Take the arena's world down at once (the floor ends, the scene shuts down). */
+    dropInvertedArena(): void {
+        this.invertedArena?.destroy();
+        this.invertedArena = null;
+    }
+
+    /** The turned, inverted arena as it stands, or null when none is up (diagnostics, specs). */
+    invertedArenaSnapshot(): InvertedArenaSnapshot | null {
+        return this.invertedArena?.active ? this.invertedArena.snapshot() : null;
+    }
+
+    /**
+     * The boss side's remaining HP share on this client's board: every boss
+     * body's HP over their max together. Null with no engine or no boss on
+     * the board (a rebuild's gap, a fallen boss already gone): the arena
+     * holds its turn on a null, and `endInvertedArena` turns it back.
+     */
+    private bossHpShare(): number | null {
+        const engine = this.host.turnEngine;
+        if (!engine) return null;
+        let hp = 0;
+        let max = 0;
+        for (const enemy of engine.getAllEnemies()) {
+            if (!(enemy as EnemyEntity).isBoss) continue;
+            hp += Math.max(0, enemy.stats.hp);
+            max += Math.max(0, enemy.stats.maxHp);
+        }
+        return max > 0 ? hp / max : null;
     }
 
     /** 2–4 scripted dialogue boxes before the fight (doc 03 §1). */
@@ -2261,6 +2354,9 @@ export class BossFloor {
             this.enterScenePhase('battle');
             await ctx.director.fadeFromWhite(700);
             if (!active()) return;
+            // The white has cleared on the fight: an arena with a world of
+            // its own turns it on now (Giratina's, doc 70 §14 item 11).
+            this.mountInvertedArena();
             this.host.session.updateLocalStatus({ inCutscene: 0 });
             // The white clears on the framed arena, real bosses in place;
             // then the camera eases home to the leader before input opens.
@@ -2460,6 +2556,9 @@ export class BossFloor {
         // The guardian fell: the host orders the outro for the party. A
         // guest only gets here once that order arrived (`mayEndFight`).
         this.enterScenePhase('outro');
+        // Giratina's world lets go with the last hit: the view turns back
+        // to 0° and the colors come back under the outro.
+        this.endInvertedArena();
         const ctx = await this.buildBossCutsceneCtx();
         if (!ctx) {
             this.enterScenePhase('done');
@@ -2844,6 +2943,7 @@ export class BossFloor {
      * before rebuilding the next floor.
      */
     async handlePitBossVictory(): Promise<'continue'> {
+        this.endInvertedArena();
         // The trial is over for the party: the host orders it like an outro
         // (a guest's gate opens on it), and the descent ends the scene.
         if (this.scenePhase !== null) {

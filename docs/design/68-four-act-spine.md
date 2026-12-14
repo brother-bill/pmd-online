@@ -2214,7 +2214,8 @@ the staged props, pixel type icons; PixelLab plan generations only):**
   (`features/story/scenes/story-backdrops.ts`), staged beside pass 1's in
   `feature/story/`: `guild-hall` (A4-7a Nib's name, and A4-6a's credits,
   "the guild, some time later"), `hill-dusk` (A4-6b and the Return's hill,
-  A4-6c), `pond-morning` (A3-4b, the stash going home), `faraway-sea` (Ho-Oh's
+  A4-6c; retired 2026-12-14 for the square's own hill, A1-6's set, doc 71
+  §15 item 13), `pond-morning` (A3-4b, the stash going home), `faraway-sea` (Ho-Oh's
   `after`, Lugia's cameo). The masks play over `lastlight`, and the
   Giratina painting (`inverted-world`, doc 70 item 11) is wired. Plain black
   is left only where the doc chose it: the crossing and the hero
