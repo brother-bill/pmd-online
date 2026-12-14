@@ -1422,6 +1422,17 @@ export class FloorSyncService {
         return this.session.peers().every(peer => peer.ssv === 1);
     }
 
+    /**
+     * Every party member's build speaks a Hiding floor's `hiding` phase
+     * (presence `hsv`, doc 71 §15 item 7) as well as the ordered scene. A
+     * Hiding floor plays only then: an older build would drop the phase and
+     * refuse the snapshots that carry it. Every client reads the same
+     * presence, so the whole party makes the same call.
+     */
+    partySpeaksHiding(): boolean {
+        return this.partySpeaksScene() && this.session.peers().every(peer => peer.hsv === 1);
+    }
+
     /** The story scene as the floor host last ordered it, or null (`scene-sync.ts`). */
     scene(): FloorSceneState | null {
         return this.state?.scene ?? null;

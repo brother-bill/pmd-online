@@ -2859,6 +2859,8 @@ const PRESENCE_OPTIONAL: {
     dsv: v => int(v, 1, 1),
     // The ordered party scene (`scene-sync.ts`): one version so far.
     ssv: v => int(v, 1, 1),
+    // A Hiding floor's `hiding` scene phase (`PeerPresence.hsv`): one version so far.
+    hsv: v => int(v, 1, 1),
     fs: v => int(v, 0, 2),
     // The café song (`PeerPresence.cs`): a type and a length here; whether it
     // is a track this build's radio plays is the café's own check (`isRadioTrack`).

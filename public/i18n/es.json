@@ -15912,8 +15912,9 @@
                         "1": "¡Gapon! ¡Gapon! ¡DEVOLVÉDMELAS!"
                     },
                     "hide": {
-                        "0": "No hay nadie en la arena. Una máscara verde azulada asoma por un arbusto, y un grito, ¡Gapon!, llega de un sitio completamente distinto.",
-                        "1": "El equipo sigue el grito por todo el piso, una, dos, tres veces. A la tercera, Ogerpon salta de su escondite, muerta de miedo."
+                        "0": "No hay nadie en la arena. Una máscara verde azulada asoma por un arbusto y vuelve a esconderse.",
+                        "1": "El arbusto está vacío. ¡Gapon! El grito llega de un sitio completamente distinto, y allí asoma la máscara.",
+                        "2": "Vacío otra vez. ¡Gapon!, más cerca esta vez. La máscara espera en el borde más lejano del piso."
                     },
                     "intro": {
                         "1": "(el chasquido de una máscara de madera) ¡GAPON! …Oléis a mis máscaras. ¡LADRONES!",
