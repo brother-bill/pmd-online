@@ -96,6 +96,7 @@ import { followRestCenter } from '../../../shared/lib/rendering/follow-handback'
 import { roomCameraBounds, sameWorldRect, type WorldRect } from '../../../shared/lib/rendering/room-camera-bounds';
 import { arenaFillZoom } from '../lib/boss/boss-arena-framing';
 import { isLaterBossFormeId } from '../lib/boss/boss-phases';
+import { isLaterBossWaveId } from '../lib/boss/boss-waves';
 import { BeamRenderer } from '../lib/sheets/beam-renderer.service';
 import {
     emitColumn,
@@ -3860,8 +3861,13 @@ export class DungeonScene extends BaseScene {
             // guest's board that empties early is held until the host has
             // ordered the outro (owner report 2026-11-28, scene-sync.ts).
             // A `phases` boss (owner R82): a forme's fall with another to
-            // come stands the next one up instead of ending the fight.
-            this.turnEngine.setAnnihilationGate(() => !this.bossFloor.holdForNextForme() && this.bossFloor.mayEndFight());
+            // come stands the next one up instead of ending the fight. A
+            // descent crew in waves (doc 71 A4-5c): each wave's fall stands
+            // the next on its tile, and its line holds the fight open.
+            this.turnEngine.setAnnihilationGate(
+                () => !this.bossFloor.holdForNextForme() && !this.bossFloor.holdForNextWave() && this.bossFloor.mayEndFight(),
+            );
+            this.turnEngine.onEnemyLeftBoard = enemy => this.bossFloor.waveLeftBoard(enemy);
             if (this.run.isPit()) {
                 // Pit arenas award the shiny and descend — never a clear
                 this.turnEngine.onAnnihilationVictory = () => this.bossFloor.handlePitBossVictory();
@@ -11921,10 +11927,11 @@ export class DungeonScene extends BaseScene {
                 const enemy = engine.getAllEnemies().find(e => e.id === enemyId);
                 // Re-read: a reinforcement may have named it while we awaited.
                 if (!enemy || this.floorSync.sharedEnemyRoster()?.enemies[enemyId]) continue;
-                // A boss's later forme stood here from the same defeat the
-                // host's stands up from; a roster that does not name it yet
-                // is behind, and removing it would stand the forme after it.
-                if (isLaterBossFormeId(enemyId)) continue;
+                // A boss's later forme (or a crew's later wave) stood here
+                // from the same defeat the host's stands up from; a roster
+                // that does not name it yet is behind, and removing it would
+                // stand the one after it.
+                if (isLaterBossFormeId(enemyId) || isLaterBossWaveId(enemyId)) continue;
                 this.enemyDriftStrikes.delete(enemyId);
                 enemy.stats.hp = 0;
                 engine.removeEntity(enemy);

@@ -243,6 +243,19 @@ describe('spriteVariantFor — the roster entry is the one source', () => {
         expect(speciesFormVariant('Meowstic-F')).toBeNull();
     });
 
+    // Rockruff evolves into the Lycanroc of the hour at the Luminous Spring
+    // (owner 2026-12-14): each form draws its own SpriteCollab art, the
+    // party's ghosts too, which name only the species (CDN 0745: Midnight
+    // 0001, Dusk 0002, both with a shiny).
+    it("draws each Lycanroc in its own form's art", () => {
+        expect(spriteVariantFor({ species: 'Lycanroc' })).toEqual({});
+        expect(spriteVariantFor({ species: 'Lycanroc-Midnight' })).toEqual({ form: '0001' });
+        expect(spriteVariantFor({ species: 'Lycanroc-Dusk', shiny: true })).toEqual({ shiny: true, form: '0002' });
+        const variants = ['0000', '0000/0001', '0001', '0001/0001', '0002', '0002/0001'].map(id => v(id, id));
+        expect(pickSpriteVariant(variants, { form: '0001' })?.id).toBe('0001');
+        expect(pickSpriteVariant(variants, { shiny: true, form: '0002' })?.id).toBe('0002/0001');
+    });
+
     it("the leader's rule covers Rayquaza's move-gated mega; an ally's does not", () => {
         const rayquaza = { species: 'Rayquaza', heldItem: null, moves: ['Dragon Ascent'] };
         expect(spriteVariantFor(rayquaza, 'evolved')).toEqual({ mega: 'Mega' });

@@ -77,7 +77,14 @@ function conditionGroups(spec: KeeperSceneSpec): Map<string, Set<string> | 'bool
             else groups.set(key, new Set([condition.is]));
         } else groups.set(leafKey(condition), 'bool');
     };
-    const blocks = [spec.intro, spec.challenge, spec.outro, spec.after ?? [], ...(spec.formeChanges ?? []).map(change => change.beats)];
+    const blocks = [
+        spec.intro,
+        spec.challenge,
+        spec.outro,
+        spec.after ?? [],
+        ...(spec.formeChanges ?? []).map(change => change.beats),
+        ...(spec.waveBreaks ?? []).map(wave => wave.beats),
+    ];
     const choices = [spec.choice, spec.outroChoice].filter((choice): choice is KeeperChoice => !!choice);
     const walk = (block: readonly (KeeperBeat | KeeperBlock[number])[]): void => {
         for (const entry of block) {
@@ -269,6 +276,12 @@ export function keeperPresenceFindings(input: KeeperPresenceInput): string[] {
         say('challenge', resolve(spec.challenge), first);
         // The fight: the party, the Keeper (in its forme) and the guests; the stage's cast is gone.
         for (const change of spec.formeChanges ?? []) say(`forme ${change.forme}`, resolve(change.beats), freshStage(false));
+        // A crew's wave breaking: its member is on the floor as it falls.
+        for (const wave of spec.waveBreaks ?? []) {
+            const stage = freshStage(false);
+            for (const member of cast) if (member.species === wave.member) stage.add(member.id);
+            say(`wave ${wave.member}`, resolve(wave.beats), stage);
+        }
         // The outro's stage, its present cast back on it.
         const second = freshStage(true);
         say('outro', resolve(spec.outro), second);

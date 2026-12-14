@@ -28,6 +28,7 @@ import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion'
 import type { Direction8 } from '../../../shared/types/grid';
 import { MemoryShades, type KeeperShadeDirection, type KeeperSilhouette } from '../../../shared/lib/cutscene-stage/memory-shades';
 import { ascendAsLight } from '../../../shared/lib/cutscene-stage/light-ascend';
+import { raiseSkyOfWells, type SkyOfWells } from './sky-of-wells';
 
 export type { KeeperShadeDirection, KeeperSilhouette };
 
@@ -191,6 +192,7 @@ export type KeeperDirection =
     | { silhouette: KeeperSilhouette }
     | KeeperShadeDirection
     | KeeperAscendDirection
+    | KeeperSkyDirection
     | KeeperPropDirection
     | { cameo: KeeperCameo }
     | { pause: number }
@@ -283,7 +285,7 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
     'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'dance', 'rings', 'fire', 'chains',
-    'silhouette', 'shade', 'ascend', 'credits',
+    'silhouette', 'shade', 'ascend', 'sky', 'credits',
 ] as const;
 
 /**
@@ -300,6 +302,23 @@ const KEEPER_DIRECTION_KEYS = [
  */
 export interface KeeperAscendDirection {
     ascend: 'hero';
+}
+
+/**
+ * Arceus's sky of wells (doc 70 §14 item 12, `sky-of-wells.ts`), block-local
+ * like `{ black, backdrop }`:
+ * - `{ sky: 'wells' }`: the camera tilts up. A night full of small lit well
+ *   mouths comes down over the top of the view, under the cast (cut in
+ *   under Reduce motion).
+ * - `{ sky: 'yours' }`: the player's own light, small and low on the
+ *   horizon, pulses brighter (steady under Reduce motion). It raises the
+ *   sky first if it is not up.
+ * - `{ sky: 'away' }`: the camera looks down again and the sky goes.
+ * A block that ends with the sky still up sends it away at its end. The sky
+ * is authored (a fixed seed): every client and every visit draws the same.
+ */
+export interface KeeperSkyDirection {
+    sky: 'wells' | 'yours' | 'away';
 }
 
 /**
@@ -463,6 +482,19 @@ export interface KeeperFormeChange {
     beats: KeeperBlock;
 }
 
+/**
+ * One wave of a descent crew breaking (doc 71 A4-5c, `boss-waves.ts`): what
+ * is said as `member`'s body falls, on the LIVE floor mid-fight, the way a
+ * forme change is (`KeeperFormeChange`: story boxes, and only the floor's
+ * staging directions and `{ sfx }`). A cast line is said with the face of
+ * the member that fell.
+ */
+export interface KeeperWaveBreak {
+    /** The crew member whose wave breaks, by species ('Okidogi'). */
+    member: string;
+    beats: KeeperBlock;
+}
+
 /** A Keeper's gift (`KeeperSceneSpec.reward`): its line, and its share of the curve. */
 export interface KeeperReward {
     /** The narrator line; it reads the sum as `{{money}}`. */
@@ -543,6 +575,12 @@ export interface KeeperSceneSpec {
      * `challenge` and `outro`.
      */
     formeChanges?: readonly KeeperFormeChange[];
+    /**
+     * A crew fought in waves (`DescentCrewMember.wave`): each wave's break,
+     * in the order they fall. Said during the fight, between `challenge`
+     * and `outro`.
+     */
+    waveBreaks?: readonly KeeperWaveBreak[];
     /**
      * No fight (doc 68 A2-4c, Jirachi going to sleep): `challenge` is not
      * said, and the outro, its choice, the reward and `after` all play in
@@ -637,8 +675,8 @@ export function keeperSceneBeats(spec: KeeperSceneSpec): KeeperBeat[] {
 
 /**
  * Every i18n key a spec can speak (for the key validator and specs): its
- * blocks, its choices, its forme changes' lines (said mid-fight) and its
- * reward line.
+ * blocks, its choices, its forme changes' and wave breaks' lines (said
+ * mid-fight) and its reward line.
  */
 export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
     const keys: string[] = [];
@@ -663,6 +701,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
         }
     }
     for (const change of spec.formeChanges ?? []) beats(everyBeat(change.beats));
+    for (const wave of spec.waveBreaks ?? []) beats(everyBeat(wave.beats));
     if (spec.reward) keys.push(spec.reward.key);
     return keys;
 }
@@ -967,6 +1006,8 @@ async function sayBeats(
     const props: Phaser.GameObjects.Image[] = [];
     const cameos: CutsceneActor[] = [];
     const shades = new MemoryShades<HeldBlack>(ctx, motionReduced(ctx), { place: placeStoryActor, lightDepth: BACKDROP_UNDER_CAST_DEPTH });
+    // The sky of wells (`{ sky }`), while it is up.
+    let sky: SkyOfWells | null = null;
     const staging = newStagingState();
     const host = keeperStagingHost(ctx, spec, stage);
     const flush = async () => {
@@ -1018,6 +1059,19 @@ async function sayBeats(
                         ASCEND_DEADLINE_MS,
                     );
                 }
+            } else if ('sky' in entry) {
+                if (entry.sky === 'away') {
+                    if (sky) await bounded(sky.away());
+                    sky = null;
+                } else {
+                    if (!sky) {
+                        const raising = raiseSkyOfWells(ctx.scene, { reducedMotion: () => motionReduced(ctx) });
+                        sky = (await bounded(raising)) ?? null;
+                        // A sky that comes up after its deadline is nobody's: it goes as it arrives.
+                        if (!sky) void raising.then(late => late.destroy(), () => undefined);
+                    }
+                    if (entry.sky === 'yours') await bounded(sky?.mark() ?? Promise.resolve());
+                }
             } else if ('white' in entry) {
                 if (entry.white !== white) await toWhite(ctx, entry.white);
                 white = entry.white;
@@ -1038,6 +1092,11 @@ async function sayBeats(
         } else if (dark && ctx.isActive?.() !== false) await toBlack(ctx, false);
         for (const actor of cameos) actor.destroy();
         shades.dismiss();
+        // The sky is the block's: still up at its end, the camera looks down again.
+        if (sky) {
+            if (ctx.isActive?.() !== false) await bounded(sky.away());
+            sky.destroy();
+        }
         if (white && ctx.isActive?.() !== false) await toWhite(ctx, false);
         // A pan is the block's: the scene's own framing takes the camera back.
         if (ctx.isActive?.() !== false) endStaging(host, staging);

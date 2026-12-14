@@ -558,7 +558,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'epilogue.names': {
         chapter: 'A4-7a',
         title: 'Names, out loud',
-        scene: 'Square entry, over the guild hall painting; Nib\'s name back.',
+        scene: 'Square entry after the act card: handed to the guild hall, which tells it with the guild on its floor and sends the player back; Nib\'s name back. Over the guild hall painting only when the hall\'s painting will not load.',
     },
     'epilogue.post': {
         chapter: 'A4-7b',

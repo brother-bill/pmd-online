@@ -12,11 +12,16 @@
  * (`PMD_EVOLUTIONS`) when the table has one, and otherwise the rule
  * `evolution.ts` falls back to: the level @pkmn gives, or a Luminous Ribbon.
  *
+ * A step the game clock's hour decides (Rockruff into each Lycanroc,
+ * `evolutionHourOf`) names its window on the town clock:
+ * `at level 25 at night on the town clock (9 PM to 5 AM, New York time)`.
+ *
  * A regional form (Raichu-Alola) is a step too, taken only at its region's
  * Spring (`regionalEvolutionTargets`), so its condition names that Spring:
  * `with a Thunder Stone at the Luminous Spring in The Sealed Coast`.
  */
-import { evolutionTargets, regionalEvolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { evolutionHourOf, evolutionTargets, regionalEvolutionTargets } from '../../dungeon/lib/progression/evolution';
+import { evolutionHourWindow, type EvolutionHour } from '../../dungeon/lib/progression/evolution-hours';
 import { REGION_NAMES } from './region-names';
 import { PMD_EVOLUTIONS, type EvoReq } from '../../dungeon/lib/progression/pmd-evolution.generated';
 import { getItemDef } from '../../../shared/config/item-registry';
@@ -46,11 +51,35 @@ function targetsOf(name: string): { toSpecies: string; regionId?: string }[] {
     return [...evolutionTargets(name), ...regionalEvolutionTargets(name)];
 }
 
-/** The species `name` evolves from in the game, or null. */
+/**
+ * The species `name` evolves from in the game, or null. @pkmn files a few
+ * forms under a forme of their prevo the game does not keep apart
+ * (Lycanroc-Dusk under Rockruff-Dusk, an Own Tempo Rockruff), so that
+ * forme's base species is asked too.
+ */
 function gameParent(name: string): string | null {
     const prevo = dex().species.get(name)?.prevo;
     if (!prevo) return null;
-    return targetsOf(prevo).some(target => target.toSpecies === name) ? prevo : null;
+    const base = dex().species.get(prevo)?.baseSpecies ?? prevo;
+    return [prevo, base].find(from => targetsOf(from).some(target => target.toSpecies === name)) ?? null;
+}
+
+/** Each window's words, as the town clock's phase names it. */
+const HOUR_WORDS: Readonly<Record<EvolutionHour, string>> = { day: 'by day', dusk: 'at dusk', night: 'at night' };
+
+/** `9 PM`, `5:30 AM`: a minute of the day on a twelve-hour clock. */
+export function clockWords(minute: number): string {
+    const day = ((minute % 1440) + 1440) % 1440;
+    const hour = Math.floor(day / 60);
+    const rest = day % 60;
+    const twelve = hour % 12 === 0 ? 12 : hour % 12;
+    return `${twelve}${rest ? `:${String(rest).padStart(2, '0')}` : ''} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** `at night on the town clock (9 PM to 5 AM, New York time)`. */
+export function hourWindowWords(hour: EvolutionHour): string {
+    const window = evolutionHourWindow(hour);
+    return `${HOUR_WORDS[hour]} on the town clock (${clockWords(window.start)} to ${clockWords(window.end)}, New York time)`;
 }
 
 /** An item's English name, as the bag shows it. */
@@ -90,7 +119,9 @@ function stepCondition(from: string, to: string, regionId?: string): string {
     const usual = regionId ? (dex().species.get(to)?.baseSpecies ?? to) : to;
     const req = id ? PMD_EVOLUTIONS[id]?.find(entry => entry.to === usual) : undefined;
     const level = dex().species.get(to)?.evoLevel;
-    const condition = req ? requirementText(req) : level ? `at level ${level}` : 'with a Luminous Ribbon';
+    const base = req ? requirementText(req) : level ? `at level ${level}` : 'with a Luminous Ribbon';
+    const hour = evolutionHourOf(from, to);
+    const condition = hour ? `${base} ${hourWindowWords(hour)}` : base;
     return regionId ? `${condition} at the Luminous Spring in ${REGION_NAMES[regionId] ?? regionId}` : condition;
 }
 

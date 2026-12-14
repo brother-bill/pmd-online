@@ -3741,6 +3741,13 @@
                     },
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
+                    },
+                    "vows": {
+                        "heading": "In your own words",
+                        "lake": "What you said at the lake",
+                        "wells": "What you said on the mountain of wells",
+                        "left": "What you said when you left",
+                        "kept": "What you kept"
                     }
                 },
                 "keys": {
@@ -18055,7 +18062,19 @@
                 "alola": "Sea spray drifts over this spring. Here, a Pokémon whose evolution has an Alolan form may take that form instead.",
                 "hisui": "Mountain mist hangs over this spring, as it did in an older age. Here, a Pokémon whose evolution has a Hisuian form may take that form instead.",
                 "galar": "Apple blossom floats on this spring. Here, a Pokémon whose evolution has a Galarian form may take that form instead."
-            }
+            },
+            "clock": "Town time: {{phase}}, {{townTime}} ({{time}} your time). A form that depends on the hour follows this clock. The hours below are in your own time.",
+            "hour": {
+                "day": "Day",
+                "dusk": "Dusk",
+                "night": "Night"
+            },
+            "hour-window": "{{window}}: {{start}} to {{end}}",
+            "hour-open": "Open now",
+            "hour-opens": "Opens at {{time}}",
+            "hour-level": "Needs Lv {{level}}",
+            "hour-passed": "The hour has turned: the Spring now offers a different form.",
+            "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}"
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -19873,6 +19892,7 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!",
                 "forme-change": "{{name}} stood back up in a new Forme!",
+                "wave": "{{name}} stepped into the fight!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: Sorry! Sorry. Are you okay?",

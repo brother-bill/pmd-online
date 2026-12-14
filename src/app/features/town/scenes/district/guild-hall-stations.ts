@@ -3,6 +3,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
 import { Scenes } from '../../../../shared/enums/scenes';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import { GUILD_HALL_PLACE_KEY } from '../../../multiplayer/lib/location-label';
+import type { Direction8 } from '../../../../shared/types/grid';
 
 /**
  * The Lampkeepers' Guild's hall (R83), as data.
@@ -83,6 +84,27 @@ export const GUILD_HALL_STATIONS: readonly DistrictStationDef<GuildHallStationKe
         swappable: true,
     },
 ];
+
+/**
+ * A4-7a's marks in the hall (doc 71 §10, `guild-hall-names-cutscene.ts`),
+ * world px, which are the painting's own: Ampharos with his list at the foot
+ * of the ladder (the induction's Guildmaster mark, the hall's head of the
+ * room), the guild's Sentret on its own clerk mark by the left board, and
+ * below them on the cobbles Team Rascal either side of the pair, everyone
+ * looking up at Ampharos. Nib floats between the guild and the gang, so that
+ * "Everyone: Nib." turns the whole room to one point. Every body but Nib
+ * (a floater, `air`) stands on floor-colored pixels, clear of the others and
+ * above the story box (`guild-hall-names.spec.ts`).
+ */
+export const GUILD_HALL_NAMES_MARKS = {
+    ampharos: { at: { x: 344, y: 228 }, facing: 'down' },
+    sentret: { at: { x: 272, y: 240 }, facing: 'down-right' },
+    nib: { at: { x: 308, y: 250 }, facing: 'down' },
+    sableye: { at: { x: 300, y: 280 }, facing: 'up' },
+    hero: { at: { x: 332, y: 276 }, facing: 'up' },
+    partner: { at: { x: 360, y: 276 }, facing: 'up' },
+    zangoose: { at: { x: 388, y: 280 }, facing: 'up-left' },
+} as const satisfies Record<string, { at: { x: number; y: number }; facing: Direction8 }>;
 
 /**
  * Sentret's greetings, the next one each time it is spoken to in a visit,
