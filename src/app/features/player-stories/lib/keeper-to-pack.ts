@@ -378,6 +378,7 @@ class KeeperConverter {
             out.push(...this.block(spec.challenge, before));
             out.push({ kind: 'direction', do: 'pause', ms: BALANCE.playerStories.keeperFightCutMs });
             for (const change of spec.formeChanges ?? []) out.push(...this.block(change.beats, after));
+            for (const wave of spec.waveBreaks ?? []) out.push(...this.block(wave.beats, after));
             out.push({ kind: 'direction', do: 'flash', times: 1 });
         }
         out.push(...this.block(spec.outro, after));

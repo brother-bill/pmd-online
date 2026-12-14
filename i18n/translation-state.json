@@ -742,6 +742,7 @@
         "dungeon.log.boss.tell.zangoose-sorry.2": ["186e433df5b8e6b6","186e433df5b8e6b6"],
         "dungeon.log.boss.tell.zangoose-sorry.3": ["1b682af6d6d6aa75","1b682af6d6d6aa75"],
         "dungeon.log.boss.tell.zangoose-sorry.4": ["07d109b9a13f0496","07d109b9a13f0496"],
+        "dungeon.log.boss.wave": ["aefbd7d7dcfe823b","aefbd7d7dcfe823b"],
         "dungeon.log.buffer.dropped-halt": ["aa3311b2904b47df","aa3311b2904b47df"],
         "dungeon.log.buffer.dropped-invalid": ["0706b7957a167f35","0706b7957a167f35"],
         "dungeon.log.buffer.dropped-item": ["def4f1e91505d286","def4f1e91505d286"],

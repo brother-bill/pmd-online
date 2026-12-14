@@ -19873,6 +19873,7 @@
                 "teleported": "{{name}} teleported across the arena!",
                 "called-help": "{{name}} called for help!",
                 "forme-change": "{{name}} stood back up in a new Forme!",
+                "wave": "{{name}} stepped into the fight!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: Sorry! Sorry. Are you okay?",
