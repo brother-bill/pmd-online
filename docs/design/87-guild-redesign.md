@@ -18,7 +18,10 @@ change, and each build ticket in §9 says which ones it carries. One part,
 the guild entrance (§3), **waits for a second owner gate on its designs**
 before it is built: fleet job 9648 (2026-12-14, ticket G-2) found the hole
 and drew three concepts with a recommendation in §3.5, redrawn in 2D in the
-square's own style at the owner's word the same day._
+square's own style at the owner's word the same day. Later that day the
+owner asked for all three again through PixelLab, generated into a crop of
+the real square, with no script-drawn art; that round waits for the runner
+to reach PixelLab (#6763, §3.5.9)._
 
 ## §0 In one screen
 
@@ -40,7 +43,8 @@ square's own style at the owner's word the same day._
   going underground: the guild's way in. It becomes a large, lit staircase
   down into **today's guild hall, unchanged inside**. The story names the
   hole and makes sense of it. **The entrance's look waits for an owner gate
-  on concepts drawn in the square's own 2D style** (§3.4, ticket G-2).
+  on concepts generated with PixelLab into the square's own 2D painting**
+  (§3.4, ticket G-2; the round itself waits on #6763, §3.5.9).
 - **Story and camera (§4), Owner:** every line and camera move that names
   where the guild or the post is changes with it: the guild tour, its Skip,
   the hall's greetings, the post intro, the campaign's home for that beat,
@@ -269,7 +273,11 @@ up**, and it leads down into today's guild hall, unchanged inside. The story
 references the hole and makes sense of it. **Its designs are approved by the
 owner before it is built**: concept captures, drawn in 2D in the square's
 own style (owner, 2026-12-14; the first round's 3D-first captures are kept
-as §3.5.8's appendix).
+as §3.5.8's appendix). **Owner, later on 2026-12-14:** all three concepts
+are made again with PixelLab, inspired by the game's own Pokémon Mystery
+Dungeon art (the square's pieces, the owned EoS-style references and the
+CDN's `feature/zone/eos` set) and generated INTO a crop of the real square,
+so palette, outline and scale match. No script-drawn art (§3.5.9).
 
 ### 3.2 What the build needs, whatever the design
 
@@ -326,16 +334,22 @@ Docs and captures only:
    place on the v5 square, shown on the 5327 fallback, by day and at night,
    with the same brief: large, a staircase going down, lit up, a
    Lampkeepers' mark. No placeholder art, no clipped or misaligned pieces,
-   and each composite checked three times before it is shown.
+   and each composite checked three times before it is shown. **Owner,
+   later the same day:** the art is PixelLab's, generated into a crop of
+   the real square with the game's own art as the style reference, never
+   drawn by a script (§3.5.9).
 3. **A short section in this doc** with the three concepts, the art each
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
-### 3.5 Entrance concepts (G-2, waiting for the owner)
+### 3.5 Entrance concepts (G-2, waiting for the PixelLab round, then the owner)
 
 Fleet jobs 9648 and 9712, 2026-12-14. Docs, captures and drawing tools
 only: no game code changed. **Nothing here is built before the owner picks
-a concept.**
+a concept.** The concepts in §3.5.3 are the second round's, drawn by a
+script; the owner asked for them again through PixelLab with no
+script-drawn art, so they are now the layout the PixelLab round
+generates to (§3.5.9), not the concepts the owner picks from.
 
 #### 3.5.1 Where the hole is
 
@@ -365,9 +379,7 @@ with software GL, at boot (the boot's 90 s wait ran out) or on a re-entry
 before anyone else reaches for it on a fleet box; it was not looked into
 further.
 
-#### 3.5.2 How the concepts were made
-
-#### 3.5.2 How the concepts were drawn
+#### 3.5.2 How the second round's concepts were drawn
 
 - **In the square's pixels.**
   [`scripts/guild-entrance/draw_entrance.py`](../../scripts/guild-entrance/draw_entrance.py)
@@ -405,8 +417,8 @@ further.
 - **PixelLab was not used.** The owner offered it, but no fleet job can
   reach it: there is no PixelLab key in the job's container and the
   operator's pipeline (`~/pokemon-assets/pipeline/pixellab/`) is not
-  mounted there. The picked concept's final art can still go through
-  PixelLab in G-3, with these sheets as its references.
+  mounted there. The owner then asked for the concepts themselves through
+  PixelLab (§3.5.9).
 
 The boards below hold only the new pixels, on flat grass, 4x: the ground
 (stairwell, apron, rims) and the new sheets, and at night their lit sheets.
@@ -513,6 +525,9 @@ The dome's painted lantern (`dome-painted`) stays lit in all three.
 
 #### 3.5.7 Recommendation
 
+Of the second round, and the layout the PixelLab round starts from; the
+recommendation the owner gets is made again on the PixelLab candidates.
+
 **B, the grand stair.** It is all four parts of the brief at the square's
 own scale: large (four cells), a staircase you can see going down step by
 step, lit (four lamps and the glow from below), and a mark at the head. Its
@@ -543,6 +558,77 @@ onto itself on screen, so the open stairs go down toward the viewer.
 | A | ![3D A by day](87-guild-redesign/entrance/3d/concept-A-model-day.jpg) | ![3D A at night](87-guild-redesign/entrance/3d/concept-A-model-night.jpg) | ![3D A from the hall](87-guild-redesign/entrance/3d/concept-A-hall-eye.jpg) |
 | B | ![3D B by day](87-guild-redesign/entrance/3d/concept-B-model-day.jpg) | ![3D B at night](87-guild-redesign/entrance/3d/concept-B-model-night.jpg) | ![3D B from the hall](87-guild-redesign/entrance/3d/concept-B-hall-eye.jpg) |
 | C | ![3D C by day](87-guild-redesign/entrance/3d/concept-C-model-day.jpg) | ![3D C at night](87-guild-redesign/entrance/3d/concept-C-model-night.jpg) | ![3D C from the hall](87-guild-redesign/entrance/3d/concept-C-hall-eye.jpg) |
+
+#### 3.5.9 The PixelLab round (waiting on #6763)
+
+**Owner, 2026-12-14:** the three concepts are made again with PixelLab,
+inspired by the game's existing original Pokémon Mystery Dungeon art: the
+square's own pieces, the owned EoS-style references in the operator's
+`~/pokemon-assets` and the CDN's `feature/zone/eos` set, generated INTO a
+crop of the real square so palette, outline and scale match. No
+script-drawn art. The fleet job does it "once the runner can reach it"
+(#6763).
+
+**Where it stands (fleet job 9844, 2026-12-14): the runner cannot reach it
+yet.** PixelLab's API answers from the job's container (an unauthenticated
+call gets a 401, so the network is open), but there is no PixelLab key in
+the container and `~/pokemon-assets` is not mounted there. Nothing was
+generated, and the concepts above stay the layout to generate to.
+
+What is ready, so the round is one command once a key is there:
+[`scripts/guild-entrance/pixellab-round.mjs`](../../scripts/guild-entrance/pixellab-round.mjs).
+It draws nothing. It cuts its inputs out of the published v5 square and
+the hall's painting, asks PixelLab for the art, and keeps a ledger.
+
+- **The site.** v5's `base.png` with every contract object near the hole
+  laid over it in foot-line order, Xatu's counter and its two brick columns
+  left out (every concept removes them, §3.5.6), cropped to 320×256 at
+  (512, 336): the dome, Ampharos's house and desk, the lamp posts and the
+  sand pad. That is the generator's canvas, so its palette, outline and
+  16 px cell are the square's own.
+- **The mask, per concept** (white is generated, the rest is kept
+  pixel for pixel), from the art order's footprints: A the enclosure, the
+  dome's door and the banner over it; B the enclosure and the signpost's
+  box; C the enclosure and the arch's box over the dome's front.
+- **The request.** PixelLab v2's `inpaint-v3` (up to 512×512, the crop and
+  its mask), the concept's words from §3.5.3 plus the square's style in
+  words, four seeds a concept by default. The hall's end is the same call
+  on a 200×256 crop of the hall's painting around its ladder alcove
+  (§3.5.4). The night is `edit-images-v2` (`edit_with_text`) on the picked
+  day candidate, the `night` mode.
+- **The style references.** `inpaint-v3` takes no style image (its
+  `context_image` is deprecated), so on the square the crop around the mask
+  is the reference: the dome, Ampharos's house, the lamp posts and the sand
+  are the square's own art. The hall's crop is the EoS painting itself. The
+  owned EoS-style references come in where a piece is generated on its own,
+  away from a crop: `generate-with-style-v2` takes up to four style images,
+  the square's pieces (`objects/dome-body.png`, `objects/guild-ampharos.png`,
+  the lamp post) and one EoS reference, for a sheet the build cuts out in
+  G-3.
+- **The record.** Every answer's images, each candidate pasted back at 3x,
+  and `ledger.json` (endpoint, seed, background job id, cost, sha256 of
+  each output) for `docs/asset-attribution.md` when the picked one ships.
+- **What `plan` checks with no key.** It fetches the inputs, writes the
+  crops, the masks, an overlay of each mask on its crop, and every request
+  body. Run on 2026-12-14: twelve requests for three concepts at two seeds,
+  each mask on the boxes above.
+
+The round itself, once #6763 lands:
+
+1. `node scripts/guild-entrance/pixellab-round.mjs submit <out>` (about
+   24 `inpaint-v3` jobs at four seeds; it reads the balance first).
+2. Pick a day candidate per concept, with the reasons, and ask for its
+   night (`night <out> <concept> <candidate>`).
+3. Paste the picked site candidate into a v5 export, the counter and
+   columns removed from its contract, and capture it in the game at day
+   and night with
+   [`scripts/capture-guild-entrance-2d.cjs`](../../scripts/capture-guild-entrance-2d.cjs),
+   so the square's own night and the walker are in the picture. The 5327
+   fallback captures stay as they are: it gets no new art (§3.5.6).
+4. Check each composite three times (§3.4), then replace §3.5.3's boards
+   with the candidates' new pixels only (generator output from owned
+   inputs; the v5 crops and the hall stay on the pull request), redo the
+   recommendation, and ask the owner to pick.
 
 ## §4 Story lines and camera moves that change (Owner)
 
@@ -710,7 +796,7 @@ are decided after phase 1 has players.
 | Post office room | The owner's painting, cropped; a floor mask and Stations layer (authoring, not art) | The owner's image (§1.4); PMDO's `postoffice.json` as a layout reference; the tools (`author:zone-collision`, `emit:map-obstacles`) |
 | The two Pelippers, the Wingull | Nothing | SpriteCollab 0279 and Wingull |
 | The Grounds' building | Nothing: PMDO's building is a post office already | `north-v3.png` |
-| The guild entrance | The approved concept (G-2): a stairwell, its rim, lights, a sign or arch, drawn into the v5 atlas from a 3D model | The hole in the painting; the v5 station lantern code |
+| The guild entrance | The approved concept (G-2): a stairwell, its rim, lights, a sign or arch, generated with PixelLab into the v5 square (§3.5.9) | The hole in the painting; the v5 station lantern code; the PixelLab round's script |
 | Sentry Duty | Nothing at launch; later a footprint card per curated species | Every sprite, the dex data, `habitatOf` |
 | Player guilds | Emblem parts: 8 shapes, 12 symbols | Nothing |
 
@@ -730,7 +816,7 @@ time.
 | # | Ticket | App | Depends on |
 |---|---|---|---|
 | G-1 | The post office map: the owner's painting cropped, `public/maps/postoffice.json` rebuilt on it, its obstacle fixture, `map-kinds.ts` and the preview registry | pmd-online | the operator making the owner's file readable |
-| G-2 | **The guild entrance design**: find the hole, three concepts drawn in the square's 2D style with captures, a recommendation, **owner gate** | pmd-online (docs) | — |
+| G-2 | **The guild entrance design**: find the hole, three concepts generated with PixelLab into the square's 2D painting with captures, a recommendation, **owner gate** | pmd-online (docs) | #6763 (PixelLab reachable from the runner) |
 | G-3 | The guild entrance build: the station at the hole, the stairs art and lights, the hall's way out, the tour, the Skip, Team Alakazam's ending, the dark-hole line | pmd-online | G-2's approval |
 | G-4 | Sentry Duty in the hall: Sentret on the floor with new greetings, the dialog, the reward | pmd-online | G-6 |
 | G-5 | The Pelipper Post Office: the scene, the Grounds' door, both Pelippers in their voice, the Trade Post's opening tab, the Landing's Wingull, the post intro and every §4 row it owns | pmd-online | G-1, G-3 |
@@ -746,6 +832,9 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
+- #6763 G-2's PixelLab round (§3.5.9): the fleet runner needs a PixelLab
+  key (and, for the EoS-style references, `~/pokemon-assets`); then the
+  round runs, the boards in §3.5.3 are replaced and the owner picks.
 - #6144 G-3, the entrance's build: waits for the owner's pick of a
   §3.5 concept, then the art order's rows for that concept, the station on
   both squares, Xatu's move, the hall's foot and the night's rows (§3.5.5).

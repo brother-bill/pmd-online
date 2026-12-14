@@ -11,6 +11,14 @@ shipping quality (by hand, or through PixelLab with the concept sheets as
 references), at the same size and place. The first round's 3D blockouts
 are doc 87 §3.5.8's appendix, kept for a 3D square later._
 
+**Owner, later on 2026-12-14:** all three concepts are made again with
+PixelLab, generated into a crop of the real square with the game's own art
+as the style reference, and no script-drawn art. The concept sheets below
+are the layout that round generates to (their sizes and places are the
+masks of `scripts/guild-entrance/pixellab-round.mjs`), not art to finish.
+The round waits for the fleet runner to reach PixelLab (#6763, doc 87
+§3.5.9).
+
 ## The style
 
 - **The square's own**: square v5's palette and outline, at its texel
