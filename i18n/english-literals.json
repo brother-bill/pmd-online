@@ -683,8 +683,8 @@
             "reason": "internal 3: doc field why (why the NPC has no talk), never rendered"
         },
         "src/app/shared/config/town/world-map.config.ts": {
-            "count": 2,
-            "reason": "internal 2: terrain is the painter's brief (interface says not UI text), never rendered"
+            "count": 3,
+            "reason": "internal 3: terrain is the painter's brief (interface says not UI text), never rendered"
         },
         "src/app/shared/config/trap-table.ts": {
             "count": 2,
