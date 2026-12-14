@@ -464,7 +464,7 @@
         }
       ],
       "self": {
-        "damage": 4
+        "damage": 3
       },
       "log": [
         {
@@ -496,7 +496,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 24,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -576,7 +576,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 24,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -671,7 +671,7 @@
       "defeats": [],
       "extraPp": []
     },
-    "mirrorHp": 24,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -760,7 +760,7 @@
       ],
       "extraPp": []
     },
-    "mirrorHp": 24,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
