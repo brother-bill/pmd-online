@@ -47,6 +47,7 @@ import { provideFriendAreasDialog } from './features/town/ui/dialog/friend-areas
 import { provideFriendsDialog } from './features/home/ui/dialog/home-visit-dialog/home-visit-dialog.component';
 import { provideShopDialog } from './features/town/ui/dialog/kecleon-shop-dialog/kecleon-shop-dialog.component';
 import { provideBulletinBoardDialog } from './features/town/ui/dialog/bulletin-board-dialog/bulletin-board-dialog.component';
+import { provideSquareBoardScenes } from './features/town/lib/board-notice/square-board-scenes';
 import { provideAudioSettingsDialog } from './features/settings/ui/dialog/audio-settings-dialog/audio-settings-dialog.component';
 import { provideLocalTeamCard } from './features/settings/services/local-team-card';
 import { provideControlsDialog } from './features/settings/ui/dialog/controls-dialog/controls-dialog.component';
@@ -167,6 +168,8 @@ export const appConfig: ApplicationConfig = {
         // The Team Log's scene ledger replays from the screenplay (`SCENE_LEDGER_SCRIPTS`).
         provideSceneLedgerScripts(),
         provideSceneLedgerStage(),
+        // The board notices staged on the square (doc 70 §10.1, #6490).
+        provideSquareBoardScenes(),
         // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
         providePlayerStoryShelf(),
         // Every dialog's container carries data-nosnippet: no search snippet
