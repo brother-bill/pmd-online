@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import type { WorldSessionState } from '../services/party-session.service';
+import type { WorldSessionState } from './world-session-state';
 
 /**
  * Why Zosma reads "unavailable" (owner 2026-12-02): a player saw it for a
