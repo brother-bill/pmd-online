@@ -5,6 +5,8 @@ import {
     type PlayerStoryPlayOutcome,
     type PlayerStoryShelf,
     type PlayerStoryShelfListing,
+    type PlayerStoryTemplateEntry,
+    type PlayerStoryTemplateOutcome,
 } from '../../story/services/scene-ledger.service';
 import type { PlayerStoryShelfService } from './player-story-shelf';
 
@@ -73,6 +75,14 @@ export class LazyPlayerStoryShelf implements PlayerStoryShelf {
 
     async edit(id: string | null): Promise<void> {
         return (await this.load()).edit(id);
+    }
+
+    async templates(): Promise<readonly PlayerStoryTemplateEntry[]> {
+        return (await this.load()).templates();
+    }
+
+    async fromTemplate(id: string): Promise<PlayerStoryTemplateOutcome> {
+        return (await this.load()).fromTemplate(id);
     }
 
     private load(): Promise<PlayerStoryShelf> {

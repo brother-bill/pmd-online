@@ -4,7 +4,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_LEDGER_OPEN_KEY, SceneLedgerDialogComponent, replayResultKey, storyResultKey } from './scene-ledger-dialog.component';
 import type { SceneLedgerDialogData } from './scene-ledger-dialog.component';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
-import type { LedgerReplayResult, PlayerStoryShelf, PlayerStoryShelfListing } from '../../../services/scene-ledger.service';
+import type {
+    LedgerReplayResult,
+    PlayerStoryShelf,
+    PlayerStoryShelfListing,
+    PlayerStoryTemplateEntry,
+    PlayerStoryTemplateOutcome,
+} from '../../../services/scene-ledger.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { LEDGER_ACT_KEY } from '../../../lib/scene-ledger';
 import type { SceneLedgerAct } from '../../../lib/scene-ledger';
@@ -58,12 +64,20 @@ const LISTING: PlayerStoryShelfListing = {
     unreadable: 1,
 };
 
-function shelfStub(available = true) {
+const TEMPLATES: readonly PlayerStoryTemplateEntry[] = [
+    { id: 'two-friends', title: { key: 'story.playerStories.templates.twoFriends.title' }, about: 'story.playerStories.templates.twoFriends.about', lines: false },
+    { id: 'bell', title: { key: 'story.playerStories.templates.bell.title' }, about: 'story.playerStories.templates.bell.about', lines: false },
+    { id: 'lines:act3.chime', title: { key: 'story.ledger.scene.act3-chime' }, about: 'story.playerStories.templates.lines.about', lines: true },
+];
+
+function shelfStub(available = true, templates: readonly PlayerStoryTemplateEntry[] = TEMPLATES) {
     return {
         available: () => available,
         list: vi.fn(async () => LISTING),
         play: vi.fn(async () => 'unreadable' as const),
         edit: vi.fn(async () => undefined),
+        templates: vi.fn(async () => templates),
+        fromTemplate: vi.fn(async (_id: string): Promise<PlayerStoryTemplateOutcome> => 'opened'),
     } satisfies PlayerStoryShelf;
 }
 
@@ -248,6 +262,42 @@ describe('SceneLedgerDialogComponent', () => {
             const { el } = await stories({ tab: 'stories' }, shelfStub(false));
             expect(el.querySelector('[data-testid="player-stories-unavailable"]')?.textContent).toContain(enText('story.ledger.stories.unavailable'));
             expect(el.querySelector('[data-testid="player-story-new"]')).toBeNull();
+        });
+
+        it('offers the shelf\'s templates under the list, "Lines from the story" folded, and opens the editor on a copy', async () => {
+            const { fixture, el, shelf } = await stories();
+            const section = el.querySelector('[data-testid="player-story-templates"]')!;
+            expect(section.querySelector('h3')?.textContent?.trim()).toBe(enText('story.ledger.stories.templates.heading'));
+            const rows = () => [...section.querySelectorAll('[data-template]')].map(row => row.getAttribute('data-template'));
+            expect(rows()).toEqual(['two-friends', 'bell']);
+            expect(section.querySelector('[data-template="bell"] .template-about')?.textContent?.trim()).toBe(enText('story.playerStories.templates.bell.about'));
+            expect(section.querySelector('[data-template="bell"] [data-template-use]')?.getAttribute('aria-label')).toBe('Start a story from The bell');
+            const toggle = section.querySelector<HTMLButtonElement>('[data-testid="player-story-lines-toggle"]')!;
+            expect(toggle.textContent).toContain('Lines from the story (1)');
+            expect(toggle.getAttribute('aria-expanded')).toBe('false');
+            toggle.click();
+            fixture.detectChanges();
+            expect(toggle.getAttribute('aria-expanded')).toBe('true');
+            expect(rows()).toEqual(['two-friends', 'bell', 'lines:act3.chime']);
+            section.querySelector<HTMLButtonElement>('[data-template="lines:act3.chime"] [data-template-use]')!.click();
+            await new Promise(resolve => setTimeout(resolve));
+            expect(shelf.fromTemplate).toHaveBeenCalledWith('lines:act3.chime');
+            // The list (and the offer) is read again once the editor closes.
+            expect(shelf.list).toHaveBeenCalledTimes(2);
+            expect(shelf.templates).toHaveBeenCalledTimes(2);
+        });
+
+        it('says so when the save is not offered a template, and shows no section when nothing is offered', async () => {
+            const shelf = shelfStub();
+            shelf.fromTemplate.mockResolvedValueOnce('missing');
+            const { fixture, el } = await stories({ tab: 'stories' }, shelf);
+            el.querySelector<HTMLButtonElement>('[data-template="bell"] [data-template-use]')!.click();
+            await new Promise(resolve => setTimeout(resolve));
+            fixture.detectChanges();
+            expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain(enText('story.ledger.stories.templates.missing'));
+            TestBed.resetTestingModule();
+            const none = await stories({ tab: 'stories' }, shelfStub(true, []));
+            expect(none.el.querySelector('[data-testid="player-story-templates"]')).toBeNull();
         });
 
         it('words a play that went wrong, and nothing for one that played', () => {
