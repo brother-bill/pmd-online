@@ -276,7 +276,8 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
         'features/town/scenes/hub-world/festival-push-cutscene.ts',
-        'features/town/scenes/hub-world/vignette-bell-cutscene.ts',
+        // A1-6's evening hill (`playVignetteBell`), the set A4-6b and the Return's hill sit on too.
+        'features/town/scenes/hub-world/hill-set.ts',
         'features/story/lib/reward-scene.ts',
         // On every plot map.
         'features/home/scenes/tutorial-thanks-cutscene.ts',

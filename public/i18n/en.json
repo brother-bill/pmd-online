@@ -1873,6 +1873,21 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "creditsRoll": {
+            "vows": "Your vows, in your own words",
+            "vow": {
+                "1": "The first vow",
+                "2": "The second vow",
+                "3": "The last thing you said"
+            },
+            "pause": "Pause",
+            "resume": "Resume",
+            "previous": "Previous",
+            "next": "Next",
+            "continue": "Continue",
+            "pageOf": "{{page}} of {{count}}",
+            "more": "Every license, version and source is in Settings, under Credits."
+        },
         "line": {
             "main": {
                 "name": "Main Story"
@@ -15322,6 +15337,11 @@
                     "attack": "(the hum drops an octave) Defense: measured. Now I would like to measure you from the other… I changed my mind. Attack Forme. Please hold still.",
                     "speed": "(the hum goes thin and quick) Too much push, not enough data. One more… Speed. I changed my mind again. Try to keep up; I'm told that's polite here."
                 }
+            },
+            "witnessed-skip": "You've seen this scene before, with another team. Any choice in it is still yours to make. Watch it again?",
+            "witnessed-skip-opt": {
+                "watch": "Watch it",
+                "skip": "Skip it"
             }
         },
         "act3": {
@@ -15579,7 +15599,10 @@
                 },
                 "16b": "The Soul Dew. Chime told Spinda to keep it on the café counter, where everyone could see it.",
                 "16c": "And who d'you think it told about the counter? We just got there first. Every time.",
-                "18b": "It asked for the bell so nicely. I said no for ages. And then I just… handed it over."
+                "18b": "It asked for the bell so nicely. I said no for ages. And then I just… handed it over.",
+                "panel": {
+                    "title": "The stash"
+                }
             },
             "climb": {
                 "ask": "Chime's under the bell on the Steps. Tonight?",
@@ -17062,11 +17085,8 @@
                     },
                     "credits": {
                         "1": "The guild, some time later. {{partner}} is telling the new recruits a story.",
-                        "2": "(The credits roll, over stills from your Team Log.)",
                         "3": "So there's this beach.",
-                        "4": "(Every act card, three moments each. Every vow, in your own words.)",
                         "5": "And somebody's face-down in the sand, and I'm like, you'd better be breathing.",
-                        "6": "(The names roll on.)",
                         "7": "…No, it's a good story. It's got a bell in it.",
                         "8": "Thank you for playing.",
                         "9": "Stay a while. There's a hill above town."
@@ -17621,6 +17641,10 @@
                 "read": "Read it",
                 "pay": "Settle up",
                 "pay-hint": "The fee is paid at the counter this notice names, not here at the board."
+            },
+            "region": {
+                "title": "{{region}} Notice Board",
+                "empty": "Nothing is posted for {{region}} right now."
             }
         },
         "player-card": {
@@ -17852,6 +17876,50 @@
                     "use-named": "Start a story from {{title}}",
                     "lines": "Lines from the story ({{n}})",
                     "missing": "That template cannot be used on this save."
+                }
+            },
+            "lines": {
+                "open": "Lines",
+                "open-named": "Lines of {{title}}",
+                "title": "Lines: {{title}}",
+                "hint": "Every line of this scene, in script order, both sides of every choice. Suggest a better wording for any of them, in any language.",
+                "offline": "Suggesting a better wording needs the game’s server, and this build has none.",
+                "empty": "This scene has no lines to show.",
+                "answer": "Your answer",
+                "narration": "Narration",
+                "who": {
+                    "hero": "You",
+                    "partner": "Your partner"
+                }
+            },
+            "suggest": {
+                "open": "Suggest",
+                "open-named": "Suggest a new wording for line {{n}}, {{who}}",
+                "heading": "Suggest a new wording",
+                "language": "Language",
+                "current": "The line in the language file",
+                "missing": "No translation yet.",
+                "text": "Your wording",
+                "note": "A note for the reviewer (optional)",
+                "hint": "Keep the names in double curly braces and the marks in square brackets as they are: the game fills in a name there, or styles a word.",
+                "send": "Send",
+                "back": "Back",
+                "texts-failed": "The line could not be loaded. Check your connection and try again.",
+                "status": {
+                    "sending": "Sending…",
+                    "sent": "Sent. Thank you! It waits for the owner to review it. A new suggestion for this line replaces this one.",
+                    "empty": "Write the new wording first.",
+                    "unchanged": "That is how the line already reads. Change something, then send it.",
+                    "markup": "The game cannot show that markup. Keep only the marks the line already has.",
+                    "invalid": "That could not be sent. A line is up to {{text}} characters and a note up to {{note}}.",
+                    "signed-out": "You are not signed in, so nothing was sent. Sign in from Settings, then send it again: your wording stays here.",
+                    "cap-reached": "You have {{n}} suggestions waiting for review already. You can send more once some are reviewed.",
+                    "line-gone": "This line is no longer in the game’s latest text. Update the game to see the story as it is now.",
+                    "line-changed": "The game’s latest text for this line is different from yours. Update the game, then suggest an edit to the new wording.",
+                    "throttled": "That is a lot of suggestions at once. Wait a minute, then send it again.",
+                    "unavailable": "The game’s text cannot be checked right now. Try again in a few minutes.",
+                    "failed": "It did not send: the server could not be reached. Check your connection and try again.",
+                    "unavailable-build": "Suggestions need the game’s server, and this build has none."
                 }
             }
         },

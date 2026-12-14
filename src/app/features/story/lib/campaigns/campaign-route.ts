@@ -4,9 +4,11 @@
  * Featured "continue the story" row and the world map's story layer can
  * never disagree with the story about which dungeons an act needs.
  *
- * Acts 1, 2 and 3 only: the owner approved those (docs 15, 68, 70). Act 4
- * (doc 71) is not approved, and doc 69 §12 risk 10 says no act's route is
- * written here before it is. A spec holds this file to exactly three acts.
+ * Acts 1 to 4, each approved by the owner (docs 15, 68, 70; Act 4, doc 71,
+ * on 2026-11-03). Doc 69 §12 risk 10 still holds for what comes next: no
+ * act's route is written here before the owner approves it, and a spec holds
+ * this file to exactly these four acts. An epilogue is not an act of the
+ * route (`act4-epilogue` has no dungeons).
  *
  * Where each act's dungeons come from:
  * - **Act 1** has no movements. Its place is dungeons 1 to 10 (doc 15's
@@ -14,11 +16,12 @@
  *   beats are homed in or gated on (`act1.campaign.ts`), plus the two whose
  *   story scene is a boss-encounter row rather than a beat (Frosty Forest's
  *   Articuno, A1-10; Buried Relic's Mew, A1-7b; doc 15's scene index).
- * - **Acts 2 and 3** declare `movements` with `requiredDungeons` and
+ * - **Acts 2, 3 and 4** declare `movements` with `requiredDungeons` and
  *   `optionalDungeons`, in story order; the route takes them in that order.
  * - When a campaign declares `completionRequires` (Act 3: "Wyvern Hill OR
- *   Far Amp Plains"), its required GROUPS are read from that gate, so a
- *   choice of two counts as one requirement met by either.
+ *   Far Amp Plains"; Act 4: its six clears), its required GROUPS are read
+ *   from that gate, so a choice of two counts as one requirement met by
+ *   either.
  *
  * Pure and dependency-light: campaign modules, the registry and the region
  * placements. No Angular.
@@ -33,6 +36,7 @@ import { MAIN_STORY_LINE_ID, playableStoryLines } from '../story-lines';
 import { ACT1_CAMPAIGN } from './act1.campaign';
 import { ACT2_CAMPAIGN } from './act2.campaign';
 import { ACT3_CAMPAIGN } from './act3.campaign';
+import { ACT4_CAMPAIGN } from './act4.campaign';
 
 /** One region the act passes through, with its dungeons in route order. */
 export interface CampaignRouteStop {
@@ -182,6 +186,7 @@ export const CAMPAIGN_ROUTE: readonly CampaignRouteAct[] = [
     act1Route(),
     movementRoute(2, ACT2_CAMPAIGN),
     movementRoute(3, ACT3_CAMPAIGN),
+    movementRoute(4, ACT4_CAMPAIGN),
 ];
 
 /** A story line and its acts' routes, in act order. */

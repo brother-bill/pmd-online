@@ -198,7 +198,9 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
         detail: `${quest.mission.type} in ${quest.mission.dungeonId}` +
             (quest.requires.quest ? `, after "${priorQuestTitle(quest.requires.quest, t)}"` : '') +
             (quest.requires.rankTier ? `, rank ${quest.requires.rankTier}+` : '') +
-            (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : ''),
+            (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : '') +
+            (quest.requires.beat ? `, after beat ${quest.requires.beat}` : '') +
+            (quest.setsBeat ? `; claiming records beat ${quest.setsBeat}` : ''),
         action: { kind: 'quest', questId: quest.id },
         actionLabel: 'Start now',
     }));

@@ -19,6 +19,7 @@ import { HomeEditorComponent } from '../../../features/home/ui/home-editor/home-
 import { HubClockComponent } from '../../../features/town/ui/hub-clock/hub-clock.component';
 import { HubOnlineBadgeComponent } from '../../../features/town/ui/hub-online-badge/hub-online-badge.component';
 import { StoryMapOverlayComponent } from '../../../features/town/ui/world-map/story-map-overlay.component';
+import { StashLabelsOverlayComponent } from '../../../features/town/ui/stash-labels/stash-labels-overlay.component';
 import { UI_SCALE_VARS, computeUiScaleVars } from '../../../shared/config/ui-scale.config';
 import { UiSettingsService } from '../../../core/services/ui-settings/ui-settings.service';
 import { SceneLoadingCurtainComponent } from '../../../shared/components/overlays/scene-loading/scene-loading-curtain.component';
@@ -44,6 +45,7 @@ import { SceneLoadingCurtainComponent } from '../../../shared/components/overlay
         HubClockComponent,
         HubOnlineBadgeComponent,
         StoryMapOverlayComponent,
+        StashLabelsOverlayComponent,
         SceneLoadingCurtainComponent,
     ],
     changeDetection: ChangeDetectionStrategy.OnPush,

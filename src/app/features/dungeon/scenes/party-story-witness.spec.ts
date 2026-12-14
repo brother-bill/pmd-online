@@ -37,7 +37,7 @@ function beatDue(id: string): DueStoryBeat {
     };
 }
 
-function makeScene(run: DungeonRunService, ownDue: string | null) {
+function makeScene(run: DungeonRunService, ownDue: string | null, beats: readonly string[] = []) {
     const director = {
         moment: vi.fn(async () => ({ due: ownDue ? beatDue(ownDue) : null, nudgeKeys: [] })),
         played: vi.fn(async (_due: DueStoryBeat) => undefined),
@@ -48,7 +48,10 @@ function makeScene(run: DungeonRunService, ownDue: string | null) {
         run,
         dungeonTurnStore: { floorNumber: () => BOSS_FLOOR },
         storyDirector: director,
-        storyState: { markBeat: vi.fn(async () => undefined) },
+        storyState: {
+            markBeat: vi.fn(async () => undefined),
+            hasBeat: vi.fn(async (id: string) => beats.includes(id)),
+        },
     }) as DungeonScene;
     return { scene, director };
 }
@@ -65,14 +68,14 @@ async function clearBoss(scene: DungeonScene): Promise<void> {
 describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)', () => {
     let run: DungeonRunService;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         // A follower obeying the starter's run start: same run id, the
         // starter's word that Uxie's scene plays on the boss floor.
         run.startRun(FOGGY, 77);
         run.setRunInstanceId('shared-run');
-        run.setPartyStory({ beat: 'act2.uxie', starter: false });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: false });
     });
 
     afterEach(() => TestBed.resetTestingModule());
@@ -117,7 +120,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
         // same shared run id, landing on the party's floor.
         run.startRun(FOGGY, 77);
         run.setRunInstanceId('shared-run');
-        run.setPartyStory({ beat: 'act2.uxie', starter: false });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: false });
         run.setJoiningInProgress();
         walk([4]);
         const { scene, director } = makeScene(run, 'act2.uxie');
@@ -129,7 +132,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('the host decides: a guest whose own beat is due plays nothing when the starter’s save has none', async () => {
-        run.setPartyStory({ beat: null, starter: false });
+        await run.setPartyStory({ beat: null, starter: false });
         walk([1, 2, 3, 4]);
         const { scene, director } = makeScene(run, 'act2.uxie');
 
@@ -140,7 +143,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('the starter plays its own beat whatever its tally', async () => {
-        run.setPartyStory({ beat: 'act2.uxie', starter: true });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: true });
         const { scene, director } = makeScene(run, 'act2.uxie');
 
         await clearBoss(scene);
@@ -150,7 +153,7 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
     });
 
     it('a follower of a starter too old to say keeps its own save’s beat', async () => {
-        run.setPartyStory(null);
+        await run.setPartyStory(null);
         const { scene, director } = makeScene(run, 'act2.uxie');
 
         await clearBoss(scene);
@@ -158,11 +161,176 @@ describe('a guest in a party: witnessing and the 75% story credit (doc 68 §3.8)
         expect(director.played).toHaveBeenCalledTimes(1);
     });
 
-    it('carries the starter’s word to a rejoiner', () => {
+    it('carries the starter’s word to a rejoiner', async () => {
         expect(run.describeForParty(3)?.storyBeat).toBe('act2.uxie');
-        run.setPartyStory({ beat: null, starter: true });
+        await run.setPartyStory({ beat: null, starter: true });
         expect(run.describeForParty(3)?.storyBeat).toBe('');
-        run.setPartyStory(null);
+        await run.setPartyStory(null);
         expect(run.describeForParty(3)?.storyBeat).toBeUndefined();
+    });
+});
+
+/**
+ * The Silent Chasm's finale in a party (doc 71 §16.1, #6488): a member whose
+ * own save is before `act4.festival` meets the wild Pecharunt, and its save
+ * keeps nothing of the finale: no witness, no beat, no `alsoPlays`.
+ */
+describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', () => {
+    const CHASM = getDungeonById('silent-chasm')!;
+    const CHASM_BOSS = 40;
+    const FESTIVAL = ['act4.festival'];
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(CHASM, 91);
+        run.setRunInstanceId('chasm-run');
+        run.setPartyStory({ beat: 'act4.pecharunt', starter: false });
+        for (let floor = 1; floor <= CHASM_BOSS; floor++) run.notePresentOnFloor(floor);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function chasmScene(ownDue: string | null, beats: readonly string[]) {
+        const made = makeScene(run, ownDue, beats);
+        (made.scene as unknown as { dungeonTurnStore: { floorNumber: () => number } }).dungeonTurnStore = { floorNumber: () => CHASM_BOSS };
+        return made;
+    }
+
+    const sceneBeatOf = async (scene: DungeonScene) => callBoss(scene, 'sceneStoryBeat') as Promise<string | null>;
+    const outcomeOf = async (scene: DungeonScene) => callBoss(scene, 'guestOutcome') as Promise<string | null>;
+
+    it('a follower before the festival plays no story scene and writes nothing', async () => {
+        const { scene, director } = chasmScene(null, []);
+        bossFloorOf(scene).askStoryBeat();
+
+        // No beat for the scene: the row's wild pair plays (`bossSceneSource`).
+        expect(await sceneBeatOf(scene)).toBeNull();
+        expect(await outcomeOf(scene)).toBe('none');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.witnessed).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled();
+        expect(director.playedBeat).not.toHaveBeenCalled();
+    });
+
+    it('a follower whose save cannot be read is treated as before the festival, and the failure is reported', async () => {
+        const { scene, director } = chasmScene(null, FESTIVAL);
+        const report = vi.fn();
+        Object.assign(scene, {
+            storyState: { markBeat: vi.fn(async () => undefined), hasBeat: vi.fn(async () => { throw new Error('closed'); }) },
+            crashReports: { reportRejection: vi.fn(() => report) },
+        });
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBeNull();
+        await callBoss(scene, 'recordBossStoryBeat');
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('a follower past the festival is unchanged: it witnesses the finale', async () => {
+        const { scene, director } = chasmScene(null, FESTIVAL);
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBe('act4.pecharunt');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.witnessed).toHaveBeenCalledWith('act4.pecharunt');
+        expect(director.played).not.toHaveBeenCalled();
+        expect(director.playedBeat).not.toHaveBeenCalled();
+    });
+
+    it('a follower with the finale due plays it, the unbinding and the farewell, as before', async () => {
+        const { scene, director } = chasmScene('act4.pecharunt', [...FESTIVAL, 'act4.walk']);
+        await clearBoss(scene);
+
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act4.pecharunt']);
+        expect(director.playedBeat.mock.calls).toEqual([['act4.unbinding'], ['act4.farewell']]);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('the starter is never asked: its own beat plays', async () => {
+        run.setPartyStory({ beat: 'act4.pecharunt', starter: true });
+        const { scene, director } = chasmScene('act4.pecharunt', []);
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBe('act4.pecharunt');
+        await callBoss(scene, 'recordBossStoryBeat');
+
+        expect(director.played).toHaveBeenCalledTimes(1);
+        expect(director.playedBeat).toHaveBeenCalledTimes(2);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The skip for a witnessed scene (doc 68 §3.8, #6488): the boss floor offers
+ * it (`BossEncounterContext.witnessedSkip`, asked by the Keeper runner,
+ * `keeper-scene-skip.spec.ts`) only when the beat this floor plays is due on
+ * this save, witnessed and not played, and the run is solo.
+ */
+describe('the boss floor offers the skip for a witnessed scene (doc 68 §3.8)', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(FOGGY, 77);
+        run.setRunInstanceId('solo-run');
+        run.setPartyStory(null);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function skipScene(opts: { due: string | null; witnessed: readonly string[]; party?: boolean; played?: readonly string[] }) {
+        const made = makeScene(run, opts.due, opts.played ?? []);
+        const report = vi.fn();
+        Object.assign(made.scene, {
+            session: { isActive: () => opts.party ?? false },
+            crashReports: { reportRejection: vi.fn(() => report) },
+        });
+        Object.assign((made.scene as unknown as { storyState: object }).storyState, {
+            hasWitnessed: vi.fn(async (id: string) => opts.witnessed.includes(id)),
+        });
+        bossFloorOf(made.scene).askStoryBeat();
+        return { ...made, report };
+    }
+    const offerOf = (scene: DungeonScene) => callBoss(scene, 'readWitnessedSkip') as Promise<{ skipped: boolean | null } | null>;
+
+    it('solo, the beat due and witnessed as a guest: offered, unanswered', async () => {
+        const { scene } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        expect(await offerOf(scene)).toEqual({ skipped: null });
+    });
+
+    it('not offered for a scene never witnessed, with no beat due, or for a beat already played', async () => {
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: [] }).scene)).toBeNull();
+        expect(await offerOf(skipScene({ due: null, witnessed: ['act2.uxie'] }).scene)).toBeNull();
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'], played: ['act2.uxie'] }).scene)).toBeNull();
+    });
+
+    it('never in a party: the scene plays in full on every client, so the votes stay in step', async () => {
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'], party: true }).scene)).toBeNull();
+        run.setPartyStory({ beat: 'act2.uxie', starter: true });
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] }).scene)).toBeNull();
+    });
+
+    it('a save that cannot be read offers nothing, and says so', async () => {
+        const { scene, report } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        Object.assign((scene as unknown as { storyState: object }).storyState, {
+            hasWitnessed: vi.fn(async () => {
+                throw new Error('closed');
+            }),
+        });
+        expect(await offerOf(scene)).toBeNull();
+        expect(report).toHaveBeenCalledTimes(1);
+    });
+
+    it('the beat writes are unchanged by the offer: a skipped scene still plays its beat', async () => {
+        const { scene, director } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        await callBoss(scene, 'recordBossStoryBeat');
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act2.uxie']);
+        expect(director.witnessed).not.toHaveBeenCalled();
     });
 });

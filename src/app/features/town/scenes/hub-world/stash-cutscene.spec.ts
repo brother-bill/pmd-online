@@ -6,6 +6,7 @@ import type { StoryLine, StoryTextResult } from '../../../story/ui/dialog/story-
 import { playStash, stashAnimations, STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import { VIGNETTE_BELL_ART } from './vignette-bell-cutscene';
+import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 
 /**
  * A3-3b "The stash" on the hideout painting: the gang, the pair and the
@@ -242,6 +243,58 @@ describe('playStash — A3-3b on the hideout painting', () => {
         await playStash(ctx, { rascalReport: 'report' });
         expect(removed.sort()).toEqual(['Eevee', 'Magnemite', 'Pikachu', 'Sableye', 'Shuppet', 'Zangoose']);
         expect(log.at(-1)).toBe('restoreCamera');
+    });
+
+    it("puts Nib's labels up for the labels block, singles out each as its line shows, and takes them down after", async () => {
+        const { ctx, log } = context();
+        const panel: string[] = [];
+        const stash: StashLabelsStage = {
+            show: (rows, highlight) =>
+                void panel.push(`show ${rows.map(row => `${row.key.slice(-1)}:${row.portrait?.species ?? '-'}`).join(',')} ${highlight ?? null}`),
+            highlight: index => void panel.push(`highlight ${index}`),
+            hide: () => void panel.push('hide'),
+        };
+        const said = ctx.say;
+        // The box shows each line in turn: its cue runs as it comes up.
+        const say: Act2SquareContext['say'] = async lines => {
+            for (const line of lines) {
+                if (typeof line === 'string') continue;
+                line.onShow?.();
+                panel.push(`line ${line.text}`);
+            }
+            return said(lines);
+        };
+        await playStash({ ...ctx, say, stash }, { rascalReport: 'let' });
+        const labels = panel.slice(panel.indexOf('line story.act3.stash.open.2') + 1, panel.indexOf('line story.act3.stash.1'));
+        expect(labels).toEqual([
+            // The Partner's cushion wears the Partner's face; the old dear on Canal Street has none.
+            'show 1:Latias,2:Whiscash,3:-,4:Eevee null',
+            'highlight 0',
+            'line story.act3.stash.label.1',
+            'highlight 1',
+            'line story.act3.stash.label.2',
+            'highlight 2',
+            'line story.act3.stash.label.3',
+            'highlight 3',
+            'line story.act3.stash.label.4',
+            'hide',
+        ]);
+        // Down again whatever the scene's end: nothing shows it after the labels.
+        expect(panel.filter(entry => entry.startsWith('show'))).toHaveLength(1);
+        expect(panel.at(-1)).toBe('hide');
+        expect(log).toContain('story.act3.stash.label.4');
+    });
+
+    it('takes the labels down when the scene is cut short mid-label', async () => {
+        const { ctx } = context();
+        const stash = { show: vi.fn(), highlight: vi.fn(), hide: vi.fn() };
+        const say: Act2SquareContext['say'] = async lines => {
+            if (lines.some(line => typeof line !== 'string' && line.text === 'story.act3.stash.label.2')) throw new Error('skipped');
+            return {};
+        };
+        await expect(playStash({ ...ctx, say, stash }, { rascalReport: 'let' })).rejects.toThrow('skipped');
+        expect(stash.show).toHaveBeenCalledTimes(1);
+        expect(stash.hide).toHaveBeenCalled();
     });
 
     it('declares every species it stages, the pair included', () => {

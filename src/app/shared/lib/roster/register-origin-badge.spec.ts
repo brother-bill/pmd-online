@@ -9,7 +9,7 @@ describe('registerOriginBadge', () => {
 
     it('marks no origin that is PMD\'s own, and nothing for none', () => {
         const own = RegisterOriginSchema.options.filter(origin => origin !== 'minecraft' && origin !== 'brobot');
-        expect(own).toEqual(['starter', 'partner', 'raid', 'recruit', 'vault', 'event', 'filed']);
+        expect(own).toEqual(['starter', 'partner', 'raid', 'recruit', 'vault', 'event', 'filed', 'egg']);
         for (const origin of [...own, 'quiz', 'wild', 'boss', 'pond', 'gift', 'unfiled', '', null, undefined]) {
             expect(registerOriginBadge(origin), String(origin)).toBeNull();
         }

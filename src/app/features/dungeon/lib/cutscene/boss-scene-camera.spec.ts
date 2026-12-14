@@ -146,6 +146,36 @@ describe('BossSceneCamera', () => {
         expect(state.refollows).toBe(1);
     });
 
+    it('frames and releases in world space: a turned camera (Giratina\'s arena) lands where a straight one does, still turned', async () => {
+        // `inverted-arena.ts` turns the dungeon camera 90° or 180°. Phaser
+        // turns a camera around its viewport's center at render time; its
+        // scroll, zoom and world point stay world-space. So the boss scene's
+        // framing, its floor clamp and its release are the same numbers on a
+        // turned camera, and the rig never writes the turn back.
+        const poses = async (turned: boolean) => {
+            const { camera, rig } = stage({ floor: () => ({ x: 0, y: 0, width: 21 * TILE, height: 17 * TILE }) });
+            const writes: number[] = [];
+            let rotation = turned ? Math.PI : 0;
+            Object.defineProperty(camera, 'rotation', {
+                get: () => rotation,
+                set: (value: number) => { writes.push(value); rotation = value; },
+            });
+            rig.frame();
+            run(rig, 800);
+            const framed = { zoom: camera.zoom, ...camera.centre };
+            const release = rig.release();
+            run(rig, 800);
+            await release;
+            return { framed, released: { zoom: camera.zoom, ...camera.centre }, rotation, writes };
+        };
+        const straight = await poses(false);
+        const turned = await poses(true);
+        expect(turned.framed).toEqual(straight.framed);
+        expect(turned.released).toEqual(straight.released);
+        expect(turned.rotation).toBe(Math.PI);
+        expect(turned.writes).toEqual([]);
+    });
+
     it('re-frames only when the picture changed', () => {
         const { camera, state, rig } = stage();
         state.reduced = true;

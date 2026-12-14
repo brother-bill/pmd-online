@@ -701,6 +701,52 @@ describe('{ parting } and { ascend }: a goodbye before the white, then the resul
     });
 });
 
+describe('{ credits } (the credits roll, doc 71 A4-6a)', () => {
+    const credits = {
+        between: [
+            { who: 'partner', key: 'told.1' },
+            { who: 'partner', key: 'told.2', emotion: 'Happy' },
+        ],
+        vows: [{ id: 'vow-1', promptKey: 'vow.ask' }],
+    } as const;
+    const rolled = spec([line('before'), { credits }, line('after')]);
+
+    it('closes the box, opens the roll with what the direction names, and goes on once it is closed', async () => {
+        const { ctx, batches, partyChoice } = harness();
+        const order: string[] = [];
+        let close: () => void = () => undefined;
+        const rollCredits = vi.fn(
+            (given: unknown) =>
+                new Promise<void>(resolve => {
+                    order.push(`roll:${batches.length}`);
+                    expect(given).toBe(credits);
+                    close = resolve;
+                }),
+        );
+        const played = playKeeperIntro({ ...ctx, rollCredits } as BossEncounterContext, rolled);
+        await vi.waitFor(() => expect(rollCredits).toHaveBeenCalledTimes(1));
+        // The box before it was said and closed; nothing after it yet.
+        expect(order).toEqual(['roll:1']);
+        expect(batches).toEqual([['before']]);
+        close();
+        await played;
+        expect(batches).toEqual([['before'], ['after']]);
+        expect(partyChoice).not.toHaveBeenCalled();
+    });
+
+    it('says the lines between its blocks as a box where nothing can open the roll', async () => {
+        const { ctx, batches } = harness();
+        await playKeeperIntro(ctx, rolled);
+        expect(batches).toEqual([['before'], ['told.1', 'told.2'], ['after']]);
+    });
+
+    it('is a direction, and the lines between its blocks are keys its scene can say', () => {
+        expect(isKeeperDirection({ credits })).toBe(true);
+        expect(isKeeperStagingDirection({ credits })).toBe(false);
+        expect(keeperSceneKeys(rolled)).toEqual(['before', 'told.1', 'told.2', 'after']);
+    });
+});
+
 describe('Keeper scene music before the fight (ticket #5223)', () => {
     /** The intro's music and lines, in order: `play:<track>`, `stop`, `say:<first key>`. */
     async function heard(dungeonId: string, mood: KeeperSceneSpec['mood']): Promise<string[]> {

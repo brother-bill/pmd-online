@@ -200,6 +200,7 @@ export type KeeperDirection =
     | KeeperCueDirection
     | KeeperFireDirection
     | KeeperChainsDirection
+    | KeeperCreditsDirection
     | KeeperStagingDirection;
 
 /**
@@ -248,6 +249,24 @@ export interface KeeperChainsDirection {
     reach?: false;
 }
 
+/**
+ * The credits roll (doc 71 A4-6a): `{ credits }` opens the roll
+ * (`CREDITS_ROLL_DIALOG`) over whatever the block shows, and the scene goes
+ * on when the player closes it. It rolls this client's own save: each
+ * finished act card's moments as stills on their paintings
+ * (`CREDITS_ROLL_ACTS`), each of `vows` in the player's own answer (a vow
+ * never answered is left out), and `between`, the lines said between the
+ * blocks, as subtitles; then the generated name list. A context that cannot
+ * open it (a stand-in, a floor encounter) says `between` as boxes instead,
+ * so no line is ever lost.
+ */
+export interface KeeperCreditsDirection {
+    credits: {
+        between: readonly KeeperLine[];
+        vows: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[];
+    };
+}
+
 /** Is a chain's `from` a direction (out of sight) rather than a body? */
 export function isChainDirection(from: KeeperChainsDirection['from']): from is Direction8 {
     return (DIR_ORDER as readonly string[]).includes(from ?? '');
@@ -266,7 +285,7 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
     'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire', 'chains',
-    'silhouette', 'shade', 'ascend', 'sky',
+    'silhouette', 'shade', 'ascend', 'sky', 'credits',
 ] as const;
 
 /**
@@ -350,6 +369,17 @@ const ASCEND_DEADLINE_MS = 9000;
 
 /** The one option of a `{ prompt }` direction. */
 export const KEEPER_PROMPT_OPTION = 'go';
+
+/**
+ * The watch-or-skip question before a key scene this save witnessed early
+ * (doc 68 §3.8, `BossEncounterContext.witnessedSkip`). Its options are
+ * `<key>-opt.watch` and `<key>-opt.skip`. Never recorded as a story choice.
+ */
+export const WITNESSED_SKIP_PROMPT_KEY = 'story.keeper.witnessed-skip';
+/** The skip question's options, watch first (the box's first focus). */
+export const WITNESSED_SKIP_OPTIONS = ['watch', 'skip'] as const;
+/** The id the skip question's answer comes back under (`StoryTextResult`); no save reads it. */
+const WITNESSED_SKIP_CHOICE_ID = 'witnessed-skip';
 
 /** What a save can remember, read once before the scene starts. */
 export type KeeperCondition =
@@ -621,6 +651,7 @@ export function keeperSceneKeys(spec: KeeperSceneSpec): string[] {
         for (const entry of list) {
             if (!isKeeperDirection(entry)) keys.push(entry.key);
             else if ('prompt' in entry) keys.push(entry.prompt, `${entry.prompt}-opt.${KEEPER_PROMPT_OPTION}`);
+            else if ('credits' in entry) keys.push(...entry.credits.between.map(line => line.key));
         }
     };
     beats(everyBeat(spec.intro));
@@ -1015,6 +1046,7 @@ async function sayBeats(
                 else void ctx.music.stop(900);
             } else if ('sfx' in entry) void ctx.sfx.play(entry.sfx);
             else if ('pause' in entry) await bounded(ctx.director.wait(entry.pause));
+            else if ('credits' in entry) await rollCredits(ctx, spec, entry);
             else await askPrompt(ctx, spec, entry.prompt);
         }
         await flush();
@@ -1136,6 +1168,19 @@ async function toBlack(ctx: BossEncounterContext, black: boolean): Promise<void>
 }
 
 /** A one-option prompt ("Show me."): asked through the party vote, recorded nowhere. */
+/**
+ * A `{ credits }`: the roll, for as long as the player keeps it open (no
+ * deadline: it is theirs to watch or close). A context with no roll to
+ * open says the lines between its blocks instead.
+ */
+async function rollCredits(ctx: BossEncounterContext, spec: KeeperSceneSpec, entry: KeeperCreditsDirection): Promise<void> {
+    if (ctx.rollCredits) {
+        await ctx.rollCredits(entry.credits);
+        return;
+    }
+    if (entry.credits.between.length > 0) await ctx.say(entry.credits.between.map(line => lineFor(ctx, spec, line)));
+}
+
 async function askPrompt(ctx: BossEncounterContext, spec: KeeperSceneSpec, promptKey: string): Promise<void> {
     await ctx.partyChoice({
         step: `prompt:${promptKey}`,
@@ -1152,6 +1197,33 @@ function choiceAsker(ctx: BossEncounterContext, spec: KeeperSceneSpec, who: Keep
     const member = keeperCastMember(spec, who);
     if (member) return { species: member.species, dexNo: member.dexNo, name: member.name ?? member.species };
     return keeperSpeaker(ctx, spec);
+}
+
+/**
+ * Ask watch-or-skip before a key scene this save witnessed early (doc 68
+ * §3.8), once per visit: a no-op with no offer on the context, or with the
+ * answer already given (the outro after the intro asked). This client's own
+ * story box, never the party vote: the offer is solo only, and the box is
+ * the Keeper choice's own (keyboard, pad, touch; Enter and Space press an
+ * option). A box that closed unanswered watches.
+ */
+export async function offerWitnessedSkip(ctx: BossEncounterContext): Promise<void> {
+    const offer = ctx.witnessedSkip;
+    if (!offer || offer.skipped !== null) return;
+    const result = await ctx.say([ctx.script.choice(WITNESSED_SKIP_CHOICE_ID, WITNESSED_SKIP_PROMPT_KEY, [...WITNESSED_SKIP_OPTIONS])]);
+    offer.skipped = result[WITNESSED_SKIP_CHOICE_ID] === 'skip';
+}
+
+/**
+ * A block as this save hears it: its variants resolved, or nothing at all
+ * when the player chose to skip a witnessed scene (`offerWitnessedSkip`).
+ * Skipping drops the blocks (intro, challenge, outro, parting, after), with
+ * their lines and their staging; the choices, their replies, the fight, the
+ * reward and the beat writes all still happen.
+ */
+function heardBlock(ctx: BossEncounterContext, block: KeeperBlock, holds: (condition: KeeperCondition) => boolean): KeeperBeat[] {
+    if (ctx.witnessedSkip?.skipped === true) return [];
+    return resolveKeeperBlock(block, holds);
 }
 
 /** Ask a Keeper choice through the party vote; record it; say its reply. Null when the scene ended. */
@@ -1333,6 +1405,9 @@ async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, 
     if (!active()) return;
 
     player.turnLocked = true;
+    // Watch or skip, before anything of the scene plays (doc 68 §3.8).
+    await offerWitnessedSkip(ctx);
+    if (!active()) return;
     // The grey is there before anyone walks in (Latios holds it back).
     if (spec.wash === 'graypatch') ctx.setGraypatch(true);
     // The boss's own arrival track where it has one (`BOSS_INTRO_BGM`).
@@ -1358,7 +1433,7 @@ async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, 
         if (!active()) return;
         player.face('up');
         ctx.setEncounterStep?.('keeper.intro');
-        await sayBeats(ctx, spec, resolveKeeperBlock(spec.intro, holds), stage);
+        await sayBeats(ctx, spec, heardBlock(ctx, spec.intro, holds), stage);
         if (!active()) return;
 
         if (spec.choice) {
@@ -1373,7 +1448,7 @@ async function runKeeperIntro(ctx: BossEncounterContext, spec: KeeperSceneSpec, 
 
         music.play(bossFightTrack(ctx.dungeonId) ?? BOSS_CUTSCENE_BGM.fight, { fadeInMs: 200 });
         ctx.setEncounterStep?.('keeper.challenge');
-        await sayBeats(ctx, spec, resolveKeeperBlock(spec.challenge, holds), stage);
+        await sayBeats(ctx, spec, heardBlock(ctx, spec.challenge, holds), stage);
         if (!active()) return;
         await bounded(director.stripeWipe(650));
         if (!active()) return;
@@ -1402,7 +1477,7 @@ async function playKeeperPass(
     // scene's own track, not the reconciliation theme (`BOSS_CUTSCENE_BGM.pass`).
     music.play(BOSS_CUTSCENE_BGM.pass, { fadeInMs: 400, crossfadeMs: 400 });
     ctx.setEncounterStep?.('keeper.outro');
-    await sayBeats(ctx, spec, resolveKeeperBlock(spec.outro, holds), stage);
+    await sayBeats(ctx, spec, heardBlock(ctx, spec.outro, holds), stage);
     if (!active()) return;
     if (spec.outroChoice) {
         ctx.setEncounterStep?.('keeper.outro-choice');
@@ -1413,7 +1488,7 @@ async function playKeeperPass(
         if (!active()) return;
     }
     if (spec.results) ctx.setResultsHeading?.(spec.results);
-    await sayBeats(ctx, spec, resolveKeeperBlock([...(spec.parting ?? []), ...(spec.after ?? [])], holds), stage);
+    await sayBeats(ctx, spec, heardBlock(ctx, [...(spec.parting ?? []), ...(spec.after ?? [])], holds), stage);
     if (!active()) return;
     void sfx.play('EVT_CH01_Transition');
     await bounded(director.fadeToWhite(500));
@@ -1448,6 +1523,9 @@ export async function playKeeperOutro(
     if (!active()) return {};
 
     player.turnLocked = true;
+    // Asked here only when the intro never asked (a no-op after it did).
+    await offerWitnessedSkip(ctx);
+    if (!active()) return {};
     await bounded(director.wait(600));
     await bounded(director.fadeToWhite(700));
     if (!active()) return {};
@@ -1468,7 +1546,7 @@ export async function playKeeperOutro(
         // The heal beat: the grey lifts off the arena as the Keeper lets go.
         if (spec.wash === 'graypatch') await bounded(ctx.healGraypatch(2200));
         if (!active()) return {};
-        await sayBeats(ctx, spec, resolveKeeperBlock(spec.outro, holds), stage);
+        await sayBeats(ctx, spec, heardBlock(ctx, spec.outro, holds), stage);
         if (!active()) return {};
         if (spec.outroChoice) {
             ctx.setEncounterStep?.('keeper.outro-choice');
@@ -1481,7 +1559,7 @@ export async function playKeeperOutro(
         if (spec.results) ctx.setResultsHeading?.(spec.results);
         if (spec.parting) {
             ctx.setEncounterStep?.('keeper.parting');
-            await sayBeats(ctx, spec, resolveKeeperBlock(spec.parting, holds), stage);
+            await sayBeats(ctx, spec, heardBlock(ctx, spec.parting, holds), stage);
             if (!active()) return {};
         }
         void sfx.play('EVT_CH01_Transition');
@@ -1493,7 +1571,7 @@ export async function playKeeperOutro(
     await bounded(director.wait(300));
     await bounded(director.fadeFromWhite(500));
     if (!active()) return {};
-    await sayBeats(ctx, spec, resolveKeeperBlock(spec.after ?? [], holds), null);
+    await sayBeats(ctx, spec, heardBlock(ctx, spec.after ?? [], holds), null);
     await bounded(music.stop(1200));
     return {};
 }
