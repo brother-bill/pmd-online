@@ -241,11 +241,16 @@ export abstract class RegionScene extends DistrictScene {
      * only hears them when it installs them (`installStationInput`), and the
      * region maps shipped without it: the `[E]` prompt showed and every press
      * fell on the floor (owner 2026-11-04). Installed here, before the region's
-     * own staging, so no region can override it away. The arrival's story
-     * starts once that staging is up.
+     * own staging, so no region can override it away. The stations are
+     * staged here too (`createStations`): the board's prop, the trailhead's
+     * signpost and the Spring's keeper and glow (`decorateStation`). The
+     * region maps never staged them before #6491, so the Spring stood on bare
+     * sand with no keeper. The arrival's story starts once that staging is up.
      */
     protected override async onDistrictCreate(): Promise<void> {
         this.installStationInput();
+        await this.createStations();
+        if (!this.scene.isActive()) return;
         await this.onRegionCreate();
         this.startArrivalStory();
     }

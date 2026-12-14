@@ -48,8 +48,10 @@ function region(ctor: (typeof REGIONS)[number][1]) {
     const keyboard = new Phaser.Events.EventEmitter();
     const events = new Phaser.Events.EventEmitter();
     const interact = vi.fn();
+    const createStations = vi.fn(async () => {});
     const scene = Object.assign(Object.create(ctor.prototype) as object, {
         input: { keyboard },
+        createStations,
         events,
         // The lit-lamp regions read a beat and bail once the visit is over.
         storyState: { hasBeat: async () => false },
@@ -66,7 +68,7 @@ function region(ctor: (typeof REGIONS)[number][1]) {
         onShutdown: () => {},
         cleanupScene: () => {},
     }) as unknown as { onDistrictCreate(): Promise<void>; handleShutdown(): void };
-    return { scene, keyboard, events, interact };
+    return { scene, keyboard, events, interact, createStations };
 }
 
 describe('region maps: the interact press reaches the walk-up', () => {
@@ -93,6 +95,14 @@ describe('region maps: the interact press reaches the walk-up', () => {
         events.emit('update');
         expect(interact).toHaveBeenCalledTimes(1);
         pad.padX = false;
+    });
+
+    // The board's prop, the trailhead's signpost and the Spring's keeper
+    // are staged by `createStations`, which no region called before #6491.
+    it.each(REGIONS)('%s stages its stations', async (_name, ctor) => {
+        const { scene, createStations } = region(ctor);
+        await scene.onDistrictCreate();
+        expect(createStations).toHaveBeenCalledTimes(1);
     });
 
     it('stops listening when the visit ends', async () => {

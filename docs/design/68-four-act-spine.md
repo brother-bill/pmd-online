@@ -2174,7 +2174,9 @@ plus reuse, 160 plan generations, $0 of credits):**
     16), which keeps posting only the quests homed there. #6490 (the
     `loyal-three-*` quests on Lastlight's board) can build on it.
     `region-station-reach.spec.ts` walks to every station from every
-    arrival.
+    arrival. A region map stages its stations on arrival
+    (`RegionScene.onDistrictCreate` calls `createStations`); before this none
+    did, so the regional Springs had stood with no keeper and no glow.
   - **The region's dungeons, as one trailhead** (2026-12-14, #6491; operator
     decision): §5's "that region's dungeons as doors on the map" is one
     `trailhead` station per map (`RegionMapDef.trailhead`, a signpost on a

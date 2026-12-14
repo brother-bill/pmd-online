@@ -79,6 +79,8 @@ const HANDOFFS: readonly { file: string; calls: Partial<Record<Via, number>>; ro
         routes: ['Guild Grounds → Café', 'Guild Grounds → Colosseum', 'Guild Grounds → Stadium',
             'Guild Grounds → Guild hall (tree-hut door)', "Guild Grounds → Guild hall (A1-4's town tour, R84)",
             'Guild Grounds → Quiz tent', 'Guild Grounds → Dungeon (dojo bout, lazy chunk)'] },
+    { file: 'features/town/scenes/district/guild-hall.scene.ts', calls: { transitionTo: 1 },
+        routes: ["Guild hall → back where the player stood in the square, once A4-7a is told (doc 71 §15 item 20)"] },
     { file: 'features/town/scenes/zone/zone.scene.ts', calls: { transitionToLazy: 1 },
         routes: ['Friend Area (camp) → Plot'] },
     { file: 'features/town/scenes/zone/enter-zone.ts', calls: { transitionTo: 2 },
