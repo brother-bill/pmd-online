@@ -37,6 +37,10 @@ export type BoardBeatScene = (context: BoardBeatSceneContext) => Promise<boolean
  * until a notice carries an action (#6490's content block registers its
  * scenes with a `provide…()` called in `app.config.ts`). A notice whose beat
  * has no scene here shows no button.
+ *
+ * The board plays the beat HERE, never by an event to the square (owner,
+ * 2026-12-14, #6490). A beat that needs a staged cast (a walk to a counter,
+ * a square scene) hands over to the square from its registered scene.
  */
 export const BOARD_BEAT_SCENES = new InjectionToken<ReadonlyMap<string, BoardBeatScene>>('BOARD_BEAT_SCENES', {
     providedIn: 'root',

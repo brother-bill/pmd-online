@@ -1366,7 +1366,10 @@ Still owed (everything below is staged on the square or over a painting):
   one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
   the board to a board-home beat through the wrongness note's handoff, its
   scene registered in `BOARD_BEAT_SCENES`. A pay notice says the fee is paid
-  at the counter it names; the beat's scene takes it. No notice uses it yet:
+  at the counter it names; the beat's scene takes it. Where the beat plays
+  is decided (owner, 2026-12-14, #6490): the board closes and runs the
+  registered scene, and a beat that needs a staged cast hands over to the
+  square from that scene, never by a second path. No notice uses it yet:
   Charizard's letter is read at the board and the charter settled at
   Persian's bank, as square scenes.
 - **Return jobs** (A3-4b): not board missions; a montage over the
