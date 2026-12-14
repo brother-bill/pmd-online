@@ -709,9 +709,7 @@ export class SyncService {
         if (this.auth.isSignedIn()) void this.reconcileSession();
         // A sign-out on purpose that a closed tab never finished moving the
         // save for (or this slot never saw: it was not open then).
-        void this.auth.sessionReady.then(() => {
-            if (this.auth.signedOutOnPurpose()) void this.leaveAccountSave();
-        });
+        void this.finishSignOutAtBoot();
         this.heldOwner = this.localOwner();
         // A reset adopted from the server reloads the page (`adoptServerSave`),
         // and the line saying so was parked to survive that reload.
@@ -740,6 +738,12 @@ export class SyncService {
             this.lease.release();
         }
         void this.reconcileSession();
+    }
+
+    /** A sign-out on purpose this device never finished moving the save for: finished once the session has answered. */
+    private async finishSignOutAtBoot(): Promise<void> {
+        await this.auth.sessionReady;
+        if (this.auth.signedOutOnPurpose()) await this.leaveAccountSave();
     }
 
     /** Is a question about the save on screen, unanswered? Every push waits for the answer. */
