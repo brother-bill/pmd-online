@@ -81,7 +81,7 @@ it('retires Play on actual PmdAuth background current-user401 without a version 
     const store = { status, currentUser$: new BehaviorSubject(null), sessionEnded$: new Subject(), init: vi.fn() };
     TestBed.configureTestingModule({ providers: [
         { provide: SessionStore, useValue: store },
-        { provide: AuthService, useValue: {} },
+        { provide: AuthService, useValue: { accountChanged$: new Subject() } },
     ] });
     const f = fixture(), pending = held<boolean>(); f.recover.mockReturnValue(pending.promise);
     const auth = TestBed.inject(PmdAuthService);

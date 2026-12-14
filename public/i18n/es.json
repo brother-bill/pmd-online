@@ -46,7 +46,21 @@
         "syncOffline": "Sesión iniciada. La sincronización en la nube se reintentará cuando haya conexión.",
         "signingOut": "Cerrando sesión…",
         "signOutFailed": "No se pudo cerrar la sesión: no se puede contactar con el servidor de cuentas, así que este dispositivo sigue con la sesión iniciada. Pulsa Cerrar sesión para volver a intentarlo.",
-        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso."
+        "saveOtherAccount": "La partida de este dispositivo es de otra cuenta; consulta el aviso.",
+        "switchIntro": "Elige la cuenta con la que iniciar sesión. El botón de Google te deja escoger cualquiera de tus cuentas de Google.",
+        "menu": {
+            "account": "Cuenta",
+            "signedInAs": "Sesión iniciada como",
+            "switchAccount": "Cambiar de cuenta",
+            "signOutFailed": "No se pudo cerrar la sesión. Sigues con la sesión iniciada en este navegador.",
+            "retrySignOut": "Intentar cerrar sesión de nuevo"
+        },
+        "elsewhere": {
+            "signedInAs": "Ahora tienes la sesión iniciada como {{email}} (cambiado en otra pestaña).",
+            "signedIn": "Ahora tienes la sesión iniciada con otra cuenta (cambiado en otra pestaña).",
+            "signedOut": "Se cerró tu sesión en otra pestaña.",
+            "dismiss": "Aceptar"
+        }
     },
     "service_availability": {
         "offline_title": "No tienes conexión",

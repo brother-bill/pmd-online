@@ -1,6 +1,6 @@
 /**
- * What the sign-in dialog is told when a redirect flow opens it
- * (`AuthFlowHostService`). Every other door opens it with none.
+ * What the sign-in dialog is told when a redirect flow or Switch account
+ * opens it (`AuthFlowHostService`). Every other door opens it with none.
  */
 export interface SignInDialogData {
     /**
@@ -9,4 +9,10 @@ export interface SignInDialogData {
      * which provider refused, since Google's redirect returns it too.
      */
     readonly fromTwitch?: boolean;
+    /**
+     * Opened by Switch account, after the old session was signed out
+     * (`AuthFlowHostService.openSwitchAccount`): the dialog says to choose
+     * the account to sign in with.
+     */
+    readonly switchAccount?: boolean;
 }

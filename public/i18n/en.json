@@ -46,7 +46,21 @@
         "syncOffline": "Signed in. Cloud sync will retry when reachable.",
         "signingOut": "Signing out…",
         "signOutFailed": "Couldn't sign out: the account server can't be reached, so this device is still signed in. Press Sign out to try again.",
-        "saveOtherAccount": "This device's save is from another account: see the prompt."
+        "saveOtherAccount": "This device's save is from another account: see the prompt.",
+        "switchIntro": "Choose the account to sign in with. Google's button lets you pick any of your Google accounts.",
+        "menu": {
+            "account": "Account",
+            "signedInAs": "Signed in as",
+            "switchAccount": "Switch account",
+            "signOutFailed": "Sign-out failed. You are still signed in on this browser.",
+            "retrySignOut": "Try signing out again"
+        },
+        "elsewhere": {
+            "signedInAs": "You're now signed in as {{email}} (changed in another tab).",
+            "signedIn": "You're now signed in to another account (changed in another tab).",
+            "signedOut": "You were signed out in another tab.",
+            "dismiss": "OK"
+        }
     },
     "service_availability": {
         "offline_title": "You are offline",

@@ -77,6 +77,27 @@ export class AuthFlowHostService {
     }
 
     /**
+     * The second half of Switch account (`PmdAuthService.switchAccount`),
+     * run once api-time confirmed the old session's logout: Google's
+     * auto-select goes off, so the account the player is leaving is not
+     * chosen for them again, and the sign-in dialog shows Google's button,
+     * which opens Google's account picker. A sign-in dialog already open
+     * (the switch was chosen in it) turns to that same signed-out view by
+     * itself, so a second one is not stacked over it.
+     */
+    async openSwitchAccount(): Promise<void> {
+        void this.auth.disableGoogleAutoSelect();
+        // A sign-in dialog holds `onSignedIn` for as long as it is open.
+        if (this.auth.onSignedIn) return;
+        const { SignInDialogComponent } = await import('../../../shared/components/dialog/sign-in-dialog/sign-in-dialog.component');
+        this.dialogs.open<unknown, SignInDialogData>(SignInDialogComponent, {
+            autoFocus: 'first-tabbable',
+            restoreFocus: true,
+            data: { switchAccount: true },
+        });
+    }
+
+    /**
      * The sign-in dialog, saying how the flow ended. `data.fromTwitch` (the
      * tab left for Twitch) lets it name Twitch in a `not_configured` notice,
      * which Google's redirect returns too.
