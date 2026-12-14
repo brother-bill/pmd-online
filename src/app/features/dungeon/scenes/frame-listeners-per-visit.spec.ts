@@ -65,7 +65,7 @@ function fakeScene() {
         // ── what one frame of those listeners reads ──
         // `bossFloor` and `floorEncounter` are lazy getters on the prototype;
         // the two `…Controller` fields are what they read.
-        bossFloorController: { bossScene: null },
+        bossFloorController: { bossScene: null, pollHiding: vi.fn() },
         zoomUnlocked: () => true,
         syncPartyPresence: frameWork.syncPartyPresence,
         syncDarknessLayer: frameWork.syncDarknessLayer,

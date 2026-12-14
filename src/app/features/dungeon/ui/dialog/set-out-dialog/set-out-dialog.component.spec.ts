@@ -839,6 +839,66 @@ describe('SetOutDialogComponent', () => {
             expect(pickedRegion()).toBe('the-hometown-wilds');
         });
 
+        describe('opened on a region or a place (a region map\'s gate, doc 68 §5)', () => {
+            function openOn(focus: string): DialogRef<SetOutResult, SetOutDialogComponent> {
+                return service.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(SetOutDialogComponent, {
+                    data: { focus },
+                });
+            }
+            const cursorRow = () => rowButtons().find(b => b.getAttribute('tabindex') === '0');
+
+            it('a place: Free Exploration, its region picked for this open only, its route unfolded, the cursor on it', async () => {
+                arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+                localStorage.setItem('pmd:gate-region', SEALED.id);
+                // "Has requests" would hide a place with none; a door's place always lists.
+                localStorage.setItem('pmd:gate-notices-only', 'true');
+                const ref = openOn('deep-dark-crater');
+                await settle();
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+                expect(pickedRegion()).toBe('the-hometown-wilds');
+                // On a route that is still shut, so folded unless the gate
+                // unfolds it; shut, its name reads "???", so it is found by
+                // place in the route (Lightning Field, then the crater).
+                const onRoute = rowButtons().filter(b => b.getAttribute('data-depth') === '1');
+                expect(onRoute).toHaveLength(2);
+                expect(cursorRow()).toBe(onRoute[1]);
+                // A door picked it, not the player: the device's pick stays.
+                expect(localStorage.getItem('pmd:gate-region')).toBe(SEALED.id);
+                ref.close();
+            });
+
+            it('an open place: the cursor and the detail are that place', async () => {
+                unlockAll = true;
+                const ref = openOn('mt-thunder');
+                await settle();
+                const thunder = DUNGEON_REGISTRY.find(d => d.id === 'mt-thunder')!;
+                expect(cursorRow()?.querySelector('.name')?.textContent?.trim()).toBe(thunder.displayName);
+                expect(detailTitle()).toBe(thunder.displayName);
+                ref.close();
+            });
+
+            it('a region: Free Exploration with that region picked, the cursor on its first open place', async () => {
+                arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
+                localStorage.setItem('pmd:gate-region', SEALED.id);
+                const ref = openOn('the-hometown-wilds');
+                await settle();
+                expect(selectedTab().textContent).toContain(enText('set_out.tab.free.name'));
+                expect(pickedRegion()).toBe('the-hometown-wilds');
+                expect(cursorRow()?.querySelector('.name')?.textContent?.trim()).toBe(TINY_WOODS.displayName);
+                expect(localStorage.getItem('pmd:gate-region')).toBe(SEALED.id);
+                ref.close();
+            });
+
+            it('a shut region: picked, its list says why, and nothing waits on a cursor', async () => {
+                const ref = openOn(SEALED.id);
+                await settle();
+                expect(pickedRegion()).toBe(SEALED.id);
+                expect(pane().querySelector('.place-list')).toBeNull();
+                expect(detailTitle()).toBe(regionName(SEALED.id));
+                ref.close();
+            });
+        });
+
         it('Visit <region> sits at the strip\'s end for an open region with a map; a press closes with SetOutVisit', async () => {
             arrivedRegions = new Set(['the-hometown-wilds', SEALED.id]);
             const { closed } = await openFree();

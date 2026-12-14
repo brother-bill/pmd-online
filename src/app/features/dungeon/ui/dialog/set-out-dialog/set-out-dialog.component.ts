@@ -200,10 +200,20 @@ export type SetOutResult = DungeonDef | SetOutVisit | SetOutStoryRun | SetOutJoi
 /**
  * What the gate may open with (`WorldMapService.openGate`): a row to start
  * on. The board's Daily Descent notice opens the gate on that run's row
- * (doc 87 §4.4: "a notice on the daily board that opens the same entry").
+ * (doc 87 §4.4: "a notice on the daily board that opens the same entry"),
+ * and a region map opens it on one of its doors, or on itself (doc 68 §5).
  */
 export interface SetOutDialogData {
-    /** A special row's id (`SEEDED_DAILY_ID`, …): the gate opens on Events with its cursor there. */
+    /**
+     * Where the gate opens, by id, read in this order:
+     * - a region's id: Free Exploration with that region picked on the strip
+     *   (for this open only; the device's remembered pick is not changed),
+     *   the cursor on its first open place;
+     * - a placed dungeon's id: Free Exploration with its region picked, its
+     *   route unfolded, and the cursor on its row;
+     * - a special row's id (`SEEDED_DAILY_ID`, the Pit, the Raid): Events,
+     *   with its cursor there.
+     */
     readonly focus?: string;
 }
 
@@ -2255,28 +2265,70 @@ export class SetOutDialogComponent {
         this.bindDetailScrollPad();
         this.observeSizes();
         inject(DestroyRef).onDestroy(() => this.releaseInput());
-        // Opened for one row (the board's Daily Descent notice): Events, its
-        // cursor on that row.
+        // Opened for one row (the board's Daily Descent notice, a region
+        // map's door) or one region (a region map's own gate).
         const focus = this.openedWith?.focus;
-        if (focus) this.openOnSpecialRow(focus);
+        if (focus) this.openOn(focus);
     }
 
     /**
-     * Start on a special row (`SetOutDialogData.focus`): the Events tab, the
-     * row under the cursor, so the detail and Enter! are that run's. Focus is
-     * left where the dialog puts it, as the board's own opened-for-one-posting
-     * does: the roving tab stop is the row, one Tab away.
+     * Start where `SetOutDialogData.focus` says (see there): a region, a
+     * placed dungeon, or a special row. The row under the cursor is the one
+     * the detail and Enter! are for. Focus is left where the dialog puts it,
+     * as the board's own opened-for-one-posting does: the roving tab stop is
+     * the row, one Tab away.
      */
-    private openOnSpecialRow(rowId: string): void {
+    private openOn(focus: string): void {
+        this.view.set('list');
+        if (getRegion(focus)) {
+            this.openOnRegion(focus);
+            // Its first open place, as a map node's press puts it (`chooseNode`).
+            this.cursorOnceRendered(items => Math.max(0, items.findIndex(item => item.row.kind === 'dungeon' && item.row.unlocked)));
+            return;
+        }
+        const placement = placementFor(focus);
+        if (placement) {
+            this.openOnRegion(placement.regionId);
+            // A place on a route lists only while its route is unfolded.
+            if (placement.threadId) {
+                const thread = placement.threadId;
+                this.expandedOverride.update(state => ({ ...state, [thread]: true }));
+            }
+            this.cursorOnceRendered(items => items.findIndex(item => item.row.id === focus));
+            return;
+        }
         this.tabPick.set('events');
         this.eventFilter.set('all');
-        this.view.set('list');
-        // After render: the cursor list's own input is bound by then.
+        this.cursorOnceRendered(items => items.findIndex(item => item.row.id === focus));
+    }
+
+    /**
+     * Free Exploration on one region, for this open: the strip's pick without
+     * writing it to the device (a door opened the gate here; the player did
+     * not pick it), and the requests filter off, so every place lists.
+     */
+    private openOnRegion(regionId: string): void {
+        this.tabPick.set('free');
+        this.regionPick.set(regionId);
+        this.noticesOnly.set(false);
+    }
+
+    /**
+     * Move the list's cursor to the row `indexOf` finds, once the list has
+     * rendered (the cursor list's own input is bound by then). Nothing moves
+     * while it finds none; an empty list (a shut region) ends the watch.
+     */
+    private cursorOnceRendered(indexOf: (items: readonly SetOutItem[]) => number): void {
         const watch = afterRenderEffect(
             () => {
+                const items = this.items();
                 const list = this.list();
-                const index = this.items().findIndex(item => item.row.id === rowId);
-                if (!list || index < 0) return;
+                if (!list) {
+                    if (items.length === 0) watch.destroy();
+                    return;
+                }
+                const index = indexOf(items);
+                if (index < 0) return;
                 list.moveTo(index);
                 watch.destroy();
             },

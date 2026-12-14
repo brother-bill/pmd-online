@@ -194,6 +194,13 @@ export interface BossEncounterContext extends BossCutsceneContext {
      */
     placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
     /**
+     * Players playing now, for the sky of wells' online pulses (a Keeper
+     * `{ sky }`, doc 70 §9, `sky-of-wells.ts`): read each frame while the sky
+     * is up. Null when it is not known (offline, api-time could not count,
+     * a build with no server). Absent (a stand-in context): the authored sky.
+     */
+    skyPulses?(): number | null;
+    /**
      * Roll the credits (a Keeper `{ credits }`, doc 71 A4-6a): read this
      * client's save, open the roll, and resolve when the player closes it.
      * Absent (a stand-in context): the runner says the lines between its
@@ -210,6 +217,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * scene plays in full (every party, every scene not witnessed).
      */
     witnessedSkip?: WitnessedSceneSkip;
+    /**
+     * A Hiding floor (doc 71 §15 item 7) played its peeks on the live floor
+     * before this intro, so the intro does not say them again
+     * (`KeeperSceneSpec.peeks`). Absent: the intro says them first.
+     */
+    peeksPlayed?: boolean;
 }
 
 /** A witnessed scene's skip, for one boss-floor visit (`BossEncounterContext.witnessedSkip`). */

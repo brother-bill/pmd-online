@@ -433,16 +433,27 @@ export const FEZANDIPITI_REVISIT = revisitOf('fezandipiti', 'playful');
 const OG = firstScene('ogerpon');
 
 /**
- * The Hiding mood (doc 13 §11) is told, not staged: there is no boss floor
- * without its boss yet (doc 71 §15 item 7), so the three peeks and the cry
- * are narrated and Ogerpon shimmers in on the third ('unseen').
+ * The Hiding mood (doc 13 §11), staged: on the first visit the boss floor
+ * builds without Ogerpon (doc 71 §15 item 7, `hiding-floor.config.ts`). A
+ * mask peeks out of a bush, the team follows it across the floor three
+ * times, one `peeks` block a peek, and Ogerpon jumps out at the third
+ * ('unseen'). A party with a member whose build cannot play that floor
+ * hears the peeks at the start of the intro instead (`introBlock`).
  */
 export const OGERPON_FIRST: KeeperSceneSpec = {
     mood: 'unseen',
     ambience: 'hiding-forest',
-    // The Hiding floor's peek, as a bush with the teal mask in it (art pass 2).
+    // Each peek: the bush with the teal mask in it (art pass 2), its clack
+    // and the line. On the live floor the bush stands on the peek's tile
+    // (`HidingFloor`), so the `{ prop }` is the intro's, when the peeks are
+    // said there (a live floor drops it, `floorEncounterBeats`).
+    peeks: [
+        [{ prop: 'maskBush' }, ...storySfxCue('maskClack'), narrator(`${OG}.hide.0`)],
+        [...storySfxCue('maskClack'), narrator(`${OG}.hide.1`)],
+        [...storySfxCue('maskClack'), narrator(`${OG}.hide.2`)],
+    ],
     // First sight (doc 71 §23): the Partner, caught with the masks.
-    intro: [{ prop: 'maskBush' }, ...storySfxCue('maskClack'), narrator(`${OG}.hide.0`), narrator(`${OG}.hide.1`), k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
+    intro: [k(`${OG}.intro.1`, 'Angry'), partner(`${OG}.intro.1b`, 'Surprised')],
     challenge: [k(`${OG}.challenge.1`, 'Worried')],
     outro: [
         hero(`${OG}.outro.1`),
@@ -591,13 +602,23 @@ export const CREDITS_VOWS: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[] = [
  * They bite, go slack by one link when its hands open a little, bite
  * again, go slack when they open for good, and fall away at the unbinding.
  *
+ * The hoard hangs in the dark above the room (`{ hoard }`,
+ * `keeper-hoard.ts`): the front door, the festival's paper lanterns, the
+ * spoon-shaped light and the music box, swaying on threads, nothing
+ * ringing. It hangs in the intro and again as the outro's stage comes up
+ * (a new stage after the fight), and lifts with the unbinding's release and
+ * its rising rush, up and out of sight with a sweep of motes, while the
+ * lines go on.
+ *
  * Phase 1 is three waves, one at a time (`CHASM_CREW`, `boss-waves.ts`):
  * Pecharunt stands beside Okidogi, and each friend that falls says its
  * break line on the live floor (`waveBreaks`) as the next stands on its
- * tile. Staging gaps (doc 71 §15 item 20): the lifting and the
- * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
- * going white; the credits are a narrated roll over the guild hall with the
- * recruits listening (`CREDITS_RECRUITS`), not stills.
+ * tile. Staging gaps (doc 71 §15 item 20): the kitchen's lamp-yellow is
+ * narrated; of the hoard only what has art hangs and lifts (the mountain's
+ * song, a little one's name and the town stay in the lines); the hero's
+ * bright fade is the room going white; the credits are a narrated roll over
+ * the guild hall with the recruits listening (`CREDITS_RECRUITS`), not
+ * stills.
  */
 export const PECHARUNT_FIRST: KeeperSceneSpec = {
     mood: 'playful',
@@ -611,6 +632,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { id: 'azelf', species: 'Azelf', dexNo: 482, offset: { x: 0, y: 2 } },
     ],
     intro: [
+        // Everything ever taken, hanging in the dark like wind chimes (doc 71 A4-5c).
+        { hoard: 'hang' },
         narrator(`${P}.intro.0`),
         k(`${P}.intro.1`, 'Joyous'),
         // First sight (doc 71 §23): the buyer is small, and the giggle is one
@@ -655,6 +678,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         { member: 'Fezandipiti', beats: [fezandipiti(`${P}.waves.fezandipiti`, 'Sad')] },
     ],
     outro: [
+        // The hoard over the room again (the outro's stage is a new one).
+        { hoard: 'hang' },
         // The three broken waves back on the stage, still on Pecharunt's chains.
         { enter: 'okidogi' },
         { enter: 'munkidori' },
@@ -729,6 +754,8 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         // The friends fall out of their chains, and the Partner's let go:
         // everything lifting (doc 71 §12, a rising rush of air).
         { chains: 'all', state: 'release' },
+        // Everything hanging in the hollow lifts, slowly, up and out of sight.
+        { hoard: 'lift' },
         ...storySfxCue('risingRush'),
         narrator(`${P}.unbind.3`),
         okidogi(`${P}.unbind.4`, 'Happy'),
