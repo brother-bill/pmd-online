@@ -15,6 +15,7 @@ import { isCampaignActive, isCampaignComplete } from './campaign';
 import { ACT1_CAMPAIGN } from './campaigns/act1.campaign';
 import { ACT2_CAMPAIGN, ACT2_MOVEMENTS } from './campaigns/act2.campaign';
 import { ACT3_CAMPAIGN } from './campaigns/act3.campaign';
+import { ACT3_EPILOGUE_CAMPAIGN, CHARIZARD_LETTER_BEAT } from './campaigns/act3-epilogue.campaign';
 import { jirachiDayBeat } from './jirachi-week';
 import { nextStep, storyJournalRows } from './story-journal';
 
@@ -132,6 +133,12 @@ describe('Story page: what opens Act 3, and what Act 2 waits for', () => {
         expect(act3.unlock).toBeUndefined();
         // The square's skipping day (optional) is what the briefing waits on.
         expect(act3.next).toEqual({ key: 'story.square.log.story.next.square' });
+    });
+
+    it("names the board for a scene pinned there: §10.1's letter, then the charter (doc 70 item 15)", () => {
+        expect(nextStep(ACT3_EPILOGUE_CAMPAIGN, snapshot(['act3.complete']))).toEqual({ key: 'story.square.log.story.next.board' });
+        expect(nextStep(ACT3_EPILOGUE_CAMPAIGN, snapshot(['act3.complete', CHARIZARD_LETTER_BEAT])))
+            .toEqual({ key: 'story.square.log.story.next.board' });
     });
 
     it('Act 2 itself, before Act 1 is done, names Act 1', () => {

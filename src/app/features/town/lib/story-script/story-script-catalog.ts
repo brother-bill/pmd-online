@@ -432,6 +432,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     if ('silhouette' in entry) return stage(silhouetteWords(entry.silhouette));
     if ('shade' in entry) return stage(shadeWords(entry));
     if ('ascend' in entry) return stage('The hero goes white, shrinks into a small light and rises up out of sight, shedding twinkles, and is gone (a fade under Reduce motion).');
+    if ('sky' in entry) return stage(entry.sky === 'wells' ? 'The camera tilts up: a night sky full of small lit well mouths, flickering (still under Reduce motion).' : entry.sky === 'yours' ? 'One small light, low on the horizon, pulses brighter: yours.' : 'The camera comes back down from the sky.');
     if ('prop' in entry) return stage(`Prop: ${entry.prop}${entry.at === 'hero' ? ', over the hero' : ''}.`);
     if ('cameo' in entry) return stage(`${entry.cameo.species} appears in the painting.`);
     if ('pause' in entry) return stage(`A silence, ${Math.round(entry.pause / 1000)} seconds, no box.`);
@@ -2484,7 +2485,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charizard-letter',
             title: "Epilogue: Charizard's letter",
-            where: 'The square, the entry after the card, at the job board (doc 70 §10.1; act3-north-cutscenes.ts).',
+            where: "The square, at the job board: the letter's notice, pinned from the morning after the card, and its Read it button (doc 70 §10.1; board-notices.ts; act3-north-cutscenes.ts).",
             beatId: 'act3.epilogue.charizard-letter',
             entries: [
                 stage('The hero and the Partner stand side by side in front of the board, turned to it. The camera pans to the board.'),
@@ -2498,7 +2499,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charter',
             title: 'Epilogue: the OVERDUE charter',
-            where: "The square, the entry after the letter, at Persian's bank counter (doc 70 §10.1; alakazam-charter; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
+            where: "The square, at Persian's bank counter: the OVERDUE notice pinned under the letter, and its Settle up button (doc 70 §10.1; alakazam-charter; board-notices.ts; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
             beatId: 'act3.epilogue.charter',
             entries: [
                 stage("The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."),

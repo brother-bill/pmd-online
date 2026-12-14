@@ -15,7 +15,7 @@ import {
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
-    TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
+    TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
     REGIONAL_EVOLVING, REGIONAL_FORM_DUNGEONS, REGIONAL_FORM_TABLE, REGIONAL_HOMES_LINE, REGIONAL_STUCK, REGIONAL_TRAVEL_ONLY,
@@ -266,20 +266,23 @@ describe('battle calculations', () => {
         expect(example.paragraphs!.join(' ')).toContain(`${DAMAGE_EXAMPLE.range[0]}–${DAMAGE_EXAMPLE.range[1]}`);
     });
 
-    it('documents PMD factors and the declared-immunity caveat', () => {
+    it('documents PMD factors, and that no type is immune to another', () => {
         expect(TYPE_CHART.rows).toHaveLength(18);
+        expect(TYPE_CHART.headings).toEqual(['Move type', '×1.4', '×0.7', '×0.5*']);
         const electric = TYPE_CHART.rows.find(row => row[0] === 'Electric')!;
         expect(electric[1]).toContain('Water');
-        expect(electric[4]).toContain('Ground');
+        // Every main-series immunity is ×0.5 (owner 2026-12-10), Ghost into
+        // Normal and Electric into Ground included.
+        expect(electric[3]).toContain('Ground');
         expect(TYPE_CHART.rows.find(row => row[0] === 'Ground')![3]).toContain('Flying');
-        // Normal into a Ghost is ×0.5 now (#5647), Ghost into Normal still ×0.
         expect(TYPE_CHART.rows.find(row => row[0] === 'Normal')![3]).toContain('Ghost');
         expect(TYPE_CHART.rows.find(row => row[0] === 'Fighting')![3]).toContain('Ghost');
-        expect(TYPE_CHART.rows.find(row => row[0] === 'Ghost')![4]).toBe('Normal');
-        // If these change in combat, the type-chart note needs review: a true
-        // immunity reports ×0, a halved one is real half damage.
-        expect(calculatePMDDamage('Pikachu', 'Sandshrew', 'Thunder Shock').typeEffectiveness).toBe(0);
+        expect(TYPE_CHART.rows.find(row => row[0] === 'Ghost')![3]).toContain('Normal');
+        // If these change in combat, the type-chart note needs review: every
+        // former immunity is real half damage.
+        expect(calculatePMDDamage('Pikachu', 'Sandshrew', 'Thunder Shock').typeEffectiveness).toBe(0.5);
         expect(calculatePMDDamage('Sandshrew', 'Pidgey', 'Earthquake').damage[0]).toBeGreaterThan(1);
+        expect(TYPE_FACTOR_TABLE.rows).toContainEqual(['A weakness and a resistance', '×0.98', '×1']);
     });
 
     it('says the regular attack hits with its borrowed move’s numbers, contact included (doc 01, row 5)', () => {
@@ -744,21 +747,30 @@ describe('player wiki claims', () => {
  * `economy-claims.spec.ts`.
  */
 describe('player wiki lines the #5448 audits corrected', () => {
-    it('says a ×0 pairing does no damage, as the dungeon and the calculator deal it (damage-claims: "a true immunity does 0")', () => {
+    it('says no type is immune, and only an ability stops a hit, as the dungeon and the calculator deal it (damage-claims)', () => {
         const text = prose('battle');
-        expect(text).not.toMatch(/every hit does at least 1|usually does only that 1/);
+        expect(text).not.toMatch(/every hit does at least 1|usually does only that 1|does no damage at all/);
         const chart = section('battle').topics.find(t => t.title === 'The type chart')!;
-        expect(chart.note).toContain('does no damage at all');
-        expect(chart.note).toContain('Ghost on Normal and Electric on Ground');
+        expect(chart.note).toContain('No type is immune to another');
+        expect(chart.note).toContain('a Ghost move on a Normal type, an Electric move on a Ground type');
+        expect(chart.note).toContain('Levitate against Ground moves');
         expect(chart.note).toContain('real half damage');
-        const matchup = calculateMatchup({
+        const lick = calculateMatchup({
             ...defaultInputs(),
             attacker: { species: 'Gastly', level: 50, ability: 'Levitate', item: '', stage: 0 },
             defender: { species: 'Rattata', level: 50, ability: 'Run Away', item: '', stage: 0 },
             move: 'Lick',
         });
-        expect(matchup.noDamage).toBe('no-effect');
-        expect(matchup.range).toEqual([0, 0]);
+        expect(lick.noDamage).toBeNull();
+        expect(lick.range[0]).toBeGreaterThan(0);
+        const quake = calculateMatchup({
+            ...defaultInputs(),
+            attacker: { species: 'Sandshrew', level: 50, ability: 'Sand Veil', item: '', stage: 0 },
+            defender: { species: 'Gastly', level: 50, ability: 'Levitate', item: '', stage: 0 },
+            move: 'Earthquake',
+        });
+        expect(quake.noDamage).toBe('no-effect');
+        expect(quake.range).toEqual([0, 0]);
         // A main-series immunity (×0.5) is real half damage (#5647).
         const halved = calculatePMDDamage('Rattata', 'Gastly', 'Tackle', { attackerLevel: 50 });
         expect(halved.typeEffectiveness).toBe(0.5);

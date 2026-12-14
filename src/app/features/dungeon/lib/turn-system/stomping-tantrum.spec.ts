@@ -146,10 +146,11 @@ describe('what counts as a failed move', () => {
     });
 
     it('a move the target is immune to did nothing, so it failed', () => {
-        // Ghost into Normal is a true immunity (Normal into a Ghost is only
-        // halved since #5647).
-        const { user, target, cast } = duel('Snorlax');
-        const [result] = cast('Lick');
+        // No type is immune to another (owner 2026-12-10), so the immunity is
+        // an ability's: Levitate against a Ground move.
+        const { user, target, cast } = duel('Bronzor');
+        target.stats.ability = 'Levitate';
+        const [result] = cast('Earthquake');
         expect(result.damage).toBe(0);
         expect(target.stats.hp).toBe(10_000);
         expect(user.stats.lastMoveFailed).toBe(true);

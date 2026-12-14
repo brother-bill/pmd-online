@@ -3,6 +3,7 @@ import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_EVOLUTIONS, type EvoReq } from './pmd-evolution.generated';
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { formRegionOf, regionalSpringFor } from './regional-evolution';
+import { evolutionHourAt, type EvolutionHour } from './evolution-hours';
 
 /**
  * Evolution conditions (design doc 12 + doc 16): PMD-faithful — only at the
@@ -24,6 +25,12 @@ import { formRegionOf, regionalSpringFor } from './regional-evolution';
  * (`regional-evolution.ts`), on the same requirement as its usual form where
  * Explorers of Sky has one (Pikachu's Thunder Stone, Cubone's level 28), and
  * otherwise on the fallback above, read off the form itself.
+ *
+ * A few evolutions depend on the game clock's hour (`HOUR_EVOLUTIONS`,
+ * owner 2026-12-14): a Rockruff becomes Lycanroc (Midday Form) by day,
+ * Lycanroc-Dusk at dusk and Lycanroc-Midnight at night, each at the level
+ * @pkmn gives (25). The hour is read from `EvolutionSite.at`, an instant the
+ * caller passes, so the rule never reads a clock itself.
  */
 
 export const LUMINOUS_RIBBON_ID = 'luminous_ribbon';
@@ -39,8 +46,8 @@ export interface EvolutionOption {
      * 'ribbon' = consumes the generic Luminous Ribbon (gen-5+ non-level evos and
      * IQ evos that also need a Sun/Lunar Ribbon).
      */
-    condition: 'level' | 'iq' | 'item' | 'ribbon';
-    /** For level/gender/move conditions: the level that gates it (informational). */
+    condition: 'level' | 'iq' | 'item' | 'ribbon' | 'time';
+    /** For level/gender/move/time conditions: the level that gates it (informational). */
     evoLevel?: number;
     /** For IQ conditions: the IQ that gates it (informational). */
     iqReq?: number;
@@ -49,6 +56,8 @@ export interface EvolutionOption {
     evoItemName?: string;
     /** A regional form: the game region whose Spring offers it (`REGIONAL_SPRINGS`). */
     regionId?: string;
+    /** For the `time` condition: the stretch of the game clock it is open in (`EvolutionHour`). */
+    hour?: EvolutionHour;
 }
 
 /**
@@ -66,6 +75,37 @@ export interface EvolutionSite {
      * a `register` need instead. Absent: anything goes.
      */
     accepts?: (toSpecies: string) => boolean;
+    /**
+     * When: the game clock's instant (the town sky's, `TownLightingService.now()`),
+     * which decides an evolution that depends on the hour (`HOUR_EVOLUTIONS`).
+     * Absent: no such evolution is on offer, and each is a `time` need.
+     */
+    at?: Date;
+}
+
+/**
+ * The evolutions the game clock's hour decides, by the @pkmn id of the
+ * species that evolves, then target: Rockruff's three Lycanroc forms (owner,
+ * 2026-12-14; main series: Midday by day, Midnight at night, Dusk in the
+ * evening). Only these targets pass the base-formes-only filter in
+ * `evolutionEdges` as alt formes; @pkmn files Lycanroc-Dusk under
+ * Rockruff-Dusk (an Own Tempo Rockruff, which this game has no way to tell
+ * apart), so it is added here rather than read from `evos`.
+ */
+const HOUR_EVOLUTIONS: Readonly<Record<string, Readonly<Record<string, EvolutionHour>>>> = {
+    rockruff: { Lycanroc: 'day', 'Lycanroc-Dusk': 'dusk', 'Lycanroc-Midnight': 'night' },
+};
+
+/**
+ * The stretch of the game clock `from` → `to` is tied to (`HOUR_EVOLUTIONS`),
+ * or undefined for an evolution the hour does not decide. For the wiki's
+ * words and anything else that describes a step without a member to test.
+ */
+export function evolutionHourOf(from: string, to: string): EvolutionHour | undefined {
+    const gen = pmdGenerations.get(9);
+    const id = gen.species.get(from)?.id;
+    const target = gen.species.get(to)?.name;
+    return id && target ? HOUR_EVOLUTIONS[id]?.[target] : undefined;
 }
 
 /** Context an EvoReq is evaluated against. */
@@ -123,6 +163,8 @@ interface EvolutionEdge {
     req: EvoReq | null;
     /** A regional form: the game region whose Spring alone offers it. */
     regionId?: string;
+    /** An evolution tied to the game clock: the stretch of it the edge is open in (`HOUR_EVOLUTIONS`). */
+    hour?: EvolutionHour;
 }
 
 /**
@@ -144,6 +186,15 @@ function evolutionEdges(species: string): EvolutionEdge[] {
         handled.add(req.to); // known target: suppress the @pkmn ribbon fallback for it
         const evolved = gen.species.get(req.to);
         if (evolved) edges.push({ evolved, req });
+    }
+
+    // The evolutions the hour decides (Rockruff's Lycanroc), alt formes
+    // included, in the day's order; the @pkmn walk below skips them.
+    for (const [toName, hour] of Object.entries(HOUR_EVOLUTIONS[current.id] ?? {})) {
+        const evolved = gen.species.get(toName);
+        if (!evolved || handled.has(evolved.name)) continue;
+        handled.add(evolved.name);
+        edges.push({ evolved, req: null, hour });
     }
 
     // @pkmn fallback for evolutions the PMD table doesn't cover (gen 5+), and
@@ -209,6 +260,19 @@ function fallbackMeta(evolved: Specie, level: number, ribbonsInBag: number): Evo
 }
 
 /**
+ * The one test of an edge against a member, for `evolutionOptionsFor` and
+ * `evolutionNeedsFor` alike: its requirement (the PMD one, else the
+ * fallback's), and for an edge tied to the hour, the game clock in its
+ * window too. Undefined when it is not satisfied.
+ */
+function edgeMeta(edge: EvolutionEdge, ctx: EvoContext, site: EvolutionSite): EvoMeta | undefined {
+    const meta = edge.req ? evalReq(edge.req, ctx) : fallbackMeta(edge.evolved, ctx.level, ctx.ribbonsInBag);
+    if (!edge.hour || !meta) return meta;
+    if (!site.at || evolutionHourAt(site.at) !== edge.hour) return undefined;
+    return { condition: 'time', evoLevel: meta.evoLevel, hour: edge.hour };
+}
+
+/**
  * Evolutions available to a roster member right now.
  *
  * @param species - current species name
@@ -234,8 +298,8 @@ export function evolutionOptionsFor(
     const options: EvolutionOption[] = [];
     for (const edge of springEdges(species)) {
         if (!edgeHere(edge, site) || !edgeAccepted(edge, site)) continue;
-        const { evolved, req, regionId } = edge;
-        const meta = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
+        const { evolved, regionId } = edge;
+        const meta = edgeMeta(edge, ctx, site);
         if (meta) {
             options.push({
                 toSpecies: evolved.name,
@@ -276,7 +340,10 @@ function edgeAccepted(edge: EvolutionEdge, site: EvolutionSite): boolean {
  *    Spring in `regionId` offers (listed only once it is ready, so a
  *    level-5 Cubone is not told about Alola);
  *  - `register`: an evolution the Guild Register does not accept for this
- *    registered Pokémon yet (`EvolutionSite.accepts`).
+ *    registered Pokémon yet (`EvolutionSite.accepts`);
+ *  - `time`: an evolution tied to the game clock (`HOUR_EVOLUTIONS`) whose
+ *    hour it is not, or whose level (`level`) the member has not reached:
+ *    listed at any level, since the hour is a rule the team menu cannot show.
  *
  * Plain level evolutions (and the level-gated gender ones) are left out:
  * the level is the whole requirement and the team menu already shows it.
@@ -286,18 +353,20 @@ function edgeAccepted(edge: EvolutionEdge, site: EvolutionSite): boolean {
 export interface EvolutionNeed {
     toSpecies: string;
     toDexNo: number;
-    need: 'item' | 'iq' | 'ribbon' | 'move' | 'region' | 'register';
+    need: 'item' | 'iq' | 'ribbon' | 'move' | 'region' | 'register' | 'time';
     /** item: the evolution item's id. */
     item?: string;
     /** iq: the IQ it must reach. */
     iqReq?: number;
     /** iq: it also takes a Luminous Ribbon. */
     needsRibbon?: boolean;
-    /** move: the move it must know, and the level it must be at least. */
+    /** move: the move it must know; move and time: the level it must be at least. */
     move?: string;
     level?: number;
     /** region: the game region whose Spring offers it. */
     regionId?: string;
+    /** time: the stretch of the game clock it is open in. */
+    hour?: EvolutionHour;
 }
 
 /** The requirement behind one edge this member cannot take yet, or undefined. */
@@ -338,7 +407,7 @@ export function evolutionNeedsFor(
     for (const edge of springEdges(species)) {
         const { evolved, req, regionId } = edge;
         const target = { toSpecies: evolved.name, toDexNo: evolved.num };
-        const ready = req ? evalReq(req, ctx) : fallbackMeta(evolved, level, ribbonsInBag);
+        const ready = edgeMeta(edge, ctx, site);
         const here = edgeHere(edge, site);
         // A wrong gender is never anything to work toward, here or elsewhere.
         if (req?.method === 'item' && req.gender && gender !== req.gender) continue;
@@ -351,6 +420,10 @@ export function evolutionNeedsFor(
             continue;
         }
         if (ready) continue;
+        if (edge.hour) {
+            needs.push({ ...target, need: 'time', hour: edge.hour, ...(evolved.evoLevel ? { level: evolved.evoLevel } : {}) });
+            continue;
+        }
         const need = req ? needOf(req, gender) : evolved.evoLevel ? undefined : { need: 'ribbon' as const };
         if (need) needs.push({ ...target, ...need });
     }
