@@ -1788,6 +1788,9 @@ export class SaveService {
                 | 'partySlot'
                 | 'iq'
                 | 'statBoosts'
+                // A parked save put back (`SceneLedgerStageService`): the
+                // cloud blob does not carry it, so the park keeps it beside.
+                | 'quizNature'
             >
         >,
         isActive?: () => boolean,

@@ -8,7 +8,8 @@ import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { NO_PLAYER_STORY_SHELF, PLAYER_STORY_SHELF } from '../../story/services/scene-ledger.service';
 import { MemoryRowBackend, type PlayerStoriesRowBackend } from './player-stories-db';
 import { PACK_ID_A as ID_A, PACK_ID_B as ID_B, packRowOf as rowOf, scenePack } from './player-stories.testing';
-import { PlayerStoryShelfService, providePlayerStoryShelf } from './player-story-shelf';
+import { PlayerStoryShelfService } from './player-story-shelf';
+import { LazyPlayerStoryShelf, PLAYER_STORY_SHELF_LOADER, providePlayerStoryShelf } from './player-story-shelf.lazy';
 import { PLAYER_STORY_PACK_BACKEND } from './player-story.store';
 import { ScenePackPlayerService, type ScenePackPlayOutcome } from './scene-pack-player.service';
 
@@ -16,7 +17,9 @@ import { ScenePackPlayerService, type ScenePackPlayOutcome } from './scene-pack-
  * PS-1 (doc 90 §3): the ledger's `PLAYER_STORY_SHELF` seam. Unprovided it
  * is an empty shelf; `providePlayerStoryShelf()` makes it this feature's
  * store and the scene editor's key. PS-5: Play holds the stored pack to the
- * game's validator and hands it to the player.
+ * game's validator and hands it to the player. PS-6: what the app provides
+ * is a stand-in that fetches the service's chunk on first use
+ * (`LazyPlayerStoryShelf`), so the feature stays off the boot path.
  */
 
 const PLAYED: ScenePackPlayOutcome = { ok: true, result: { reason: 'finished', blocksPlayed: 1, premises: new Map(), choices: new Map() } };
@@ -28,6 +31,8 @@ function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend())
     TestBed.configureTestingModule({
         providers: [
             providePlayerStoryShelf(),
+            // The chunk, without a fetch: the service the stand-in would load.
+            { provide: PLAYER_STORY_SHELF_LOADER, useValue: async () => TestBed.inject(PlayerStoryShelfService) },
             { provide: PLAYER_STORY_PACK_BACKEND, useValue: backend },
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
             { provide: DialogService, useValue: { openDialog } },
@@ -48,14 +53,30 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(await shelf.play(ID_A)).toBe('unavailable');
     });
 
-    it('is the feature\'s shelf service once provided', () => {
+    it('is the feature\'s lazy stand-in once provided, which answers as the shelf service once loaded', async () => {
         const { shelf } = setup();
-        expect(shelf).toBe(TestBed.inject(PlayerStoryShelfService));
+        expect(shelf).toBe(TestBed.inject(LazyPlayerStoryShelf));
+        // Before the chunk: the store's own rule (jsdom has no IndexedDB).
+        expect(shelf.available()).toBe(typeof indexedDB !== 'undefined');
+        expect(await shelf.list()).toEqual({ entries: [], unreadable: 0 });
         expect(shelf.available()).toBe(true);
+    });
+
+    it('fetches the chunk once, and again after a failed fetch', async () => {
+        const service = { available: () => true, list: vi.fn(async () => ({ entries: [], unreadable: 0 })), play: vi.fn(), edit: vi.fn() };
+        const loader = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValue(service);
+        TestBed.configureTestingModule({ providers: [providePlayerStoryShelf(), { provide: PLAYER_STORY_SHELF_LOADER, useValue: loader }] });
+        const shelf = TestBed.inject(PLAYER_STORY_SHELF);
+        await expect(shelf.list()).rejects.toThrow('offline');
+        await shelf.list();
+        await shelf.list();
+        expect(loader).toHaveBeenCalledTimes(2);
+        expect(service.list).toHaveBeenCalledTimes(2);
     });
 
     it('says a device with no IndexedDB keeps nothing', async () => {
         const { shelf } = setup(null);
+        await shelf.list();
         expect(shelf.available()).toBe(false);
         expect(await shelf.list()).toEqual({ entries: [], unreadable: 0 });
         expect(await shelf.play(ID_A)).toBe('unavailable');
@@ -120,12 +141,22 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(await shelf.play(ID_A)).toBe('unavailable');
     });
 
+    it('answers solo for a story on a map in company, and unavailable when the map stages are busy', async () => {
+        const { shelf, backend, play } = setup();
+        await backend!.write(ID_A, await rowOf(scenePack(ID_A)), { maxBytes: Infinity });
+        play.mockResolvedValueOnce({ ok: false, reason: 'solo' });
+        expect(await shelf.play(ID_A)).toBe('solo');
+        play.mockResolvedValueOnce({ ok: false, reason: 'busy' });
+        expect(await shelf.play(ID_A)).toBe('unavailable');
+    });
+
     it('opens the scene editor by key on a stored pack, or on a new one, and resolves when it closes', async () => {
         const { shelf, openDialog, closed } = setup();
 
         let done = false;
         const editing = shelf.edit(ID_A).then(() => (done = true));
-        expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, { data: { packId: ID_A } });
+        // Once the shelf's chunk is in.
+        await vi.waitFor(() => expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, { data: { packId: ID_A } }));
         await Promise.resolve();
         expect(done).toBe(false);
         closed.next();
@@ -133,7 +164,7 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(done).toBe(true);
 
         const fresh = shelf.edit(null);
-        expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, {});
+        await vi.waitFor(() => expect(openDialog).toHaveBeenLastCalledWith(SCENE_EDITOR_DIALOG, {}));
         closed.complete();
         await fresh;
     });

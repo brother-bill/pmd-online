@@ -18178,7 +18178,14 @@
                 "title": "Lines from the story"
             },
             "player": {
-                "pictureMissing": "A picture belongs here, but it is not on this device. Its words:"
+                "pictureMissing": "A picture belongs here, but it is not on this device. Its words:",
+                "mapStage": {
+                    "title": "Your story",
+                    "staging": "Setting up your story on the map…",
+                    "playing": "Playing your story on the map. Nothing here is kept.",
+                    "returning": "Back to where you were…",
+                    "leave": "Leave story"
+                }
             }
         }
     },
