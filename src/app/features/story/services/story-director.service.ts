@@ -13,6 +13,7 @@ import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campai
 import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
 import { storyJournalRows, type StoryJournalRow } from '../lib/story-journal';
+import { EMPTY_VOW_LOG, vowLogRows, type VowLog } from '../lib/vow-log';
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import type {
     DueStoryBeat,
@@ -471,6 +472,32 @@ export class StoryDirectorService {
         } catch (error) {
             this.crashReports.reportRejection('story-director/journal')(error);
             return [];
+        }
+    }
+
+    /**
+     * The Story page's "In your own words" (doc 68 §3.4, doc 70 §14 item 13,
+     * doc 71 §15 item 12): each vow the hero answered and what they kept, in
+     * story order, with the Partner's name for a label that says it. Read
+     * only (`peekCast`, never `cast`), and never throws: a failed read is
+     * reported, and shows nothing (the rows) or the fallback name (the
+     * Partner's).
+     */
+    async vowLog(): Promise<VowLog> {
+        let rows: VowLog['rows'];
+        try {
+            rows = vowLogRows(await this.snapshot());
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/vow-log')(error);
+            return EMPTY_VOW_LOG;
+        }
+        if (rows.length === 0) return EMPTY_VOW_LOG;
+        try {
+            const cast = await this.storyState.peekCast();
+            return { rows, partner: cast?.current.partner.name ?? null };
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/vow-log')(error);
+            return { rows, partner: null };
         }
     }
 

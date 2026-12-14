@@ -19,6 +19,7 @@ import type { StoryJournalRow } from '../../../lib/story-journal';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-dialog.component';
 import { LAST_RUN_LOG_DIALOG } from '../../../../../core/dialogs/last-run-log.dialog';
+import { EMPTY_VOW_LOG, vowLogRows, type VowLog } from '../../../lib/vow-log';
 
 /**
  * The real en.json, so the Charter page also fails when a feature's
@@ -86,6 +87,7 @@ async function render(
     overheard: OverheardLine[] = [],
     garden: PmdGardenRecord = emptyGardenRecord(),
     waiting: WaitingStoryRun[] = [],
+    vowLog: VowLog = EMPTY_VOW_LOG,
 ) {
     dialogOpen.mockReset();
     dialogOpenByKey.mockReset();
@@ -99,7 +101,11 @@ async function render(
             { provide: TownRecordsService, useValue: recordsStub(garden) },
             {
                 provide: StoryDirectorService,
-                useValue: { journal: async () => JOURNAL, waitingStoryRuns: async () => waiting },
+                useValue: {
+                    journal: async () => JOURNAL,
+                    waitingStoryRuns: async () => waiting,
+                    vowLog: async () => vowLog,
+                },
             },
             { provide: DialogService, useValue: { open: dialogOpen, openDialog: dialogOpenByKey } },
         ],
@@ -191,6 +197,59 @@ describe('TeamLogDialogComponent', () => {
         expect(unlock).not.toContain('{{');
         expect(rows[2].textContent).toContain(enText('story.square.log.story.state.locked'));
         expect(rows[0].querySelector('[data-team-log-next], [data-team-log-unlock]')).toBeNull();
+    });
+
+    describe('In your own words (doc 68 §3.4, doc 70 §14 item 13, doc 71 §15 item 12)', () => {
+        async function storyTab(vowLog: VowLog) {
+            const rendered = await render([], [], emptyGardenRecord(), [], vowLog);
+            (rendered.el.querySelectorAll('[role="tablist"] [role="tab"]')[3] as HTMLButtonElement).click();
+            rendered.fixture.detectChanges();
+            return rendered;
+        }
+
+        it('lists each answered vow and what was kept, under its heading, in the answer\'s own words', async () => {
+            const rows = vowLogRows({
+                choices: { 'vow-1': 'later', 'vow-2': 'look', 'vow-3': 'thanks' },
+                beats: new Set(['act4.unbinding']),
+            });
+            const { el } = await storyTab({ rows, partner: 'Cyndaquil' });
+            const heading = el.querySelector('h3[data-team-log-vows]');
+            expect(heading?.textContent?.trim()).toBe(enText('story.square.log.story.vows.heading'));
+            // After the campaign rows and the "more" hint: the page's last section.
+            const hints = [...el.querySelectorAll('.town-hint')];
+            const more = hints.find(hint => hint.textContent?.includes(enText('story.square.log.story.more')));
+            expect(more!.compareDocumentPosition(heading!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+            const vowRows = [...el.querySelectorAll('[data-team-log-vow]')];
+            expect(vowRows.map(row => row.getAttribute('data-team-log-vow'))).toEqual(['vow-1', 'vow-2', 'kept', 'vow-3']);
+            const read = vowRows.map(row => [
+                row.querySelector('.feature-name')?.textContent?.trim(),
+                row.querySelector('.vow-answer')?.textContent?.trim(),
+            ]);
+            expect(read).toEqual([
+                [enText('story.square.log.story.vows.lake'), 'Ask me again at the end.'],
+                // Vow 2's "look" names the Partner.
+                [enText('story.square.log.story.vows.wells'), '(Look at Cyndaquil.)'],
+                [enText('story.square.log.story.vows.kept'), 'Keep it.'],
+                [enText('story.square.log.story.vows.left'), 'Thank you for wishing.'],
+            ]);
+            // Read-only, like the journal's rows: a stop for the roving walk, no action.
+            for (const row of vowRows) expect(row.tagName).toBe('BUTTON');
+            expect(el.textContent).not.toContain('{{');
+        });
+
+        it('shows only the vows answered so far', async () => {
+            const { el } = await storyTab({ rows: vowLogRows({ choices: { 'vow-1': 'yes' }, beats: new Set() }), partner: 'Pikachu' });
+            const vowRows = [...el.querySelectorAll('[data-team-log-vow]')];
+            expect(vowRows.map(row => row.getAttribute('data-team-log-vow'))).toEqual(['vow-1']);
+            expect(vowRows[0]!.textContent).toContain('Yes.');
+        });
+
+        it('is absent before the first vow', async () => {
+            const { el } = await storyTab(EMPTY_VOW_LOG);
+            expect(el.querySelector('[data-team-log-vows]')).toBeNull();
+            expect(el.querySelector('[data-team-log-vow]')).toBeNull();
+            expect(el.textContent).not.toContain(enText('story.square.log.story.vows.heading'));
+        });
     });
 
     it('the Town tab reprints overheard chatter as text (the a11y copy)', async () => {

@@ -29,6 +29,9 @@ import { SceneLedgerDialogComponent } from '../scene-ledger-dialog/scene-ledger-
 import { storyRun } from '../../../config/story-runs.config';
 import { storyRunDisplayName } from '../../../config/run-display-name';
 import { plainStoryText } from '../story-text-dialog/story-markup';
+import { EMPTY_VOW_LOG, type VowLog, type VowLogRow } from '../../../lib/vow-log';
+import { VOW_LOG_HEADING_KEY } from '../../../config/vows.config';
+import { SCENE_LINE_FALLBACK_NAMES } from '../../../services/scene-ledger.service';
 
 /** A story run left for later, as the Story page lists it (R74). */
 interface WaitingRunRow {
@@ -309,6 +312,25 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     }
                 </ul>
                 <p class="town-hint">{{ t('story.square.log.story.more') }}</p>
+                <!-- In your own words (doc 68 §3.4, doc 70 §14 item 13, doc 71
+                     §15 item 12): each vow the hero answered, and what they
+                     kept, in the words the prompt showed. Read-only rows, like
+                     the journal's; no section at all before the first vow. -->
+                @if (vowLog().rows.length > 0) {
+                <h3 class="vow-heading" data-team-log-vows>{{ t(vowHeadingKey) }}</h3>
+                <ul class="features" role="list">
+                    @for (row of vowLog().rows; track row.id) {
+                    <li>
+                        <button type="button" libGameBtn variant="card" class="feature-row" [attr.data-team-log-vow]="row.id">
+                            <span class="feature-head">
+                                <span class="feature-name">{{ t(row.headingKey) }}</span>
+                            </span>
+                            <span class="feature-line vow-answer">{{ answer(row) }}</span>
+                        </button>
+                    </li>
+                    }
+                </ul>
+                }
                 } @else { @if (overheard().length === 0) {
                 <p class="town-placeholder">
                     {{ t('story.square.log.town.placeholder') }}
@@ -479,6 +501,14 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                 color: #d7a8ff;
             }
 
+            .vow-heading {
+                margin: 10px 0 4px;
+                font-size: calc(13px * var(--ui-font-scale, 1));
+                /* Screen space: an explicit line box, never the normal keyword. */
+                line-height: 1.4;
+                color: var(--pmd-gold-bright);
+            }
+
             .last-run-open {
                 display: block;
                 width: 100%;
@@ -570,6 +600,9 @@ export class TeamLogDialogComponent {
     protected readonly journal = signal<StoryJournalRow[]>([]);
     /** Story runs whose beat is due (R74), read once when the dialog opens. */
     protected readonly waitingRuns = signal<WaitingRunRow[]>([]);
+    /** The Story page's "In your own words" (doc 68 §3.4), read once when the dialog opens. */
+    protected readonly vowLog = signal<VowLog>(EMPTY_VOW_LOG);
+    protected readonly vowHeadingKey = VOW_LOG_HEADING_KEY;
     private readonly director = inject(StoryDirectorService);
 
     /** Charter rows — the whole registry, evaluated (config-driven). */
@@ -619,6 +652,12 @@ export class TeamLogDialogComponent {
             .journal()
             .then(rows => this.journal.set(rows))
             .catch(this.crashReports.reportRejection('team-log/journal'));
+        // Never rejects (the director reports its own failure); the catch is
+        // for a stand-in that does.
+        void this.director
+            .vowLog()
+            .then(log => this.vowLog.set(log))
+            .catch(this.crashReports.reportRejection('team-log/vow-log'));
         void this.director
             .waitingStoryRuns()
             .then(runs =>
@@ -702,6 +741,16 @@ export class TeamLogDialogComponent {
         if (line.campaignNameKey) params['name'] = this.t(line.campaignNameKey);
         const value = this.trans.instant(line.key, params);
         return typeof value === 'string' ? plainStoryText(value) : line.key;
+    }
+
+    /**
+     * A vow's answer in the prompt's own words. Vow 2's "(Look at
+     * {{partner}}.)" names the Partner fielded now, as the prompt did.
+     */
+    protected answer(row: VowLogRow): string {
+        const partner = this.vowLog().partner ?? this.t(SCENE_LINE_FALLBACK_NAMES.partner);
+        const value = this.trans.instant(row.answerKey, { partner });
+        return typeof value === 'string' ? plainStoryText(value) : row.answerKey;
     }
 
     /** One seed bag's row: its species and the colour its seed blooms. */
