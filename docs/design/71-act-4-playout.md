@@ -1420,7 +1420,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       solo only (a party's HP must match on every client).
     - **The Stellar Lamp lit floors and the graypatch floors** (B25F to
       B39F's color, music and footsteps): the Chasm's floors play as
-      ordinary floors at the descent's band.
+      ordinary floors at the descent's band. The darkness itself is real
+      since 2026-12-14: without the Lamp (`act4.terapagos` played, read from
+      each client's own save) B30F to B39F play as dark floors, and with it
+      they are lit (`StoryDescentDef.dark` in `story-descents.config.ts`).
     - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
       Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
       silhouette under a lamp's glow (§24); the lifting of the hoard is

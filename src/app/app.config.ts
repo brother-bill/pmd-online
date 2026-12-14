@@ -61,6 +61,7 @@ import { providePartyRoster } from './features/multiplayer/services/party-roster
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
+import { providePlayedBeats } from './features/story/services/played-beats';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
 import { provideAllyOrdersSave } from './features/dungeon/services/ally-orders-save.service';
@@ -198,6 +199,8 @@ export const appConfig: ApplicationConfig = {
         // The wallet a dungeon run can spend from (owner 2026-12-06).
         provideCarriedWallet(),
         provideRunRest(),
+        // Whether a story descent's dark band is lit, from the save's played beats (`PLAYED_BEATS`).
+        providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).
         provideRunInPlay(),
         // A partner's tactic and switched-off moves, kept in the save between runs.
