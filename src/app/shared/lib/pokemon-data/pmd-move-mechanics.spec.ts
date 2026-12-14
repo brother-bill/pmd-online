@@ -69,6 +69,19 @@ function cappedDrain(dex: Move | undefined): readonly number[] | null {
     return !(dex.id in PMD_MOVE_DATA) && drain[0] / drain[1] > cap[0] / cap[1] ? [...cap] : drain;
 }
 
+/**
+ * Recoil as a share of the user's max HP: EoS's own eighth (Head Smash a
+ * quarter), or for a move EoS never had a quarter when the dex share of the
+ * damage is `heavyFromDexShare` or more and an eighth otherwise.
+ */
+function maxHpRecoil(dex: Move | undefined): readonly number[] | null {
+    const recoil = dex?.recoil;
+    if (!recoil || !dex) return null;
+    if (dex.id in PMD_MOVE_DATA) return dex.id === 'headsmash' ? [1, 4] : [1, 8];
+    const rule = BALANCE.nonEosRecoilMaxHpShare;
+    return recoil[0] / recoil[1] >= rule.heavyFromDexShare ? [...rule.heavy] : [...rule.normal];
+}
+
 /** What combat read for a move before the profile, field by field. */
 function todaysValues(name: string) {
     const dex: Move | undefined = pmdGenerations.get(9).moves.get(name);
@@ -94,7 +107,9 @@ function todaysValues(name: string) {
         selfBoosts: dex ? stageSteps(id, 'selfBoosts', dex.self?.boosts, true) : null,
         status: dex?.status ?? null,
         volatileStatus: dex?.volatileStatus ? String(dex.volatileStatus) : null,
-        recoil: dex?.recoil ?? null,
+        // The recoil ticket's EoS fact and rule (doc 83 §3.7, §4.8, #6484):
+        // a share of the user's max HP, not the dex's share of the damage.
+        recoil: maxHpRecoil(dex),
         // The drain ticket's rule (doc 83 §4.8): a drain EoS never had (no
         // EoS PP row) heals at most the cap's share; EoS's own are its half.
         drain: cappedDrain(dex),

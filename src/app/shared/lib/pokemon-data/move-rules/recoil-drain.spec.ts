@@ -3,21 +3,34 @@ import { mechanicsOf, moveRuleInput } from '../pmd-move-mechanics';
 import {
     EOS_CRASH_SHARE,
     EOS_DRAIN_SHARE,
+    EOS_RECOIL_MAX_HP_CAP,
     EOS_RECOIL_MAX_HP_SHARE,
+    dexRecoilShare,
     drainRuleShare,
+    recoilDamage,
     recoilDrainRule,
     recoilRuleMaxHpShare,
     resolveCrash,
     resolveDrain,
     resolveRecoil,
-    resolveRecoilMaxHp,
 } from './recoil-drain';
 
 describe('move rules: recoil, drain and crash', () => {
-    it('reads the dex recoil share of the damage, which combat still charges', () => {
-        expect(resolveRecoil(moveRuleInput('Brave Bird'))).toEqual({ value: [33, 100], source: 'dex' });
+    it("reads the dex recoil share of the damage, which only tiers the rule", () => {
+        expect(dexRecoilShare(moveRuleInput('Brave Bird'))).toEqual([33, 100]);
+        expect(dexRecoilShare(moveRuleInput('Tackle'))).toBeNull();
         expect(resolveRecoil(moveRuleInput('Tackle')).value).toBeNull();
         expect(Object.isFrozen(resolveRecoil(moveRuleInput('Brave Bird')).value)).toBe(true);
+    });
+
+    it("charges a share of the user's max HP, held to 999, rounded down, at least 1", () => {
+        expect(recoilDamage([1, 8], 80)).toBe(10);
+        expect(recoilDamage([1, 8], 87)).toBe(10);
+        expect(recoilDamage([1, 4], 87)).toBe(21);
+        expect(recoilDamage([1, 8], 7)).toBe(1);
+        expect(recoilDamage([1, 8], 0)).toBe(1);
+        expect(EOS_RECOIL_MAX_HP_CAP).toBe(999);
+        expect(recoilDamage([1, 8], 2000)).toBe(124);
     });
 
     it("gives every EoS drain EoS's half", () => {
@@ -50,25 +63,26 @@ describe('move rules: recoil, drain and crash', () => {
             'Brave Bird',
             'Wood Hammer',
         ]) {
-            expect(resolveRecoilMaxHp(moveRuleInput(name)), name).toEqual({ value: [1, 8], source: 'eos' });
+            expect(resolveRecoil(moveRuleInput(name)), name).toEqual({ value: [1, 8], source: 'eos' });
         }
-        expect(resolveRecoilMaxHp(moveRuleInput('Head Smash'))).toEqual({ value: [1, 4], source: 'eos' });
+        expect(resolveRecoil(moveRuleInput('Head Smash'))).toEqual({ value: [1, 4], source: 'eos' });
         expect(Object.keys(EOS_RECOIL_MAX_HP_SHARE)).toHaveLength(8);
     });
 
     it('puts a recoil EoS never had on the max-HP rule, by its dex share', () => {
         for (const name of ['Wave Crash', 'Head Charge', 'Wild Charge']) {
-            expect(resolveRecoilMaxHp(moveRuleInput(name)), name).toEqual({ value: [1, 8], source: 'rule' });
+            expect(resolveRecoil(moveRuleInput(name)), name).toEqual({ value: [1, 8], source: 'rule' });
         }
-        expect(resolveRecoilMaxHp(moveRuleInput('Light of Ruin'))).toEqual({ value: [1, 4], source: 'rule' });
+        expect(resolveRecoil(moveRuleInput('Light of Ruin'))).toEqual({ value: [1, 4], source: 'rule' });
         expect(recoilRuleMaxHpShare(null)).toBeNull();
-        expect(resolveRecoilMaxHp(moveRuleInput('Tackle'))).toEqual({ value: null, source: 'dex' });
+        expect(resolveRecoil(moveRuleInput('Tackle'))).toEqual({ value: null, source: 'dex' });
     });
 
     it('takes an override over the dex and EoS', () => {
         const input = { ...moveRuleInput('Brave Bird'), mechanics: { recoil: null } };
         expect(resolveRecoil(input)).toEqual({ value: null, source: 'override' });
-        expect(resolveRecoilMaxHp(input)).toEqual({ value: null, source: 'override' });
+        const pinned = { ...moveRuleInput('Brave Bird'), mechanics: { recoil: [1, 16] as const } };
+        expect(resolveRecoil(pinned)).toEqual({ value: [1, 16], source: 'override' });
         const drain = { ...moveRuleInput('Giga Drain'), mechanics: { drain: [1, 4] as const } };
         expect(resolveDrain(drain)).toEqual({ value: [1, 4], source: 'override' });
     });

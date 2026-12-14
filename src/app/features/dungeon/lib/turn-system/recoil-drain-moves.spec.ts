@@ -14,6 +14,7 @@ import {
     EOS_RECOIL_MAX_HP_SHARE,
     getMoveMechanics,
     pmdGenerations,
+    recoilDamage,
 } from '../../../../shared/lib/pokemon-data';
 import { PMD_MOVE_DATA } from '../../../../shared/lib/pokemon-data/pmd-move-data.generated';
 import { setGameplayRng } from '../../../../shared/lib/util/rng';
@@ -28,10 +29,11 @@ import { setGameplayRng } from '../../../../shared/lib/util/rng';
  *   and a drain EoS never had is held to the same half
  *   (`BALANCE.nonEosDrainShareCap`): Draining Kiss heals half, not the
  *   dex's three quarters.
- * - Recoil: combat still charges the dex's share of the damage dealt, for
- *   EoS moves and the rest alike. EoS charges a share of the user's max HP
- *   instead (`EOS_RECOIL_MAX_HP_SHARE`); the profile records it and combat
- *   does not read it yet, so this spec pins today's damage share.
+ * - Recoil: a share of the USER'S max HP, at least 1, whatever the hit
+ *   dealt (#6484): EoS's eighth, Head Smash's quarter
+ *   (`EOS_RECOIL_MAX_HP_SHARE`, the ROM's `CalcRecoilDamageFixed`), and
+ *   for a move EoS never had a quarter when its dex share of the damage is
+ *   half or more, an eighth otherwise (`BALANCE.nonEosRecoilMaxHpShare`).
  *
  * Every draw is pinned at 0.5: each move here hits (accuracy 85% or more),
  * no strike is critical (rate 0.12), and no move here has a secondary.
@@ -159,16 +161,30 @@ describe('drain through the resolver', () => {
 });
 
 describe('recoil through the resolver', () => {
-    it("charges an EoS recoil move (Take Down) the dex's quarter of the damage", () => {
-        expect(getMoveMechanics('takedown').recoil).toEqual([1, 4]);
+    // `body` gives every user 999 max HP: an eighth is 124, a quarter 249.
+    it("charges an EoS recoil move (Take Down) EoS's eighth of the user's max HP", () => {
+        const mechanics = getMoveMechanics('takedown');
+        expect(mechanics.recoil).toEqual([1, 8]);
+        expect(mechanics.sources.recoil).toBe('eos');
         const hit = strike('Take Down');
-        expect(hit.userDelta).toBe(-shareOf(hit.dealt, [1, 4]));
+        expect(hit.userDelta).toBe(-124);
+        expect(hit.userDelta).not.toBe(-shareOf(hit.dealt, [1, 4]));
     });
 
-    it("charges a recoil move EoS never had (Wild Charge) the dex's quarter of the damage", () => {
-        expect(getMoveMechanics('wildcharge').recoil).toEqual([1, 4]);
-        const hit = strike('Wild Charge');
-        expect(hit.userDelta).toBe(-shareOf(hit.dealt, [1, 4]));
+    it("charges Head Smash EoS's quarter of the user's max HP", () => {
+        expect(getMoveMechanics('headsmash').recoil).toEqual([1, 4]);
+        expect(strike('Head Smash').userDelta).toBe(-249);
+    });
+
+    it("charges a recoil move EoS never had by the rule's tier: Wild Charge an eighth, Light of Ruin a quarter", () => {
+        const wild = getMoveMechanics('wildcharge');
+        expect(wild.recoil).toEqual([1, 8]);
+        expect(wild.sources.recoil).toBe('rule');
+        expect(strike('Wild Charge').userDelta).toBe(-124);
+        const ruin = getMoveMechanics('lightofruin');
+        expect(ruin.recoil).toEqual([1, 4]);
+        expect(ruin.sources.recoil).toBe('rule');
+        expect(strike('Light of Ruin').userDelta).toBe(-249);
     });
 
     it('charges nothing to a Rock Head user, as before', () => {
@@ -179,26 +195,28 @@ describe('recoil through the resolver', () => {
 
 /**
  * Discord 2026-12-09 (phearow, owner 2026-12-10): a Brave Bird that rolled
- * far more than the foe had left charged its user 600. Recoil is the move's
- * share of the HP the target actually LOST, so an overkill costs no more
- * than the same move finishing a foe with exactly that much HP. Every dex
- * recoil move the dungeon can cast, on a 10 HP target.
+ * far more than the foe had left charged its user 600, back when recoil was
+ * a share of the damage. On the user's max HP an overkill costs exactly
+ * what any other landed hit of that move costs. Every dex recoil move the
+ * dungeon can cast, on a 10 HP target.
  */
-describe('recoil is a share of the HP actually dealt, never the overkill', () => {
+describe("recoil does not grow with the hit: the user's max HP share, overkill or not", () => {
     const LAST_HP = 10;
     const recoilMoves = dexMoves('recoil')
         .map(id => pmdGenerations.get(9).moves.get(id)!)
         .filter(move => move.category !== 'Status' && !move.isZ && !move.isMax);
 
-    it('Brave Bird into a 10 HP foe costs a third of 10, not a third of the roll', () => {
-        const hit = strike('Brave Bird', { targetHp: LAST_HP });
-        expect(hit.dealt).toBe(LAST_HP);
-        expect(hit.userDelta).toBe(-shareOf(LAST_HP, getMoveMechanics('bravebird').recoil!));
-        expect(-hit.userDelta).toBeLessThanOrEqual(LAST_HP);
+    it('Brave Bird into a 10 HP foe costs the same eighth as into a full-HP one', () => {
+        const last = strike('Brave Bird', { targetHp: LAST_HP });
+        expect(last.dealt).toBe(LAST_HP);
+        const full = strike('Brave Bird');
+        expect(full.dealt).toBeGreaterThan(LAST_HP);
+        expect(last.userDelta).toBe(-124);
+        expect(full.userDelta).toBe(-124);
     });
 
     it.each(recoilMoves.map(move => [move.name, move.id] as const))(
-        '%s: recoil is its share of the 10 HP the foe had, at most',
+        "%s: recoil is its share of the user's max HP",
         (name, id) => {
             const share = getMoveMechanics(id).recoil;
             expect(share, name).not.toBeNull();
@@ -226,8 +244,7 @@ describe('recoil is a share of the HP actually dealt, never the overkill', () =>
                 expect(recoil, name).toBe(0);
                 return;
             }
-            expect(recoil, name).toBe(shareOf(dealt, share!));
-            expect(recoil, name).toBeLessThanOrEqual(shareOf(LAST_HP, share!));
+            expect(recoil, name).toBe(recoilDamage(share!, attacker.stats.maxHp));
         },
     );
 });

@@ -3811,8 +3811,8 @@ export const BALANCE = {
      * recoil is paid (doc 83 §4.8): `heavy` for a move whose dex share of the
      * damage is `heavyFromDexShare` or more (Head Smash's quarter, Light of
      * Ruin), `normal` for the rest (every other EoS recoil move's eighth).
-     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`. Combat does
-     * not read this yet; it still charges the dex's share of the damage.
+     * The EoS moves' own shares are `EOS_RECOIL_MAX_HP_SHARE`; combat
+     * charges both through `recoilDamage` (`move-rules/recoil-drain.ts`).
      */
     nonEosRecoilMaxHpShare: { normal: [1, 8], heavy: [1, 4], heavyFromDexShare: 0.5 },
     /**
