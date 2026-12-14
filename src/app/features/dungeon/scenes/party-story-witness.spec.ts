@@ -264,3 +264,73 @@ describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', (
         expect(director.witnessed).not.toHaveBeenCalled();
     });
 });
+
+/**
+ * The skip for a witnessed scene (doc 68 §3.8, #6488): the boss floor offers
+ * it (`BossEncounterContext.witnessedSkip`, asked by the Keeper runner,
+ * `keeper-scene-skip.spec.ts`) only when the beat this floor plays is due on
+ * this save, witnessed and not played, and the run is solo.
+ */
+describe('the boss floor offers the skip for a witnessed scene (doc 68 §3.8)', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.startRun(FOGGY, 77);
+        run.setRunInstanceId('solo-run');
+        run.setPartyStory(null);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function skipScene(opts: { due: string | null; witnessed: readonly string[]; party?: boolean; played?: readonly string[] }) {
+        const made = makeScene(run, opts.due, opts.played ?? []);
+        const report = vi.fn();
+        Object.assign(made.scene, {
+            session: { isActive: () => opts.party ?? false },
+            crashReports: { reportRejection: vi.fn(() => report) },
+        });
+        Object.assign((made.scene as unknown as { storyState: object }).storyState, {
+            hasWitnessed: vi.fn(async (id: string) => opts.witnessed.includes(id)),
+        });
+        bossFloorOf(made.scene).askStoryBeat();
+        return { ...made, report };
+    }
+    const offerOf = (scene: DungeonScene) => callBoss(scene, 'readWitnessedSkip') as Promise<{ skipped: boolean | null } | null>;
+
+    it('solo, the beat due and witnessed as a guest: offered, unanswered', async () => {
+        const { scene } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        expect(await offerOf(scene)).toEqual({ skipped: null });
+    });
+
+    it('not offered for a scene never witnessed, with no beat due, or for a beat already played', async () => {
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: [] }).scene)).toBeNull();
+        expect(await offerOf(skipScene({ due: null, witnessed: ['act2.uxie'] }).scene)).toBeNull();
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'], played: ['act2.uxie'] }).scene)).toBeNull();
+    });
+
+    it('never in a party: the scene plays in full on every client, so the votes stay in step', async () => {
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'], party: true }).scene)).toBeNull();
+        run.setPartyStory({ beat: 'act2.uxie', starter: true });
+        expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] }).scene)).toBeNull();
+    });
+
+    it('a save that cannot be read offers nothing, and says so', async () => {
+        const { scene, report } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        Object.assign((scene as unknown as { storyState: object }).storyState, {
+            hasWitnessed: vi.fn(async () => {
+                throw new Error('closed');
+            }),
+        });
+        expect(await offerOf(scene)).toBeNull();
+        expect(report).toHaveBeenCalledTimes(1);
+    });
+
+    it('the beat writes are unchanged by the offer: a skipped scene still plays its beat', async () => {
+        const { scene, director } = skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] });
+        await callBoss(scene, 'recordBossStoryBeat');
+        expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act2.uxie']);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+});

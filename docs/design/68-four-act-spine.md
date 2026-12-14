@@ -2111,9 +2111,13 @@ half) and the old well ends on the act-complete card. The
   built; when it is, gate the dinner on it (doc: "if the team carried both
   messages"). Until then the dinner is gated on `square.post-intro`, the
   save having opened Kecleon's trade post (2026-11-18).
-- **Owed (§3.8, #6488): the skip for a witnessed scene.** A guest who witnessed a
-  key scene early still plays it in full when their own save reaches it
-  (the beat is theirs to play; the act gate already counts it).
+- **Done (§3.8, #6488, 2026-12-14): the skip for a witnessed scene.** When a
+  save reaches a key scene it witnessed early as a guest (due, witnessed, not
+  played), a solo run asks "Watch it again?" before the scene, in the story
+  box's own choice (`story.keeper.witnessed-skip`). Skip drops the scene's
+  blocks and still asks and records every choice, says the reply to the
+  player's own answer, plays the fight and the gift, and writes the beat. See
+  §3.8's status for where it is built.
 
 **Built 2026-11-03 (the art pass: region maps, backdrops, props; PixelLab
 plus reuse, 160 plan generations, $0 of credits):**
@@ -2411,11 +2415,29 @@ even if the order differs between players.
   run id, so a guest who drops and rejoins the same run keeps the floors
   they did; a cold join counts from floor 1 (they missed the floors
   before). Below the share, the guest still witnesses the key scene.
+- *Built (2026-12-14, #6488): the skip for a scene witnessed early.* When
+  the beat is due on this save, witnessed and not played, a SOLO run asks
+  watch-or-skip before the scene (`story.keeper.witnessed-skip`, the story
+  box's choice, so keyboard, pad and touch all answer it and Enter and Space
+  both press). Keeper scenes get it through
+  `BossEncounterContext.witnessedSkip`, which the boss floor sets once per
+  visit and shares between the intro and the outro (`offerWitnessedSkip` in
+  `keeper-scene.ts`); key floor encounters (Darkrai at the mouth) through
+  the floor-encounter host's `hasWitnessed` and `askSkip`. Skip drops the
+  blocks (intro, challenge, outro, parting, after, with their staging) and
+  keeps every choice (asked, recorded on this save, and its reply said,
+  since the answer is new to it), the conditions that read the save, the
+  fight, the gift and the beat writes. Watch plays the scene unchanged.
+  *Behavior (decided):* solo only: in a party the scene plays in full on
+  every client, so the party's votes and steps stay in line. Hub scenes are
+  never witnessed early (they play per client), so they offer nothing; the
+  bespoke boss scenes (Mewtwo, Lugia, the birds, Mew) do not read the offer.
+  Specs: `keeper-scene-skip.spec.ts`, `party-story-witness.spec.ts`,
+  `floor-encounter.spec.ts`.
 - *Not built:* hub scenes (the square, the Landing, the café) still play
   per client from each client's own save, so a guest sees their own; the
   missed-objective list on the Story page (a run's floors are the only
-  objectives today); the "offers a skip" for a scene a guest witnessed
-  early. Docs 70/71's PERSONAL key scenes (counted only on a player's own
+  objectives today). Docs 70/71's PERSONAL key scenes (counted only on a player's own
   save) are one more rule in `guestStoryOutcome`; nothing assumes every
   key scene can be witnessed.
 
@@ -2738,8 +2760,8 @@ question.
   written letter by letter and the pen sound. Vow 1 is a Keeper choice
   (`vow-1`) today; Vows 2 and 3 (docs 70 and 71) share the ticket.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
-  party (the Back Lanes chase is solo), and the skip for a key scene a guest
-  has already witnessed.
+  party (the Back Lanes chase is solo). The skip for a key scene a guest
+  has already witnessed is built (2026-12-14, §3.8).
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room

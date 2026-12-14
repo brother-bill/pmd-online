@@ -15101,6 +15101,11 @@
                         "1": "Más fuerte. Sin duda más fuerte. Volved cuando la montaña se quede demasiado callada."
                     }
                 }
+            },
+            "witnessed-skip": "Ya viste esta escena antes, con otro equipo. Cualquier decisión que haya en ella sigue siendo tuya. ¿Verla de nuevo?",
+            "witnessed-skip-opt": {
+                "watch": "Verla",
+                "skip": "Saltarla"
             }
         },
         "act4": {
