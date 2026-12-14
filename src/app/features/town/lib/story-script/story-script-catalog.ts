@@ -443,6 +443,7 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
         const at = entry.at ?? KEEPER_FIRE_OFFSET;
         return stage(`A fire burns ${keeperOffsetWords(at, keeper)}, and stays lit.`);
     }
+    if ('credits' in entry) return stage(creditsWords(entry.credits.vows.map(vow => vow.id)));
     if ('prompt' in entry) {
         return {
             choiceId: '(one option, recorded nowhere)',
@@ -458,6 +459,23 @@ function keeperBeat(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): S
     const shadow = spec.cast?.find(member => member.id === id && member.silhouette);
     if (shadow) return stage('enter' in entry ? `${name} shows in the dark (the ${shadow.species} sprite, tinted black).` : `${name} fades.`);
     return stage('enter' in entry ? `${name} arrives.` : `${name} is gone.`);
+}
+
+/** A `{ credits }` as the stage direction a reader sees; its lines follow it (`keeperBeats`). */
+function creditsWords(vows: readonly string[]): string {
+    return (
+        'The credits roll, over the painting (a dialog the player can pause and close; under Reduce motion it pages): ' +
+        "the game's title; each finished act card's three moments, each a still on its scene's painting; " +
+        `the vows in the player's own answers (${vows.join(', ')}); then the name list. ` +
+        'Between the blocks, as subtitles:'
+    );
+}
+
+/** A Keeper beat as the reader's entries: one, or a `{ credits }` and the lines said between its blocks. */
+function keeperBeats(spec: KeeperSceneSpec, entry: KeeperBeat, keeper: string): ScriptEntry[] {
+    const beat = keeperBeat(spec, entry, keeper);
+    if (!isKeeperDirection(entry) || !('credits' in entry)) return [beat];
+    return [beat, ...entry.credits.between.map(line => keeperBeat(spec, line, keeper))];
 }
 
 /** A `{ chains }` (`keeper-chains.ts`) as the stage direction a reader sees. */
@@ -537,16 +555,16 @@ function stagingWords(entry: KeeperStagingDirection, who: (id: KeeperActorId) =>
 }
 
 function keeperBlock(spec: KeeperSceneSpec, block: KeeperBlock, keeper: string): ScriptEntry[] {
-    return block.map(entry => {
-        if (!isKeeperVariant(entry)) return keeperBeat(spec, entry, keeper);
-        return {
+    return block.flatMap((entry): ScriptEntry[] => {
+        if (!isKeeperVariant(entry)) return keeperBeats(spec, entry, keeper);
+        return [{
             ...when(
                 describeKeeperCondition(entry.when),
-                entry.lines.map(line => keeperBeat(spec, line, keeper)),
-                entry.otherwise?.map(line => keeperBeat(spec, line, keeper)),
+                entry.lines.flatMap(line => keeperBeats(spec, line, keeper)),
+                entry.otherwise?.flatMap(line => keeperBeats(spec, line, keeper)),
             ),
             test: entry.when,
-        };
+        }];
     });
 }
 
@@ -558,7 +576,7 @@ function keeperChoice(spec: KeeperSceneSpec, asked: KeeperChoice, keeper: string
         options: asked.options.map(option => ({
             id: option,
             key: optionLabelKey(asked.promptKey, option),
-            replies: (asked.replies[option] ?? []).map(line => keeperBeat(spec, line, keeper)),
+            replies: (asked.replies[option] ?? []).flatMap(line => keeperBeats(spec, line, keeper)),
         })),
     };
 }

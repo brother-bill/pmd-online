@@ -954,6 +954,25 @@ the credit blocks:
 
 Music: "Ending Theme" (EoS), then "Epilogue Theme".
 
+*Built (2026-12-14).* Pecharunt's `after` block sets the guild hall
+painting with the recruits on the rug, says `credits.1` under "Ending
+Theme", and then a `{ credits }` Keeper direction opens the roll
+(`CREDITS_ROLL_DIALOG`, `CreditsRollDialogComponent`). It reads this
+client's own save (`creditsRollData`, `keeper-credits.ts`) and rolls, in
+order: the game and its author; the Partner's first line; each finished act
+card's three moments (`CREDITS_ROLL_ACTS`: Acts 2 and 3; Act 4's card opens
+after the Return, so its act is never finished when the credits roll), each
+a still on its scene's story painting with the moment as caption; the
+second line; the three vows in the player's own answers (a vow never
+answered is left out); the third line; the generated name list
+(`CREDITS`, what Settings → Credits shows: the sprite and portrait artists,
+the file credits by role, each authored work as "work — author"); and a
+pointer to Settings for every license and source. It scrolls by itself,
+and pages under Reduce motion; Pause stops it by keyboard, pad or touch
+(WCAG 2.2.2), and a paused roll can be scrolled by hand. Continue, the X,
+B or Escape close it back into the scene, which goes on to "Epilogue
+Theme", `credits.8` and `.9`. Its tuning is `BALANCE.creditsRoll`.
+
 **A4-6b, Mid-credits: "Three seats"** (E, **core**, key; beat
 `act4.three-seats`). The hill above town, dusk. Tyranitar is sitting on the
 grass with two empty places beside him; Starly on his head. Footsteps.
@@ -1430,8 +1449,13 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
       silhouette under a lamp's glow (§24); the lifting of the hoard is
       still narrated.
-    - **The credits** are a narrated roll over the guild hall painting inside Pecharunt's
-      scene, with the three Partner lines; no Team Log stills, no name list.
+    - **The credits** are a roll since 2026-12-14 (#6496): Pecharunt's
+      scene opens it with a `{ credits }` Keeper direction over the guild
+      hall painting (`CreditsRollDialogComponent`), and §9's A4-6a says
+      what it shows. The stills are the act cards' moments over their
+      scenes' paintings, not screenshots: two of Act 2's moments (Jirachi
+      at Wish Cave, the old well) have no painting and stand on a dark
+      panel.
     - **The bell's sound** (item 12): the stand-in is `EVT_Assembly_Bell`
       (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
       The "name returned" stinger at A4-7a is its own row since 2026-12-13
@@ -1439,9 +1463,6 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
       counts "One, two." (the without-Tyranitar line), and the walk's
       "Tyranitar walks with the team" is not staged.
-    - **A party member who has not reached the festival** sees Pecharunt's
-      scene only if the starter's save calls for it (the party word); there
-      is no template boss for them.
     - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
       yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
       bargain, the chalk star). Post-game slot 2 and campaign beacons are
@@ -1465,7 +1486,18 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
   save; Phase 2, the unbinding and the farewell then play **per client**,
   each player's own Partner and their own choices, and the run ends for
   everyone at once ("This part is yours."). A member before that beat sees
-  the template boss and no scene.
+  the template boss and no scene. **Built** (2026-12-14, #6488): the
+  "template boss" is the row's wild pair (`PECHARUNT_WILD_FIRST` /
+  `_REVISIT`). The `silent-chasm` row names the beat a follower's own save
+  needs before it takes the party's scene (`partyNeeds: 'act4.festival'`),
+  and `partySceneBeat` (`party-story.ts`) hands a follower without it no
+  scene beat. Its outcome is `none`: nothing witnessed, no `alsoPlays`, no
+  choice written. The run's length and Phase 1's crew stay the party's (the
+  descent comes from the party word), so only the scene and the save's
+  writes differ. Vow 3 is asked per player (`local: true`), so no vote waits
+  on that member, and since the party's scene orders only its phases, a
+  shorter scene on one client holds nobody: the fight waits for readers
+  (`readerHoldMs`), and the run's end needs no other client's `done`.
 - **The Loyal Three waves** read the host's `loyal-mercy` for timing (the
   host drives combat, doc 55); each guest's own answers are recorded on
   their save.
@@ -1812,8 +1844,9 @@ subtree. The act card is `story.campaign.act4.card.*`.
   Lanterns. The pond remembers the last ones."), `festival.ogerpon.1`
   ("Gapon!"), `pecharunt.first.challenge.1` (the playout's "That's STUPID.
   Get them, my friends!" without its stage note), the credits' builder
-  rows (`credits.1`, `.2`, `.4`, `.6`, `.8` "Thank you for playing.", `.9`
-  "Stay a while. There's a hill above town."), Pecharunt's revisit
+  rows (`credits.1`, `.8` "Thank you for playing.", `.9` "Stay a while.
+  There's a hill above town."; `.2`, `.4` and `.6` narrated the roll and
+  went when the roll was built, 2026-12-14), Pecharunt's revisit
   (`pecharunt.revisit.*`), and the act card's three moments and its next
   line ("The Answered Wish. The lamps stay lit.").
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
@@ -1869,7 +1902,8 @@ subtree. The act card is `story.campaign.act4.card.*`.
     bell (a fade to white, the ring, a held pause), then the credits over
     the guild hall painting (over black when decided) to "Ending Theme" and
     "Epilogue Theme". Three new Keeper-scene
-    directions: `white`, `music` and `sfx`. "Don't Ever Forget…" rises at
+    directions: `white`, `music` and `sfx`; and since 2026-12-14 a fourth,
+    `credits`, which opens the roll (§9). "Don't Ever Forget…" rises at
     the unbinding; the farewell is silent.
 15. **Mercy is HP, not turns**: a `kind` answer makes that friend 70% of its
     HP (`BALANCE.loyalMercyHpScale`) in a solo run, the nearest the one
@@ -2325,9 +2359,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 
 - #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
   Pecharunt's outro choice; the screen is doc 68 §3.4's.
-- #6488 **A party member before the festival** at Pecharunt (§16.1): there
-  is no per-member scene or template boss for them; they see the starter's
-  scene through the party word.
+- #6488 done **A party member before the festival** at Pecharunt (§16.1):
+  they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
   beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
   Lastlight board.
@@ -2356,9 +2389,9 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
   bells as key items; the little dance as a hero emote; the choral oath box
   and the lantern wall's closed vocabulary (designed in doc 92); the
-  Return's rising subtitles;
-  credits with Team Log stills and a name list; Act 4's dotted road on the
-  Gate map (`CAMPAIGN_ROUTE` stops at Act 3).
+  Return's rising subtitles; Act 4's dotted road on the Gate map
+  (`CAMPAIGN_ROUTE` stops at Act 3). The credits roll is built (2026-12-14,
+  §9).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
   lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
   bargain and the chalk star.

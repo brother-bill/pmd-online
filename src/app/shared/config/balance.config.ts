@@ -608,6 +608,17 @@ export const BALANCE = {
      */
     descentMusicFadeMs: 2500,
     /**
+     * Giratina's turned and inverted arena (doc 70 §14 item 11,
+     * `inverted-arena.ts`; the HP shares that turn it are its config row).
+     * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
+     * so the 90° to 180° step and the turn back from 180° on the last hit
+     * take one and two of these. `invertMs`: the colors going negative as
+     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * `swayDegrees`: one swing of a hanging prop, there and back, and how
+     * far it swings each way.
+     */
+    invertedArena: { quarterTurnMs: 900, invertMs: 500, swayPeriodMs: 5200, swayDegrees: 6 },
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
@@ -1640,6 +1651,21 @@ export const BALANCE = {
         flash: { ms: 120, gapMs: 90 },
         emoteHoldMs: 550,
         animMaxMs: 1_600,
+    },
+
+    /**
+     * The credits roll (doc 71 A4-6a, `CreditsRollDialogComponent`), which
+     * Pecharunt's `{ credits }` opens. It scrolls at `scrollPxPerSec` (CSS
+     * px of the roll) after a `startHoldMs` hold on the title; under Reduce
+     * motion it pages instead, one block a page, each held `pageHoldMs`.
+     * Either way it stops while paused, and at its end. A name list longer
+     * than `namesPerPanel` is split across pages (and scrolls as one).
+     */
+    creditsRoll: {
+        scrollPxPerSec: 36,
+        startHoldMs: 2_000,
+        pageHoldMs: 7_000,
+        namesPerPanel: 40,
     },
 
     /**
@@ -8939,6 +8965,19 @@ export const BALANCE = {
          * while it waits.
          */
         spriteWaitMs: 1500,
+    },
+
+    /**
+     * The Vow page (doc 68 §3.4, #6487; `story-vow-page.ts`): the player's
+     * answer written into the Team Log letter by letter, slower than the
+     * text crawl's 25ms because a hand is writing it, then the page sliding
+     * away. Reduced motion writes at once and does not slide.
+     */
+    vowPage: {
+        /** One letter of the answer, with one pen stroke. */
+        letterMs: 70,
+        /** The written page sliding away into the Team Log. */
+        slideMs: 600,
     },
 } as const;
 
