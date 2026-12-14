@@ -40,6 +40,13 @@ export interface PlayerCardTarget {
      * stranger's own id. Null when there is no world between us.
      */
     worldPeerId: string | null;
+    /**
+     * They are in our party (a party-room peer), as the map saw them when the
+     * card opened. A party-mate's card offers neither Invite nor Mute & hide
+     * (doc 50 §7a.2, §10.3): they are in the party already, and hiding never
+     * applies to your own party.
+     */
+    partyMate: boolean;
     presence: PlayerCardPresence;
     /**
      * Their Pokémon facing down in what it wears, as a PNG data URL
@@ -81,6 +88,7 @@ export function playerCardTargetOf(session: PlayerCardSessionSource, peer: PeerP
     return {
         peerId: peer.peerId,
         worldPeerId: worldPeerIdOf(session, peer),
+        partyMate: session.isPartyPeer(peer.peerId),
         presence: {
             name: peer.name,
             species: peer.species,
@@ -110,6 +118,7 @@ export function ownCardTargetOf(
     return {
         peerId: self.peerId,
         worldPeerId: null,
+        partyMate: false,
         presence: {
             name: self.name,
             species: leader.species,
