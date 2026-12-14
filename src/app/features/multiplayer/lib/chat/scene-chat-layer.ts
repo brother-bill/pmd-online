@@ -60,6 +60,10 @@ export interface SceneChatLayerDeps {
     particles?: SceneEmoteStageDeps['particles'];
     /** Told of each emote particle played (`SceneEmoteStageDeps.onParticle`). */
     onParticle?: SceneEmoteStageDeps['onParticle'];
+    /** A sound that rings once as a speaker's emote starts (`SceneEmoteStageDeps.accentSfx`). */
+    accentSfx?: SceneEmoteStageDeps['accentSfx'];
+    /** Plays what `accentSfx` names. */
+    playSfx?: SceneEmoteStageDeps['playSfx'];
     /**
      * How long one line's bubble stays up, ms; `undefined` (or no function)
      * keeps `chatBubbleLifetimeMs`'s reading time. Emotes keep their own.
@@ -112,6 +116,8 @@ export class SceneChatLayer {
             particles: deps.particles,
             reducedMotion: deps.reducedMotion,
             ...(deps.onParticle ? { onParticle: deps.onParticle } : {}),
+            ...(deps.accentSfx ? { accentSfx: deps.accentSfx } : {}),
+            ...(deps.playSfx ? { playSfx: deps.playSfx } : {}),
             speaker: key => {
                 // 'self' is the local walker; anything else is a ghost. A
                 // peer's emote can only ever reach THEIR ghost — MP-1 and

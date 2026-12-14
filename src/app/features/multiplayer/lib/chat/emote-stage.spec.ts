@@ -590,3 +590,67 @@ describe('EmoteStage — the one invariant', () => {
         expect(() => stage.perform('self', getEmoteDef('anim.dance')!, 'Dance')).not.toThrow();
     });
 });
+
+describe('EmoteStage — the accent sound (doc 71 §15 item 15)', () => {
+    function accented(accent: (speakerId: string) => string | null, extra: Partial<EmoteStageHooks> = {}) {
+        const sounds: string[] = [];
+        const bubbles: string[] = [];
+        const timers: (() => void)[] = [];
+        const stage = new EmoteStage({
+            driver: () => ({
+                direction: 'down',
+                playNamed: () => undefined,
+                setIdle: () => undefined,
+                playEmote: () => undefined,
+                endEmote: () => undefined,
+            }),
+            hasAnimation: () => true,
+            bubble: (_id, text) => void bubbles.push(text),
+            delay: (_ms, cb) => void timers.push(cb),
+            accentSfx: accent,
+            playSfx: key => void sounds.push(key),
+            ...extra,
+        });
+        return { stage, sounds, bubbles, timers };
+    }
+
+    it('rings once as an emote starts, for every kind', () => {
+        const h = accented(id => (id === 'self' ? 'EVT_Bell' : null));
+        h.stage.perform('self', getEmoteDef('anim.nod')!, 'Nod');
+        h.stage.perform('self', getEmoteDef('emoji.happy')!, 'Happy');
+        h.stage.perform('self', getEmoteDef('portrait.happy')!, 'Happy');
+        expect(h.sounds).toEqual(['EVT_Bell', 'EVT_Bell', 'EVT_Bell']);
+    });
+
+    it('rings once for a looping row, never again on its repeats or its end', () => {
+        const h = accented(() => 'EVT_Bell');
+        h.stage.perform('self', getEmoteDef('anim.dance')!, 'Dance');
+        h.timers.splice(0).forEach(cb => cb());
+        expect(h.sounds).toEqual(['EVT_Bell']);
+    });
+
+    it('rings for nobody the scene names no sound for', () => {
+        const h = accented(id => (id === 'self' ? 'EVT_Bell' : null));
+        h.stage.perform('peer-1', getEmoteDef('emoji.happy')!, 'Happy');
+        expect(h.sounds).toEqual([]);
+        expect(h.bubbles).toEqual([getEmoteDef('emoji.happy')!.glyph]);
+    });
+
+    it('a sound that throws leaves the emote as it was', () => {
+        const h = accented(() => 'EVT_Bell', {
+            playSfx: () => {
+                throw new Error('no audio context');
+            },
+        });
+        h.stage.perform('self', getEmoteDef('emoji.happy')!, 'Happy');
+        // The glyph, not the last-resort name bubble.
+        expect(h.bubbles).toEqual([getEmoteDef('emoji.happy')!.glyph]);
+    });
+
+    it('a scene with no player asks nothing', () => {
+        const accent = vi.fn(() => 'EVT_Bell');
+        const h = accented(accent, { playSfx: undefined });
+        h.stage.perform('self', getEmoteDef('emoji.happy')!, 'Happy');
+        expect(accent).not.toHaveBeenCalled();
+    });
+});

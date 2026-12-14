@@ -186,6 +186,24 @@ describe('SceneChatLayer — an emote particle reported for a second renderer (g
     });
 });
 
+describe('SceneChatLayer — an emote\'s accent sound (doc 71 §15 item 15)', () => {
+    it('plays what the room names for the speaker, once per emote, and never for a chat line', () => {
+        const stub = stubScene();
+        const played: string[] = [];
+        const layer = new SceneChatLayer({
+            scene: stub.scene,
+            body: key => ({ self: { sprite: sprite(1, 1) }, 'peer-a': { sprite: sprite(9, 9) } })[key] ?? null,
+            createBubble: () => ({ setPosition: () => undefined, destroy: vi.fn() }),
+            accentSfx: speakerId => (speakerId === 'self' ? 'EVT_Bell' : null),
+            playSfx: key => void played.push(key),
+        });
+        layer.receive({ speakerId: 'self', text: 'Happy', emoteId: 'emoji.happy' });
+        layer.receive({ speakerId: 'peer-a', text: 'Happy', emoteId: 'emoji.happy' });
+        layer.receive({ speakerId: 'self', text: 'hello' });
+        expect(played).toEqual(['EVT_Bell']);
+    });
+});
+
 /**
  * An emote is no chat line (owner 2026-12-03), so the room that performs it
  * is what tells a screen reader: the local player's own, and whoever else
