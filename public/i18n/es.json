@@ -7091,7 +7091,8 @@
                 "throwable": "Objeto arrojadizo",
                 "tm": "MT",
                 "tool": "Herramienta",
-                "wallpaper": "Papel pintado"
+                "wallpaper": "Papel pintado",
+                "egg": "Huevo"
             },
             "title": {
                 "items": "Tienda de Kecleon",
@@ -18676,7 +18677,8 @@
                 "kept": "Te quedaste {{item}}.",
                 "sold": "Vendiste {{item}} por {{amount}} Poké.",
                 "reclaimed": "Kecleon: «Eso me lo quedo yo, amigo.»",
-                "still-owed": "Kecleon: “¡Un momento! No está todo el {{item}}. Tendrás que pagarlo.”"
+                "still-owed": "Kecleon: “¡Un momento! No está todo el {{item}}. Tendrás que pagarlo.”",
+                "wont-buy": "Kecleon no quiere comprar {{item}}."
             },
             "iq": {
                 "counter-basher": "¡{{name}} contraatacó con todas sus fuerzas!",
@@ -18955,7 +18957,8 @@
                 "tunnel-one": "¡Se abrió un túnel a través de 1 muro!",
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
-                "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}."
+                "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
+                "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar."
             },
             "status": {
                 "poison": {

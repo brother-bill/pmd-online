@@ -1490,6 +1490,12 @@ export class ItemUseHandler {
                 context.addMessage('dungeon.log.item.link-box', { item: name });
                 return false;
 
+            // An Egg is walked, not used (doc 91 §2.2): carried in the bag
+            // it counts steps. Refused like the Key, item and turn kept.
+            case 'egg':
+                context.addMessage('dungeon.log.item.egg', { item: name });
+                return false;
+
             case 'tunnel': {
                 // The Tunnel Wand (`digTunnel`). Nothing to dig is not a use:
                 // the wand stays in the bag and the turn is not spent, the

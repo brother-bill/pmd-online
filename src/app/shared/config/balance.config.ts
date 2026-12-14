@@ -8195,6 +8195,18 @@ export const BALANCE = {
      */
     eggMoveRankTier: 3,
     /**
+     * Eggs (doc 91). The owner's rule (2026-12-13): an Egg hatches once a
+     * daily roll has come after about a day (`eggHatchDueAt` in
+     * pmd-contracts, because api-time re-runs it) AND it has been walked
+     * `hatchSteps` dungeon steps in the bag. The steps are the client's alone
+     * (the server never sees the dungeon loop), so the number lives here.
+     * The record keeps a count up to it and no further (`eggRecordOf`).
+     */
+    eggs: {
+        /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
+        hatchSteps: 250,
+    },
+    /**
      * Where a TM's move comes from besides the purple Kecleon's counter
      * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM
      * stall, by depth, and Electivire's counter, for crafted materials

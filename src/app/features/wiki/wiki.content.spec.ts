@@ -502,7 +502,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture and retired items', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
@@ -510,7 +510,9 @@ describe('player wiki derived tables', () => {
         for (const name of listed) expect(names.has(name), name).toBe(true);
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && !i.retired).length,
+            // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
+            // not a row in an item table.
+            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');
