@@ -89,6 +89,8 @@ describe('SetOutDialogComponent', () => {
     /** The home wallet the save holds (`profile.money`). */
     let wallet = 0;
     let cleared = true;
+    /** Every dungeon unlocked, not Tiny Woods alone (`ProgressService.isUnlocked`). */
+    let unlockAll = false;
     let peers: {
         peerId: string;
         species: string;
@@ -124,6 +126,7 @@ describe('SetOutDialogComponent', () => {
         partyLevel = 20;
         wallet = 0;
         cleared = true;
+        unlockAll = false;
         peers = [];
         inWorld = false;
         arrivedRegions = new Set(['the-hometown-wilds']);
@@ -166,7 +169,7 @@ describe('SetOutDialogComponent', () => {
                 {
                     provide: ProgressService,
                     useValue: {
-                        isUnlocked: (id: string) => id === TINY_WOODS.id,
+                        isUnlocked: (id: string) => unlockAll || id === TINY_WOODS.id,
                         isRegionArrived: (id: string) => arrivedRegions.has(id),
                         isCleared: () => cleared,
                     },
@@ -2327,9 +2330,22 @@ describe('SetOutDialogComponent', () => {
         it("never offers Kirlia's quests: they are posted on Lastlight's own board (doc 71 §15 item 16)", async () => {
             // A4-2a played and every door open: the square's quests are still offered here.
             storyBeats = { 'spine.act1.tutorial': true, 'spine.act4.lastlight': true };
-            TestBed.overrideProvider(ProgressService, {
-                useValue: { isUnlocked: () => true, isRegionArrived: (id: string) => arrivedRegions.has(id), isCleared: () => cleared },
-            });
+            unlockAll = true;
+            // The same save on Lastlight's board is offered the rumor, so the
+            // gate's leaving it out is the board's doing, not a closed door.
+            expect(
+                availableStoryQuests({
+                    tutorialSettled: true,
+                    unlockedIds: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                    clearedIds: DUNGEON_REGISTRY.map(dungeon => dungeon.id),
+                    rankTier: 0,
+                    storyFlags: {},
+                    beats: new Set(['act1.tutorial', 'act4.lastlight']),
+                    claimedQuestIds: [],
+                    acceptedQuestIds: [],
+                    board: 'lastlight',
+                }).map(quest => quest.id),
+            ).toEqual(['loyal-three-rumor']);
             const { ref } = await openFree();
             await settle();
             const offered = (ref.componentInstance!['storyQuests'] as () => { id: string }[])().map(quest => quest.id);
