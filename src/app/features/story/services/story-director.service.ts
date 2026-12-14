@@ -13,6 +13,7 @@ import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campai
 import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
 import { storyJournalRows, type StoryJournalRow } from '../lib/story-journal';
+import { heldKeyItems, type HeldKeyItem } from '../../../shared/config/story-key-items.config';
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import type {
     DueStoryBeat,
@@ -37,6 +38,16 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 export interface StoryMomentAnswer {
     due: DueStoryBeat | null;
     nudgeKeys: readonly string[];
+}
+
+/**
+ * The Team Log's Key items page (doc 71 §15 items 6, 15): the items this
+ * save has been given, and the names that fill their lines.
+ */
+export interface StoryKeyItemsView {
+    readonly items: readonly HeldKeyItem[];
+    /** `{{player}}` and `{{partner}}` for the item lines; null before the save has a pair. */
+    readonly names: { readonly player: string; readonly partner: string } | null;
 }
 
 /**
@@ -471,6 +482,33 @@ export class StoryDirectorService {
         } catch (error) {
             this.crashReports.reportRejection('story-director/journal')(error);
             return [];
+        }
+    }
+
+    /**
+     * The story's key items (doc 71 §21 item 6: beats, not items), derived
+     * from the beats this save PLAYED. A key scene only witnessed in another
+     * player's party hands this save nothing. Never throws: a failed read is
+     * reported and lists nothing.
+     */
+    async keyItems(): Promise<StoryKeyItemsView> {
+        try {
+            // The items stand on the beats alone: a roster that will not read
+            // costs the lines their names, never the list its rows.
+            const [snapshot, cast] = await Promise.all([
+                this.snapshot(),
+                this.storyState.peekCast().catch((error: unknown) => {
+                    this.crashReports.reportRejection('story-director/key-items-cast')(error);
+                    return null;
+                }),
+            ]);
+            return {
+                items: heldKeyItems(snapshot.beats),
+                names: cast ? { player: cast.current.hero.name, partner: cast.current.partner.name } : null,
+            };
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/key-items')(error);
+            return { items: [], names: null };
         }
     }
 
