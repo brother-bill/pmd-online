@@ -17616,6 +17616,11 @@
             "seeded": {
                 "notice": "Daily Descent: today's seed is posted. 99 floors, the same for everyone, one attempt. {{status}}.",
                 "open": "Open the Daily Descent"
+            },
+            "notice-action": {
+                "read": "Read it",
+                "pay": "Settle up",
+                "pay-hint": "The fee is paid at the counter this notice names, not here at the board."
             }
         },
         "player-card": {

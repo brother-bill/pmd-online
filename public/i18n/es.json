@@ -11408,6 +11408,11 @@
             "seeded": {
                 "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
+            },
+            "notice-action": {
+                "read": "Leerlo",
+                "pay": "Saldar la cuenta",
+                "pay-hint": "La tarifa se paga en el mostrador que nombra este aviso, no aquí en el tablón."
             }
         },
         "ledger": {

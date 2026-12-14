@@ -602,6 +602,12 @@ export const BALANCE = {
      */
     latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
+     * How long the floor music takes to fade out on the first floor a story
+     * descent silences (doc 71 §8, the Chasm's B30F: `descent-silence.ts`).
+     * A fade, not a cut: the deep floors lose their song, nobody switches it off.
+     */
+    descentMusicFadeMs: 2500,
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
@@ -2464,6 +2470,15 @@ export const BALANCE = {
     quickBarWheelGapMs: 180,
     /** A touch swipe over the strip turns a page once it travels this far sideways (CSS px). */
     quickBarSwipeMinPx: 24,
+    /**
+     * A touch or pen swipe over a paged list (a cursor list, an icon grid)
+     * turns ONE page once it travels this far sideways, and further sideways
+     * than up or down (`shared/lib/input/drag-page.ts`, doc 29 R2). CSS px
+     * measured in VIEWPORT px: `clientX` and `clientY` are viewport
+     * coordinates even inside a zoomed CDK pane or the transformed overlay
+     * wrapper, so this is the same distance under the finger at every UI size.
+     */
+    listDragPageMinPx: 24,
 
     /**
      * Applied to all regular enemy outgoing damage vs player/allies, by the
