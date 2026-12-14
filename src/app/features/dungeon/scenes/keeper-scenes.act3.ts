@@ -235,6 +235,8 @@ export const CHIME_BELL: KeeperSceneSpec = {
     intro: [
         narrator('story.act3.chime.bell.intro.0'),
         // The chain of light runs from Chime up into the dark (`keeper-chains.ts`).
+        // It holds through the fight too, taut on the live Chime
+        // (`boss-fight-chain.ts`), until the outro binds it again below.
         { chains: 'keeper', from: 'up' },
         narrator('story.act3.chime.bell.intro.0b'),
         k('story.act3.chime.bell.intro.1', 'Worried'),

@@ -96,6 +96,7 @@ import {
 import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
+import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
 import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
@@ -401,6 +402,15 @@ const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
 };
 
 /** Why `followPartyRun` sat a member out: the rejoin's `follow blocked:<reason>` (doc 52 §4). */
+/**
+ * What a square visit's repeat stutter came to (`squareStutterReport`):
+ * `none` (outside the window, or the roll missed), `armed` (waiting on its
+ * delay), `skipped` (something held the screen when it was due), `over`
+ * (A3-2a played since the roll), `playing`, `played`, `interrupted` (a scene
+ * or a dialog came up mid-flicker) or `cancelled` (the visit ended).
+ */
+export type SquareStutterOutcome = 'none' | 'armed' | 'skipped' | 'over' | 'playing' | 'played' | 'interrupted' | 'cancelled';
+
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
 
 /** A road's live state this visit — the parts the base class does not own. */
@@ -606,6 +616,17 @@ export class HubWorldScene extends DistrictScene {
     private squareWeatherRevealed = false;
     /** What the last entry's weather did at the reveal (`squareWeatherEntryReport`). */
     private squareWeatherEntry?: SquareWeatherEntry;
+    /**
+     * This visit's repeat stutter (doc 70 §3 A3-0a, `square-stutter.ts`):
+     * the visit it was rolled for, its timer while armed, its look while
+     * it plays, and what it came to (`squareStutterReport`).
+     */
+    private squareStutter?: {
+        visit: number;
+        timer?: Phaser.Time.TimerEvent;
+        look?: SquareStutterHandle;
+        outcome: SquareStutterOutcome;
+    };
 
     /** The townsfolk the story stands up this visit (`townsfolkReport`). */
     private townsfolkExpected: string[] = [];
@@ -862,6 +883,8 @@ export class HubWorldScene extends DistrictScene {
         this.twoWeathersSaid = undefined;
         this.squareWeatherStaging = undefined;
         this.squareWeatherRevealed = false;
+        this.cancelSquareStutter();
+        this.squareStutter = undefined;
         // `?? []`: a spec stands this scene up from its prototype, field initialisers unrun.
         for (const object of this.v5Objects ?? []) object.destroy();
         this.v5Objects = [];
@@ -1078,6 +1101,9 @@ export class HubWorldScene extends DistrictScene {
         // fetched, so the wait is the story's read of the save, and it is
         // bounded (`squareWeatherForReveal`).
         this.squareWeatherStaging = this.trackDebugLifecycle(this.refreshSquareWeather(), false, 'square weather');
+        // …and, from A3-0a until A3-2a, maybe one short stutter of the day
+        // grade later in this visit (doc 70 §3). Nothing waits on it.
+        void this.armSquareStutter();
         void this.trackDebugLifecycle(this.squareStaging.then(() => this.createSquareV4Extras()), false, 'square v4');
         // (The leader's own y-sort against them used to be a handler here.
         // It is `DistrictScene.updateWalkerDepth` since W8 — every outdoor
@@ -4305,6 +4331,89 @@ export class HubWorldScene extends DistrictScene {
     }
 
     /**
+     * The square's rare repeat stutter (doc 70 §3 A3-0a, §14 item 3): from
+     * A3-0a until A3-2a, each square visit rolls once, from this client's own
+     * save and a presentation roll (`Math.random`, never the gameplay
+     * stream; nothing goes on the wire), whether it gets one stutter and
+     * after what delay. Armed once per visit; leaving the square cancels it
+     * (`resetVisitState`, `onShutdown`).
+     */
+    private async armSquareStutter(): Promise<void> {
+        const visitId = this.hubVisitId;
+        if (this.squareStutter?.visit === visitId) return;
+        this.cancelSquareStutter();
+        const record: NonNullable<HubWorldScene['squareStutter']> = { visit: visitId, outcome: 'none' };
+        this.squareStutter = record;
+        try {
+            const plan = await this.storyDirector.squareStutterForVisit(Math.random);
+            if (!plan || !this.scene.isActive() || visitId !== this.hubVisitId || this.squareStutter !== record) return;
+            record.outcome = 'armed';
+            record.timer = this.time.delayedCall(plan.delayMs, () => {
+                this.fireSquareStutter(record).catch(this.crashReports.reportRejection('hub/square-stutter'));
+            });
+        } catch (error) {
+            this.crashReports.reportRejection('hub/square-stutter')(error);
+        }
+    }
+
+    /**
+     * The visit's stutter is due. Never during a scene: when a cutscene, a
+     * dialog or captured UI is up it is skipped for this visit, not queued.
+     * The story is read again first, since A3-2a may have played in the
+     * square since the roll.
+     */
+    private async fireSquareStutter(record: NonNullable<HubWorldScene['squareStutter']>): Promise<void> {
+        record.timer = undefined;
+        const current = () => this.squareStutter === record && record.visit === this.hubVisitId && this.scene.isActive();
+        if (!current() || record.outcome !== 'armed') return;
+        if (this.squareStutterBlocked()) {
+            record.outcome = 'skipped';
+            return;
+        }
+        const stillStuttering = await this.storyDirector.squareStutterActive();
+        if (!current()) return;
+        if (!stillStuttering) {
+            record.outcome = 'over';
+            return;
+        }
+        if (this.squareStutterBlocked()) {
+            record.outcome = 'skipped';
+            return;
+        }
+        record.outcome = 'playing';
+        const look = playSquareStutter(this, {
+            reducedMotion: this.effectiveReducedMotion(),
+            interrupted: () => !current() || this.squareStutterBlocked(),
+        });
+        record.look = look;
+        const how = await look.done;
+        if (record.look === look) record.look = undefined;
+        record.outcome = how;
+    }
+
+    /** A scene, a dialog, the menu or a focused field holds the screen: no stutter now. */
+    private squareStutterBlocked(): boolean {
+        return this.dialogBusy || this.cutsceneActive || this.departing || this.isUiCaptured() || this.hubMenu.open()
+            || this.dialogService.hasOpenDialogs();
+    }
+
+    private cancelSquareStutter(): void {
+        const record = this.squareStutter;
+        if (!record) return;
+        record.timer?.remove(false);
+        record.timer = undefined;
+        record.look?.cancel();
+        record.look = undefined;
+        if (record.outcome === 'armed') record.outcome = 'cancelled';
+    }
+
+    /** This visit's stutter, for specs and probes: which visit it was rolled for, and what it came to. */
+    squareStutterReport(): { visit: number; outcome: SquareStutterOutcome } | null {
+        const record = this.squareStutter;
+        return record ? { visit: record.visit, outcome: record.outcome } : null;
+    }
+
+    /**
      * Redraw the square's weather when Dev tools → Time and previews moves
      * the pin, for this visit (armed by its first `refreshSquareWeather`).
      */
@@ -5529,6 +5638,7 @@ export class HubWorldScene extends DistrictScene {
 
     protected override onShutdown(): void {
         this.hubVisitId++;
+        this.cancelSquareStutter();
         this.rescueConfirmed?.unsubscribe();
         this.rescueConfirmed = undefined;
         this.rescueTurnInDue = false;

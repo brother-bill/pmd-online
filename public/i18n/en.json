@@ -3696,7 +3696,8 @@
                     "charter": "Charter",
                     "town": "Town",
                     "garden": "Garden",
-                    "story": "Story"
+                    "story": "Story",
+                    "keys": "Key items"
                 },
                 "state": {
                     "remembered": "Remembered",
@@ -3741,6 +3742,15 @@
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
                     }
+                },
+                "keys": {
+                    "hint": "What the team carries for the story. Key items are never used up or sold.",
+                    "placeholder": "The team isn't carrying anything for the story yet.",
+                    "state": {
+                        "held": "Carried",
+                        "passed-on": "Passed on"
+                    },
+                    "carried-by": "Carried by {{name}}"
                 }
             },
             "soon": {
@@ -12258,7 +12268,7 @@
                     "2": "Kirlia: \"Defeat it, and the Paths breathe again.\""
                 },
                 "outro": {
-                    "1": "The enforcer flees toward Uproar Forest, mask cracked.",
+                    "1": "The enforcer flees toward the Chasm, mask cracked.",
                     "2": "Kirlia: \"Ogerpon endures because of teams like yours. Thank you.\""
                 }
             },
@@ -17366,6 +17376,38 @@
             },
             "road-home": {
                 "notice": "ESCORT NO LONGER WANTED: The old road past the Relic is back. I walked it home this morning, every step where I remembered it. Thank you, whoever brought it back. Signed, D."
+            },
+            "key-items": {
+                "cornerstone-mask": {
+                    "name": "Cornerstone Mask",
+                    "desc": "A stone-gray mask Okidogi wore as a trophy, dropped on Rock Path when its chain snapped. It isn't Okidogi's."
+                },
+                "wellspring-mask": {
+                    "name": "Wellspring Mask",
+                    "desc": "A blue mask Munkidori wore as a trophy, dropped on Side Path when its chain snapped. It isn't Munkidori's."
+                },
+                "hearthflame-mask": {
+                    "name": "Hearthflame Mask",
+                    "desc": "A red mask Fezandipiti wore as a trophy, dropped on Forest Path when its chain snapped. It isn't Fezandipiti's."
+                },
+                "returned-to-ogerpon": "Returned to Ogerpon.",
+                "enamorus-ribbon": {
+                    "name": "Enamorus's Ribbon",
+                    "desc": "Enamorus's gift, untied. \"You decide what it's for.\"",
+                    "after": "Tied to {{partner}}'s lantern, loosely."
+                },
+                "stellar-lamp": {
+                    "name": "Stellar Lamp",
+                    "desc": "Terapagos's gift, a shell of its light for keeping the quiet off. Down in the Chasm, it keeps the dark floors lit."
+                },
+                "partner-bell": {
+                    "name": "{{partner}}'s Bell",
+                    "desc": "The little bell from Evensong. {{partner}} held it all the way down, then put it in your paw. It rang once."
+                },
+                "chime-bell": {
+                    "name": "Chime's Bell",
+                    "desc": "Chime's own small bell, given to {{partner}} with an apology. It rings. Chime says that's a selling point."
+                }
             }
         },
         "region": {
@@ -17645,6 +17687,10 @@
             "region": {
                 "title": "{{region}} Notice Board",
                 "empty": "Nothing is posted for {{region}} right now."
+            },
+            "lastlight": {
+                "title": "Lastlight Notice Board",
+                "empty-accepted": "You haven't accepted anything from this board."
             }
         },
         "player-card": {
