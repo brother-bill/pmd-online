@@ -4,7 +4,7 @@ import type { TranslationService } from '@singularity/ngx-utils';
 import { firstValueFrom } from 'rxjs';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import { capQueuedFileTimeouts } from '../../../core/boot/boot-file-retry';
-import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
+import { bossEncounterScript, bossFirstMetFlag, bossFormeChange, bossStoryAlsoPlays, bossStoryBeatOf, bossStoryPartyNeed, bossVisitFor, GUARDIAN_TEMPLATE_SHORT, isGuardianTemplate, storyChoiceHpScale } from '../config/boss-encounters.config';
 import { BOSS_FORME_TINTS, bossFloorPhases, bossFormeForm, bossFormeId, bossFormeOf, drawsForme } from '../lib/boss/boss-phases';
 import { floorEncounterBeats } from './floor-encounter';
 import { endStaging, floorStagingHost, liveEntityBody, newStagingState, playStagingDirection } from './floor-staging';
@@ -103,7 +103,7 @@ import { bossHpMultiplier, entrantPeers, runEntrants, scaledBossMaxHp } from '..
 import { prefersReducedMotion } from '../../../shared/lib/motion/reduced-motion';
 import type { StoryMomentKind } from '../../story/lib/campaign';
 import type { DueStoryBeat } from '../../story/lib/story-director';
-import { guestStoryOutcome, guestStoryWrite, partySceneBeat, type GuestStoryOutcome } from '../../story/lib/party-story';
+import { guestStoryOutcome, guestStoryWrite, partySceneBeat, type GuestStoryOutcome, type PartySceneNeed } from '../../story/lib/party-story';
 import type { StoryScript } from '../../story/lib/story-script';
 import type { EnemyCarry } from '../lib/turn-system';
 import type { AssetService } from '../../../core/services/asset.service';
@@ -381,6 +381,13 @@ export class BossFloor {
      */
     bossStoryBeat: Promise<DueStoryBeat | null> | null = null;
     /**
+     * What the party's scene asks of this FOLLOWER's own save
+     * (`BossEncounter.story.partyNeeds`, doc 71 §16.1), read once per visit
+     * beside `bossStoryBeat` and kept as long: null for the starter, solo,
+     * or a row that asks nothing.
+     */
+    private partySceneNeed: Promise<PartySceneNeed | null> | null = null;
+    /**
      * The party's story scene fell back to the guardian template this visit
      * (a legacy peer, or no party votes): nobody saw the Keeper's scene, so
      * a guest witnesses nothing (doc 68 §3.8).
@@ -641,7 +648,28 @@ export class BossFloor {
     /** Ask the director, once per visit, for the beat the guardian's fall plays. */
     askStoryBeat(): void {
         this.bossStoryBeat = this.raiseBossFloorMoment();
+        this.partySceneNeed = this.readPartySceneNeed();
         this.storySceneFellBack = false;
+    }
+
+    /**
+     * A follower's own save against the party scene's need (`partyNeeds`):
+     * Pecharunt's finale plays for a member at `act4.festival` or past it,
+     * and the wild Pecharunt for one before it. Null when nothing is asked.
+     */
+    private async readPartySceneNeed(): Promise<PartySceneNeed | null> {
+        const word = this.host.run.partyStory?.() ?? null;
+        const dungeonId = this.host.run.dungeon()?.id;
+        const need = dungeonId ? bossStoryPartyNeed(dungeonId) : null;
+        if (!word || word.starter || !need) return null;
+        try {
+            return { beat: need.beat, met: await this.host.storyState.hasBeat(need.needs) };
+        } catch (error) {
+            // An unread save is not ready for the scene: the wild pair, and
+            // nothing of the finale written to it.
+            this.host.crashReports.reportRejection('dungeon/party-scene-need')(error);
+            return { beat: need.beat, met: false };
+        }
     }
 
     /** The beat this save's director handed this floor, or null. */
@@ -652,10 +680,11 @@ export class BossFloor {
     /**
      * The beat whose scene plays here (doc 68 §3.8): in a party the
      * starter's save decides (`RunStartPayload.storyBeat`), so every member
-     * plays one scene and its votes line up; solo, ours.
+     * plays one scene and its votes line up; solo, ours. A follower whose
+     * own save is not ready for that scene (`partySceneNeed`) plays none.
      */
     private async sceneStoryBeat(): Promise<string | null> {
-        return partySceneBeat(this.host.run.partyStory?.() ?? null, await this.ownStoryBeat());
+        return partySceneBeat(this.host.run.partyStory?.() ?? null, await this.ownStoryBeat(), await this.partySceneNeed);
     }
 
     /**
@@ -667,7 +696,7 @@ export class BossFloor {
     private async guestOutcome(): Promise<GuestStoryOutcome | null> {
         const word = this.host.run.partyStory?.() ?? null;
         if (!word || word.starter) return null;
-        const sceneBeat = this.storySceneFellBack ? null : word.beat;
+        const sceneBeat = this.storySceneFellBack ? null : partySceneBeat(word, null, await this.partySceneNeed);
         const tally = this.host.run.storyTally?.(this.host.dungeonTurnStore.floorNumber()) ?? { done: 0, total: 0 };
         return guestStoryOutcome(sceneBeat, await this.ownStoryBeat(), tally);
     }
@@ -690,6 +719,7 @@ export class BossFloor {
         }
         this.bossSceneBoxCovers = null;
         this.bossStoryBeat = null;
+        this.partySceneNeed = null;
     }
 
     /** Enter the fixed boss arena after floor 5's stairs (doc 03 §1). */
@@ -727,6 +757,7 @@ export class BossFloor {
         this.host.run.enterBossFloor();
         this.host.bossIntroDone = false;
         this.bossStoryBeat = null;
+        this.partySceneNeed = null;
         // A new arena is a new scene: nothing of the last one's phase carries.
         this.stopSceneWatch();
         this.scenePhase = null;

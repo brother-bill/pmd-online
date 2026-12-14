@@ -23,7 +23,8 @@
  *   mark (behind the host, or below the share). A key scene counts toward
  *   their act gate; the beat stays due, and its choices are asked when they
  *   play it themselves (choices are never taken from someone else's save).
- * - `none`: no scene was handed to the party.
+ * - `none`: no scene was handed to the party, or this guest's save is not
+ *   ready for the one that was (`PartySceneNeed`): nothing is written.
  *
  * - `replay`: the scene is a PERSONAL key scene (`StoryBeatDef.personal`,
  *   doc 70 §15.1 and §17 Q2, owner 2026-11-03: Act 3's refusal; Act 4's
@@ -87,12 +88,32 @@ export function earnsStoryCredit(tally: StoryMissionTally): boolean {
 }
 
 /**
+ * What a boss floor's story scene asks of a follower's own save before it
+ * plays there (`BossEncounter.story.partyNeeds`, doc 71 §16.1): `beat` is the
+ * scene's beat, `met` whether this follower's save has the beat it needs.
+ */
+export interface PartySceneNeed {
+    beat: string;
+    met: boolean;
+}
+
+/**
  * The beat whose scene this client plays on a boss floor. Solo, the starter,
  * and a follower of a starter too old to say (`word` null) play their own
- * save's beat. A follower plays the starter's, which may be none.
+ * save's beat. A follower plays the starter's, which may be none, unless
+ * that scene has a `need` this follower's save does not meet: then it plays
+ * no story scene (the row's wild pair), and `guestStoryOutcome` makes that
+ * `none`, so nothing of the scene is written to its save. Pecharunt's finale
+ * for a member before Act 4's festival. The run itself (its descent, its
+ * crew) stays the party's; only the scene and the save writes differ.
  */
-export function partySceneBeat(word: PartyStoryWord | null, ownBeat: string | null): string | null {
+export function partySceneBeat(
+    word: PartyStoryWord | null,
+    ownBeat: string | null,
+    need: PartySceneNeed | null = null,
+): string | null {
     if (!word || word.starter) return ownBeat;
+    if (need && !need.met && word.beat === need.beat) return null;
     return word.beat;
 }
 
