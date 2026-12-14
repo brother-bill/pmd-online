@@ -200,6 +200,22 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * blocks as boxes.
      */
     rollCredits?: (credits: KeeperCreditsDirection['credits']) => Promise<void>;
+    /**
+     * The skip for a key scene this save witnessed early (doc 68 §3.8):
+     * present only when the scene's beat is due on this save, witnessed and
+     * not played, and the run is solo. A Keeper scene asks watch-or-skip
+     * before it starts (`offerWitnessedSkip`) and keeps the answer here, so
+     * the outro (a second context, built after the fight) reads the same
+     * one. The boss floor holds it for the visit. Absent: no offer, the
+     * scene plays in full (every party, every scene not witnessed).
+     */
+    witnessedSkip?: WitnessedSceneSkip;
+}
+
+/** A witnessed scene's skip, for one boss-floor visit (`BossEncounterContext.witnessedSkip`). */
+export interface WitnessedSceneSkip {
+    /** The player's answer: true to skip the lines, false to watch; null until asked. */
+    skipped: boolean | null;
 }
 
 /**

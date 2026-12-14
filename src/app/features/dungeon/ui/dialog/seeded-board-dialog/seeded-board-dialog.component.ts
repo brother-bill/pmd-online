@@ -46,7 +46,7 @@ type BoardState =
     changeDetection: ChangeDetectionStrategy.OnPush,
     imports: [LibGameButtonDirective, PmdDialogFrameComponent, PmdDialogScrollDirective, PmdScrollShellComponent],
     template: `
-        <app-pmd-dialog-frame [label]="title">
+        <app-pmd-dialog-frame [label]="title" scroll="child">
             <h2 class="title" pmdDialogHeader>{{ title }}</h2>
             <div class="modes" role="group" [attr.aria-label]="t('dungeon.seeded.board.modes_label')">
                 <button
