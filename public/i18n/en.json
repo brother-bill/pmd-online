@@ -17782,6 +17782,14 @@
                     "unreadable": "That story cannot be played. Edit it and look at Check.",
                     "unavailable": "Stories cannot be played here right now. Try again from the town.",
                     "solo": "That story stands a scene on a map, which plays only when you are on your own. Leave the party to play it."
+                },
+                "templates": {
+                    "heading": "Start from a template",
+                    "hint": "A template opens as a new story of your own, to change as you like. More appear as you see more of the story.",
+                    "use": "Use",
+                    "use-named": "Start a story from {{title}}",
+                    "lines": "Lines from the story ({{n}})",
+                    "missing": "That template cannot be used on this save."
                 }
             }
         },
@@ -18631,7 +18639,8 @@
                 "notCleared": "Not cleared yet",
                 "guestCame": "A guest came along",
                 "noGuest": "No guest came along",
-                "northDragon": "Which dragon did the team ask?"
+                "northDragon": "Which dragon did the team ask?",
+                "none": "None of these"
             },
             "catalog": {
                 "title": "Lines from the story"
@@ -18644,6 +18653,95 @@
                     "playing": "Playing your story on the map. Nothing here is kept.",
                     "returning": "Back to where you were…",
                     "leave": "Leave story"
+                }
+            },
+            "templates": {
+                "twoFriends": {
+                    "1": "There you are! I looked all over the square for you.",
+                    "2": "For me? Did something happen?",
+                    "3": "Nothing happened. That's the news. A whole day with nothing to do!",
+                    "4": "You had me worried for nothing.",
+                    "5": "So… should we do nothing together?",
+                    "6": "I'd like that.",
+                    "title": "Two friends talk",
+                    "about": "The smallest scene: two Pokémon on the blank stage, a few lines, and a face for each."
+                },
+                "memory": {
+                    "1": "Long before the guild, there was a pond, and a morning like this one.",
+                    "2": "Someone waited by the water every day for a friend who was always late.",
+                    "3": "And one morning, the friend came.",
+                    "4": "I remember that morning.",
+                    "title": "A memory, narrated",
+                    "about": "A painting, the narrator's voice, a cut to black and back, and a pause to let it land."
+                },
+                "fork": {
+                    "title": "A road that forks",
+                    "about": "Scenes in a row: a choice whose answers go to different scenes, and a flag the last scene remembers.",
+                    "crossroads": {
+                        "1": "The path splits in two: woods to the left, a river to the right.",
+                        "2": "Which way do we go?"
+                    },
+                    "way": "Which way?",
+                    "way-opt": {
+                        "woods": "Into the woods",
+                        "river": "Down to the river"
+                    },
+                    "woods": {
+                        "1": "The trees close in overhead. Something rustles.",
+                        "2": "Was that a Pokémon? Or just the wind?"
+                    },
+                    "river": {
+                        "1": "The river runs fast and clear over the stones.",
+                        "2": "Look, you can see the fish!"
+                    },
+                    "home": {
+                        "1": "By evening, the team is home again.",
+                        "woods": "Next time, let's try the river.",
+                        "river": "Next time, let's try the woods."
+                    },
+                    "scene": {
+                        "crossroads": "The crossroads",
+                        "woods": "The woods",
+                        "river": "The river",
+                        "home": "Home"
+                    }
+                },
+                "threeAnswers": {
+                    "title": "A question with three answers",
+                    "about": "A choice with three replies, and what the save remembered turned into a question you answer before it plays."
+                },
+                "burstsIn": {
+                    "title": "Someone bursts in",
+                    "about": "A second speaker who walks on mid-scene, and two Pokémon staged around one spot."
+                },
+                "gangSmoke": {
+                    "title": "The gang and the smoke",
+                    "about": "A cast of three, who is on stage from the start, and the Keeper leaving."
+                },
+                "noFight": {
+                    "title": "No fight tonight",
+                    "about": "A scene with no battle in it: the shape of a quiet scene."
+                },
+                "bell": {
+                    "title": "The bell",
+                    "about": "A cast member with a name of their own, a quiet arrival, and a shadow that walks on."
+                },
+                "shapesDark": {
+                    "title": "Shapes in the dark",
+                    "about": "The memory black, silhouettes and shades: staging without sprites."
+                },
+                "chainsLight": {
+                    "title": "Chains of light",
+                    "about": "The most complex scene: chains, music, sounds, a climb into the sky, and a choice each player answers alone."
+                },
+                "lines": {
+                    "about": "Our words and choices from a scene you have seen, on the blank stage, for you to stage."
+                },
+                "name": {
+                    "chime": "Chime",
+                    "nib": "Nib",
+                    "peachShadow": "A peach-shaped shadow",
+                    "erased": "▯▯▯"
                 }
             }
         }
@@ -20434,6 +20532,8 @@
             },
             "notice": {
                 "downloaded": "Your save was downloaded as {{name}}.",
+                "downloadedSigned": "Your save was downloaded as {{name}}, signed by the server as your account's save.",
+                "downloadedUnsigned": "Your save was downloaded as {{name}} from this device's copy. It is not signed by the server, and it loads just the same.",
                 "downloadFailed": "The save could not be downloaded right now. Try again in a moment.",
                 "loading": "Loading the save file, then restarting.",
                 "refused": "The save file could not be loaded right now. Nothing changed."

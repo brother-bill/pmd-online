@@ -113,6 +113,25 @@ export type PlayerStoryPlayOutcome =
     | 'unavailable';
 
 /**
+ * A template the shelf offers this save (doc 90 §5): a pack the game ships,
+ * opened as a copy of the player's own. One from the story is listed only
+ * once the save has seen its scene.
+ */
+export interface PlayerStoryTemplateEntry {
+    /** Stable across builds: what `fromTemplate` names. */
+    readonly id: string;
+    /** Its title, one of our keys. */
+    readonly title: ScenePack['title'];
+    /** What it shows a player how to do, one of our keys. */
+    readonly about: string;
+    /** One of "Lines from the story" (a scene's words unstaged), listed apart from the rest. */
+    readonly lines: boolean;
+}
+
+/** How starting from a template went: the editor opened on a copy (and has closed), or this save is not offered that template. */
+export type PlayerStoryTemplateOutcome = 'opened' | 'missing';
+
+/**
  * What the scene ledger's second tab, "Your stories" (doc 90 §3, Q9),
  * reads: the player's own scene packs, and Play and Edit. They live in
  * `features/player-stories/`, which comes after `story` and so cannot be
@@ -131,6 +150,10 @@ export interface PlayerStoryShelf {
     play(id: string): Promise<PlayerStoryPlayOutcome>;
     /** Open the scene editor on the pack `id`, or on a new one with null. Resolves when the editor closes. */
     edit(id: string | null): Promise<void>;
+    /** The templates this save is offered, hand-written ones first, then the story's in story order (doc 90 §5). */
+    templates(): Promise<readonly PlayerStoryTemplateEntry[]>;
+    /** Open the scene editor on a new story copied from the template `id`. Resolves when the editor closes. */
+    fromTemplate(id: string): Promise<PlayerStoryTemplateOutcome>;
 }
 
 /** No stories: nothing kept, nothing to play, nothing to open. */
@@ -139,6 +162,8 @@ export const NO_PLAYER_STORY_SHELF: PlayerStoryShelf = {
     list: () => Promise.resolve({ entries: [], unreadable: 0 }),
     play: () => Promise.resolve('unavailable'),
     edit: () => Promise.resolve(),
+    templates: () => Promise.resolve([]),
+    fromTemplate: () => Promise.resolve('missing'),
 };
 
 export const PLAYER_STORY_SHELF = new InjectionToken<PlayerStoryShelf>('PLAYER_STORY_SHELF', {
@@ -247,7 +272,12 @@ export class SceneLedgerService {
     }
 
     /** What the save remembers, read once from local RxDB (never the network). */
-    private async memory(): Promise<LedgerMemory> {
+    /**
+     * What the save remembers, read once and never written: the ledger's
+     * own rows, and the template shelf's spoiler gate (doc 90 §5), which
+     * offers a template from the story only once its scene is seen.
+     */
+    async memory(): Promise<LedgerMemory> {
         await this.progress.whenLoaded();
         const profile = await this.save.getProfile();
         const story = migrateStoryRecord(profile.story);

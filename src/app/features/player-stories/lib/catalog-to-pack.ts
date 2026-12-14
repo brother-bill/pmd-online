@@ -183,6 +183,41 @@ function countDropped(entries: readonly ScriptEntry[]): { directions: number; un
     return { directions, unreadVariants };
 }
 
+/** The keys a premise puts a save fact to the player in: its question, and which pair of answers. */
+export interface PremiseWords {
+    readonly prompt: ScenePackText;
+    readonly answers: keyof typeof PREMISE_ANSWER_KEYS;
+}
+
+/** A flag the save sets, as a premise: a story guest's join (its dungeon's name), or a quest's completion (its title); null when neither sets it. */
+export function flagPremiseWords(flag: string): PremiseWords | null {
+    const guest = STORY_GUESTS.find(candidate => candidate.flag === flag);
+    if (guest) return { prompt: { key: dungeonNameKey(guest.dungeonId) }, answers: 'guest' };
+    const quest = STORY_QUESTS.find(candidate => candidate.setsFlags.includes(flag));
+    if (quest) return { prompt: { key: quest.titleKey }, answers: 'happened' };
+    return null;
+}
+
+/** A beat the save has seen, as a premise: its ledger title, "already happened" or "not yet". */
+export function beatPremiseWords(beat: string): PremiseWords {
+    return { prompt: { key: ledgerTitleKey(beat) }, answers: 'happened' };
+}
+
+/** A dungeon the save has cleared, as a premise: its name, "cleared" or "not cleared yet". */
+export function clearedPremiseWords(dungeonId: string): PremiseWords {
+    return { prompt: { key: dungeonNameKey(dungeonId) }, answers: 'cleared' };
+}
+
+/** A save choice's own question and its answers' labels, as the catalog asks it (or the save records it unasked); null when nothing does. */
+export function choicePremiseSource(
+    choiceId: string,
+    choices: ReadonlyMap<string, ScriptChoice> = (defaultChoices ??= catalogChoices(STORY_SCRIPT)),
+): { readonly promptKey: string; readonly options: readonly { readonly id: string; readonly labelKey: string }[] } | null {
+    const found = choices.get(choiceId);
+    if (found) return { promptKey: found.promptKey, options: found.options.map(option => ({ id: option.id, labelKey: option.key })) };
+    return RECORDED_CHOICES[choiceId] ?? null;
+}
+
 /** Builds one scene's blocks, gathering its cast and premises as it goes. */
 class SceneConverter {
     private readonly cast = new Map<string, ScenePackCastMember>();
@@ -306,21 +341,21 @@ class SceneConverter {
             return { premise: this.choicePremise(when.choice), is: slug(when.is, 60) };
         }
         if ('beat' in when) {
-            return this.yesNo(`beat-${slug(when.beat)}`, { key: ledgerTitleKey(when.beat) }, 'happened');
+            const words = beatPremiseWords(when.beat);
+            return this.yesNo(`beat-${slug(when.beat)}`, words.prompt, words.answers);
         }
         if ('cleared' in when) {
-            return this.yesNo(`cleared-${slug(when.cleared)}`, { key: dungeonNameKey(when.cleared) }, 'cleared');
+            const words = clearedPremiseWords(when.cleared);
+            return this.yesNo(`cleared-${slug(when.cleared)}`, words.prompt, words.answers);
         }
         return this.flagPremise(when.flag);
     }
 
     /** A flag the save sets: a story guest's join, or a quest's completion. */
     private flagPremise(flag: string): ScenePackCondition {
-        const guest = STORY_GUESTS.find(candidate => candidate.flag === flag);
-        if (guest) return this.yesNo(`guest-${slug(flag)}`, { key: dungeonNameKey(guest.dungeonId) }, 'guest');
-        const quest = STORY_QUESTS.find(candidate => candidate.setsFlags.includes(flag));
-        if (quest) return this.yesNo(`flag-${slug(flag)}`, { key: quest.titleKey }, 'happened');
-        throw new CatalogConversionError(`flag "${flag}": no story guest or quest sets it, so no key can ask it as a premise`);
+        const words = flagPremiseWords(flag);
+        if (!words) throw new CatalogConversionError(`flag "${flag}": no story guest or quest sets it, so no key can ask it as a premise`);
+        return this.yesNo(`${words.answers === 'guest' ? 'guest' : 'flag'}-${slug(flag)}`, words.prompt, words.answers);
     }
 
     private yesNo(id: string, prompt: ScenePackText, answers: keyof typeof PREMISE_ANSWER_KEYS): ScenePackCondition {
@@ -343,10 +378,7 @@ class SceneConverter {
     private choicePremise(choiceId: string): string {
         const id = `choice-${slug(choiceId)}`;
         if (this.premises.has(id)) return id;
-        const found = this.choices.get(choiceId);
-        const source = found
-            ? { promptKey: found.promptKey, options: found.options.map(option => ({ id: option.id, labelKey: option.key })) }
-            : RECORDED_CHOICES[choiceId];
+        const source = choicePremiseSource(choiceId, this.choices);
         if (!source) throw new CatalogConversionError(`choice "${choiceId}": no catalog scene asks it, so no key can ask it as a premise`);
         // One answer per recorded value: options the catalog records alike are asked once, by the first's label.
         const options = new Map<string, ScenePackText>();

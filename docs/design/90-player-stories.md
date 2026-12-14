@@ -685,8 +685,8 @@ and a hand-written sequencer pack through the real service and the real
 `StoryStateService`. It runs them over a save and an unlock ledger that
 throw on any write, twice (first answers, then last). It also holds the
 folder's source to the rule: only the service touches the save side, and
-only through those four reads. PS-9's template rows join it when
-`templates.ts` lands.
+only through those four reads. PS-9's template rows play there too
+(§5.1), and the shelf's one read, the ledger's `memory()`, is held the same way.
 
 ## §3 Where the code lives
 
@@ -958,6 +958,71 @@ hardest case the proof spec covers. The template list is a table in
 `player-stories/lib/templates.ts`, and a spec plays every row through the
 no-save-writes stand-in (§2).
 
+### §5.1 The shelf as built (PS-9, 2026-12-14)
+
+`player-stories/lib/templates.ts` is the table (`TEMPLATE_ROWS`, the eleven
+rows in §5's order), and `templates.spec.ts` holds it to the ticket: every
+template passes the contract and `validateScenePack`, the stepper plays
+each to its end answering first and then last, none holds an inline
+`text`, and a template from an unseen beat is not offered. Every template
+also plays in `pack-player.no-save-writes.spec.ts` (524 packs there now).
+Where §5 left a choice open, the build chose:
+
+- **Built when asked, never copied.** Each Keeper row runs PS-2's
+  converter on the live spec when it is built, and each "Lines from the
+  story" row runs PS-3's. A copy (`templateCopy`) is the build under a
+  fresh `mintPackId()`, so the template itself never changes.
+- **"Lines from the story" is one template per beat the ledger replays**:
+  the 106 beats `sceneLedgerScripts` holds on 2026-12-14, with a beat's
+  scenes as the scenes of one act (two beats have more than one:
+  `act1.awakening` and `act1.tutorial`), titled by the ledger's title for
+  the beat. A built catalog scene with no beat (a boss floor's first or
+  revisit scene, a guardian's voice) is not offered: nothing in the save
+  says it was seen. The spec holds the rows to the ledger's beats and each
+  row's keys to the ledger's keys for that beat.
+- **The gate** is the ledger's rule, `hasSeenBeat` (played, or witnessed
+  as a guest), read through `SceneLedgerService.memory()`, which is now
+  public. That is the shelf's one read of the save, and the folder rule in
+  `pack-player.no-save-writes.spec.ts` holds the shelf to it. The Keeper
+  rows wait for `act2.ho-oh`, `act2.rascal-chase`, `act2.jirachi-day-7`,
+  `act3.chime`, `act4.calyrex` and `act4.pecharunt`. `ZAPDOS_FIRST`
+  writes no beat (a boss floor's first visit), so "A question with three
+  answers" waits for Mt. Thunder cleared, which no save reaches without
+  that floor's first visit. The spec checks each Keeper row's lines are in
+  a catalog scene under its gate. `fromTemplate` asks the gate again rather
+  than trusting the list, so an id from an old list opens nothing.
+- **Our words only.** The Keeper converter writes premises and some names
+  in English (`keeper-to-pack.ts`, PS-2), so it now also returns the save
+  fact behind each premise (`premiseFacts`), and a template puts each
+  premise in the keys the catalog converter uses for the same fact (now
+  exported: `beatPremiseWords`, `clearedPremiseWords`, `flagPremiseWords`,
+  `choicePremiseSource`), with "None of these" as
+  `story.playerStories.premise.none`. A name the species already carries is
+  dropped, and the others are keys (`CAST_NAME_KEYS`: Chime, Nib, the
+  peach-shaped shadow and the erased name ▯▯▯). A fact or a name with no
+  key fails the spec by name. The packs the converters make outside the
+  shelf are unchanged.
+- **Where §5's table no longer matches the scene.** `CHIME_BELL` has no
+  `{ sfx }` today (its arrival is `solemn` and a shadow walks on), and
+  `PECHARUNT_FIRST` has no `{ white }` (the hero goes up as a light,
+  `{ ascend }`). The spec asserts what the scenes hold, and the rows' blurbs
+  say that.
+- **The hand-written three** use keys under
+  `story.playerStories.templates.*` in all three packs: Two friends talk
+  (Bulbasaur and Squirtle on the blank stage, six lines, a face each), A
+  memory, narrated (`pond-morning` at dawn, the narrator, black, a 1.2 s
+  pause, back, and the Partner's thought), and A road that forks (four
+  scenes: a choice whose answers `goto` the woods or the river, a flag
+  raised on one side and read at home, and an `end`).
+- **The ledger's "Your stories" tab** lists "Start from a template" under
+  the player's own stories: each template's title, its blurb and Use, with
+  "Lines from the story (n)" folded behind one button (`aria-expanded`),
+  because it holds a row per scene seen. `PLAYER_STORY_SHELF` gained
+  `templates()` and `fromTemplate(id)` (the empty shelf offers none). Use
+  opens the editor by key with `startFrom`, the copy, as a new story: kept
+  once the player changes it, exactly as New story is, so a template looked
+  at and closed leaves nothing on the shelf.
+
 ## §6 Local images
 
 A player may put their own picture in a pack, as a stage (`{ image }`) or
@@ -1105,7 +1170,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   nearest proof: every name the 156 Keeper scenes use resolves in the
   game's registries, and the contract's v1 file (every block and direction
   kind) resolves except its one made-up title key, `story.act1.title`.
-  PS-9's template spec runs `validateScenePack` over every row.
+  PS-9's template spec runs `validateScenePack` over every row (§5.1).
 - **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
   `settings`, which this ticket and PS-7 each needed for their first files.
   PS-1's shelf token, dialog key and providers landed with PS-1 (§3).

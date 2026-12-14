@@ -9193,6 +9193,13 @@ export const SAVE_SYNC = {
      */
     resetTimeoutMs: 20_000,
     /**
+     * `POST /pmd/save/export` (parent #5690): Settings → Download save for a
+     * signed-in player, who waits on it with the button pressed. Past this
+     * the file is written from the device's own copy, unsigned, as it is
+     * offline (`SyncService.exportSignedSave`).
+     */
+    exportTimeoutMs: 20_000,
+    /**
      * How long the title's Play waits for a signed-in session's cloud save
      * (`SyncService.readyForPlay`) before it says the server has not answered.
      * A device with a game of its own then plays it; a device with a new

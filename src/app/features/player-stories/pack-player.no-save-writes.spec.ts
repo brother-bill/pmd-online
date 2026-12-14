@@ -19,6 +19,7 @@ import { StorySayService } from '../story/services/story-say.service';
 import type { StoryLine, StoryTextResult } from '../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { builtCatalogScenes, catalogSceneToPack, catalogScenePack } from './lib/catalog-to-pack';
 import { keeperSceneToPack, keeperSpeciesOf } from './lib/keeper-to-pack';
+import { packTemplates } from './lib/templates';
 import { SwitchingPackStage, type StandingStage } from './scenes/switching-pack-stage';
 import { PLAYER_STORY_IMAGE_BACKEND } from './services/player-image.store';
 import { PACK_MAP_STAGES, PACK_STAGE_FACTORY, ScenePackPlayerService, type PackMapStages, type PackStageInput } from './services/scene-pack-player.service';
@@ -34,8 +35,8 @@ import { PACK_MAP_STAGES, PACK_STAGE_FACTORY, ScenePackPlayerService, type PackM
  * and choice with its first option, then with its last, so both sides of
  * every branch a premise or a choice opens are walked.
  *
- * PS-9's template table (doc 90 §5) is built from these same converters;
- * when it lands, its rows play here too.
+ * PS-9's template table (doc 90 §5) is built from these same converters,
+ * and every template it can offer plays here too.
  *
  * The stage is a recording stand-in (`PACK_STAGE_FACTORY`): what it draws
  * is the painted stage's own business, and it holds nothing of the save.
@@ -148,7 +149,11 @@ function mapPack(): { name: string; pack: ScenePack } {
     };
 }
 
-const PACKS = [...keeperPacks(), ...catalogPacks(), fixturePack(), forkPack(), mapPack()];
+function templatePacks(): { name: string; pack: ScenePack }[] {
+    return packTemplates().map(template => ({ name: `template ${template.id}`, pack: template.build() }));
+}
+
+const PACKS = [...keeperPacks(), ...catalogPacks(), ...templatePacks(), fixturePack(), forkPack(), mapPack()];
 
 const roster = [
     { id: 'r-hero', species: 'Pikachu', dexNo: 25, partySlot: 0, recruitedAt: '2026-01-01', shiny: true },
@@ -375,6 +380,12 @@ describe('pack-player.no-save-writes: a player\'s story never writes the real sa
         for (const file of files) {
             const source = readFileSync(file, 'utf-8');
             const name = relative(base, file);
+            if (name === join('services', 'player-story-shelf.ts')) {
+                // The template shelf's spoiler gate (doc 90 section 5): what the save remembers, through the ledger's own read.
+                const calls = [...source.matchAll(/this\.ledger\.(\w+)\(/g)].map(match => match[1]!);
+                expect(calls.length).toBeGreaterThan(0);
+                for (const call of calls) expect(call, `${name} calls the ledger's ${call}`).toBe('memory');
+            }
             if (name === join('services', 'scene-pack-player.service.ts')) {
                 const calls = [...source.matchAll(/this\.(?:save|storyState)\.(\w+)\(/g)].map(match => match[1]!);
                 expect(calls.length).toBeGreaterThan(0);
