@@ -32,7 +32,8 @@ import { openHubMenu } from '../helpers/hub-menu';
  *
  * Walked: every station dialog the test API can open (`hubStationKeys()`, so
  * a station added later is walked without an edit here), the scene ledger
- * (R86) that the Team Log's Story page opens over itself, the main menu's
+ * (R86) that the Team Log's Story page opens over itself, the scene editor
+ * its Your stories tab opens (doc 90 §4), the main menu's
  * rows, and the hub menu, whose cursor is a value rather than DOM focus, so
  * it answers both keys itself by the same rule (`LibKeyActivation`). The
  * ground menu's half is `dungeon-ground-menu-focus.spec.ts`.
@@ -200,6 +201,25 @@ test.describe('Enter and Space press every button-like control', () => {
             const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane', '.ledger-row');
             expect(ledger.tested, 'scene ledger: controls pressed').toBeGreaterThan(1);
             misses.push(...ledger.misses);
+            // The ledger's second tab opens the scene editor (doc 90 §4,
+            // PS-8). Its outline rows, the scene's entry (Fold, Move, Add a
+            // scene, the stage and music pickers) and its Play are walked;
+            // nothing acts, since every click is swallowed.
+            const ledgerPane = page.locator('.pmd-dialog-pane').last();
+            await ledgerPane.getByRole('tab', { name: /^Your stories/ }).press('Enter');
+            await page.locator('[data-testid="player-story-new"]').press('Enter');
+            const editor = page.locator('[data-testid="scene-editor"][data-state="opened"]');
+            await editor.waitFor({ state: 'visible' });
+            await editor.locator('[data-row="a0s0"]').press('Enter');
+            await editor.locator('[data-field="sceneTitle"]').waitFor({ state: 'visible' });
+            // The rows last: focusing one moves the cursor, and the entry
+            // follows it, so the scene's buttons are pressed first.
+            const sceneEditor = await walk(page, 'scene editor', '.pmd-dialog-pane', '.outline-row');
+            expect(sceneEditor.tested, 'scene editor: controls pressed').toBeGreaterThan(8);
+            misses.push(...sceneEditor.misses);
+            const outline = await walk(page, 'scene editor outline', '.pmd-dialog-pane .outline');
+            expect(outline.tested, 'scene editor outline: rows pressed').toBe(2);
+            misses.push(...outline.misses);
             await page.evaluate(() => (window as any).__pmdTestApi.closeDialogs());
             await expect(page.locator('.pmd-dialog-pane')).toHaveCount(0);
         } finally {

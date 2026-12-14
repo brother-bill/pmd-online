@@ -2106,6 +2106,14 @@ export const BALANCE = {
          * far side is about 1,200 px, 17 s at the walk's 72 px a second.
          */
         mapWalkDeadlineMs: 20_000,
+        /**
+         * The scene editor's autosave (doc 90 §4.4, 2.2.1): this long after
+         * the last edit, the draft is written if the contract accepts it.
+         * Typing a line saves once the player stops, not on every key.
+         */
+        editorAutosaveMs: 800,
+        /** Undo steps the scene editor keeps (doc 90 §4.2); the oldest goes first. */
+        editorUndoSteps: 200,
     },
 
     /**

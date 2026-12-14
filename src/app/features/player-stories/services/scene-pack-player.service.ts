@@ -1,7 +1,7 @@
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import type Phaser from 'phaser';
-import type { ScenePack, ScenePackImageSlot } from '@singularity/pmd-contracts';
+import type { ScenePack, ScenePackBlock, ScenePackImageSlot } from '@singularity/pmd-contracts';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { MusicService } from '../../../core/services/music/music.service';
@@ -118,6 +118,9 @@ export function packStandsOnMaps(pack: ScenePack): boolean {
     return pack.acts.some(act => act.scenes.some(scene => 'map' in scene.stage));
 }
 
+/** How a preview went: read in the box, or the save has no Partner yet to speak. */
+export type ScenePackPreviewOutcome = 'read' | 'noCast';
+
 @Injectable({ providedIn: 'root' })
 export class ScenePackPlayerService {
     private readonly scenes = inject(SceneService);
@@ -200,6 +203,37 @@ export class ScenePackPlayerService {
         } finally {
             session.retire();
         }
+    }
+
+    /**
+     * Read blocks of `pack` in the story box, over whatever is open (the
+     * scene editor's line preview, doc 90 §4.1): each line as the box shows
+     * it, with its speaker's portrait, and a choice as its prompt and
+     * options, answered nowhere. Nothing is staged, so nothing waits on the
+     * canvas, and the same display reads as `play` are the only reads.
+     */
+    async preview(pack: ScenePack, blocks: readonly ScenePackBlock[]): Promise<ScenePackPreviewOutcome> {
+        const [cast, params, profile] = await Promise.all([this.storyState.peekCast(), this.storyState.storyParams(), this.save.getProfile()]);
+        if (!cast) return 'noCast';
+        const speech = new PackSpeech(pack, {
+            script: new StoryScript(this.trans, cast.current, params),
+            teamName: profile.teamName,
+            speciesName: species => this.storyState.speciesName(species),
+        });
+        const lines = blocks.flatMap(block => {
+            if (block.kind === 'line') return [speech.line(block)];
+            if (block.kind === 'choice') return [speech.choice(block)];
+            if (block.kind === 'direction' && block.do === 'prompt') return [speech.prompt(block)];
+            return [];
+        });
+        if (lines.length === 0) return 'read';
+        const session = this.storySay.createSession();
+        try {
+            await session.say(lines);
+        } finally {
+            session.retire();
+        }
+        return 'read';
     }
 
     /**
