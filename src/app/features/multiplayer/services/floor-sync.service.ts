@@ -3217,6 +3217,23 @@ export class FloorSyncService {
         };
     }
 
+    /**
+     * The hash the 5 s check compares, with the stream position it belongs
+     * to and the intent watermarks it mixes (doc 39 §2.3). Read-only, for a
+     * two-client probe (`mp-two-clients.mjs --intent-loss`): two clients at
+     * the same `seq` must report the same `hash`. Null off a floor.
+     */
+    stateFingerprint(): { floor: number; seq: number; hash: number; intentSeen: Record<string, number> } | null {
+        const state = this.state;
+        if (!state) return null;
+        return {
+            floor: state.floor,
+            seq: state.seq,
+            hash: floorStateHash(state, { scene: this.partySpeaksScene() }),
+            intentSeen: { ...(state.intentSeen ?? {}) },
+        };
+    }
+
     private handleIntent(from: string, intent: FloorIntent, seq: number | undefined): void {
         // A betting spectator must not influence the fight via attacks, items,
         // revives, swaps, or other gameplay intents (even with a modified client).

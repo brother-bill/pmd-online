@@ -139,7 +139,7 @@ import { SAMPLE_RUN_RESULTS, isAuditDialog, sampleCafeLobbyData } from './audit-
 import { FloorSyncService } from '../../features/multiplayer/services/floor-sync.service';
 import { DungeonActionService } from '../../features/dungeon/services/dungeon-action.service';
 import { ChatService } from '../../features/multiplayer/services/chat.service';
-import { PartySessionService, type TestIceServers } from '../../features/multiplayer/services/party-session.service';
+import { PartySessionService, type TestIceServers, type TestIntentLoss } from '../../features/multiplayer/services/party-session.service';
 import { MpEventLogService } from '../../features/multiplayer/services/mp-event-log.service';
 import { PartyRejoinService } from '../../features/multiplayer/services/party-rejoin.service';
 import { WorldConfigService } from '../../features/multiplayer/services/world-config.service';
@@ -2990,6 +2990,7 @@ export class TestApiService implements TestApiHookSink {
                     // instead of sending an owed save to the beach.
                     this.session.unstageWorld();
                     this.session.unstageParty();
+                    this.session.resetTestIntentLoss();
 
                     phase('return to hub');
                     const returning = scene?.leaveDebugRun ? (scene.leaveDebugRun(), true) :
@@ -4820,6 +4821,22 @@ export class TestApiService implements TestApiHookSink {
             useIceServers: (config: TestIceServers) => this.session.useTestIceServers(config),
 
             /**
+             * Drop `percent`% of the floor intents THIS page sends, at random,
+             * as a lossy upstream hop would (doc 39 §4 step 9,
+             * `PartySessionService.useTestIntentLoss`); 0 turns it off. A
+             * host applies its own intents without the wire, so only a
+             * non-host loses any. Returns `{ percent, sent, dropped }`, which
+             * keep counting across rate changes; `intentLoss()` reads them.
+             * Refused above 0 unless dev or `environment.debugHooks`;
+             * `resetGame` and a reload turn it off.
+             *
+             *   __pmdTestApi.setIntentLoss(30)   // drop ~30% from now on
+             *   __pmdTestApi.intentLoss()        // { percent: 30, sent: 41, dropped: 12 }
+             */
+            setIntentLoss: (percent: number): TestIntentLoss => this.session.useTestIntentLoss(percent),
+            intentLoss: (): TestIntentLoss => this.session.testIntentLossStats(),
+
+            /**
              * Verify the Guild Register's attestations under an ephemeral
              * public key (base64, raw 32 bytes) the two-peer dojo e2e
              * generated at runtime; its `page.route` stub of
@@ -4944,6 +4961,12 @@ export class TestApiService implements TestApiHookSink {
                 /** Ordered-stream position — two clients only compare here. */
                 seq: this.floorSync.appliedSeq(),
                 delivery: this.floorSync.intentDeliveryStats(),
+                /** `{ floor, seq, hash, intentSeen }`: equal seqs must hash equal. */
+                fingerprint: this.floorSync.stateFingerprint(),
+                /** Why this client gave up on the floor stream (null: it has not). */
+                desync: this.floorSync.desync(),
+                /** The outbox gave up on an intent and is waiting on a snapshot. */
+                intentRecovering: this.floorSync.intentRecovering(),
                 liveEnemies: this.turnEngine?.debugEnemyStates() ?? [],
                 sharedEnemies: this.floorSync.enemyStates(),
                 /** An ordered event is still mid-replay in the scene. */
