@@ -1,0 +1,374 @@
+import { isRecord } from '../util/is-record';
+
+/**
+ * The save's memory of the seeded runs (doc 87 §4.4 and §5.1, ticket SR-3):
+ * the Daily Descent's one attempt a day and the Weekly Trial's best, kept in
+ * `townRecords.daily.seeded` beside the Daily Dig's row (`daily-records.ts`).
+ *
+ * Pure, like `daily-records.ts`: every function takes the record and hands
+ * back a new one, and `TownRecordsService` is the only thing that reads or
+ * writes the document. It is client-authoritative on purpose (doc 87 §5.1):
+ * phase 1 ranks nothing and pays nothing, so editing a save to play the
+ * daily again cheats only its owner. Phase 2 (SR-4) moves the one-attempt
+ * rule to the server.
+ *
+ * Three things live here, per mode:
+ *
+ * - **The attempt in play** (`attempt`): begun when the run starts, before
+ *   its first floor, with the contents salt the attempt rolls its items
+ *   from. Each floor the run reaches writes a checkpoint into it (the bag,
+ *   the team's copies and vitals, the turns and the time), so a reload comes
+ *   back to the floor it was on rather than spending the day's attempt (doc
+ *   87 §4.1: "a reload resumes the attempt").
+ * - **The finished attempt** (`result`): the deepest floor, the turns, the
+ *   time and how it ended. The daily's is today's; the weekly's is the last.
+ * - **The weekly's best** (`best`): the deepest floor of the week, the
+ *   faster time breaking a tie (`betterSeededResult`).
+ *
+ * **The one daily attempt is enforced here** (doc 87 §7 Q4): `beginSeededAttempt`
+ * refuses a daily for a day that already has an attempt, finished or not.
+ * An attempt belongs to its own day or week: one left unfinished when the
+ * day rolls is simply not today's, and today's is open.
+ */
+
+export type SeededMode = 'daily' | 'weekly';
+
+/** How an attempt ended: the 99th floor's stairs, a collapse, or given up (Rest, an Escape Orb). */
+export type SeededEnd = 'cleared' | 'fainted' | 'gave-up';
+
+/** One of the run's team as it stood at a checkpoint: a copy's whole in-run identity. */
+export interface SeededTeamMember {
+    /** The roster id the run knows it by: a real member's (the daily's copies) or a preset slot's. */
+    rosterId: string;
+    species: string;
+    dexNo: number;
+    level: number;
+    xp: number;
+    moves: string[];
+    moveLinks?: boolean[];
+    heldItem?: string | null;
+}
+
+/**
+ * Where a reload picks the attempt up: the floor the run had reached, as it
+ * stood on arrival (the floor itself is built again from the seed, as every
+ * parked run's is). The shapes are the run state's (`PmdRunState`), so the
+ * scene's own resume reads them.
+ */
+export interface SeededCheckpoint {
+    floor: number;
+    belly: number;
+    /** One entry per bag stack, the run state's layout. */
+    inventory: { itemKey: string; count: number; sticky?: boolean }[];
+    /** HP and PP on arrival, by roster id. */
+    party?: { rosterId: string; hp: number; maxHp: number; pp: number[] }[];
+    /** The copies' levels, moves and items on arrival, leader first. */
+    team?: SeededTeamMember[];
+    turnCount: number;
+    maxBellyRaise?: number;
+    money?: number;
+}
+
+/** The attempt in play. */
+export interface SeededAttempt {
+    /** The game day key (`2026-12-14`) or the game week key (`2026-W51`). */
+    key: string;
+    /** The contents salt the attempt rolls its items from; null for the weekly's pinned contents. */
+    salt: number | null;
+    /** When it began, for the Team Log and for debugging. */
+    startedAt: string;
+    /** The deepest floor reached so far. */
+    floor: number;
+    turns: number;
+    /** Play time from the first floor, in ms, as of the last checkpoint. */
+    elapsedMs: number;
+    /** The team's species, leader first: the share line names them. */
+    team: string[];
+    checkpoint?: SeededCheckpoint;
+}
+
+/** A finished attempt, as the result screen shows it and the share line says it. */
+export interface SeededResult {
+    key: string;
+    /** The deepest floor reached (the 99th for a clear). */
+    floor: number;
+    turns: number;
+    elapsedMs: number;
+    end: SeededEnd;
+    team: string[];
+    at: string;
+}
+
+/** One mode's record. */
+export interface SeededModeRecord {
+    attempt?: SeededAttempt;
+    /** The daily: today's finished attempt (by its `key`). The weekly: the last one finished. */
+    result?: SeededResult;
+    /** The weekly: the best attempt of its week (by its `key`). Unused by the daily. */
+    best?: SeededResult;
+}
+
+/** `townRecords.daily.seeded`. */
+export interface PmdSeededRecord {
+    daily?: SeededModeRecord;
+    weekly?: SeededModeRecord;
+}
+
+/** Where a mode stands for a day or a week. */
+export type SeededStatus =
+    | { readonly kind: 'open' }
+    | { readonly kind: 'in-progress'; readonly attempt: SeededAttempt }
+    | { readonly kind: 'done'; readonly result: SeededResult };
+
+const SEEDED_ENDS: readonly SeededEnd[] = ['cleared', 'fainted', 'gave-up'];
+
+// ── the tolerant reader ────────────────────────────────────────────────────
+
+function whole(value: unknown, min = 0): number | null {
+    return typeof value === 'number' && Number.isFinite(value) && value >= min ? Math.floor(value) : null;
+}
+
+function strings(value: unknown): string[] {
+    return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : [];
+}
+
+function teamMemberOf(raw: unknown): SeededTeamMember | null {
+    if (!isRecord(raw)) return null;
+    const level = whole(raw['level'], 1);
+    const dexNo = whole(raw['dexNo'], 0);
+    if (typeof raw['rosterId'] !== 'string' || typeof raw['species'] !== 'string' || level === null || dexNo === null) {
+        return null;
+    }
+    const links = raw['moveLinks'];
+    const held = raw['heldItem'];
+    return {
+        rosterId: raw['rosterId'],
+        species: raw['species'],
+        dexNo,
+        level,
+        xp: whole(raw['xp']) ?? 0,
+        moves: strings(raw['moves']),
+        ...(Array.isArray(links) ? { moveLinks: links.map(link => link === true) } : {}),
+        ...(typeof held === 'string' || held === null ? { heldItem: held } : {}),
+    };
+}
+
+function checkpointOf(raw: unknown): SeededCheckpoint | undefined {
+    if (!isRecord(raw)) return undefined;
+    const floor = whole(raw['floor'], 1);
+    const belly = typeof raw['belly'] === 'number' && Number.isFinite(raw['belly']) ? raw['belly'] : null;
+    if (floor === null || belly === null || !Array.isArray(raw['inventory'])) return undefined;
+    const inventory = raw['inventory'].flatMap(entry => {
+        if (!isRecord(entry) || typeof entry['itemKey'] !== 'string') return [];
+        const count = whole(entry['count'], 1);
+        if (count === null) return [];
+        return [{ itemKey: entry['itemKey'], count, ...(entry['sticky'] === true ? { sticky: true } : {}) }];
+    });
+    const party = Array.isArray(raw['party'])
+        ? raw['party'].flatMap(entry => {
+              if (!isRecord(entry) || typeof entry['rosterId'] !== 'string') return [];
+              const hp = whole(entry['hp']);
+              const maxHp = whole(entry['maxHp'], 1);
+              if (hp === null || maxHp === null) return [];
+              const pp = Array.isArray(entry['pp']) ? entry['pp'].map(value => whole(value) ?? 0) : [];
+              return [{ rosterId: entry['rosterId'], hp, maxHp, pp }];
+          })
+        : undefined;
+    const team = Array.isArray(raw['team'])
+        ? raw['team'].map(teamMemberOf).filter((member): member is SeededTeamMember => member !== null)
+        : undefined;
+    const maxBellyRaise = whole(raw['maxBellyRaise']);
+    const money = whole(raw['money']);
+    return {
+        floor,
+        belly,
+        inventory,
+        ...(party ? { party } : {}),
+        ...(team ? { team } : {}),
+        turnCount: whole(raw['turnCount']) ?? 0,
+        ...(maxBellyRaise !== null ? { maxBellyRaise } : {}),
+        ...(money !== null ? { money } : {}),
+    };
+}
+
+function attemptOf(raw: unknown): SeededAttempt | undefined {
+    if (!isRecord(raw) || typeof raw['key'] !== 'string' || !raw['key']) return undefined;
+    const salt = raw['salt'];
+    const checkpoint = checkpointOf(raw['checkpoint']);
+    return {
+        key: raw['key'],
+        salt: typeof salt === 'number' && Number.isInteger(salt) ? salt : null,
+        startedAt: typeof raw['startedAt'] === 'string' ? raw['startedAt'] : '',
+        floor: whole(raw['floor'], 1) ?? 1,
+        turns: whole(raw['turns']) ?? 0,
+        elapsedMs: whole(raw['elapsedMs']) ?? 0,
+        team: strings(raw['team']),
+        ...(checkpoint ? { checkpoint } : {}),
+    };
+}
+
+function resultOf(raw: unknown): SeededResult | undefined {
+    if (!isRecord(raw) || typeof raw['key'] !== 'string' || !raw['key']) return undefined;
+    const end = raw['end'];
+    const floor = whole(raw['floor'], 1);
+    if (floor === null || typeof end !== 'string' || !SEEDED_ENDS.includes(end as SeededEnd)) return undefined;
+    return {
+        key: raw['key'],
+        floor,
+        turns: whole(raw['turns']) ?? 0,
+        elapsedMs: whole(raw['elapsedMs']) ?? 0,
+        end: end as SeededEnd,
+        team: strings(raw['team']),
+        at: typeof raw['at'] === 'string' ? raw['at'] : '',
+    };
+}
+
+function modeRecordOf(raw: unknown): SeededModeRecord | undefined {
+    if (!isRecord(raw)) return undefined;
+    const attempt = attemptOf(raw['attempt']);
+    const result = resultOf(raw['result']);
+    const best = resultOf(raw['best']);
+    return {
+        ...(attempt ? { attempt } : {}),
+        ...(result ? { result } : {}),
+        ...(best ? { best } : {}),
+    };
+}
+
+/**
+ * The seeded record from whatever the save holds: a field this build cannot
+ * read is dropped, never thrown on. The save's `townRecords` is opaque to
+ * the server (`z.unknown()`), so nothing upstream checked it.
+ */
+export function seededRecordOf(raw: unknown): PmdSeededRecord {
+    if (!isRecord(raw)) return {};
+    const daily = modeRecordOf(raw['daily']);
+    const weekly = modeRecordOf(raw['weekly']);
+    return { ...(daily ? { daily } : {}), ...(weekly ? { weekly } : {}) };
+}
+
+// ── reading ────────────────────────────────────────────────────────────────
+
+/**
+ * Where `mode` stands for `key` (a day key for the daily, a week key for the
+ * weekly). An exact key match, as `digPlayed` is: a record of another day or
+ * week is not this one's, ahead or behind.
+ *
+ * - The daily is `done` once today's attempt has a result, `in-progress`
+ *   while today's attempt is in play, else `open`.
+ * - The weekly is never `done` (its attempts are unlimited): `in-progress`
+ *   while this week's attempt is in play, else `open`.
+ */
+export function seededStatus(record: PmdSeededRecord, mode: SeededMode, key: string): SeededStatus {
+    const own = record[mode];
+    if (!key || !own) return { kind: 'open' };
+    if (mode === 'daily' && own.result?.key === key) return { kind: 'done', result: own.result };
+    if (own.attempt?.key === key) return { kind: 'in-progress', attempt: own.attempt };
+    return { kind: 'open' };
+}
+
+/** The weekly's best attempt of week `key`, or null when the week has none finished. */
+export function seededWeeklyBest(record: PmdSeededRecord, key: string): SeededResult | null {
+    const best = record.weekly?.best;
+    return best && best.key === key ? best : null;
+}
+
+/**
+ * Is `a` a better attempt than `b`? Deeper first (the run is ranked by
+ * depth, doc 87 §1), then a clear over a stop on the same floor, then the
+ * faster time, then fewer turns. A missing `b` loses to anything.
+ */
+export function betterSeededResult(a: SeededResult, b: SeededResult | null | undefined): boolean {
+    if (!b) return true;
+    if (a.floor !== b.floor) return a.floor > b.floor;
+    const aCleared = a.end === 'cleared';
+    if (aCleared !== (b.end === 'cleared')) return aCleared;
+    if (a.elapsedMs !== b.elapsedMs) return a.elapsedMs < b.elapsedMs;
+    return a.turns < b.turns;
+}
+
+// ── writing ────────────────────────────────────────────────────────────────
+
+function withMode(record: PmdSeededRecord, mode: SeededMode, next: SeededModeRecord): PmdSeededRecord {
+    return { ...record, [mode]: next };
+}
+
+/**
+ * Begin an attempt, and say whether it began. The record comes back
+ * unchanged (the same object) when it did not:
+ *
+ * - **The daily, once a day** (doc 87 §7 Q4): refused while today has an
+ *   attempt in play or finished. The one in play is resumed instead
+ *   (`seededStatus`), never begun again.
+ * - **The weekly**: refused only while this week's attempt is in play (it
+ *   is resumed instead). A finished week begins again freely.
+ *
+ * An attempt of another day or week left in the record is replaced: it is
+ * not today's, and nothing resumes it.
+ */
+export function beginSeededAttempt(
+    record: PmdSeededRecord,
+    mode: SeededMode,
+    attempt: SeededAttempt,
+): { record: PmdSeededRecord; began: boolean } {
+    if (seededStatus(record, mode, attempt.key).kind !== 'open') return { record, began: false };
+    const own = record[mode] ?? {};
+    return { record: withMode(record, mode, { ...own, attempt }), began: true };
+}
+
+/**
+ * Fold a floor's checkpoint into the attempt in play. Ignored (the same
+ * object back) when no attempt of `key` is in play: a checkpoint that
+ * outlived its attempt (the result already written) must not revive it.
+ * The deepest floor only moves down.
+ */
+export function checkpointSeededAttempt(
+    record: PmdSeededRecord,
+    mode: SeededMode,
+    key: string,
+    checkpoint: SeededCheckpoint,
+    elapsedMs: number,
+): PmdSeededRecord {
+    const own = record[mode];
+    const attempt = own?.attempt;
+    if (!own || !attempt || attempt.key !== key) return record;
+    return withMode(record, mode, {
+        ...own,
+        attempt: {
+            ...attempt,
+            floor: Math.max(attempt.floor, checkpoint.floor),
+            turns: Math.max(0, Math.floor(checkpoint.turnCount)),
+            elapsedMs: Math.max(0, Math.floor(elapsedMs)),
+            ...(checkpoint.team && checkpoint.team.length > 0 ? { team: checkpoint.team.map(member => member.species) } : {}),
+            checkpoint,
+        },
+    });
+}
+
+/**
+ * Record a finished attempt and close the one in play. Returns the record
+ * and whether the result was written.
+ *
+ * - **The daily** writes today's result once: a day that already has one
+ *   comes back unchanged, so a second ending (another tab) cannot replace
+ *   it. It is written even with no attempt in play (a begin whose write
+ *   failed), because the run was played and the day is spent.
+ * - **The weekly** writes the last result, and the best of its week when
+ *   this one is better (`betterSeededResult`), or the first of a new week.
+ */
+export function finishSeededAttempt(
+    record: PmdSeededRecord,
+    mode: SeededMode,
+    result: SeededResult,
+): { record: PmdSeededRecord; recorded: boolean } {
+    const own = record[mode] ?? {};
+    if (mode === 'daily' && own.result?.key === result.key) return { record, recorded: false };
+    const closesAttempt = own.attempt?.key === result.key;
+    const { attempt: _closed, ...rest } = own;
+    const next: SeededModeRecord = { ...(closesAttempt ? rest : own), result };
+    if (mode === 'weekly') {
+        const best = own.best && own.best.key === result.key ? own.best : null;
+        if (betterSeededResult(result, best)) next.best = result;
+    }
+    return { record: withMode(record, mode, next), recorded: true };
+}

@@ -72,6 +72,8 @@ export const AppEvents = {
     RETURN_TO_HUB: 'return-to-hub',
     /** Reopen the frozen-run review (bulletin board Expeditions tab). */
     OPEN_EXPEDITION_REVIEW: 'open-expedition-review',
+    /** The board's seeded-run notice (doc 87 §4.4): the square opens the gate on that run's row. */
+    OPEN_SEEDED_ENTRY: 'open-seeded-entry',
     SUSPEND_RUN: 'suspend-run',
     /** Ground menu → Party → Switch: hand the input to a party ally (doc 30 §1.5). */
     SWITCH_DUNGEON_LEADER: 'switch-dungeon-leader',
@@ -311,6 +313,7 @@ export interface EventMap {
     [AppEvents.SEALED_STAIRS_TAKEN]: { floor: number };
     [AppEvents.RETURN_TO_HUB]: Record<string, never>;
     [AppEvents.OPEN_EXPEDITION_REVIEW]: Record<string, never>;
+    [AppEvents.OPEN_SEEDED_ENTRY]: { mode: 'daily' | 'weekly' };
     /** Rest: park the run (quicksave) and return home; resume from the board. */
     [AppEvents.SUSPEND_RUN]: Record<string, never>;
     /**

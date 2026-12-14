@@ -4,6 +4,8 @@ import type { StoryQuestDef } from '../../../../story/config/story-quests';
 import { BALANCE } from '../../../../../shared/config/balance.config';
 import { PIT_BOSS_INTERVAL, PIT_ENTRY_LEVEL, PIT_ID, PIT_SEGMENT_FLOORS, pitName } from '../../../../../shared/config/pit-config';
 import { RAID_FLOORS, RAID_ID } from '../../../../../shared/config/raid-config';
+import { SEEDED_RUN_FLOORS } from '@singularity/pmd-contracts';
+import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID } from '../../../lib/seeded-run';
 import {
     bossMatchup,
     firstClearCapPreview,
@@ -23,7 +25,12 @@ import { bossAlwaysShiny, bossForme } from '../../../lib/boss/boss-variant';
  */
 
 /** What an info pane is open on. */
-export type EntryTarget = { kind: 'dungeon'; row: DungeonRow } | { kind: 'pit' } | { kind: 'raid' };
+export type EntryTarget =
+    | { kind: 'dungeon'; row: DungeonRow }
+    | { kind: 'pit' }
+    | { kind: 'raid' }
+    | { kind: 'daily' }
+    | { kind: 'weekly' };
 
 /** One line of the info pane's fact list. */
 export interface EntryFact {
@@ -80,6 +87,11 @@ export interface GateInfoContext {
     readonly raidClaimed: boolean;
     readonly raidBoss: string;
     readonly raidName: string;
+    /**
+     * The seeded runs' info (doc 87 §4.4, SR-3): the week's preset team by
+     * name, and its members' level. Optional: the old callers have none.
+     */
+    readonly seeded?: SeededInfoContext;
     storyQuestsFor(dungeonId: string): StoryQuestDef[];
     /**
      * The story descent a run of this dungeon would be right now, in floors
@@ -329,8 +341,77 @@ export function raidEntryInfo(ctx: GateInfoContext): EntryInfo {
     };
 }
 
+/** What the seeded runs' info reads (`GateInfoContext.seeded`). */
+export interface SeededInfoContext {
+    /** The week's preset by name, or '' when no week resolves. */
+    readonly presetName: string;
+    /** The preset's members, leader first, as "Bulbasaur Lv 10". */
+    readonly presetTeam: readonly { readonly species: string; readonly level: number }[];
+}
+
+/**
+ * The Daily Descent and the Weekly Trial (doc 87 §4.1, SR-3): 99 floors in
+ * the Pit's shape, the team synced or preset, a fixed kit, nothing kept.
+ * The facts are the at-a-glance line's two (floors, the level everyone
+ * enters at); where the attempt stands and the time left are the event
+ * panel's (`seeded-gate.ts`).
+ */
+export function seededEntryInfo(ctx: Pick<GateInfoContext, 't' | 'seeded'>, mode: 'daily' | 'weekly'): EntryInfo {
+    const { t } = ctx;
+    const fact = factOf(t);
+    const weekly = mode === 'weekly';
+    const team = ctx.seeded?.presetTeam ?? [];
+    const presetLevel = team[0]?.level ?? null;
+    const facts = [
+        fact('floors', t('dungeon_select.info.value.seeded_floors', { floors: SEEDED_RUN_FLOORS })),
+        weekly
+            ? fact(
+                  'entry_level',
+                  presetLevel === null
+                      ? t('dungeon_select.info.value.seeded_preset')
+                      : t('dungeon_select.info.value.seeded_preset_level', { level: presetLevel }),
+              )
+            : fact('entry_level', t('dungeon_select.info.value.pit_level', { level: BALANCE.seededRunEntryLevel })),
+    ];
+    const rules = weekly
+        ? [
+              t('dungeon_select.info.seeded_rule.preset', {
+                  preset: ctx.seeded?.presetName ?? '',
+                  team: team.map(member => member.species).join(', '),
+              }),
+              t('dungeon_select.info.seeded_rule.kit_preset'),
+              t('dungeon_select.info.seeded_rule.pinned'),
+              t('dungeon_select.info.seeded_rule.unlimited'),
+          ]
+        : [
+              t('dungeon_select.info.seeded_rule.copies', { level: BALANCE.seededRunEntryLevel }),
+              t('dungeon_select.info.seeded_rule.kit'),
+              t('dungeon_select.info.seeded_rule.rerolled'),
+              t('dungeon_select.info.seeded_rule.one_attempt'),
+          ];
+    rules.push(
+        t('dungeon_select.info.seeded_rule.keeps_nothing'),
+        t('dungeon_select.info.seeded_rule.solo'),
+        t('dungeon_select.info.seeded_rule.resume'),
+    );
+    return {
+        kind: mode,
+        result: { id: weekly ? SEEDED_WEEKLY_ID : SEEDED_DAILY_ID } as unknown as DungeonDef,
+        title: t(weekly ? 'dungeon.seeded.name.weekly' : 'dungeon.seeded.name.daily'),
+        band: t('set_out.seeded.band'),
+        recommended: null,
+        levelCap: null,
+        possibleCap: null,
+        partyCapNote: null,
+        facts,
+        rules,
+        storyQuests: [],
+    };
+}
+
 /** The info for any target, the one switch both gates share. */
 export function entryInfo(ctx: GateInfoContext, target: EntryTarget): EntryInfo {
     if (target.kind === 'dungeon') return dungeonEntryInfo(ctx, target.row);
+    if (target.kind === 'daily' || target.kind === 'weekly') return seededEntryInfo(ctx, target.kind);
     return target.kind === 'pit' ? pitEntryInfo(ctx) : raidEntryInfo(ctx);
 }

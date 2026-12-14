@@ -1,7 +1,8 @@
 /**
  * The dungeon gate as a world map (docs/design/41-world-map.md).
  *
- * One row per NODE — ten regions, the Pit and the weekly Raid — in FOCUS
+ * One row per NODE — ten regions, the Pit, the weekly Raid and the two
+ * seeded runs (doc 87 §4.4) — in FOCUS
  * order, with its design-space centre on the 1920x1080 stage, which side its
  * label sits on, its emblem and the terrain the backdrop paints under it.
  * Edges are NOT authored: `worldMapEdges()` derives them from each region's
@@ -25,14 +26,17 @@ import type { Gate } from '../../lib/progression-gate/gate';
 import type { RegionDef } from '../regions/regions.config';
 import { REGIONS, placementFor } from '../regions/regions.config';
 
-export type WorldMapNodeKind = 'region' | 'pit' | 'raid';
+export type WorldMapNodeKind = 'region' | 'pit' | 'raid' | 'daily' | 'weekly';
 
-/** A region's id, or one of the two special nodes. */
+/** A region's id, or one of the four special nodes. */
 export const WORLD_MAP_PIT_NODE = 'pit';
 export const WORLD_MAP_RAID_NODE = 'raid';
+/** The seeded runs' nodes (doc 87 §4.4, SR-3): the Daily Descent and the Weekly Trial. */
+export const WORLD_MAP_DAILY_NODE = 'daily';
+export const WORLD_MAP_WEEKLY_NODE = 'weekly';
 
 export interface WorldMapNodeDef {
-    /** A `RegionDef.id`, or `pit` / `raid`. */
+    /** A `RegionDef.id`, or `pit` / `raid` / `daily` / `weekly`. */
     readonly id: string;
     readonly kind: WorldMapNodeKind;
     /** Design-space centre on the 1920x1080 stage (source px x 3). */
@@ -57,7 +61,12 @@ export interface WorldMapNodeDef {
     readonly terrain: string;
 }
 
-/** The node table, in focus order (doc 41 §3.3): Pit, Raid, then the road. */
+/**
+ * The node table, in focus order (doc 41 §3.3): Pit, Raid, the Daily
+ * Descent and the Weekly Trial (doc 87 §4.4), then the road. The two seeded
+ * nodes stand on the open hillside north-west of town, up the shaft from
+ * the Pit, clear of the road's first region and its spur.
+ */
 export const WORLD_MAP_NODES: readonly WorldMapNodeDef[] = [
     {
         id: WORLD_MAP_PIT_NODE,
@@ -76,6 +85,24 @@ export const WORLD_MAP_NODES: readonly WorldMapNodeDef[] = [
         label: 'above',
         emblemKey: 'raid',
         terrain: 'a star over the southern sea',
+    },
+    {
+        id: WORLD_MAP_DAILY_NODE,
+        kind: 'daily',
+        x: 138,
+        y: 705,
+        label: 'above',
+        emblemKey: 'daily',
+        terrain: 'a signpost on the hillside above the Pit',
+    },
+    {
+        id: WORLD_MAP_WEEKLY_NODE,
+        kind: 'weekly',
+        x: 276,
+        y: 573,
+        label: 'above',
+        emblemKey: 'weekly',
+        terrain: 'a cairn on the ridge north-west of town',
     },
     {
         id: 'the-hometown-wilds',
@@ -225,7 +252,7 @@ export const WORLD_MAP_ART = {
 } as const;
 
 /**
- * The twelve emblems (§4.3), in table order: region icon ids (doc 69 R4).
+ * The fourteen emblems (§4.3), in table order: region icon ids (doc 69 R4).
  * The PNGs once under `feature/world-map/emblem/` are no longer fetched.
  */
 export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
@@ -241,6 +268,8 @@ export const WORLD_MAP_EMBLEM_KEYS: readonly RegionIconId[] = [
     'the-worlds-edge',
     'pit',
     'raid',
+    'daily',
+    'weekly',
 ];
 
 /** One animated strip over the painting (§4.4). */

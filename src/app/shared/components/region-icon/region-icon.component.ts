@@ -3,7 +3,13 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { getRegion } from '../../config/regions/regions.config';
 import { onReducedMotionChange, prefersReducedMotion } from '../../lib/motion/reduced-motion';
 import { REGION_ICON_ART } from './region-icon.art';
-import { parseRuns, type RegionIconId, type RegionIconRect, type RegionIconSize } from './region-icon.types';
+import {
+    REGION_ICON_SPECIAL_IDS,
+    parseRuns,
+    type RegionIconId,
+    type RegionIconRect,
+    type RegionIconSize,
+} from './region-icon.types';
 
 /** One colour of a layer, every run of it in a single path. */
 export interface DrawnPath {
@@ -55,11 +61,17 @@ export function regionIconLayers(id: RegionIconId): readonly DrawnLayer[] {
 }
 
 /** The i18n key naming a non-region icon; a region is named by its own `keyBase`. */
-const SPECIAL_NAME_KEYS: Readonly<Record<'pit' | 'raid' | 'camp', string>> = {
+const SPECIAL_NAME_KEYS: Readonly<Record<(typeof REGION_ICON_SPECIAL_IDS)[number], string>> = {
     pit: 'story.regionIcon.pit',
     raid: 'story.regionIcon.raid',
+    daily: 'story.regionIcon.daily',
+    weekly: 'story.regionIcon.weekly',
     camp: 'story.regionIcon.camp',
 };
+
+function isSpecialIcon(id: RegionIconId): id is (typeof REGION_ICON_SPECIAL_IDS)[number] {
+    return (REGION_ICON_SPECIAL_IDS as readonly string[]).includes(id);
+}
 
 /**
  * One region's icon (doc 69 §8.2, ticket F5): a small animated pixel-art
@@ -354,7 +366,7 @@ export class RegionIconComponent {
     }
 
     private regionName(id: RegionIconId): string {
-        if (id === 'pit' || id === 'raid' || id === 'camp') return String(this.trans.instant(SPECIAL_NAME_KEYS[id]));
+        if (isSpecialIcon(id)) return String(this.trans.instant(SPECIAL_NAME_KEYS[id]));
         const def = getRegion(id);
         return def ? String(this.trans.instant(`${def.keyBase}.name`)) : id;
     }

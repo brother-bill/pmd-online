@@ -26,6 +26,17 @@ import {
     type DailyDigOutcome,
     type PmdDailyRecord,
 } from '../../../shared/lib/records/daily-records';
+import {
+    beginSeededAttempt,
+    checkpointSeededAttempt,
+    finishSeededAttempt,
+    seededRecordOf,
+    type PmdSeededRecord,
+    type SeededAttempt,
+    type SeededCheckpoint,
+    type SeededMode,
+    type SeededResult,
+} from '../../../shared/lib/records/seeded-records';
 import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/garden/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import { pickupStamps } from '../../../shared/lib/camp-pickups/camp-pickups';
@@ -316,6 +327,65 @@ export class TownRecordsService {
             // writes: it is the row that says today has been played.
             const changed = record !== before;
             return { patch: changed ? { daily: record } : {}, result: { record, pay } };
+        });
+    }
+
+    /**
+     * The seeded runs' record (doc 87 §4.4, SR-3), read tolerantly
+     * (`seededRecordOf`). Read-only.
+     */
+    async seeded(): Promise<PmdSeededRecord> {
+        return seededRecordOf((await this.daily()).seeded);
+    }
+
+    /**
+     * Begin a seeded attempt (`beginSeededAttempt`): true when it began,
+     * false when the record refused it (the daily already played or in play
+     * today, the weekly's attempt of this week in play). A refusal writes
+     * nothing. The caller starts the run only on true.
+     */
+    async beginSeededAttempt(mode: SeededMode, attempt: SeededAttempt): Promise<boolean> {
+        return this.mutateSeeded(record => {
+            const next = beginSeededAttempt(record, mode, attempt);
+            return { record: next.record, result: next.began };
+        });
+    }
+
+    /** Fold a floor's checkpoint into the attempt in play (`checkpointSeededAttempt`). */
+    async checkpointSeededAttempt(
+        mode: SeededMode,
+        key: string,
+        checkpoint: SeededCheckpoint,
+        elapsedMs: number,
+    ): Promise<void> {
+        await this.mutateSeeded(record => ({
+            record: checkpointSeededAttempt(record, mode, key, checkpoint, elapsedMs),
+            result: undefined,
+        }));
+    }
+
+    /**
+     * Record a finished seeded attempt and close the one in play
+     * (`finishSeededAttempt`). Returns the record as it stands after.
+     */
+    async finishSeededAttempt(mode: SeededMode, result: SeededResult): Promise<PmdSeededRecord> {
+        return this.mutateSeeded(record => {
+            const next = finishSeededAttempt(record, mode, result);
+            return { record: next.record, result: next.record };
+        });
+    }
+
+    /**
+     * One serialized read-modify-write of `daily.seeded`. An unchanged
+     * record (the pure rules hand the same object back for a refusal)
+     * writes nothing.
+     */
+    private mutateSeeded<T>(apply: (record: PmdSeededRecord) => { record: PmdSeededRecord; result: T }): Promise<T> {
+        return this.save.mutateTownRecords(current => {
+            const daily = { ...emptyDailyRecord(), ...(current.daily ?? {}) };
+            const before = seededRecordOf(daily.seeded);
+            const { record, result } = apply(before);
+            return { patch: record === before ? {} : { daily: { ...daily, seeded: record } }, result };
         });
     }
 

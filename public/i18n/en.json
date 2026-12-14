@@ -318,7 +318,10 @@
                 "pit_boss": "A shiny legendary every {{interval}} floors",
                 "floors_hidden": "Unknown until cleared",
                 "floors_story": "Story: {{story}} of {{total}} floors",
-                "floors_story_hidden": "Story: {{story}} floors (full depth unknown until cleared)"
+                "floors_story_hidden": "Story: {{story}} floors (full depth unknown until cleared)",
+                "seeded_floors": "{{floors}}, no boss floor",
+                "seeded_preset": "The week's preset team",
+                "seeded_preset_level": "The week's team, Lv {{level}}"
             },
             "pit_rule": {
                 "copies": "Your team goes in as Lv {{level}} copies: levels gained inside do not come back out.",
@@ -341,6 +344,19 @@
                 "claimed": "You already claimed this week's {{boss}}. You can still go in to help your team.",
                 "hp": "The boss's HP grows with every teammate on the floor.",
                 "enrage": "Below {{percent}}% HP the boss enrages and hits harder."
+            },
+            "seeded_rule": {
+                "copies": "Your team goes in as copies at Lv {{level}}, with that level's moves and no held items. Your own Pokémon never change.",
+                "kit": "Your bag stays in town. Everyone starts with the same small kit.",
+                "rerolled": "The floors and Pokémon are the same for everyone. The items and shiny Pokémon are rolled again for each attempt.",
+                "one_attempt": "One attempt a day. Reaching the last floor, fainting or giving up ends it.",
+                "preset": "Everyone plays this week's team, {{preset}}: {{team}}.",
+                "kit_preset": "Your bag stays in town. The team starts with the week's own bag.",
+                "pinned": "The floors, Pokémon and items are the same for everyone, every attempt.",
+                "unlimited": "Try as often as you like. Your best run of the week counts.",
+                "keeps_nothing": "Nothing comes home: no levels, recruits, money or items, and no rewards beyond your record.",
+                "solo": "Solo only: a party can talk about the seed, but nobody follows you in.",
+                "resume": "If the game closes, the attempt picks up on the floor you had reached. Resting gives the attempt up."
             }
         }
     },
@@ -357,7 +373,8 @@
             "kind": {
                 "event": "Events",
                 "raid": "Raids",
-                "trials": "Trials"
+                "trials": "Trials",
+                "seeded": "Seeded"
             }
         },
         "under_level": {
@@ -415,7 +432,8 @@
                 "raid_claimed": "Claimed this week",
                 "region": "Region",
                 "route": "Route",
-                "locked": "Locked"
+                "locked": "Locked",
+                "seeded": "Seeded"
             },
             "subtitle": "{{region}} · {{band}}",
             "tile": {
@@ -505,7 +523,8 @@
         "kicker": {
             "event": "Event",
             "raid": "Weekly raid",
-            "trials": "Trials"
+            "trials": "Trials",
+            "seeded": "Seeded"
         },
         "wildlife": {
             "heading": "Local wildlife",
@@ -602,6 +621,34 @@
             "snooze": "Don't show again for 24 hours",
             "go": "Set out",
             "back": "Not yet"
+        },
+        "seeded": {
+            "time_left_days": "{{days}} d {{hours}} h left",
+            "time_left_hours": "{{hours}} h {{minutes}} min left",
+            "band": "Seeded",
+            "daily_blurb": "{{status}} · {{left}}",
+            "weekly_blurb": "{{preset}} · {{status}} · {{left}}",
+            "status": {
+                "open": "Today's attempt is open",
+                "in_progress": "Attempt in progress: B{{floor}}F",
+                "played": "Played today: B{{floor}}F · {{time}}",
+                "weekly_best": "Best this week: B{{floor}}F · {{time}}",
+                "weekly_none": "No attempt finished this week"
+            },
+            "panel": {
+                "heading_daily": "About the Daily Descent",
+                "heading_weekly": "About the Weekly Trial",
+                "timer_daily": "New seed in",
+                "timer_weekly": "Next week's trial in",
+                "resume": "Enter picks the attempt up on B{{floor}}F, the floor it had reached.",
+                "spent": "Today's attempt is spent. Enter shows its result again.",
+                "preset": "This week's team: {{preset}} ({{team}}).",
+                "seed_daily": "Today's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon.",
+                "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
+                "what_daily": "99 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
+                "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
+                "share": "Nothing is ranked yet. At the end, Copy result gives you a line to share."
+            }
         }
     },
     "world_map": {
@@ -611,7 +658,9 @@
         "node_requests": "Requests here: {{requests}}",
         "short": {
             "pit": "Pit",
-            "raid": "Raid"
+            "raid": "Raid",
+            "daily": "Daily",
+            "weekly": "Weekly"
         },
         "state": {
             "current": "You are here",
@@ -2240,6 +2289,9 @@
                 "retired": {
                     "1": "This seed needs the newest version of the game. Reload for the update."
                 }
+            },
+            "seeded": {
+                "unavailable": "The seeded run can't start right now. Try again in a moment."
             }
         },
         "act1": {
@@ -11282,7 +11334,9 @@
         "regionIcon": {
             "pit": "The Pit",
             "raid": "Weekly Raid",
-            "camp": "Base Camp"
+            "camp": "Base Camp",
+            "daily": "Daily Descent",
+            "weekly": "Weekly Trial"
         },
         "controls": {
             "open": "Controls",
@@ -17484,6 +17538,10 @@
                 "find-item": "{{client}}: \"Find my {{item}}!\"",
                 "deliver-item": "{{client}}: \"Deliver a {{item}}!\"",
                 "escort": "{{client}}: \"Escort me, please!\""
+            },
+            "seeded": {
+                "notice": "Daily Descent: today's seed is posted. 99 floors, the same for everyone, one attempt. {{status}}.",
+                "open": "Open the Daily Descent"
             }
         },
         "player-card": {
@@ -19961,21 +20019,54 @@
                 "weekly-generator": "This build plays a different version of this week's Weekly Trial (gen {{build}}; this week's run is gen {{run}}), so its floors would come out different. Reload for the update.",
                 "unknown-dungeon": "This build doesn't know one of the run's dungeons ({{dungeon}}), so it can't lay its floors. Reload for the update."
             },
-            "results": {
-                "heading": {
-                    "cleared": "The descent is done!",
-                    "gave-up": "Attempt given up"
-                },
-                "subheading": {
-                    "cleared": "{{dungeon}}: your team reached the last floor. Nothing comes home from a seeded run.",
-                    "gave-up": "{{dungeon}}: your team walked out. Nothing comes home from a seeded run."
-                }
-            },
             "give-up": {
                 "title": "Give up this attempt?",
                 "body": "A seeded run can't be saved for later. Leaving ends the attempt here, and nothing from it comes home.",
                 "yes": "Give up",
                 "no": "Keep going"
+            },
+            "end": {
+                "cleared": "Reached the last floor",
+                "fainted": "The team fainted",
+                "gave_up": "Given up",
+                "cleared_heading": "The descent is done! Your team reached the last floor.",
+                "fainted_heading": "Your team fainted. The attempt ends here.",
+                "gave_up_heading": "You gave the attempt up. It ends here."
+            },
+            "result": {
+                "share_label": "Result to share",
+                "copy": "Copy result",
+                "copied": "Result copied.",
+                "copy_failed": "Couldn't copy. Select the line and copy it yourself.",
+                "close": "Close",
+                "run_daily": "Seed of {{key}}",
+                "run_weekly": "Week {{key}} · {{preset}}",
+                "label": {
+                    "floor": "Deepest floor",
+                    "turns": "Turns",
+                    "time": "Time",
+                    "end": "How it ended"
+                },
+                "value": {
+                    "floor": "B{{floor}}F"
+                },
+                "note_daily": "That was today's one attempt. A new seed comes at 2:00 AM New York time.",
+                "note_best_new": "Your best run of the week so far.",
+                "note_best": "Your best this week: B{{floor}}F in {{time}}."
+            },
+            "share": {
+                "daily": "Daily Descent {{key}} · B{{floor}}F · {{time}} · {{team}}",
+                "weekly": "Weekly Trial {{key}} · B{{floor}}F · {{time}} · {{team}}"
+            },
+            "preset": {
+                "kanto-starters": "Kanto Starters",
+                "johto-starters": "Johto Starters",
+                "hoenn-starters": "Hoenn Starters",
+                "sinnoh-starters": "Sinnoh Starters",
+                "guild-apprentices": "Guild Apprentices",
+                "fighting-spirit": "Fighting Spirit",
+                "after-dark": "After Dark",
+                "rough-scales": "Rough Scales"
             }
         }
     },

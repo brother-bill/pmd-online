@@ -26,7 +26,7 @@ import { PIT_NAME } from '../../../../../shared/config/pit-config';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
 import { WorldRosterDialogComponent } from '../../../../multiplayer/ui/dialog/world-roster/world-roster-dialog.component';
-import { SetOutDialogComponent, type SetOutResult } from './set-out-dialog.component';
+import { SetOutDialogComponent, type SetOutDialogData, type SetOutResult } from './set-out-dialog.component';
 import { setOutLayoutFor } from './set-out-layout';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { HANDBOOK } from '../../../../../core/services/handbook/handbook';
@@ -37,6 +37,9 @@ import { REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { RASCAL_CHASE_ID, STORY_RUNS, type WaitingStoryRun } from '../../../../story/config/story-runs.config';
 import type { StoryJournalRow } from '../../../../story/lib/story-journal';
 import { makeElementsVisible } from '../../../../../../testing/fakes/offset-parent';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { SEEDED_DAILY_ID } from '../../../lib/seeded-run';
 import { defineCampaign } from '../../../../story/lib/campaign';
 import { clearStoryCampaigns, registerStoryCampaign } from '../../../../story/lib/campaign-registry';
 import { installBuiltInStoryCampaigns } from '../../../../story/lib/campaigns';
@@ -107,6 +110,8 @@ describe('SetOutDialogComponent', () => {
     let waitingRuns: WaitingStoryRun[] = [];
     /** The Team Log's Story page as the director reads it; empty (no marker) unless a test says so. */
     let journalRows: StoryJournalRow[] = [];
+    /** The seeded runs' record (doc 87 §4.4): none played unless a test says so. */
+    let seeded: PmdSeededRecord = {};
     const openJournal = vi.fn(async (_section?: string) => undefined);
     const outcomes = signal<ReadonlyMap<string, PartyInviteOutcome>>(new Map());
     /** The on-demand spawn tables (#4924), stood in: loaded unless a test says otherwise. */
@@ -129,6 +134,7 @@ describe('SetOutDialogComponent', () => {
         jirachiWeek = null;
         waitingRuns = [];
         journalRows = [];
+        seeded = {};
         openJournal.mockClear();
         localStorage.removeItem('pmd:gate-notices-only');
         localStorage.removeItem('pmd:gate-money-warn-snoozed-until');
@@ -241,6 +247,7 @@ describe('SetOutDialogComponent', () => {
                     useValue: { tables: spawnTables.asReadonly(), load: () => loadSpawnTables() },
                 },
                 { provide: HANDBOOK, useValue: { openJournal } },
+                { provide: TownRecordsService, useValue: { seeded: async () => seeded } },
             ],
         });
         service = TestBed.inject(DialogService);
@@ -252,6 +259,14 @@ describe('SetOutDialogComponent', () => {
         TestBed.resetTestingModule();
         vi.restoreAllMocks();
     });
+
+    /** The server's clock at `iso`, on game day `day` of game week `week` (the day key is the clock's own signal). */
+    function onServerDay(iso: string, day: string, week: string): void {
+        vi.spyOn(ServerClock.prototype, 'now').mockReturnValue(new Date(iso));
+        // `gameDay` is the clock's own signal, so the instance's is stood in.
+        vi.spyOn(TestBed.inject(ServerClock), 'gameDay').mockReturnValue(day);
+        vi.spyOn(ServerClock.prototype, 'gameWeek').mockReturnValue(week);
+    }
 
     async function settle(): Promise<void> {
         for (let i = 0; i < 3; i++) {
@@ -395,14 +410,15 @@ describe('SetOutDialogComponent', () => {
             expect(title.closest('[aria-live]')).toBeNull();
         });
 
-        it('Events lists the Pit and the weekly raid, each with its type in words', async () => {
+        it('Events lists the Pit, the weekly raid and the seeded runs, each with its type in words', async () => {
             await open();
             tab('set_out.tab.events.name').click();
             await settle();
-            expect(rowButtons().map(b => b.getAttribute('data-kind'))).toEqual(['pit', 'raid']);
+            expect(rowButtons().map(b => b.getAttribute('data-kind'))).toEqual(['pit', 'raid', 'daily', 'weekly']);
             expect(row(new RegExp(PIT_NAME, 'i')).textContent).toContain(enText('set_out.kicker.trials'));
             expect(row(/kyogre/i).textContent).toContain(enText('set_out.kicker.raid'));
-            // Two kinds on: All, Raids, Trials chips; Raids narrows the list.
+            expect(row(/daily descent/i).textContent).toContain(enText('set_out.kicker.seeded'));
+            // Three kinds on: All, Raids, Trials and Seeded chips; Raids narrows the list.
             expect(chip('event:all')!.getAttribute('aria-pressed')).toBe('true');
             chip('event:raid')!.click();
             await settle();
@@ -453,6 +469,65 @@ describe('SetOutDialogComponent', () => {
             await settle();
             expect(openJournal).toHaveBeenCalledWith('events');
             expect(closed).not.toHaveBeenCalled();
+        });
+
+        it('the Daily Descent says where today stands, counts down to 02:00 New York, and Enter sets out on it', async () => {
+            // Thursday 2026-11-05 10:30 EST on the server's clock.
+            onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
+            const { closed } = await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(row(/daily descent/i).textContent).toContain(enText('set_out.seeded.status.open'));
+            row(/daily descent/i).click();
+            await settle();
+            const panel = pane().querySelector<HTMLElement>('[data-set-out-event="seeded-daily"]')!;
+            expect(panel.querySelector('h4')!.textContent).toContain(enText('set_out.seeded.panel.heading_daily'));
+            expect(panel.querySelector('[data-set-out-event-status]')!.textContent).toContain(enText('set_out.seeded.status.open'));
+            // The day turns over on Friday 2026-11-06 at 02:00 EST.
+            const timer = panel.querySelector('[data-set-out-timer="seeded-ends"]')!;
+            expect(timer.querySelector('time')!.getAttribute('datetime')).toBe('2026-11-06T07:00:00.000Z');
+            // Today's seed by its day: the row names it (doc 87 §4.4).
+            expect(panel.textContent).toContain('2026-11-05');
+            // No handbook page yet, so no Read more.
+            expect(panel.querySelector('[data-set-out-event-wiki]')).toBeNull();
+            // The team sets out at the synced level, solo.
+            expect(pane().querySelector('app-set-out-footer .members')!.textContent).toContain(
+                enInstant('dungeon_select.info.member_level', { level: BALANCE.seededRunEntryLevel }),
+            );
+            enterButton().click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith(expect.objectContaining({ id: SEEDED_DAILY_ID }));
+        });
+
+        it('the seeded rows read the record: an attempt in play, and the week\'s best', async () => {
+            onServerDay('2026-11-05T15:30:00Z', '2026-11-05', '2026-W45');
+            seeded = {
+                daily: { attempt: { key: '2026-11-05', salt: 7, startedAt: '', floor: 12, turns: 300, elapsedMs: 600_000, team: [] } },
+                weekly: { best: { key: '2026-W45', floor: 31, turns: 900, elapsedMs: 1_812_000, end: 'fainted', team: [], at: '' } },
+            };
+            await open();
+            tab('set_out.tab.events.name').click();
+            await settle();
+            expect(row(/daily descent/i).textContent).toContain(enInstant('set_out.seeded.status.in_progress', { floor: 12 }));
+            expect(row(/weekly trial/i).textContent).toContain(
+                enInstant('set_out.seeded.status.weekly_best', { floor: 31, time: '30:12' }),
+            );
+            row(/daily descent/i).click();
+            await settle();
+            expect(pane().querySelector('[data-set-out-event="seeded-daily"]')!.textContent).toContain(
+                enInstant('set_out.seeded.panel.resume', { floor: 12 }),
+            );
+        });
+
+        it('opened for the Daily Descent (the board\'s notice), it starts on Events with that row under the cursor', async () => {
+            const ref = service.open<SetOutDialogComponent, SetOutDialogData, SetOutResult>(SetOutDialogComponent, {
+                data: { focus: SEEDED_DAILY_ID },
+            });
+            await settle();
+            expect(selectedTab().textContent).toContain(enText('set_out.tab.events.name'));
+            expect(row(/daily descent/i).getAttribute('tabindex')).toBe('0');
+            expect(pane().querySelector('[data-set-out-event="seeded-daily"]')).not.toBeNull();
+            ref.close();
         });
 
         it('the Pit and an ordinary place carry no event panel', async () => {

@@ -24,6 +24,7 @@ import {
     serializeState,
 } from '@singularity/pmd-contracts';
 import type { BugReportDiagnostics, TranslationPack } from '@singularity/pmd-contracts';
+import { SEEDED_WEEKLY_SCHEDULE } from '@singularity/pmd-contracts';
 import type { BugReportPreviewField } from './features/settings/services/bug-report/bug-report.service';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { QUIZ_LENGTHS } from './features/story/scenes/personality-quiz/quiz-sitting';
@@ -615,6 +616,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.hud.held.*': one(['pot', 'pan', 'plate', 'bottle', 'mix', 'mop']),
     'story.restaurant.hud.step.*': one(['chopped', 'raw']),
     'story.restaurant.hud.watching.**': one(['spectator', 'parked'], ['', 'Next']),
+    // A Weekly Trial preset's name (doc 87 §4.4, `seededPresetName`): one per scheduled preset.
+    'dungeon.seeded.preset.*': one(SEEDED_WEEKLY_SCHEDULE.map(preset => preset.id)),
 };
 
 /**

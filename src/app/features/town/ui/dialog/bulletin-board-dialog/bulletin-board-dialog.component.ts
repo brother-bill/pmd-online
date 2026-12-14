@@ -65,6 +65,10 @@ import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.servi
 import { StoryStateService } from '../../../../story/services/story-state.service';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { ProgressService } from '../../../../../core/services/progress/progress.service';
+import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
+import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
+import { SPECIALS_OPEN_AFTER } from '../../../../dungeon/ui/dialog/dungeon-select-dialog/gate-rows';
+import { seededStatusLine } from '../../../../dungeon/lib/seeded-entry';
 import { ProgressionService } from '../../../../story/services/progression.service';
 import { StoryQuestService } from '../../../../story/services/story-quest.service';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -390,6 +394,19 @@ interface BoardRow {
                             <button type="button" libGameBtn variant="secondary" class="wrongness-talk" [disabled]="wrongnessReadRequested()"
                                 (click)="readWrongness()">{{ wrongnessTalkLabel }}</button>
                         }
+                    </div>
+                </div>
+                }
+                <!-- The Daily Descent (doc 87 §4.4, SR-3): today's seed is
+                     posted here once the Pit and the raid open, and its
+                     button opens the gate on the same row the gate lists. -->
+                @if (seededNotice(); as seeded) {
+                <div class="wrongness-note seeded-note pmd-notice-card" role="note" data-board-seeded>
+                    <span class="pin" aria-hidden="true">☀</span>
+                    <div class="note-body wrongness-body">
+                        <span>{{ seeded }}</span>
+                        <button type="button" libGameBtn variant="secondary" class="wrongness-talk" data-board-seeded-open
+                            (click)="openSeededEntry()">{{ t('story.board.seeded.open') }}</button>
                     </div>
                 </div>
                 }
@@ -1336,6 +1353,7 @@ export class BulletinBoardDialogComponent {
     private readonly storyState = inject(StoryStateService);
     private readonly storyDirector = inject(StoryDirectorService);
     private readonly progress = inject(ProgressService);
+    private readonly townRecords = inject(TownRecordsService);
     private readonly progression = inject(ProgressionService);
     private readonly storyQuestService = inject(StoryQuestService);
     private readonly rewardScene = inject(RewardSceneService);
@@ -1359,6 +1377,33 @@ export class BulletinBoardDialogComponent {
     protected readonly notesLabelId = `board-notes-label-${++notesLabelSeq}`;
     protected readonly boardNotices = signal<{ id: string; text: string; once: boolean }[]>([]);
 
+    /** The seeded runs' record, read once this open (doc 87 §4.4); empty until it lands. */
+    private readonly seededRecord = signal<PmdSeededRecord>({});
+    /**
+     * The Daily Descent's notice: today's seed is posted, and where today's
+     * attempt stands. Null until the Pit and the raid open (Tiny Woods
+     * cleared, `SPECIALS_OPEN_AFTER`), as the gate's row is.
+     */
+    protected readonly seededNotice = computed<string | null>(() => {
+        if (!this.progress.isCleared(SPECIALS_OPEN_AFTER)) return null;
+        const status = seededStatusLine(
+            {
+                t: (key, params) => this.t(key, params),
+                record: this.seededRecord(),
+                dayKey: this.serverClock.gameDay(),
+                weekKey: this.serverClock.gameWeek(),
+            },
+            'daily',
+        );
+        return this.t('story.board.seeded.notice', { status });
+    });
+
+    /** Close the board and open the gate on the Daily Descent's row (the hub listens). */
+    protected openSeededEntry(): void {
+        this.dialogRef.close();
+        EventBus.emit(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
+    }
+
     protected t(key: string, params?: Record<string, string | number>): string {
         const value = this.trans.instant(key, params);
         return typeof value === 'string' ? value : key;
@@ -1368,7 +1413,11 @@ export class BulletinBoardDialogComponent {
     protected readonly short = inject(PmdPointerMediaService).shortScreen;
     /** How many notes the disclosure's summary counts: the Trade Post's, the wrongness posting, the rest. */
     protected readonly noticeCount = computed(
-        () => 1 + (this.wrongnessNote() === null ? 0 : 1) + this.boardNotices().length,
+        () =>
+            1 +
+            (this.wrongnessNote() === null ? 0 : 1) +
+            (this.seededNotice() === null ? 0 : 1) +
+            this.boardNotices().length,
     );
     /**
      * Whether the disclosure starts open: when this visit shows something
@@ -1380,6 +1429,10 @@ export class BulletinBoardDialogComponent {
     );
 
     constructor() {
+        void this.townRecords
+            .seeded()
+            .then(record => this.seededRecord.set(record))
+            .catch(this.crashReports.reportRejection('board/seeded-record'));
         const subscription = this.dialogRef.closed?.subscribe(() => this.closed.set(true));
         this.destroyRef.onDestroy(() => subscription?.unsubscribe());
         this.destroyRef.onDestroy(() => this.closed.set(true));
