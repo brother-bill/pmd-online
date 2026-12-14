@@ -6,6 +6,7 @@ import {
     SKY_OF_WELLS_SEED,
     skyOfWellsFrame,
     skyOfWellsLayout,
+    skyPulseCount,
     skyViewRect,
     type SkyOfWellsScene,
 } from './sky-of-wells';
@@ -13,7 +14,8 @@ import {
 /**
  * The sky of wells (doc 70 §14 item 12): an authored layout (one seed, the
  * same sky on every client and visit), a slow flicker and the player's own
- * light's pulse, and no tween at all under Reduce motion.
+ * light's pulse, a handful of lights pulsing for the players online (doc 70
+ * §9), and no tween at all under Reduce motion.
  */
 
 const TUNE = BALANCE.skyOfWells;
@@ -130,6 +132,78 @@ describe('skyOfWellsFrame', () => {
     });
 });
 
+describe('the online pulses (doc 70 §9, doc 13 §9)', () => {
+    const layout = skyOfWellsLayout();
+    const MAX = BALANCE.skyOfWellsMaxPulses;
+    /** The wells whose light differs from the authored sky's at `timeMs`. */
+    const lit = (online: number | null, timeMs: number, reduced = false) => {
+        const authored = skyOfWellsFrame(layout, timeMs, 0, reduced);
+        const frame = skyOfWellsFrame(layout, timeMs, 0, reduced, SKY_OF_WELLS_SEED, online);
+        return frame.wells.flatMap((light, i) => (light.glow !== authored.wells[i]!.glow || (light.halo ?? 1) !== 1 ? [i] : []));
+    };
+
+    it('counts a handful at most: the count, whole, capped, and none for null, zero or less', () => {
+        expect(MAX).toBeGreaterThan(0);
+        expect(MAX).toBeLessThan(TUNE.wells);
+        expect(skyPulseCount(null, TUNE.wells)).toBe(0);
+        expect(skyPulseCount(undefined, TUNE.wells)).toBe(0);
+        expect(skyPulseCount(0, TUNE.wells)).toBe(0);
+        expect(skyPulseCount(-3, TUNE.wells)).toBe(0);
+        expect(skyPulseCount(Number.NaN, TUNE.wells)).toBe(0);
+        expect(skyPulseCount(1, TUNE.wells)).toBe(1);
+        expect(skyPulseCount(2.9, TUNE.wells)).toBe(2);
+        expect(skyPulseCount(MAX, TUNE.wells)).toBe(MAX);
+        expect(skyPulseCount(MAX + 1, TUNE.wells)).toBe(MAX);
+        expect(skyPulseCount(37_000, TUNE.wells)).toBe(MAX);
+        expect(skyPulseCount(37_000, 2)).toBe(2);
+    });
+
+    it('leaves the authored sky as it is when the count is unknown or zero', () => {
+        for (const timeMs of [0, 900, 2_300]) {
+            const authored = skyOfWellsFrame(layout, timeMs, 0, false);
+            expect(skyOfWellsFrame(layout, timeMs, 0, false, SKY_OF_WELLS_SEED, null)).toEqual(authored);
+            expect(skyOfWellsFrame(layout, timeMs, 0, false, SKY_OF_WELLS_SEED, 0)).toEqual(authored);
+        }
+        expect(skyOfWellsFrame(layout, 0, 1, true, SKY_OF_WELLS_SEED, 0)).toEqual(skyOfWellsFrame(layout, 0, 1, true));
+    });
+
+    it('pulses one light per player, never more than the cap, the same wells on every client', () => {
+        // Over a whole period every pulsing well is off its rest at some sample.
+        const over = (online: number) => new Set([0, 1, 2, 3, 4, 5, 6, 7].flatMap(k => lit(online, (TUNE.pulse.periodMs * k) / 8 + 50)));
+        expect(over(1).size).toBe(1);
+        expect(over(3).size).toBe(3);
+        expect(over(MAX).size).toBe(MAX);
+        expect(over(10_000).size).toBe(MAX);
+        // A count lights the first wells of the layout's own order, so more players add wells, never move them.
+        expect([...over(3)].sort()).toEqual([...layout.pulseOrder.slice(0, 3)].sort());
+        expect(new Set(layout.pulseOrder)).toEqual(new Set(layout.wells.map((_, i) => i)));
+        expect(skyOfWellsLayout().pulseOrder).toEqual(layout.pulseOrder);
+    });
+
+    it('swells and settles on its own beat, and under Reduce motion is a steady brighter glow', () => {
+        const [first] = layout.pulseOrder;
+        const glows = [0, 0.25, 0.5, 0.75].map(share => skyOfWellsFrame(layout, TUNE.pulse.periodMs * share, 0, false, SKY_OF_WELLS_SEED, 1).wells[first!]!);
+        expect(new Set(glows.map(light => light.halo)).size).toBeGreaterThan(1);
+        const still = [0, 900, 2_300].map(ms => skyOfWellsFrame(layout, ms, 0, true, SKY_OF_WELLS_SEED, 1));
+        expect(still[1]).toEqual(still[0]);
+        expect(still[2]).toEqual(still[0]);
+        expect(still[0]!.wells[first!]!.glow).toBeGreaterThan(skyOfWellsFrame(layout, 0, 0, true).wells[first!]!.glow);
+        expect(lit(1, 0, true)).toEqual([first]);
+    });
+
+    it("never pulses the player's own light: it is not one of the wells, and it is the same at any count", () => {
+        for (const online of [null, 0, 1, MAX, 10_000]) {
+            for (const mark of [0, 1]) {
+                for (const timeMs of [0, 700, 2_300]) {
+                    const frame = skyOfWellsFrame(layout, timeMs, mark, false, SKY_OF_WELLS_SEED, online);
+                    expect(frame.yours).toEqual(skyOfWellsFrame(layout, timeMs, mark, false).yours);
+                }
+            }
+        }
+        expect(layout.wells).not.toContain(layout.yours);
+    });
+});
+
 describe('raiseSkyOfWells', () => {
     it('draws in the camera\'s fixed space, under the cast and their shadows, inside the view the zoom shows', () => {
         const { scene, graphics, camera } = fakeScene();
@@ -182,6 +256,19 @@ describe('raiseSkyOfWells', () => {
         const marks = tweens.add.mock.calls.filter(([config]) => 'mark' in (config as object));
         expect(marks).toHaveLength(1);
         expect(sky.marked).toBe(true);
+    });
+
+    it('reads the players online on every frame it draws, and draws the authored sky without them', async () => {
+        const authored = fakeScene();
+        await raiseSkyOfWells(authored.scene, { reducedMotion: () => true });
+        const counted = fakeScene();
+        const pulses = vi.fn(() => BALANCE.skyOfWellsMaxPulses);
+        await raiseSkyOfWells(counted.scene, { reducedMotion: () => true, pulses });
+        expect(pulses).toHaveBeenCalled();
+        expect(counted.graphics[0]!.calls).not.toEqual(authored.graphics[0]!.calls);
+        const none = fakeScene();
+        await raiseSkyOfWells(none.scene, { reducedMotion: () => true, pulses: () => null });
+        expect(none.graphics[0]!.calls).toEqual(authored.graphics[0]!.calls);
     });
 
     it('is a state only on a scene that cannot draw', async () => {

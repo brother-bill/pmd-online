@@ -272,6 +272,7 @@ import type { RunResume } from '../services/dungeon-run.service';
 import { MusicService, type PlayOptions } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import { AmbienceService } from '../../../core/services/ambience/ambience.service';
+import { PopulationService } from '../../multiplayer/services/population.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
@@ -786,6 +787,8 @@ export class DungeonScene extends BaseScene {
     private readonly battleSfx = inject(BattleSfxService);
     /** The place's ambient bed: a Keeper scene's `ambience` (`KeeperSceneSpec`). */
     private readonly placeSound = inject(AmbienceService);
+    /** Players playing now: the sky of wells' online pulses (`BossFloorHost.population`). */
+    private readonly population = inject(PopulationService);
     /** The pickup sound: ours, an ally's Pickup, a teammate's (once each). */
     private readonly pickupSfx = new PickupSfxCue(sound =>
         void this.battleSfx.play(sound.key, { volume: sound.volume }),
@@ -1328,6 +1331,7 @@ export class DungeonScene extends BaseScene {
             get musicService() { return scene.musicService; },
             get battleSfx() { return scene.battleSfx; },
             get placeSound() { return scene.placeSound; },
+            get population() { return scene.population; },
             get uiSettings() { return scene.uiSettings; },
             get phoneLayout() { return scene.phoneLayout; },
             get assetService() { return scene.assetService; },
