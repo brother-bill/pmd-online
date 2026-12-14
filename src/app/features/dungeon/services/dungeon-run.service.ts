@@ -29,7 +29,7 @@ import {
     storyDescentLevel,
     type StoryDescentDef,
 } from '../../story/config/story-descents.config';
-import { PLAYED_BEATS } from '../../story/services/played-beats';
+import { PLAYED_BEATS } from '../../../core/services/story/played-beats';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';

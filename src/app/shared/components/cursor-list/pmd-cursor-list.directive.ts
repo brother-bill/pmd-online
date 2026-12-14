@@ -11,12 +11,14 @@ import {
 } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
+import { Directionality } from '@angular/cdk/bidi';
 import { LibSoundFxService } from '@singularity/ngx-ui';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import { PageOwnerService } from '../../../core/services/input/page-owner.service';
 import { BALANCE } from '../../config/balance.config';
 import { UI_SFX_VOLUME } from '../../config/ui-sfx.config';
 import { clampPage, pageCountFor } from '../../lib/roster/roster-query';
+import { DragPage } from '../../lib/input/drag-page';
 import { measureRowFit } from './row-fit';
 import { PmdDialogLists } from './pmd-dialog-lists';
 
@@ -125,6 +127,12 @@ export interface PmdCursorRailHost {
  * focus is in it — focus on the dialog's tab is the common case. Arrowing
  * past a page's edge needs no hook of its own: the page follows the cursor,
  * so it is a page turn.
+ *
+ * On a touch screen a SIDEWAYS swipe over the list turns one page too
+ * (`DragPage`, doc 29 §3.4): left for the next page, mirrored right to left.
+ * Sideways, not up and down, because a phone dialog in fill mode scrolls its
+ * whole column vertically, list included, and the list keeps that pan
+ * (`touch-action: pan-y`).
  */
 @Directive({
     selector: '[appPmdCursorList]',
@@ -144,6 +152,12 @@ export interface PmdCursorRailHost {
         // "overflow-y: auto" never appears in a consumer's source and
         // dialog-scroll-ownership.spec.ts's regex audit stays honest.
         '[style.overflow]': '"hidden"',
+        // A sideways touch swipe turns the page (doc 29 §3.4, `DragPage`),
+        // so the browser keeps only the VERTICAL pan: a phone dialog in fill
+        // mode scrolls its whole column up and down, and a list that took
+        // that pan would hide the footer under it. A host binding for the
+        // reason `overflow` gives: no consumer can forget it.
+        '[style.touch-action]': '"pan-y"',
         // `pageSize="auto"` measures the list's OWN box, so in auto mode the
         // list must be the flex child that takes the leftover space. Set
         // here, not asked of the consumer: a list sized by its content
@@ -376,9 +390,20 @@ export class PmdCursorListDirective<T> implements PmdCursorRailHost {
             });
         });
 
+        // A sideways touch swipe turns one page, as a ▲/▼ tap does: focus
+        // follows only when it was already in the list (`requestFocus`), and
+        // the lift's click presses no row (doc 29 §3.4).
+        const dir = inject(Directionality, { optional: true });
+        const unswipe = new DragPage({
+            pageBy: step => this.pageBy(step),
+            minPx: BALANCE.listDragPageMinPx,
+            rightToLeft: () => dir?.value === 'rtl',
+        }).attach(this.element);
+
         this.destroyRef.onDestroy(() => {
             observer?.disconnect();
             unpage();
+            unswipe();
         });
     }
 
