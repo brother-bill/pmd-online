@@ -10,17 +10,25 @@
  * shared floor state, and it is mixed into the state hash, so a client that
  * missed a change pulls the same snapshot any other split pulls.
  *
+ *   hiding → a Hiding floor (doc 71 §15 item 7): the party walks the
+ *            boss floor before its boss is on it, and `step` is how many
+ *            peeks it has reached, judged on the host's board
  *   intro  → the host's walk-in and lines (each closed batch bumps `step`)
  *   battle → the host's swarm is on the board; a guest may build its own
  *   outro  → the host's guardian fell; a guest may end its own fight
  *   done   → the host's after-battle scene ended
+ *
+ * Only a Hiding floor opens on `hiding`, and only in a party whose every
+ * build speaks it (presence `hsv`); every other boss floor opens on
+ * `intro`. A guest holds the host's `step` there, and goes into its own
+ * intro once the host's stream has.
  *
  * A guest who finishes early changes only its own WAITING state. It enters
  * the next phase when the host's stream has: `sceneVerdict` says whether it
  * may. Every wait has a visible notice and a bound (`sceneWaitNotice`).
  */
 
-export const SCENE_PHASES = ['intro', 'battle', 'outro', 'done'] as const;
+export const SCENE_PHASES = ['hiding', 'intro', 'battle', 'outro', 'done'] as const;
 export type ScenePhase = (typeof SCENE_PHASES)[number];
 
 /** The scene's half of the shared floor state (`FloorSimState.scene`). */
@@ -98,8 +106,8 @@ export function sceneVerdict(check: SceneCheck): SceneVerdict {
  *   the client resyncs from the host's snapshot instead of carrying on.
  *
  * Nothing ordered yet (an older host, or the event still on its way) is
- * `ok` for the intro, which every client plays on arrival, and `ahead` for
- * anything later.
+ * `ok` for the phase a client opens on by itself on arrival (`hiding` on a
+ * Hiding floor, the intro on any other), and `ahead` for anything later.
  */
 export type ScenePhaseCheck = 'ok' | 'behind' | 'ahead';
 
@@ -110,7 +118,7 @@ export function scenePhaseCheck(
     leading: boolean,
 ): ScenePhaseCheck {
     if (leading) return 'ok';
-    if (!shared || shared.sceneId !== sceneId) return local === 'intro' ? 'ok' : 'ahead';
+    if (!shared || shared.sceneId !== sceneId) return local === 'hiding' || local === 'intro' ? 'ok' : 'ahead';
     const mine = scenePhaseRank(local);
     const theirs = scenePhaseRank(shared.phase);
     if (mine > theirs) return 'ahead';

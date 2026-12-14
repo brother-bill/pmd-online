@@ -11,6 +11,7 @@ import { createEntityStats } from './entity-stats-factory';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
 import { seedGameplayRng, weightedIndex } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { recoilDamage } from '../../../../shared/lib/pokemon-data';
 import {
     PARTNER_SCENARIOS,
     runPartnerSeeds,
@@ -249,9 +250,10 @@ describe('partner move scoring', () => {
         expect(expectedStrikes('Double Kick')).toBe(2);
         expect(expectedStrikes(undefined)).toBe(1);
 
-        // A charge move is worth half a turn's damage; recoil costs the user.
-        const user = body('ally-1', { x: 3, y: 2 }, 'Bulbasaur', ['Solar Beam', 'Take Down', 'Body Slam'], 'partner');
-        // Far above the user, so no single use knocks it out (no KO bonus).
+        // A charge move is worth half a turn's damage; recoil costs the user
+        // an eighth of its own max HP for each hit that lands (doc 83 §3.7).
+        const user = body('ally-1', { x: 3, y: 2 }, 'Bulbasaur', ['Solar Beam', 'Take Down', 'Body Slam'], 'partner', 30);
+        // Sturdier than the user, so no single use knocks it out (no KO bonus).
         const target = body('foe-1', { x: 4, y: 2 }, 'Squirtle', ['Tackle'], 'foe', 40);
         const context = partnerRoom(user, [target]);
         const value = (name: string) => allyDamageOptions(user, context, noFriendlyFire).find(o => o.moveName === name)!.value;
@@ -261,6 +263,8 @@ describe('partner move scoring', () => {
             return e.expected / target.stats.maxHp;
         };
         expect(value('Solar Beam')).toBeCloseTo(share('Solar Beam') * 0.5, 10);
+        const recoil = estimateStrike(user, target, 'Take Down', context)!.hitChance * recoilDamage([1, 8], user.stats.maxHp);
+        expect(value('Take Down')).toBeCloseTo(share('Take Down') - recoil / user.stats.maxHp, 10);
         expect(value('Take Down')).toBeLessThan(share('Take Down'));
         expect(value('Body Slam')).toBeCloseTo(share('Body Slam'), 10);
     });

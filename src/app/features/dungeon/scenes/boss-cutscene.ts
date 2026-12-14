@@ -210,6 +210,12 @@ export interface BossEncounterContext extends BossCutsceneContext {
      * scene plays in full (every party, every scene not witnessed).
      */
     witnessedSkip?: WitnessedSceneSkip;
+    /**
+     * A Hiding floor (doc 71 §15 item 7) played its peeks on the live floor
+     * before this intro, so the intro does not say them again
+     * (`KeeperSceneSpec.peeks`). Absent: the intro says them first.
+     */
+    peeksPlayed?: boolean;
 }
 
 /** A witnessed scene's skip, for one boss-floor visit (`BossEncounterContext.witnessedSkip`). */

@@ -595,7 +595,7 @@ function keeperChoice(spec: KeeperSceneSpec, asked: KeeperChoice, keeper: string
  * the outro's choice, the money line, and the aside once the Keeper has gone.
  */
 export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): ScriptEntry[] {
-    const out: ScriptEntry[] = [stage(`${keeper} arrives (${spec.mood}).`)];
+    const out: ScriptEntry[] = [...hidingEntries(spec, keeper), stage(`${keeper} arrives (${spec.mood}).`)];
     const present = (spec.cast ?? []).filter(member => member.present).map(member => member.name ?? member.species);
     if (present.length) out.push(stage(`With ${present.join(' and ')}.`));
     if (spec.wash === 'graypatch') out.push(stage('The arena is gray (a graypatch).'));
@@ -620,6 +620,23 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
     if (spec.parting?.length) out.push(...keeperBlock(spec, spec.parting, keeper));
     if (spec.after?.length) out.push(stage(`${keeper} is gone.`), ...keeperBlock(spec, spec.after, keeper));
     if (spec.pass) out.push(stage('The floor is passed without a fight.'));
+    return out;
+}
+
+/**
+ * A Hiding floor (doc 71 §15 item 7): the floor without its Keeper, and
+ * each peek's block as the team reaches the one before. Nothing without
+ * `peeks`.
+ */
+function hidingEntries(spec: KeeperSceneSpec, keeper: string): ScriptEntry[] {
+    const peeks = spec.peeks ?? [];
+    if (peeks.length === 0) return [];
+    const out: ScriptEntry[] = [stage(`A Hiding floor: ${keeper} is not on it, and the team walks it freely, following the mask.`)];
+    peeks.forEach((peek, i) => {
+        out.push(stage(i === 0 ? 'Peek 1: the mask bush stands on it.' : `Peek ${i} reached: its bush goes. Peek ${i + 1}: the mask bush stands on it.`));
+        out.push(...keeperBlock(spec, peek, keeper));
+    });
+    out.push(stage(`Peek ${peeks.length} reached: its bush goes, and ${keeper} jumps out there.`));
     return out;
 }
 
@@ -2701,7 +2718,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ogerpon',
             title: 'Ogerpon',
-            where: 'Uproar Forest boss floor (A4-3a, key scene). The hiding is narrated: no boss-less boss floor yet.',
+            where: 'Uproar Forest boss floor (A4-3a, key scene). The first visit is a Hiding floor: three peeks to follow before Ogerpon is on it.',
             beatId: 'act4.ogerpon',
             dungeonId: 'uproar-forest',
             entries: [DESCENT(20, 85), ...keeperSceneEntries(OGERPON_FIRST, 'Ogerpon')],

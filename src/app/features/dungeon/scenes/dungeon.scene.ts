@@ -2056,6 +2056,8 @@ export class DungeonScene extends BaseScene {
             this.pollMonsterHouseCleared();
             // No-op unless a story encounter is staged on this floor
             this.floorEncounter.poll();
+            // No-op unless a Hiding floor's walk is open (doc 71 §15 item 7)
+            this.bossFloor.pollHiding(() => !this.isDungeonInputCaptured() && !!this.player && !this.player.isMidStep);
             // The engine asks these first, as each player phase begins
             // (`onPlayerPhase`); this frame poll is for a phase already open
             // when a tip queues or the last dialog closes.
@@ -2730,7 +2732,8 @@ export class DungeonScene extends BaseScene {
     private syncFloorProtocol(pos: GridPosition): void {
         // Scripted walks are presentation, never movement intents or automatic
         // combat passes. A reader must not advance the host's enemy round.
-        if (this.cutsceneActive || (this.bossArena && !this.bossIntroDone)) return;
+        // A Hiding floor's walk is the party walking for real: its steps report.
+        if (this.cutsceneActive || (this.bossArena && !this.bossIntroDone && !this.bossFloor.hidingWalkOpen())) return;
         // Heal the two-hosts join race before anything relies on isHosting()
         this.floorSync.reevaluateHost();
         const roomIndex = this.roomIndexAt(pos);
@@ -4820,20 +4823,30 @@ export class DungeonScene extends BaseScene {
         if (bossFloor && !this.bossIntroDone) {
             if (cinematicBoss) {
                 // Not awaited: the director's read must not hold the curtain.
-                // The answer is only needed when the guardian falls.
-                this.bossFloor.askStoryBeat();
+                // The answer is only needed when the guardian falls. A
+                // Hiding floor's walk asked once already (a same-floor rebuild).
+                if (!this.bossFloor.hidingWalkOpen()) this.bossFloor.askStoryBeat();
                 const engine = this.turnEngine;
-                await this.bossFloor.runBossIntroCinematic(enemyPool, spawnOptions);
-                // The scene shut down under the intro (its run cancelled,
-                // `cutscene-run.ts`), and its shutdown already reset the
-                // floor: nothing of this visit goes on, and the next visit's
-                // boss floor plays its own intro.
-                if (this.turnEngine !== engine || !this.scene.isActive()) return;
+                if (await this.bossFloor.hidingFloorDue()) {
+                    // A Hiding floor (doc 71 §15 item 7): no boss on the board
+                    // yet. The turn loop starts below and the party walks the
+                    // peeks; the intro plays on the live floor at the last one.
+                    if (this.turnEngine !== engine || !this.scene.isActive()) return;
+                    this.bossFloor.beginHiding(engine, () => this.runHiddenBossIntro(enemyPool, spawnOptions, engine));
+                } else {
+                    await this.bossFloor.runBossIntroCinematic(enemyPool, spawnOptions);
+                    // The scene shut down under the intro (its run cancelled,
+                    // `cutscene-run.ts`), and its shutdown already reset the
+                    // floor: nothing of this visit goes on, and the next visit's
+                    // boss floor plays its own intro.
+                    if (this.turnEngine !== engine || !this.scene.isActive()) return;
+                    this.bossIntroDone = true;
+                }
             } else {
                 this.musicService.play(BOSS_BATTLE_BGM, { crossfadeMs: 400 });
                 await this.bossFloor.showBossIntro();
+                this.bossIntroDone = true;
             }
-            this.bossIntroDone = true;
         }
 
         // The intro is the longest wait of all, and only the cinematic's
@@ -4875,6 +4888,31 @@ export class DungeonScene extends BaseScene {
         // ever remove an enemy to run the check, so it runs now (and holds
         // until the host's outro, `mayEndFight`).
         if (bossFloor && this.session.isActive() && !this.floorSync.isHosting()) engine.recheckAnnihilation();
+    }
+
+    /**
+     * A Hiding floor's last peek is reached (doc 71 §15 item 7): the boss
+     * intro, on the live floor this time. The turn loop has been running
+     * since the floor opened, so the prompt is held while it plays, as any
+     * scene on a live floor holds it. A guest's empty board is checked as
+     * the arrival's is, once its fight is on.
+     */
+    private async runHiddenBossIntro(
+        enemyPool: Parameters<BossFloor['runBossIntroCinematic']>[0],
+        spawnOptions: Parameters<BossFloor['runBossIntroCinematic']>[1],
+        engine: TurnEngine,
+    ): Promise<void> {
+        if (this.turnEngine !== engine || !this.scene.isActive()) return;
+        const release = this.playerAdapter?.holdPrompt();
+        try {
+            await this.bossFloor.runBossIntroCinematic(enemyPool, spawnOptions);
+        } finally {
+            release?.();
+        }
+        if (this.turnEngine !== engine || !this.scene.isActive()) return;
+        this.bossIntroDone = true;
+        if (this.bossFloor.bossPassedWithoutFight) return;
+        if (this.session.isActive() && !this.floorSync.isHosting()) engine.recheckAnnihilation();
     }
 
     /**

@@ -477,9 +477,27 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   `mindBlownRecoil` / `struggleRecoil`, and `crash` (Jump Kick, High Jump
   Kick, and the dex's `hasCrashDamage` moves EoS never had: Axe Kick,
   Supercell Slam).
-- **Amount:** a share of the damage dealt, at least 1. Drain is EoS's
-  share (`EOS_DRAIN_SHARE`), then §4.8's cap, then the dex. Recoil is still
-  the dex's share of the damage (see "EoS facts" below).
+- **Amount:** drain is a share of the damage dealt, at least 1: EoS's
+  share (`EOS_DRAIN_SHARE`), then §4.8's cap, then the dex. Recoil is a
+  share of the USER'S max HP, at least 1, as EoS charges it (see "EoS
+  facts" below): EoS's own (`EOS_RECOIL_MAX_HP_SHARE`), then §4.8's rule
+  (`resolveRecoil`, charged by `recoilDamage`).
+- **Recoil (#6484, 2026-12-14).** Behavior (decided):
+  - Each hit that took HP from a target charges the move's share of the
+    user's max HP (held to 999, rounded down, at least 1), whatever the hit
+    rolled. An overkill costs no more than a scratch, and a hit that took
+    no HP (a miss, a Protect, an immunity) costs nothing.
+  - The owner's 2026-12-10 ruling capped recoil at the move's share of the
+    HP the target lost, because a share of the DAMAGE made an overkill
+    expensive. On the max-HP basis that cap is gone: a Brave Bird that
+    finishes a 2 HP foe costs its user the same eighth as any other.
+  - Rock Head refuses it and Magic Guard holds it off, as before. Destiny
+    Bond counts it, it can faint the user, and the defeat screen names
+    recoil.
+  - The partner's move scorer (`ally-move-scoring.ts`) weighs the same
+    number: the move's max-HP share once for each foe it is expected to
+    land on, so a partner may now refuse Take Down on a foe it barely
+    scratches.
 - **Order:** both apply even on a KO. Recoil can faint the user, and the
   dead-sweep handles the body. Liquid Ooze reverses drain.
 - **Crash (#6485, 2026-12-14):** a crash move that MISSES (the accuracy
@@ -491,8 +509,9 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     through (burn, enemy tuning, screens, floor conditions). None of that is
     drawn, so a miss still costs the seeded stream the accuracy draw alone
     and co-op replays are unchanged.
-  - Like recoil, it is never more than the target had to lose: a kick that
-    would have overkilled a 10 HP foe crashes for 5.
+  - It is never more than the target had to lose (the owner's 2026-12-10
+    ruling, made for recoil when recoil was a share of the damage): a kick
+    that would have overkilled a 10 HP foe crashes for 5.
   - Magic Guard holds it off; Rock Head does not (a crash is not recoil).
     Destiny Bond counts it. It can faint the user, and the defeat screen
     names "crash damage" (`DEFEAT_SOURCE.crash`).
@@ -520,12 +539,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     `DoMoveDoubleEdge` and `DoMoveFlareBlitz`. `DoMoveHeadSmash` charges a
     **quarter**. Rock Head (ability 7) skips it, and nothing is charged
     when no damage was dealt. `EOS_RECOIL_MAX_HP_SHARE` and
-    `resolveRecoilMaxHp` record this. Combat does not read them yet,
-    because the recoil block needs a max-HP basis, and that block is in
-    `combat-resolver.ts`, which the MR-3 recoil/drain ticket left alone.
-    Until that block is switched (and the ally scorer's recoil estimate in
-    `ally-move-scoring.ts`, which reads the dex directly), recoil stays the
-    dex's share of the damage. The switch is under Open items.
+    `resolveRecoil` record this, and combat and the ally scorer charge it
+    (the Recoil bullet above, #6484).
   - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
     `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
     would have dealt and hurt the user by **half** of it, at least 1. Combat
@@ -1141,9 +1156,8 @@ These are EoS's own shapes, applied to the moves it never had.
   share of the user's max HP (`BALANCE.nonEosRecoilMaxHpShare`). It is a
   **quarter** when the dex share of the damage is half or more (Head
   Smash's tier: Light of Ruin), and an **eighth** otherwise (Wave Crash,
-  Head Charge, Wild Charge). `resolveRecoilMaxHp` resolves it. Combat does
-  not read it yet (§3.7); until it does, these moves keep the dex's share
-  of the damage, the same as the EoS recoil moves.
+  Head Charge, Wild Charge). `resolveRecoil` resolves it. Combat applies
+  this now (§3.7).
 - **Crash:** a non-EoS crash move (Axe Kick, Supercell Slam) crashes the
   way EoS's do, for `BALANCE.nonEosCrashShare` (**half**) of the damage the
   missed strike would have dealt, at least 1, not the main series' half of
@@ -1308,13 +1322,12 @@ check found.
   strikes in one use, then the user is confused. Here each is one plain
   strike, and Raging Fury (doc 83a) takes the same rule once it lands.
 
-- #6484 **Recoil on the user's max HP** (§3.7, §4.8). Combat still
-  charges the dex's share of the damage dealt. `resolveRecoilMaxHp`
-  (`EOS_RECOIL_MAX_HP_SHARE`, then `BALANCE.nonEosRecoilMaxHpShare`
-  for a move EoS never had) is built, and no combat code reads it: the recoil block
-  in `combat-resolver.ts` and the ally scorer's estimate in
-  `ally-move-scoring.ts` switch to it, keeping Rock Head and no recoil when
-  no damage was dealt.
+- #6484 done **Recoil on the user's max HP** (§3.7, §4.8). The recoil
+  block in `combat-resolver.ts` and the ally scorer's estimate in
+  `ally-move-scoring.ts` charge `resolveRecoil`'s share of the user's max
+  HP (`EOS_RECOIL_MAX_HP_SHARE`, then `BALANCE.nonEosRecoilMaxHpShare` for
+  a move EoS never had) through `recoilDamage`, keeping Rock Head and no
+  recoil when no damage was dealt.
 - #6485 done **Crash damage on a miss** (§3.7). A missed Jump Kick or
   High Jump Kick hurts the user by half the damage the strike would have
   dealt, at least 1, as EoS's `DoMoveJumpKick` and `DoMoveHiJumpKick` do;

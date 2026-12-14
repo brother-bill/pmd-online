@@ -473,7 +473,7 @@
         }
       ],
       "self": {
-        "damage": 5
+        "damage": 3
       },
       "log": [
         {
@@ -508,7 +508,7 @@
     "foeHurtBy": [
       "Take Down"
     ],
-    "mirrorHp": 23,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -589,7 +589,7 @@
       "extraPp": []
     },
     "foeHurtBy": [],
-    "mirrorHp": 23,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -687,7 +687,7 @@
     "foeHurtBy": [
       "Quick Attack"
     ],
-    "mirrorHp": 23,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
@@ -777,7 +777,7 @@
       "extraPp": []
     },
     "foeHurtBy": [],
-    "mirrorHp": 23,
+    "mirrorHp": 25,
     "enemies": [
       {
         "id": "enemy-0",
