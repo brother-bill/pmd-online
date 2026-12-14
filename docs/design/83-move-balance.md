@@ -470,16 +470,37 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
   (`combat-resolver.ts` ~3391), which reads `gen.moves.get(moveName).secondaries`.
 - **File:** `move-rules/flinch.ts`.
 
-### 3.7 Recoil and drain (rider)
+### 3.7 Recoil, drain and crash (rider)
 
 - **Members:** dex `recoil` (Take Down, Double-Edge, Brave Bird, Wood
   Hammer, Head Smash), `drain` (Absorb, Giga Drain, Drain Punch, Horn Leech),
-  and `mindBlownRecoil` / `struggleRecoil`.
+  `mindBlownRecoil` / `struggleRecoil`, and `crash` (Jump Kick, High Jump
+  Kick, and the dex's `hasCrashDamage` moves EoS never had: Axe Kick,
+  Supercell Slam).
 - **Amount:** a share of the damage dealt, at least 1. Drain is EoS's
   share (`EOS_DRAIN_SHARE`), then §4.8's cap, then the dex. Recoil is still
   the dex's share of the damage (see "EoS facts" below).
 - **Order:** both apply even on a KO. Recoil can faint the user, and the
   dead-sweep handles the body. Liquid Ooze reverses drain.
+- **Crash (#6485, 2026-12-14):** a crash move that MISSES (the accuracy
+  roll) hurts its user by **half** the damage the strike would have dealt,
+  at least 1 (`EOS_CRASH_SHARE`, then `BALANCE.nonEosCrashShare` for a
+  move EoS never had; `resolveCrash`). Behavior (decided):
+  - The would-be strike is this move on this target with no crit, no Huge
+    Power and the MIDDLE damage roll, through every layer a landed hit goes
+    through (burn, enemy tuning, screens, floor conditions). None of that is
+    drawn, so a miss still costs the seeded stream the accuracy draw alone
+    and co-op replays are unchanged.
+  - Like recoil, it is never more than the target had to lose: a kick that
+    would have overkilled a 10 HP foe crashes for 5.
+  - Magic Guard holds it off; Rock Head does not (a crash is not recoil).
+    Destiny Bond counts it. It can faint the user, and the defeat screen
+    names "crash damage" (`DEFEAT_SOURCE.crash`).
+  - Only the accuracy miss crashes. A Protect, an ability that blocks the
+    move or a type immunity (a kick that reaches a Ghost) is not a miss
+    here, and costs nothing.
+  - The combat log says so: `dungeon.log.combat.crashed`.
+  Spec: `crash-damage-moves.spec.ts`.
 - **Replaces:** the drain/recoil block that reads `dexMove.drain` /
   `dexMove.recoil` (`combat-resolver.ts` ~2545 to ~2610).
 - **File:** `move-rules/recoil-drain.ts`.
@@ -507,9 +528,8 @@ and the halving moves lost it. Crush Grip and Wring Out at full HP now show
     dex's share of the damage. The switch is under Open items.
   - Crash damage on a miss (Jump Kick, High Jump Kick) exists in EoS:
     `DoMoveJumpKick` and `DoMoveHiJumpKick` compute the damage the strike
-    would have dealt and hurt the user by **half** of it, at least 1. This
-    game has no crash damage at all yet, so a miss costs nothing. Adding it
-    is resolver work, under Open items.
+    would have dealt and hurt the user by **half** of it, at least 1. Combat
+    applies it (the Crash bullet above, #6485).
 
 ### 3.8 Charge, two-turn and recharge (path, with recharge as a rider)
 
@@ -1108,7 +1128,7 @@ spec (`move-rules/overrides.spec.ts`) fails if an override sets a field to
 the value it already resolves to without it, so the table only holds real
 deviations.
 
-### 4.8 Recoil and drain
+### 4.8 Recoil, drain and crash
 
 These are EoS's own shapes, applied to the moves it never had.
 
@@ -1124,6 +1144,10 @@ These are EoS's own shapes, applied to the moves it never had.
   Head Charge, Wild Charge). `resolveRecoilMaxHp` resolves it. Combat does
   not read it yet (§3.7); until it does, these moves keep the dex's share
   of the damage, the same as the EoS recoil moves.
+- **Crash:** a non-EoS crash move (Axe Kick, Supercell Slam) crashes the
+  way EoS's do, for `BALANCE.nonEosCrashShare` (**half**) of the damage the
+  missed strike would have dealt, at least 1, not the main series' half of
+  the user's max HP. Combat applies this now (§3.7).
 - Rock Head and Liquid Ooze apply as they do to EoS moves.
 
 ### 4.9 Stat stage counts
@@ -1291,8 +1315,7 @@ check found.
   in `combat-resolver.ts` and the ally scorer's estimate in
   `ally-move-scoring.ts` switch to it, keeping Rock Head and no recoil when
   no damage was dealt.
-- #6485 **Crash damage on a miss** (§3.7). Jump Kick and High Jump Kick
-  cost nothing when they miss. EoS hurts the user by half the damage the
-  strike would have dealt, at least 1 (`DoMoveJumpKick`,
-  `DoMoveHiJumpKick`). Reckless already counts these moves
-  (`hasCrashDamage` in `pmd-damage.ts`).
+- #6485 done **Crash damage on a miss** (§3.7). A missed Jump Kick or
+  High Jump Kick hurts the user by half the damage the strike would have
+  dealt, at least 1, as EoS's `DoMoveJumpKick` and `DoMoveHiJumpKick` do;
+  Axe Kick and Supercell Slam take the same half (§4.8).

@@ -204,6 +204,12 @@ export interface MoveMechanicFields {
     readonly recoil: DamageFraction | null;
     /** `recoil-drain.ts`. */
     readonly drain: DamageFraction | null;
+    /**
+     * `recoil-drain.ts`: on a miss, the user takes this share of the damage
+     * the strike would have dealt, at least 1 (Jump Kick, High Jump Kick).
+     * `null` for a move whose miss costs nothing.
+     */
+    readonly crash: DamageFraction | null;
     /** `range.ts`: the dex priority, which nothing in the dungeon reads yet (doc 83 §4.2). */
     readonly priority: number;
     /** `range.ts`: the adapter's range. */

@@ -682,8 +682,8 @@ plain damage today:
     Voice and Burning Jealousy (no confusion or burn on a target whose
     stats rose that turn; status category, #5461). Grassy Glide (no dash on
     Grassy Terrain, which §4.2 of doc 83 makes of +1 priority; range
-    category, #5461). Supercell Slam (no crash damage on a miss, #6485).
-    Poltergeist (it hits a target that holds no item, where the mainline
+    category, #5461). Supercell Slam (no crash damage on a miss, #6485;
+    cleared 2026-12-14, below). Poltergeist (it hits a target that holds no item, where the mainline
     fails; no category owns it).
 
 The rule needs no second owner decision for these: a held move joins the
@@ -885,13 +885,17 @@ Open item below.
 - #6320 done: Stored Power and Ice Spinner read `same` since #6320 and are
   sold since 2026-12-14: their Scarlet and Violet rows, `pnpm run
   generate:market-items` into pmd-shared and the pointer bump landed
-  together, and `AWAITING_CONTRACTS` is empty.
+  together, and both names came out of `AWAITING_CONTRACTS`.
 - #5461 Throat Chop is held until the status category gives it its status.
 - #5461 Alluring Voice, Burning Jealousy and Grassy Glide are held until
   their status and range category fixes land (the checks of 2026-12-13
   found the difference); each joins the list by the rule when its doc-83
   row reads `same`.
-- #6485 Supercell Slam is held until crash damage on a miss is built.
+- #6485 Supercell Slam's check reads `same` since crash damage on a miss
+  was built (2026-12-14), and it waits for its Scarlet and Violet row the
+  same way: the row, `pnpm run generate:market-items` into pmd-shared and
+  the pointer bump land together, and the name comes out of
+  `AWAITING_CONTRACTS`.
 - none (no category ticket owns it; a ticket is filed when a kit or disc
   first needs the move) Poltergeist is held: it should fail against a
   target with an empty hand, and plays as plain damage.

@@ -152,7 +152,7 @@ None today.
 | Aurora Veil |  | range | range rule | L6 E10 TM | Eiscue, Vulpix-Alola |   |   | same |
 | Autotomize |  | stat-stages | stages rule, range eos | L13 E14 | Honedge, Klang, Klink |   |   | same |
 | Avalanche | ✓ | counter | range eos, damage rule override | L18 E18 TM | Cetoddle, Smoochum, Vanillish +1 |   | KO reflected | same |
-| Axe Kick |  | status-chance |   | L2 | Lokix |   | KO 53% HP | same |
+| Axe Kick |  | status-chance, recoil-drain | crash rule | L2 | Lokix |   | KO 53% HP | same |
 | Baby-Doll Eyes |  | stat-stages | stages rule | L28 E12 | Fidough, Flittle, Lillipup +5 |   |   | same |
 | Baneful Bunker |  | protection | guard rule | L1 |   |   |   |   |
 | Barb Barrage |  | status-chance |   | L2 E1 |   |   |   |   |
@@ -419,7 +419,7 @@ None today.
 | Hex |  |   |   | L29 E10 TM | Drakloak, Lampent, Sinistcha +2 |   |   | same |
 | Hidden Power | ✓ | fixed-damage | range eos, damage rule override | L9 TM | Burmy, Elgyem, Solosis +2 |   |   | same |
 | High Horsepower |  |   |   | L7 E4 TM | Copperajah, Ursaluna |   |   | same |
-| High Jump Kick | ✓ |   | range eos | L10 E9 | Hawlucha, Mienfoo, Mienshao +3; boss: Pheromosa |   | KO 56% HP | same |
+| High Jump Kick | ✓ | recoil-drain | crash eos, range eos | L10 E9 | Hawlucha, Mienfoo, Mienshao +3; boss: Pheromosa |   | KO 56% HP | same |
 | Hone Claws |  | stat-stages | stages rule, range eos | L46 E8 TM | Binacle, Clawitzer, Drilbur +9 |   |   | same |
 | Horn Attack | ✓ |   | range eos | L15 E2 | Goldeen, Nidoran-M, Nidorino +2 |   |   | same |
 | Horn Drill | ✓ | fixed-damage | accuracy override, range eos, damage rule override | L10 E10 | Goldeen, Nidoran-M, Nidorino +6 |   | KO one-hit | same |
@@ -461,7 +461,7 @@ None today.
 | Jaw Lock |  | trapping | trap rule | L5 | Chewtle, Drednaw |   | chain immobilized | same |
 | Jet Punch |  | range | range rule | L1 |   |   |   |   |
 | Judgment |  | range | range eos | L1 | boss: Arceus |   | wall room | same |
-| Jump Kick | ✓ |   | range eos | L9 | Buneary; boss: Marshadow, Pheromosa |   |   | same |
+| Jump Kick | ✓ | recoil-drain | crash eos, range eos | L9 | Buneary; boss: Marshadow, Pheromosa |   |   | same |
 | Jungle Healing |  | range | range override | L2 |   |   |   |   |
 | Karate Chop | ✓ |   | range eos | L9 E6 | Machop, Mankey, Pancham | Machop |   | same |
 | Kinesis | ✓ | stat-stages | stages eos, range eos | L2 |   |   |   |   |
