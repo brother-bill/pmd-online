@@ -341,6 +341,7 @@ someone has played. Two shapes are possible:
   | `wash: 'graypatch'` | A scene field of the same name: a gray tint over a painted stage, and the Lugia treatment (`setGraypatch` / `healGraypatch`) on a map stage |
   | `reward`, `results` | Dropped and listed in the conversion report: a pack pays nothing and has no results screen |
   | `ambience` | Dropped and listed in the conversion report: it is the floor's sound bed under the arrival, a floor hook with no place in a pack (added by PS-2, which found the field this table missed) |
+  | a `{ sky }` direction (Arceus's sky of wells, doc 70 §14 item 12) | Dropped and listed in the conversion report as `sky`: a sky drawn in code over the boss floor, which the pack contract has no direction for; the lines around it tell it, and the rest of the block converts |
   | `guest` members and `{ guest }` conditions | An ordinary cast member, and a premise ("Is Chime with the team?") |
   | `pass` | Nothing to do: there is no fight to skip |
   | conditions on the save | Premises (§1.5) |

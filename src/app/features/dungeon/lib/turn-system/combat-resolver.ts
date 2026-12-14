@@ -349,7 +349,7 @@ const notVeryEffective = (target: DungeonEntity): LogLine =>
 const littleEffect = (target: DungeonEntity): LogLine =>
     logLine('dungeon.log.combat.little-effect', { target: who(target) });
 
-/** The line a landed hit's type factor earns, or null for a neutral or a true immunity's 0. */
+/** The line a landed hit's type factor earns, or null for a neutral or an immunity's 0 (an ability's: no type is immune to another). */
 function effectivenessLine(effectiveness: number, target: DungeonEntity): LogLine | null {
     if (effectiveness > 1) return superEffective(target);
     if (isLittleEffect(effectiveness)) return littleEffect(target);

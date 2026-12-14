@@ -24,11 +24,12 @@ export {
 export {
     toPMDEffectiveness,
     calcPMDTypeEffectiveness,
+    pmdCompositeEffectiveness,
+    isNearNeutral,
     isLittleEffect,
     PMD_SUPER_EFFECTIVE,
     PMD_NOT_EFFECTIVE,
     PMD_IMMUNE,
-    PMD_TRUE_IMMUNE,
     PMD_NEUTRAL,
 } from './pmd-type-effectiveness';
 

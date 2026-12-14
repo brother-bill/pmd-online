@@ -179,12 +179,20 @@ describe('one-hit KOs', () => {
         expect(foe.stats.hp).toBe(0);
     });
 
-    it('"It has no effect on a flying enemy" — or Guillotine on a Ghost', () => {
+    it('"It has no effect on a flying enemy" — or Guillotine on a Ghost (EoS DoMoveOhko)', () => {
         const fissure = duel('Diglett', 'Pidgey');
         expect(use(fissure.user, 'Fissure', fissure.context)[0].damage).toBe(0);
         expect(fissure.foe.stats.hp).toBe(fissure.foe.stats.maxHp);
         const guillotine = duel('Krabby', 'Gastly');
         expect(use(guillotine.user, 'Guillotine', guillotine.context)[0].damage).toBe(0);
+        expect(guillotine.foe.stats.hp).toBe(guillotine.foe.stats.maxHp);
+    });
+
+    it('and an ability: Fissure has no effect on a Levitate holder', () => {
+        const { user, foe, context } = duel('Diglett', 'Gastly');
+        foe.stats.ability = 'Levitate';
+        expect(use(user, 'Fissure', context)[0].damage).toBe(0);
+        expect(foe.stats.hp).toBe(foe.stats.maxHp);
     });
 
     it('Sheer Cold reaches an Ice-type: EoS names no immunity', () => {

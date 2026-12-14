@@ -16605,7 +16605,19 @@
                 "alola": "La brisa del mar llega hasta este manantial. Aquí, un Pokémon cuya evolución tiene forma de Alola puede tomar esa forma.",
                 "hisui": "La niebla de la montaña cubre este manantial, como en una era antigua. Aquí, un Pokémon cuya evolución tiene forma de Hisui puede tomar esa forma.",
                 "galar": "Flores de manzano flotan en este manantial. Aquí, un Pokémon cuya evolución tiene forma de Galar puede tomar esa forma."
-            }
+            },
+            "clock": "Hora del pueblo: {{phase}}, {{townTime}} ({{time}} en tu hora). Las formas que dependen de la hora siguen este reloj. Las horas de abajo están en tu hora local.",
+            "hour": {
+                "day": "Día",
+                "dusk": "Anochecer",
+                "night": "Noche"
+            },
+            "hour-window": "{{window}}: de {{start}} a {{end}}",
+            "hour-open": "Disponible ahora",
+            "hour-opens": "Empieza a las {{time}}",
+            "hour-level": "Necesita Nv {{level}}",
+            "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
+            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}"
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",

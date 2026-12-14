@@ -56,6 +56,7 @@ export {
 export type { RankProgress } from '../../../../shared/lib/rank/rank-engine';
 export {
     evolutionFitFor,
+    evolutionHourOf,
     evolutionNeedsFor,
     evolutionOptionsFor,
     LUMINOUS_RIBBON_ID,
@@ -63,6 +64,8 @@ export {
     spendableHeldItem,
 } from './evolution';
 export type { EvolutionNeed, EvolutionOption, EvolutionSite, ItemEvolutionFit } from './evolution';
+export { EVOLUTION_HOURS, evolutionHourAt, evolutionHourAtMinute, evolutionHourSpan, evolutionHourWindow } from './evolution-hours';
+export type { EvolutionHour, EvolutionHourSpan, EvolutionHourWindow } from './evolution-hours';
 export { REGIONAL_SPRINGS, formRegionOf, regionalSpringAt, regionalSpringFor } from './regional-evolution';
 export type { FormRegion, RegionalSpring } from './regional-evolution';
 export type { RecruitModifiers, PMDRecruitData } from './recruitment';

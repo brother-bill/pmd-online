@@ -1,3 +1,4 @@
+import type { TypeName } from '@pkmn/data';
 import { vi } from 'vitest';
 
 // The resolver's EventBus wraps a Phaser emitter; the shared stub, never an inline one.
@@ -8,9 +9,9 @@ vi.mock('phaser', async () =>
 import { BALANCE, applyEnemyDamageTuning } from '../../../shared/config/balance.config';
 import {
     DEFAULT_PMD_STAT_STAGES,
-    calculatePMDDamage,
     explainPMDDamage,
     offenseStageMultiplier,
+    pmdGenerations,
     type PMDDamageExplanation,
     type PMDDamageModifierId,
 } from '../../../shared/lib/pokemon-data';
@@ -23,7 +24,7 @@ import {
     PMD_IMMUNE,
     PMD_NOT_EFFECTIVE,
     PMD_SUPER_EFFECTIVE,
-    PMD_TRUE_IMMUNE,
+    calcPMDTypeEffectiveness,
     toPMDEffectiveness,
 } from '../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { dexHitCount, rollHitCount } from '../../../shared/lib/pokemon-data/move-rules/multi-hit';
@@ -154,30 +155,56 @@ const NO_LAYERS: LandedDamageLayers = {
 const rollMultihitCount = (multihit: number | number[]): number => rollHitCount(dexHitCount(multihit));
 
 describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FACTOR_TABLE)', () => {
-    it('super effective ×1.4, not very effective ×0.7, a main-series immunity ×0.5 and the two true immunities ×0', () => {
+    it('super effective ×1.4, not very effective ×0.7, and a main-series immunity ×0.5', () => {
         expect(toPMDEffectiveness(2)).toBe(PMD_SUPER_EFFECTIVE);
         expect(PMD_SUPER_EFFECTIVE).toBe(1.4);
         expect(toPMDEffectiveness(0.5)).toBe(PMD_NOT_EFFECTIVE);
         expect(PMD_NOT_EFFECTIVE).toBe(0.7);
-        expect(toPMDEffectiveness(0, 'Ground', 'Flying')).toBe(PMD_IMMUNE);
+        expect(toPMDEffectiveness(0)).toBe(PMD_IMMUNE);
         expect(PMD_IMMUNE).toBe(0.5);
-        // Normal and Fighting into a Ghost are halved, as in Explorers of Sky (#5647).
-        expect(toPMDEffectiveness(0, 'Normal', 'Ghost')).toBe(PMD_IMMUNE);
-        expect(toPMDEffectiveness(0, 'Fighting', 'Ghost')).toBe(PMD_IMMUNE);
-        for (const [attack, defend] of [['Ghost', 'Normal'], ['Electric', 'Ground']] as const) {
-            expect(toPMDEffectiveness(0, attack, defend)).toBe(PMD_TRUE_IMMUNE);
+    });
+
+    it('types never grant an immunity: every main-series ×0 pairing is ×0.5 (owner 2026-12-10)', () => {
+        const gen = pmdGenerations.get(9);
+        const immunePairs: [TypeName, TypeName][] = [];
+        for (const attack of gen.types) {
+            for (const defend of gen.types) {
+                if (attack.effectiveness[defend.name] === 0) immunePairs.push([attack.name, defend.name]);
+            }
+        }
+        // The chart's eight: Normal and Fighting into Ghost, Ghost into Normal,
+        // Electric into Ground, Ground into Flying, Psychic into Dark, Poison
+        // into Steel, Dragon into Fairy.
+        expect(immunePairs).toHaveLength(8);
+        expect(immunePairs).toEqual(expect.arrayContaining([['Ghost', 'Normal'], ['Electric', 'Ground']]));
+        for (const [attack, defend] of immunePairs) {
+            expect(calcPMDTypeEffectiveness(attack, [defend], gen), `${attack} into ${defend}`).toBe(PMD_IMMUNE);
         }
     });
 
-    it('Erratic Player: ×1.7 / ×0.5 / ×0.25, and a true immunity stays ×0', () => {
-        expect(toPMDEffectiveness(2, 'Fire', 'Grass', true)).toBe(PMD_ERRATIC_SUPER);
+    it('Erratic Player: ×1.7 / ×0.5 / ×0.25, and no pairing is ×0', () => {
+        expect(toPMDEffectiveness(2, true)).toBe(PMD_ERRATIC_SUPER);
         expect(PMD_ERRATIC_SUPER).toBe(1.7);
-        expect(toPMDEffectiveness(0.5, 'Fire', 'Water', true)).toBe(PMD_ERRATIC_NOT_EFFECTIVE);
+        expect(toPMDEffectiveness(0.5, true)).toBe(PMD_ERRATIC_NOT_EFFECTIVE);
         expect(PMD_ERRATIC_NOT_EFFECTIVE).toBe(0.5);
-        expect(toPMDEffectiveness(0, 'Ground', 'Flying', true)).toBe(PMD_ERRATIC_IMMUNE);
+        expect(toPMDEffectiveness(0, true)).toBe(PMD_ERRATIC_IMMUNE);
         expect(PMD_ERRATIC_IMMUNE).toBe(0.25);
-        expect(toPMDEffectiveness(0, 'Normal', 'Ghost', true)).toBe(PMD_ERRATIC_IMMUNE);
-        expect(toPMDEffectiveness(0, 'Ghost', 'Normal', true)).toBe(0);
+        const gen = pmdGenerations.get(9);
+        expect(calcPMDTypeEffectiveness('Ghost', ['Normal'], gen, true)).toBe(PMD_ERRATIC_IMMUNE);
+        expect(calcPMDTypeEffectiveness('Electric', ['Ground'], gen, true)).toBe(PMD_ERRATIC_IMMUNE);
+    });
+
+    it('Erratic Player swings only a real swing: a near-neutral composite counts as neutral (chat 2026-12-09)', () => {
+        const gen = pmdGenerations.get(9);
+        // Grass into Gyarados: ×1.4 on Water, ×0.7 on Flying.
+        expect(calcPMDTypeEffectiveness('Grass', ['Water', 'Flying'], gen)).toBeCloseTo(0.98, 10);
+        expect(calcPMDTypeEffectiveness('Grass', ['Water', 'Flying'], gen, true)).toBe(1);
+        const erratic = explain('Bulbasaur', 'Gyarados', 'Vine Whip', { iqSkills: ['Erratic Player'] });
+        expect(erratic.result.typeEffectiveness).toBe(1);
+        // A real swing on two types still takes both Erratic slots.
+        expect(calcPMDTypeEffectiveness('Electric', ['Water', 'Flying'], gen, true)).toBeCloseTo(1.7 * 1.7, 10);
+        expect(calcPMDTypeEffectiveness('Fire', ['Water', 'Rock'], gen, true)).toBeCloseTo(0.5 * 0.5, 10);
+        expect(calcPMDTypeEffectiveness('Ground', ['Fire', 'Flying'], gen, true)).toBeCloseTo(1.7 * 0.25, 10);
     });
 
     it('two weaknesses multiply to ×1.96 (Electric on Water/Flying)', () => {
@@ -210,24 +237,39 @@ describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FA
         expect(ghost.trace.immunityHalved).toBe(true);
     });
 
-    it('calculatePMDDamage clamps a true immunity\'s rolls to 1 but reports effectiveness 0 (pmd-damage.ts header)', () => {
-        const result = calculatePMDDamage('Gastly', 'Rattata', 'Lick', { attackerLevel: LEVEL });
-        expect(result.typeEffectiveness).toBe(0);
-        expect(new Set(result.damageRolls)).toEqual(new Set([1]));
+    it('Ghost into a Normal type and Electric into a Ground type are real half damage (pmd-damage.ts header)', () => {
+        for (const [attacker, defender, move] of [['Gastly', 'Rattata', 'Lick'], ['Pikachu', 'Geodude', 'Thunder Shock']] as const) {
+            const halved = explain(attacker, defender, move);
+            expect(halved.result.typeEffectiveness).toBe(PMD_IMMUNE);
+            expect(halved.trace.immunityHalved).toBe(true);
+            expect(halved.trace.mainlineTypeFactor).toBe(1);
+            expect(halved.result.damage[0]).toBeGreaterThan(1);
+        }
     });
 
-    it('a true immunity does 0 in the dungeon, "It doesn\'t affect", and a halved one "It had little effect" (wiki type-chart note)', () => {
-        const lick = strike(player('Gastly'), foe('Rattata'), 'Lick', 0.5);
-        expect(lick.damage).toBe(0);
-        expect(lick.messages.some(line => line.key === 'dungeon.log.combat.no-effect')).toBe(true);
-        // Electric on Ground, the same.
-        expect(strike(player('Pikachu'), foe('Geodude'), 'Thunder Shock', 0.5).damage).toBe(0);
-        const tackle = strike(player('Rattata'), foe('Gastly'), 'Tackle', 0.5);
-        expect(tackle.damage).toBeGreaterThan(1);
-        expect(tackle.messages.some(line => line.key === 'dungeon.log.combat.little-effect')).toBe(true);
+    it('every former immunity lands in the dungeon with "It had little effect" (wiki type-chart note)', () => {
+        for (const [attacker, defender, move] of [
+            ['Gastly', 'Rattata', 'Lick'], ['Pikachu', 'Geodude', 'Thunder Shock'], ['Rattata', 'Gastly', 'Tackle'],
+        ] as const) {
+            const hit = strike(player(attacker), foe(defender), move, 0.5);
+            expect(hit.damage, `${move} into ${defender}`).toBeGreaterThan(1);
+            expect(hit.messages.some(line => line.key === 'dungeon.log.combat.little-effect')).toBe(true);
+            expect(hit.messages.some(line => line.key === 'dungeon.log.combat.no-effect')).toBe(false);
+        }
+        // A foe's Ghost move into a Normal-type partner, the same.
+        const foeLick = strike(foe('Gastly', undefined, { direction: 'left' }), player('Rattata'), 'Lick', 0.5);
+        expect(foeLick.damage).toBeGreaterThan(0);
+        expect(foeLick.messages.some(line => line.key === 'dungeon.log.combat.little-effect')).toBe(true);
     });
 
-    it('the damage calculator agrees with the dungeon: a true immunity is 0–0, "does not affect"', () => {
+    it('an ability still grants an immunity: Levitate takes nothing from a Ground move', () => {
+        const quake = strike(player('Sandshrew'), foe('Gastly', 'Levitate'), 'Earthquake', 0.5);
+        expect(quake.damage).toBe(0);
+        // The same body without Levitate takes the hit.
+        expect(strike(player('Sandshrew'), foe('Gastly', 'Run Away'), 'Earthquake', 0.5).damage).toBeGreaterThan(0);
+    });
+
+    it('the damage calculator agrees with the dungeon: Ghost into a Normal type is half, not "does not affect"', () => {
         const inputs: CalcInputs = {
             ...defaultInputs(),
             attacker: { species: 'Gastly', level: LEVEL, ability: 'Levitate', item: '', stage: 0 },
@@ -235,8 +277,8 @@ describe('damage claims: the type chart (pmd-type-effectiveness.ts, wiki TYPE_FA
             move: 'Lick',
         };
         const matchup = calculateMatchup(inputs);
-        expect(matchup.noDamage).toBe('no-effect');
-        expect(matchup.range).toEqual([0, 0]);
+        expect(matchup.noDamage).toBeNull();
+        expect(matchup.range[0]).toBeGreaterThan(0);
     });
 
     it('the regular attack has no type: it hits a Ghost, neutral, with no STAB (wiki "STAB and the regular attack")', () => {

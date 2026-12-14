@@ -25,6 +25,7 @@ import {
     type KeeperDirection,
     type KeeperLine,
     type KeeperSceneSpec,
+    type KeeperSkyDirection,
     type KeeperSpeaker,
 } from '../../dungeon/scenes/keeper-scene';
 import { describeKeeperCondition } from '../../town/lib/story-script/story-script-catalog';
@@ -54,6 +55,9 @@ import { describeKeeperCondition } from '../../town/lib/story-script/story-scrip
  * - Positions in tiles from the Keeper's tile are steps from `keeper`.
  * - `reward`, `results` and `ambience` are dropped and reported: a pack pays
  *   nothing, has no results screen, and plays no floor's sound bed.
+ * - A `{ sky }` direction (Arceus's sky of wells, `sky-of-wells.ts`) is
+ *   dropped and reported as `sky`: the pack contract has no drawn sky, and
+ *   its lines tell it. The rest of its block converts as ever.
  * - A `{ credits }` roll is reported as `credits` (a pack has no roll of a
  *   save's stills, vows and the name list); the lines said between its
  *   blocks stay, as lines.
@@ -77,7 +81,7 @@ export interface KeeperSceneSource {
 }
 
 /** The Keeper fields a pack drops (doc 90 §1.6's table), each reported when the spec has it. */
-export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'credits'] as const;
+export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'sky', 'credits'] as const;
 export type KeeperDroppedField = (typeof KEEPER_DROPPED_FIELDS)[number];
 
 /** One dropped field, and the i18n keys it held. */
@@ -326,12 +330,14 @@ class KeeperConverter {
     }
 
     /**
-     * A beat as pack blocks: one, except a `{ credits }`, whose roll a pack
-     * has no place for (reported as `credits`): the lines said between its
-     * blocks are kept, as lines.
+     * A beat as pack blocks: one, except a `{ sky }`, which a pack has no
+     * place for (none: reported as `sky`), and a `{ credits }`, whose roll a
+     * pack has no place for either (reported as `credits`): the lines said
+     * between its blocks are kept, as lines.
      */
     beats(entry: KeeperBeat): ScenePackBlock[] {
         if (!isKeeperDirection(entry)) return [this.line(entry)];
+        if (isSkyDirection(entry)) return [];
         if ('credits' in entry) return entry.credits.between.map(line => this.line(line));
         return [direction(entry)];
     }
@@ -394,8 +400,18 @@ function place(offset: { x: number; y: number }): { at: string; step?: { x: numb
     return offset.x === 0 && offset.y === 0 ? { at: KEEPER_CAST_ID } : { at: KEEPER_CAST_ID, step: { x: offset.x, y: offset.y } };
 }
 
-/** A Keeper direction as a pack direction: tagged by `do`, every field named. */
-function direction(entry: Exclude<KeeperDirection, KeeperCreditsDirection>): ScenePackDirection {
+/** Arceus's sky of wells: drawn by the boss floor only, never a pack direction. */
+function isSkyDirection(entry: KeeperDirection): entry is KeeperSkyDirection {
+    return 'sky' in entry;
+}
+
+/**
+ * A Keeper direction as a pack direction: tagged by `do`, every field named.
+ * Every kind the pack has is named here; the ones it does not (`{ sky }`,
+ * `{ credits }`) are handled by `beats` before they get here, so nothing
+ * unknown can fall through to the last line's `rings`.
+ */
+function direction(entry: Exclude<KeeperDirection, KeeperSkyDirection | KeeperCreditsDirection>): ScenePackDirection {
     if ('enter' in entry) return { kind: 'direction', do: 'enter', who: entry.enter };
     if ('leave' in entry) return { kind: 'direction', do: 'leave', who: entry.leave };
     if ('black' in entry) {
@@ -500,6 +516,8 @@ function droppedFields(spec: KeeperSceneSpec): KeeperConversionDrop[] {
         dropped.push({ field: 'results', keys: [spec.results.headingKey, ...(spec.results.subheadingKey ? [spec.results.subheadingKey] : [])] });
     }
     if (spec.ambience) dropped.push({ field: 'ambience', keys: [] });
+    // The sky of wells: no pack draws one, and its lines tell it.
+    if (keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && isSkyDirection(beat))) dropped.push({ field: 'sky', keys: [] });
     // The roll itself (stills, vows, the name list); its lines are kept.
     if (keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'credits' in beat)) dropped.push({ field: 'credits', keys: [] });
     return dropped;
