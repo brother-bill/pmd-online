@@ -60,6 +60,14 @@ export interface SceneLine {
      * scene's own cast by id; the narrator is nobody's face and is left out.
      */
     chorus?: readonly SceneSpeaker[];
+    /**
+     * Cut off mid-line by this speaker (`StoryLine.cutOff`, doc 70 §14 item
+     * 14): the line types to its end, then the box's speaker swaps in place
+     * to this one, the ▯▯▯ nameplate of the Silenced. The hero, the Partner
+     * or the scene's own cast by id; one with no face (the narrator, an id
+     * the cast lacks) leaves the line as it is.
+     */
+    cutOff?: SceneSpeaker;
 }
 
 /** A speaker of the scene's own (`who` other than hero/partner/narrator). */
@@ -153,7 +161,15 @@ export function castLines(
             }
         }
     };
-    return table => table.map(line => (line.thought ? { ...said(line), thought: true } : said(line)));
+    /** The speaker a line is cut off to (`SceneLine.cutOff`), resolved as a line of their own would be. */
+    const cutOff = (line: SceneLine): StoryLine['cutOff'] =>
+        line.cutOff === undefined ? undefined : said({ who: line.cutOff, key: line.key, emotion: line.emotion }).speaker;
+    return table =>
+        table.map(line => {
+            const shown = line.thought ? { ...said(line), thought: true } : said(line);
+            const to = cutOff(line);
+            return to ? { ...shown, cutOff: to } : shown;
+        });
 }
 
 // ─── light ───

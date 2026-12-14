@@ -194,7 +194,7 @@ export function estimateStrike(
         move.category === 'Physical' &&
         hasStatus(attacker, 'burn') &&
         !hasActiveAbility(attacker, 'Guts');
-    const screen = screenScalarFor(target, move.category);
+    const screen = screenScalarFor(target, move.category, attacker);
     const floor = floorConditionDamageScale(conditions, effectType, name, attacker, target);
 
     let total = 0;

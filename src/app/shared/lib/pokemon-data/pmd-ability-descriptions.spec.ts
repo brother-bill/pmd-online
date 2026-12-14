@@ -218,6 +218,15 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'reflectStatusMoves':
             out.push(/status move another Pokémon aims at it/, /lands on the Pokémon that used it/, /not bounced again/);
             break;
+        case 'bypassScreens':
+            out.push(/\bReflect\b/, /\bLight Screen\b/, /\bMist\b/, /\bSafeguard\b/);
+            break;
+        case 'contactPassesGuards':
+            out.push(/\bcontact moves\b/, /\bregular attack\b/, /\bProtect\b/, /does not punish it/, /Max Guard alone still stops them/);
+            break;
+        case 'floorEntryClearScreens':
+            out.push(/When a floor begins with it there/, /partway through/, /Reflect and Light Screen end on every Pokémon on the floor/);
+            break;
         case 'bellyDrainSteps':
             out.push(/While it leads the team/, /cancel out/);
             break;
