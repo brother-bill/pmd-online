@@ -120,6 +120,10 @@ export const FLOOR_USE_KEYS: Readonly<Record<FloorPadUse, string>> = {
  * dialog at the section.
  */
 export const GROUP_INTRO_KEYS: Readonly<Partial<Record<InputActionGroupId, readonly string[]>>> = {
+    // Turn in place (`face-in-place.ts`, wiki comments 2026-12-09): the
+    // dungeon's fixed hold, live on every town map too, so it has no row to
+    // remap; this line is where a player finds it.
+    walking: ['story.controls.intro.walkingTurn'],
     homeEditor: ['story.home.editor.how', 'story.controls.intro.homeTouch'],
     // The second line: the camp's turns, live beside the docked editor once
     // the yard is drawn on the 3D camp (doc 77 §2.3).

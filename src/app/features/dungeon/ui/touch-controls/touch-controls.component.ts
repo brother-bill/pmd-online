@@ -15,6 +15,7 @@ import {
 import { HudDockService } from '../../../../shared/components/overlays/hud-dock/hud-dock.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { DungeonTurnStore } from '../../lib/turn-system/dungeon-turn.store';
 import { CountBadgeComponent } from '../../../../shared/components/count-badge/count-badge.component';
@@ -669,6 +670,7 @@ export class TouchControlsComponent {
 
     private readonly dungeon = inject(DungeonTurnStore);
     private readonly dialogs = inject(DialogService);
+    private readonly townFaceHold = inject(TownFaceHoldService);
 
     /** L's and R's words, on a floor only, where L holds the move wheel and R the item wheel. */
     protected readonly captions = {
@@ -682,18 +684,26 @@ export class TouchControlsComponent {
      * turns to the next foe in sight and lets go, so with none in sight it
      * seemed to do nothing ("Y in a dungeon only looks around", player
      * report 2026-12-05, #5850). The button says HOLD while that is what it
-     * does, and nowhere else: off a floor, and in the ground menu, the move
-     * wheel, HUD focus, a cutscene or a dialog, Y means something else.
+     * does, and nowhere else: in the ground menu, the move wheel, HUD focus,
+     * a cutscene or a dialog, Y means something else.
+     *
+     * A town map turns its walker the same way (`face-in-place.ts`, wiki
+     * comments 2026-12-09) wherever Y is not the map's own (the camp's Y
+     * opens the editor), so there it says so too, while the town menu, a
+     * scripted scene and a dialog are not up.
      */
-    protected readonly yHoldsToTurn = computed(
-        () =>
-            this.dungeon.dungeonActive() &&
-            !this.dungeon.groundMenuOpen() &&
-            !this.dungeon.moveWheelOpen() &&
-            !this.dungeon.hudFocusActive() &&
-            !this.dungeon.cutsceneActive() &&
-            !this.dialogs.hasOpenDialogs(),
-    );
+    protected readonly yHoldsToTurn = computed(() => {
+        if (this.dialogs.hasOpenDialogs()) return false;
+        if (this.dungeon.dungeonActive()) {
+            return (
+                !this.dungeon.groundMenuOpen() &&
+                !this.dungeon.moveWheelOpen() &&
+                !this.dungeon.hudFocusActive() &&
+                !this.dungeon.cutsceneActive()
+            );
+        }
+        return this.townFaceHold.padHolds() && !this.hubMenu.open() && !this.hubMenu.cutscene();
+    });
     protected yCaption(): string {
         return this.trans.instant('touch_controls.y_hold_turn');
     }
