@@ -19404,6 +19404,7 @@
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",
                 "called-help": "¡{{name}} pidió ayuda!",
                 "forme-change": "¡{{name}} se levantó en una nueva Forma!",
+                "wave": "¡{{name}} entró en el combate!",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}: ¡Perdón! Perdón. ¿Estás bien?",

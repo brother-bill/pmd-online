@@ -19404,6 +19404,7 @@
                 "teleported": "{{name}}は とうぎじょうの むこうへ テレポートした！",
                 "called-help": "{{name}}は なかまを よんだ！",
                 "forme-change": "{{name}}は あたらしい フォルムで たちあがった！",
+                "wave": "{{name}}が たたかいに くわわった！",
                 "tell": {
                     "zangoose-sorry": {
                         "1": "{{name}}「ごめん！ ごめん。だいじょうぶ？」",

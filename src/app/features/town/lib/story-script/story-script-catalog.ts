@@ -42,6 +42,7 @@ import type {
     KeeperShadeDirection,
     KeeperSilhouette,
     KeeperStagingDirection,
+    KeeperWaveBreak,
 } from '../../../dungeon/scenes/keeper-scene';
 import { isChainDirection, isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember, type KeeperChainsDirection } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
@@ -619,9 +620,12 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
 
 /**
  * The fight, and a `phases` boss's forme changes in it (owner R82): each
- * forme's fall, the next one standing up, and what it says then.
+ * forme's fall, the next one standing up, and what it says then. A crew
+ * fought in waves (doc 71 A4-5c): each wave's fall and its line.
  */
 function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
+    const waves = spec.waveBreaks ?? [];
+    if (waves.length > 0) return waveFightEntries(spec, waves);
     const changes = spec.formeChanges ?? [];
     if (changes.length === 0) return [stage('The fight.')];
     const out: ScriptEntry[] = [stage(`The fight, in formes: ${changes.length + 1} of them, one after another.`)];
@@ -630,6 +634,20 @@ function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
         out.push(...keeperBlock(spec, change.beats, change.forme));
     }
     out.push(stage('The last forme falls.'));
+    return out;
+}
+
+/** The fight in waves, one at a time: each falls, says its line, and the next stands on its tile. */
+function waveFightEntries(spec: KeeperSceneSpec, waves: readonly KeeperWaveBreak[]): ScriptEntry[] {
+    const out: ScriptEntry[] = [
+        stage(`The fight, in ${waves.length} waves, one at a time: ${waves[0].member} stands beside the Keeper.`),
+    ];
+    waves.forEach((wave, i) => {
+        const next = waves[i + 1];
+        out.push(stage(next ? `${wave.member} falls; ${next.member} stands up on its tile.` : `${wave.member}, the last wave, falls.`));
+        out.push(...keeperBlock(spec, wave.beats, wave.member));
+    });
+    out.push(stage('The fight ends when the Keeper and the last wave have fallen.'));
     return out;
 }
 
