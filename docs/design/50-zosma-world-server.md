@@ -223,6 +223,25 @@ listed under Open items.
   is full.
 - **One connection per account.** A second `hello` with the same `sub` ends
   the first with `bye{moved}`, the way a second tab would.
+- **Moving between worlds keeps the seat until the new one is taken**
+  (#6464). The relay answers that second `hello` by choosing its world
+  first: a full world is refused (`refuse{full}`) and the first connection
+  is never touched; only a seat taken ends it with `bye{moved}`. So
+  `PartySessionService.moveWorld(id)` opens the new world's room beside the
+  one held, on a fresh ticket, and the held room keeps its peers, roster and
+  presence until the new room's `welcome`. Then the new room takes its place
+  through the path a join takes: the chat log's world-change wipe (§7a.4),
+  the remembered world, `wid` in party presence, and `worldRequested()` set to
+  the world now held, so a recovery reopens that one. Refused, or lost before
+  its `welcome`, the new room is closed and the held world is as it was;
+  `worldMove()` reads `full` or `failed`. `worldState()` stays `in`
+  throughout, so a move is never an outage to the Zosma row or
+  `WorldAvailabilityService`. The old room's own `bye{moved}` can arrive
+  before or after the new `welcome` (two sockets): after, the old room is
+  already detached and nothing hears it; before, it is read as the move
+  landing, and the new room is held at once. A `bye{moved}` with no move
+  pending is still another tab taking the seat. Outside a world, a move is a
+  join.
 
 ## §5 Interest management: rooms, and why presence needs a tick
 
@@ -1205,6 +1224,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | Connection lost, and 5 reconnect attempts fail | A toast says "Lost connection to Zosma"; you are back to solo in the same spot | `mode` goes to `null`. Nothing to recover, because nothing is persisted |
 | api-time down | New joins fail with "Zosma is unavailable". Players already in stay, and reconnects work | `resume` needs no api-time |
 | World full | "Zosma is full" plus the next world's row; if all are full, "All worlds are full; start a party instead" | `refuse{full}` |
+| A world full when moving to it from another | Nothing changes: still in the world they were in, with its people and its chat. `worldMove()` reads `full` for the Zosma row to say so | `refuse{full}` on the new connection only; the old one never hears of it (§4, moving between worlds) |
 | `WORLD_OPEN=false`, or not on the beta list | Row hidden (`world_closed`) or unavailable | §7, §8 |
 | An old client after a protocol bump | "Update to join Zosma" | `refuse{version}` on a `v` outside the relay's `SUPPORTED_WORLD_PROTOCOL_VERSIONS`; a bump ships a relay accepting both versions first (LIB-32) |
 | A relay newer than the client | Nothing, or "Update to join Zosma" | `parseWorldServerFrame` is lenient (LIB-32): an unreadable roster/peers entry drops that peer until its next readable one, an unknown refuse reason reads as `version`, an unknown bye as `moved` |
@@ -1377,7 +1397,10 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   phase 2). The gate map shows where each party member is, but offers no
   Join. A member who chose Stay gets into the run only through the rejoin
   after a reload (§7a.6, the `inProgress` follow in
-  `HubWorldScene.followPartyRun`).
+  `HubWorldScene.followPartyRun`). The question the Join will ask is built:
+  `PartyRejoinService.locatePartyRun(dungeonId?)` asks the party it is in
+  where its run is, as often as it likes, with or without a rejoin, and
+  shares every answer with a rejoin follow in flight. Nothing calls it yet.
 - #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
   Party presence carries a member's world peer id (`wid`), not which world
   they are in, and nothing offers the move; a player switches worlds by hand

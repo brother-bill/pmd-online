@@ -5,10 +5,13 @@
  * epilogue is (`act2-epilogue.campaign.ts`): a complete campaign hands out
  * nothing more. Built with part 2 (2026-11-03) and released with the act.
  *
- * Both beats play on the square (`act3-north-cutscenes.ts`): the board has
- * no notice-with-a-choice or pay action yet (doc 70 §14 item 15), so the
- * letter is read out at the board and the charter is settled at Persian's
- * bank, the two places §10.1 names. Doc 70 §19.1 records the call.
+ * Both beats are the board's (doc 70 §14 item 15, #6490): each is a notice
+ * with an action (`board-notices.ts`), the letter a `read` and the charter a
+ * `pay`. The button hands over to the square's staged scenes
+ * (`act3-north-cutscenes.ts`, through `provideSquareBoardScenes`): the
+ * letter is read out at the board and the charter settled at Persian's bank,
+ * the two places §10.1 names. Neither is pushed on square entry any more
+ * (`pushAt: []`): the notice is where the player finds it.
  */
 import type { Gate } from '../../../../shared/lib/progression-gate/gate';
 import { defineCampaign } from '../campaign';
@@ -29,10 +32,11 @@ export const ACT3_EPILOGUE_CAMPAIGN = defineCampaign({
     completionBeat: 'act3.epilogue.complete',
     beats: [
         {
-            // §10.1: Charizard's letter, on the board, the next morning
-            // (the first square entry after the act card).
+            // §10.1: Charizard's letter, pinned to the board from the
+            // morning after the act card.
             id: CHARIZARD_LETTER_BEAT,
-            home: { kind: 'hub' },
+            home: { kind: 'board' },
+            pushAt: [],
             patience: 0,
             priority: 40,
             dismissible: false,
@@ -44,7 +48,8 @@ export const ACT3_EPILOGUE_CAMPAIGN = defineCampaign({
             // complete epilogue would hand it out to nobody.
             id: OVERDUE_CHARTER_BEAT,
             requires: { kind: 'beat', beat: CHARIZARD_LETTER_BEAT },
-            home: { kind: 'hub' },
+            home: { kind: 'board' },
+            pushAt: [],
             patience: 0,
             priority: 38,
         },

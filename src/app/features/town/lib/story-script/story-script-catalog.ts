@@ -2481,7 +2481,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charizard-letter',
             title: "Epilogue: Charizard's letter",
-            where: 'The square, the entry after the card, at the job board (doc 70 §10.1; act3-north-cutscenes.ts).',
+            where: "The square, at the job board: the letter's notice, pinned from the morning after the card, and its Read it button (doc 70 §10.1; board-notices.ts; act3-north-cutscenes.ts).",
             beatId: 'act3.epilogue.charizard-letter',
             entries: [
                 stage('The hero and the Partner stand side by side in front of the board, turned to it. The camera pans to the board.'),
@@ -2495,7 +2495,7 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-epilogue-charter',
             title: 'Epilogue: the OVERDUE charter',
-            where: "The square, the entry after the letter, at Persian's bank counter (doc 70 §10.1; alakazam-charter; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
+            where: "The square, at Persian's bank counter: the OVERDUE notice pinned under the letter, and its Settle up button (doc 70 §10.1; alakazam-charter; board-notices.ts; act3-north-cutscenes.ts). Pay only with 1,000 Poké.",
             beatId: 'act3.epilogue.charter',
             entries: [
                 stage("The hero and the Partner walk to the street in front of Persian's counter, the camera panning with them, and turn to her."),

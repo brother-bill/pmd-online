@@ -1149,6 +1149,26 @@ describe('WorldRoom (doc 50 §7)', () => {
             await vi.advanceTimersByTimeAsync(0);
             expect(h.sockets).toHaveLength(0);
         });
+
+        // A world move gives up its room from the room's own status listener
+        // (`PartySessionService.moveWorld`, doc 50 §4): the retry the status
+        // announced must not run on a room that is closed by then.
+        it.each([
+            ['a drop (reconnecting)', (s: FakeSocket) => s.drop()],
+            ['a relay restart (restarting)', (s: FakeSocket) => s.drop(1012)],
+        ])('from its own status listener after %s, never tries again', async (_, end) => {
+            const h = harness();
+            await vi.advanceTimersByTimeAsync(0);
+            h.socket().open();
+            h.room.onStatus = status => {
+                h.statuses.push(status);
+                if (status.state === 'reconnecting' || status.state === 'restarting') void h.room.leave();
+            };
+            end(h.socket());
+            await vi.advanceTimersByTimeAsync(longestWait * 10);
+            expect(h.sockets).toHaveLength(1);
+            expect(h.room.status()).toEqual({ state: 'closed', reason: 'left' });
+        });
     });
 
     describe('away and the roster (#1114)', () => {

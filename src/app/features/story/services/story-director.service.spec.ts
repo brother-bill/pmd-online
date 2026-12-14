@@ -94,6 +94,8 @@ function configure(profile: FakeProfile, cleared: string[] = []) {
 }
 
 const HUB = { kind: 'hub-enter' } as const;
+/** The bulletin board's moment: §10.1's letter and charter are its notices (doc 70 item 15, #6490). */
+const BOARD = { kind: 'station', where: 'board' } as const;
 /** Arriving on the beach (`BeachIntroScene`) — the cold open's home. */
 const BEACH = { kind: 'hub-enter', where: Scenes.BeachIntro } as const;
 
@@ -1121,9 +1123,9 @@ describe('Act 3 whole, offline, with the next-dusk wait (doc 70 §3 to §10.1, �
         await play(HUB, 'act3.map');
         expect(await storyState.hasBeat('act3.complete')).toBe(true);
 
-        // ─── §10.1: the letter, then the charter ───
-        await play(HUB, 'act3.epilogue.charizard-letter');
-        await play(HUB, 'act3.epilogue.charter');
+        // ─── §10.1: the letter, then the charter, from the board's notices ───
+        await play(BOARD, 'act3.epilogue.charizard-letter');
+        await play(BOARD, 'act3.epilogue.charter');
         expect(await storyState.hasBeat('act3.epilogue.complete')).toBe(true);
         expect((await director.moment(HUB)).due).toBeNull();
         // Trimmable and never required: the act finished without them.
@@ -1241,8 +1243,10 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         // ─── Act 3's epilogue first, then Movement 0 ───
         await notDue('act4.two-seats', 'act4.calyrex');
         expect(await director.bossBeatAt('apple-woods')).toBeNull();
-        await play(HUB, 'act3.epilogue.charizard-letter');
-        await play(HUB, 'act3.epilogue.charter');
+        // The square pushes neither: they wait on the board.
+        expect((await director.moment(HUB)).due).toBeNull();
+        await play(BOARD, 'act3.epilogue.charizard-letter');
+        await play(BOARD, 'act3.epilogue.charter');
         await play(HUB, 'act4.two-seats');
 
         // ─── Movement 1: Harrowfield, Calyrex (the descent's beat), that night ───
