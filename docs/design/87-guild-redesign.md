@@ -16,7 +16,8 @@ owner's words are marked **Owner**. The job's choices are marked **Behavior
 (decided)**: those are the recommendations the owner's answer did not
 change, and each build ticket in §9 says which ones it carries. One part,
 the guild entrance (§3), **waits for a second owner gate on its designs**
-before it is built._
+before it is built: fleet job 9648 (2026-12-14, ticket G-2) found the hole
+and wrote three 3D-first concepts with a recommendation in §3.5._
 
 ## §0 In one screen
 
@@ -319,6 +320,185 @@ Docs and captures only:
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
+### 3.5 Entrance concepts (G-2, waiting for the owner)
+
+Fleet job 9648, 2026-12-14. Docs, captures and a capture tool only: no game
+code changed. **Nothing here is built before the owner picks a concept.**
+
+#### 3.5.1 Where the hole is
+
+**The hole is the dark arch of the red dome directly west of Ampharos's
+desk**, Xatu's appraisal dome. It is the only opening into the ground next
+to him, on both squares:
+
+| | v5 (every player's square) | 5327 (the fallback) |
+|---|---|---|
+| The dome | `dome-body`, x 597 to 690, foot line y 472 | the same dome, painted at the same place |
+| The hole | its door, x 632 to 667, y 442 to 470: painted black inside, with no floor drawn; the contract lights it like a window at night (`dome-body-door`, light at (648.5, 456), radius 54) | the same black arch |
+| In front of it | Xatu's counter (`dome-counter`), two brick columns (`dome-fence-l`, `dome-fence-r`) and his carpet, x 600 to 698, y 472 to 530; Xatu stands on the carpet at (653, 476) | the same, painted into the ground |
+| Ampharos | his desk 107 px east, `stations.guild` (760, 479) | (752, 474) |
+
+East of Ampharos there are only lamps, flowers and grass; south of the
+dome's sand pad the trees begin at y 560. So **Xatu's counter stands in the
+hole's mouth**, the same way Ampharos's desk blocks his own door, and every
+concept moves Xatu (§3.5.6).
+
+How it was found: the captures pin the camera's center and zoom
+(`__pmdTestApi.cameraFly`), so a screen point's world position is the
+center plus its offset over the zoom, the sum the click logger prints. The
+click logger itself (Dev tools → Maps → Collider markers) could not be used
+here: with it on, the square never finished loading in headless Chromium
+with software GL, at boot (the boot's 90 s wait ran out) or on a re-entry
+(no answer in 60 s, `click-log.txt` records it). That is worth knowing
+before anyone else reaches for it on a fleet box; it was not looked into
+further.
+
+#### 3.5.2 How the concepts were made
+
+- **The blockouts** are untextured 3D blocks in
+  [`scripts/guild-entrance/entrance-blockouts.mjs`](../../scripts/guild-entrance/entrance-blockouts.mjs),
+  authored in the square's painting pixels and scaled by 1/32 into world
+  units, doc 80's ruler: a cell is half a unit, the leader (1 L) is 30 px, a
+  lamp post 42 px, a balustrade 13 px. Materials follow doc 79 §8 (no metal,
+  fully rough).
+- **The camp's look**: each render stands under the camp's own light rig
+  (`StageLightRig` over `campStageRows(CAMP_3D.look.times)`) and, for the 3D
+  views, the camp's post chain (`createStagePost` with `CAMP_3D.post`: AO and
+  bloom). The capture script bundles them from the app's source, so no copy
+  of the look exists.
+- **The square's own camera**: the painting is drawn 1:1 on the ground, with
+  a height rising one screen pixel a pixel. The script renders the blockout
+  through that projection (`squareCamera`) at one texel a painting pixel,
+  enlarges it four times without smoothing and lays it over the site's
+  capture. Holdouts (depth with no color) for the ground and the dome's wall
+  let the painting show wherever the model is hidden.
+- **One finding shaped every concept**: in the square's projection a stair
+  going down AWAY from the viewer folds onto itself (each step's run and
+  rise cancel on screen; the first blockouts showed a dark box). A stair
+  coming down TOWARD the viewer spreads its treads out, and its lower steps
+  go under the near rim into the dark, which is what "going underground"
+  looks like from above. So the open stairs go down to the south, and a
+  stair hidden behind a door cannot be seen from the square at all.
+- [`scripts/capture-guild-entrance.cjs`](../../scripts/capture-guild-entrance.cjs)
+  makes every image (its header says how to run it): the square captures,
+  the 3D views, the composites onto the square and into the hall.
+
+The images in this doc are the 3D views, which hold only owned work. The
+captures and composites show the square's painting (Red Rescue Team's
+layout), its SpriteCollab Pokémon and the hall's Explorers of Sky painting,
+so they are on the pull request and in the maintainers' records
+(`records/review/guild-entrance/`), not here.
+
+#### 3.5.3 The three concepts
+
+**A, the lit door.** The smallest change. The dome's door is opened to 37 px
+by 44 (a stone surround, a threshold step), a stair goes down inside it and
+its back wall is lit. Xatu's enclosure becomes a stone apron with one of the
+square's lamp posts at each front corner, and the Lampkeepers' banner hangs
+over the door. From the square's camera the stair itself is not visible:
+what reads is a lit doorway.
+
+| Day | Night | From the hall |
+|---|---|---|
+| ![Concept A by day](87-guild-redesign/entrance/concept-A-model-day.jpg) | ![Concept A at night](87-guild-redesign/entrance/concept-A-model-night.jpg) | ![Concept A from the hall](87-guild-redesign/entrance/concept-A-hall-eye.jpg) |
+
+**B, the grand stair.** An open stairwell four cells wide (64 px, 2.1 L) cut
+into Xatu's enclosure. The head is a paved apron along the dome's front,
+reached from either end, and eight steps go down to the south, 48 px deep,
+into a tunnel under the near rim. A low stone balustrade (fence class)
+runs round the well with a lamp post at each corner, and a hanging sign with
+the Lampkeepers' mark stands at the apron's east end, toward Ampharos.
+
+| Day | Night | From the hall |
+|---|---|---|
+| ![Concept B by day](87-guild-redesign/entrance/concept-B-model-day.jpg) | ![Concept B at night](87-guild-redesign/entrance/concept-B-model-night.jpg) | ![Concept B from the hall](87-guild-redesign/entrance/concept-B-hall-eye.jpg) |
+
+**C, the lamp arch.** The same stairwell a cell wider (72 px), with a plain
+curb instead of a rail, framed by a stone arch standing on the apron over
+the stair head: two pillars, a lintel and the guild's lamp on top in a brass
+cradle (Ampharos's tail light, the Lampkeepers' whole idea), a banner with
+the mark down each pillar, and a footlight in each side wall at every step.
+The arch is 2.2 L to its lintel: from the square it frames the dome's door,
+its lintel across the dome's roof line.
+
+| Day | Night | From the hall |
+|---|---|---|
+| ![Concept C by day](87-guild-redesign/entrance/concept-C-model-day.jpg) | ![Concept C at night](87-guild-redesign/entrance/concept-C-model-night.jpg) | ![Concept C from the hall](87-guild-redesign/entrance/concept-C-hall-eye.jpg) |
+
+The gray post in each 3D view is the ruler: 1 L, the leader's height. The
+dome there is a stand-in (a wall, a shell and a roof); the square keeps its
+painted dome.
+
+| | A, the lit door | B, the grand stair | C, the lamp arch |
+|---|---|---|---|
+| "Large" | no: a door, 37 px | yes: 64 px wide, eight steps | yes: 72 px wide, and the arch is the tallest thing on the site |
+| "A staircase" | inside, not seen from the square | seen: four steps, the rest under the rim | seen, lit step by step |
+| "Lit up" | two sconces, two lamp posts, the door's glow | four lamp posts and a light under the rim | the lamp on the arch, sixteen footlights |
+| The mark | a banner over the door | a hanging sign | two banners and the lamp itself |
+| Next to Ampharos | the dome reads as before | low (13 px rail), the dome and Ampharos stay in view | the arch's lamp is a second orb 107 px from Ampharos's own |
+| New art (the [art order](../art/orders/2026-12-14-guild-entrance.md)) | the opened door with its banner, the apron; posts and sconces reused | the stairwell, two rails with their posts, the sign | the stairwell, the arch with its banners and lamp, the footlights |
+
+#### 3.5.4 The hall's end
+
+Every concept takes the hall's ladder alcove (x 306 to 360 on the hall's
+painting) as the stairs' foot, which settles what §3.2 left to the design: the flight
+rises north out of the alcove, where the tunnel from the square comes in,
+and the ladder goes. The painting's ladder already rises above the back
+wall, so the flight does too. The hall's painting is not this game's, so
+the foot is an overlay the hall's scene draws, dressed like the square's
+end: A's two sconces, B's lamp posts and its sign at the top, C's
+footlights and banners with the lamp's glow from above. The 3D views above
+stand on the hall's floor looking up the flight; the composites over the
+painting are on the pull request.
+
+#### 3.5.5 How each lights at night
+
+The square's night is a light map (`SquareV5Night`): the contract's lamps
+and lit windows, and the station lights in `square-v5-station-lights.ts`
+(lanterns hung on the art, spills on the ground). Each row there names the
+contract object it hangs on and drops when that object goes, so the build
+adds rows for its new objects and loses Xatu's three (`xatu-w`, `xatu-e`,
+`xatu-front`, all on `dome-counter`) on its own. A new station key, the
+entrance's, is what the rows' `station` names.
+
+| | Lanterns (`SQUARE_V5_LANTERNS`) | Spills (`SQUARE_V5_SPILLS`) | Contract windows |
+|---|---|---|---|
+| A | two `sconce` cuts either side of the door | the apron, in front of the door | the opened door's lit sheet replaces `dome-body-door` |
+| B | four `painted` lanterns on the rail posts (their lanterns are in the art, as `dome-painted` is) | the stair head, and one down the well | the four lanterns' lit sheets |
+| C | none hung: the footlights are in the art | one down each side of the steps | the arch's lamp, as `guild-ampharos-orb` is Ampharos's, and the footlights |
+
+The dome's painted lantern (`dome-painted`) stays lit in all three.
+
+#### 3.5.6 The fallback, and Xatu
+
+- **5327, the shipped square, gets the entrance and its prompt and no new
+  art.** Its black arch is already the hole. Its counter is painted into the
+  ground, so it cannot move: the entrance's station stands at the counter's
+  front, its prompt reads "The Lampkeepers' Guild", and pressing it goes
+  down (no walk-into, since the painting's counter blocks the arch). The
+  station is one point in presence space (5327's pixels), so a peer at the
+  stairs on one square stands at them on the other.
+- **Xatu moves off the hole on both squares** (Behavior (decided), for the
+  build ticket to place): his appraisal stays at the dome, at the apron's
+  west end, served across the rail in B, beside the west pillar in C, at the
+  apron's corner in A. The fiction is free: the Mystic Pokémon has been
+  standing at the guild's forgotten door the whole time, watching it.
+
+#### 3.5.7 Recommendation
+
+**B, the grand stair.** It is the one that is all three of the owner's
+words at the square's own scale: large (four cells), a staircase the
+player can see going down, and lit (four lamps and the glow from below). It
+keeps the dome and Ampharos in view, its new art is the least that still
+shows a staircase, and its night is the square's existing lantern idiom.
+
+- C is the most striking, but its lamp sits 107 px from Ampharos's own orb
+  (two lamps reading as one idea twice), and its arch puts a second, taller
+  front on the dome, so the hole the story names reads as the arch's. Its footlights could be
+  added to B if the owner wants more light on the steps.
+- A is the cheapest, but it is not large, and no stair can be seen from the
+  square's camera.
+
 ## §4 Story lines and camera moves that change (Owner)
 
 | What | Where | Changes in |
@@ -386,8 +566,9 @@ Owned art (PixelLab or by hand, CC BY-NC-SA 4.0 like the rest,
 `owned-art.json`) for a curated pool of the 40 to 60 species most players
 meet in the first two acts, each with a written description. The mainline
 footprints are Game Freak's and cover Gens 1 to 5 only
-(`docs/asset-attribution.md`). The art order is ticket G-7; wiring it is a
-follow-up once the art is uploaded.
+(`docs/asset-attribution.md`). The art order is ticket G-7
+(`docs/art/orders/2026-12-14-sentry-duty-footprints.md`); wiring the cards
+waits for the art (Open items).
 
 ### 5.4 Accessibility
 
@@ -517,3 +698,11 @@ time.
 
 G-5 waits for G-3 because it takes the Grounds' door away from the hall:
 before G-3 the hall would have no way in.
+
+## Open items
+
+- #6144 G-3, the entrance's build: waits for the owner's pick of a
+  §3.5 concept, then the art order's rows for that concept, the station on
+  both squares, Xatu's move, the hall's foot and the night's rows (§3.5.5).
+- none (wiring the Sentry Duty footprint cards is filed once G-7's art is
+  uploaded; the art order says the wiring ticket's shape) §5.3.

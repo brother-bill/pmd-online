@@ -477,7 +477,7 @@ export function squareCamera(x0, x1, sy0, sy1, k = 1) {
  * Stand a concept on its own ground rather than over the painting (the 3D
  * views): the ground holdout becomes the square's grass, the dome's wall
  * holdout its plaster, and a shell stands in for the dome's body, open at
- * the front where the wall is. A grey post 1 L tall (Pikachu, 30 px) stands
+ * the front where the wall is. A gray post 1 L tall (Pikachu, 30 px) stands
  * at the stair head as the ruler.
  */
 export function addContext(built, rulerAt) {
