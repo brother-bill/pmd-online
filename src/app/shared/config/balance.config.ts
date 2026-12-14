@@ -8925,6 +8925,19 @@ export const BALANCE = {
          */
         spriteWaitMs: 1500,
     },
+
+    /**
+     * The Vow page (doc 68 §3.4, #6487; `story-vow-page.ts`): the player's
+     * answer written into the Team Log letter by letter, slower than the
+     * text crawl's 25ms because a hand is writing it, then the page sliding
+     * away. Reduced motion writes at once and does not slide.
+     */
+    vowPage: {
+        /** One letter of the answer, with one pen stroke. */
+        letterMs: 70,
+        /** The written page sliding away into the Team Log. */
+        slideMs: 600,
+    },
 } as const;
 
 /**
