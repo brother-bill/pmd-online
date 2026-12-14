@@ -1362,9 +1362,16 @@ Still owed (everything below is staged on the square or over a painting):
   shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
   (`GrayDrain`) and he fades; there is no typewriter cut. The act card is
   the held dialog over the square, after Tyranitar walks off the painting.
-- **Board** (item 15): no notice-with-a-choice or pay action. Charizard's
-  letter is read at the board and the charter settled at Persian's bank, as
-  square scenes.
+- **Board** (item 15): the mechanism is built (#6490): a notice may carry
+  one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
+  the board to a board-home beat through the wrongness note's handoff, its
+  scene registered in `BOARD_BEAT_SCENES`. A pay notice says the fee is paid
+  at the counter it names; the beat's scene takes it. Where the beat plays
+  is decided (owner, 2026-12-14, #6490): the board closes and runs the
+  registered scene, and a beat that needs a staged cast hands over to the
+  square from that scene, never by a second path. No notice uses it yet:
+  Charizard's letter is read at the board and the charter settled at
+  Persian's bank, as square scenes.
 - **Return jobs** (A3-4b): not board missions; a montage over the
   `pond-morning` painting.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
