@@ -731,6 +731,16 @@ unreadable packs), `play(id)` and `edit(id | null)`. Its default,
 `SceneEditorDialogComponent` is only the frame and one keyed line saying
 the editor is not built. Nothing opens it before PS-8.
 
+**Off the boot path (PS-6, 2026-12-14).** `providePlayerStoryShelf()`
+(`player-story-shelf.lazy.ts`) provides `LazyPlayerStoryShelf`, a stand-in
+that fetches `PlayerStoryShelfService`'s chunk on the shelf's first list,
+play or edit (`PLAYER_STORY_SHELF_LOADER`), and asks again after a failed
+fetch. The store, validator, player and stages behind it are that chunk,
+so the production boot closure (`scripts/boot-js.mjs`) went from 10,127 KB
+to 10,052 KB of its 10,240 KB cap, and holds 1.5 KB of this feature (the
+stand-in and the editor's frame). Before the chunk is in, `available()`
+answers by the store's own rule (no IndexedDB, no store).
+
 **Option B: put the editor in `town`.** No new `FEATURE_ORDER` entry, and
 `town` already holds the catalog. But `town` is the busiest folder in the
 app, and the player-story code shares nothing with walking the square. A
