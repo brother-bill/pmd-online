@@ -16779,6 +16779,9 @@
             },
             "board": {
                 "name": "Tablón de anuncios"
+            },
+            "trailhead": {
+                "name": "Salir a explorar"
             }
         },
         "regionIcon": {

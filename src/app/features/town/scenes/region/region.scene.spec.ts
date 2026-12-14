@@ -135,7 +135,7 @@ describe('region maps: the regional Luminous Spring', () => {
         ['Harrowfield', HARROWFIELD_MAP, 'Eldegoss'],
     ] as const)('%s keeps one, and opens the Spring told its region', async (_name, map, keeper) => {
         const { scene, open, closed } = springScene(map);
-        expect(scene.districtStations().map(station => [station.key, station.npcName])).toEqual([['spring', keeper], ['board', undefined]]);
+        expect(scene.districtStations().map(station => [station.key, station.npcName])).toEqual([['spring', keeper], ['board', undefined], ['trailhead', undefined]]);
         await scene.openStation('spring');
         expect(open).toHaveBeenCalledWith(LuminousSpringDialogComponent, { data: { regionId: map.regionId } });
         // The map holds every other walk-up until the dialog closes.
@@ -147,7 +147,7 @@ describe('region maps: the regional Luminous Spring', () => {
 
     it('Halfturn keeps none, and opens nothing for a key it does not have', async () => {
         const halfturn = springScene(HALFTURN_MAP);
-        expect(halfturn.scene.districtStations().map(station => station.key)).toEqual(['board']);
+        expect(halfturn.scene.districtStations().map(station => station.key)).toEqual(['board', 'trailhead']);
         await halfturn.scene.openStation('spring');
         expect(halfturn.open).not.toHaveBeenCalled();
         const saltlight = springScene(SALTLIGHT_MAP);
@@ -181,7 +181,10 @@ describe("region maps: the region's notice board", () => {
 
     it('Lastlight keeps one on its painted board, and opens the bulletin board as Lastlight\'s', async () => {
         const { scene, open, openDialog, closed } = boardScene(LASTLIGHT_MAP);
-        expect(scene.districtStations().map(station => [station.key, station.anchor])).toEqual([['board', 'board']]);
+        expect(scene.districtStations().map(station => [station.key, station.anchor])).toEqual([
+            ['board', 'board'],
+            ['trailhead', 'trailhead'],
+        ]);
         await scene.openStation('board');
         expect(openDialog).toHaveBeenCalledWith(BULLETIN_BOARD_DIALOG, { data: { board: 'lastlight' } });
         expect(open).not.toHaveBeenCalled();
@@ -193,11 +196,11 @@ describe("region maps: the region's notice board", () => {
     });
 
     it.each([
-        ['Saltlight', SALTLIGHT_MAP, ['spring', 'board']],
-        ['Skyreach Steps', SKYREACH_MAP, ['spring', 'board']],
-        ['Halfturn', HALFTURN_MAP, ['board']],
-        ['the Observatory', OBSERVATORY_MAP, ['board']],
-        ['Harrowfield', HARROWFIELD_MAP, ['spring', 'board']],
+        ['Saltlight', SALTLIGHT_MAP, ['spring', 'board', 'trailhead']],
+        ['Skyreach Steps', SKYREACH_MAP, ['spring', 'board', 'trailhead']],
+        ['Halfturn', HALFTURN_MAP, ['board', 'trailhead']],
+        ['the Observatory', OBSERVATORY_MAP, ['board', 'trailhead']],
+        ['Harrowfield', HARROWFIELD_MAP, ['spring', 'board', 'trailhead']],
     ] as const)("%s keeps one, and opens the bulletin board on the region's postings", async (_name, map, keys) => {
         const { scene, open, openDialog, closed } = boardScene(map);
         expect(scene.districtStations().map(station => station.key)).toEqual(keys);
@@ -243,6 +246,7 @@ describe('region maps: the board prop', () => {
         const { scene, board, add, loadImage, registerLightingArt, image } = propScene(HALFTURN_MAP);
         scene.onDistrictPreload();
         expect(loadImage).toHaveBeenCalledWith(NOTICE_BOARD_KEY, `cdn/objects/${NOTICE_BOARD_KEY}.png`);
+        expect(loadImage).toHaveBeenCalledWith('Sign.None', 'cdn/objects/Sign.None.png');
         scene.decorateStation(board, { x: 224, y: 196 });
         expect(add.image).toHaveBeenCalledWith(224, 196, NOTICE_BOARD_KEY);
         expect(registerLightingArt).toHaveBeenCalledWith({ sprite: image, kind: 'actor' });
@@ -252,7 +256,7 @@ describe('region maps: the board prop', () => {
         const { scene, board, add, loadImage, registerLightingArt } = propScene(LASTLIGHT_MAP);
         scene.onDistrictPreload();
         scene.decorateStation(board, { x: 183, y: 112 });
-        expect(loadImage).not.toHaveBeenCalled();
+        expect(loadImage).not.toHaveBeenCalledWith(NOTICE_BOARD_KEY, expect.anything());
         expect(add.image).not.toHaveBeenCalled();
         expect(registerLightingArt).not.toHaveBeenCalled();
     });
@@ -319,5 +323,55 @@ describe("region maps: the region's gate hands its choice to the square", () => 
         const alreadyUp = gateScene(place, { open: true });
         await alreadyUp.scene.openRegionGate('surrounded-sea');
         expect(alreadyUp.openGate).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * The trailhead (doc 68 §5's doors, as one per map: operator 2026-12-14): a
+ * signpost whose press opens Set Out Exploring on this region, every one of
+ * its dungeons listed there.
+ */
+describe("region maps: the region's trailhead", () => {
+    function trailScene(map: RegionMapDef, { signLoaded = true } = {}) {
+        const image = { displayHeight: 24, y: 0, setDepth: vi.fn() };
+        image.setDepth.mockReturnValue(image);
+        const add = { image: vi.fn((_x: number, y: number) => Object.assign(image, { y })) };
+        const registerLightingArt = vi.fn();
+        const openRegionGate = vi.fn(async () => undefined);
+        const scene = Object.assign(Object.create(HarrowfieldScene.prototype) as object, {
+            region: map,
+            add,
+            textures: { exists: () => signLoaded },
+            registerLightingArt,
+            openRegionGate,
+            crashReports: { reportRejection: () => () => undefined },
+        }) as unknown as {
+            districtStations(): readonly DistrictStationDef[];
+            decorateStation(station: DistrictStationDef, point: { x: number; y: number }): void;
+            openStation(key: string): Promise<void>;
+        };
+        const trailhead = scene.districtStations().find(station => station.key === 'trailhead')!;
+        return { scene, trailhead, add, registerLightingArt, openRegionGate, image };
+    }
+
+    it.each([SALTLIGHT_MAP, SKYREACH_MAP, HALFTURN_MAP, OBSERVATORY_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP])(
+        '$regionId opens the gate on the region',
+        async map => {
+            const { scene, openRegionGate } = trailScene(map);
+            await scene.openStation('trailhead');
+            expect(openRegionGate).toHaveBeenCalledWith(map.regionId);
+        },
+    );
+
+    it('stands a signpost on the point, lit as a surface; none when the sheet never loaded', () => {
+        const lit = trailScene(HARROWFIELD_MAP);
+        lit.scene.decorateStation(lit.trailhead, HARROWFIELD_MAP.trailhead);
+        expect(lit.add.image).toHaveBeenCalledWith(HARROWFIELD_MAP.trailhead.x, HARROWFIELD_MAP.trailhead.y, 'Sign.None');
+        expect(lit.registerLightingArt).toHaveBeenCalledWith({ sprite: lit.image, kind: 'surface' });
+
+        const missing = trailScene(HARROWFIELD_MAP, { signLoaded: false });
+        missing.scene.decorateStation(missing.trailhead, HARROWFIELD_MAP.trailhead);
+        expect(missing.add.image).not.toHaveBeenCalled();
+        expect(missing.registerLightingArt).not.toHaveBeenCalled();
     });
 });

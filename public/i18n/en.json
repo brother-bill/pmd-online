@@ -17553,6 +17553,9 @@
             },
             "board": {
                 "name": "Notice Board"
+            },
+            "trailhead": {
+                "name": "Set Out Exploring"
             }
         },
         "evolution": {

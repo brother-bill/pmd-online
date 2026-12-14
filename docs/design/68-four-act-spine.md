@@ -2173,10 +2173,22 @@ plus reuse, 160 plan generations, $0 of credits):**
     painting already shows one: that is Kirlia's own board (doc 71 §15 item
     16), which keeps posting only the quests homed there. #6490 (the
     `loyal-three-*` quests on Lastlight's board) can build on it.
-    `region-station-reach.spec.ts` walks to every board and Spring from every
-    arrival. The region's dungeon doors are not on the maps yet (#6491); a
-    map's gate already hands its choice to the square
-    (`RegionScene.openRegionGate`, `set-out-handoff.ts`).
+    `region-station-reach.spec.ts` walks to every station from every
+    arrival.
+  - **The region's dungeons, as one trailhead** (2026-12-14, #6491; operator
+    decision): §5's "that region's dungeons as doors on the map" is one
+    `trailhead` station per map (`RegionMapDef.trailhead`, a signpost on a
+    path leading out), named "Set Out Exploring". It opens the gate on the
+    region, every one of its dungeons listed there (`SetOutDialogData.focus`).
+    A door per dungeon (8 to 13 a map) was measured and does not fit: on
+    Halfturn, the Observatory and Lastlight there is not the open ground for
+    that many separate walk-up prompts. The map starts nothing itself: a run
+    chosen there is carried to the square, which starts it on the gate's one
+    path (`RegionScene.openRegionGate`, `set-out-handoff.ts`); a Visit to
+    another region walks straight there.
+    The later add-on, the owner's to ask for: a door for each of the
+    region's spine dungeons where a map has room (about three to five a map),
+    beside the trailhead, each opening the gate on its dungeon (#6491).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
   over `overBlack`'s black, under its flares; a painting that is missing or
@@ -2778,5 +2790,6 @@ question.
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room
-  (`WORLD_PUBLIC_ROOMS` and the relay), and the region's dungeon doors on
-  each map. The notice board on each map is built (2026-12-14, §5).
+  (`WORLD_PUBLIC_ROOMS` and the relay). The notice board and the trailhead
+  on each map are built (2026-12-14, §5); doors for the spine dungeons where
+  a map has room are a later add-on, if the owner asks for them.

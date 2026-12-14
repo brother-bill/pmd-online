@@ -10,8 +10,11 @@ import {
     REGION_BOARD_STATION,
     REGION_MAPS,
     REGION_SPRING_STATION,
+    REGION_TRAILHEAD_LABEL,
+    REGION_TRAILHEAD_STATION,
     regionBoardDialogData,
     regionBoardStation,
+    regionTrailheadStation,
     regionSpringStation,
     regionZoneId,
 } from './region-maps';
@@ -139,6 +142,23 @@ describe('region maps (doc 68 §5)', () => {
 
         it('replaces the prop that used to stand at Lastlight: no second prompt at the board', () => {
             expect(LASTLIGHT_MAP.pois.map(poi => poi.id)).not.toContain('board');
+        });
+    });
+
+    // Doc 68 §5's dungeon doors, as one trailhead per map (operator 2026-12-14):
+    // it opens Set Out on the region (region.scene.spec.ts), every dungeon listed.
+    describe("a region's trailhead", () => {
+        it('stands one on every region map, at its map\'s own point, named for the gate it opens', () => {
+            for (const region of REGION_MAPS) {
+                expect(regionTrailheadStation(region), region.regionId).toEqual({
+                    key: REGION_TRAILHEAD_STATION,
+                    anchor: 'trailhead',
+                    x: region.trailhead.x,
+                    y: region.trailhead.y,
+                    labelKey: REGION_TRAILHEAD_LABEL,
+                });
+                expect(mapOf(region.descriptor.mapJson).anchors.get('trailhead'), region.regionId).toEqual(region.trailhead);
+            }
         });
     });
 

@@ -43,6 +43,15 @@ export interface RegionMapDef {
      * has one.
      */
     board: RegionBoardDef;
+    /**
+     * This region's trailhead (doc 68 §5: "that region's dungeons as doors
+     * on the map"): the map's `trailhead` point, and its fallback. One per
+     * map, where a path leads on out of the place; it opens Set Out Exploring
+     * on this region, every dungeon of it listed there (operator, 2026-12-14:
+     * one trailhead, not a door per dungeon, which these paintings have no
+     * room for).
+     */
+    trailhead: { x: number; y: number };
 }
 
 /**
@@ -127,6 +136,23 @@ export function regionBoardDialogData(region: RegionMapDef): BulletinBoardDialog
     return place ? { board: place } : { regionId: region.regionId };
 }
 
+/** The station key of a region's trailhead. */
+export const REGION_TRAILHEAD_STATION = 'trailhead';
+
+/** The trailhead's walk-up name: the gate it opens ("Set Out Exploring"). */
+export const REGION_TRAILHEAD_LABEL = 'story.region.trailhead.name';
+
+/**
+ * A region's trailhead as a station (`DistrictScene.districtStations`): a
+ * signpost nobody keeps. Pressed, it opens Set Out Exploring on the region
+ * (`RegionScene.openRegionGate`), and a run chosen there is carried to the
+ * square, which starts it.
+ */
+export function regionTrailheadStation(region: RegionMapDef): DistrictStationDef {
+    const { x, y } = region.trailhead;
+    return { key: REGION_TRAILHEAD_STATION, anchor: 'trailhead', x, y, labelKey: REGION_TRAILHEAD_LABEL };
+}
+
 /** The presence `zoneId` a region map sends. */
 export function regionZoneId(regionId: string): string {
     return `region:${regionId}`;
@@ -187,6 +213,8 @@ export const SALTLIGHT_MAP: RegionMapDef = {
     spring: { x: 180, y: 270, npcId: '0730', npcName: 'Primarina' },
     // On the sand in front of the cottages, east of the shell stall.
     board: { x: 322, y: 140, labelKey: REGION_BOARD_LABEL },
+    // At the east end of the beach, past the boats, where the shore runs on.
+    trailhead: { x: 444, y: 188 },
     pois: [
         {
             // Lanturn keeps the lighthouse from the water off its islet.
@@ -285,6 +313,8 @@ export const SKYREACH_MAP: RegionMapDef = {
     spring: { x: 300, y: 210, npcId: '0899', npcName: 'Wyrdeer' },
     // On the plaza's east flagstones, on the way to the lookout.
     board: { x: 406, y: 220, labelKey: REGION_BOARD_LABEL },
+    // By the painted signposts at the plaza's north-east corner.
+    trailhead: { x: 476, y: 164 },
     pois: [
         {
             // The waystation bell, which still rings (doc 68 §2.1).
@@ -362,6 +392,9 @@ export const HALFTURN_MAP: RegionMapDef = {
     },
     // On the green where the west lane leaves the road up from the ferry.
     board: { x: 224, y: 196, labelKey: REGION_BOARD_LABEL },
+    // On the lane north-east of the sundial: the one open ground clear of
+    // the townsfolk's prompts on this small map.
+    trailhead: { x: 292, y: 92 },
     pois: [
         {
             id: 'sundial',
@@ -445,6 +478,8 @@ export const OBSERVATORY_MAP: RegionMapDef = {
     },
     // On the snow where the west path opens into the camp.
     board: { x: 102, y: 212, labelKey: REGION_BOARD_LABEL },
+    // Where the east path leaves the camp.
+    trailhead: { x: 676, y: 204 },
     pois: [
         {
             id: 'maps',
@@ -500,6 +535,8 @@ export const HARROWFIELD_MAP: RegionMapDef = {
     spring: { x: 330, y: 320, npcId: '0830', npcName: 'Eldegoss' },
     // On the green north of the village road, under the cottages.
     board: { x: 236, y: 174, labelKey: REGION_BOARD_LABEL },
+    // On the village road, east, where it turns down to the fields.
+    trailhead: { x: 476, y: 196 },
     pois: [
         {
             id: 'stone',
@@ -569,6 +606,8 @@ export const LASTLIGHT_MAP: RegionMapDef = {
     // what the prop used to (`story.region.lastlight.board.1`, the board's
     // empty line).
     board: { x: 183, y: 112, labelKey: 'story.region.lastlight.board.name', painted: true, place: 'lastlight' },
+    // On the cliff road, on the way out to the lamp.
+    trailhead: { x: 396, y: 156 },
     pois: [
         inspectAt('lamp', 'lamp', 'story.region.lastlight.lamp.name', 'story.region.lastlight.lamp.1'),
         {

@@ -4,12 +4,13 @@ import { mapReach, type ObstacleFixture, type PromptTarget } from '../../../../.
 import { poiPlacementProblems } from '../../../../../testing/poi-placement';
 import { regionCase } from '../../../../../testing/region-stage-cases';
 import { rosterBodies, type SpriteFrameSizes } from '../../../../../testing/sprite-frames';
-import { REGION_MAPS, regionBoardStation, regionSpringStation, type RegionMapDef } from './region-maps';
+import { REGION_MAPS, regionBoardStation, regionSpringStation, regionTrailheadStation, type RegionMapDef } from './region-maps';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 
 /**
  * Every station on a region map can be walked to (doc 68 §5, #6491): the
- * notice board on all six, and the Luminous Spring where there is one.
+ * notice board and the trailhead on all six, and the Luminous Spring where
+ * there is one.
  *
  * A station you cannot walk to is a station that did not ship (Whiscash Pond,
  * owner playtest 2026-09-12, `station-reach.ts`). So each station is asked
@@ -19,7 +20,7 @@ import type { DistrictStationDef } from '../../../../core/scenes/district-kit/di
  * home's), for the roster's largest, smallest and widest frames:
  *
  * - its point is the map's own `Stations` point, and its fallback agrees;
- * - the board prop or keeper stands on ground a walker can stand on (the
+ * - the board prop, the trailhead's signpost or the keeper stands on ground a walker can stand on (the
  *   prop has no body, so the leader walks round and in front of it), and
  *   the walk-up prompt answers there from most sides. A board the painting
  *   shows (Lastlight's) stands where it is painted, against the scenery, so
@@ -34,7 +35,9 @@ const BODIES = rosterBodies(FRAMES as SpriteFrameSizes);
 
 /** The stations a region's scene mounts (`RegionScene.districtStations`). */
 function stationsOf(region: RegionMapDef): DistrictStationDef[] {
-    return [regionSpringStation(region), regionBoardStation(region)].filter((station): station is DistrictStationDef => station !== null);
+    return [regionSpringStation(region), regionBoardStation(region), regionTrailheadStation(region)].filter(
+        (station): station is DistrictStationDef => station !== null,
+    );
 }
 
 describe('region map stations are reachable on foot (doc 68 §5)', () => {
