@@ -2280,7 +2280,18 @@ for the knobs (§2.2 C3) and the receipt adapters (§9.1).
 (`colosseum-fingerprint.ts`). `colosseum-bank.spec.ts` pins it and checks
 that a bank ships for it.
 
-- It is `22a6528e` today (2026-12-09). Today's dungeon combat merges moved
+- It is `1d763771` today (2026-12-14). No type grants an immunity (owner
+  2026-12-10, epic #84) and moved it from `22a6528e`: Ghost into a Normal
+  type and Electric into a Ground type are half damage ("It had little
+  effect") where they did nothing, Levitate turns a Ground move away (it
+  took 1 where the calc gave 0), and Erratic Player leaves a near-neutral
+  composite (×0.98, a weakness and a resistance) at ×1. A one-hit KO still
+  fails on a main-series immune matchup, as in EoS. The bank was
+  regenerated with `pnpm sim:colosseum bank --shards 3` ("simVersion
+  1d763771: 115 rows, 88640 sims, 322 candidates"; exhibition cards 100%
+  repeat-free, army cards 100%, about 75 minutes on three shards), and
+  `bank.v22a6528e.json` is gone. §9.5's curve was not re-measured on it.
+- It was `22a6528e` before that (2026-12-09). Today's dungeon combat merges moved
   it from `52ff64a9`: strike accuracy and weather rules split into their own
   files (#2529), Meloetta's Relic Song forme switch (#2535, #2595) and the
   Explorers of Sky wild move draw (#2554). The bank was regenerated with

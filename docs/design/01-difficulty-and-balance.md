@@ -407,8 +407,8 @@ screens and floor conditions.
 | 6 | STAB | ×1.5 (Adaptability ×2), inside the calc | ×1.5 (×2) | ×1.5 | Match. |
 | 7a | Type: hit and resist | ×1.4, ×0.7 | Table | ×1.4 (raw 0x166), about ×0.7 | Match. |
 | 7b | Type: main-series immunity | ×0.5 delivered: the calc rolls the immune slot neutral and the chart halves it (`isHalvedImmunity`), since 2026-12-06 (#5647, #5657). Before, declared ×0.5 and delivered as a flat 1: the calc returned 0 and no ratio recovered it | "Worked out as if the hit were neutral, then halved", "It had little effect" | ×0.5 (`MATCHUP_IMMUNE_MULTIPLIER`) | Match (was BUG, documented: the wiki said "does exactly 1"). |
-| 7c | Type: the ×0 pairings | Ghost on Normal, Electric on Ground (`TRUE_IMMUNITIES`). Normal and Fighting on Ghost were ×0 too until 2026-12-06 and are halved since (owner, #5647 Option A) | "Only two type pairings do no damage at all" | No type pairing is ×0. Every immune pairing is ×0.5, Normal and Fighting on an unexposed Ghost included (decompiled 2026-12-13, below) | Normal and Fighting on Ghost: match (#5647's reading confirmed; this column's 2026-12-06 reading of `GhostImmunityIsActive` as a zero was wrong). Ghost on Normal and Electric on Ground: DEPARTURE with no recorded reason (the code's comment says "in some PMD games"). EoS halves both. |
-| 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only | The table's column | ×1.7 / ×0.5 / ×0.25 when the attacker OR the defender has it, except on the regular attack and a thrown item (decompiled 2026-12-13, below) | Values: match. Side: MISMATCH. A defender with Erratic Player takes ×1.4 / ×0.7 / ×0.5 here, where EoS gives it ×1.7 / ×0.5 / ×0.25. |
+| 7c | Type: no ×0 pairing | No type pairing is ×0. Every main-series immunity is ×0.5 ("It had little effect"), Ghost on Normal and Electric on Ground included since 2026-12-14 (owner 2026-12-10, epic #84); Normal and Fighting on Ghost since 2026-12-06 (#5647 Option A). Only an ability, item or status is an immunity (Levitate against Ground, Volt Absorb, Flash Fire, Wonder Guard). A one-hit-KO move still fails on a main-series immune matchup, as in EoS | "No type is immune to another" | No type pairing is ×0. Every immune pairing is ×0.5, Normal and Fighting on an unexposed Ghost included; the OHKO moves fail on an immune matchup (decompiled 2026-12-13, below) | Match (was DEPARTURE until 2026-12-14: Ghost on Normal and Electric on Ground dealt zero). |
+| 7d | Erratic Player | ×1.7 / ×0.5 / ×0.25, the attacker's skill only, and only on a real swing: a near-neutral composite (×0.98, a weakness and a resistance) is ×1 (owner 2026-12-10, epic #84) | The table's column, and the ×0.98 row | ×1.7 / ×0.5 / ×0.25 when the attacker OR the defender has it, except on the regular attack and a thrown item; per slot, so a weakness and a resistance give ×0.85 (decompiled 2026-12-13, below) | Values: match. Side: MISMATCH. A defender with Erratic Player takes ×1.4 / ×0.7 / ×0.5 here, where EoS gives it ×1.7 / ×0.5 / ×0.25. Near-neutral: DEPARTURE by the owner's call (2026-12-10). |
 | 8 | Foe factor | ÷ 340/256 (= ×64/85) for an attacker not on the team | Said, "about ×0.75" | ÷ 85/64 | Match. |
 | 9 | Enemy tuning | ×0.9 to Lv 15, ×1.2 to Lv 35, ×1.5 to Lv 50 and ×0.9 again from Lv 51, by the attacker's level (since 2026-12-13, wild-move-variance §8), ×0.85 more for a ranged move; bosses ×0.8, raid bosses ×0.85 (×1.4 enraged); rounded, at least 1 | Said | None | DEPARTURE (this doc, "Approach"). |
 | 10 | Random | 85-100% taken at its middle, then 16 rolls 87.5-112.5%, floored | Both said | 87.5-112.5%, mean 1.0 | The spread matches. The middle step is UNDOCUMENTED in effect: the wiki says "takes its middle", not that this costs 7.5% on paper and about 14% at Tiny Woods' single digits (the 85% end is floored first). |
@@ -556,13 +556,9 @@ not a match or a recorded departure, each with where it stands.
   chart's ×0.5 applies, where it used to land as a flat 1.
 - #6480 checked 2026-12-13: **rows 7c, 7d and 16 against the decompile**
   ("Rows 7c, 7d and 16 against the decompile"). Normal and Fighting on Ghost
-  are halved in EoS, as #5647 shipped. Three departures remain, and a change
-  to any of them is the owner's call:
-  - **Ghost on Normal and Electric on Ground deal zero here** and half in
-    EoS. Parity would empty `TRUE_IMMUNITIES`. The wiki's "Only two type
-    pairings do no damage at all" and the "It doesn't affect…" branch would
-    then have no type pairing left to describe. The other option is to keep
-    them and write the reason here.
+  are halved in EoS, as #5647 shipped, and Ghost on Normal and Electric on
+  Ground are halved too since 2026-12-14 (owner 2026-12-10, epic #84). Two
+  departures remain, and a change to either is the owner's call:
   - **Erratic Player helps only its attacker here.** EoS also applies it to
     every hit its holder takes, so a defender with it takes ×1.7 from a
     super-effective move.

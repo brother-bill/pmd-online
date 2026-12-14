@@ -137,11 +137,11 @@ const PIKACHU: BodySpec = { species: 'Pikachu', moves: ['Thunder Wave', 'Quick A
 beforeEach(() => seedGameplayRng(20261204));
 
 describe('a partner casts no status move its target would refuse', () => {
-    it('no Thunder Wave at a Ground type', () => {
-        expect(partnerPicks(PIKACHU, { species: 'Sandshrew' }).get('Thunder Wave') ?? 0).toBe(0);
+    it('Thunder Wave at a Ground type too: no type is immune to another (owner 2026-12-10)', () => {
+        expect(partnerPicks(PIKACHU, { species: 'Sandshrew' }).get('Thunder Wave') ?? 0).toBeGreaterThan(0);
     });
 
-    it('…and it still Thunder Waves a foe it can paralyze', () => {
+    it('…and it Thunder Waves any other foe it can paralyze', () => {
         expect(partnerPicks(PIKACHU, { species: 'Rattata' }).get('Thunder Wave') ?? 0).toBeGreaterThan(0);
     });
 
