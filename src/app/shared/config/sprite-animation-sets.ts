@@ -227,6 +227,14 @@ export function animationsForMoves(
 export const CUTSCENE_WALK_ANIMATIONS: readonly string[] = ['Idle', 'Walk'];
 
 /**
+ * The little dance (doc 71 §15 item 9, `little-dance.ts`): two Walk frames
+ * held as a wiggle, then one Hop. Both are in every sprite in the dump
+ * (`UNIVERSAL_ANIMATIONS`), which is what lets any species do it. A
+ * cutscene that stages it declares this on top of its walk set.
+ */
+export const LITTLE_DANCE_ANIMATIONS: readonly string[] = ['Walk', 'Hop'];
+
+/**
  * The Decoy body (doc 30 §1.1, G4b): it stands there and it gets hit. It
  * never walks, never swings and never takes a turn, so the set is the idle
  * plus the two reactions somebody else's turn can play on it. 'Walk' is in

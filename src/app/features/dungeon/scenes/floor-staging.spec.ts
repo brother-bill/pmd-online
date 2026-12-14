@@ -3,7 +3,9 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import type { CutsceneBody } from './boss-cutscene';
 import type { KeeperStagingDirection } from './keeper-scene';
 import {
+    cutsceneActorBody,
     endStaging,
+    facingMemory,
     floorMayWalk,
     floorStagingHost,
     liveEntityBody,
@@ -41,6 +43,7 @@ function fakeBody(at: { x: number; y: number }, name: string, log: string[]): Fa
         walkTo: async (tile, { speedPxPerSec, snap }) => note(`walk:${tile.x},${tile.y}:${speedPxPerSec}:${snap ? 'snap' : 'walk'}`),
         playOnce: async (anim, fallback, maxMs) => note(`anim:${anim}/${fallback ?? '-'}:${maxMs}`),
         preloadAnimations: async () => undefined,
+        dance: async ({ reducedMotion }) => note(`dance:${reducedMotion ? 'two-step' : 'hop'}`),
     };
 }
 
@@ -193,6 +196,82 @@ describe('playStagingDirection: each direction on the body it names', () => {
     });
 });
 
+describe('{ dance }: the little dance (doc 71 §15 item 9)', () => {
+    it('dances the body it names where it stands, on a live floor too: a dance is not a walk', async () => {
+        const { host, hero, partner, keeper } = floorHost({ displayOnly: false });
+        await play(host, [{ dance: 'hero' }, { dance: 'partner' }, { dance: 'keeper' }]);
+        expect(hero.calls).toEqual(['dance:hop']);
+        expect(partner.calls).toEqual(['dance:hop']);
+        expect(keeper.calls).toEqual(['dance:hop']);
+    });
+
+    it('is the two-step only under Reduce motion', async () => {
+        const { host, hero } = floorHost({ reduced: true });
+        await play(host, [{ dance: 'hero' }]);
+        expect(hero.calls).toEqual(['dance:two-step']);
+    });
+
+    it('skips a body that cannot dance, and one off stage', async () => {
+        const { host, hero, log } = floorHost({ partner: false });
+        delete hero.dance;
+        await play(host, [{ dance: 'hero' }, { dance: 'partner' }, { dance: 'cub' }]);
+        expect(log).toEqual([]);
+    });
+
+    it('is held to the beat deadline like every direction', async () => {
+        vi.useFakeTimers();
+        try {
+            const { host, keeper } = floorHost();
+            keeper.dance = () => new Promise<void>(() => undefined);
+            let done = false;
+            const run = play(host, [{ dance: 'keeper' }]).then(() => {
+                done = true;
+            });
+            await vi.advanceTimersByTimeAsync(BALANCE.cutsceneBeatDeadlineMs + 1);
+            await run;
+            expect(done).toBe(true);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
+    it("a cutscene actor's body dances on its own driver, facing the way it was last turned", async () => {
+        const calls: string[] = [];
+        const actor = {
+            sprite: { active: true, x: 0, y: 0 },
+            shadow: { active: true, x: 0, y: 0 },
+            driver: {
+                holdFrame: (name: string, direction: string, frame: number) => (calls.push(`hold ${name} ${direction} ${frame}`), true),
+                getWalkFrameCount: () => 4,
+                playWalk: vi.fn(),
+                playNamed: (name: string, direction: string) => void calls.push(`play ${name} ${direction}`),
+                setIdle: (direction: string) => void calls.push(`idle ${direction}`),
+                hasAnimationInManifest: () => true,
+                getAnimDurationMs: () => 300,
+            },
+            destroy: vi.fn(),
+        };
+        const waits: number[] = [];
+        const facing = facingMemory();
+        const body = cutsceneActorBody(
+            { tweens: {} } as unknown as Pick<Phaser.Scene, 'tweens'>,
+            async ms => void waits.push(ms),
+            actor as unknown as Parameters<typeof cutsceneActorBody>[2],
+            facing,
+        );
+        body.face('up-left');
+        calls.length = 0;
+        await body.dance?.({ reducedMotion: false });
+        expect(calls).toEqual(['hold Walk left 1', 'hold Walk right 3', 'play Hop up-left', 'idle up-left']);
+        expect(waits).toEqual([BALANCE.littleDance.stepMs, BALANCE.littleDance.stepMs, 300]);
+        calls.length = 0;
+        await body.dance?.({ reducedMotion: true });
+        expect(calls).toEqual(['hold Walk left 1', 'hold Walk right 3', 'idle up-left']);
+        // The dance turns the body but leaves the facing it was given.
+        expect(body.facing()).toBe('up-left');
+    });
+});
+
 describe('the floor walk policy', () => {
     it('lets only a display-only Keeper walk', () => {
         const display = floorMayWalk({ displayOnly: true });
@@ -250,6 +329,8 @@ describe('a body that is off stage', () => {
         expect(stagingNames({ flash: 1 }, 'keeper')).toBe(false);
         expect(stagingNames({ anim: 'keeper', name: 'Nod' }, 'keeper')).toBe(true);
         expect(stagingNames({ pan: 'keeper' }, 'keeper')).toBe(true);
+        expect(stagingNames({ dance: 'keeper' }, 'keeper')).toBe(true);
+        expect(stagingNames({ dance: 'hero' }, 'keeper')).toBe(false);
     });
 });
 
@@ -303,5 +384,20 @@ describe('liveEntityBody', () => {
         expect(entity.cinematicFace).toHaveBeenCalledWith('left');
         expect(entity.cinematicPlayOnce).toHaveBeenCalledWith('Nod', undefined, 500);
         expect(body.target()).toEqual({ x: 1, y: 2, displayHeight: 24 });
+        // No dance of its own: `{ dance }` skips it.
+        expect(body.dance).toBeUndefined();
+    });
+
+    it('dances through the entity when it can', async () => {
+        const entity = {
+            direction: 'down' as const,
+            cinematicTarget: () => ({ x: 1, y: 2, displayHeight: 24 }),
+            cinematicFace: vi.fn(),
+            cinematicPlayOnce: vi.fn(async () => undefined),
+            cinematicDance: vi.fn(async () => undefined),
+            preloadAnimations: vi.fn(async () => undefined),
+        };
+        await liveEntityBody(entity).dance?.({ reducedMotion: true });
+        expect(entity.cinematicDance).toHaveBeenCalledWith(true);
     });
 });
