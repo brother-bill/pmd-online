@@ -23,6 +23,7 @@ import {
     type KeeperDirection,
     type KeeperLine,
     type KeeperSceneSpec,
+    type KeeperSkyDirection,
     type KeeperSpeaker,
 } from '../../dungeon/scenes/keeper-scene';
 import { describeKeeperCondition } from '../../town/lib/story-script/story-script-catalog';
@@ -52,6 +53,9 @@ import { describeKeeperCondition } from '../../town/lib/story-script/story-scrip
  * - Positions in tiles from the Keeper's tile are steps from `keeper`.
  * - `reward`, `results` and `ambience` are dropped and reported: a pack pays
  *   nothing, has no results screen, and plays no floor's sound bed.
+ * - A `{ sky }` direction (Arceus's sky of wells, `sky-of-wells.ts`) is
+ *   dropped and reported as `sky`: the pack contract has no drawn sky, and
+ *   its lines tell it. The rest of its block converts as ever.
  *
  * Pure, and the only code (with PS-3's catalog converter) that reads a
  * Keeper scene for the player's stories, so a change to a Keeper field
@@ -72,7 +76,7 @@ export interface KeeperSceneSource {
 }
 
 /** The Keeper fields a pack drops (doc 90 §1.6's table), each reported when the spec has it. */
-export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience'] as const;
+export const KEEPER_DROPPED_FIELDS = ['reward', 'results', 'ambience', 'sky'] as const;
 export type KeeperDroppedField = (typeof KEEPER_DROPPED_FIELDS)[number];
 
 /** One dropped field, and the i18n keys it held. */
@@ -255,6 +259,8 @@ interface ConditionScope {
 class KeeperConverter {
     readonly premises = new Premises();
     private readonly guests: { id: string; flag: string }[] = [];
+    /** A `{ sky }` direction was left out (the report's `sky`). */
+    droppedSky = false;
 
     constructor(private readonly spec: KeeperSceneSpec) {}
 
@@ -309,19 +315,29 @@ class KeeperConverter {
     }
 
     block(block: KeeperBlock, scope: ConditionScope): ScenePackBlock[] {
-        return block.map(entry => {
-            if (!isKeeperVariant(entry)) return this.beat(entry);
-            return {
-                kind: 'branch',
-                when: this.condition(entry.when, scope),
-                then: entry.lines.map(beat => this.beat(beat)),
-                ...(entry.otherwise ? { otherwise: entry.otherwise.map(beat => this.beat(beat)) } : {}),
-            };
+        return block.flatMap((entry): ScenePackBlock[] => {
+            if (!isKeeperVariant(entry)) return this.beats([entry]);
+            return [
+                {
+                    kind: 'branch',
+                    when: this.condition(entry.when, scope),
+                    then: this.beats(entry.lines),
+                    ...(entry.otherwise ? { otherwise: this.beats(entry.otherwise) } : {}),
+                },
+            ];
         });
     }
 
-    beat(entry: KeeperBeat): ScenePackBlock {
-        return isKeeperDirection(entry) ? direction(entry) : this.line(entry);
+    /** Beats as blocks, in order, less the directions a pack drops (`{ sky }`). */
+    beats(entries: readonly KeeperBeat[]): ScenePackBlock[] {
+        return entries.flatMap((entry): ScenePackBlock[] => {
+            if (!isKeeperDirection(entry)) return [this.line(entry)];
+            if (isSkyDirection(entry)) {
+                this.droppedSky = true;
+                return [];
+            }
+            return [direction(entry)];
+        });
     }
 
     line(line: KeeperLine): ScenePackBlock {
@@ -344,7 +360,7 @@ class KeeperConverter {
             options: choice.options.map(option => ({
                 id: asId(option),
                 label: { key: `${choice.promptKey}-opt.${option}` },
-                replies: (choice.replies[option] ?? []).map(beat => this.beat(beat)),
+                replies: this.beats(choice.replies[option] ?? []),
             })),
             ...(choice.skipWhen ? { skipWhen: this.condition(choice.skipWhen, scope) } : {}),
             ...(choice.local ? { local: true as const } : {}),
@@ -381,8 +397,18 @@ function place(offset: { x: number; y: number }): { at: string; step?: { x: numb
     return offset.x === 0 && offset.y === 0 ? { at: KEEPER_CAST_ID } : { at: KEEPER_CAST_ID, step: { x: offset.x, y: offset.y } };
 }
 
-/** A Keeper direction as a pack direction: tagged by `do`, every field named. */
-function direction(entry: KeeperDirection): ScenePackDirection {
+/** Arceus's sky of wells: drawn by the boss floor only, never a pack direction. */
+function isSkyDirection(entry: KeeperDirection): entry is KeeperSkyDirection {
+    return 'sky' in entry;
+}
+
+/**
+ * A Keeper direction as a pack direction: tagged by `do`, every field named.
+ * Every kind the pack has is named here; the one it does not (`{ sky }`) is
+ * dropped by `beats` before it gets here, so nothing unknown can fall
+ * through to the last line's `rings`.
+ */
+function direction(entry: Exclude<KeeperDirection, KeeperSkyDirection>): ScenePackDirection {
     if ('enter' in entry) return { kind: 'direction', do: 'enter', who: entry.enter };
     if ('leave' in entry) return { kind: 'direction', do: 'leave', who: entry.leave };
     if ('black' in entry) {
@@ -477,13 +503,14 @@ function direction(entry: KeeperDirection): ScenePackDirection {
 }
 
 /** What the spec has that a pack drops (doc 90 §1.6), with the keys each held. */
-function droppedFields(spec: KeeperSceneSpec): KeeperConversionDrop[] {
+function droppedFields(spec: KeeperSceneSpec, droppedSky: boolean): KeeperConversionDrop[] {
     const dropped: KeeperConversionDrop[] = [];
     if (spec.reward) dropped.push({ field: 'reward', keys: [spec.reward.key] });
     if (spec.results) {
         dropped.push({ field: 'results', keys: [spec.results.headingKey, ...(spec.results.subheadingKey ? [spec.results.subheadingKey] : [])] });
     }
     if (spec.ambience) dropped.push({ field: 'ambience', keys: [] });
+    if (droppedSky) dropped.push({ field: 'sky', keys: [] });
     return dropped;
 }
 
@@ -515,7 +542,7 @@ export function keeperSceneToPack(source: KeeperSceneSource): KeeperConversion {
         acts: [{ id: ACT_ID, title, scenes: [scene] }],
         start: { act: ACT_ID, scene: sceneId },
     };
-    return { pack, dropped: droppedFields(spec), premiseFacts: converter.premises.facts() };
+    return { pack, dropped: droppedFields(spec, converter.droppedSky), premiseFacts: converter.premises.facts() };
 }
 
 /**

@@ -3,7 +3,7 @@ import { checkScenePack } from '@singularity/pmd-contracts';
 import type { ScenePack, ScenePackBlock, ScenePackCondition } from '@singularity/pmd-contracts';
 import { EN_PACK } from '../../../../testing/en-pack';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { keeperSceneKeys, type KeeperSceneSpec } from '../../dungeon/scenes/keeper-scene';
+import { isKeeperDirection, keeperSceneBeats, keeperSceneKeys, type KeeperSceneSpec } from '../../dungeon/scenes/keeper-scene';
 import * as act1 from '../../dungeon/scenes/keeper-scenes.act1';
 import * as act2 from '../../dungeon/scenes/keeper-scenes.act2';
 import * as act3 from '../../dungeon/scenes/keeper-scenes.act3';
@@ -93,7 +93,8 @@ describe('keeperSceneToPack: the 1.6 proof over every Keeper scene', () => {
         for (const key of rewardKeys) expect(scenePackKeys(pack)).not.toContain(key);
 
         // 3. only 1.6's drops, and each one the spec has
-        const has: Record<KeeperDroppedField, boolean> = { reward: !!spec.reward, results: !!spec.results, ambience: !!spec.ambience };
+        const sky = keeperSceneBeats(spec).some(beat => isKeeperDirection(beat) && 'sky' in beat);
+        const has: Record<KeeperDroppedField, boolean> = { reward: !!spec.reward, results: !!spec.results, ambience: !!spec.ambience, sky };
         expect(dropped.map(drop => drop.field)).toEqual(KEEPER_DROPPED_FIELDS.filter(field => has[field]));
 
         // every premise is read somewhere: no question asked for nothing
@@ -131,6 +132,33 @@ describe('keeperSceneToPack: the 1.6 table', () => {
         expect(blocks[4]).toEqual({ kind: 'direction', do: 'pause', ms: BALANCE.playerStories.keeperFightCutMs });
         expect(blocks[6]).toEqual({ kind: 'direction', do: 'flash', times: 1 });
         expect(blocks[2]).toMatchObject({ asker: `cast:${KEEPER_CAST_ID}`, options: [{ id: 'a', label: { key: 'k.ask-opt.a' } }] });
+    });
+
+    it('drops a `{ sky }` direction and reports it, never turning it into another direction', () => {
+        const spec = tiny({
+            intro: [
+                { sky: 'wells' },
+                { who: 'narrator', key: 'k.sky' },
+                { when: { flag: 'f' }, lines: [{ sky: 'yours' }, { who: 'keeper', key: 'k.yours' }] },
+                { sky: 'away' },
+                { who: 'keeper', key: 'k.intro' },
+            ],
+            choice: { id: 'c', promptKey: 'k.ask', options: ['a'], replies: { a: [{ sky: 'wells' }, { who: 'hero', key: 'k.reply' }] } },
+        });
+        const { pack, dropped } = keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Arceus', packId: PACK_ID });
+        const blocks = allBlocks(pack.acts[0]!.scenes[0]!.blocks);
+        expect(blocks.filter(block => block.kind === 'direction')).toEqual([{ kind: 'direction', do: 'pause', ms: BALANCE.playerStories.keeperFightCutMs }, { kind: 'direction', do: 'flash', times: 1 }]);
+        expect(sorted(scenePackKeys(pack))).toEqual(sorted(keeperSceneKeys(spec)));
+        expect(dropped).toContainEqual({ field: 'sky', keys: [] });
+        expect(checkScenePack(pack).ok).toBe(true);
+        // A scene with no sky reports none.
+        expect(keeperSceneToPack({ name: 'TINY', spec: tiny({}), keeperSpecies: 'Arceus', packId: PACK_ID }).dropped.map(drop => drop.field)).not.toContain('sky');
+    });
+
+    it("drops Arceus's sky of wells and keeps every word of its scene", () => {
+        const { pack, dropped } = convert('ARCEUS_FIRST', act3.ARCEUS_FIRST);
+        expect(dropped.map(drop => drop.field)).toContain('sky');
+        expect(allBlocks(pack.acts[0]!.scenes[0]!.blocks).some(block => block.kind === 'direction' && block.do === 'rings')).toBe(false);
     });
 
     it('has no fight cut, and no challenge, when the scene passes without a fight', () => {

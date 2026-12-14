@@ -510,7 +510,11 @@ export const ARCEUS_FIRST: KeeperSceneSpec = {
         ...LEADS_FACE_KEEPER,
         k('story.keeper.arceus.first.intro.1', 'Happy'),
         k('story.keeper.arceus.first.intro.2'),
-        // The sky of wells (doc 70 §14 item 12) is not built: told, not shown.
+        // "Look up." The camera tilts up into the sky of wells (doc 70 §14
+        // item 12, `sky-of-wells.ts`): it stays up while Arceus talks about
+        // the lights, marks the player's own on the line that points at it,
+        // and comes down before Arceus steps forward to ask the vow.
+        { sky: 'wells' },
         narrator('story.keeper.arceus.first.intro.3'),
         k('story.keeper.arceus.first.intro.4', 'Happy'),
         k('story.keeper.arceus.first.intro.5'),
@@ -519,8 +523,11 @@ export const ARCEUS_FIRST: KeeperSceneSpec = {
         { face: 'keeper', to: 'hero' },
         k('story.keeper.arceus.first.intro.7', 'Joyous'),
         k('story.keeper.arceus.first.intro.8'),
+        // "(one hoof toward a small light, low on the horizon) That one's yours."
+        { sky: 'yours' },
         k('story.keeper.arceus.first.intro.9', 'Happy'),
         k('story.keeper.arceus.first.intro.10'),
+        { sky: 'away' },
         // The scene's one move: Arceus steps forward to ask the vow.
         { walk: 'keeper', to: ACT3_STAGING.arceusStep },
     ],
