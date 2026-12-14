@@ -14,6 +14,8 @@ import { InputBindingsService } from '../../services/input/input-bindings.servic
 import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { HubWorldPlayer } from './HubWorldPlayer';
+import { LibGamepadButton } from '@singularity/ngx-ui';
+import { setVirtualButton, setVirtualPadEnabled, setVirtualStick } from '../../../shared/lib/input/virtual-pad';
 import { PokemonLoaderService } from '../../../shared/lib/pokemon-sprite/pokemon-loader.service';
 import { observeResetLifecycle } from '../../../shell/test-api/reset-lifecycle-diagnostics';
 import type { ResetLifecycleOwner } from '../../../shell/test-api/reset-lifecycle-diagnostics';
@@ -524,6 +526,143 @@ describe('HubWorldPlayer input yaw', () => {
         f.events.emit('update');
         const [vx, vy] = lastVelocity(f);
         expect(Math.hypot(vx, vy)).toBeCloseTo(BALANCE.walkerWalkPxPerSecond, 9);
+    });
+});
+
+/**
+ * Turn in place (wiki comments, owner reply 2026-12-09): while the hold is
+ * down, a direction turns the walker and no step is taken. The routes are
+ * the map's to give (`enableFaceInPlace`, `faceInPlaceRoutes`).
+ */
+describe('HubWorldPlayer turn in place', () => {
+    type FakeKey = EventEmitter & { isDown: boolean };
+    const fakeKey = (): FakeKey => Object.assign(new EventEmitter(), { isDown: false });
+
+    /** One key per arrow and per named key, so Z can be held on its own. */
+    function separateKeys(f: ReturnType<typeof mount>) {
+        const arrows = { up: fakeKey(), down: fakeKey(), left: fakeKey(), right: fakeKey() };
+        const named = new Map<string, FakeKey>();
+        Object.assign(f.fake.scene, { input: { keyboard: {
+            createCursorKeys: () => arrows,
+            addKey: (name: string | number) => {
+                const id = String(name);
+                if (!named.has(id)) named.set(id, fakeKey());
+                return named.get(id)!;
+            },
+        } } });
+        return { arrows, named: (id: string) => named.get(id) };
+    }
+
+    function lastVelocity(f: ReturnType<typeof mount>): [number, number] {
+        const setVelocity = (f.player.sprite.body as unknown as { setVelocity: Mock }).setVelocity;
+        return setVelocity.mock.lastCall as [number, number];
+    }
+
+    afterEach(() => setVirtualPadEnabled(false));
+
+    it('turns toward a held direction and takes no step while Z is held, and walks again once let go', async () => {
+        const f = mount();
+        const keys = separateKeys(f);
+        await initialized(f);
+        f.player.enableFaceInPlace(['Z', 'C', 'R'], LibGamepadButton.Y);
+        const setIdle = vi.spyOn(PMDAnimationDriver.prototype, 'setIdle');
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+
+        keys.named('Z')!.isDown = true;
+        keys.arrows.right.isDown = true;
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+        expect(f.player.direction).toBe('right');
+        expect(f.player.isMoving).toBe(false);
+        expect(f.player.facingInPlace).toBe(true);
+        expect(f.player.pacePxPerSecond).toBe(0);
+        expect(setIdle).toHaveBeenLastCalledWith('right');
+        expect(playWalk).not.toHaveBeenCalled();
+
+        // Another direction turns again; the heading presence sends follows.
+        keys.arrows.right.isDown = false;
+        keys.arrows.up.isDown = true;
+        f.events.emit('update');
+        expect(f.player.direction).toBe('up');
+        expect(f.player.heading).toBe(180);
+
+        keys.named('Z')!.isDown = false;
+        f.events.emit('update');
+        expect(f.player.facingInPlace).toBe(false);
+        expect(lastVelocity(f)[1]).toBeLessThan(0);
+        expect(playWalk).toHaveBeenLastCalledWith('up', false);
+    });
+
+    it('holding with no direction stands still and keeps the facing', async () => {
+        const f = mount();
+        const keys = separateKeys(f);
+        await initialized(f);
+        f.player.enableFaceInPlace(['Z', 'C', 'R'], LibGamepadButton.Y);
+        f.player.face('left');
+        keys.named('R')!.isDown = true;
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+        expect(f.player.direction).toBe('left');
+    });
+
+    it('does nothing until the map arms it, and only on the keys it was given', async () => {
+        const f = mount();
+        const keys = separateKeys(f);
+        await initialized(f);
+        keys.arrows.right.isDown = true;
+
+        // Not armed: no key is taken, and the walker walks.
+        f.player.enableFaceInPlace([], null);
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeGreaterThan(0);
+        expect(keys.named('Z')).toBeUndefined();
+
+        // Armed on Z and R only (the camp keeps C): C is never even captured.
+        f.player.enableFaceInPlace(['Z', 'R'], null);
+        expect(keys.named('C')).toBeUndefined();
+        keys.named('Z')!.isDown = true;
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+    });
+
+    it('turns on the pad button held with the stick (the touch deck sends the same Y), never when the map kept the button', async () => {
+        const f = mount();
+        separateKeys(f);
+        await initialized(f);
+        setVirtualPadEnabled(true);
+        setVirtualStick(-1, 0);
+        setVirtualButton(LibGamepadButton.Y, true);
+
+        f.player.enableFaceInPlace(['Z'], LibGamepadButton.Y);
+        f.events.emit('update');
+        expect(lastVelocity(f)).toEqual([0, 0]);
+        expect(f.player.direction).toBe('left');
+
+        // The camp keeps Y for its editor: the stick walks, Y held or not.
+        f.player.enableFaceInPlace(['Z'], null);
+        f.events.emit('update');
+        expect(lastVelocity(f)[0]).toBeLessThan(0);
+    });
+
+    it('stops a click walk under way, and does nothing while UI owns input', async () => {
+        const f = mount();
+        const keys = separateKeys(f);
+        await initialized(f);
+        f.player.enableFaceInPlace(['Z'], null);
+        const walk = { active: true, steer: vi.fn(() => ({ x: 1, y: 0 })), cancel: vi.fn() };
+        f.player.autoWalk = walk;
+        keys.named('Z')!.isDown = true;
+        f.events.emit('update', 0, 16);
+        expect(walk.cancel).toHaveBeenCalled();
+        expect(walk.steer).not.toHaveBeenCalled();
+        expect(lastVelocity(f)).toEqual([0, 0]);
+
+        f.player.face('down');
+        f.player.isUiCaptured = () => true;
+        keys.arrows.left.isDown = true;
+        f.events.emit('update', 16, 16);
+        expect(f.player.direction).toBe('down');
+        expect(f.player.facingInPlace).toBe(false);
     });
 });
 

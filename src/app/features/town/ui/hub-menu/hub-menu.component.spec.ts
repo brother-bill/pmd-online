@@ -41,6 +41,8 @@ import { FriendsService } from '../../../multiplayer/services/friends.service';
 import { FRIENDS_DIALOG } from '../../../../core/dialogs/friends.dialog';
 import { ISSUE_REPORT_DIALOG } from '../../../../core/dialogs/issue-report.dialog';
 import { ONLINE_FEATURES } from '../../../../shared/lib/http/online-features';
+import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
+import { TOWN_TRAVEL_STOPS, isTravelStopHere } from '../../config/town-travel';
 
 const MOVES = ['Tackle', 'Growl', 'Ember', 'Quick Attack'];
 
@@ -105,6 +107,8 @@ function harness(options: {
     friends?: Partial<{ pendingCount: () => number; watch: () => () => void; refreshIfStale: () => Promise<void> }>;
     /** A build with a server (the Report a bug row); true, as shipped, when absent. */
     online?: boolean;
+    /** The Travel page's rows; none when absent. */
+    travelRows?: (sceneKey: string | undefined) => Promise<readonly TownTravelRow[]>;
 }) {
     const pad = options.pad ?? new Subject<{ type: string; action: string }>();
     TestBed.configureTestingModule({ providers: [
@@ -122,7 +126,7 @@ function harness(options: {
         { provide: HANDBOOK, useValue: { openJournal: options.openJournal ?? vi.fn(async () => undefined) } },
         { provide: HubMenuService, useValue: {
             setOpen: vi.fn(), sceneAllows: () => true, canOpenOwnCard: signal(false), openOwnCard: vi.fn(() => false),
-            setFriendRequests: vi.fn(), cutscene: signal(false),
+            setFriendRequests: vi.fn(), cutscene: signal(false), canTravel: () => false, travel: vi.fn(() => false),
             ...options.hubMenu,
         } },
         { provide: SceneService, useValue: {
@@ -163,6 +167,7 @@ function harness(options: {
             isPortraitTouch: options.portrait ?? signal(false),
         } },
         { provide: ONLINE_FEATURES, useValue: options.online ?? true },
+        { provide: TownTravelService, useValue: { rows: options.travelRows ?? (async () => []) } },
     ] });
     return TestBed.createComponent(HubMenuComponent);
 }
@@ -2230,5 +2235,127 @@ describe('the Moves page: a rank chip and exp bar on every rankable move (doc 87
         const { root } = await openMoves();
         // The cursor starts on Tackle.
         expect(root.querySelector('.menu-info')!.textContent!.trim().startsWith('Rank 2 (32 / 50): Power 41 (+1), PP 30 — ')).toBe(true);
+    });
+});
+
+/**
+ * Fast travel (`town-travel.ts`): a Travel row after Team on a town map that
+ * can travel right now, opening a page of the open stops. The stop the
+ * player stands at says so and cannot be picked; a pick closes the menu
+ * first and hands the stop to the map.
+ */
+describe('hub menu — Travel', () => {
+    /** Every stop open, as a save past the camp and the café has them. */
+    const allOpen = async (sceneKey: string | undefined): Promise<readonly TownTravelRow[]> =>
+        TOWN_TRAVEL_STOPS.map(stop => ({ stop, here: isTravelStopHere(stop, sceneKey) }));
+    const travelRow = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-testid="hub-menu-travel"]');
+    const stopRow = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-testid="hub-menu-travel-${id}"]`);
+
+    it('has no Travel row where the map cannot travel, and one after Team where it can', async () => {
+        const none = harness({ scene: sceneStream(Scenes.HubWorld) });
+        try {
+            none.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            none.detectChanges();
+            expect(travelRow(none.nativeElement)).toBeNull();
+            expect(mainLabels(none.nativeElement)).toEqual(MAIN_LABELS);
+        } finally {
+            none.destroy();
+            TestBed.resetTestingModule();
+        }
+        const fixture = harness({ scene: sceneStream(Scenes.HubWorld), hubMenu: { canTravel: () => true }, travelRows: allOpen });
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            fixture.detectChanges();
+            expect(mainLabels(fixture.nativeElement)).toEqual([
+                'story.hub_menu.bag', 'story.hub_menu.team', 'story.hub_menu.travel', ...MAIN_LABELS.slice(2),
+            ]);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    it('lists the open stops with the one here marked and unpickable, and travels by keyboard, pad and pointer', async () => {
+        const pad = new Subject<{ type: string; action: string }>();
+        const travel = vi.fn(() => true);
+        const setOpen = vi.fn();
+        const fixture = harness({
+            scene: sceneStream(Scenes.DistrictNorth), pad,
+            hubMenu: { canTravel: () => true, travel, setOpen },
+            travelRows: allOpen,
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const key = (value: string) => {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: value }));
+            fixture.detectChanges();
+        };
+        const openPage = async () => {
+            key('Escape');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(travelRow(root)).not.toBeNull();
+            });
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(travelRow(root)?.classList).toContain('selected');
+            key('Enter');
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(stopRow(root, 'square')).not.toBeNull();
+            });
+        };
+        try {
+            await openPage();
+            expect(root.querySelector('.menu-title')?.textContent?.trim()).toBe('story.hub_menu.travel');
+            expect(mainLabels(root)).toEqual(TOWN_TRAVEL_STOPS.map(stop => `story.hub_menu.travel_stop.${stop.id}.name`));
+            // The Guild Grounds is where we stand: marked, and not pickable.
+            expect(stopRow(root, 'grounds')?.disabled).toBe(true);
+            expect(stopRow(root, 'grounds')?.textContent).toContain('story.hub_menu.travel_here');
+            expect(stopRow(root, 'cafe')?.disabled).toBe(false);
+            // The cursor starts on the first stop we are not at, and the info line says what is there.
+            expect(stopRow(root, 'square')?.classList).toContain('selected');
+            expect(root.querySelector('.menu-info')?.textContent?.trim()).toBe('story.hub_menu.travel_stop.square.detail');
+            // Enter on the stop here does nothing; Down to the hall, Enter goes.
+            key('ArrowDown');
+            key('ArrowDown');
+            expect(stopRow(root, 'grounds')?.classList).toContain('selected');
+            key('Enter');
+            expect(travel).not.toHaveBeenCalled();
+            key('ArrowDown');
+            expect(root.querySelector('.menu-info')?.textContent?.trim()).toBe('story.hub_menu.travel_stop.guild.detail');
+            key('Enter');
+            expect(travel).toHaveBeenLastCalledWith('guild');
+            expect(setOpen).toHaveBeenLastCalledWith(false);
+            expect(root.querySelector('.ground-menu')).toBeNull();
+
+            // Back from the page lands on the Travel row.
+            await openPage();
+            key('Backspace');
+            expect(travelRow(root)?.classList).toContain('selected');
+            key('Escape');
+
+            // Pad: START, down two, A, down to the café (past the square, camp, grounds and hall), A.
+            pad.next({ type: 'down', action: 'hubMenuToggle' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            fixture.detectChanges();
+            for (let i = 0; i < 4; i++) pad.next({ type: 'down', action: 'hubMenuDown' });
+            pad.next({ type: 'down', action: 'hubMenuConfirm' });
+            expect(travel).toHaveBeenLastCalledWith('cafe');
+
+            // Pointer: the Travel row, then the Landing.
+            key('Escape');
+            travelRow(root)!.click();
+            fixture.detectChanges();
+            stopRow(root, 'landing')!.click();
+            expect(travel).toHaveBeenLastCalledWith('landing');
+            expect(travel).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
     });
 });

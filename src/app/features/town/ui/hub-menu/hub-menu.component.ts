@@ -42,6 +42,8 @@ import { zosmaShown } from '../../../restaurant/ui/dialog/zosma-row/zosma-row-vi
 import { PartySessionService } from '../../../multiplayer/services/party-session.service';
 import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
+import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
+import { travelStopDetailKey, travelStopNameKey, type TownTravelId } from '../../config/town-travel';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
@@ -87,7 +89,7 @@ interface MenuEntry {
  * cursor list); `main`, `team`, `online` and `friends` are short fixed pages
  * of buttons driven by `selectedIndex`, which wrap.
  */
-type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'online' | 'friends';
+type MenuState = 'closed' | 'main' | 'items' | 'moves' | 'team' | 'travel' | 'online' | 'friends';
 
 /** Gamepad actions — hub-prefixed so they never collide with other overlays. */
 const PAD_ACTIONS = {
@@ -105,7 +107,7 @@ const PAD_ACTIONS = {
  * be skipped, so the rows are indexed by key, never by a number that would
  * shift under it.
  */
-const MAIN_ROWS = ['bag', 'team', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
+const MAIN_ROWS = ['bag', 'team', 'travel', 'online', 'friends', 'wiki', 'settings', 'devTools', 'skip'] as const;
 type MainRow = (typeof MAIN_ROWS)[number];
 
 /**
@@ -147,6 +149,7 @@ type OnlineRow = (typeof ONLINE_ROWS)[number];
 const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
     items: 'bag',
     team: 'team',
+    travel: 'travel',
     online: 'online',
     friends: 'friends',
 };
@@ -182,6 +185,21 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
  * no world the page would be one row, so the main row opens the screen
  * itself. The screen's title, its accessible name and every row that opens
  * it carry the same name, in en, es and ja.
+ *
+ * ## Travel (fast travel, `town-travel.ts`)
+ *
+ * After Team, on a town map that can be left that way right now (the
+ * square, the Guild Grounds, the Landing, the guild hall, the camp and its
+ * house; not a region, the café or the Stadium, and not while visiting
+ * another player's home), Travel is a page of the places a road or door
+ * would take the player: the square, the camp, the Guild Grounds, the
+ * guild hall's door, the café's door and the Landing. A stop is listed when
+ * its road or door is open, the one the player stands at says You are here,
+ * and the line under the list says what is at the stop under the cursor
+ * (the Kecleon Shop in the square, Whiscash Pond on the Landing). Picking
+ * one closes the menu and the map leaves by the same fade as a road
+ * (`DistrictScene.travelTo`). When shown it is a seventh main row beside
+ * doc 59 §3.2's six, and a stop is still two steps from the main page.
  *
  * ## Friends, and the count badge
  *
@@ -384,6 +402,18 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (click)="openTeamPage()">
                 {{ t('story.hub_menu.team') }}
             </button>
+            <!-- Fast travel (town-travel.ts): on a town map that can be left
+                 that way right now, a page of the places it can reach. -->
+            @if (travelShown()) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item"
+                data-testid="hub-menu-travel"
+                [class.selected]="selectedIndex() === row('travel')"
+                (mouseenter)="selectIndex(row('travel'))"
+                (click)="openTravelPage()">
+                {{ t('story.hub_menu.travel') }}
+            </button>
+            }
             <!-- Reports & Connection and, with a world, Zosma. One action
                  without one, so then the row opens that screen itself. -->
             <button type="button" libGameBtn variant="ghost"
@@ -483,6 +513,26 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 {{ t('story.hub_menu.rename') }}
             </button>
             <div class="menu-info">{{ t('story.hub_menu.team_hint') }}</div>
+            } @case ('travel') {
+            <div class="menu-title">{{ t('story.hub_menu.travel') }}</div>
+            <!-- Every open stop, in the table's order. The one the player is
+                 standing at says so and cannot be picked; the line under the
+                 list says what is at the stop under the cursor. -->
+            @for (stop of travelRows(); track stop.stop.id; let i = $index) {
+            <button type="button" libGameBtn variant="ghost"
+                class="menu-item item-entry"
+                [attr.data-testid]="'hub-menu-travel-' + stop.stop.id"
+                [class.selected]="selectedIndex() === i"
+                [disabled]="stop.here"
+                (mouseenter)="selectIndex(i)"
+                (click)="travelTo(stop)">
+                <span class="item-name">{{ t(stopNameKey(stop.stop.id)) }}</span>
+                @if (stop.here) {
+                <span class="item-count">{{ t('story.hub_menu.travel_here') }}</span>
+                }
+            </button>
+            }
+            <div class="menu-info">{{ travelInfo() }}</div>
             } @case ('online') {
             <div class="menu-title">{{ t('story.hub_menu.online') }}</div>
             <!-- The party status screen: teammates' HP, conditions and
@@ -821,6 +871,7 @@ export class HubMenuComponent {
     private readonly chat = inject(ChatService);
     private readonly worldMap = inject(WorldMapService);
     private readonly gallery = inject(AssetGalleryService);
+    private readonly townTravel = inject(TownTravelService);
     /**
      * Every row and page title is keyed (`story.hub_menu.*`, plus the keys
      * the Co-op, Zosma and Last Expedition rows already had), the rank line
@@ -867,7 +918,8 @@ export class HubMenuComponent {
         MAIN_ROWS.filter(
             key =>
                 (key !== 'skip' || this.tutorialSkip.eligible()) &&
-                (key !== 'devTools' || this.devTools.canUseDevTools()),
+                (key !== 'devTools' || this.devTools.canUseDevTools()) &&
+                (key !== 'travel' || this.travelShown()),
         ),
     );
     protected readonly onlineRows = computed<readonly OnlineRow[]>(() =>
@@ -949,6 +1001,25 @@ export class HubMenuComponent {
      * date with the rest of this menu, which is a snapshot taken on open).
      */
     protected readonly party = signal<PmdRosterEntry[]>([]);
+
+    /**
+     * The Travel row: the map we stand on can fast travel right now
+     * (`HubMenuService.canTravel`), read when the menu opens, like the rest
+     * of this panel. Every map that registers travel has at least two stops
+     * it is not standing at (the square, the Guild Grounds and the Landing
+     * are always open), so the page is never empty.
+     */
+    protected readonly travelShown = signal(false);
+    /** The Travel page's rows (`TownTravelService.rows`), read on open. */
+    protected readonly travelRows = signal<readonly TownTravelRow[]>([]);
+    /** Bumped by every rows read, so a slow one never lands over a newer one. */
+    private travelRead = 0;
+
+    /** What is at the stop under the cursor, for the Travel page's info line. */
+    protected readonly travelInfo = computed(() => {
+        const stop = this.travelRows()[this.selectedIndex()];
+        return stop ? this.t(travelStopDetailKey(stop.stop.id)) : this.t('story.hub_menu.travel_hint');
+    });
 
     /** The windowed browse pages (Bag, Moves) — the cursor list's pages. */
     protected readonly browsing = computed(() => {
@@ -1271,9 +1342,11 @@ export class HubMenuComponent {
     private toggleMenu(): void {
         if (this.menuState() === 'closed') {
             if (!this.canOpen()) return;
+            this.travelShown.set(this.hubMenu.canTravel());
             this.menuState.set('main');
             this.selectedIndex.set(0);
             void this.refreshData();
+            if (this.travelShown()) void this.loadTravelRows();
             // The Friends count, re-read on open unless it is fresh already.
             void this.friends.refreshIfStale();
             this.playSound('menuSelect');
@@ -1332,6 +1405,54 @@ export class HubMenuComponent {
         this.menuState.set('team');
         this.selectedIndex.set(0);
         this.playSound('menuConfirm');
+    }
+
+    /**
+     * The Travel page: the open stops, the cursor on the first one the
+     * player is not standing at. The rows were read as the menu opened; a
+     * page opened before that read landed puts the cursor there when it does.
+     */
+    protected openTravelPage(): void {
+        if (!this.travelShown()) return;
+        this.menuState.set('travel');
+        this.selectedIndex.set(this.firstTravelPick(this.travelRows()));
+        this.playSound('menuConfirm');
+    }
+
+    /** Read the open stops for the map we stand on. */
+    private async loadTravelRows(): Promise<void> {
+        const read = ++this.travelRead;
+        const pending = this.travelRows().length === 0;
+        try {
+            const rows = await this.townTravel.rows(this.sceneKey());
+            if (read !== this.travelRead) return;
+            this.travelRows.set(rows);
+            if (pending && this.menuState() === 'travel') this.selectedIndex.set(this.firstTravelPick(rows));
+        } catch {
+            /* the page stays as it was; a stop is never offered on a guess */
+        }
+    }
+
+    /** The first row a player can pick (not the stop they stand at). */
+    private firstTravelPick(rows: readonly TownTravelRow[]): number {
+        return Math.max(0, rows.findIndex(stop => !stop.here));
+    }
+
+    protected stopNameKey(id: TownTravelId): string {
+        return travelStopNameKey(id);
+    }
+
+    /**
+     * Go to a stop. The menu closes first, and the seam hears it at once
+     * (as Your card does), so the map is the player's for the fade; the map
+     * refuses a pick it could not act on (`DistrictScene.mayTravel`).
+     */
+    protected travelTo(stop: TownTravelRow | undefined): void {
+        if (!stop || stop.here) return;
+        this.playSound('menuConfirm');
+        this.menuState.set('closed');
+        this.hubMenu.setOpen(false);
+        this.hubMenu.travel(stop.stop.id);
     }
 
     /**
@@ -1507,6 +1628,7 @@ export class HubMenuComponent {
     private pageRowCount(): number {
         switch (this.menuState()) {
             case 'team': return this.party().length + TEAM_ROWS.length;
+            case 'travel': return Math.max(1, this.travelRows().length);
             case 'online': return this.onlineRows().length;
             case 'friends': return this.friendsRows().length;
             default: return this.mainRows().length;
@@ -1556,6 +1678,7 @@ export class HubMenuComponent {
             switch (this.mainRows()[this.selectedIndex()]) {
                 case 'bag': return this.openItems();
                 case 'team': return this.openTeamPage();
+                case 'travel': return this.openTravelPage();
                 case 'online': return this.openOnline();
                 case 'friends': return this.openFriendsPage();
                 case 'wiki': return this.openWiki();
@@ -1574,6 +1697,7 @@ export class HubMenuComponent {
             }
             return;
         }
+        if (this.menuState() === 'travel') return this.travelTo(this.travelRows()[this.selectedIndex()]);
         if (this.menuState() === 'friends') {
             switch (this.friendsRows()[this.selectedIndex()]) {
                 case 'card': return this.openOwnCard();

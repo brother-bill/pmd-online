@@ -110,7 +110,7 @@ import type { FacingLatch, KeyReleaseStamps } from './kitchen-move-input';
 import { KitchenClickControl } from './kitchen-click';
 import { TOUCH_PAD_ID } from './input/kitchen-bindings';
 import { HeldInputService } from '../../../core/services/input/held-input.service';
-import { INPUT_ACTIONS } from '../../../shared/config/input-bindings.config';
+import { INPUT_ACTIONS, type InputAction } from '../../../shared/config/input-bindings.config';
 import { KitchenView } from './kitchen-view';
 import {
     peerSpriteVariant,
@@ -1529,6 +1529,11 @@ export class RestaurantScene extends DistrictScene {
 
     protected override canDepart(_name: string): boolean {
         return !this.kitchen;
+    }
+
+    /** Between services the planning dock's Decorate is the editor's binding (Ⓨ, F); the turn-in-place hold leaves it. */
+    protected override faceInPlaceTakenBy(): readonly InputAction[] {
+        return [INPUT_ACTIONS.HOME_EDITOR];
     }
 
     /** The door offers itself only between services, as it opens only then (`canDepart`). */

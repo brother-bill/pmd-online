@@ -7,6 +7,7 @@ import { LibGamepadButton, LibGamepadService } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { IssueReportInputService } from '../../../../core/services/report-shortcut/issue-report-input.service';
 import { HubMenuService } from '../../../../core/services/town-menu/hub-menu.service';
+import { TownFaceHoldService } from '../../../../core/services/input/town-face-hold.service';
 import { UiSettingsService } from '../../../../core/services/ui-settings/ui-settings.service';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -589,6 +590,55 @@ describe('TouchControlsComponent Y on a floor', () => {
         expect(caption()).not.toBeNull();
 
         store.endDungeon();
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        fixture.destroy();
+    });
+
+    it('captions Y in town too, while the map turns its walker on Y and the menu, a scene and a dialog are down', () => {
+        const dialogsOpen = signal(false);
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: enInstant } },
+                { provide: IssueReportInputService, useValue: { open: () => true } },
+                { provide: DialogService, useValue: { hasOpenDialogs: dialogsOpen } },
+                { provide: LibGamepadService, useValue: { setVirtualButton: () => undefined, setVirtualStick: () => undefined } },
+            ],
+        });
+        const hold = TestBed.inject(TownFaceHoldService);
+        const hubMenu = TestBed.inject(HubMenuService);
+        const fixture = TestBed.createComponent(TouchControlsComponent);
+        fixture.detectChanges();
+        const caption = () => (fixture.nativeElement as HTMLElement).querySelector('button.face-y .face-caption');
+        expect(caption()).toBeNull();
+
+        // The square turns on Y; the camp (whose Y is the editor) says it does not.
+        const square = {};
+        const camp = {};
+        hold.set(square, true);
+        fixture.detectChanges();
+        expect(caption()?.textContent?.trim()).toBe('Hold: turn');
+
+        hubMenu.setOpen(true);
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        hubMenu.setOpen(false);
+        hubMenu.setCutscene(square, true);
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        hubMenu.setCutscene(square, false);
+        dialogsOpen.set(true);
+        fixture.detectChanges();
+        expect(caption()).toBeNull();
+        dialogsOpen.set(false);
+        fixture.detectChanges();
+        expect(caption()).not.toBeNull();
+
+        // A map with no Y hold does not clear another map's: the outgoing square's shutdown does.
+        hold.set(camp, false);
+        fixture.detectChanges();
+        expect(caption()).not.toBeNull();
+        hold.set(square, false);
         fixture.detectChanges();
         expect(caption()).toBeNull();
         fixture.destroy();

@@ -11,6 +11,14 @@ export interface PeerCardOpener {
     open(peerId: string): boolean;
 }
 
+/** A town map's fast travel, as `HubMenuService.setTraveler` takes it. */
+export interface TownTraveler {
+    /** Could a stop be picked now (nothing scripted, leaving, open or vetoed)? */
+    ready(): boolean;
+    /** Set off for the stop with this id; false, and nothing done, when refused. */
+    travel(stopId: string): boolean;
+}
+
 @Injectable({ providedIn: 'root' })
 export class HubMenuService {
     private readonly _open = signal(false);
@@ -111,6 +119,35 @@ export class HubMenuService {
     /** Put up the player's own card; false where no map can (none registered, or no walker yet). */
     openOwnCard(): boolean {
         return this.ownCardOpener()?.() ?? false;
+    }
+
+    /**
+     * The town map's way to fast travel (the menu's Travel page): take the
+     * player to a stop by its id (`features/town/config/town-travel.ts`).
+     * Registered by a town map that can be left that way
+     * (`DistrictScene.townTravelEnabled`), identity-checked on release for
+     * the handoff reason `setSceneGate` gives. Where none is registered (a
+     * region, the café, the Stadium) the menu has no Travel row, and where
+     * the map says it cannot travel right now (`ready`: a visit, an open
+     * interior) the row is left out as the menu opens.
+     */
+    private traveler: TownTraveler | null = null;
+
+    setTraveler(traveler: TownTraveler): () => void {
+        this.traveler = traveler;
+        return () => {
+            if (this.traveler === traveler) this.traveler = null;
+        };
+    }
+
+    /** Can the map we stand on fast travel right now? False where none is registered. */
+    canTravel(): boolean {
+        return this.traveler?.ready() ?? false;
+    }
+
+    /** Set off for a stop; false where no map can, or this one refused (a cutscene, a dialog, a visit). */
+    travel(stopId: string): boolean {
+        return this.traveler?.travel(stopId) ?? false;
     }
 
     /**
