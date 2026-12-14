@@ -641,6 +641,22 @@ describe('{ sky } (Arceus\'s sky of wells, sky-of-wells.ts, doc 70 §14 item 12)
         expect(drawn.filter(o => o.kind === 'graphics')).toHaveLength(1);
     });
 
+    it("pulses the players online the context counts (doc 70 §9), and is the authored sky without a count", async () => {
+        const drawnWith = async (skyPulses?: () => number | null) => {
+            const h = harness({ reduced: true });
+            const drawn = drawable(h);
+            if (skyPulses) Object.assign(h.ctx, { skyPulses });
+            await playKeeperIntro(h.ctx, spec([{ sky: 'wells' }, line('a'), { sky: 'away' }]));
+            return drawn.find(o => o.kind === 'graphics')!.calls;
+        };
+        const authored = await drawnWith();
+        const skyPulses = vi.fn(() => 5);
+        expect(await drawnWith(skyPulses)).not.toEqual(authored);
+        expect(skyPulses).toHaveBeenCalled();
+        expect(await drawnWith(() => null)).toEqual(authored);
+        expect(await drawnWith(() => 0)).toEqual(authored);
+    });
+
     it('under Reduce motion appears and goes with no tween: no pan, no fade, no flicker', async () => {
         const h = harness({ reduced: true });
         const drawn = drawable(h);

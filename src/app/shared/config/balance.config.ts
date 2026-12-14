@@ -1855,9 +1855,14 @@ export const BALANCE = {
      *   share of the view's height: the camera tilting up), over `inMs`;
      *   it goes back up over `awayMs`. `markMs`: the player's light coming
      *   up when it is pointed at.
+     * - `pulse`: an online well (`skyOfWellsMaxPulses`): it swells to
+     *   `boost` times as bright, its halo to `haloSwell` times its size,
+     *   once every `periodMs`, each on its own beat (no ring: the ring is
+     *   the player's own).
      * - Reduce motion: the sky is cut in and out (no pan, no fade), every
      *   mouth burns steady, and the player's light is marked by a steady
-     *   brighter glow and ring.
+     *   brighter glow and ring; an online well is a steady glow halfway to
+     *   its pulse's peak.
      */
     skyOfWells: {
         wells: 56,
@@ -1877,7 +1882,18 @@ export const BALANCE = {
         inMs: 1_600,
         awayMs: 1_100,
         markMs: 700,
+        pulse: { periodMs: 2_600, boost: 2.2, haloSwell: 1.6 },
     },
+
+    /**
+     * How many of the sky of wells' lights pulse at most (doc 70 §9, doc 13
+     * §9: "online, a few of the lights pulse, one for each answerer who
+     * played today"). The count is `GET /api/pmd/population`'s `online`
+     * (tabs past the title in the last 90 s, standing in for "played
+     * today"), capped here so the sky stays a handful of pulses over the
+     * authored one, never a field of them.
+     */
+    skyOfWellsMaxPulses: 7,
 
     /**
      * Pecharunt's chains (`keeper-chains.ts`, owner 2026-11-29: "it should

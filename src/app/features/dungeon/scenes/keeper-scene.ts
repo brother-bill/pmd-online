@@ -1077,7 +1077,10 @@ async function sayBeats(
                     sky = null;
                 } else {
                     if (!sky) {
-                        const raising = raiseSkyOfWells(ctx.scene, { reducedMotion: () => motionReduced(ctx) });
+                        const raising = raiseSkyOfWells(ctx.scene, {
+                            reducedMotion: () => motionReduced(ctx),
+                            pulses: () => ctx.skyPulses?.() ?? null,
+                        });
                         sky = (await bounded(raising)) ?? null;
                         // A sky that comes up after its deadline is nobody's: it goes as it arrives.
                         if (!sky) void raising.then(late => late.destroy(), () => undefined);
