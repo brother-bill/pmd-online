@@ -5520,6 +5520,9 @@ export class DungeonScene extends BaseScene {
             this.bossBackdrop = undefined;
             this.testApi.registerBossArenaAmbienceReader(undefined);
         }
+        // Giratina's turned, inverted arena ends with its floor; a same-floor
+        // rebuild keeps it, and it reads the rebuilt board and leader.
+        if (!sameFloor) this.bossFloorController?.dropInvertedArena();
         this.closeSparResult();
         this.retireLeavingQuestion();
         this.clearStairsVote();
