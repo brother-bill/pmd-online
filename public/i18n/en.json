@@ -2303,6 +2303,13 @@
                 },
                 "raid_unreachable": {
                     "1": "You could not reach this week’s raid."
+                },
+                "join": {
+                    "asking": "Asking your party where their run is…",
+                    "not_found": "Your party could not be reached, or is no longer in a run.",
+                    "left_run": "You left this run; it carries on without you.",
+                    "stayed": "You stayed behind; your party’s run carries on without you.",
+                    "unknown_dungeon": "Your party is somewhere this version of the game does not know. An update may be waiting."
                 }
             },
             "parked": {

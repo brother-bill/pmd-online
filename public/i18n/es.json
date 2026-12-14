@@ -1107,6 +1107,13 @@
                 },
                 "raid_unreachable": {
                     "1": "No has podido llegar a la incursión de esta semana."
+                },
+                "join": {
+                    "asking": "Preguntando a tu grupo dónde está su expedición…",
+                    "not_found": "No se pudo contactar con tu grupo, o ya no está en una expedición.",
+                    "left_run": "Saliste de esta expedición; sigue adelante sin ti.",
+                    "stayed": "Te quedaste aquí; la expedición de tu grupo sigue sin ti.",
+                    "unknown_dungeon": "Tu grupo está en un lugar que esta versión del juego no conoce. Puede que haya una actualización pendiente."
                 }
             },
             "parked": {

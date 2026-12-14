@@ -5,6 +5,7 @@ import { placementFor } from '../../../shared/config/regions/regions.config';
 import type {
     SetOutDialogComponent,
     SetOutDialogData,
+    SetOutJoinRun,
     SetOutResult,
     SetOutStoryRun,
     SetOutVisit,
@@ -24,15 +25,22 @@ export function isStoryRunChoice(result: SetOutResult | undefined): result is Se
     return !!result && 'kind' in result && result.kind === 'story-run';
 }
 
+/** The gate's answer is to join the party's run in progress (doc 50 §7a.5). */
+export function isJoinRunChoice(result: SetOutResult | undefined): result is SetOutJoinRun {
+    return !!result && 'kind' in result && result.kind === 'join-run';
+}
+
 /**
  * The region the gate's answer sets out to: a visit's region, or the region
- * a chosen place stands in. Null for the Pit, a raid, a story run, a place
- * on no region (a story descent) and backing out.
+ * a chosen place stands in. Null for the Pit, a raid, a story run, a join
+ * (the party's run is wherever the party is), a place on no region (a story
+ * descent) and backing out.
  */
 export function setOutRegion(result: SetOutResult | undefined): string | null {
     if (!result) return null;
     if (isRegionVisit(result)) return result.regionId;
     if (isStoryRunChoice(result)) return null;
+    if (isJoinRunChoice(result)) return null;
     return placementFor(result.id)?.regionId ?? null;
 }
 

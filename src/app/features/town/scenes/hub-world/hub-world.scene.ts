@@ -68,7 +68,7 @@ import type {
 } from '../../../dungeon/ui/dialog/expedition-board-dialog/expedition-board-dialog.component';
 import { dungeonName, getDungeonById } from '../../../../shared/config/dungeon-registry';
 import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
-import { isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
+import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import { isRegionSceneKey } from '../region/region-scene-keys';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest, storyQuestTitle } from '../../../story/config/story-quests';
@@ -414,6 +414,21 @@ const SEED_REFUSAL_LINES: Record<LayoutSeedRefusal, string> = {
 export type SquareStutterOutcome = 'none' | 'armed' | 'skipped' | 'over' | 'playing' | 'played' | 'interrupted' | 'cancelled';
 
 type FollowBlock = 'sos' | 'stayed' | 'unknown-dungeon' | 'raid-week' | 'raid-unreachable' | 'left-run';
+
+/**
+ * What the gate's Join says when the follow refuses (doc 50 §7a.5). Every
+ * refusal is said on that path, since the player asked to go; null where
+ * `followPartyRun` has already said it (the SOS block and the raid's two),
+ * so it is not said twice.
+ */
+const GATE_JOIN_REFUSAL_LINES: Record<FollowBlock, string | null> = {
+    'left-run': 'story.hub.party.join.left_run',
+    stayed: 'story.hub.party.join.stayed',
+    'unknown-dungeon': 'story.hub.party.join.unknown_dungeon',
+    sos: null,
+    'raid-week': null,
+    'raid-unreachable': null,
+};
 
 /** A road's live state this visit — the parts the base class does not own. */
 interface RoadState {
@@ -5095,6 +5110,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 void this.launchStoryRunFromGate(def.runId);
                 return;
             }
+            // Join the party's run in progress (doc 50 §7a.5).
+            if (isJoinRunChoice(def)) {
+                void this.joinPartyRunFromGate(def.dungeonId).catch(this.crashReports.reportRejection('hub/gate-join'));
+                return;
+            }
             const seeded = seededModeOfGateId(def?.id);
             if (seeded) {
                 void this.launchSeeded(seeded);
@@ -5231,6 +5251,35 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             }
         }
         void this.changeScene();
+    }
+
+    /**
+     * The gate's Join (doc 50 §7a.5): ask the party where its run is and
+     * follow it as a mid-run join, the rejoin's way (`followPartyRun(run,
+     * true)`). The question goes out at once and the "Asking your party…"
+     * line is read while it is answered.
+     *
+     * Every way it can come to nothing is said, because the player asked to
+     * go: nobody answered with a run (`locatePartyRun`'s null), or the follow
+     * refused (`GATE_JOIN_REFUSAL_LINES`; a run this session left is silent
+     * on the rejoin path and is said here). A square left meanwhile, or a run
+     * already started, ends it without a word, as the rejoin's follow does:
+     * the player is elsewhere, or already on their way.
+     */
+    private async joinPartyRunFromGate(dungeonId: string | null): Promise<void> {
+        const visitId = this.hubVisitId;
+        const here = (): boolean => this.scene.isActive() && visitId === this.hubVisitId;
+        const located = this.rejoin.locatePartyRun(dungeonId ?? undefined);
+        await this.sayStory([this.storyText('story.hub.party.join.asking')]);
+        const run = await located;
+        if (this.run.isActive() || !here()) return;
+        if (!run) {
+            await this.sayStory([this.storyText('story.hub.party.join.not_found')]);
+            return;
+        }
+        const blocked = await this.followPartyRun(run, true);
+        const line = blocked ? GATE_JOIN_REFUSAL_LINES[blocked] : null;
+        if (line && here()) await this.sayStory([this.storyText(line)]);
     }
 
     /**
