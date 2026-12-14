@@ -8,7 +8,7 @@ import { moltresEncounter } from '../scenes/moltres-encounter';
 import type { EncounterStory } from '../scenes/moltres-encounter';
 import type { StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { playKeeperIntro, playKeeperOutro } from '../scenes/keeper-scene';
-import type { KeeperFormeChange, KeeperMemory, KeeperSceneSpec } from '../scenes/keeper-scene';
+import type { KeeperFormeChange, KeeperMemory, KeeperSceneSpec, KeeperWaveBreak } from '../scenes/keeper-scene';
 import {
     ARTICUNO_REVISIT,
     ENTEI_FIRST,
@@ -557,6 +557,15 @@ export function bossEncounter(dungeonId: string): BossEncounter {
 /** The forme change that stands `forme` up on this dungeon's boss floor, or null (`BossEncounter.formeChanges`). */
 export function bossFormeChange(dungeonId: string, forme: string): KeeperFormeChange | null {
     return bossEncounter(dungeonId).formeChanges?.find(change => change.forme === forme) ?? null;
+}
+
+/**
+ * What is said as `member`'s wave breaks on this dungeon's boss floor, or
+ * null (`KeeperSceneSpec.waveBreaks`). Waves are a story descent's crew
+ * (`DescentCrewMember.wave`), so they are read off the row's story scene.
+ */
+export function bossWaveBreak(dungeonId: string, member: string): KeeperWaveBreak | null {
+    return bossEncounter(dungeonId).story?.first.waveBreaks?.find(wave => wave.member === member) ?? null;
 }
 
 /** What a boss floor is deciding between (`bossSceneSource`). */

@@ -115,6 +115,7 @@ export { IQ_SKILLS, IQ_SKILLS_OFF_MAX, iqGroupFor, unlockedIqSkills, hasIqSkill,
 
 // Learnsets (PMD level-up moves, @pkmn fallback for gen 5+)
 export { pmdLevelUpMoves, pmdMovesLearnedAt, pmdDefaultMoveset, rollEosMoveset } from './pmd-learnset';
+export { EGG_MOVE_POOL } from './egg-moves.generated';
 
 // Move ranks (doc 87 §3): the rules combat and the move lists read
 export type { MoveRank, MoveRankPoints, MoveRankStep, MoveRankRule, MoveRankExclusion } from './move-ranks';

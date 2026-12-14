@@ -114,7 +114,7 @@ export interface RegionStoryHandOff {
 /** The transition data for the hand-off: an arrival by the gate's spawn, carrying the scene. */
 export function regionStoryHandOffData(handOff: RegionStoryHandOff): { from: 'gate'; regionStory: RegionStoryHandOff } {
     const story = copyStory(handOff.story);
-    const back = handOff.back ? { scene: handOff.back.scene, at: { ...handOff.back.at }, facing: handOff.back.facing } : null;
+    const back = handOff.back ? copyStoryBack(handOff.back) : null;
     return { from: 'gate', regionStory: { story, back } };
 }
 
@@ -140,10 +140,25 @@ export function readRegionStoryHandOff(data: unknown, scene: string): RegionStor
     const parsed = readStory(story);
     if (!parsed || REGION_STORIES[parsed.beat].scene !== scene) return null;
     if (back === null || back === undefined) return { story: parsed, back: null };
+    const home = readStoryBack(back);
+    return home ? { story: parsed, back: home } : null;
+}
+
+/**
+ * A way back a hand-off carries, or null when it is not that shape: a known
+ * scene, a finite point and a facing. Shared with the guild hall's own
+ * hand-off (`district/guild-hall-story.ts`).
+ */
+export function readStoryBack(back: unknown): RegionStoryBack | null {
     if (!isRecord(back)) return null;
     const { scene: home, at, facing } = back;
     if (typeof home !== 'string' || !SCENE_KEYS.has(home) || !isPoint(at) || typeof facing !== 'string' || !isDirection8(facing)) return null;
-    return { story: parsed, back: { scene: home as Scenes, at: { x: at.x, y: at.y }, facing } };
+    return { scene: home as Scenes, at: { x: at.x, y: at.y }, facing };
+}
+
+/** A copy of a way back, so transition data carries nothing else. */
+export function copyStoryBack(back: RegionStoryBack): RegionStoryBack {
+    return { scene: back.scene, at: { x: back.at.x, y: back.at.y }, facing: back.facing };
 }
 
 function readStory(story: unknown): RegionStory | null {

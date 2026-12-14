@@ -591,8 +591,10 @@ export const CREDITS_VOWS: readonly Pick<KeeperChoice, 'id' | 'promptKey'>[] = [
  * They bite, go slack by one link when its hands open a little, bite
  * again, go slack when they open for good, and fall away at the unbinding.
  *
- * Staging gaps (doc 71 §15 item 20): the waves are one fight, not three
- * (the friends' break lines are said after it); the lifting and the
+ * Phase 1 is three waves, one at a time (`CHASM_CREW`, `boss-waves.ts`):
+ * Pecharunt stands beside Okidogi, and each friend that falls says its
+ * break line on the live floor (`waveBreaks`) as the next stands on its
+ * tile. Staging gaps (doc 71 §15 item 20): the lifting and the
  * kitchen's lamp-yellow are narrated; the hero's bright fade is the room
  * going white; the credits are a narrated roll over the guild hall with the
  * recruits listening (`CREDITS_RECRUITS`), not stills.
@@ -644,16 +646,21 @@ export const PECHARUNT_FIRST: KeeperSceneSpec = {
         ...LOYAL_THREE.map((who): KeeperChainsDirection => ({ chains: who, joint: 'neck' })),
     ],
     challenge: [k(`${P}.challenge.1`, 'Angry')],
+    // Phase 1's three waves, one at a time (`CHASM_CREW`'s `wave`,
+    // `boss-waves.ts`): each friend's line as its wave breaks, on the live
+    // floor (`loyal-mercy` shortened it, solo).
+    waveBreaks: [
+        { member: 'Okidogi', beats: [okidogi(`${P}.waves.okidogi`, 'Pain')] },
+        { member: 'Munkidori', beats: [munkidori(`${P}.waves.munkidori`, 'Sad')] },
+        { member: 'Fezandipiti', beats: [fezandipiti(`${P}.waves.fezandipiti`, 'Sad')] },
+    ],
     outro: [
-        // Each friend's wave breaks (`loyal-mercy` shortened it, Phase 1), still on Pecharunt's chains.
+        // The three broken waves back on the stage, still on Pecharunt's chains.
         { enter: 'okidogi' },
         { enter: 'munkidori' },
         { enter: 'fezandipiti' },
         ...LOYAL_THREE.map((who): KeeperChainsDirection => ({ chains: who, joint: 'neck', reach: false })),
         narrator(`${P}.waves.0`),
-        okidogi(`${P}.waves.okidogi`, 'Pain'),
-        munkidori(`${P}.waves.munkidori`, 'Sad'),
-        fezandipiti(`${P}.waves.fezandipiti`, 'Sad'),
         // ── Phase 2: scripted, no fight ──
         // Owner playtest 2026-11-29 (doc 71 §23): no instant change of heart.
         // Pecharunt offers the Partner what the Partner wants, the Partner

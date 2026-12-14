@@ -17,6 +17,9 @@ import {
     type GuildInductionContext,
 } from '../hub-world/guild-induction-cutscene';
 import { readGuildTourHandOff, type GuildTourHandOff } from './guild-tour-handoff';
+import { readGuildHallStoryHandOff, type GuildHallStoryHandOff } from './guild-hall-story';
+import { GUILD_HALL_NAMES_DEX_NOS, guildHallNamesAnimations, playNamesInHall, type GuildHallNamesContext } from './guild-hall-names-cutscene';
+import { standAtData } from '../region/region-story-handoff';
 import { SentryDutyDialogComponent } from '../../ui/dialog/sentry-duty-dialog/sentry-duty-dialog.component';
 import {
     GUILD_HALL_DESCRIPTOR,
@@ -26,7 +29,7 @@ import {
     type GuildHallStationKey,
 } from './guild-hall-stations';
 
-/** How long the hall stays dark for the induction's cast before it fades in anyway. */
+/** How long the hall stays dark for a scene's cast (the induction's, A4-7a's) before it fades in anyway. */
 export const GUILD_HALL_STAGING_BOUND_MS = 3000;
 
 /**
@@ -52,6 +55,11 @@ export const GUILD_HALL_STAGING_BOUND_MS = 3000;
  * arrival with the cast on its own floor, then records the beat. A scene
  * that throws, or a visit that ends first, records nothing, and the desk
  * offers the tour again. A walk in through the door never plays it.
+ *
+ * A4-7a (Nib's name, doc 71 §15 item 20) is told here too: the square hands
+ * it over with where the player stood (`guild-hall-story.ts`), this map
+ * plays it on that arrival (`guild-hall-names-cutscene.ts`), records the
+ * beat, and sends the player back to that spot in the square.
  */
 export class GuildHallScene extends DistrictScene {
     private readonly battleSfx = inject(BattleSfxService);
@@ -60,6 +68,8 @@ export class GuildHallScene extends DistrictScene {
     private greetings = { visit: -1, talks: 0 };
     /** The induction this arrival carries, taken by `onDistrictReady`. */
     private arrivalTour: GuildTourHandOff | null = null;
+    /** The story the square handed this arrival, taken by `onDistrictReady`. */
+    private arrivalStory: GuildHallStoryHandOff | null = null;
 
     constructor() {
         super(GUILD_HALL_DESCRIPTOR);
@@ -76,21 +86,25 @@ export class GuildHallScene extends DistrictScene {
     protected override onInit(data?: object): void {
         super.onInit(data);
         this.arrivalTour = readGuildTourHandOff(data, 'hall');
+        this.arrivalStory = readGuildHallStoryHandOff(data);
     }
 
     protected override async onDistrictReady(): Promise<void> {
         this.installStationInput();
         const tour = this.arrivalTour;
+        const story = this.arrivalStory;
         this.arrivalTour = null;
-        if (!tour) return;
-        // The induction's cast goes on its marks before the hall fades in,
-        // so the room is seen already set. Bounded: a cast that is slow to
-        // load must not hold the hall dark.
+        this.arrivalStory = null;
+        if (!tour && !story) return;
+        // The scene's cast goes on its marks before the hall fades in, so
+        // the room is seen already set. Bounded: a cast that is slow to load
+        // must not hold the hall dark.
         let staged: () => void = () => undefined;
         const set = new Promise<void>(resolve => {
             staged = resolve;
         });
-        void this.tellInduction(tour, staged);
+        if (tour) void this.tellInduction(tour, staged);
+        else if (story) void this.tellHallStory(story, staged);
         await Promise.race([set, this.inductionStagingBound()]);
     }
 
@@ -144,6 +158,74 @@ export class GuildHallScene extends DistrictScene {
         } finally {
             staged();
         }
+    }
+
+    /**
+     * Play a story the square handed over and record its beat: true once
+     * both are done. False when it is no longer due (recorded since the
+     * hand-off), with no cast to tell it with, when the visit ended first, or
+     * when it failed (reported). Once it has been told to its end, the
+     * player goes back to where they stood in the square (even if the record
+     * failed: the scene is over, and the square hands it off again).
+     * `staged` is called once the room is set, or at once when there is
+     * nothing to stage.
+     */
+    protected async tellHallStory(handOff: GuildHallStoryHandOff, staged: () => void = () => undefined): Promise<boolean> {
+        const { story } = handOff;
+        const visit = this.debugLifecycleVisit;
+        const alive = () => visit === this.debugLifecycleVisit && this.scene.isActive();
+        let told = false;
+        try {
+            const due = await this.storyDirector.dueBeat(story.beat);
+            if (!due || !alive()) return false;
+            const script = await this.buildStoryScript();
+            if (!script || !alive()) return false;
+            told = (await this.playingBeat(story.beat, () =>
+                this.runStoryScene(
+                    script,
+                    [...GUILD_HALL_NAMES_DEX_NOS, script.cast.hero.dexNo, script.cast.partner.dexNo],
+                    async () => {
+                        await playNamesInHall(this.namesContext(script, staged), { hadNickname: story.hadNickname });
+                        return true;
+                    },
+                    guildHallNamesAnimations(script),
+                ),
+            )) === true;
+            if (!told) return false;
+            // The hall is black under the scene's closing fade: nobody walks
+            // in it while the beat is written and the square loads.
+            if (handOff.back && this.player) this.player.inputLocked = true;
+            // Told to its last line: the beat is the save's, as the
+            // induction's is (not tied to the visit; the director still drops
+            // it on a save swap). Awaited before the way back, so the square
+            // the player lands in no longer owes it.
+            await this.storyDirector.played(due);
+            return alive();
+        } catch (error) {
+            this.crashReports.reportRejection('guild-hall/story')(error);
+            return false;
+        } finally {
+            staged();
+            if (told && alive()) this.afterHallStory(handOff);
+        }
+    }
+
+    /**
+     * After a scene told to its end: back to the square under its closing
+     * fade, where the player stood. Handed no way back (the square had no
+     * walker to read), the hall fades back up and is the player's.
+     */
+    private afterHallStory({ back }: GuildHallStoryHandOff): void {
+        if (back) {
+            void this.transitionTo(back.scene, standAtData(back)).catch(this.crashReports.reportRejection('guild-hall/story-back'));
+            return;
+        }
+        this.cameras.main.fadeIn(600, 0, 0, 0);
+    }
+
+    /** What A4-7a needs from this map: the induction's hooks, and the player's motion setting. */
+    private namesContext(script: StoryScript, staged: () => void): GuildHallNamesContext {
+        return { ...this.inductionContext(script, staged), reducedMotion: () => this.effectiveReducedMotion() };
     }
 
     /** What the induction needs from this map, inside `runStoryScene`. */

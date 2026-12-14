@@ -1891,7 +1891,10 @@ export function namesAnimations(script: StoryScript): CutsceneAnimationDecl {
 
 /**
  * A4-7a: Nib's name, said by everyone, over the guild hall, with the guild
- * on it (`NAMES_STAGING`). Ampharos reads the last name on his list,
+ * on it (`NAMES_STAGING`). Told here only while the hall's own painting will
+ * not load: otherwise the square hands it to the walkable hall
+ * (`district/guild-hall-story.ts`), which tells it on its floor with these
+ * lines (`district/guild-hall-names-cutscene.ts`). Ampharos reads the last name on his list,
  * everyone turns to Nib for "Nib.", the name rings (a ♪ and the "name
  * returned" stinger, `STORY_SFX`), Nib starts (a hop and a "!"), and Team
  * Rascal have their say.

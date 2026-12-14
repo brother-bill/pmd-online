@@ -42,6 +42,7 @@ import type {
     KeeperShadeDirection,
     KeeperSilhouette,
     KeeperStagingDirection,
+    KeeperWaveBreak,
 } from '../../../dungeon/scenes/keeper-scene';
 import { isChainDirection, isKeeperDirection, isKeeperStagingDirection, isKeeperVariant, KEEPER_FIRE_OFFSET, KEEPER_PROMPT_OPTION, keeperCastMember, type KeeperChainsDirection } from '../../../dungeon/scenes/keeper-scene';
 import { isFaceLead } from '../../../dungeon/scenes/floor-staging';
@@ -619,9 +620,12 @@ export function keeperSceneEntries(spec: KeeperSceneSpec, keeper: string): Scrip
 
 /**
  * The fight, and a `phases` boss's forme changes in it (owner R82): each
- * forme's fall, the next one standing up, and what it says then.
+ * forme's fall, the next one standing up, and what it says then. A crew
+ * fought in waves (doc 71 A4-5c): each wave's fall and its line.
  */
 function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
+    const waves = spec.waveBreaks ?? [];
+    if (waves.length > 0) return waveFightEntries(spec, waves);
     const changes = spec.formeChanges ?? [];
     if (changes.length === 0) return [stage('The fight.')];
     const out: ScriptEntry[] = [stage(`The fight, in formes: ${changes.length + 1} of them, one after another.`)];
@@ -630,6 +634,20 @@ function fightEntries(spec: KeeperSceneSpec): ScriptEntry[] {
         out.push(...keeperBlock(spec, change.beats, change.forme));
     }
     out.push(stage('The last forme falls.'));
+    return out;
+}
+
+/** The fight in waves, one at a time: each falls, says its line, and the next stands on its tile. */
+function waveFightEntries(spec: KeeperSceneSpec, waves: readonly KeeperWaveBreak[]): ScriptEntry[] {
+    const out: ScriptEntry[] = [
+        stage(`The fight, in ${waves.length} waves, one at a time: ${waves[0].member} stands beside the Keeper.`),
+    ];
+    waves.forEach((wave, i) => {
+        const next = waves[i + 1];
+        out.push(stage(next ? `${wave.member} falls; ${next.member} stands up on its tile.` : `${wave.member}, the last wave, falls.`));
+        out.push(...keeperBlock(spec, wave.beats, wave.member));
+    });
+    out.push(stage('The fight ends when the Keeper and the last wave have fallen.'));
     return out;
 }
 
@@ -2840,16 +2858,16 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-names',
             title: 'Names, out loud',
-            where: 'The square, the first entry after the act card, told over the guild hall painting (A4-7a, key scene). Nib is "Nib" from here on.',
+            where: 'The square, the first entry after the act card (A4-7a, key scene). The square hands it to the guild hall, which tells it on its own floor and sends the player back to where they stood (guild-hall-names-cutscene.ts). Told on the square over the guild hall painting only when the hall\'s painting will not load (act4-square-cutscenes.ts). Nib is "Nib" from here on.',
             beatId: 'epilogue.names',
             entries: [
-                stage('Black.'),
+                stage('The square fades out; the guild hall. Ampharos with his list at the foot of the ladder, Sentret by its board, Team Rascal either side of the pair on the cobbles, Nib floating between.'),
                 ...t4(A4.names.open),
                 ...t4(A4.names.call),
                 ...t4(A4.names.nib),
                 when('if Nib had a nickname (nib-nickname)', t4(A4.names.nickname)),
                 ...t4(A4.names.gang),
-                stage('The black lifts.'),
+                stage('The hall fades out; back in the square, where the player stood.'),
             ],
         },
         {

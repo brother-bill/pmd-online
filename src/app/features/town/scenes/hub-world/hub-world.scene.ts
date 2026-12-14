@@ -156,7 +156,7 @@ import {
 import { THIRD_VOW_CHOICE_ID, THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import type { DueStoryBeat } from '../../../story/lib/story-director';
 import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
-import { NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
+import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
@@ -3922,6 +3922,10 @@ export class HubWorldScene extends DistrictScene {
                         const nickname = await this.storyState.getChoice(NIB_NICKNAME_CHOICE_ID);
                         const hadNickname = (NIB_NICKNAMES as readonly string[]).includes(nickname ?? '');
                         if (!alive()) return null;
+                        // Told in the guild hall itself (`guild-hall-story.ts`), which
+                        // records it and sends the player back here; over the
+                        // `guild-hall` painting only when the hall's will not load.
+                        if (await this.handOffGuildHallStory({ beat: NIB_NAME_RETURNED_BEAT, hadNickname }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playNames(ctx, { hadNickname }), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;

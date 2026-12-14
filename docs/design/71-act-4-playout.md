@@ -1441,10 +1441,19 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
 
     **Left open by part 2** (2026-11-03):
-    - **Maps and sets**: the guild hall (A4-7a) and the Evensong district
-      (item 14, A4-7c) are told over paintings (`guild-hall`,
-      `partner-town-dusk`; art pass 2, doc 68 §3.2), not sets; the Return's
-      well half plays in the square at dusk. Evensong is not a visitable
+    - **Maps and sets**: the Evensong district (item 14, A4-7c) is told
+      over a painting (`partner-town-dusk`; art pass 2, doc 68 §3.2), not
+      a set; the Return's well half plays in the square at dusk. The guild
+      hall (A4-7a) was told over the `guild-hall` painting too until
+      2026-12-14; the square hands it to the walkable hall now
+      (`GuildHallScene`, `guild-hall-story.ts`), as Lastlight's scenes go
+      to their region: the hall tells it on its own floor
+      (`guild-hall-names-cutscene.ts`: Ampharos with his list at the foot
+      of the ladder, the guild's Sentret by its board, Team Rascal either
+      side of the pair, Nib floating between), records the beat and sends
+      the player back to where they stood. The square tells it over the
+      painting only while the hall's own will not load, and the credits
+      keep that painting (Pecharunt's Keeper scene, #6496). Evensong is not a visitable
       district or a Zosma room yet. The hill (A4-6b, A4-6c's second half)
       was told over `hill-dusk` too until 2026-12-14; it is the square's own
       hill now, the set from A1-6 (item 13, `hill-set.ts`).
@@ -1923,8 +1932,10 @@ subtree. The act card is `story.campaign.act4.card.*`.
 13. **Part 2's staging** (§15 item 20): the Lantern Festival is at the
     Landing pond under the night grade, to the festival's night track; the
     walk and the epilogue's post play in the square by day; the well and
-    the Return's first half at dusk; Names and Evensong over paintings
-    (`guild-hall`, `partner-town-dusk`; over black when decided). Three
+    the Return's first half at dusk; Evensong over a painting
+    (`partner-town-dusk`; over black when decided), and Names in the
+    walkable guild hall since 2026-12-14 (over the `guild-hall` painting
+    only when the hall's will not load). Three
     seats and the Return's hill were over `hill-dusk` too; since 2026-12-14
     both sit on the square's own hill, A1-6's set (item 13 of §15): the
     evening's amber and violet over the live map, the camera up-slope, the
@@ -2404,9 +2415,10 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `loyal-three-rumor` and `loyal-three-hunt` are posted from A4-2a.
 - #6491 **Evensong as a visitable district and Zosma room** (item 14), with
   the region maps' world rooms.
-- #6493 **Sets now told over paintings** (items 13, 14, 20): the guild hall
-  and the hill, and the Chasm's Stellar-Lamp-lit floors (the graypatch
-  floors, B25F to B39F, are built: `descent-silence.ts`).
+- #6493 **Sets now told over paintings** (items 13, 14, 20): the Chasm's
+  Stellar-Lamp-lit floors (the graypatch floors, B25F to B39F, are built:
+  `descent-silence.ts`). The hill is A1-6's set and the guild hall is the
+  walkable hall (both 2026-12-14).
 - #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
   Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
   three waves, and the hoard visibly lifting.
