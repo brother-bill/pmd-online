@@ -48,6 +48,11 @@ export interface KitTemplate {
     build?: (rarity: KitRarity, param?: string) => { affixes?: KitAffix[]; effects?: KitEffect[] };
     /** Effects that do nothing twice: a second copy in the kit is offered no more. */
     unique?: boolean;
+    /**
+     * `false` for a template the Spoils and the stall never draw. Its pieces
+     * still read back (`makePiece`), so a kit that already holds one keeps it.
+     */
+    offered?: false;
 }
 
 const R = C.pieceRolls;
@@ -83,7 +88,10 @@ export const KIT_TEMPLATES: readonly KitTemplate[] = [
     plain('leftovers', 'regenPct', R.regen, 0.1),
     plain('typeBoost', 'typePct', R.type),
     plain('rallyFlag', 'swarmPct', R.swarm, 0.1),
-    plain('giantsBelt', 'titanPct', R.titan),
+    // Never offered (doc 64 §9.4, #6467): an army bout is N v N, so no side
+    // is ever outnumbered two to one and the belt never applied. Kept so a
+    // kit that already holds one still reads back.
+    { ...plain('giantsBelt', 'titanPct', R.titan), offered: false },
     // ─── Held items (uncommon) ───
     effect('choiceBand', ['uncommon'], () => ({ effects: [{ kind: 'choice', stat: 'atk', pct: C.choicePct }] })),
     effect('choiceSpecs', ['uncommon'], () => ({ effects: [{ kind: 'choice', stat: 'spAtk', pct: C.choicePct }] })),
@@ -115,6 +123,9 @@ export const KIT_TEMPLATES: readonly KitTemplate[] = [
 ];
 
 const BY_ID = new Map(KIT_TEMPLATES.map(t => [t.id, t]));
+
+/** The templates the Spoils and the stall draw from. */
+export const OFFERED_KIT_TEMPLATES: readonly KitTemplate[] = KIT_TEMPLATES.filter(t => t.offered !== false);
 
 export function kitTemplate(id: string | undefined): KitTemplate | undefined {
     return id ? BY_ID.get(id) : undefined;
@@ -253,7 +264,7 @@ export function rollKitPiece(rng: () => number, id: string, opts: RollOptions | 
     let last: KitPiece | null = null;
     for (let tries = 0; tries < DISTINCT_TRIES; tries++) {
         const rarity = o.rarity ?? weighted(rng, o.weights ?? C.pieceRarityWeights, RARITIES);
-        const pool = KIT_TEMPLATES.filter(t => t.rarities.includes(rarity));
+        const pool = OFFERED_KIT_TEMPLATES.filter(t => t.rarities.includes(rarity));
         const weights = Object.fromEntries(pool.map(t => [t.id, t.plain ? 1 : C.effectTemplateWeight])) as Record<string, number>;
         const t = BY_ID.get(weighted(rng, weights, pool.map(p => p.id)))!;
         const roll: { value?: number; param?: string } = {};

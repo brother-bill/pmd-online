@@ -7,6 +7,7 @@ import type { PlayerCardTarget } from './player-card-target';
 const TARGET: PlayerCardTarget = {
     peerId: 'p1',
     worldPeerId: 'w1',
+    partyMate: false,
     presence: { name: 'Team Ember', species: 'Charmander', shiny: false, accessories: ['straw-hat'], badge: '', rankTier: 2, level: 9, helper: false },
     figure: null,
 };
@@ -96,6 +97,7 @@ describe('playerCardTargetOf', () => {
         expect(playerCardTargetOf(session(true, false), { ...PEER, shiny: 1, accessories: 'not-a-hat', rankTier: 4, level: 20 })).toEqual({
             peerId: 'p1',
             worldPeerId: null,
+            partyMate: true,
             presence: { name: 'Team Ember', species: 'Charmander', shiny: true, accessories: [], badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
         });
@@ -121,6 +123,12 @@ describe('playerCardTargetOf', () => {
         expect(playerCardTargetOf(session(false, true), PEER).worldPeerId).toBe('p1');
         expect(playerCardTargetOf(session(false, false), PEER).worldPeerId).toBeNull();
     });
+
+    it('marks a party-room peer as a party-mate, and a stranger as not (#6461: no Invite or Mute & hide on a party-mate)', () => {
+        expect(playerCardTargetOf(session(true, true), { ...PEER, wid: 'w-9' }).partyMate).toBe(true);
+        expect(playerCardTargetOf(session(true, false), PEER).partyMate).toBe(true);
+        expect(playerCardTargetOf(session(false, true), PEER).partyMate).toBe(false);
+    });
 });
 
 describe('the player\'s own card (#4561)', () => {
@@ -142,6 +150,7 @@ describe('the player\'s own card (#4561)', () => {
         expect(target).toEqual({
             peerId: 'self',
             worldPeerId: null,
+            partyMate: false,
             presence: { name: 'Team Ember', species: 'Eevee', shiny: true, accessories: ['straw-hat'], badge: '⭐', rankTier: 4, level: 20, helper: false },
             figure: null,
             own: { rosterId: 'r1', origin: null },

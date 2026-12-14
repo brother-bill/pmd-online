@@ -16684,6 +16684,7 @@
         "player-card": {
             "close": "Cerrar",
             "level": "Nv. {{level}}",
+            "muted": "Has silenciado y ocultado a {{name}}. Para deshacerlo, abre Quién está aquí.",
             "look": {
                 "done": "Hecho",
                 "edit": "Cambiar aspecto",
