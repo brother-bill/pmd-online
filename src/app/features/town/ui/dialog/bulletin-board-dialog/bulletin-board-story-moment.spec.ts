@@ -131,6 +131,9 @@ import { makeDb } from '../../../../../../testing/fake-save-db';
 import { TestEventEmitter } from '../../../../../../testing/phaser.mock';
 import type { StoryTextData, StoryTextResult } from '../../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { BoardBeatScene, BoardBeatSceneContext } from '../../../lib/board-notice/board-beat-scenes';
+import { squareBoardScene } from '../../../lib/board-notice/square-board-scenes';
+import { BOARD_NOTICES } from '../../../config/board-notices';
+import { Scenes } from '../../../../../shared/enums/scenes';
 import type { DueStoryBeat } from '../../../../story/lib/story-director';
 import { startPmdAuth } from '../../../../../core/services/auth/pmd-auth.providers';
 
@@ -527,6 +530,22 @@ describe("a board notice's action hands the board to its beat", () => {
         expect(h.played).not.toHaveBeenCalled();
         expect(h.report).not.toHaveBeenCalled();
     });
+
+    it.each(['act3-charizard-letter', 'act3-overdue-charter'])(
+        "plays the shipped %s notice's beat on the square, and records it once the square says it happened",
+        async id => {
+            const action = BOARD_NOTICES.find(n => n.id === id)!.action!;
+            const square = { scene: { key: Scenes.HubWorld }, playBoardBeat: vi.fn(async (_beat: string, owns: () => boolean) => owns()) };
+            const h = noticeBoard();
+            Reflect.set(h.board, 'boardBeatScenes', new Map([[action.beat, squareBoardScene({ getCurrentScene: () => square as never })]]));
+            await h.board.pressNotice({ id, text: 'notice', once: false, hintId: 'hint', action: { ...action, label: 'Label' } });
+            expect(h.dialogRef.close).toHaveBeenCalledTimes(1);
+            expect(square.playBoardBeat).toHaveBeenCalledExactlyOnceWith(action.beat, expect.any(Function));
+            expect(h.played).toHaveBeenCalledExactlyOnceWith(
+                expect.objectContaining({ beat: expect.objectContaining({ id: action.beat }) }), expect.any(Function));
+            expect(h.report).not.toHaveBeenCalled();
+        },
+    );
 
     it('reports a scene that throws, and still releases the visit', async () => {
         const h = noticeBoard({ scene: async () => { throw new Error('scene'); } });
