@@ -1149,6 +1149,32 @@ describe('Act 4 whole, offline, with the next-game-day wait (doc 71 §3 to §10,
         return { ...configure({ rankPoints: 0, storyFlags: {}, story }, cleared), clock };
     }
 
+    it('lists the key items from the beats this save played, never from a witnessed one (doc 71 §21 item 6)', async () => {
+        const { director, storyState } = offlineAct4([...TO_M3, 'act4.terapagos']);
+        const member = (name: string) => ({ rosterId: name, species: 'Pikachu', dexNo: 25, name, shiny: false });
+        const pair = { hero: member('Pip'), partner: member('Ember') };
+        vi.spyOn(storyState, 'peekCast').mockResolvedValue({ original: pair, current: pair });
+        const view = await director.keyItems();
+        expect(view.names).toEqual({ player: 'Pip', partner: 'Ember' });
+        expect(view.items.map(item => [item.def.id, item.state])).toEqual([
+            ['cornerstone-mask', 'passed-on'],
+            ['wellspring-mask', 'passed-on'],
+            ['hearthflame-mask', 'passed-on'],
+            ['stellar-lamp', 'held'],
+        ]);
+        // Watching another player's farewell hands this save no bell.
+        await storyState.markWitnessed('act4.farewell', () => true);
+        expect((await director.keyItems()).items.map(item => item.def.id)).not.toContain('partner-bell');
+    });
+
+    it('still lists the key items when the roster will not read, with no names', async () => {
+        const { director, storyState } = offlineAct4(['act4.okidogi']);
+        vi.spyOn(storyState, 'peekCast').mockRejectedValue(new Error('roster closed'));
+        const view = await director.keyItems();
+        expect(view.names).toBeNull();
+        expect(view.items.map(item => item.def.id)).toEqual(['cornerstone-mask']);
+    });
+
     it("walks every beat from Charizard's letter to the epilogue, the walk held to the next game day", async () => {
         const cleared: string[] = [];
         const { director, storyState, clock } = offlineAct4([], cleared);

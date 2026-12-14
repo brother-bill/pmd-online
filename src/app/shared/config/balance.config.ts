@@ -2882,6 +2882,24 @@ export const BALANCE = {
      */
     squareWeatherReadyCapMs: 2000,
     /**
+     * The square's rare repeat stutter (doc 70 §3 A3-0a, §14 item 3): from
+     * A3-0a until A3-2a writes `act3.offer`, a square visit MAY get one short
+     * stutter of the day grade (`square-stutter.ts` says whether,
+     * `square-stutter-look.ts` draws it). `chance` is per visit, rolled on
+     * entry from a presentation stream (never the gameplay RNG), and
+     * `delayMs` the window after entry it fires in, uniform; a visit that
+     * ends first, or has a scene or a dialog up when it fires, has none.
+     * `look` is A3-0a's opening flicker cut short: dusk, dawn and night each
+     * `gradeMs`, with `gapMs` of the square's own light between them, and
+     * one `rumble` as it starts. Under reduced motion it is one held dusk
+     * for the same span, with no rumble.
+     */
+    squareStutter: {
+        chance: 0.3,
+        delayMs: { min: 8_000, max: 40_000 },
+        look: { gradeMs: 180, gapMs: 80, rumble: 'light' },
+    },
+    /**
      * Darkness floors (doc 30 §1.3) — how far the LEADER sees in a hall, in
      * tiles (chebyshev). `dark` is EoS's canon 2; `dim` is this repo's own
      * middle setting, picked so a gloomy floor still shows the tile you are
