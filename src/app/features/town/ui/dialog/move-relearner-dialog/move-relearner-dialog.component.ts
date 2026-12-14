@@ -545,7 +545,7 @@ export class MoveRelearnerDialogComponent {
             page === 'tm'
                 ? await tmTutorMoves(entry.species)
                 : page === 'egg'
-                  ? await eggMovesFor(entry.species)
+                  ? eggMovesFor(entry.species)
                   : await relearnableMoves(entry.species, entry.level);
         this.stock.set(moves);
     }

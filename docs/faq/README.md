@@ -44,6 +44,7 @@ reproduced anywhere. So link to them; don't mirror them.
 | `learnset-guide.txt` | Pokémon Learnsets / Movepools. It credits the datamined movepools to Altissimo and the move data to the PMD community | Not named in the copy | `generate:learnset-data` |
 | `pmd-eos-moves.raw.txt` | An Explorers of Sky move and ability reference, pasted by hand from a web page | Source page not recorded | `generate:move-data` |
 | `dungeon-pokemon.txt` | [Dungeon Pokemon FAQ](https://gamefaqs.gamespot.com/ds/955859-pokemon-mystery-dungeon-explorers-of-sky/faqs/58067), v1.2 | OgreGunner (Sean Snyder) | `generate:spawn-tables` |
+| `eos-egg-moves.csv` | [PMD Info Spreadsheet](https://docs.google.com/spreadsheets/d/18utO_lCpWQ7iXY9wpbtxXpgmzebEI2IRjADp6IrUKZ0), tab "[EoX] Eggs/Egg Moves", saved as CSV (File → Download → CSV with that tab open, or the sheet's `export?format=csv&gid=199542627` link). Explorers of Sky's egg-move list per species. The generator's other source, the owner's list for newer species, is committed (`docs/audit/egg-move-list-source.txt`) | ShinxHijinx | `generate:egg-moves` (doc 91 §5.1) |
 | `eos-exclusive-items.wiki.json` | The Mystery Dungeon Wiki's Explorers of Sky exclusive item pages (category "Explorers of Sky Exclusive Items"), as wikitext. Not a guide: `pnpm run fetch:exclusive-items` downloads it | Mystery Dungeon Wiki contributors | `generate:exclusive-items` (doc 88 §2) |
 
 These ones are cited in design notes and comments. No generator reads them:
