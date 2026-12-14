@@ -1322,12 +1322,23 @@ Settled:
 
 Still owed (everything below is staged on the square or over a painting):
 
-- **Inverted graypatch** (item 11): Giratina's arena is not inverted or
-  rotated; the narrator describes it and the hanging things, the door
-  included. Since art pass 2 (2026-11-04) the intro plays over the
-  `inverted-world` painting (doc 68 §3.2), the door hanging in it: wired in
-  `GIRATINA_FIRST` (`{ black: true, backdrop: 'inverted-world' }`), and
-  on the CDN since 2026-11-18. The arena itself is still not inverted.
+- **Inverted graypatch** (item 11): since art pass 2 (2026-11-04) the
+  intro plays over the `inverted-world` painting (doc 68 §3.2), the door
+  hanging in it: wired in `GIRATINA_FIRST` (`{ black: true, backdrop:
+  'inverted-world' }`), and on the CDN since 2026-11-18. Since 2026-12-14
+  the fight itself is turned and inverted (`inverted-arena.ts`, its row in
+  `inverted-arena.config.ts`), mounted by `BossFloor` once the intro has
+  ended, on a first visit and a revisit alike: a camera ColorMatrix
+  `negative()` over the arena (a flat violet wash without WebGL), the view
+  turned 90° at two thirds of Giratina's HP and 180° at one third, turning
+  back to 0° on the last hit, and the paper lantern and the door
+  (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
+  swinging slowly. The direction pressed turns with the view, so "up" walks
+  up the screen (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion
+  the view never turns and the props hang still; only the colors change.
+  Each client turns its own view from its own board's HP: nothing goes on
+  the wire. The kite, the teapot and the swing have no art, and stay in
+  the narrator's line.
 - **Sky of wells** (item 12): told by the narrator in Arceus's scene; no
   sky layer in play, no online pulses. The `sky-of-wells` painting (gray
   daytime wells, not the night of lit well mouths the line describes) left
@@ -2187,8 +2198,10 @@ question in doc 68's Open items (#5072).
   choice or a payment (Charizard's letter and the charter are square
   scenes), and the return jobs as board missions rather than a montage.
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  and the hideout with its stash panel, Giratina's inverted arena, and the
-  sky of wells as a layer with its online pulses.
+  and the hideout with its stash panel, and the sky of wells as a layer
+  with its online pulses. Giratina's arena (item 11) is turned and inverted
+  since 2026-12-14; of its hanging things only the kite, the teapot and the
+  swing are left, for want of art.
 - #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
   Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
   square's rare repeat stutter until A3-2a.
