@@ -215,6 +215,21 @@ describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', (
         expect(director.playedBeat).not.toHaveBeenCalled();
     });
 
+    it('a follower whose save cannot be read is treated as before the festival, and the failure is reported', async () => {
+        const { scene, director } = chasmScene(null, FESTIVAL);
+        const report = vi.fn();
+        Object.assign(scene, {
+            storyState: { markBeat: vi.fn(async () => undefined), hasBeat: vi.fn(async () => { throw new Error('closed'); }) },
+            crashReports: { reportRejection: vi.fn(() => report) },
+        });
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await sceneBeatOf(scene)).toBeNull();
+        await callBoss(scene, 'recordBossStoryBeat');
+        expect(report).toHaveBeenCalledTimes(1);
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
     it('a follower past the festival is unchanged: it witnesses the finale', async () => {
         const { scene, director } = chasmScene(null, FESTIVAL);
         bossFloorOf(scene).askStoryBeat();

@@ -654,7 +654,14 @@ export class BossFloor {
         const dungeonId = this.host.run.dungeon()?.id;
         const need = dungeonId ? bossStoryPartyNeed(dungeonId) : null;
         if (!word || word.starter || !need) return null;
-        return { beat: need.beat, met: await this.host.storyState.hasBeat(need.needs) };
+        try {
+            return { beat: need.beat, met: await this.host.storyState.hasBeat(need.needs) };
+        } catch (error) {
+            // An unread save is not ready for the scene: the wild pair, and
+            // nothing of the finale written to it.
+            this.host.crashReports.reportRejection('dungeon/party-scene-need')(error);
+            return { beat: need.beat, met: false };
+        }
     }
 
     /** The beat this save's director handed this floor, or null. */
