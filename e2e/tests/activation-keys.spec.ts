@@ -32,7 +32,8 @@ import { openHubMenu } from '../helpers/hub-menu';
  *
  * Walked: every station dialog the test API can open (`hubStationKeys()`, so
  * a station added later is walked without an edit here), the scene ledger
- * (R86) that the Team Log's Story page opens over itself, the scene editor
+ * (R86) that the Team Log's Story page opens over itself, a seen scene's
+ * Lines and its suggest form (#6273) over that, the scene editor
  * its Your stories tab opens (doc 90 §4), the main menu's
  * rows, and the hub menu, whose cursor is a value rather than DOM focus, so
  * it answers both keys itself by the same rule (`LibKeyActivation`). The
@@ -201,6 +202,24 @@ test.describe('Enter and Space press every button-like control', () => {
             const ledger = await walk(page, 'scene ledger', '.pmd-dialog-pane', '.ledger-row');
             expect(ledger.tested, 'scene ledger: controls pressed').toBeGreaterThan(1);
             misses.push(...ledger.misses);
+            // A seen row's Lines (#6273) opens the scene's lines over the
+            // ledger: their Suggest buttons are walked, then one line's form
+            // (Send and Back). Opened by key between walks, when clicks
+            // are let through; Escape closes it back to the ledger.
+            await page.locator('[data-testid="scene-ledger"] [data-lines]').first().press('Enter');
+            const lines = page.locator('[data-testid="scene-lines"]');
+            await lines.locator('[data-suggest]').first().waitFor({ state: 'visible' });
+            const linesList = await walk(page, 'scene lines', '.pmd-dialog-pane');
+            expect(linesList.tested, 'scene lines: controls pressed').toBeGreaterThan(1);
+            misses.push(...linesList.misses);
+            await lines.locator('[data-suggest]').first().press('Enter');
+            await lines.locator('[data-field="text"]').waitFor({ state: 'visible' });
+            const suggestForm = await walk(page, 'scene lines suggest form', '.pmd-dialog-pane');
+            expect(suggestForm.tested, 'scene lines suggest form: controls pressed').toBeGreaterThanOrEqual(2);
+            misses.push(...suggestForm.misses);
+            await page.keyboard.press('Escape');
+            await expect(lines).toHaveCount(0);
+            await expect(page.locator('.pmd-dialog-pane')).toHaveCount(2);
             // The ledger's second tab opens the scene editor (doc 90 §4,
             // PS-8). Its outline rows, the scene's entry (Fold, Move, Add a
             // scene, the stage and music pickers) and its Play are walked;
