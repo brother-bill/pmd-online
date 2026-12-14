@@ -1384,7 +1384,7 @@ whole, and is not started until the owner approves §10.
 | **PS-10** | Export and import files | `features/player-stories/lib/pack-file.ts`, editor actions | PS-4, PS-7 | Export then import is identical (hash); every refusal named; the v1 fixture imports |
 | **PS-11** | Local pictures: import, re-encode, slots, placeholders | `player-image.store.ts`, `lib/picture-import.ts`, editor Pictures tab | PS-7, PS-8 | SVG, oversized, wrong-magic and polyglot files refused; EXIF absent after re-encode; a pack without its pictures plays with placeholders |
 | **PS-12** | Co-op playback: `spPack`, `spHave`, `spPhase`, votes, consent, receive filter, Report | `multiplayer/lib/parse.ts`, `balance.config.ts`, `features/player-stories/services/pack-session.service.ts`, `player-report.ts` (`story` reason) | PS-5, PS-10 | Parser specs (oversize, hash mismatch, a local choice with `goto` refused); a two-client spec in which the phases stay forward-only and a vote resolves; `party-receive-budget.spec.ts` green |
-| **PS-13** | **Story changes and open suggestions** (§13): suggestion anchors, `outdated`, key moves, "my suggestions" | `pmd-contracts/src/story-suggestions.ts`, api-time's suggestion entity, service and migration, `i18n/key-moves.json` with its spec, `scripts/site-pages/pages/story-script/` | none (independent of PS-0 to PS-12) | Migration up and down on a copy; a sweep marks an edited, removed and moved line `outdated` with both texts; nothing is applied automatically; the author list shows outdated rows; the pack importer applies a rename (with PS-10) |
+| **PS-13** | **Story changes and open suggestions** (§13): suggestion anchors, `outdated`, key moves, "my suggestions" | `pmd-contracts/src/story-suggestions.ts`, api-time's suggestion entity, service and migration, `i18n/key-moves.json` with its spec, the scene ledger's lines dialog (`features/story/ui/dialog/scene-lines-dialog/`) | none (independent of PS-0 to PS-12) | Migration up and down on a copy; a sweep marks an edited, removed and moved line `outdated` with both texts; nothing is applied automatically; the lines dialog's "My suggestions" shows outdated rows; the pack importer applies a rename (with PS-10) |
 | **PS-14** | Sharing (§10), **only with its own owner approval** | api-time `pmd/stories` module, contracts routes | PS-0 to PS-12, and the owner's decision | Written when approved |
 
 PS-13 is listed last because it is independent, but it is the one row
@@ -1563,21 +1563,27 @@ so the map cannot be forgotten.
 
 ### §13.5 What the suggester and the page see
 
+A line is suggested in the game, from the scene ledger's Lines on a scene
+the save has seen (`scene-lines-dialog.component.ts`, #6273 part 2). The
+wiki's Story script pages took suggestions until #6273 part 3 and are the
+read-only script now, with the voices and the stale-translation flags and a
+pointer to the ledger, so the author view lives in the lines dialog.
+
 - **"My suggestions"**: a new author-only read,
   `GET /pmd/story/suggestions/mine`, with the existing
   `StorySuggestionSchema` plus `outdatedReason`, `currentNow` and
-  `retargetKey`. The story-script page's script (`suggest-edit.ts`) shows
-  it in a panel. An outdated row reads "This line changed after you
-  suggested it", with the old and new lines side by side and two actions:
-  "Suggest again for the new wording" (a fresh submit) and "Withdraw".
-  Nothing the author wrote silently disappears.
-- **On each line**, the page's script marks "You have a suggestion waiting"
-  or "Your suggestion is outdated" from that same read. Other players'
-  suggestions are never shown: the queue is for the owner, not a public
-  thread.
-- **A line we changed recently** is marked on the page from the git
-  history at build time ("Changed on 2026-12-20"), so a proofreader knows
-  the newest text is the one to read.
+  `retargetKey`. The scene ledger's lines dialog shows it in a panel. An
+  outdated row reads "This line changed after you suggested it", with the
+  old and new lines side by side and two actions: "Suggest again for the
+  new wording" (a fresh submit) and "Withdraw". Nothing the author wrote
+  silently disappears.
+- **On each line** of the lines dialog, a mark reads "You have a
+  suggestion waiting" or "Your suggestion is outdated", from that same
+  read. Other players' suggestions are never shown: the queue is for the
+  owner, not a public thread.
+- **A line we changed recently** is marked on the Story script page from
+  the git history at build time ("Changed on 2026-12-20"), so a
+  proofreader knows the newest text is the one to read.
 
 ### §13.6 Contract and migration
 
@@ -1595,10 +1601,10 @@ Yes, it needs both, as PS-13 in §11:
   it is reversible while no row is `outdated`. Then come the sweep, the
   bulk actions and the mine read.
 - **pmd-online**: `i18n/key-moves.json`, its spec, the `i18n:move` tool,
-  and the site page's panel.
+  and the lines dialog's panel and marks (§13.5).
 
 Order: the contract widens first; api-time deploys accepting the old and
-new shapes; then the site page. That is the house order for a widening.
+new shapes; then the game's lines dialog. That is the house order for a widening.
 
 **Recommendation.** Build PS-13 before the owner's story pass, so the
 first rewrite of a line already marks the suggestions it leaves behind.

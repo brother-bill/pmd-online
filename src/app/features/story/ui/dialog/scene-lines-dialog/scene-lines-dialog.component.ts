@@ -57,9 +57,8 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
 
 /**
  * The Lines of one seen scene in the scene ledger (#6273, part 2), and the
- * in-game half of Suggest edit: the wiki's Story script page
- * (`scripts/site-pages/pages/story-script/suggest-edit.ts`) inside the game,
- * through `StorySuggestionService`.
+ * one place a line is suggested, through `StorySuggestionService`. The wiki's
+ * Story script pages point players here (their `#how` section, part 3).
  *
  * - **The list**: the scene's title, then every line in script order
  *   (`StorySuggestionService.linesFor`: both sides of every branch, every
