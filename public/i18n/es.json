@@ -16776,6 +16776,9 @@
                     "1": "¡Ya casi estoy arriba! Llevo un año casi arriba.",
                     "2": "Los Escalones siguen más allá de las nubes. Mañana llego. Seguramente."
                 }
+            },
+            "board": {
+                "name": "Tablón de anuncios"
             }
         },
         "regionIcon": {

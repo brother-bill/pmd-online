@@ -3,7 +3,7 @@ import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } f
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictPoi } from '../district/district-poi';
-import type { QuestBoardId } from '../../../../core/dialogs/bulletin-board.dialog';
+import type { BulletinBoardDialogData, QuestBoardId } from '../../../../core/dialogs/bulletin-board.dialog';
 import { REGION_PAINTINGS } from './region-paintings';
 
 /**
@@ -38,24 +38,37 @@ export interface RegionMapDef {
      */
     spring?: RegionSpringDef;
     /**
-     * This region's own quest board (doc 71 §15 item 16): the map's `board`
-     * point, its fallback, and which board it is. The bulletin board opens
-     * on it with only the quests homed there (`StoryQuestDef.board`).
-     * Absent on a region with no board of its own.
+     * This region's notice board (doc 68 §5: "a board with that region's
+     * notices"): the map's `board` point and its fallback. Every region map
+     * has one.
      */
-    questBoard?: RegionQuestBoardDef;
+    board: RegionBoardDef;
 }
 
-/** Where a region's quest board stands, and which board it is. */
-export interface RegionQuestBoardDef {
+/**
+ * Where a region's notice board stands, and what it posts.
+ *
+ * Most regions' boards are the square's postings narrowed to the region
+ * (`BulletinBoardDialogData.regionId`), on the shared notice-board prop
+ * (`notice-board-prop.ts`). A region whose painting already shows a board
+ * stands the station on the painted one and wears no prop (`painted`). When
+ * that board is a place's own (`place`, doc 71 §15 item 16: Kirlia's at
+ * Lastlight) it posts only the story quests homed there.
+ */
+export interface RegionBoardDef {
     /** Fallback point, the map's own `board` point's copy. */
     x: number;
     y: number;
-    /** Never `square`: that board is the square's. */
-    board: Exclude<QuestBoardId, 'square'>;
     /** The walk-up prompt's name for it. */
     labelKey: string;
+    /** The painting shows the board, so no prop is stood on the point. */
+    painted?: boolean;
+    /** A place's own board (never `square`), in place of the region's postings. */
+    place?: Exclude<QuestBoardId, 'square'>;
 }
+
+/** The walk-up name of a region's notice board, where the region has no words of its own for it. */
+export const REGION_BOARD_LABEL = 'story.region.board.name';
 
 /** Where a region's Spring stands, and who keeps it. */
 export interface RegionSpringDef {
@@ -91,18 +104,27 @@ export function regionSpringStation(region: RegionMapDef): DistrictStationDef | 
     };
 }
 
-/** The station key of a region's own quest board. */
+/** The station key of a region's notice board. */
 export const REGION_BOARD_STATION = 'board';
 
 /**
- * A region's quest board as a station (`DistrictScene.districtStations`), or
- * null. Nobody keeps it: the board is painted on the map, and the prompt
- * stands at it.
+ * A region's notice board as a station (`DistrictScene.districtStations`).
+ * Nobody keeps it: the board is the prop (or the painting's own), and the
+ * prompt stands at it.
  */
-export function regionBoardStation(region: RegionMapDef): DistrictStationDef | null {
-    const board = region.questBoard;
-    if (!board) return null;
-    return { key: REGION_BOARD_STATION, anchor: 'board', x: board.x, y: board.y, labelKey: board.labelKey };
+export function regionBoardStation(region: RegionMapDef): DistrictStationDef {
+    const { x, y, labelKey } = region.board;
+    return { key: REGION_BOARD_STATION, anchor: 'board', x, y, labelKey };
+}
+
+/**
+ * What a region's board opens the bulletin board with: the region's postings
+ * (`regionId`), or a place's own board (`board`), whose story quests are the
+ * whole of what it posts (doc 71 §15 item 16).
+ */
+export function regionBoardDialogData(region: RegionMapDef): BulletinBoardDialogData {
+    const place = region.board.place;
+    return place ? { board: place } : { regionId: region.regionId };
 }
 
 /** The presence `zoneId` a region map sends. */
@@ -163,6 +185,8 @@ export const SALTLIGHT_MAP: RegionMapDef = {
     },
     // The Alolan Spring, on the open sand west of the nets; Primarina keeps it.
     spring: { x: 180, y: 270, npcId: '0730', npcName: 'Primarina' },
+    // On the sand in front of the cottages, east of the shell stall.
+    board: { x: 322, y: 140, labelKey: REGION_BOARD_LABEL },
     pois: [
         {
             // Lanturn keeps the lighthouse from the water off its islet.
@@ -259,6 +283,8 @@ export const SKYREACH_MAP: RegionMapDef = {
     },
     // The Hisuian Spring, on the plaza's west flagstones by the hut; Wyrdeer keeps it.
     spring: { x: 300, y: 210, npcId: '0899', npcName: 'Wyrdeer' },
+    // On the plaza's east flagstones, on the way to the lookout.
+    board: { x: 406, y: 220, labelKey: REGION_BOARD_LABEL },
     pois: [
         {
             // The waystation bell, which still rings (doc 68 §2.1).
@@ -334,6 +360,8 @@ export const HALFTURN_MAP: RegionMapDef = {
         spawnFacings: { region: 'up' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'up' } },
     },
+    // On the green where the west lane leaves the road up from the ferry.
+    board: { x: 224, y: 196, labelKey: REGION_BOARD_LABEL },
     pois: [
         {
             id: 'sundial',
@@ -415,6 +443,8 @@ export const OBSERVATORY_MAP: RegionMapDef = {
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
+    // On the snow where the west path opens into the camp.
+    board: { x: 102, y: 212, labelKey: REGION_BOARD_LABEL },
     pois: [
         {
             id: 'maps',
@@ -468,6 +498,8 @@ export const HARROWFIELD_MAP: RegionMapDef = {
     },
     // The Galarian Spring, in the field east of the old stone; Eldegoss keeps it.
     spring: { x: 330, y: 320, npcId: '0830', npcName: 'Eldegoss' },
+    // On the green north of the village road, under the cottages.
+    board: { x: 236, y: 174, labelKey: REGION_BOARD_LABEL },
     pois: [
         {
             id: 'stone',
@@ -531,11 +563,12 @@ export const LASTLIGHT_MAP: RegionMapDef = {
         spawnFacings: { region: 'right' },
         exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
     },
-    // Kirlia's board (doc 71 §15 item 16): a station, not a prop to inspect.
-    // It carries the Loyal Three's two quests from A4-2a; before that, and
-    // once they are taken, it says what the prop used to
-    // (`story.region.lastlight.board.1`, the board's empty line).
-    questBoard: { x: 183, y: 112, board: 'lastlight', labelKey: 'story.region.lastlight.board.name' },
+    // Kirlia's board (doc 71 §15 item 16), painted by the hut: the region's
+    // board is that one, so it wears no prop. It carries the Loyal Three's
+    // two quests from A4-2a; before that, and once they are taken, it says
+    // what the prop used to (`story.region.lastlight.board.1`, the board's
+    // empty line).
+    board: { x: 183, y: 112, labelKey: 'story.region.lastlight.board.name', painted: true, place: 'lastlight' },
     pois: [
         inspectAt('lamp', 'lamp', 'story.region.lastlight.lamp.name', 'story.region.lastlight.lamp.1'),
         {

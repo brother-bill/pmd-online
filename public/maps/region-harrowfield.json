@@ -511,6 +511,16 @@
           "rotation": 0,
           "visible": true,
           "point": true
+        },
+        {
+          "id": 47,
+          "name": "board",
+          "type": "",
+          "x": 236,
+          "y": 174,
+          "point": true,
+          "rotation": 0,
+          "visible": true
         }
       ]
     },
@@ -533,6 +543,6 @@
       ]
     }
   ],
-  "nextobjectid": 47,
+  "nextobjectid": 48,
   "nextlayerid": 5
 }

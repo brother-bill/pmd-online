@@ -6,7 +6,10 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
-import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
+import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, OBSERVATORY_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
+import { NOTICE_BOARD_KEY } from '../../../../core/scenes/district-kit/notice-board-prop';
+import { Scenes } from '../../../../shared/enums/scenes';
+import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import {
     HalfturnScene,
@@ -132,7 +135,7 @@ describe('region maps: the regional Luminous Spring', () => {
         ['Harrowfield', HARROWFIELD_MAP, 'Eldegoss'],
     ] as const)('%s keeps one, and opens the Spring told its region', async (_name, map, keeper) => {
         const { scene, open, closed } = springScene(map);
-        expect(scene.districtStations().map(station => [station.key, station.npcName])).toEqual([['spring', keeper]]);
+        expect(scene.districtStations().map(station => [station.key, station.npcName])).toEqual([['spring', keeper], ['board', undefined]]);
         await scene.openStation('spring');
         expect(open).toHaveBeenCalledWith(LuminousSpringDialogComponent, { data: { regionId: map.regionId } });
         // The map holds every other walk-up until the dialog closes.
@@ -144,7 +147,7 @@ describe('region maps: the regional Luminous Spring', () => {
 
     it('Halfturn keeps none, and opens nothing for a key it does not have', async () => {
         const halfturn = springScene(HALFTURN_MAP);
-        expect(halfturn.scene.districtStations()).toEqual([]);
+        expect(halfturn.scene.districtStations().map(station => station.key)).toEqual(['board']);
         await halfturn.scene.openStation('spring');
         expect(halfturn.open).not.toHaveBeenCalled();
         const saltlight = springScene(SALTLIGHT_MAP);
@@ -154,11 +157,12 @@ describe('region maps: the regional Luminous Spring', () => {
 });
 
 /**
- * Kirlia's board at Lastlight (doc 71 §15 item 16): a station beside the
- * Spring's, and the bulletin board it opens is told which board it is, so
- * only the quests homed there are posted on it.
+ * A region's notice board (doc 68 §5): a station on every map, beside the
+ * Spring's where there is one. The bulletin board it opens is told the
+ * region, so only that region's postings are on it; Lastlight's is Kirlia's
+ * own (doc 71 §15 item 16), told which board it is instead.
  */
-describe("region maps: a region's own quest board", () => {
+describe("region maps: the region's notice board", () => {
     function boardScene(map: RegionMapDef) {
         const closed = new Subject<void>();
         const open = vi.fn(() => ({ closed }));
@@ -175,7 +179,7 @@ describe("region maps: a region's own quest board", () => {
         return { scene, open, openDialog, closed };
     }
 
-    it('Lastlight keeps one on its board, and opens the bulletin board as Lastlight\'s', async () => {
+    it('Lastlight keeps one on its painted board, and opens the bulletin board as Lastlight\'s', async () => {
         const { scene, open, openDialog, closed } = boardScene(LASTLIGHT_MAP);
         expect(scene.districtStations().map(station => [station.key, station.anchor])).toEqual([['board', 'board']]);
         await scene.openStation('board');
@@ -188,12 +192,132 @@ describe("region maps: a region's own quest board", () => {
         expect(scene.dialogBusy).toBe(false);
     });
 
-    it('a region with no board of its own opens nothing for the key', async () => {
-        const { scene, open, openDialog } = boardScene(SALTLIGHT_MAP);
-        expect(scene.districtStations().map(station => station.key)).toEqual(['spring']);
+    it.each([
+        ['Saltlight', SALTLIGHT_MAP, ['spring', 'board']],
+        ['Skyreach Steps', SKYREACH_MAP, ['spring', 'board']],
+        ['Halfturn', HALFTURN_MAP, ['board']],
+        ['the Observatory', OBSERVATORY_MAP, ['board']],
+        ['Harrowfield', HARROWFIELD_MAP, ['spring', 'board']],
+    ] as const)("%s keeps one, and opens the bulletin board on the region's postings", async (_name, map, keys) => {
+        const { scene, open, openDialog, closed } = boardScene(map);
+        expect(scene.districtStations().map(station => station.key)).toEqual(keys);
         await scene.openStation('board');
-        expect(openDialog).not.toHaveBeenCalled();
+        expect(openDialog).toHaveBeenCalledWith(BULLETIN_BOARD_DIALOG, { data: { regionId: map.regionId } });
         expect(open).not.toHaveBeenCalled();
+        expect(scene.dialogBusy).toBe(true);
+        closed.next();
+        await Promise.resolve();
         expect(scene.dialogBusy).toBe(false);
+    });
+});
+
+/**
+ * The shared notice-board prop (`notice-board-prop.ts`) stands on a region's
+ * board unless the painting already shows one (Lastlight's), and its sheet
+ * is only asked for where it is stood.
+ */
+describe('region maps: the board prop', () => {
+    function propScene(map: RegionMapDef) {
+        const image = { setOrigin: vi.fn(), setDisplaySize: vi.fn(), setDepth: vi.fn() };
+        for (const fn of Object.values(image)) fn.mockReturnValue(image);
+        const add = { image: vi.fn(() => image), ellipse: vi.fn() };
+        const loadImage = vi.fn();
+        const registerLightingArt = vi.fn();
+        const scene = Object.assign(Object.create(SaltlightScene.prototype) as object, {
+            region: map,
+            add,
+            textures: { exists: () => true },
+            load: { image: loadImage },
+            assetService: { getAssetUrl: (path: string) => `cdn/${path}` },
+            registerLightingArt,
+        }) as unknown as {
+            districtStations(): readonly DistrictStationDef[];
+            onDistrictPreload(): void;
+            decorateStation(station: DistrictStationDef, point: { x: number; y: number }): void;
+        };
+        const board = scene.districtStations().find(station => station.key === 'board')!;
+        return { scene, board, add, loadImage, registerLightingArt, image };
+    }
+
+    it('stands the prop on a region whose painting has no board, lit as an actor', () => {
+        const { scene, board, add, loadImage, registerLightingArt, image } = propScene(HALFTURN_MAP);
+        scene.onDistrictPreload();
+        expect(loadImage).toHaveBeenCalledWith(NOTICE_BOARD_KEY, `cdn/objects/${NOTICE_BOARD_KEY}.png`);
+        scene.decorateStation(board, { x: 224, y: 196 });
+        expect(add.image).toHaveBeenCalledWith(224, 196, NOTICE_BOARD_KEY);
+        expect(registerLightingArt).toHaveBeenCalledWith({ sprite: image, kind: 'actor' });
+    });
+
+    it('stands none on a painted board, and loads no sheet for it', () => {
+        const { scene, board, add, loadImage, registerLightingArt } = propScene(LASTLIGHT_MAP);
+        scene.onDistrictPreload();
+        scene.decorateStation(board, { x: 183, y: 112 });
+        expect(loadImage).not.toHaveBeenCalled();
+        expect(add.image).not.toHaveBeenCalled();
+        expect(registerLightingArt).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A region map's own gate (doc 68 §5, `set-out-handoff.ts`): it opens Set Out
+ * Exploring on a focus and starts nothing itself. A run is carried to the
+ * square, which takes it on the gate's one path; a visit to another region
+ * goes straight there; this region, or backing out, leaves the player be.
+ */
+describe("region maps: the region's gate hands its choice to the square", () => {
+    function gateScene(answer: unknown, { open = false, active = true } = {}) {
+        const openGate = vi.fn(async () => answer);
+        const transitionTo = vi.fn(async () => undefined);
+        const transitionToLazy = vi.fn(async () => undefined);
+        const scene = Object.assign(Object.create(SaltlightScene.prototype) as object, {
+            region: SALTLIGHT_MAP,
+            dialogBusy: false,
+            scene: { key: SALTLIGHT_MAP.descriptor.key, isActive: () => active },
+            worldMap: { isOpen: () => open, openGate },
+            transitionTo,
+            transitionToLazy,
+        }) as unknown as { openRegionGate(focus: string): Promise<void>; dialogBusy: boolean };
+        return { scene, openGate, transitionTo, transitionToLazy };
+    }
+
+    const place = { id: 'surrounded-sea', name: 'Surrounded Sea' };
+
+    it('opens the gate on the focus, and carries a run to the square', async () => {
+        const { scene, openGate, transitionTo, transitionToLazy } = gateScene(place);
+        const pending = scene.openRegionGate('surrounded-sea');
+        // Every other walk-up waits while the gate is up.
+        expect(scene.dialogBusy).toBe(true);
+        await pending;
+        expect(openGate).toHaveBeenCalledWith({ focus: 'surrounded-sea' });
+        expect(scene.dialogBusy).toBe(false);
+        expect(transitionTo).toHaveBeenCalledWith(Scenes.HubWorld, { from: 'region', setOut: place });
+        expect(transitionToLazy).not.toHaveBeenCalled();
+    });
+
+    it('walks straight to another region on a Visit, and stays for its own', async () => {
+        const elsewhere = gateScene({ kind: 'visit', regionId: SKYREACH_MAP.regionId, sceneKey: SKYREACH_MAP.descriptor.key });
+        await elsewhere.scene.openRegionGate(SALTLIGHT_MAP.regionId);
+        expect(elsewhere.transitionToLazy).toHaveBeenCalledWith(SKYREACH_MAP.descriptor.key, { from: 'gate' });
+        expect(elsewhere.transitionTo).not.toHaveBeenCalled();
+
+        const here = gateScene({ kind: 'visit', regionId: SALTLIGHT_MAP.regionId, sceneKey: SALTLIGHT_MAP.descriptor.key });
+        await here.scene.openRegionGate(SALTLIGHT_MAP.regionId);
+        expect(here.transitionTo).not.toHaveBeenCalled();
+        expect(here.transitionToLazy).not.toHaveBeenCalled();
+    });
+
+    it('does nothing when backed out of, when the visit ended first, or when the gate is already up', async () => {
+        const backedOut = gateScene(undefined);
+        await backedOut.scene.openRegionGate('surrounded-sea');
+        expect(backedOut.transitionTo).not.toHaveBeenCalled();
+        expect(backedOut.scene.dialogBusy).toBe(false);
+
+        const gone = gateScene(place, { active: false });
+        await gone.scene.openRegionGate('surrounded-sea');
+        expect(gone.transitionTo).not.toHaveBeenCalled();
+
+        const alreadyUp = gateScene(place, { open: true });
+        await alreadyUp.scene.openRegionGate('surrounded-sea');
+        expect(alreadyUp.openGate).not.toHaveBeenCalled();
     });
 });
