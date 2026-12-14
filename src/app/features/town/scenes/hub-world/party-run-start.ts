@@ -95,7 +95,7 @@ export async function startPartyRun(
         // The mid-run encounters (doc 70 §8.1) ride with the boss beat, so
         // every member stages the same mini-boss on the same floor.
         const floors = (await deps.story.floorBeatsAt?.(dungeonId)) ?? [];
-        deps.run.setPartyStory?.({ beat, starter: true, floors });
+        await deps.run.setPartyStory?.({ beat, starter: true, floors });
         extras.storyBeat = beat ?? '';
         extras.storyFloors = floors;
     }
