@@ -95,6 +95,7 @@ function screen(opts: { strikesViaHost?: boolean; catchingUp?: boolean; confused
         applyReplicatedEnemyEffect: vi.fn(),
         applyPeerAttackOnSelf: vi.fn(() => Promise.resolve()),
         applyOwnStrikeSelf: vi.fn(),
+        earnHostStrikeRanks: vi.fn(),
         setReplicatedEscortHp: vi.fn(),
     };
     const floorSync = {
@@ -268,6 +269,20 @@ describe("the attacker's own strike on a host-combat floor (doc 55 §4.4)", () =
         expect(settled).toEqual({ landed: true, at: 2 * ANIM_MS });
     });
 
+    it('earns our own rank points with the log, from the action we sent and the host’s list (doc 87 §6)', async () => {
+        const { clock, turnEngine, scene, send } = screen();
+        send();
+        call(scene, 'landOwnStrike', resolved(SELF, [[{ targetEnemyId: 'enemy-1', damage: 6, hpAfter: 17 }]], {
+            foeHurtBy: ['Tackle'],
+        }));
+        expect(turnEngine.earnHostStrikeRanks).not.toHaveBeenCalled();
+        await run(clock, 2000);
+        expect(turnEngine.earnHostStrikeRanks).toHaveBeenCalledExactlyOnceWith(
+            { type: 'attack', moveName: 'Tackle', direction: 'down' },
+            ['Tackle'],
+        );
+    });
+
     it('a confused leader swings only when the event says where', async () => {
         const { clock, seen, playerAdapter, scene, send } = screen({ confused: true });
         const settled = watch(send({ vfx: [] }), clock);
@@ -309,6 +324,7 @@ describe("the attacker's own strike on a host-combat floor (doc 55 §4.4)", () =
         call(scene, 'landOwnStrike', resolved(SELF, [[{ targetEnemyId: 'enemy-1', damage: 6, hpAfter: 17 }]]));
         expect(turnEngine.setReplicatedEnemyHp).toHaveBeenCalledWith('enemy-1', 17, HIT_MS, 6);
         expect(turnEngine.applyOwnStrikeSelf).not.toHaveBeenCalled();
+        expect(turnEngine.earnHostStrikeRanks).not.toHaveBeenCalled();
     });
 
     it('a refusal ends the swing at once, with no number, and the timeout after it says nothing more', async () => {

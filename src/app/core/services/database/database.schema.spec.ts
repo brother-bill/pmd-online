@@ -7,6 +7,8 @@ import {
     pmdTradeSchema,
     pmdInstallSchema,
 } from './database.schema';
+import { SAVE_LIMITS } from '@singularity/pmd-contracts';
+import { MOVE_RANK_POINTS_CAP } from '../../../shared/lib/pokemon-data';
 
 describe('pmdRunStateSchema', () => {
     it('stores theft value without requiring it on legacy saves', () => {
@@ -70,9 +72,28 @@ describe('pmdRunStateSchema', () => {
     it('records the apples\' max-belly raise at v16 without requiring it on legacy runs', () => {
         // Eaten with a full belly, an apple raises the run's max belly (owner
         // 2026-12-06); a resume keeps it. A run parked before v16 had none.
-        expect(pmdRunStateSchema.version).toBe(16);
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(16);
         expect(pmdRunStateSchema.properties.maxBellyRaise).toEqual({ type: 'integer', minimum: 0, maximum: 1000 });
         expect(pmdRunStateSchema.required).not.toContain('maxBellyRaise');
+    });
+
+    it('carries the unbanked move rank points since v17 without requiring them on legacy runs', () => {
+        // Rank points a run earned and has not banked yet ride the quicksave
+        // (doc 87 §5), so a reload loses none. A run parked before v17 earned none.
+        expect(pmdRunStateSchema.version).toBeGreaterThanOrEqual(17);
+        expect(pmdRunStateSchema.properties.moveRankPoints).toEqual({
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 1, maximum: 250 },
+        });
+        expect(pmdRunStateSchema.required).not.toContain('moveRankPoints');
+    });
+
+    it('carries the public seed and its source at v18 (doc 87 §9.2.3), required of no row', () => {
+        expect(pmdRunStateSchema.version).toBe(18);
+        expect(pmdRunStateSchema.properties.publicSeed).toEqual({ type: 'integer', minimum: -2147483648, maximum: 2147483647 });
+        expect(pmdRunStateSchema.properties.layoutSource).toEqual({ type: 'string', enum: ['salted', 'offline'] });
+        expect(pmdRunStateSchema.required).not.toContain('publicSeed');
+        expect(pmdRunStateSchema.required).not.toContain('layoutSource');
     });
 });
 
@@ -189,16 +210,26 @@ describe('pmdInstallSchema (#3524)', () => {
 });
 
 describe('pmdProfileSchema (doc 22 §1.1: the deed receipt; #2027: the thank-you journal)', () => {
-    it('is version 6 and requires neither receipt of older saves', () => {
+    it('is version 7 and requires neither receipt nor rank points of older saves', () => {
         // A new TOP-LEVEL property moves the schema hash, and RxDB refuses to
         // open a stored collection whose hash moved without the version — the
         // same reason pmdHome asserts its own. v5 added `deedPurchase` and v6
         // `rescueThanksJournal`, so a save that predates either migrates by
         // the identity: no deed loan in flight and no thank-you ever sent or
         // received, which is exactly what "absent" means.
-        expect(pmdProfileSchema.version).toBe(6);
+        // v7 added `moveRanks` (doc 87 §5): absent = no rank points.
+        expect(pmdProfileSchema.version).toBe(7);
         expect(pmdProfileSchema.required).not.toContain('deedPurchase');
         expect(pmdProfileSchema.required).not.toContain('rescueThanksJournal');
+        expect(pmdProfileSchema.required).not.toContain('moveRanks');
+    });
+
+    it('stores move rank points as whole numbers up to rank 5\'s threshold, the cloud contract\'s bound', () => {
+        expect(pmdProfileSchema.properties.moveRanks).toEqual({
+            type: 'object',
+            additionalProperties: { type: 'integer', minimum: 0, maximum: SAVE_LIMITS.moveRankPointsMax },
+        });
+        expect(MOVE_RANK_POINTS_CAP).toBe(SAVE_LIMITS.moveRankPointsMax);
     });
 
     it('stores the thank-you journal free-form; the contracts schema validates it on read', () => {

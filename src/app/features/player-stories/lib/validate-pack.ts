@@ -59,7 +59,6 @@ export const SCENE_PACK_FINDING_CODES = [
     'unknownRingLook',
     'unknownEmotion',
     'unknownMap',
-    'mapStageNotYet',
     'unknownKey',
     'keyRenamed',
     'keySplit',
@@ -120,8 +119,10 @@ export interface ScenePackRegistries {
     readonly animations: ReadonlySet<string>;
     readonly ringLooks: ReadonlySet<string>;
     isEmotion(name: string): boolean;
-    /** Map preview entries that can stand a stage up. */
+    /** Map preview entries a story can stand a scene on (`MAP_STAGE_ENTRIES`, doc 90 §1.4). */
     readonly maps: ReadonlySet<string>;
+    /** The anchors a map stage publishes, by its map preview entry id (`mapStageOf`); empty for one that is none. */
+    mapAnchors(map: string): readonly string[];
     /** One of our lines: an en.json key whose value is a string. */
     hasKey(key: string): boolean;
     readonly keyMoves: readonly ScenePackKeyMove[];
@@ -130,7 +131,8 @@ export interface ScenePackRegistries {
 /**
  * The anchors a painted stage (blank, painting or picture) publishes
  * (doc 90 §1.4): five named points, the eight edges, and `keeper`. A map
- * stage publishes its own (PS-6).
+ * stage publishes its own (`map-stage-anchors.ts`, PS-6) and these too,
+ * laid out around its `spawn` (`map-anchors.ts`).
  */
 export const SCENE_PACK_PAINTED_ANCHORS: readonly string[] = ['center', 'left', 'right', 'front', 'back', 'keeper', ...SCENE_PACK_DIRECTIONS];
 
@@ -340,9 +342,18 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
     const image = (id: string, path: string): void => {
         if (!imageIds.has(id)) find(path, 'unknownImage', id, `"${id}" is not one of this pack's picture slots`);
     };
-    const anchor = (name: string, path: string): void => {
-        if (!SCENE_PACK_PAINTED_ANCHORS.includes(name)) {
+    /** An anchor of the stage the block plays on: a painted one anywhere, a map's own on that map (`onMap`). */
+    const anchor = (name: string, path: string, onMap: string | null = null): void => {
+        if (SCENE_PACK_PAINTED_ANCHORS.includes(name)) return;
+        if (onMap === null) {
             find(path, 'unknownAnchor', name, `"${name}" is not a point a painted stage has (${SCENE_PACK_PAINTED_ANCHORS.join(', ')})`);
+            return;
+        }
+        // A map nobody can stand on is refused at the scene's stage; its anchors say nothing more.
+        if (!registries.maps.has(onMap)) return;
+        const own = registries.mapAnchors(onMap);
+        if (!own.includes(name)) {
+            find(path, 'unknownAnchor', name, `"${name}" is not a point the map "${onMap}" has (${[...own, ...SCENE_PACK_PAINTED_ANCHORS].join(', ')})`);
         }
     };
     const isBody = (id: string) => id === 'hero' || id === 'partner' || castIds.has(id);
@@ -397,7 +408,7 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
         find(path, 'splitsParty', what, `a ${what} may not stand where each player decides alone (${at(local)}): it would split a party across the story`);
     };
 
-    const direction = (block: ScenePackDirection, path: string, scene: ScenePackScene, onMap: boolean, local: string | null): void => {
+    const direction = (block: ScenePackDirection, path: string, scene: ScenePackScene, onMap: string | null, local: string | null): void => {
         switch (block.do) {
             case 'enter':
                 cast(block.who, `${path}.who`);
@@ -408,7 +419,7 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
                 break;
             case 'walk':
                 body(block.who, `${path}.who`);
-                if (!onMap) anchor(block.to.at, `${path}.to.at`);
+                anchor(block.to.at, `${path}.to.at`, onMap);
                 break;
             case 'face':
                 body(block.who, `${path}.who`);
@@ -433,7 +444,7 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
                 if (block.on !== undefined) body(block.on, `${path}.on`);
                 break;
             case 'fire':
-                if (block.at && !onMap) anchor(block.at.at, `${path}.at.at`);
+                if (block.at) anchor(block.at.at, `${path}.at.at`, onMap);
                 break;
             case 'chains':
                 if (block.who !== 'all') body(block.who, `${path}.who`);
@@ -480,7 +491,7 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
         }
     };
 
-    const blocks = (list: readonly ScenePackBlock[], path: string, scene: ScenePackScene, onMap: boolean, local: string | null): void => {
+    const blocks = (list: readonly ScenePackBlock[], path: string, scene: ScenePackScene, onMap: string | null, local: string | null): void => {
         list.forEach((block, i) => {
             const here = `${path}[${i}]`;
             switch (block.kind) {
@@ -549,12 +560,11 @@ export function validateScenePack(pack: ScenePack, registries: ScenePackRegistri
             const stage = scene.stage;
             if ('backdrop' in stage) backdrop(stage.backdrop, `${path}.stage.backdrop`);
             else if ('image' in stage) image(stage.image, `${path}.stage.image`);
-            else if ('map' in stage) {
-                if (!registries.maps.has(stage.map)) find(`${path}.stage.map`, 'unknownMap', stage.map, `"${stage.map}" is not a map the game can stand a stage on`);
-                else find(`${path}.stage.map`, 'mapStageNotYet', stage.map, `map stages are not played yet (doc 90 PS-6): use the blank stage, a painting or a picture`);
+            else if ('map' in stage && !registries.maps.has(stage.map)) {
+                find(`${path}.stage.map`, 'unknownMap', stage.map, `"${stage.map}" is not a map a story can stand a scene on`);
             }
             if (scene.music !== undefined && scene.music !== null) track(scene.music, `${path}.music`);
-            blocks(scene.blocks, `${path}.blocks`, scene, 'map' in stage, null);
+            blocks(scene.blocks, `${path}.blocks`, scene, 'map' in stage ? stage.map : null, null);
         });
     });
     target(pack.start.act, pack.start.scene, 'start');

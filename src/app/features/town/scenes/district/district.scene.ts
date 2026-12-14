@@ -75,6 +75,8 @@ import { TalkFraming } from './talk-framing';
 import type { StageGround } from '../../../../shared/lib/cutscene-stage/stage-ground';
 import type { RewardSceneStaging } from '../../../story/lib/reward-scene';
 import type { RewardSceneHost } from '../../../story/services/reward-scene.service';
+import type { MapStageHold, MapStageHost } from './map-stage-host';
+import type { CutsceneDirectorSfx } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, StageActorFrame } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { StoryScript } from '../../../story/lib/story-script';
 import type { StoryMoment } from '../../../story/lib/campaign';
@@ -301,7 +303,7 @@ export interface DistrictArrivalStory {
  * and a walker loaded scoped to the leader's own moves) are descriptor flags
  * and hooks here rather than a fourth copy of the plumbing over there.
  */
-export abstract class DistrictScene extends BaseScene implements RewardSceneHost {
+export abstract class DistrictScene extends BaseScene implements RewardSceneHost, MapStageHost {
     protected readonly inputDevice = inject(InputDeviceService);
 
     protected readonly assetService = inject(AssetService);
@@ -3895,31 +3897,33 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * Apply `beat`'s opening (`story-score.config.ts`) as its scene starts:
-     * a `track` crossfades in, `silence` fades the map's track out and holds
-     * the row's ambient bed (unless the map already holds it). Returns how to
-     * end it: the bed let go, and, while the visit is still the scene's, the
-     * map's own track back. Null when there is nothing to undo (no row, or a
-     * `map` / `scene` row with no cue: the scene manages its own music).
+     * a `track` crossfades in, `silence` fades the map's track out, and any
+     * row's ambient bed is held for the scene (unless the map already holds
+     * it; under a track it is a pure loop, ducked). Returns how to end it:
+     * the bed let go, and, while the visit is still the scene's, the map's
+     * own track back when the row took the music. Null when there is nothing
+     * to undo (no row, or a `map` / `scene` row with no cue and no bed: the
+     * scene manages its own music).
      */
     private startStoryScore(beat: string | null): ((ownsVisit: boolean) => void) | null {
         // Falsy, not just null: a scene double built from the prototype has no field initializers.
         const score = beat ? this.storyScoreRow(beat) : undefined;
         if (!score) return null;
         const { fadeInMs, crossfadeMs, restoreMs } = BALANCE.storyScore;
+        const takesMusic = score.kind === 'track' || score.kind === 'silence' || score.cue !== undefined;
+        if (!takesMusic && !score.ambience) return null;
         if (score.kind === 'track') {
             void this.musicService.play(score.track, { fadeInMs, crossfadeMs });
         } else if (score.kind === 'silence') {
             void this.musicService.stop(crossfadeMs);
-            if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
-                this.placeSound.play(score.ambience);
-                this.scoreClaim = score.ambience;
-            }
-        } else if (!score.cue) {
-            return null;
+        }
+        if (score.ambience && !this.placeSound.isClaimed(score.ambience)) {
+            this.placeSound.play(score.ambience);
+            this.scoreClaim = score.ambience;
         }
         return ownsVisit => {
             this.releaseScoreClaim();
-            if (ownsVisit) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
+            if (ownsVisit && takesMusic) void this.musicService.play(this.mapMusic(), { fadeInMs: restoreMs, crossfadeMs: restoreMs });
         };
     }
 
@@ -4011,6 +4015,52 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
                 }),
             animations,
         );
+    }
+
+    /**
+     * `MapStageHost` (doc 90 §1.4, PS-6): this map lent to a player's story.
+     * The walker is held and hidden, as a story scene holds it, and the
+     * story's cast stands on this map's ground with this map's y-sort; the
+     * stage and director are adopted as the scene's story's (`sceneStage`),
+     * so the camp's 3D view draws them too. The camera stays where the
+     * walker stands until the story pans it. Null while another scene holds
+     * the stage, or before there is a walker.
+     */
+    holdForMapStage(sfx?: CutsceneDirectorSfx): MapStageHold | null {
+        if (!this.scene.isActive() || this.cutsceneActive || !this.player?.sprite || !this.map) return null;
+        const player = this.player;
+        const visit = this.currentVisit();
+        const director = new CutsceneDirector(this, sfx);
+        const stage = new CutsceneStage(this, this.pokemonLoader, this.stageGround(), sortMonByFeet);
+        this.sceneDirector = director;
+        this.sceneStage = stage;
+        this.cutsceneActive = true;
+        player.inputLocked = true;
+        this.setPlayerVisible(false);
+        let held = true;
+        return {
+            scene: this,
+            director,
+            stage,
+            points: new Map([...this.map.anchors, ...this.stationPoints]),
+            spawn: { ...this.spawnPoint },
+            isLive: () => held && visit() && !director.cancelled,
+            release: () => {
+                if (!held) return;
+                held = false;
+                stage.destroyAll();
+                director.clearStripes();
+                if (!visit() || this.sceneStage !== stage) return;
+                this.sceneDirector = undefined;
+                this.sceneStage = undefined;
+                this.cutsceneActive = false;
+                if (this.player === player) {
+                    player.inputLocked = false;
+                    this.setPlayerVisible(true);
+                }
+                this.restoreCameraFollow();
+            },
+        };
     }
 
     /**

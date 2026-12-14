@@ -73,6 +73,7 @@ import type { DungeonMissionPlan } from '../../../shared/lib/mission-ledger/run-
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import type { DungeonWeather } from '../../../shared/config/dungeon-registry';
 import { BALANCE } from '../../../shared/config/balance.config';
+import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 
 export interface GridPos {
     x: number;
@@ -105,6 +106,16 @@ export interface RunStartPayload {
      * (`freshContentsSalt`).
      */
     contentsSalt?: number;
+    /**
+     * Expeditions only: the run's public seed and how `runSeed` came from it
+     * (doc 87 §9.2.3). `runSeed` is already the LAYOUT seed, so a follower
+     * never asks the server; these only give it the starter's Share seed
+     * line. Sent together or not at all; absent (a starter on an older
+     * build, or another run mode) means `runSeed` played offline, and an
+     * `'offline'` word always names `runSeed` as its public seed.
+     */
+    publicSeed?: number;
+    layoutSource?: LayoutSource;
     /** The run starter's accepted missions here — the party's shared missions. */
     missions?: Mission[];
     /** Union of every party member's compatible accepted missions. */
@@ -446,6 +457,21 @@ export interface CombatSheet {
      * Trump Card's power. The owner spends PP; the host only reads it.
      */
     pp?: { current: number; max: number }[];
+    /**
+     * Each move's rank (doc 87 §6), 1 to 5, in `moves`' slot order, as `pp`
+     * rides: the owner's own team's ranks, never pooled with the party's.
+     * The host resolves the move's power and accuracy at it; the max PP a
+     * rank adds is already in `pp.max`, which the owner computes. Sent only
+     * when a slot stands above rank 1.
+     *
+     * Whole, like `formeSpecies`: a sheet without it is every move at rank
+     * 1, which is also what every build from before it sends, and a host
+     * from before it ignores it, so a mixed party resolves without a
+     * desync. `parseCombatSheet` clamps each entry to 1..5 and drops slots
+     * past `MAX_MOVES` rather than refusing the sheet; a sealed arena seat
+     * (doc 62) never carries it (`sealCombatSheet`).
+     */
+    moveRanks?: number[];
 }
 
 /** What the host's resolution did to the ACTOR's own body (recoil, drain, Rest). */
@@ -1250,6 +1276,15 @@ export type FloorEventBody =
           followUp?: true;
           /** The decoys standing once this strike resolved (`DecoyState`). */
           decoys?: DecoyState[];
+          /**
+           * The moves of this action whose own swing took HP off a foe, once
+           * each, in cast order (doc 87 §3.4, §6): a linked chain names each
+           * link that did, a weather repeat adds nothing. What the attacker
+           * earns its own move rank points from; the host earns nobody's.
+           * Absent when no move did (a miss, the regular attack), and from a
+           * host built before it, under which a teammate earns no points.
+           */
+          foeHurtBy?: string[];
       }
     /** The host would not resolve that strike; the attacker's gate opens now. */
     | { kind: 'strikeRefused'; peerId: string; seq: number; reason: StrikeRefusal }

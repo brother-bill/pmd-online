@@ -280,6 +280,77 @@ Phases 1 to 3 are approved (owner, 2026-12-12). Phase 1 starts now. Phases
   result screen and real play data (where runs end, how long a floor takes)
   to set phase 2's pace rule from, instead of guessing it.
 
+#### §5.1.1 The run mode as built (SR-2, fleet job 9551, 2026-12-13)
+
+`DungeonRunService.startSeededRun(run)` plays a `seededRunFor` day or a
+`seededWeekFor` week. What it decided beyond §4.1:
+
+- **The synced level is the Pit's entry level** (`BALANCE.seededRunEntryLevel`,
+  5), because the floors use the Pit's enemy ramp. The daily's team is copies of your
+  own at that level, with that level's moves and no held items. The weekly's
+  team is the preset as written.
+- **The daily's kit is the weekly's base kit** (`SEEDED_DAILY_KIT`: three Oran
+  Berries, a Reviver Seed, two Big Apples). The weekly's kit is the preset's bag.
+- **No boss floors.** The 99th floor's stairs end the run as a clear.
+- **Rest gives the attempt up.** A seeded run never parks and is never
+  quicksaved. The ground menu's Rest row asks first and then ends the run as a
+  walk-out. A reload resumes the attempt through SR-3's record instead
+  (§5.1.2), not through a parked run.
+- **Nothing reaches the save.** That covers held-item equips, vitamins and
+  Gummis eaten in the run (no effect there), taught moves, move rank points,
+  recruits, missions, story floors, money and loot. The run ends on a results
+  dialog and writes nothing. SR-3's result screen replaces that dialog.
+- **The refusal** is `dungeon.seeded.refuse.daily-generator` (or
+  `weekly-generator`), with the build's and the run's generator versions.
+  The caller shows it. A segment this registry lacks is refused as well.
+
+#### §5.1.2 Entry, record and result as built (SR-3, fleet job 9557, 2026-12-14)
+
+- **The entry.** Two rows on Set Out Exploring's Events tab, after the Pit
+  and the raid, under a "Seeded" type chip: the Daily Descent and the Weekly
+  Trial (`gate-rows.ts`, `seeded-gate.ts`). Each has its own map node beside
+  the Pit and the raid (`WORLD_MAP_NODES`: `daily` at (138, 705), `weekly` at
+  (276, 573)) and its own emblem (a calendar page, a trophy). They open with
+  the Pit, once Tiny Woods is cleared (`SPECIALS_OPEN_AFTER`). A row says
+  where the attempt stands ("Today's attempt is open", "Attempt in progress:
+  B12F", "Played today: B47F · 38:12", the weekly's best) and the time left.
+  The detail's event panel names the day's seed (its day key and number),
+  counts down to the next one and says what the run is. The weekly row names
+  the week's preset. Enter closes the gate with `SEEDED_DAILY_ID` or
+  `SEEDED_WEEKLY_ID`, and the square launches it (`HubWorldScene.launchSeeded`).
+- **The board notice.** A pinned card on the daily board, from the same
+  unlock, says today's seed is posted and where today's attempt stands. Its
+  button closes the board and opens the gate on the Daily Descent's row
+  (`OPEN_SEEDED_ENTRY`, `SetOutDialogData.focus`).
+- **The record** is `townRecords.daily.seeded` (`seeded-records.ts`, pure),
+  beside the Dig's row. `daily` is an opaque object in the schema, so no
+  schema bump. Per mode it keeps the attempt in play, the last result, and
+  for the weekly the best of its week (deeper, then a clear, then the faster
+  time). `beginSeededAttempt` refuses a second daily on the same game day,
+  in play or finished (§7 Q4). An attempt from a day or week that has rolled
+  over is not resumed; today's begins over it.
+- **A reload resumes the attempt.** The attempt is begun before its first
+  floor, with the contents salt it rolls items from. Each floor it reaches
+  writes a checkpoint: the bag, belly, HP and PP, the copies' levels, moves
+  and held items, the turns and the time. Entering the run again while it is
+  in play starts the run with that salt and arms the checkpoint as the run's
+  resume (`seededResumeOf`; the copies ride in the Pit's `pitParty` slot). It
+  comes back on the floor it reached, as that floor stood on arrival. The
+  floor is laid again from the seed, so what was done on it before the
+  reload is not kept, as with any parked run.
+- **The time** is play time from the first floor coming up. A resume adds the
+  time banked at its last checkpoint (`DungeonRunService.seededElapsedMs`).
+- **The result screen** (`SeededResultDialogComponent`) replaces SR-2's
+  expedition results dialog: the deepest floor, the turns, the time, how it
+  ended, and a read-only share line with Copy result (ngx-ui's `libCopy`).
+  The line is `Daily Descent 2026-12-11 · B47F · 38:12 · Pikachu, Togepi,
+  Mudkip`, in the player's language. The result is written before the
+  screen opens. Entering a spent daily from the gate shows today's result
+  again instead of starting anything.
+- **Solo.** Launching broadcasts nothing, and neither the pending-SOS block
+  nor the "unfinished run elsewhere" offer applies, because the copies and
+  the preset never touch the team or a parked run (the Pit's rule).
+
 ### §5.2 Phase 2: recorded attempts, friends-only board
 
 - **Attempt tickets** on the acquisition run's pattern:
@@ -422,7 +493,17 @@ one post per seed, with no pings.
   and generator versions. The pit, a raid, a dojo bout, a story run and the
   tutorial list no row, because a code cannot carry their floors.
 
-### §9.2 The server-held salt (planned by fleet job 9471, not built)
+### §9.2 The server-held salt (planned by fleet job 9471; client built by fleet job 9553)
+
+**Client status (fleet job 9553, 2026-12-14).** salt-client is built:
+`LayoutSeedService` (`features/dungeon/services/`, its request a lazy chunk,
+`layout-seed-fetch.ts`), the run's seeds as `RunSeeds`
+(`shared/lib/run-seeds/`), `PmdRunState` v18 (`publicSeed`, `layoutSource`),
+the rescue code's offline bit (reserved bit 0), and `GENERATOR_VERSION` 17
+with its `SEEDED_GENERATOR_PINS` row from 2026-12-15. A rescue code the
+rescuer types in resolves at the gate (`claimedRescueSeed`), and a mission
+code in the code dialog before it closes. `floor-purity.spec.ts` kept every
+hash; only its `PINNED_GENERATOR_VERSION` moved with the version.
 
 The owner's pick (2026-12-12): the visible seed stays public, and a salt the
 server holds for each game version makes a run reproducible by the server,

@@ -23,9 +23,13 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  *   who have always kept the two counters of one stall, flicker onto each
  *   other's (`SKIPS_SWAP`).
  * - A3-0b "The Refrain": Team Alakazam walk in by the gate and name it.
- * - A3-1a "Halfturn": the ferry village, over its painting from the square
- *   (§14 item 2), with Lapras in the river, Hoothoot on the bell frame,
- *   Slowpoke on the path and the pair on the bank (`HALFTURN_STAGING`).
+ * - A3-1a "Halfturn": the ferry village. Since R85 the square hands it to
+ *   Halfturn's own map (`region/halfturn-region-cutscene.ts`, with these
+ *   lines), which tells it and sends the player back; `playHalfturn` is the
+ *   telling over its painting (§14 item 2) the square falls back to while
+ *   the village's painting will not load, with Lapras in the river, Hoothoot
+ *   on the bell frame, Slowpoke on the path and the pair on the bank
+ *   (`HALFTURN_STAGING`).
  * - A3-2a "The Hour Before": the offer at the top of the tower, and the
  *   refusal in the Partner's words (`refusal`). Over the `door-of-dusk`
  *   painting (there is no walkable summit set, §14 item 4), Dialga and
@@ -695,7 +699,7 @@ export function halfturnAnimations(script: StoryScript): CutsceneAnimationDecl {
 
 /**
  * A3-1a: Halfturn, over its painting, with its people on it
- * (`HALFTURN_STAGING`). Lapras sighs at its own ferry; Hoothoot and Slowpoke
+ * (`HALFTURN_STAGING`); the fallback to `playHalfturnOnMap`. Lapras sighs at its own ferry; Hoothoot and Slowpoke
  * turn to the pair for their lines; the Partner turns up the path, toward
  * whoever is keeping the time.
  */

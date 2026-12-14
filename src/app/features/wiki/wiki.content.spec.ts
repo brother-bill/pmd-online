@@ -13,7 +13,7 @@ import {
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
-    MATERIAL_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
+    MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
@@ -328,6 +328,27 @@ describe('player wiki derived tables', () => {
         expect(new Set(listed).size).toBe(listed.length);
         for (const name of listed) expect(isMoveImplemented(name), name).toBe(false);
         for (const row of BLOCKED_MOVES.rows) expect(Number(row[1]), row[0]).toBe(row[2].split(', ').length);
+    });
+
+    it('gives the move ranks table one row per rank, every cell read from BALANCE.moveRanks (doc 87 §7)', () => {
+        const { thresholds, powerPercent, accuracyBonus, ppBonus } = BALANCE.moveRanks;
+        expect(MOVE_RANK_TABLE.rows).toEqual(
+            thresholds.map((points, i) => [
+                String(i + 1),
+                String(points),
+                powerPercent[i] ? `+${powerPercent[i]}%` : 'Base',
+                accuracyBonus[i] ? `+${accuracyBonus[i]}` : 'Base',
+                ppBonus[i] ? `+${ppBonus[i]}` : 'Base',
+            ]),
+        );
+        // The doc's approved table, rank 5's row (doc 87 §3).
+        expect(MOVE_RANK_TABLE.rows.at(-1)).toEqual(['5', '250', '+10%', '+4', '+2']);
+        const topic = WIKI_SECTIONS.find(section => section.id === 'moves')!.topics.find(t => t.title === 'Move ranks')!;
+        expect(topic.table).toBe(MOVE_RANK_TABLE);
+        const text = topic.paragraphs!.join(' ');
+        expect(text).toContain(`never above ${BALANCE.moveRanks.accuracyCeiling}`);
+        expect(text).toContain(`up to ${BALANCE.moveRanks.maxPointsPerMovePerFloor} points per move on one floor`);
+        expect(text).toContain('Doesn’t rank');
     });
 
     it('marks an ability handled elsewhere only while its battle mechanic is none', () => {

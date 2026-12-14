@@ -332,6 +332,9 @@ describe('ChatWidgetComponent — moved and resized (#6128)', () => {
         expect(ui.docked()).toBeNull();
         const panel = ui.panel()!;
         expect(panel.classList).toContain('floating');
+        // The corner-docked panel's head and body rules, written once for both.
+        expect(panel.classList).toContain('tabbed');
+        expect(panel.classList).not.toContain('dock-start');
         expect(panel.classList).not.toContain('layout-dragging');
         expect(ui.drawn().left).toBeCloseTo(expected.left, 1);
         expect(ui.drawn().bottom).toBeCloseTo(expected.bottom, 1);

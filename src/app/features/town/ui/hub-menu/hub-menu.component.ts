@@ -47,7 +47,9 @@ import { WorldConfigService } from '../../../multiplayer/services/world-config.s
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
 import { ITEM_CONFIGS } from '../../../../shared/types/dungeon-item-types';
 import { describeItem } from '../../../../shared/config/item-registry';
-import { describeMove } from '../../../../shared/lib/pokemon-data';
+import { describeMove, moveRankDetail, moveRankKey, moveRankPointsOf, moveRankProgressFor } from '../../../../shared/lib/pokemon-data';
+import type { MoveRankProgress } from '../../../../shared/lib/pokemon-data';
+import { MoveRankMeterComponent } from '../../../../shared/components/move-rank/move-rank-meter.component';
 import { rankForRp } from '../../../dungeon/lib/progression';
 import { rowSlotsUsed, type SlotRow } from '../../../../shared/lib/items/item-stacking';
 import { isBagSorted, sortBagRows } from '../../../../shared/lib/items/bag-sort';
@@ -76,6 +78,8 @@ interface MenuEntry {
     label: string;
     /** The right-hand column: a stack count, or '' for a move. */
     aside: string;
+    /** A move's rank chip and exp bar (doc 87 §7); none for an item or a move that does not rank. */
+    rank?: MoveRankProgress;
 }
 
 /**
@@ -315,6 +319,7 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
         CountBadgeComponent,
         HudDockItemDirective,
         BagSortButtonComponent,
+        MoveRankMeterComponent,
     ],
     template: `
         <!-- Friend requests waiting, while the menu is shut: the HUD dock's
@@ -584,6 +589,12 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                             (pointerenter)="hoverRow($event, list, slot.index)"
                             (click)="activate(entry)">
                             <span class="item-name" appAutoScrollLine>{{ entry.label }}</span>
+                            <!-- A move's rank (doc 87 §7). The button takes
+                                 its name from its content, so the meter's
+                                 hidden words join it. -->
+                            @if (entry.rank; as rank) {
+                            <app-move-rank-meter [progress]="rank" />
+                            }
                             @if (entry.aside) {
                             <span class="item-count">{{ entry.aside }}</span>
                             }
@@ -928,6 +939,8 @@ export class HubMenuComponent {
         max: this.bagCap(),
     }));
     protected readonly moves = signal<string[]>([]);
+    /** The team's move rank points (the profile's `moveRanks`), read with the moves on open. */
+    private readonly rankPoints = signal<Record<string, number>>({});
     /**
      * The leader and the party (`SaveService.getParty`, leader first), kept
      * as whole roster rows: the Team page's Status builds its subject from
@@ -972,7 +985,13 @@ export class HubMenuComponent {
             }));
         }
         if (this.menuState() === 'moves') {
-            return this.moves().map(move => ({ key: move, label: move, aside: '' }));
+            const points = this.rankPoints();
+            return this.moves().map(move => ({
+                key: move,
+                label: move,
+                aside: '',
+                rank: moveRankProgressFor(move, points[moveRankKey(move)] ?? 0) ?? undefined,
+            }));
         }
         return [];
     });
@@ -989,7 +1008,11 @@ export class HubMenuComponent {
         const entries = this.entries();
         if (entries.length === 0) return '';
         const entry = entries[Math.min(this.list()?.cursor() ?? 0, entries.length - 1)];
-        if (state === 'moves') return describeMove(entry.key, (key, params) => this.t(key, params));
+        if (state === 'moves') {
+            const t = (key: string, params?: Record<string, string | number>): string => this.t(key, params);
+            const detail = moveRankDetail(entry.key, this.rankPoints()[moveRankKey(entry.key)] ?? 0, t);
+            return `${detail} — ${describeMove(entry.key, t)}`;
+        }
         // A usable item says so FIRST, so the 4-line box never clips the cue.
         if (!isTownUsable(entry.key)) return describeItem(entry.key);
         const cue = isTownGiveable(entry.key) ? 'story.town_use.menu_hint_give' : 'story.town_use.menu_hint';
@@ -1277,6 +1300,7 @@ export class HubMenuComponent {
             this.bag.set(bag);
             this.bagCap.set(rank.bagSlots);
             this.moves.set(leader?.moves ?? []);
+            this.rankPoints.set(moveRankPointsOf(profile.moveRanks));
             this.party.set(party);
         } catch {
             /* menu still opens; lists stay empty */

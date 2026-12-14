@@ -585,13 +585,22 @@ export const BALANCE = {
      */
     storyGuestCreditShare: 0.75,
     /**
-     * `loyal-mercy` (doc 71 §13, the campaign's one mechanical ripple): a
-     * Loyal Three member the team told "It wasn't your fault." comes into
-     * the Chasm's finale with this share of its HP, so its wave breaks
-     * sooner (`crewHpScales`, `story-descents.config.ts`). Solo only: a
-     * party's clients must agree on every boss's HP.
+     * `loyal-mercy` (doc 71 §13, one of the campaign's two mechanical
+     * ripples): a Loyal Three member the team told "It wasn't your fault."
+     * comes into the Chasm's finale with this share of its HP, so its wave
+     * breaks sooner (`crewHpScales`, `story-descents.config.ts`). Solo only:
+     * a party's clients must agree on every boss's HP.
      */
     loyalMercyHpScale: 0.7,
+    /**
+     * `latias-home` (doc 68 §2.4, #6489, the other ripple): Latios's HP on
+     * the Act 2 summit, by what the team told Latias at Pitfall Valley.
+     * `stay` leaves him holding the mountain alone, and the rescue costs
+     * more; `come` brings her to him first, and his grip is already
+     * loosening when the fight starts. Only the beat's own fight
+     * (`BossEncounter.story.hpByChoice`), and solo only, as `loyalMercyHpScale`.
+     */
+    latiasHomeHpScale: { stay: 1.2, come: 0.8 },
     /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
@@ -925,6 +934,20 @@ export const BALANCE = {
      */
     onlineStandingTimeoutMs: 8_000,
     onlineStandingFreshMs: 10 * 60_000,
+    /**
+     * Settings → Account → Display name (`PlayerAliasService.setName`):
+     * `PUT /pmd/players/me/name` gives up after this long, renewal included.
+     */
+    playerNameTimeoutMs: 10_000,
+    /**
+     * Salted layout seeds (`LayoutSeedService`, doc 87 §9.2.3): how long an
+     * expedition start waits for `GET /pmd/seeds/layout`. The Set Out gate
+     * asks as it opens, so a run start usually finds the answer there and
+     * this only binds when the network is down. A fresh run that gets no
+     * answer by then plays its public seed offline; a salted code is refused.
+     * A timeout is reported to `ConnectionHealthService.record`.
+     */
+    layoutSeedTimeoutMs: 3_000,
     /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
@@ -1549,6 +1572,13 @@ export const BALANCE = {
      * not balance.
      */
     legacyLogoutTimeoutMs: 8_000,
+    /**
+     * How long Settings' Link Discord waits for `GET /auth/discord/link` to
+     * answer with the authorize URL (`PmdAuthService.linkDiscord`) before
+     * saying the service could not be reached. One api-time hop. A give-up
+     * bound, not balance.
+     */
+    discordLinkStartTimeoutMs: 8_000,
 
     /**
      * How long a cutscene awaits one piece of staged theater (a pan, a walk,
@@ -2039,6 +2069,58 @@ export const BALANCE = {
         packStoreBytes: 16 * 1024 * 1024,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
+        /**
+         * The silence a converted Keeper scene holds where its fight was,
+         * before the flash that cuts to "after the battle" (doc 90 §1.6,
+         * `keeper-to-pack.ts`).
+         */
+        keeperFightCutMs: 1200,
+        /**
+         * A whole tile on a painted stage, in the painting's own pixels (doc
+         * 90 §1.4, `painted-anchors.ts`): how far a `step` moves a body. A
+         * Pokémon sprite is drawn at the painting's scale, about one and a
+         * half of these tall, so a step reads as a body's width.
+         */
+        paintedTilePx: 20,
+        /** A cast member stepping on or off a painted stage: its fade (Reduce motion: a cut). */
+        paintedEnterMs: 300,
+        /** A painted stage coming up, or the next scene's taking its place. */
+        paintedStageInMs: 600,
+        /** The last painted stage lifting at the sitting's end, back to the room. */
+        paintedStageOutMs: 700,
+        /** A `{ black }` over a painted stage, down and back up. */
+        paintedBlackInMs: 700,
+        paintedBlackOutMs: 900,
+        /** `{ white }`: the fade to white, and back (a Keeper scene's own lengths). */
+        paintedWhiteInMs: 1600,
+        paintedWhiteOutMs: 900,
+        /** A `{ music }` crossfade, and the room's own track coming back after. */
+        musicFadeMs: 900,
+        /** A cameo's glide when its direction names no length. */
+        cameoGlideMs: 4000,
+        /**
+         * A whole tile on a map stage, in world px (doc 90 §1.4, PS-6,
+         * `map-anchors.ts`): how far a `step` moves a body there. The town's
+         * maps are authored on 1, 8, 16 and 24 px grids, so the step is the
+         * walker's own body (16 px wide, `walker-body.ts`), the same on all.
+         */
+        mapTilePx: 16,
+        /** A cast member stepping on or off a map stage: its fade (Reduce motion: a cut). */
+        mapEnterMs: 300,
+        /**
+         * The longest one `{ walk }` on a map stage may take before the story
+         * goes on (the walk is left to finish): a route round the square's
+         * far side is about 1,200 px, 17 s at the walk's 72 px a second.
+         */
+        mapWalkDeadlineMs: 20_000,
+        /**
+         * The scene editor's autosave (doc 90 §4.4, 2.2.1): this long after
+         * the last edit, the draft is written if the contract accepts it.
+         * Typing a line saves once the player stops, not on every key.
+         */
+        editorAutosaveMs: 800,
+        /** Undo steps the scene editor keeps (doc 90 §4.2); the oldest goes first. */
+        editorUndoSteps: 200,
     },
 
     /**
@@ -2156,6 +2238,12 @@ export const BALANCE = {
          * the navigation, but never longer than this (`AppUpdateService.reload`).
          */
         reloadWaitMs: 5_000,
+        /**
+         * An old tab that met a missing chunk saves before it reloads itself
+         * (`AppUpdateService.reloadForStaleChunk`, PMD-ONLINE-7), but never
+         * waits longer than this for the save: the reload goes ahead.
+         */
+        chunkReloadSaveMs: 3_000,
     },
 
     /**
@@ -4747,6 +4835,16 @@ export const BALANCE = {
      * this number is the whole rarity. Bosses and decoys never sing.
      */
     pitFaintPerishSongChance: 0.01,
+    /**
+     * The level a Daily Descent's team enters at (doc 87 §4.1, SR-2): every
+     * member a copy at exactly this level, with that level's learnset
+     * (`seededCopyOf`), so the team you own decides who walks in and never
+     * how strong they are. The Pit's entry level (`PIT_ENTRY_LEVEL`), because
+     * a seeded run is the Pit's shape and plays the Pit's enemy ramp
+     * (`pitEnemyLevel`), which is tuned against a level-5 start. A Weekly
+     * Trial's preset members carry their own authored level instead.
+     */
+    seededRunEntryLevel: 5,
     /**
      * The three warnings, by turns REMAINING when each prints (EoS prints
      * them at limit-250 / -150 / -50). Paired with their i18n key here so a
@@ -9094,6 +9192,13 @@ export const SAVE_SYNC = {
      * erased on the device, and the player is told the server did not answer.
      */
     resetTimeoutMs: 20_000,
+    /**
+     * `POST /pmd/save/export` (parent #5690): Settings → Download save for a
+     * signed-in player, who waits on it with the button pressed. Past this
+     * the file is written from the device's own copy, unsigned, as it is
+     * offline (`SyncService.exportSignedSave`).
+     */
+    exportTimeoutMs: 20_000,
     /**
      * How long the title's Play waits for a signed-in session's cloud save
      * (`SyncService.readyForPlay`) before it says the server has not answered.

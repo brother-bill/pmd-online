@@ -28,6 +28,7 @@ import type {
     TableSnapshotRequestPayload,
 } from '../services/party-session.service';
 import { normalizeShareCode } from '../../../shared/lib/net/share-code';
+import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import { BALANCE, BOARD } from '../../../shared/config/balance.config';
 import { getItemDef } from '../../../shared/config/item-registry';
 import { RANK_TIERS } from '../../../shared/config/rank.config';
@@ -607,6 +608,27 @@ const clampedInt = (value: unknown, min: number, max: number): number | null => 
 };
 
 const sheetStat = (value: unknown): number | null => clampedInt(value, 0, MAX_SHEET_STAT);
+
+/** The highest move rank (doc 87 §3): one per threshold in `BALANCE.moveRanks`. */
+const MAX_MOVE_RANK = BALANCE.moveRanks.thresholds.length;
+
+/**
+ * One slot of a sheet's `moveRanks`, held to 1..5 the way `clampMoveRank`
+ * holds a rank off a body (rounded down), never refused: anything that is
+ * not a finite number is rank 1.
+ */
+const sheetMoveRank = (value: unknown): number => {
+    const n = clamped(value, 1, MAX_MOVE_RANK);
+    return n === null ? 1 : Math.floor(n);
+};
+
+/**
+ * A sheet's `moveRanks` (doc 87 §6), clamped and never refused: a list
+ * longer than a moveset keeps its first `MAX_MOVES` slots, and anything
+ * that is not a list at all is no ranks (every move at rank 1).
+ */
+const sheetMoveRanks = (value: unknown): number[] | undefined =>
+    Array.isArray(value) ? value.slice(0, MAX_MOVES).map(sheetMoveRank) : undefined;
 const stockpileCount = (value: unknown): number | null =>
     clampedInt(value, 0, PMD_VARIABLE_DAMAGE.maxStockpile);
 
@@ -678,6 +700,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
             return max === null || current === null ? null : { current: Math.min(current, max), max };
         }),
     );
+    const moveRanks = sheetMoveRanks(raw['moveRanks']);
     if (bad(moves) || bad(moveLinks) || bad(charging) || bad(lastDamageTaken)) return null;
     if (bad(iq) || bad(stockpile) || bad(lastMoveFailed) || bad(pp)) return null;
     const sheet: CombatSheet = {};
@@ -707,6 +730,7 @@ export function parseCombatSheet(raw: unknown): CombatSheet | null {
     if (stockpile !== undefined) sheet.stockpile = stockpile;
     if (lastMoveFailed === true) sheet.lastMoveFailed = true;
     if (pp !== undefined) sheet.pp = pp;
+    if (moveRanks !== undefined) sheet.moveRanks = moveRanks;
     return sheet;
 }
 
@@ -1660,6 +1684,10 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
             const animMs = optional(raw['animMs'], strikeMs);
             const followUp = optional(raw['followUp'], v => (v === true ? true : null));
             const regular = optional(raw['regular'], v => (v === true ? true : null));
+            // Only the attacker reads it, to earn its own rank points, and
+            // no shared state does: a malformed list costs the points, never
+            // the floor's outcome.
+            const foeHurtBy = optional(raw['foeHurtBy'], v => list(v, MAX_MOVES, entry => id(entry))) ?? undefined;
             if (!peerId || seq === null || !moveName || !direction || !at || !strikes || !log) return null;
             if (bad(spd) || bad(self) || bad(hitDelayMs) || bad(animMs) || bad(followUp) || bad(regular)) return null;
             groupHitLogs(strikes.flatMap(strike => strike.hits), log.length);
@@ -1678,6 +1706,7 @@ function parseFloorEventCore(raw: unknown): FloorEventBody | null {
                 ...(hitDelayMs !== undefined ? { hitDelayMs } : {}),
                 ...(animMs !== undefined ? { animMs } : {}),
                 ...(followUp ? { followUp } : {}),
+                ...(foeHurtBy && foeHurtBy.length > 0 ? { foeHurtBy } : {}),
             };
         }
         case 'strikeRefused': {
@@ -2274,6 +2303,11 @@ export function parseMissionPlanResponse(raw: unknown): MissionPlanResponse | nu
  * `contentsSalt` is a positive int32 when present (`freshContentsSalt`);
  * anything else refuses the run start, because a follower that rolled
  * other contents than the party's would play a different floor.
+ *
+ * `publicSeed` (an int32) and `layoutSource` (`LAYOUT_SOURCES`) travel as a
+ * pair (doc 87 §9.2.3): one without the other, or an `'offline'` word whose
+ * public seed is not `runSeed`, refuses the run start, since the follower
+ * would share a seed whose floors are not the party's.
  */
 export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (!isRecord(raw)) return null;
@@ -2289,7 +2323,11 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     const hostFirstClear = optional(raw['hostFirstClear'], flag);
     const storyBeat = optional(raw['storyBeat'], v => text(v));
     const storyFloors = optional(raw['storyFloors'], v => list(v, MAX_STORY_FLOORS, entry => id(entry)));
+    const publicSeed = optional(raw['publicSeed'], v => int(v, -0x80000000, 0x7fffffff));
+    const layoutSource = optional(raw['layoutSource'], v => (isLayoutSource(v) ? v : null));
     if (dungeonId === null || runSeed === null) return null;
+    if (bad(publicSeed) || bad(layoutSource) || (publicSeed === undefined) !== (layoutSource === undefined)) return null;
+    if (layoutSource === 'offline' && publicSeed !== (runSeed | 0)) return null;
     if (bad(partyVoteVersion) || bad(runId) || bad(floor) || bad(contentsSalt) || bad(raidWeekKey) || bad(missions) || bad(plan) || bad(hostFirstClear) || bad(storyBeat) || bad(storyFloors)) return null;
     if (plan !== undefined && plan.dungeonId !== dungeonId) return null;
     const payload: RunStartPayload = { dungeonId, runSeed };
@@ -2297,6 +2335,10 @@ export function parseRunStart(raw: unknown): RunStartPayload | null {
     if (partyVoteVersion !== undefined) payload.partyVoteVersion = partyVoteVersion;
     if (floor !== undefined) payload.floor = floor;
     if (contentsSalt !== undefined) payload.contentsSalt = contentsSalt;
+    if (publicSeed !== undefined && layoutSource !== undefined) {
+        payload.publicSeed = publicSeed;
+        payload.layoutSource = layoutSource;
+    }
     if (missions !== undefined) payload.missions = missions;
     if (plan !== undefined) payload.missionPlan = plan;
     if (raidWeekKey !== undefined) payload.raidWeekKey = raidWeekKey;

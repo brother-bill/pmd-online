@@ -1,12 +1,17 @@
 import {
+    RUN_LOADOUT_LIMITS,
+    SAVE_LIMITS,
     SuspendedRunStateSchema,
     hashString,
+    serializedSaveBytes,
+    type PmdSaveBlob,
     type RunLoadout,
     type SuspendedRunRecord,
     type SuspendedRunState,
 } from '@singularity/pmd-contracts';
 import { runItemRows, runItemRowsBeyond } from '../../../shared/lib/items/run-item-rows';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import { isLayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import {
     TUTORIAL_SKIP_ACTIVITY,
     type PmdPitPartyMember,
@@ -20,17 +25,22 @@ import {
  * return, "Use the cloud save", and the run and its whole bag were gone).
  *
  * A parked run (`pmdRunState`, written by Rest, a floor quicksave or a
- * reload mid-run) lives on this device only: the save blob has no field for
- * it, so no cloud copy ever holds one. The run's bag is IN that row, because
+ * reload mid-run) lived on this device only: the save blob had no field for
+ * it, so no cloud copy held one. The run's bag is IN that row, because
  * entering a dungeon moves the home bag into the run (`carryBagIntoRun`).
  * `SaveService.importBlob` used to clear every row before writing the cloud
  * copy, so a restore of the player's own save threw the run and its bag away
  * without a word.
  *
- * The rule now: a restore of the SAME account's save (`SyncService` decides,
+ * Now the blob carries them (`PmdSaveBlob.suspendedRuns`, job 9023): every
+ * keepable run rides each save (`suspendedRunsForBlob`), and a restore puts
+ * the cloud copy's runs back (`blobSuspendedRuns`, `mergeSuspendedRuns`).
+ *
+ * The rule: a restore of the SAME account's save (`SyncService` decides,
  * the condition known recipes and play time are kept under) keeps this
- * device's plain parked runs. A run the cloud never had is not something the
- * cloud copy can be "newer" than. What is still replaced whole:
+ * device's plain parked runs that the server has not been told about. A run
+ * the cloud never had is not something the cloud copy can be "newer" than.
+ * What is still replaced whole:
  *
  * - another account's save, a guest's, or a restore left pending: nothing of
  *   the old save is carried into a different one;
@@ -39,10 +49,12 @@ import {
  *   over another copy of them could settle it twice (765201338);
  * - the tutorial's own recovery row (`tutorialSkipSettlement`).
  *
- * `accepted` is the hook for the server copy: a run the server already
- * holds (`SuspendedRunState`, sent by Rest and leave's upload, #6247) is the
- * server copy's to keep or end. `SyncService` passes none yet, so every
- * keepable run stays on the device whatever the server holds.
+ * `accepted` is the server copy's word: the runs the save this device last
+ * agreed with the server on carried (`LastSyncedStamp.suspendedRuns`). Such a
+ * run is the server copy's to keep or end: the cloud copy still holding it
+ * puts it back, and the cloud copy without it says it ended on another
+ * device. A cloud copy from a client before the field says nothing about
+ * runs, so every keepable run stays on the device whatever it holds.
  *
  * The bottom of this file is that server copy's wire form: the state Rest
  * and leave uploads (`suspendedRunState`) and the parked row a device with no
@@ -88,21 +100,230 @@ export interface SuspendedRunNote {
      * another account's and the whole of it is replaced.
      */
     readonly keptOnCloudChoice: boolean;
+    /**
+     * Not kept, because the cloud copy says it ended on another device (the
+     * server was told about it, and the cloud save no longer carries it:
+     * `suspendedRunFate`'s `ended`), so its bag is not this device's to lose.
+     */
+    readonly endedElsewhere?: true;
 }
 
-export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean): SuspendedRunNote {
+export function suspendedRunNote(row: PmdRunState, keptOnCloudChoice: boolean, endedElsewhere = false): SuspendedRunNote {
     return {
         dungeonId: row.dungeonId,
         floor: row.floorNumber,
         items: row.inventory.reduce((sum, stack) => sum + Math.max(0, stack.count), 0),
         keptOnCloudChoice,
+        ...(endedElsewhere && !keptOnCloudChoice ? { endedElsewhere: true as const } : {}),
     };
 }
 
-// ── The server copy (#6247) ──────────────────────────────────────────────────
-
 /** The RxDB row id is the activity id, and the run-state schema bounds it. */
 const PARKED_ID_MAX = 32;
+
+// ── In the save blob (`PmdSaveBlob.suspendedRuns`, job 9023) ────────────────
+
+/**
+ * The parked runs a save carries: every keepable run (`isKeepableSuspendedRun`),
+ * newest first, each as plain JSON (an `undefined` field is no field, which
+ * `canonicalJson` would otherwise refuse). Over the contract's bound
+ * (`SAVE_LIMITS.suspendedRunsBytes`) the oldest are left out rather than the
+ * save refused: they stay on this device, as every run did before the field.
+ */
+export function suspendedRunsForBlob(rows: readonly PmdRunState[]): PmdRunState[] {
+    const newestFirst = suspendedRunsToKeep(rows).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+    const carried: PmdRunState[] = [];
+    // `[` and `]`, then each row and the comma before every row but the first.
+    let bytes = 2;
+    for (const row of newestFirst) {
+        const plain = JSON.parse(JSON.stringify(row)) as PmdRunState;
+        const cost = serializedSaveBytes(plain) + (carried.length > 0 ? 1 : 0);
+        if (bytes + cost > SAVE_LIMITS.suspendedRunsBytes) continue;
+        carried.push(plain);
+        bytes += cost;
+    }
+    return carried;
+}
+
+/**
+ * The parked runs a save blob carries, one per activity, each read field by
+ * field (`carriedRunOf`), so a row this build cannot hold is left out rather
+ * than failing the restore. Null when the blob says nothing about runs: a
+ * client from before the field, or a value that is not a list. An empty
+ * list is a save with none.
+ */
+export function blobSuspendedRuns(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): PmdRunState[] | null {
+    const raw = blob.suspendedRuns;
+    if (!Array.isArray(raw)) return null;
+    const byActivity = new Map<string, PmdRunState>();
+    for (const value of raw as unknown[]) {
+        const row = carriedRunOf(value);
+        if (!row) continue;
+        const other = byActivity.get(row.dungeonId);
+        if (!other || other.updatedAt < row.updatedAt) byActivity.set(row.dungeonId, row);
+    }
+    return [...byActivity.values()];
+}
+
+/** The `suspendedRunKey` of every run a blob carries; empty when it says nothing. */
+export function blobSuspendedRunKeys(blob: Pick<PmdSaveBlob, 'suspendedRuns'>): string[] {
+    return (blobSuspendedRuns(blob) ?? []).map(suspendedRunKey);
+}
+
+/**
+ * A same-account restore's runs: the device's rows it leaves in place
+ * (`keep`), and the cloud copy's rows it writes (`adopt`).
+ *
+ * - A cloud copy that says nothing about runs (`server` null) leaves every
+ *   keepable run where it is and writes none.
+ * - Otherwise a device row the server was never told about (not in
+ *   `accepted`) stays: it is newer than the cloud copy, or another run, and
+ *   it wins over the cloud copy's run of the same activity.
+ * - A device row the server WAS told about is the cloud copy's word: its
+ *   run of that activity replaces it, and none ends it (it ended on another
+ *   device, whose save the restore brings).
+ * - Every cloud run of an activity the device keeps no run of is written.
+ */
+export function mergeSuspendedRuns(
+    local: readonly PmdRunState[],
+    server: readonly PmdRunState[] | null,
+    accepted: ReadonlySet<string>,
+): { readonly keep: PmdRunState[]; readonly adopt: PmdRunState[] } {
+    if (server === null) return { keep: suspendedRunsToKeep(local), adopt: [] };
+    const keep = suspendedRunsToKeep(local, accepted);
+    const kept = new Set(keep.map(row => row.dungeonId));
+    return { keep, adopt: server.filter(row => !kept.has(row.dungeonId)) };
+}
+
+/**
+ * The cloud copy's runs to write into the device BEFORE the restore-or-keep
+ * question is raised (owner direction 2026-12-09), so that neither answer
+ * can lose them and the expedition board offers the rejoin meanwhile:
+ *
+ * - a run of an activity the device holds no row of, unless the server was
+ *   told about it (`accepted`): then this device ended it since, and writing
+ *   it back would hand its bag out twice under "Keep this device's save";
+ * - a run replacing the device's own of the same activity, when the server
+ *   was told about the device's (it is the cloud copy's word on that run,
+ *   played on since on another device).
+ *
+ * Never over a row that is not a plain parked run (a rescue, the tutorial's).
+ */
+export function cloudRunsToAdopt(
+    local: readonly PmdRunState[],
+    server: readonly PmdRunState[] | null,
+    accepted: ReadonlySet<string>,
+): PmdRunState[] {
+    if (server === null) return [];
+    const byActivity = new Map(local.map(row => [row.dungeonId, row]));
+    return server.filter(run => {
+        const own = byActivity.get(run.dungeonId);
+        if (!own) return !accepted.has(suspendedRunKey(run));
+        return isKeepableSuspendedRun(own) && accepted.has(suspendedRunKey(own)) && suspendedRunKey(own) !== suspendedRunKey(run);
+    });
+}
+
+/**
+ * What "Use the cloud save" does to one of the device's parked runs, by the
+ * rules of `mergeSuspendedRuns`: `kept` (its own, or the cloud copy's version
+ * of the same run), `ended` (the server was told about it and the cloud copy
+ * no longer holds it: it ended on another device), or `lost` (the save on the
+ * device is not this account's, and is replaced whole).
+ */
+export function suspendedRunFate(
+    row: PmdRunState,
+    context: {
+        readonly sameAccount: boolean;
+        readonly server: readonly PmdRunState[] | null;
+        readonly accepted: ReadonlySet<string>;
+    },
+): 'kept' | 'ended' | 'lost' {
+    if (!context.sameAccount) return 'lost';
+    if (context.server === null || !context.accepted.has(suspendedRunKey(row))) return 'kept';
+    return context.server.some(run => run.dungeonId === row.dungeonId) ? 'kept' : 'ended';
+}
+
+/**
+ * One parked row of a blob's `suspendedRuns`, as this build holds it, or
+ * null. Opaque on the wire (the contract's `z.unknown()`), so every field is
+ * read the way `pmdRunStateSchema` would accept it, and a field that does not
+ * read is left out (each has its absent meaning on `PmdRunState`). Only a
+ * plain parked run reads: never a rescue's, never the tutorial's. The row id
+ * is its activity, and `updatedAt` is kept as written, so the row names the
+ * same run on every device (`suspendedRunKey`).
+ */
+export function carriedRunOf(value: unknown): PmdRunState | null {
+    if (!isRecord(value)) return null;
+    const dungeonId = value['dungeonId'];
+    if (typeof dungeonId !== 'string' || dungeonId.length === 0 || dungeonId.length > PARKED_ID_MAX) return null;
+    if (dungeonId === TUTORIAL_SKIP_ACTIVITY || value['status'] !== 'active' || value['tutorialSkipSettlement'] !== undefined) {
+        return null;
+    }
+    const runSeed = finite(value['runSeed']);
+    const floorNumber = wholeIn(value['floorNumber'], 1, RUN_LOADOUT_LIMITS.maxFloor);
+    const belly = finite(value['belly']);
+    const inventory = inventoryOf(value['inventory']);
+    const updatedAt = value['updatedAt'];
+    if (runSeed === undefined || floorNumber === undefined || belly === undefined || !inventory) return null;
+    if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null;
+    return {
+        id: dungeonId,
+        dungeonId,
+        runSeed,
+        floorNumber,
+        belly,
+        inventory,
+        status: 'active',
+        rescueJobId: null,
+        ...optional('publicSeed', int32(value['publicSeed'])),
+        ...optional('layoutSource', isLayoutSource(value['layoutSource']) ? value['layoutSource'] : undefined),
+        ...optional('party', partyOf(value['party'])),
+        ...optional('turnCount', finite(value['turnCount'])),
+        ...optional('turnsOnFloor', finite(value['turnsOnFloor'])),
+        ...optional('shopHostile', typeof value['shopHostile'] === 'boolean' ? value['shopHostile'] : undefined),
+        ...optional('shopTheftValue', finite(value['shopTheftValue'])),
+        ...optional('money', finite(value['money'])),
+        ...optional('mode', modeOf(value['mode'])),
+        ...optional('pitParty', pitPartyOf(value['pitParty'])),
+        ...optional('lootedTiles', stringsOf(value['lootedTiles'])),
+        ...optional('trapUses', trapUsesOf(value['trapUses'])),
+        ...optional('raidWeekKey', typeof value['raidWeekKey'] === 'string' ? value['raidWeekKey'] : undefined),
+        ...optional('restedBellyBonus', finite(value['restedBellyBonus'])),
+        ...optional('maxBellyRaise', wholeIn(value['maxBellyRaise'], 0, 1000)),
+        ...optional('moveRankPoints', moveRankPointsOf(value['moveRankPoints'])),
+        ...optional('cafeMeal', cafeMealOf(value['cafeMeal'])),
+        ...optional('storyDescentBeat', storyDescentBeatOf(value['storyDescentBeat'])),
+        updatedAt,
+    };
+}
+
+/** A parked bag, stack by stack; a stack that does not read is left out, as `runItemRows` leaves it out. */
+function inventoryOf(value: unknown): PmdRunState['inventory'] | undefined {
+    if (!Array.isArray(value)) return undefined;
+    const stacks: PmdRunState['inventory'] = [];
+    for (const stack of value as unknown[]) {
+        if (!isRecord(stack)) continue;
+        const itemKey = stack['itemKey'];
+        const count = wholeIn(stack['count'], 1, RUN_LOADOUT_LIMITS.rowQtyMax);
+        if (typeof itemKey !== 'string' || itemKey.length === 0 || itemKey.length > RUN_LOADOUT_LIMITS.itemIdChars) continue;
+        if (count === undefined) continue;
+        stacks.push({ itemKey, count, ...(typeof stack['sticky'] === 'boolean' ? { sticky: stack['sticky'] } : {}) });
+    }
+    return stacks;
+}
+
+function moveRankPointsOf(value: unknown): Record<string, number> | undefined {
+    if (!isRecord(value)) return undefined;
+    const points: Record<string, number> = {};
+    for (const [move, earned] of Object.entries(value)) {
+        const whole = wholeIn(earned, 1, 250);
+        if (whole === undefined) return undefined;
+        points[move] = whole;
+    }
+    return points;
+}
+
+// ── The server copy (#6247) ──────────────────────────────────────────────────
 
 /**
  * Rest and leave's run, as `PutSaveRequest.suspendedRun` carries it: the
@@ -149,6 +370,8 @@ export function suspendedRunState(
 function detailsSmallestLast(row: PmdRunState): ParkedRunDetail[] {
     const whole: ParkedRunDetail = {
         runSeed: row.runSeed,
+        publicSeed: row.publicSeed,
+        layoutSource: row.layoutSource,
         party: row.party,
         turnCount: row.turnCount,
         turnsOnFloor: row.turnsOnFloor,
@@ -176,6 +399,8 @@ type ParkedRunDetail = Partial<
     Pick<
         PmdRunState,
         | 'runSeed'
+        | 'publicSeed'
+        | 'layoutSource'
         | 'party'
         | 'turnCount'
         | 'turnsOnFloor'
@@ -222,6 +447,10 @@ export function parkedRunOf(record: SuspendedRunRecord): Omit<PmdRunState, 'id' 
         inventory: record.bag.map(row => ({ itemKey: row.itemId, count: row.qty, sticky: false })),
         status: 'active',
         rescueJobId: null,
+        // A record with no seed of its own has no public seed either: the
+        // derived one plays offline (`runSeedsOf` reads the absence so).
+        ...optional('publicSeed', finite(detail['runSeed']) === undefined ? undefined : int32(detail['publicSeed'])),
+        ...optional('layoutSource', finite(detail['runSeed']) !== undefined && isLayoutSource(detail['layoutSource']) ? detail['layoutSource'] : undefined),
         ...optional('party', partyOf(detail['party'])),
         ...optional('turnCount', finite(detail['turnCount'])),
         ...optional('turnsOnFloor', finite(detail['turnsOnFloor'])),
@@ -246,6 +475,11 @@ function optional<K extends string, V>(key: K, value: V | undefined): Partial<Re
 
 function finite(value: unknown): number | undefined {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+}
+
+/** A public seed as a run holds it: a whole number in the int32 range. */
+function int32(value: unknown): number | undefined {
+    return wholeIn(value, -0x80000000, 0x7fffffff);
 }
 
 function wholeIn(value: unknown, min: number, max: number): number | undefined {

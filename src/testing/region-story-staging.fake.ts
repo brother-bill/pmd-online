@@ -11,8 +11,10 @@ import { fakeCrashReports } from './fake-crash-reports';
  * `events` (`spawn:<species>`, `walk:<species>`, `place:<species>`,
  * `turn:<species>`, `emote:<species>:<glyph>`, `sparkle:<species|point>`,
  * `say:<key>`, `sfx:<key>`, `pan`, `cut`, `fade-out`, `lamp:<alpha>`,
- * `player:shown|hidden`, `restore-camera`), the keys said, the bodies stood
- * up and struck, and the grade's and the lamp's parts. Every wait resolves at
+ * `prop:<texture key>@<x>,<y>`, `player:shown|hidden`, `restore-camera`),
+ * the keys said, the bodies stood up and struck, the props laid, and the
+ * grade's and the lamp's parts. A line's cue (`onShow`) runs just before its
+ * `say:` event. Every prop loads unless it is `missing`. Every wait resolves at
  * once. For the scene's own spec, beside its ground run (`region-stage-cases.ts`).
  */
 
@@ -42,6 +44,14 @@ export interface FakeRegionPart {
     alpha: number;
 }
 
+/** A prop a scene laid on the map (`placeMapProp`). */
+export interface FakeRegionProp {
+    key: string;
+    at: StagePoint;
+    scale: number;
+    destroyed: boolean;
+}
+
 /** What `regionStoryStaging` hands a spec. */
 export interface RegionStoryStaging {
     ctx: RegionStoryContext;
@@ -52,6 +62,7 @@ export interface RegionStoryStaging {
     removed: FakeRegionActor[];
     grade: FakeRegionPart[];
     lamp: FakeRegionPart[];
+    props: FakeRegionProp[];
     camera: { stopFollow: Mock; centerOn: Mock; fadeOut: Mock; fadeIn: Mock };
     stage: { ensureLoaded: Mock; spawn: Mock; place: Mock; remove: Mock };
     director: { panTo: Mock; wait: Mock; emote: Mock; sparkle: Mock };
@@ -72,6 +83,8 @@ export function regionStoryStaging(opts: {
     const removed: FakeRegionActor[] = [];
     const grade: FakeRegionPart[] = [];
     const lamp: FakeRegionPart[] = [];
+    const props: FakeRegionProp[] = [];
+    let loadError: ((file: { key: string }) => void) | undefined;
     const fadeListeners: (() => void)[] = [];
     const camera = {
         stopFollow: vi.fn(),
@@ -111,10 +124,35 @@ export function regionStoryStaging(opts: {
         }),
         killTweensOf: () => undefined,
     };
+    const image = (x: number, y: number, key: string) => {
+        events.push(`prop:${key}@${x},${y}`);
+        const made = {
+            ...{ key, at: { x, y }, scale: 1, destroyed: false },
+            setScale: (scale: number) => {
+                made.scale = scale;
+                return made;
+            },
+            setDepth: () => made,
+            destroy: () => void (made.destroyed = true),
+        };
+        props.push(made);
+        return made;
+    };
     const scene = {
         cameras: { main: camera },
-        add: { rectangle: () => part(grade, 'grade'), circle: () => part(lamp, 'lamp') },
+        add: { rectangle: () => part(grade, 'grade'), circle: () => part(lamp, 'lamp'), image },
         tweens,
+        // Story props (`loadStoryProp`): held at once, unless missing.
+        assetUrl: (path: string) => path,
+        load: {
+            once: () => undefined,
+            on: (_event: string, fn: (file: { key: string }) => void) => void (loadError = fn),
+            off: () => undefined,
+            // A missing prop is a load error.
+            image: (key: string) => loadError?.({ key }),
+            isLoading: () => true,
+        },
+        textures: { exists: (key: string) => !opts.missing?.some(name => key.includes(name)) },
     };
     const place = (actor: FakeRegionActor, at: StagePoint) => {
         actor.position = { ...at };
@@ -171,6 +209,8 @@ export function regionStoryStaging(opts: {
             for (const line of lines) {
                 const key = text(line);
                 if (opts.failOn === key) throw new Error(`a beat threw at ${key}`);
+                // A line's cue runs as it shows (`cueLines`), just before it is said.
+                if (typeof line !== 'string') line.onShow?.();
                 said.push(key);
                 events.push(`say:${key}`);
             }
@@ -186,7 +226,7 @@ export function regionStoryStaging(opts: {
     const find = (species: string) => actors.find(actor => actor.species === species);
     /** The index of the first event matching, or -1. */
     const at = (event: string) => events.indexOf(event);
-    return { ctx: ctx as unknown as RegionStoryContext, raw: ctx, events, said, actors, removed, grade, lamp, camera, stage, director, find, at };
+    return { ctx: ctx as unknown as RegionStoryContext, raw: ctx, events, said, actors, removed, grade, lamp, props, camera, stage, director, find, at };
 }
 
 /** A region scene double for `RegionScene.tellRegionStory`, recording what it played and where it went. */

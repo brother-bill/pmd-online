@@ -31,6 +31,8 @@ export interface RunResume {
     restedBellyBonus?: number;
     /** Max belly the run's apples raised (the store's `maxBellyRaise`); absent = 0. */
     maxBellyRaise?: number;
+    /** Move rank points the run earned and had not banked when it was parked (doc 87 §5); absent = none. */
+    moveRankPoints?: Record<string, number>;
     /** The Zosma café meal the run took (doc 75 §4.3), with its buff's floors left on the saved floor; absent = none. */
     cafeMeal?: CafeMealRun;
     /**
@@ -67,6 +69,7 @@ export function parkedRunResume(state: PmdRunState, floor: number): RunResume {
         lootedTiles: state.lootedTiles,
         trapUses: state.trapUses,
         maxBellyRaise: state.maxBellyRaise,
+        moveRankPoints: state.moveRankPoints,
         money: state.money,
     };
 }

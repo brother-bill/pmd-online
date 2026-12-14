@@ -111,7 +111,7 @@
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-catalog.ts": {
-            "count": 189,
+            "count": 191,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-diff.ts": {
@@ -402,6 +402,10 @@
             "count": 1,
             "reason": "internal 1: aria-keyshortcuts token values (ARIA key names, not prose)"
         },
+        "src/app/features/player-stories/lib/keeper-to-pack.ts": {
+            "count": 4,
+            "reason": "internal 4: a converted Keeper scene's premise wording, a working description nothing shows a player yet; PS-9 keys it before a template ships, since no template may hold inline text (doc 90 §1.6, as built by PS-2)"
+        },
         "src/app/features/player-stories/lib/validate-pack.ts": {
             "count": 36,
             "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
@@ -459,11 +463,11 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 627,
+            "count": 648,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {
-            "count": 15,
+            "count": 17,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-stage/story-stage-catalog.ts": {
@@ -595,7 +599,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1388,
+            "count": 1397,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -679,8 +683,8 @@
             "reason": "internal 3: doc field why (why the NPC has no talk), never rendered"
         },
         "src/app/shared/config/town/world-map.config.ts": {
-            "count": 2,
-            "reason": "internal 2: terrain is the painter's brief (interface says not UI text), never rendered"
+            "count": 3,
+            "reason": "internal 3: terrain is the painter's brief (interface says not UI text), never rendered"
         },
         "src/app/shared/config/trap-table.ts": {
             "count": 2,

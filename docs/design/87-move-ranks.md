@@ -162,6 +162,14 @@ Multitalent's +5, and the two stack.
   farm a rank.
 - **Points stop at 250**, rank 5's threshold, so the stored number stays
   small.
+- **What counts as a use** (**Behavior (decided)** by MR-4): a cast
+  whose strike took HP off a body of the other side, credited once per use
+  at the strike that first did. A weather double strike (Chlorophyll,
+  Swift Swim) repeats the same use and earns nothing more; each move of a
+  linked chain is its own use. Only a body carrying the team's ranks earns:
+  the leader and the player's own roster partners (`earnsMoveRank` in
+  `turn-engine.ts`). The per-floor count starts over on each floor walked
+  onto, not on a leader switch, which rebuilds the same floor.
 - **Pace:** a team's main attack used about four times a floor reaches
   rank 3 in about one 12-floor run and rank 5 in five or six such runs. A
   move used
@@ -255,6 +263,14 @@ with itself.
   experience (floor advance, run end). A failed run keeps the points it
   earned, as DX does. A suspended run's unbanked points ride its quicksave
   (`pmdRunState`, one optional number record), so a reload loses nothing.
+  **Behavior (decided)** by MR-4: the run's points live in a
+  `MoveRankLedger` on `DungeonRunService` (a fresh one each run start, none
+  in a dojo bout or a spar). The bank is `persistLeader`, which a floor
+  advance, a Rest, the run's end and the tutorial's return already call,
+  and it hands the points over before its first await, so the quicksave
+  written after it never carries them twice. An SOS freeze carries none:
+  the run's end banked them first. The Pit banks too, though it writes no
+  roster progress.
 
 ## 6. Multiplayer
 
@@ -283,6 +299,27 @@ with itself.
   same trust the sheet already gives its stats and its level, at most +10%
   power and +4 accuracy, so it adds no new kind of cheat. The dojo uses
   rank 1, so the one surface with a verified seat never reads it.
+- **How the sheet carries them** (**Behavior (decided)** by MR-5). The
+  owner sends `moveRanks` only when a slot stands above rank 1, and the
+  field is whole, like `formeSpecies`: a sheet without it is every move at
+  rank 1, never "keep the mirror's". `parseCombatSheet` reads an entry that
+  is not a finite number as rank 1, keeps the first four slots of a longer
+  list, and drops a field that is not a list, so a rank never costs the
+  strike it rides. `sealCombatSheet` drops the field, so a seat on the mat
+  fights at rank 1 whatever it sends.
+- **How the owner knows what to earn** (**Behavior (decided)** by MR-5). A
+  linked chain's swings do not say which move each one was, so the host
+  adds `foeHurtBy` to `strikeResolved`: the moves whose own swing took HP
+  off an enemy-side body, once each, in cast order. It reports what
+  happened and earns nothing. The owner earns one point for each listed
+  move that its action cast (the move, or the chain it heads), through the
+  same ledger, per-floor cap and rank-up as a strike it resolved itself,
+  when the strike's log has printed. A host from before the field sends no
+  list, so a teammate under it earns no points that run. A strike answered
+  after the owner stopped waiting earns nothing, as it applies no self
+  effects either. The host gathers the list through a swing observer, not
+  a field of the resolution, so `party-strike.golden.json` is unchanged; the
+  ranked script is its own fixture, `party-strike.ranked.golden.json`.
 
 ## 7. What the player sees
 

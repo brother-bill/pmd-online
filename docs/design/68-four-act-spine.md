@@ -2004,12 +2004,22 @@ screen with a flare). What is still missing (each under Open items):
 - **Owed (item 5b, #6488): party story runs.** The chase is solo (a party gets the
   Partner's "that chase is ours" line). A host-driven story run in a party
   (§3.8) is the next step.
-- **Owed (item 5b, #6489): the fight's tells.** Zangoose apologizing after every
-  hit it lands, Sableye's brag lines and Nib never targeting the Partner
-  are not in the boss AI yet; the scene around the fight says them instead.
-- **Owed (item 3, #6489): Latios's harder or easier fight by `latias-home`.** The
-  scene varies by the choice (Latias enters and fights beside you, or
-  Latios fights alone); the fight's numbers do not yet.
+- **Done (item 5b, #6489, 2026-12-13): the fight's tells.** Each crew member
+  of the Back Lanes run carries a `tell` (`story-runs.config.ts`), played by
+  the boss floor (`lib/boss/crew-tells.ts`): Zangoose says one of four
+  apologies in the dungeon log after every strike that lands a hit on the
+  team, Sableye one of four brags the same way (each member's lines in
+  turn, no RNG), and Nib never targets the Partner and never fires a move
+  that would catch them (`DungeonEntity.spares`, read by the enemy AI's
+  target search and its friendly-fire check). The lines are
+  `dungeon.log.boss.tell.*`, in all three packs.
+- **Done (item 3, #6489, 2026-12-13): Latios's harder or easier fight by
+  `latias-home`.** The row's `hpByChoice` (`boss-encounters.config.ts`)
+  brings Latios in with `BALANCE.latiasHomeHpScale` of his HP: 1.2 when
+  Latias stayed home (he holds the mountain alone), 0.8 when she came (she
+  reached him first). Only on `act2.latios`'s own fight, never a revisit,
+  and solo only, as `loyal-mercy` is: a party's clients must agree on every
+  boss's HP.
 - **Done (item 3, art pass 2): Lugia's cameo** is its own sprite gliding
   small over the `faraway-sea` painting after Ho-Oh's reward (see below),
   not the title-screen staging.
@@ -2056,11 +2066,15 @@ half) and the old well ends on the act-complete card. The
   not built.
 - **Done (item 6): festival chatter** (see below). The festival is never
   pushed, only nudged (`story.campaign.nudge.festival`).
-- **Owed (§3.9, #6489): story beacons** on Wish Cave's and the lake trio's floors
-  are not built; the scenes play on the boss floor.
+- **Done (§3.9, #6489; closed by the owner 2026-12-13): story beacons** on
+  Wish Cave's and the lake trio's dungeons. The beacons this note asked for
+  are the Dungeon Gate's and the world map's "Story waits" lamps (doc 69
+  G5 and R3), which already light all four while their scene waits. The
+  scenes stay on the boss floor by the owner's call: no mid-run scene is
+  added, and the four dungeons (12 to 16 floors) are no story descent.
 - **Done for boss floors (§3.8): party witnessing and 75% credit** (see
   below and §3.8). Hub scenes still play per client.
-- **Done (item 5c), but for Mewtwo: the epilogue (A2-5e)** (see below).
+- **Done (item 5c): the epilogue (A2-5e)** (see below; Mewtwo since 2026-12-13).
 
 **Built 2026-11-03 (the last non-art pieces of Act 2):**
 
@@ -2082,8 +2096,17 @@ half) and the old well ends on the act-complete card. The
   Story page lists it as "The Toll: Epilogue". Spec: `act2-epilogue.spec.ts`.
 - **Festival crowd lines**: fourteen townsfolk say one lantern line each on
   the pier, in the festival scene itself (`ACT2_FESTIVAL_LINES.crowd`).
-- **Owed (A2-5e, #6489): Mewtwo pays off** is still planned: it needs a revisit
-  home in Western Cave, long cleared by Act 2.
+- **Done (A2-5e, #6489, 2026-12-13): Mewtwo pays off.** A third epilogue beat,
+  `act2.epilogue.mewtwo`, whose home is Western Cave's boss floor (requires
+  `act1.mewtwo`). The director hands it to the next VISIT, so a long-cleared
+  cave is its home after all: the row's `story` plays `MEWTWO_PAYOFF` (R34's
+  "So. You found who called you." lines, then a new outro, "The small ones
+  are always the loudest."), and `MEWTWO_HEARD` every visit after. The plain
+  revisit no longer says the called lines itself. The square nudges
+  (`story.campaign.nudge.mewtwo-epilogue`). The beat is required for the
+  epilogue, so a save whose epilogue was stamped complete before it existed
+  still has it due. The story line (`story-timeline.ts`) plays a due beat
+  whose dungeon is already cleared on a revisit step.
 - **Owed (item 5c, #6490): the Kecleon board quest** (`kecleon-messages`) is not
   built; when it is, gate the dinner on it (doc: "if the team carried both
   messages"). Until then the dinner is gated on `square.post-intro`, the
@@ -2132,7 +2155,11 @@ plus reuse, 160 plan generations, $0 of credits):**
   - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
     `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
     and tells them over the Saltlight backdrop only while the region's
-    painting does not load. Region icons are doc 69 §8.2's. No region quest
+    painting does not load. A4-1a moved onto `HarrowfieldScene` the same
+    day, and on 2026-12-13 A3-1a onto `HalfturnScene`, A3-7a and A3-7c onto
+    `ObservatoryScene`, and A4-2a and Kirlia's masks talk onto
+    `LastlightScene` (doc 70 §14.1, doc 71 §15 item 20), each handed over
+    by the square the same way. Region icons are doc 69 §8.2's. No region quest
     board and no region dungeon doors yet (#6491).
 - **Backdrops for the over-black beats** (`features/story/scenes/story-backdrops.ts`):
   `overBackdrop(scene, name)` loads `feature/story/<name>.png` and draws it
@@ -2698,6 +2725,8 @@ the owner may revisit:
 ## Open items
 
 Checked against the code on 2026-12-12. Act 2 is built and released (§3.2);
+#6489 (Team Rascal's tells, Latios by `latias-home`, Mewtwo's pay-off, the
+story beacons) was closed on 2026-12-13;
 this is what the design still leaves undone, and the owner's one open
 question.
 
@@ -2711,11 +2740,6 @@ question.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
   party (the Back Lanes chase is solo), and the skip for a key scene a guest
   has already witnessed.
-- #6489 **Act 2's story pieces left** (§3.2): Team Rascal's tells in the boss
-  AI (Zangoose's apologies, Sableye's brags, Nib never targeting the
-  Partner); Latios's fight by `latias-home`; Wish Cave's and the lake trio's
-  scenes on a run floor rather than only the boss floor; Mewtwo's pay-off
-  (A2-5e, `status: 'planned'`), which needs a revisit home in Western Cave.
 - #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
   dinner gated on it instead of `square.post-intro`.
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room

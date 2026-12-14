@@ -20,11 +20,17 @@ export class SaveCarriedWallet implements CarriedWallet {
     constructor(
         private readonly save: WalletSave,
         private readonly reports: WalletReports,
-        private readonly isDojo: () => boolean = () => false,
+        /**
+         * A run that keeps nothing (`DungeonRunService.keepsNothing`: a dojo
+         * bout, a seeded run) carries no wallet: Kecleon sells against the
+         * run's own Poké alone, so the save's money never reaches a run that
+         * sends nothing home (doc 87 §4.1).
+         */
+        private readonly noWallet: () => boolean = () => false,
     ) {}
 
     read(): Promise<number> {
-        if (this.isDojo()) return Promise.resolve(0);
+        if (this.noWallet()) return Promise.resolve(0);
         const money = this.queue
             .then(() => this.save.findProfile())
             .then(profile => Math.max(0, (profile?.money ?? 0) - this.pending));
@@ -61,7 +67,7 @@ export function provideCarriedWallet(): Provider {
         provide: CARRIED_WALLET,
         useFactory: () => {
             const runs = inject(DungeonRunService);
-            return new SaveCarriedWallet(inject(SaveService), inject(CrashReportService), () => runs.isDojo());
+            return new SaveCarriedWallet(inject(SaveService), inject(CrashReportService), () => runs.keepsNothing());
         },
     };
 }

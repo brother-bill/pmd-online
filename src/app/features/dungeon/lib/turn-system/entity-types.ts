@@ -453,6 +453,14 @@ export interface DungeonEntity {
      */
     hearsPerishSong?: boolean;
     /**
+     * Entity ids this body never attacks (doc 68 §2.4: Nib never targets
+     * the Partner). The AI's target search walks past them and refuses any
+     * move that would catch one (`EnemyAI.findTarget`, `wouldHitOwnSide`).
+     * Set by the boss floor on a story crew member; absent on everything
+     * else, which therefore decides exactly as before.
+     */
+    spares?: ReadonlySet<string>;
+    /**
      * Weekly raid boss — harder scalar, wider BP cap, an enrage phase, and a
      * Haze-effect reset of a heavily boosted foe (`EnemyAI.raidStageReset`).
      */
@@ -1003,6 +1011,15 @@ export interface MoveSlotSnapshot {
      * wheel's (#471 owns the wheel's rendering — this is the state it reads).
      */
     linkedToNext?: boolean;
+    /**
+     * The team's rank points for this move (doc 87 §7, MR-6): banked and
+     * earned this run, off the run's ledger, so the move lists draw its rank
+     * chip and exp bar live. Set on the leader's and a roster partner's
+     * slots only, the bodies that carry the team's ranks; absent on a story
+     * guest's, an escort's and a foe's, and on every slot when the run keeps
+     * no ledger (a dojo bout, a spar), where no row shows a rank.
+     */
+    rankPoints?: number;
 }
 
 export interface DungeonEntitySnapshot {

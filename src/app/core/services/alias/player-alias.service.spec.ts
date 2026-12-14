@@ -197,4 +197,122 @@ describe('PlayerAliasService', () => {
             expect(service.helper()).toBe(true);
         });
     });
+
+    describe('setName: PUT /pmd/players/me/name (Settings → Account → Display name)', () => {
+        const NAME_URL = '/api/pmd/players/me/name';
+        const answer = (alias: string, nextChangeAt: string | null = '2026-12-20T10:00:00.000Z') => ({
+            card: { ...CARD, alias },
+            name: alias === CARD.alias ? null : alias,
+            pseudonym: CARD.alias,
+            nextChangeAt,
+        });
+
+        it('sends the raw name and stores the card it answers, so the account line moves', async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+            await loaded;
+
+            const saving = service.setName('Blaze');
+            const request = answerPmdApi(http, 'PUT', NAME_URL, { body: answer('Blaze') });
+
+            await expect(saving).resolves.toEqual({
+                ok: true,
+                alias: { name: 'Blaze', avatar: 'Charizard' },
+                chosen: 'Blaze',
+                nextChangeAt: '2026-12-20T10:00:00.000Z',
+            });
+            expect(request.request.body).toEqual({ name: 'Blaze' });
+            expect(request.request.withCredentials).toBe(true);
+            expect(service.alias()).toEqual({ name: 'Blaze', avatar: 'Charizard' });
+            // The shared read's cached card is dropped: the next load asks again.
+            const again = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: { ...CARD, alias: 'Blaze' } });
+            await again;
+        });
+
+        it('sends null for the pseudonym again', async () => {
+            const { service, http } = build(true);
+            const saving = service.setName(null);
+            const request = answerPmdApi(http, 'PUT', NAME_URL, { body: answer(CARD.alias, null) });
+            await expect(saving).resolves.toMatchObject({ ok: true, chosen: null, nextChangeAt: null });
+            expect(request.request.body).toEqual({ name: null });
+            expect(service.alias()?.name).toBe(CARD.alias);
+        });
+
+        it("reads the 429 name-cooldown and its nextChangeAt, and leaves the card as it was", async () => {
+            const { service, http } = build(true);
+            const loaded = service.load();
+            answerPmdApi(http, 'GET', CARD_URL, { body: CARD });
+            await loaded;
+
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, {
+                status: 429,
+                body: { code: 'name-cooldown', message: 'name-cooldown', nextChangeAt: '2026-12-18T09:30:00.000Z' },
+            });
+            await expect(saving).resolves.toEqual({ ok: false, reason: 'cooldown', nextChangeAt: '2026-12-18T09:30:00.000Z' });
+            expect(service.alias()?.name).toBe(CARD.alias);
+        });
+
+        it('tells the route rate limit (a 429 with no name-cooldown) apart from the cooldown', async () => {
+            const { service, http } = build(true);
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { status: 429, body: { message: 'ThrottlerException: Too Many Requests' } });
+            await expect(saving).resolves.toEqual({ ok: false, reason: 'rate-limited' });
+        });
+
+        it("reads the 400 name-invalid's reason, and an unknown reason as none", async () => {
+            const { service, http } = build(true);
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { status: 400, body: { code: 'name-invalid', message: 'name-invalid', reason: 'filtered' } });
+            await expect(saving).resolves.toEqual({ ok: false, reason: 'invalid', problem: 'filtered' });
+
+            const later = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { status: 400, body: { code: 'name-invalid', message: 'name-invalid', reason: 'new-rule' } });
+            await expect(later).resolves.toEqual({ ok: false, reason: 'invalid', problem: null });
+        });
+
+        it('answers a 5xx or a body it cannot read as failed', async () => {
+            const { service, http } = build(true);
+            const down = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { status: 503, body: null });
+            await expect(down).resolves.toEqual({ ok: false, reason: 'failed' });
+
+            const odd = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { body: { card: { userId: 'seven' } } });
+            await expect(odd).resolves.toEqual({ ok: false, reason: 'failed' });
+        });
+
+        it('sends nothing signed out', async () => {
+            const { service, http } = build(false);
+            await expect(service.setName('Blaze')).resolves.toEqual({ ok: false, reason: 'signed-out' });
+            http.expectNone(NAME_URL);
+        });
+
+        it('never lets a card read begun before the change land over the new name', async () => {
+            const { service, http } = build(true);
+            const reading = service.load();
+            const read = http.expectOne({ method: 'GET', url: CARD_URL });
+
+            const saving = service.setName('Blaze');
+            answerPmdApi(http, 'PUT', NAME_URL, { body: answer('Blaze') });
+            await saving;
+            read.flush(CARD);
+            await reading;
+
+            expect(service.alias()?.name).toBe('Blaze');
+        });
+
+        it("keeps another account's answer off the card when the account changed meanwhile", async () => {
+            const { service, http, user, auth } = build(true);
+            const saving = service.setName('Blaze');
+            const request = http.expectOne({ method: 'PUT', url: NAME_URL });
+            user.set({ id: CARD.userId + 1 });
+            auth.accountVersion += 1;
+            request.flush(answer('Blaze'));
+            await expect(saving).resolves.toMatchObject({ ok: true });
+            expect(service.alias()).toBeNull();
+        });
+    });
 });

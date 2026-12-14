@@ -428,7 +428,7 @@
           "type": "",
           "x": 112,
           "y": 224,
-          "width": 24,
+          "width": 12,
           "height": 8,
           "rotation": 0,
           "visible": true
@@ -472,7 +472,7 @@
           "type": "",
           "x": 112,
           "y": 232,
-          "width": 32,
+          "width": 20,
           "height": 8,
           "rotation": 0,
           "visible": true

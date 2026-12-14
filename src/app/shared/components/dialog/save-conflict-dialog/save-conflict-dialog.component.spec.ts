@@ -125,6 +125,16 @@ describe('SaveConflictDialogComponent', () => {
             ]);
         });
 
+        it('says when the cloud save shows the run already ended on another device (job 9023)', async () => {
+            const { el } = await render({
+                ...saves,
+                suspendedRuns: [{ dungeonId: 'sky-tower', floor: 12, items: 9, keptOnCloudChoice: false, endedElsewhere: true }],
+            });
+            expect(lines(el)).toEqual([
+                "This device's save has an expedition in Sky Tower (B12F) that has already ended on another device, as your cloud save shows. Using the cloud save ends it here too. Keeping this device's save keeps it.",
+            ]);
+        });
+
         it('says nothing more with no parked run', async () => {
             const { el } = await render(saves);
             expect(el.querySelector('.suspended-runs')).toBeNull();

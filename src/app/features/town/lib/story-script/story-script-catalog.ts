@@ -52,6 +52,8 @@ import {
     ENTEI_FIRST,
     MEW_AHEAD,
     MEW_FIGHT_OUTRO,
+    MEWTWO_HEARD,
+    MEWTWO_PAYOFF,
     RAIKOU_FIRST,
     SUICUNE_FIRST,
     ZAPDOS_FIRST,
@@ -123,7 +125,7 @@ import {
 } from '../../scenes/district/act2-festival-cutscene';
 import { ACT2_DINNER_CAST, ACT2_DINNER_LINES } from '../../scenes/hub-world/act2-kecleon-dinner';
 import { ACT2_SALTLIGHT_EPILOGUE_CAST, ACT2_SALTLIGHT_EPILOGUE_LINES } from '../../scenes/district/act2-saltlight-epilogue';
-import { KECLEON_DINNER_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { KECLEON_DINNER_BEAT, MEWTWO_PAYOFF_BEAT, SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../../story/config/story-runs.config';
 import {
     ARCEUS_FIRST,
@@ -1651,11 +1653,6 @@ function lanternOwnerName(owner: string): string {
 }
 const L_WELL = ACT2_WELL_LINES;
 
-/** A scene doc 68 describes and no file plays yet. */
-function planned(id: string, title: string, where: string, beatId: string | undefined, synopsis: string, dungeonId?: string): ScriptScene {
-    return { id, title, where, ...(beatId ? { beatId } : {}), ...(dungeonId ? { dungeonId } : {}), status: 'planned', synopsis, entries: [] };
-}
-
 const ACT2: ScriptSection = {
     id: 'act2',
     title: 'Act 2 · The Toll',
@@ -1995,8 +1992,21 @@ const ACT2: ScriptSection = {
         { id: 'revisit-uxie', title: 'Uxie, again', where: "Foggy Forest boss floor, every visit after Act 2's scene (UXIE_REVISIT).", dungeonId: 'foggy-forest', entries: keeperSceneEntries(UXIE_REVISIT, 'Uxie') },
         { id: 'revisit-mesprit', title: 'Mesprit, again', where: "Quicksand Cave boss floor, every visit after Act 2's scene (MESPRIT_REVISIT).", dungeonId: 'quicksand-cave', entries: keeperSceneEntries(MESPRIT_REVISIT, 'Mesprit') },
         { id: 'revisit-azelf', title: 'Azelf, again', where: "Crystal Crossing boss floor, every visit after Act 2's scene (AZELF_REVISIT).", dungeonId: 'crystal-crossing', entries: keeperSceneEntries(AZELF_REVISIT, 'Azelf') },
-        planned('act2-epilogue-mewtwo', 'Epilogue: Mewtwo pays off', 'Western Cave, after the act card (A2-5e).', undefined,
-            '"So. You found who called you." "It was the small one."'),
+        {
+            id: 'act2-epilogue-mewtwo',
+            title: 'Epilogue: Mewtwo pays off',
+            where: "Western Cave boss floor, the next visit after the act card (A2-5e, the epilogue campaign; MEWTWO_PAYOFF). Pushed on the boss floor, nudged in the square.",
+            beatId: MEWTWO_PAYOFF_BEAT,
+            dungeonId: 'western-cave',
+            entries: keeperSceneEntries(MEWTWO_PAYOFF, 'Mewtwo'),
+        },
+        {
+            id: 'revisit-mewtwo-heard',
+            title: 'Mewtwo, after the pay-off',
+            where: 'Western Cave boss floor, every visit after the pay-off (MEWTWO_HEARD).',
+            dungeonId: 'western-cave',
+            entries: keeperSceneEntries(MEWTWO_HEARD, 'Mewtwo'),
+        },
         {
             id: 'act2-epilogue-kecleon-dinner',
             title: "Epilogue: the Kecleon brothers' dinner",
@@ -2107,9 +2117,21 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-halfturn',
             title: 'Halfturn',
-            where: 'The square, the entry after the Refrain, told over the Halfturn painting (A3-1a, trimmable).',
+            where: "The square, the entry after the Refrain (A3-1a, trimmable). The square hands it to Halfturn's own map, which tells it at noon and sends the player back to where they stood (halfturn-region-cutscene.ts). Told on the square over the Halfturn painting only when the village's painting will not load (act3-square-cutscenes.ts).",
             beatId: 'act3.halfturn',
-            entries: [stage('Black.'), ...t3(A3.halfturn.open), ...t3(A3.halfturn.ferry), ...t3(A3.halfturn.town), stage('The black lifts.')],
+            entries: [
+                stage('The square fades out; Halfturn at noon. The pair stand on the jetty where Lapras set them down, Lapras in the river beside it: …'),
+                ...t3(A3.halfturn.open),
+                stage('Lapras turns to the pair.'),
+                ...t3(A3.halfturn.ferry),
+                stage('The pair walk up from the river to the sundial. Hoothoot turns to them: …'),
+                ...t3(A3.halfturn.town.slice(0, 1)),
+                stage('Slowpoke turns to them.'),
+                ...t3(A3.halfturn.town.slice(1, -1)),
+                stage('The Partner looks up at the sundial: !'),
+                ...t3(A3.halfturn.town.slice(-1)),
+                stage('The screen fades, and the player is back in the square.'),
+            ],
         },
         { id: 'act3-dialga', title: 'Dialga', where: 'Temporal Tower boss floor, when Act 3 hands it its beat (A3-1b, key scene).', beatId: 'act3.dialga', dungeonId: 'temporal-tower', entries: keeperSceneEntries(DIALGA_FIRST, 'Dialga') },
         {
@@ -2354,26 +2376,46 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-road-north',
             title: 'The Observatory',
-            where: 'Told over the Observatory painting with snow light from the square (A3-7a, key scene).',
+            where: "The square entry after Arceus (A3-7a, key scene). The square hands it to the Observatory's own map, which tells it by day and sends the player back to where they stood (observatory-region-cutscenes.ts). Told on the square over the Observatory painting with snow light only when the camp's painting will not load (act3-north-cutscenes.ts).",
             beatId: 'act3.the-road-north',
-            entries: withStoryMap([stage('Black, a cold white flare.'), ...n3(N.observatory.open), ...n3(N.observatory.talk), ...n3(N.observatory.doors)], STORY_MAP_STEPS.observatory),
+            entries: withStoryMap(
+                [
+                    stage('The square fades out; the Observatory by day. The pair walk in by the west path to the fire: Alakazam and Tyranitar by the telescope, Charizard across the fire under the map wall, Cubchoo at the wall, Deino by the fire.'),
+                    ...n3(N.observatory.open),
+                    stage('Charizard: 💢 at every "not you". Tyranitar turns to him on "…Boss."; Alakazam looks up as the spoon stops, then turns to the pair.'),
+                    ...n3(N.observatory.talk.slice(0, -1)),
+                    stage('Cubchoo turns to the pair: …'),
+                    ...n3(N.observatory.talk.slice(-1)),
+                    ...n3(N.observatory.doors),
+                    stage('The screen fades, and the player is back in the square.'),
+                ],
+                STORY_MAP_STEPS.observatory,
+            ),
         },
         { id: 'act3-reshiram', title: 'Reshiram', where: 'Wyvern Hill boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.reshiram', dungeonId: 'wyvern-hill', entries: keeperSceneEntries(RESHIRAM_FIRST, 'Reshiram') },
         { id: 'act3-zekrom', title: 'Zekrom', where: 'Far Amp Plains boss floor, if it is the first door taken (A3-7b).', beatId: 'act3.zekrom', dungeonId: 'far-amp-plains', entries: keeperSceneEntries(ZEKROM_FIRST, 'Zekrom') },
         {
             id: 'act3-charizard-goes',
             title: 'Charizard goes',
-            where: 'The square under a dawn grade (A3-7c, key scene). Records north-dragon from the dragon that played.',
+            where: "The square entry after the dragon (A3-7c, key scene). Records north-dragon from the dragon that played, then hands the scene to the Observatory's own map, which tells it at dawn and sends the player back to where they stood (observatory-region-cutscenes.ts). Told on the square over the Observatory painting under a dawn flare only when the camp's painting will not load (act3-north-cutscenes.ts).",
             beatId: 'act3.charizard-goes',
             entries: [
-                stage('Dawn tint.'),
+                stage('The square fades out; the Observatory at dawn. The pair are at the fire with the team.'),
                 ...n3(N.charizardGoes.open),
-                ...n3(N.charizardGoes.talk),
+                ...n3(N.charizardGoes.talk.slice(0, 1)),
+                stage('Alakazam looks away.'),
+                ...n3(N.charizardGoes.talk.slice(1, 3)),
+                stage('He looks back at Charizard.'),
+                ...n3(N.charizardGoes.talk.slice(3)),
                 when('north-dragon = reshiram', n3(N.charizardGoes.reshiram)),
                 when('north-dragon = zekrom', n3(N.charizardGoes.zekrom)),
                 ...n3(N.charizardGoes.last),
+                stage('Charizard rises over the fire and flies off the top of the map. Tyranitar watches him go.'),
                 ...n3(N.charizardGoes.gone),
-                ...n3(N.charizardGoes.stay),
+                ...n3(N.charizardGoes.stay.slice(0, 1)),
+                stage('The pair turn and walk away west.'),
+                ...n3(N.charizardGoes.stay.slice(1)),
+                stage('The screen fades, and the player is back in the square.'),
             ],
         },
         { id: 'act3-kyurem', title: 'Kyurem', where: 'Vast Ice Mountain boss floor (A3-7d, key scene).', beatId: 'act3.kyurem', dungeonId: 'vast-ice-mountain', entries: keeperSceneEntries(KYUREM_FIRST, 'Kyurem') },
@@ -2550,9 +2592,26 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-lastlight',
             title: 'Lastlight',
-            where: 'The square, the entry after Hold it for me, told over the Lastlight painting (A4-2a, trimmable).',
+            where: "The square, the entry after Hold it for me (A4-2a, trimmable). The square hands it to Lastlight's own map, which tells it at dusk and sends the player back to where they stood (lastlight-region-cutscenes.ts); the lamp burns on the map from then on. Told on the square over the Lastlight painting only when the outpost's painting will not load (act4-square-cutscenes.ts).",
             beatId: 'act4.lastlight',
-            entries: withStoryMap([stage('Black.'), ...t4(A4.lastlight.open), ...t4(A4.lastlight.lamp), ...t4(A4.lastlight.board), stage('The black lifts.')], STORY_MAP_STEPS.lastlight),
+            entries: withStoryMap(
+                [
+                    stage("The square fades out; Lastlight at dusk. The pair walk in by the west road to Kirlia's board, Kirlia beside it. The camera goes on down the road to the unlit lamp, Lampent floating by it, Spiritomb below."),
+                    ...t4(A4.lastlight.open),
+                    stage('Lampent: …'),
+                    ...t4(A4.lastlight.lamp.slice(0, 1)),
+                    stage('The lamp comes up on its post. Up the road, Kirlia: !'),
+                    ...t4(A4.lastlight.lamp.slice(1, 3)),
+                    stage('Spiritomb: ♪'),
+                    ...t4(A4.lastlight.lamp.slice(3)),
+                    stage('Back at the board: Kirlia turns to the pair.'),
+                    ...t4(A4.lastlight.board.slice(0, 2)),
+                    stage('Kirlia, to the hero: ?'),
+                    ...t4(A4.lastlight.board.slice(2)),
+                    stage('The screen fades, and the player is back in the square.'),
+                ],
+                STORY_MAP_STEPS.lastlight,
+            ),
         },
         {
             id: 'act4-okidogi',
@@ -2581,9 +2640,18 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-masks',
             title: 'Kirlia and the three masks',
-            where: 'The square, the entry after the third Path, told over the Lastlight painting, the masks on its road (doc 71 §5, trimmable).',
+            where: "The square, the entry after the third Path (doc 71 §5, trimmable). The square hands it to Lastlight's own map, which tells it at dusk and sends the player back to where they stood (lastlight-region-cutscenes.ts). Told on the square over the Lastlight painting, the masks on its road, only when the outpost's painting will not load (act4-square-cutscenes.ts).",
             beatId: 'act4.masks',
-            entries: [stage('Black.'), ...t4(A4.masks.open), ...t4(A4.masks.talk), stage('The black lifts.')],
+            entries: [
+                stage("The square fades out; Lastlight at dusk, the lamp burning down the road. The pair walk in to Kirlia's board and lay the three masks before it."),
+                ...t4(A4.masks.open),
+                ...t4(A4.masks.talk.slice(0, 1)),
+                stage('Kirlia looks down at the masks: …'),
+                ...t4(A4.masks.talk.slice(1, -1)),
+                stage('The Partner: !'),
+                ...t4(A4.masks.talk.slice(-1)),
+                stage('The screen fades, and the player is back in the square.'),
+            ],
         },
         {
             id: 'act4-ogerpon',

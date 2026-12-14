@@ -54,7 +54,7 @@ plan as written) is the owner's to close.
   then scenes, then blocks), defined as a zod schema in `pmd-contracts`. It
   is a superset of a Keeper scene's blocks (`KeeperSceneSpec`) and of the
   ledger's entries (`LedgerEntry`). A line holds either one of our i18n keys
-  or the player's own text with a language tag. All 154 Keeper scenes
+  or the player's own text with a language tag. All 156 Keeper scenes
   convert in full. A spec converting every `ACT*_KEEPER_SCENES` entry
   and validating the result is the proof. The bespoke code scenes convert
   only at the line level, through the screenplay catalog.
@@ -94,8 +94,8 @@ Three shapes already describe a scene as data:
   `skipWhen` and `local`. `local` means the question is asked on each client
   alone and never put to a party vote. A cast member has `id`, `species`,
   `dexNo`, `name`, `offset` (tiles from the Keeper), `present`, `guest`,
-  `offstage` and `silhouette`. Act 1 has 14 specs, Act 2 has 53, Act 3 has
-  53 and Act 4 has 34: **154 scenes**.
+  `offstage` and `silhouette`. Act 1 has 16 specs, Act 2 has 53, Act 3 has
+  53 and Act 4 has 34: **156 scenes** (counted 2026-12-13; it was 154 when this was written).
 - **`LedgerEntry`** (`features/story/lib/scene-ledger.ts`): a tagged union
   of `line`, `choice` and `branch`. A line names a speaker (`hero`,
   `partner`, `narrator`, a `LedgerCast` with species and dex number, or a
@@ -230,6 +230,73 @@ stages come later (PS-6 in §11). An image or painting places its cast by
 anchors and wings, which `clampToFrame` (`stage-frame.ts`) already holds
 to the art.
 
+**As built (PS-6, 2026-12-13).** Map stages play, alone:
+
+- **Which maps.** `mapStageOf(entry)` (`map-preview-registry.ts`) says
+  which `MAP_PREVIEW_ENTRIES` rows stand a story up, and `MAP_STAGE_ENTRIES`
+  lists them: the outdoor maps whose ground is the same for every reader.
+  That is the square, the Guild Grounds and the Landing (each under its
+  town row and its story-stage row), the seven base camps (with the house
+  and stall the plot stands on them) and every friend area with a map. The
+  café, the Stadium floor, the player's own house and camp, the beach and
+  every painting are not map stages (a painting is a `{ backdrop }`).
+- **Which anchors.** `MAP_STAGE_ANCHOR_NAMES` (`map-stage-anchors.ts`),
+  `spawn` first on every map, then the map's own points: a district's
+  "Stations" layer, the square's stations. Numbered dressing (`pot_3`), the
+  friend areas' `keep-clear` markers and four points too far from their
+  ground (the Cave Stop's `entrance_north`, the Garden's `start` and
+  `house`, Mt. Cleft's `house`) are left out. The painted names are
+  published on every map too, laid out around `spawn` with one painted
+  tile to one map tile (`BALANCE.playerStories.mapTilePx`, 16 px: the
+  walker's body), so a cast member's `place`, which every scene shares,
+  and a converted Keeper scene's `keeper` steps mean something on a map.
+  `map-anchors.spec.ts` stands every map up from its committed files and
+  holds every published anchor to `station-reach.ts`'s flood: the spot the
+  stage sends a body to (`StageGround.nearest`) is reachable from `spawn`
+  and within `BALANCE.walkUpPromptRadiusPx` of its point. It also fails a
+  map point the table neither publishes nor explains.
+- **The validator** takes a map stage (`unknownMap` for a row that is none;
+  `mapStageNotYet` is gone) and checks a `{ walk }` or `{ fire }` anchor on
+  it against that map's names plus the painted ones. A cast member's
+  `place` stays painted names only.
+- **The scene** lends itself: `DistrictScene.holdForMapStage`
+  (`town/scenes/district/map-stage-host.ts`) holds and hides the walker,
+  builds the director and the cast stage on the map's own `StageGround`
+  and y-sort, adopts them as its story's (so the camp's 3D view draws
+  them), and gives everything back on `release`.
+- **The stage** is `MapPackStage` (`player-stories/scenes/`): the cast at
+  anchor points in world space, `{ walk }` routed round what is solid
+  (`StageActor.walkTo`; set down under Reduce motion), `{ pan }` onto a
+  body and back to `spawn` at the next scene, a cameo or prop placed by
+  painting pixels laid out around `spawn`, and `{ black }` over the map,
+  where silhouettes and shades play. `{ fire }` and `{ chains }` are
+  skipped, as on a painting. `SwitchingPackStage` strings stages together
+  in one sitting: painted scenes over whatever the player stands in, a
+  run of scenes on one map on one map stage, travel only when the map
+  changes.
+- **The save.** `SceneLedgerStageService.openMapStage` is the ledger
+  replay's park and put back around a whole sitting. The real save is
+  parked (`kind: 'replay'`, so a reload puts it back at boot) and nothing
+  is written over it, and every map is entered in the map browser's quiet
+  (`MapPreviewStateService`: no beat, no square entry flow, a camp on its
+  own ground). `close` imports the parked blob without `keepPlaytime`, so
+  the save comes back exact, ends the quiet, and walks the player back.
+  The banner reads "Playing your story on the map. Nothing here is kept."
+  with Leave story. `map-stage-save.spec.ts` proves it over the real
+  `SaveService` and `SyncService`: a sitting on two maps that writes money,
+  a flag, a bag row, the team name and rank leaves the save blob identical
+  to the byte (apart from `buildSaveBlob`'s own `savedAt` stamp) and every
+  row holding the same fields and values.
+  - The save blob does not carry a starter's `quizNature`
+    (`PmdRosterEntrySchema` does not declare it), so every park and put
+    back, the ledger's replays included, used to drop it. The park now
+    keeps each roster entry's nature beside the blob and writes it back
+    after the import. Declaring it in the contract (pmd-shared) would fix
+    the cloud round trip too.
+- **Solo.** `ScenePackPlayerService.play` answers `solo` for a pack with a
+  map scene while other players are here, and `busy` while a replay, a
+  preview or a dungeon floor holds the stage. The shelf answers `solo`.
+
 ### §1.5 Conditions are the pack's own
 
 `Condition` is `{ flag }` (a pack flag, set by a `{ set: flag }` direction
@@ -273,6 +340,7 @@ someone has played. Two shapes are possible:
   | `keeperName`, the boss | A `keeper` cast member placed at the `keeper` anchor |
   | `wash: 'graypatch'` | A scene field of the same name: a gray tint over a painted stage, and the Lugia treatment (`setGraypatch` / `healGraypatch`) on a map stage |
   | `reward`, `results` | Dropped and listed in the conversion report: a pack pays nothing and has no results screen |
+  | `ambience` | Dropped and listed in the conversion report: it is the floor's sound bed under the arrival, a floor hook with no place in a pack (added by PS-2, which found the field this table missed) |
   | `guest` members and `{ guest }` conditions | An ordinary cast member, and a premise ("Is Chime with the team?") |
   | `pass` | Nothing to do: there is no fight to skip |
   | conditions on the save | Premises (§1.5) |
@@ -307,6 +375,46 @@ without code, or the first spec fails and names it.
 `features/player-stories/lib/`. They are the only code that reads our
 scene formats, so a later change to a Keeper field breaks one spec, not
 the editor.
+
+**As built (PS-2, 2026-12-13).** `keeperSceneToPack`
+(`player-stories/lib/keeper-to-pack.ts`) takes a scene with its table
+name, its Keeper's species (`keeperSpeciesOf` reads it off the name, and
+a small table covers Team Rascal and Chime) and a pack id the caller
+mints. It returns a one-act, one-scene pack on the blank stage and the
+dropped fields with the keys each held. `keeper-to-pack.spec.ts` runs over
+the live tables (156 scenes on 2026-12-13), with no pinned count. Each pack
+also passes the game's validator (PS-4). Where the table above left a choice
+open, the build chose:
+
+- **Play order**: an `entranceSfx` first, then each story guest's entrance,
+  then `intro`, `choice`, `challenge`, a `{ pause }`
+  (`BALANCE.playerStories.keeperFightCutMs`), the forme changes, one
+  `{ flash }`, `outro`, `outroChoice`, `parting` and `after`. A `pass`
+  scene has no `challenge` and no cut. A forme change's Keeper lines stay
+  the Keeper's: the forme's own face is not carried.
+- **The keys check** is exact as a multiset. The pack's keys plus the
+  reward line the report drops equal `keeperSceneKeys(spec)`.
+  `keeperSceneKeys` now counts forme changes' lines, which it had left out
+  although they are spoken. `results` keys are reported but were never
+  counted, because a banner is not a spoken line.
+- **Premises.** Each save fact is one premise. A flag, a beat, a clear and
+  a guest are Yes or No. A save choice is one premise whose answers are
+  the ones the scene reads, plus "None of these". The default is always
+  what a save that remembers nothing hears, which is how the Keeper reads a
+  memory with no reader. A condition on the scene's own `choice`, read
+  after it is asked (the outro reads the save again once the intro's
+  answer is recorded), is the pack's own `{ choice }` condition. If that
+  choice has a `skipWhen`, it reads "asked and answered so, or skipped and
+  the premise says so".
+- **Premise wording is a working description**, not player copy. It is
+  inline English built from the story-script site's `describeKeeperCondition`
+  ("In this telling, play it as if you have already cleared Lightning
+  Field?"), and a quest flag still shows its title key. PS-9 has to key it
+  before a template ships, because no template may hold `text`.
+- **Inline names**: `keeperName` and a cast member's `name` (Chime, Nib)
+  are `{ text }` in the pack's `en`, because no key holds them. A cast
+  member's `dexNo` and an `offstage` reason are not carried: the species
+  names the first, and the second is an author's note.
 
 ### §1.7 The contract as built (PS-0, 2026-12-13)
 
@@ -348,6 +456,64 @@ chose:
   check for a pack already in memory (the editor's Check).
 - **Map stages are in v1's shape** (`{ map }`). The game refuses them until
   PS-6, so adding them later needs no version bump.
+
+### §1.8 The catalog converter as built (PS-3, 2026-12-13)
+
+`features/player-stories/lib/catalog-to-pack.ts` turns one built catalog
+scene into a pack scene: `catalogSceneToPack(scene)` returns the scene, its
+cast, its premises and a report, and `catalogScenePack(conversion, id)`
+wraps that in a pack of one act and one scene. Its spec is
+`catalog-to-pack.spec.ts`. It converts every built scene of `STORY_SCRIPT`
+(249 on 2026-12-13). Each converted pack passes `checkScenePack` and
+`validateScenePack` with no findings, and stands on `{ blank: true }` with
+no light, music, arrival or wash. Its keys equal the ledger's: per beat
+against `sceneLedgerScripts()`, and for a scene with no beat against the
+same function run over that scene alone. Where §1.6 left a choice open,
+the build chose:
+
+- **It reads the ledger's conversion, not the catalog a second way.**
+  `scene-ledger-scripts.ts` now exports `sceneLedgerEntries(scene)`, which
+  `sceneLedgerScripts` uses, and the converter maps those entries to blocks.
+  What the ledger drops (stage directions, and variants only a person can
+  read, both sides) is dropped here too, and counted in the report.
+- **Blocks**: lines, choices and branches, and one more. A one-option
+  choice with no replies (a Keeper's "Show me." prompt, recorded nowhere)
+  becomes a `{ do: 'prompt' }` direction. It names the same two keys.
+- **Ids**: catalog ids holding characters a pack id refuses (an option
+  named by its own key, `story.act1.mew.offer.quiz`, or the prompt's
+  `(one option, recorded nowhere)`) have them turned into `-`. Repeats in
+  a scene or a choice get `-2`, `-3`. When the catalog records one answer
+  under several options (`refusal`'s three ways to say "the well"), each
+  option gets its own id, and a variant reading that answer reads any of
+  them.
+- **Conditions**: a choice asked earlier in the same scene is read as that
+  pack choice. Every other condition becomes a premise worded with keys we
+  already have, so a converted pack holds no inline text but its names:
+  - a choice from another scene asks that choice's own prompt and labels
+    (one answer per recorded value, default the first);
+  - `north-dragon`, which the save records without asking, asks a new
+    question with the two dragons' ledger titles as answers;
+  - a beat asks its ledger title, a quest's flag its quest title, and a
+    cleared dungeon its name. A story guest's flag (and `{ guest }`, which
+    the ledger reads as that flag) asks the guest's dungeon name. Each has
+    two shared answers under `story.playerStories.premise.*`: "Already
+    happened" / "Not yet", "Cleared" / "Not cleared yet", "A guest came
+    along" / "No guest came along". The default is the second.
+  - Anything else throws `CatalogConversionError` naming the subject, so a
+    catalog scene with a new kind of condition fails the spec until it has
+    words.
+- **Cast**: one member per species, name and coat, with an id from the
+  name or species. A proper name ('Nib', 'Chime', '▯▯▯') is inline text in
+  the pack, as the game shows it untranslated. **PS-9's "no template holds
+  `text`" check must allow cast names.** A fixed coat other than shiny (the
+  purple TM Kecleon) has no pack field and is listed in the report.
+- **Titles**: a scene with a beat takes its ledger title. Any other scene
+  (a revisit, an off-story Keeper, the guardian template) takes
+  `story.playerStories.catalog.title`, "Lines from the story".
+- **Params**: a pack line carries no params. The line keeps its key, and
+  the report lists the key with the params the catalog gave it (a guardian's
+  `species`, `way`, `nib`). PS-5's player decides how to show those lines,
+  and PS-9 decides whether to offer such a scene.
 
 ## §2 The player
 
@@ -430,6 +596,98 @@ and the `StagingHost` executor. Move Keeper-only Phaser helpers to
 `shared/` one at a time, with no behavior change. It never injects a save
 writer.
 
+**As built (PS-5, 2026-12-13).** Four layers, each with its spec:
+
+- **The stepper**, `player-stories/lib/pack-runtime.ts` (`PackRuntime`,
+  `packConditionHolds`, `resolvePremises`). Pure: a pack in, one step out
+  (a scene to stage, a line, a direction, a choice, or the end), with
+  premises, flags, choices and scenes seen held for the sitting.
+- **The words**, `lib/pack-speech.ts` (`PackSpeech`). Our keys resolve
+  through `StoryScript` in the reader's language, with the Partner's
+  species line first. The player's own words show as written, with their
+  language set as the line's `lang`. `StoryLine.lang` and
+  `StoryChoiceOption.lang` are new, and the story box sets them on the line
+  and the option button (WCAG 3.1.2). The three placeholders are filled
+  from the reader's save.
+- **The player**, `scenes/scene-pack-player.ts` (`ScenePackPlayer`, with
+  no Phaser and no Angular in it). It drives the stepper, batches
+  consecutive lines into one box batch as `sayBeats` does, asks choices,
+  `{ prompt }`s and (on request) the premises in the box, and strikes its
+  stage in a `finally`. It holds only a box, a stage (`PackStage`) and
+  the words.
+- **The painted stage**, `scenes/painted-pack-stage.ts`
+  (`PaintedPackStage`), over `overBlack` on the scene the player stands
+  in. Its anchors are `lib/painted-anchors.ts`: the five named points,
+  `keeper` and the eight edges on the 320 by 180 frame, with a step of
+  `BALANCE.playerStories.paintedTilePx`. Walk, emote, anim, shake, flash
+  and rings go through `floor-staging.ts`'s executor over a `StagingHost`
+  built there. `CutsceneDirector.emote` took an optional layer (depth and
+  scroll factor) so a glyph can sit over a painting. Bodies come from
+  `CutsceneStage`, declared up front (`lib/pack-assets.ts`,
+  `packAnimationNeeds`: the walk set plus each `{ anim }` on its body),
+  and `TalkStaging` turns listeners toward the speaker.
+- **The service**, `services/scene-pack-player.service.ts`
+  (`ScenePackPlayerService`). It builds all of that on
+  `SceneService.getCurrentScene()`. Its reads are `peekCast`,
+  `storyParams`, `speciesName` and the profile's team name. A picture
+  comes from `PlayerImageStore` by its hash and is announced by its words
+  through `LiveAnnouncer`. `PlayerStoryShelfService.play` now validates the
+  stored pack over the loaded English pack (a finding is `'unreadable'`)
+  and plays it. `__pmdTestApi.playScenePack(text, premises?)` does the
+  same from a pack's JSON for a probe or PS-8's e2e journey. A save with
+  no Partner yet has no cast to speak, and answers `noCast`.
+- **The first move to `shared/`**: `keeper-memory.ts` is now
+  `shared/lib/cutscene-stage/memory-shades.ts`, with a structural
+  `ShadeActor` in place of the dungeon's `CutsceneActor` (moved with
+  `scripts/restructure/move.mjs`). The Keeper scene and the Act 4 square
+  import it from there, and its spec moved unchanged.
+
+Where §2 left a choice open, the build chose:
+
+- **Order**: when a scene runs out of blocks, the next scene plays (the
+  next in its act, then the next act's first). After the last scene the
+  sitting is over. `goto` jumps and `end` stops, so `end` is what keeps a
+  branch scene from falling into the one after it.
+- **The cap** counts every block taken, nested blocks, `goto`s, `set`s
+  and skipped choices included. The block that would be the 10,001st is
+  not played, and the sitting ends as `cap`.
+- **A choice's answer** that is not one of its options reads as the first
+  option, as a box closed unanswered does in a Keeper scene. Asked again
+  in a loop, the newer answer wins. A choice whose `skipWhen` holds records
+  nothing.
+- **Premises** are asked in the box before the first scene when the
+  player plays from the shelf. One closed unanswered keeps its default. A
+  caller can pass answers instead (a party host, the editor's preview).
+- **A painted stage's effects last for the scene**: a `{ black }`, a
+  `{ white }`, a prop or a cameo lasts until undone or until the next
+  scene, because a pack has no Keeper blocks to end them.
+- **The hero and the Partner** stand on a painted stage only in a scene
+  whose directions stage them (`scenesStaging`), in front of the `keeper`
+  spot. Their lines need no body.
+- **Not drawn on a painting yet**: `{ pan }` (a painting fills the view),
+  and `{ fire }` and `{ chains }`, which draw in the room's world space,
+  under a painting. They are skipped, as a host that cannot draw rings
+  skips rings, and the lines play on. Moving `keeper-fire.ts` and
+  `keeper-chains.ts` to `shared/` with a screen-space layer is the next
+  step. `{ ascend }` is the hero fading where they stand, the Reduce motion
+  form of the climb.
+- **Arrival** plays its mood's reveal sound (`KEEPER_REVEAL_CUES`) and a
+  "!" over the `keeper` cast member.
+- **A picture this device lacks** is the blank stage with an empty
+  painting frame drawn on it. The box says
+  `story.playerStories.player.pictureMissing`, then the slot's `alt`.
+- **The music** a scene or a direction changes is put back to the room's
+  track when the stage comes down.
+
+`pack-player.no-save-writes.spec.ts` (in the feature's folder) plays every
+converted Keeper scene, every built catalog scene, the contract's v1 file
+and a hand-written sequencer pack through the real service and the real
+`StoryStateService`. It runs them over a save and an unlock ledger that
+throw on any write, twice (first answers, then last). It also holds the
+folder's source to the rule: only the service touches the save side, and
+only through those four reads. PS-9's template rows play there too
+(§5.1), and the shelf's one read, the ledger's `memory()`, is held the same way.
+
 ## §3 Where the code lives
 
 `pmd/feature-order` (`eslint-rules/feature-order.mjs`) lists `multiplayer`,
@@ -460,6 +718,28 @@ ledger, in `story`, cannot import it, so the seam is the existing pattern:
 - The editor dialog opens by key: `SCENE_EDITOR_DIALOG` in
   `core/dialogs/scene-editor.dialog.ts`, registered by
   `provideSceneEditorDialog()`.
+
+**As built (PS-1, 2026-12-13).** `PLAYER_STORY_SHELF` is a
+`PlayerStoryShelf`: `available()`, `list()` (entries of id, title as the
+pack's `Text`, scene count and `savedAt`, newest first, plus a count of
+unreadable packs), `play(id)` and `edit(id | null)`. Its default,
+`NO_PLAYER_STORY_SHELF`, keeps nothing. `PlayerStoryShelfService`
+(`player-stories/services/player-story-shelf.ts`) fills it over
+`PlayerStoryStore`. Since PS-5 its Play validates the pack and plays it
+(`played`), or answers `missing`, `unreadable` or `unavailable`. `SCENE_EDITOR_DIALOG` takes
+`{ packId? }` (no id is a new story) and closes with nothing.
+`SceneEditorDialogComponent` was only the frame and one keyed line saying
+the editor was not built until PS-8 (§4.7).
+
+**Off the boot path (PS-6, 2026-12-14).** `providePlayerStoryShelf()`
+(`player-story-shelf.lazy.ts`) provides `LazyPlayerStoryShelf`, a stand-in
+that fetches `PlayerStoryShelfService`'s chunk on the shelf's first list,
+play or edit (`PLAYER_STORY_SHELF_LOADER`), and asks again after a failed
+fetch. The store, validator, player and stages behind it are that chunk,
+so the production boot closure (`scripts/boot-js.mjs`) went from 10,127 KB
+to 10,052 KB of its 10,240 KB cap, and holds 1.5 KB of this feature (the
+stand-in and the editor's frame). Before the chunk is in, `available()`
+answers by the store's own rule (no IndexedDB, no store).
 
 **Option B: put the editor in `town`.** No new `FEATURE_ORDER` entry, and
 `town` already holds the catalog. But `town` is the busiest folder in the
@@ -592,6 +872,63 @@ contract says.
     `player-stories` gets no `english-literals.json` count. A spec states
     that the shipped templates hold no `text`.
 
+### §4.7 The editor as built (PS-8, 2026-12-14)
+
+`player-stories/ui/dialog/scene-editor-dialog/` is the editor, over the
+pure model in `lib/` (`pack-editing.ts` for every edit, `editor-outline.ts`
+for the rows and their readings, `editor-check.ts` for Check,
+`edit-history.ts` for undo, `editor-choices.ts` for what each picker
+offers) and `services/scene-editor-session.ts` for the draft, its undo and
+its autosave. The ledger's second tab is in `story`'s
+`scene-ledger-dialog`, through `PLAYER_STORY_SHELF`. Where §4.1 to §4.6
+left a choice open, the build chose:
+
+- **The editor is not in the boot closure.** The key's component,
+  `SceneEditorDialogComponent`, is a shell that `app.config.ts` registers;
+  the editor itself (`SceneEditorComponent`, its model and the catalogs its
+  pickers read) is an `@defer` block there and its own lazy chunk (80 KB
+  raw in the 2026-12-14 production build, which measured the boot closure
+  at 10,082 KB of the 10,240 KB cap).
+- **Three tabs, not five**: Script, Cast and Check. A scene's stage and
+  music are pickers in its own entry, and Pictures is PS-11's.
+- **The outline starts with a Story row**, whose entry is the pack's
+  title, so a Check finding about the title has a row to go to.
+- **Selection follows the cursor**: the entry shows the row under it, and
+  Enter, Space or A move focus into the entry. Act, scene, branch and
+  choice rows carry `aria-expanded`, and their entries hold Fold. Escape,
+  and B through a pad claim (`DialogService.claimInput`), go back a picker,
+  then the entry or the phone's column, then close.
+- **Undo and moving rows by key** are Ctrl+Z, Ctrl+Y (or Ctrl+Shift+Z)
+  and Alt+↑/↓, handled in the editor: they are modifier chords, which
+  `input-bindings.config.ts` cannot express. Each has a button too, and the
+  buttons are the pad's path.
+- **The close asks only when it must.** Autosave writes every draft the
+  contract accepts, so closing a valid draft writes it and closes. A draft
+  the contract refuses (a line left empty), or one blocked by a conflict or
+  a full device, asks first, through the dialog's `closePredicate`.
+- **Play from here closes the editor.** The painted stage draws on the
+  canvas under every dialog, so the draft is written if it can be, parked
+  in memory either way (`SceneEditorDrafts`), and the editor opens again by
+  key on it afterward, saying how the play went. Play is offered only when
+  Check is clear. A line or a choice previews in the story box over the
+  editor, staging nothing.
+- **A portrait phone gets the whole screen, not the band.** The editor
+  shows one column at a time with a Back row on each, 44px rows and 14px
+  text, in the frame's phone fill mode. Docking it under the canvas was
+  built and measured on the e2e build at 390x844 (2026-12-14): the portrait
+  canvas is now a fill scene 494px tall, so the band held a 285px editor
+  whose outline showed one row a page, and the Team Log and the ledger it
+  opens from fill the screen under it, so no canvas showed anyway.
+  `PmdBandSheetDirective` itself was not used: the editor must stay a CDK
+  dialog for its focus trap, its pad walk (which reads only the topmost
+  dialog's pane) and its close check.
+- **Emotions and animations are listed by their names** (`Happy`, `Nod`),
+  as the contract spells them, not translated. Anchors and music uses have
+  words in all three packs. The emotion list is the game's known portrait
+  emotions, not yet the picked species' own manifest.
+- **Text fields are native** `input` and `textarea`, styled as the issue
+  report's are, not ngx-ui's `libInput`, which is a form-field control.
+
 ## §5 Templates
 
 A template is a pack the game ships, made by the converters at build time
@@ -620,6 +957,71 @@ Pecharunt) show what the format can do, and their conversion is the
 hardest case the proof spec covers. The template list is a table in
 `player-stories/lib/templates.ts`, and a spec plays every row through the
 no-save-writes stand-in (§2).
+
+### §5.1 The shelf as built (PS-9, 2026-12-14)
+
+`player-stories/lib/templates.ts` is the table (`TEMPLATE_ROWS`, the eleven
+rows in §5's order), and `templates.spec.ts` holds it to the ticket: every
+template passes the contract and `validateScenePack`, the stepper plays
+each to its end answering first and then last, none holds an inline
+`text`, and a template from an unseen beat is not offered. Every template
+also plays in `pack-player.no-save-writes.spec.ts` (524 packs there now).
+Where §5 left a choice open, the build chose:
+
+- **Built when asked, never copied.** Each Keeper row runs PS-2's
+  converter on the live spec when it is built, and each "Lines from the
+  story" row runs PS-3's. A copy (`templateCopy`) is the build under a
+  fresh `mintPackId()`, so the template itself never changes.
+- **"Lines from the story" is one template per beat the ledger replays**:
+  the 106 beats `sceneLedgerScripts` holds on 2026-12-14, with a beat's
+  scenes as the scenes of one act (two beats have more than one:
+  `act1.awakening` and `act1.tutorial`), titled by the ledger's title for
+  the beat. A built catalog scene with no beat (a boss floor's first or
+  revisit scene, a guardian's voice) is not offered: nothing in the save
+  says it was seen. The spec holds the rows to the ledger's beats and each
+  row's keys to the ledger's keys for that beat.
+- **The gate** is the ledger's rule, `hasSeenBeat` (played, or witnessed
+  as a guest), read through `SceneLedgerService.memory()`, which is now
+  public. That is the shelf's one read of the save, and the folder rule in
+  `pack-player.no-save-writes.spec.ts` holds the shelf to it. The Keeper
+  rows wait for `act2.ho-oh`, `act2.rascal-chase`, `act2.jirachi-day-7`,
+  `act3.chime`, `act4.calyrex` and `act4.pecharunt`. `ZAPDOS_FIRST`
+  writes no beat (a boss floor's first visit), so "A question with three
+  answers" waits for Mt. Thunder cleared, which no save reaches without
+  that floor's first visit. The spec checks each Keeper row's lines are in
+  a catalog scene under its gate. `fromTemplate` asks the gate again rather
+  than trusting the list, so an id from an old list opens nothing.
+- **Our words only.** The Keeper converter writes premises and some names
+  in English (`keeper-to-pack.ts`, PS-2), so it now also returns the save
+  fact behind each premise (`premiseFacts`), and a template puts each
+  premise in the keys the catalog converter uses for the same fact (now
+  exported: `beatPremiseWords`, `clearedPremiseWords`, `flagPremiseWords`,
+  `choicePremiseSource`), with "None of these" as
+  `story.playerStories.premise.none`. A name the species already carries is
+  dropped, and the others are keys (`CAST_NAME_KEYS`: Chime, Nib, the
+  peach-shaped shadow and the erased name ▯▯▯). A fact or a name with no
+  key fails the spec by name. The packs the converters make outside the
+  shelf are unchanged.
+- **Where §5's table no longer matches the scene.** `CHIME_BELL` has no
+  `{ sfx }` today (its arrival is `solemn` and a shadow walks on), and
+  `PECHARUNT_FIRST` has no `{ white }` (the hero goes up as a light,
+  `{ ascend }`). The spec asserts what the scenes hold, and the rows' blurbs
+  say that.
+- **The hand-written three** use keys under
+  `story.playerStories.templates.*` in all three packs: Two friends talk
+  (Bulbasaur and Squirtle on the blank stage, six lines, a face each), A
+  memory, narrated (`pond-morning` at dawn, the narrator, black, a 1.2 s
+  pause, back, and the Partner's thought), and A road that forks (four
+  scenes: a choice whose answers `goto` the woods or the river, a flag
+  raised on one side and read at home, and an `end`).
+- **The ledger's "Your stories" tab** lists "Start from a template" under
+  the player's own stories: each template's title, its blurb and Use, with
+  "Lines from the story (n)" folded behind one button (`aria-expanded`),
+  because it holds a row per scene seen. `PLAYER_STORY_SHELF` gained
+  `templates()` and `fromTemplate(id)` (the empty shelf offers none). Use
+  opens the editor by key with `startFrom`, the copy, as a new story: kept
+  once the player changes it, exactly as New story is, so a template looked
+  at and closed leaves nothing on the shelf.
 
 ## §6 Local images
 
@@ -734,7 +1136,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   A refusal leads with one of three headlines beside the contract's:
   `unknownName` (step 5), `brokenReference` (step 6) or `unsafeText`
   (step 7).
-- **Animations** are the one-shots the 154 Keeper scenes play (Hop, Hurt,
+- **Animations** are the one-shots the 156 Keeper scenes play (Hop, Hurt,
   Idle, Nod, Pose, Sleep) and the cutscene walk set. A spec holds the list
   equal to the Keeper tables. **Emotions** are the sixteen standard faces
   and the aliases the portrait lookup maps (`Thinking`, `Doubtful`, …),
@@ -742,8 +1144,8 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   from `scripts/audio/` to `shared/config/battle-sfx-keys.ts` so the game
   can read it. **Species** are spelled as the catalog spells them
   (`Nidoran-F`, not `Nidoran♀`).
-- **A map stage is refused** until PS-6: `unknownMap` for a map the preview
-  cannot stand up, `mapStageNotYet` for one it can.
+- **A map stage** was refused until PS-6. Since PS-6, `unknownMap` refuses
+  only a row that is no map stage (§1.4, as built).
 - **Ids**: scene ids are unique across the pack (`{ seen }` names a scene
   alone), and so are choice ids. Option ids are unique within their choice
   or premise. A `{ flag }` must be raised by some `{ set }` in the pack. A
@@ -765,13 +1167,13 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   text (§13.4) is left to the importer's UI (PS-10). The map itself is
   PS-13's (`i18n/key-moves.json`). Until it lands the game passes none.
 - **Templates**: none exist before PS-2 and PS-9. The specs hold the
-  nearest proof: every name the 154 Keeper scenes use resolves in the
+  nearest proof: every name the 156 Keeper scenes use resolves in the
   game's registries, and the contract's v1 file (every block and direction
   kind) resolves except its one made-up title key, `story.act1.title`.
-  PS-9's template spec runs `validateScenePack` over every row.
+  PS-9's template spec runs `validateScenePack` over every row (§5.1).
 - **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
   `settings`, which this ticket and PS-7 each needed for their first files.
-  PS-1's shelf token, dialog key and providers are still PS-1's.
+  PS-1's shelf token, dialog key and providers landed with PS-1 (§3).
 
 ## §8 Storage
 
@@ -970,7 +1372,7 @@ whole, and is not started until the owner approves §10.
 |---|---|---|---|---|
 | **PS-0** | The scene-pack contract: schema, limits, `readScenePack`, `migrateScenePack` (v1, no steps yet), `scenePackHash` | `libs/pmd-shared/pmd-contracts/src/scene-pack.ts`, its export in `index.ts`, `pmd-contracts/test/scene-pack.spec.ts` | none | Strict-schema specs: unknown field, prototype key, each limit, newer version, bidi overrides, placeholders other than the three; a v1 fixture committed |
 | **PS-1** | The feature folder and its seams: `FEATURE_ORDER` entry, `PLAYER_STORY_SHELF` token, `SCENE_EDITOR_DIALOG` key, providers | `eslint-rules/feature-order.mjs`, `features/story/services/scene-ledger.service.ts`, `core/dialogs/scene-editor.dialog.ts`, `app.config.ts` | PS-0 | `feature-order.test.mjs` and `app-seams.spec.ts` green; a whole-app `pnpm run lint` (a new `FEATURE_ORDER` entry is lint config) |
-| **PS-2** | The Keeper converter and **the proof** | `features/player-stories/lib/keeper-to-pack.ts`, `keeper-to-pack.spec.ts` | PS-0, PS-1 | All 154 `ACT*_KEEPER_SCENES` entries convert, pass the schema, and match `keeperSceneKeys` exactly; the report lists only the §1.6 drops |
+| **PS-2** | The Keeper converter and **the proof** | `features/player-stories/lib/keeper-to-pack.ts`, `keeper-to-pack.spec.ts` | PS-0, PS-1 | Every `ACT*_KEEPER_SCENES` entry (156 on 2026-12-13) convert, pass the schema, and match `keeperSceneKeys` exactly; the report lists only the §1.6 drops |
 | **PS-3** | The catalog converter (line level) | `features/player-stories/lib/catalog-to-pack.ts` and spec | PS-0, PS-1 | Every built catalog scene converts; its keys equal the ledger conversion's (`sceneLedgerScripts`); stage is blank |
 | **PS-4** | The game-side validator: registries, references, keys | `features/player-stories/lib/validate-pack.ts` and spec | PS-0 | Hostile fixtures refused with a located reason each; every template valid |
 | **PS-5** | The pure stepper and the player on painted stages | `features/player-stories/lib/pack-runtime.ts`, `scenes/scene-pack-player.ts`, moves out of `dungeon/scenes/` into `shared/lib/cutscene-stage/` as needed | PS-2, PS-4 | Stepper specs (`goto` loops end at the play cap, premises, flags); `pack-player.no-save-writes.spec.ts` plays every template with a save that throws on write; Keeper and boss-floor specs and the replay golden unchanged |

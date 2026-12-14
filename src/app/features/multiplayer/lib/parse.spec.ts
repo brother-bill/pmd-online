@@ -889,6 +889,33 @@ describe('parse gate — runStart', () => {
         }
     });
 
+    it('passes an expedition’s public seed and its source as a pair (doc 87 §9.2.3)', () => {
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: -7, layoutSource: 'salted' })).toEqual({
+            dungeonId: 'tiny-woods',
+            runSeed: 9,
+            publicSeed: -7,
+            layoutSource: 'salted',
+        });
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, publicSeed: 9, layoutSource: 'offline' })).toMatchObject({
+            publicSeed: 9,
+            layoutSource: 'offline',
+        });
+        // A starter on an older build says nothing: `runSeed` played offline.
+        expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9 })).not.toHaveProperty('publicSeed');
+        for (const bad of [
+            { publicSeed: 7 },
+            { layoutSource: 'salted' },
+            { publicSeed: 7, layoutSource: 'unsalted' },
+            { publicSeed: 1.5, layoutSource: 'salted' },
+            { publicSeed: 0x80000000, layoutSource: 'salted' },
+            { publicSeed: '7', layoutSource: 'salted' },
+            // An offline word names `runSeed` as its public seed, or it lies.
+            { publicSeed: 7, layoutSource: 'offline' },
+        ]) {
+            expect(parseRunStart({ dungeonId: 'tiny-woods', runSeed: 9, ...bad })).toBeNull();
+        }
+    });
+
     it('passes the starter’s story beat, including the empty "none" (doc 68 §3.8)', () => {
         expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: 'act2.uxie' })?.storyBeat).toBe('act2.uxie');
         expect(parseRunStart({ dungeonId: 'foggy-forest', runSeed: 1, storyBeat: '' })?.storyBeat).toBe('');

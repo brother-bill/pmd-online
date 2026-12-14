@@ -60,6 +60,8 @@ export class BaseUiOverlayComponent implements AfterViewInit, OnDestroy {
     /** The café scene is up — the trigger that first fetches its HUD and planning dock. */
     protected readonly inCafe = computed(() => this.currentScene()?.scene?.key === Scenes.Restaurant);
     protected readonly inColosseum = computed(() => this.currentScene()?.scene?.key === Scenes.Colosseum);
+    /** A floor is up — the trigger that mounts the (deferred) dungeon HUD. */
+    protected readonly inDungeon = computed(() => this.currentScene()?.scene?.key === Scenes.Dungeon);
 
     private destroy$ = new Subject<void>();
     private resizeObserver!: ResizeObserver;

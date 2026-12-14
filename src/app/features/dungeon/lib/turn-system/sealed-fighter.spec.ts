@@ -63,6 +63,14 @@ const inflated: CombatSheet = {
 };
 
 describe('sealCombatSheet: a sheet never exceeds the declaration', () => {
+    it('drops the move ranks: a bout on the mat is fought at rank 1 (doc 87 §4)', () => {
+        const sealed = sealCombatSheet({ ...inflated, moveRanks: [5, 5, 5, 5] }, declaration());
+        expect(sealed).not.toHaveProperty('moveRanks');
+        const mirror = buildSealedFighter('peer-x', declaration(), undefined, { x: 1, y: 1 });
+        applyCombatSheet(mirror, sealed);
+        expect(mirror.moveRanks).toBeUndefined();
+    });
+
     it('pins the species: a seat cannot field another Pokémon', () => {
         expect(sealCombatSheet(inflated, declaration()).species).toBe('Charizard');
         // A sheet that names nothing still names the declared species, so a

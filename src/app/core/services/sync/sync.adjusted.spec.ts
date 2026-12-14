@@ -72,7 +72,7 @@ describe('SyncService — a push stored clamped (adjusted)', () => {
     const reload = vi.fn();
     const importBlob = vi.fn(async (blob: PmdSaveBlob) => {
         state = blob;
-        return { recipesKept: 0, playtimeRaised: false };
+        return { recipesKept: 0, playtimeRaised: false, runsKept: 0 };
     });
 
     let signedIn = false;

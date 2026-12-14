@@ -5,7 +5,7 @@ import type { RxDatabase, RxCollection, RxCollectionCreator, RxStorage } from 'r
 import { addRxPlugin, removeRxDatabase } from 'rxdb';
 import { getRxStorageDexie } from 'rxdb/plugins/storage-dexie';
 import { validatedSaveStorage } from './save-validation';
-import { pmdBagMigrations, pmdBagSchema, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
+import { pmdBagMigrations, pmdBagSchema, pmdRunStateSeedsMigration, pmdFurnitureTransferSchema, pmdHomeSchema, pmdMissionSchema, pmdPendingGrantSchema, pmdProfileSchema, pmdProgressSchema, pmdRosterMigrations, pmdRosterSchema, pmdRunStateSchema, pmdStorageSchema, pmdTownRecordsSchema, pmdTradeSchema, pmdInstallSchema, pmdUnlockLedgerSchema, quizAnswerSchema } from './database.schema';
 import type {
     PendingPrize,
     QueuedAcquisition,
@@ -32,6 +32,7 @@ import { deleteRetiredDatabase, retireMigratedStorage } from './retire-migrated-
 import { TEST_SCHEMA_BUMP_GLOBAL, withTestSchemaBump } from './test-schema-bump';
 import { environment } from '../../../../environments/environment';
 import { activeSaveSlot, saveDatabaseName } from '../save-slots/save-slot-pointer';
+import { clearVerifiedBase } from '../sync/verified-base';
 import type { YardRecords } from '../../../shared/lib/minigames/yard-tickets';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
 import type { PmdPickupsRecord } from '../../../shared/types/records/pickups';
@@ -44,6 +45,7 @@ import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
+import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
 import type { FoodRestockRecord } from '../../../shared/lib/records/food-restock';
 import type { ShopBuybackRecord } from '../../../shared/lib/records/shop-buyback';
 import { SaveDatabaseClosedService, closedSaveGuard, watchSaveCollections, watchSaveConnection, type SaveClosedDetail, type SaveClosedVia } from './save-database-closed';
@@ -54,6 +56,7 @@ import { storedDocOnConflict } from './stored-doc-on-conflict';
 import { LEVEL_CAP_REPAIR_REPORT, repairLevelsOverCap, repairedAny, type LevelCapRepair } from './level-cap-repair';
 import { trackBackgroundChunkLoad } from '../../../shared/lib/util/background-chunk-loads';
 import { RunStateEvents } from './run-state-events';
+import { SAVE_INDEXED_DB } from './save-indexed-db';
 
 interface QuizAnswer {
     id: string;
@@ -119,6 +122,12 @@ export interface PmdProfile {
      * re-validates it on every read and refuses one it cannot fully parse.
      */
     rescueThanksJournal?: RescueThanksJournal;
+    /**
+     * Move ranks (profile schema v7, doc 87 §5): the team's rank points per
+     * move dex id, 0 to 250. Read through `moveRankPointsOf`, written only
+     * by `SaveService.bankMoveRankPoints`. Absent = no points.
+     */
+    moveRanks?: Record<string, number>;
     /**
      * DEAD (profile schema v4). A second, spend-only ticket ledger that used
      * `BALANCE.dojoTicketCapPerDay` as a SPEND cap while the dojo record used
@@ -568,7 +577,17 @@ export function withParkedFloorInRange(state: PmdRunState): PmdRunState {
 export interface PmdRunState {
     id: string;
     dungeonId: string;
+    /** The LAYOUT seed the run's floors are built from (doc 87 §9.2.1). */
     runSeed: number;
+    /**
+     * The run's public seed (v18): what Share seed shows and an SOS code
+     * carries, an int32. Read with `layoutSource` through `runSeedsOf`
+     * (`shared/lib/run-seeds`). Absent (a row carried in from an older
+     * client) = `runSeed`, played offline.
+     */
+    publicSeed?: number;
+    /** How `runSeed` came from `publicSeed` (v18). Absent = `'offline'`. */
+    layoutSource?: LayoutSource;
     floorNumber: number;
     belly: number;
     /**
@@ -633,6 +652,13 @@ export interface PmdRunState {
      * saves = 0.
      */
     maxBellyRaise?: number;
+    /**
+     * Move rank points the run earned and has not banked into the profile
+     * yet (v17, doc 87 §5), by move dex id. Banked at the moments the run
+     * banks experience, so this is what a park mid-floor carries. Absent =
+     * none (every older save).
+     */
+    moveRankPoints?: Record<string, number>;
     /**
      * The Zosma café meal the run took (v14, doc 75 §4.3): the dish and its
      * buff's floors left on the parked floor, so a resume keeps both the
@@ -877,8 +903,9 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // optional deedPurchase (absent = no deed loan in flight, which
             // is what every save that predates the receipt means); v6 added
             // optional rescueThanksJournal (absent = no thank-you ever sent
-            // or received) — all optional, so every step is the identity
-            // transform.
+            // or received); v7 added optional moveRanks (doc 87 §5: absent =
+            // no rank points, which no older save had) — all optional, so
+            // every step is the identity transform.
             // (#436 added a `6:` here, meant for pmdTownRecords. Production
             // ignores a strategy past the schema's version; RxDB's dev-mode
             // rejects the whole collection for it (COL12), and so does
@@ -890,6 +917,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 4: (d: unknown) => d,
                 5: (d: unknown) => d,
                 6: (d: unknown) => d,
+                7: (d: unknown) => d,
             },
         },
         pmdRoster: {
@@ -1021,6 +1049,11 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // floor resumed from those saves has always assumed)
             // v16 added optional maxBellyRaise (the apples' max-belly raise,
             // owner 2026-12-06 — absent means none, which no older run had)
+            // v17 added optional moveRankPoints (unbanked move rank points,
+            // doc 87 §5 — absent means none, which no older run earned)
+            // v18 added optional publicSeed + layoutSource (the layout salt,
+            // doc 87 §9.2.3 — every older row played its runSeed unsalted,
+            // so it gets publicSeed = runSeed and 'offline', which it was)
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -1038,6 +1071,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 14: (d: unknown) => d,
                 15: (d: unknown) => d,
                 16: (d: unknown) => d,
+                17: (d: unknown) => d,
+                18: pmdRunStateSeedsMigration,
             },
         },
     };
@@ -1053,6 +1088,8 @@ export class DatabaseService {
     private readonly deletedSave = inject(SaveDatabaseDeletedService);
     /** A parked run written or removed (`run-state-events.ts`). */
     private readonly runStateEvents = inject(RunStateEvents);
+    /** A spec's own IndexedDB and name (`save-indexed-db.ts`); null in the app. */
+    private readonly indexedDbSeam = inject(SAVE_INDEXED_DB);
 
     private database: MyDatabase | null = null;
     /**
@@ -1110,11 +1147,17 @@ export class DatabaseService {
      * life of the page: slot 1 is `pmd_online_db`, as it always was, and a
      * switch to another slot reloads rather than reopening.
      */
-    private readonly DB_NAME = saveDatabaseName(activeSaveSlot());
+    private readonly saveSlot = activeSaveSlot();
+    private readonly DB_NAME = this.indexedDbSeam?.name ?? saveDatabaseName(this.saveSlot);
     /** The connections and revisions a reopen works from (`save-database-reopen.ts`). */
     private readonly reopen = new SaveReopen();
     /** What the first `close` of the current reopen said, for its report. */
     private reopenDetail: SaveClosedDetail = {};
+    /**
+     * What started the current reopen: the browser's `close`, or a call that
+     * met a connection Dexie had lost (`write`, `reopenAfterFailure`).
+     */
+    private reopenVia: SaveClosedVia = 'close';
     /**
      * The Dexie databases this tab has deleted after migrating out of them
      * (`retireDatabase`); their connection events are this tab's own. Never
@@ -1142,6 +1185,7 @@ export class DatabaseService {
         retireMigratedStorage(
             validatedSaveStorage(
                 getRxStorageDexie({
+                    ...(this.indexedDbSeam ? { indexedDB: this.indexedDbSeam.indexedDB, IDBKeyRange: this.indexedDbSeam.IDBKeyRange } : {}),
                     onCreate: (dexie, name) => {
                         this.reopen.connectionCreated(dexie);
                         watchSaveConnection(dexie, name, (via, detail) => this.saveConnectionClosed(via, detail, name, dexie));
@@ -1152,7 +1196,8 @@ export class DatabaseService {
             name => this.retireDatabase(name),
         ),
         () => this.closedSave.writable(),
-        instance => this.reopen.track(instance),
+        (instance, unguarded) => this.reopen.track(instance, unguarded),
+        detail => this.closedSave.reopenAfterFailure(detail),
     );
     private resolveReady!: () => void;
     /**
@@ -1202,6 +1247,9 @@ export class DatabaseService {
     readonly recreated = this._recreated.asReadonly();
 
     constructor() {
+        // A call that met a connection Dexie lost asks for the reopen here,
+        // from the storage guard or from the crash reporter.
+        this.closedSave.setReopener(detail => this.reopenAfterFailure(detail));
         // Set up plugins immediately. Nothing awaits this; it is tracked so
         // the unit suite can (`background-chunk-loads.ts`), since every spec
         // that builds a real DatabaseService starts it.
@@ -1433,11 +1481,37 @@ export class DatabaseService {
             this.reopen.connectionClosed(connection);
             if (this.closedSave.markReopening()) {
                 this.reopenDetail = detail;
+                this.reopenVia = 'close';
                 void this.reopenWhenVisible();
             }
             return;
         }
         this.crashReports.reportSaveClosed(via, detail);
+    }
+
+    /**
+     * A read or write met Dexie's `DatabaseClosedError` while the save reads
+     * open (PMD-ONLINE-G: 102 a day at `playtime/read`, the tab visible).
+     * Dexie had lost its connection with no `close` event the tab heard: its
+     * own reopen after a connection the browser was closing failed, or the
+     * event never came. Before, the first such call closed the save for good
+     * and put Reload up, though the database was there all along.
+     *
+     * Now it is the browser's `close` again: every connection Dexie no longer
+     * holds is opened, every collection checked, and the calls waiting go
+     * through (`reopenWhenVisible`). The save is called lost only when that
+     * fails. True when this started the reopen; false when no save is open
+     * (an open's or a recreate's own failures, which they report).
+     */
+    private reopenAfterFailure(detail: SaveClosedDetail): boolean {
+        if (!this.database || this.closedSave.replacing()) return false;
+        this.repairInterrupted?.();
+        this.reopen.markDisconnected(connection => connection.name === undefined || !this.retiringDatabases.has(connection.name));
+        if (!this.closedSave.markReopening()) return this.closedSave.state() === 'reopening';
+        this.reopenDetail = detail;
+        this.reopenVia = 'write';
+        void this.reopenWhenVisible();
+        return true;
     }
 
     /**
@@ -1461,13 +1535,14 @@ export class DatabaseService {
         } while (outcome.ok && this.reopen.closedCount > 0);
         if (this.closedSave.state() !== 'reopening') return;
         const detail: SaveClosedDetail = { ...this.reopenDetail, reopen: reopenTag(outcome) };
+        const via = this.reopenVia;
         if (outcome.ok) {
             this.closedSave.markReopened();
-            this.crashReports.reportSaveReopened(detail);
+            this.crashReports.reportSaveReopened(detail, via);
             return;
         }
-        console.error('[save] could not reopen the save the browser closed', outcome);
-        this.crashReports.reportSaveClosed('close', detail);
+        console.error('[save] could not reopen the save after its connection closed', outcome);
+        this.crashReports.reportSaveClosed(via, detail);
     }
 
     /**
@@ -1546,6 +1621,9 @@ export class DatabaseService {
             } catch (error) {
                 this.logger.error('Failed to remove the local save database:', error);
             }
+            // The slot's lineage stamp described the save just thrown away
+            // (`verified-base.ts`); a restore that follows stamps it again.
+            clearVerifiedBase(this.saveSlot);
             return await this.initDatabase();
         } finally {
             this.closedSave.endReplace();
@@ -1751,6 +1829,38 @@ export class DatabaseService {
         await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
             if (owned()) await this.writeRunState(state);
         });
+    }
+
+    /**
+     * Write parked runs another device parked, as they were carried in the
+     * cloud save (`SyncService`, before it asks restore-or-keep): each keeps
+     * its own `updatedAt`, so it names the same run here as there
+     * (`suspendedRunKey`), and replaces this device's row of its activity.
+     * No `RunStateEvents`: no run here resumed or ended. A row the store
+     * refuses is skipped; resolves to how many were written.
+     */
+    async adoptRunStates(rows: readonly PmdRunState[]): Promise<number> {
+        if (rows.length === 0) return 0;
+        const written = await this.withSaveMutation(this.saveGeneration, () => true, async owned => {
+            const { pmdRunState } = await this.collections();
+            let count = 0;
+            for (const row of rows) {
+                if (!owned()) break;
+                if (row.dungeonId === TUTORIAL_SKIP_ACTIVITY || row.tutorialSkipSettlement) continue;
+                const docs = await pmdRunState.find().exec();
+                try {
+                    for (const doc of docs) {
+                        if (doc.dungeonId === row.dungeonId && doc.id !== row.dungeonId) await doc.remove();
+                    }
+                    await pmdRunState.upsert({ ...row, id: row.dungeonId });
+                    count++;
+                } catch (error) {
+                    this.logger.warn('save/adopted-run-refused', row.dungeonId, error);
+                }
+            }
+            return count;
+        });
+        return written ?? 0;
     }
 
     private async writeRunState(state: Omit<PmdRunState, 'id' | 'updatedAt'>): Promise<void> {

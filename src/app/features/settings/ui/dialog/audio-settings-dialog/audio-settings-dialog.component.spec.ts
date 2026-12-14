@@ -77,6 +77,7 @@ function configureSettings(
         providers: [
             { provide: TranslationService, useValue: { instant: (key: string, params?: { provider?: string }) => {
                 if (SHIPPED_ENGLISH.test(key)) return enText(key);
+                if (key.startsWith('accountMethods.discord.')) return enText(key);
                 if (key.startsWith('accountMethods.')) return en.accountMethods[key.split('.').at(-1)!]?.replace('{{provider}}', params?.provider ?? '');
                 if (key.startsWith('story.settings.language.')) return languageStrings[key.split('.').at(-1)!];
                 if (key.startsWith('story.settings.dev.')) return devStrings[key.split('.').at(-1)!];
@@ -1264,6 +1265,8 @@ describe('Settings private sign-in methods', () => {
         twitchLink: ReturnType<typeof signal<null>>;
         googleLinkAvailable: ReturnType<typeof signal<boolean>>;
         twitchAvailable: ReturnType<typeof signal<boolean>>;
+        discordAvailable: ReturnType<typeof signal<boolean>>;
+        linkDiscord: ReturnType<typeof vi.fn>;
         loadAuthProviders: ReturnType<typeof vi.fn>;
         unlinkProvider: ReturnType<typeof vi.fn>;
         linkGoogle: ReturnType<typeof vi.fn>;
@@ -1287,7 +1290,8 @@ describe('Settings private sign-in methods', () => {
         vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
         account = { accountVersion: 0, isSignedIn: signal(true), user: signal({ id: 7, email: 'private@example.com' }), resolving: signal(false), logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
             identities: signal<readonly AuthIdentity[] | null>([google, twitch]), twitchLink: signal(null),
-            googleLinkAvailable: signal(true), twitchAvailable: signal(true), loadAuthProviders: vi.fn(async () => undefined),
+            googleLinkAvailable: signal(true), twitchAvailable: signal(true), discordAvailable: signal(false), linkDiscord: vi.fn(async () => 'navigating'),
+            loadAuthProviders: vi.fn(async () => undefined),
             unlinkProvider: vi.fn(async () => 'unlinked'), linkGoogle: vi.fn(() => undefined), flowResult: signal(null) };
         transfer = { startTwitchLink: vi.fn(async () => 'offline') };
         TestBed.overrideProvider(PmdAuthService, { useValue: account });
@@ -1316,6 +1320,27 @@ describe('Settings private sign-in methods', () => {
         expect(unlinkButtons().every(button => button.type === 'button' && button.tabIndex === 0)).toBe(true);
         expect(linkButton('Google')).toBeUndefined();
         expect(linkButton('Twitch')).toBeDefined();
+    });
+
+    it('gives Discord its own row, out of the generic list, after Link Google', async () => {
+        const discord: AuthIdentity = { ...google, provider: 'discord', displayName: 'Discord name', email: 'discord@example.com' };
+        expect(document.querySelector('app-discord-account-row [data-testid="settings-discord-account"]')).toBeNull();
+        account.discordAvailable.set(true);
+        await settle();
+        const row = document.querySelector<HTMLElement>('[data-testid="settings-discord-account"]')!;
+        expect(row.textContent).toContain('Discord: not linked');
+        expect(document.querySelector('.identity-list')!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        account.identities.set([google, twitch, discord]);
+        await settle();
+        expect(document.querySelectorAll('.identity-list li')).toHaveLength(2);
+        expect(document.querySelector('.identity-list')!.textContent).not.toContain('Discord');
+        expect(document.querySelector('[data-testid="settings-discord-account-status"]')?.textContent?.trim()).toBe('Discord: linked');
+        // Discord alone: no empty list, no generic last-method line; the row says it when pressed.
+        account.identities.set([discord]);
+        await settle();
+        expect(document.querySelector('.identity-list')).toBeNull();
+        expect(document.getElementById('last-identity-reason')).toBeNull();
+        expect(document.querySelector('[data-testid="settings-discord-account"]')).not.toBeNull();
     });
 
     it('disables the last identity with a visible and associated reason', async () => {

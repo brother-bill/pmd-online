@@ -11,9 +11,10 @@ import { DistrictScene, standArrivalAt } from '../district/district.scene';
 import { LandingScene } from '../district/landing.scene';
 import { HubWorldScene } from '../hub-world/hub-world.scene';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
-import { regionStoryScript, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
+import { regionStoryScript, regionStoryStaging, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
+import type { RegionStoryContext } from './region-story-staging';
 import { HARROWFIELD_MAP, REGION_MAPS, SALTLIGHT_MAP, SKYREACH_MAP } from './region-maps';
-import { HarrowfieldScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
+import { HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
 import {
     REGION_STORIES,
     readRegionStoryHandOff,
@@ -22,12 +23,16 @@ import {
     regionStoryHandOffData,
     regionStoryPainting,
     standAtData,
+    type RegionStory,
     type RegionStoryBack,
     type RegionStoryBeat,
     type RegionStoryHandOff,
 } from './region-story-handoff';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
 import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
+import { playHalfturnOnMap } from './halfturn-region-cutscene';
+import { playObservatoryOnMap } from './observatory-region-cutscenes';
+import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
 
 /**
  * R85: the story scenes a town map hands to the region map they happen on.
@@ -40,22 +45,46 @@ import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
  * - **The hand-off** (`DistrictScene.handOffRegionStory`): it waits for the
  *   region's painting where the home has a painted telling to fall back on,
  *   and does nothing without it.
- * - **The homes:** the Landing hands over A2-1a and A2-5e, the square A4-1a,
- *   and each tells its painted version when the hand-off does not happen.
+ * - **The homes:** the Landing hands over A2-1a and A2-5e; the square A3-1a,
+ *   A3-7a, A3-7c (with its dragon), A4-1a, A4-2a and Kirlia's masks talk;
+ *   each tells its painted version when the hand-off does not happen.
  * - **The region:** it tells the scene, records the beat, and sends the
  *   player back where they stood; a failed scene records nothing and sends
  *   nobody anywhere.
  */
 
-const PLAIN_BEATS = ['act2.saltlight', SALTLIGHT_EPILOGUE_BEAT, ACT4_BEATS.harrowfield] as const;
+const PLAIN_BEATS = [
+    'act2.saltlight',
+    SALTLIGHT_EPILOGUE_BEAT,
+    ACT4_BEATS.harrowfield,
+    ACT3_BEATS.halfturn,
+    ACT3_BEATS.theRoadNorth,
+    ACT4_BEATS.lastlight,
+    ACT4_BEATS.masks,
+] as const;
+
+/** A story with the fields its beat carries. */
+const storyOf = (beat: RegionStoryBeat): RegionStory =>
+    beat === ACT3_BEATS.longWalk
+        ? { beat, night: false, tookEmber: false }
+        : beat === ACT3_BEATS.charizardGoes
+          ? { beat, dragon: 'zekrom' }
+          : { beat };
 const BACK: RegionStoryBack = { scene: Scenes.DistrictSouth, at: { x: 312, y: 248 }, facing: 'up-left' };
 
 describe('the region story table', () => {
-    it('tells each scene on its region, and the three that were painted go back home after', () => {
+    it('tells each scene on its region, and the ones that were painted go back home after', () => {
         expect(REGION_STORIES[ACT3_BEATS.longWalk]).toEqual({ scene: Scenes.RegionSkyreach, returns: false, waitsForPainting: false });
-        expect(REGION_STORIES['act2.saltlight']).toEqual({ scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true });
-        expect(REGION_STORIES[SALTLIGHT_EPILOGUE_BEAT]).toEqual({ scene: Scenes.RegionSaltlight, returns: true, waitsForPainting: true });
-        expect(REGION_STORIES[ACT4_BEATS.harrowfield]).toEqual({ scene: Scenes.RegionHarrowfield, returns: true, waitsForPainting: true });
+        const painted = (scene: Scenes) => ({ scene, returns: true, waitsForPainting: true });
+        expect(REGION_STORIES['act2.saltlight']).toEqual(painted(Scenes.RegionSaltlight));
+        expect(REGION_STORIES[SALTLIGHT_EPILOGUE_BEAT]).toEqual(painted(Scenes.RegionSaltlight));
+        expect(REGION_STORIES[ACT4_BEATS.harrowfield]).toEqual(painted(Scenes.RegionHarrowfield));
+        expect(REGION_STORIES[ACT3_BEATS.halfturn]).toEqual(painted(Scenes.RegionHalfturn));
+        expect(REGION_STORIES[ACT3_BEATS.theRoadNorth]).toEqual(painted(Scenes.RegionObservatory));
+        expect(REGION_STORIES[ACT3_BEATS.charizardGoes]).toEqual(painted(Scenes.RegionObservatory));
+        expect(REGION_STORIES[ACT4_BEATS.lastlight]).toEqual(painted(Scenes.RegionLastlight));
+        expect(REGION_STORIES[ACT4_BEATS.masks]).toEqual(painted(Scenes.RegionLastlight));
+        expect(Object.keys(REGION_STORIES)).toHaveLength(9);
     });
 
     it('loads the region map\'s own painting under the region map\'s own texture key', () => {
@@ -70,7 +99,9 @@ describe('the region story table', () => {
         const homeOf = (id: string) => BUILT_IN_STORY_CAMPAIGNS.flatMap(campaign => campaign.beats).find(beat => beat.id === id)?.home;
         expect(homeOf('act2.saltlight')).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
         expect(homeOf(SALTLIGHT_EPILOGUE_BEAT)).toEqual({ kind: 'district', id: Scenes.DistrictSouth });
-        expect(homeOf(ACT4_BEATS.harrowfield)).toEqual({ kind: 'hub' });
+        for (const beat of [ACT4_BEATS.harrowfield, ACT3_BEATS.halfturn, ACT3_BEATS.theRoadNorth, ACT3_BEATS.charizardGoes, ACT4_BEATS.lastlight, ACT4_BEATS.masks]) {
+            expect(homeOf(beat), beat).toEqual({ kind: 'hub' });
+        }
         expect(homeOf(ACT3_BEATS.longWalk)).toEqual(expect.objectContaining({ kind: 'hub' }));
     });
 });
@@ -83,6 +114,19 @@ describe('the hand-off data', () => {
             expect(data.from).toBe('gate');
             expect(readRegionStoryHandOff(data, REGION_STORIES[beat].scene)).toEqual(handOff);
         }
+    });
+
+    it('carries Charizard\'s dragon with A3-7c, and nothing that is not a dragon', () => {
+        for (const dragon of ['reshiram', 'zekrom'] as const) {
+            const handOff: RegionStoryHandOff = { story: { beat: ACT3_BEATS.charizardGoes, dragon }, back: BACK };
+            expect(readRegionStoryHandOff(regionStoryHandOffData(handOff), Scenes.RegionObservatory)).toEqual(handOff);
+        }
+        const bent = (story: unknown) => ({ regionStory: { story, back: null } });
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.charizardGoes }), Scenes.RegionObservatory)).toBeNull();
+        expect(readRegionStoryHandOff(bent({ beat: ACT3_BEATS.charizardGoes, dragon: 'kyurem' }), Scenes.RegionObservatory)).toBeNull();
+        // Only its own fields cross.
+        const data = regionStoryHandOffData({ story: { beat: ACT3_BEATS.charizardGoes, dragon: 'reshiram', extra: 1 } as unknown as RegionStory, back: null });
+        expect(data.regionStory.story).toEqual({ beat: ACT3_BEATS.charizardGoes, dragon: 'reshiram' });
     });
 
     it('is read only by the region that tells it, and only in its own shape', () => {
@@ -160,7 +204,7 @@ function townMap(opts: { painting: 'held' | 'arrives' | 'missing'; leave?: 'duri
     const handOff = (beat: RegionStoryBeat) =>
         (DistrictScene.prototype as unknown as Record<string, (story: unknown, alive: () => boolean) => Promise<boolean>>)['handOffRegionStory'].call(
             scene,
-            beat === ACT3_BEATS.longWalk ? { beat, night: false, tookEmber: false } : { beat },
+            storyOf(beat),
             () => active,
         );
     return { scene, events, player, handOff };
@@ -258,8 +302,8 @@ describe('the Landing hands Saltlight\'s scenes to Saltlight', () => {
     });
 });
 
-function square(handedOff: boolean) {
-    const due = { campaignId: 'act4', beat: { id: ACT4_BEATS.harrowfield }, delivery: 'home' };
+function square(handedOff: boolean, beat: string = ACT4_BEATS.harrowfield) {
+    const due = { campaignId: beat.split('.')[0], beat: { id: beat }, delivery: 'home' };
     const scene = Object.assign(Object.create(HubWorldScene.prototype) as object, {
         hubVisitId: 0,
         pleaUnanswered: false,
@@ -278,8 +322,10 @@ function square(handedOff: boolean) {
             hasBeat: async () => true,
             cast: async () => regionStoryScript().cast,
             getChoice: vi.fn(async () => null),
+            setChoice: vi.fn(async () => undefined),
             markBeat: vi.fn(async () => undefined),
         },
+        northDragon: vi.fn(async () => 'zekrom'),
         save: { getStoryFlag: async () => true },
         recordStoryBeat: vi.fn(async () => undefined),
         handOffRegionStory: vi.fn(async () => handedOff),
@@ -306,14 +352,49 @@ describe('the square hands Harrowfield to Harrowfield', () => {
     });
 });
 
+describe('the square hands Halfturn, the Observatory and Lastlight to their maps', () => {
+    const PLAIN = [ACT3_BEATS.halfturn, ACT3_BEATS.theRoadNorth, ACT4_BEATS.lastlight, ACT4_BEATS.masks];
+
+    it.each(PLAIN)('%s: handed off, and neither told nor recorded here', async beat => {
+        const run = square(true, beat);
+        expect(await run.enter()).toBe(beat);
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat }, expect.any(Function));
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it.each(PLAIN)('%s: told over its painting and recorded, as before, when the hand-off does not happen', async beat => {
+        const run = square(false, beat);
+        expect(await run.enter()).toBe(beat);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, beat);
+    });
+
+    it('records `north-dragon` before A3-7c, and hands the dragon over with it', async () => {
+        const run = square(true, ACT3_BEATS.charizardGoes);
+        expect(await run.enter()).toBe(ACT3_BEATS.charizardGoes);
+        expect(run.scene['storyState'].setChoice).toHaveBeenCalledWith('north-dragon', 'zekrom');
+        expect(run.scene['handOffRegionStory']).toHaveBeenCalledWith({ beat: ACT3_BEATS.charizardGoes, dragon: 'zekrom' }, expect.any(Function));
+        expect(run.scene['storyState'].setChoice.mock.invocationCallOrder[0]).toBeLessThan(run.scene['handOffRegionStory'].mock.invocationCallOrder[0]);
+        expect(run.scene['playAct2Square']).not.toHaveBeenCalled();
+        expect(run.scene['recordStoryBeat']).not.toHaveBeenCalled();
+    });
+
+    it('tells A3-7c over the Observatory painting and records it when the hand-off does not happen', async () => {
+        const run = square(false, ACT3_BEATS.charizardGoes);
+        expect(await run.enter()).toBe(ACT3_BEATS.charizardGoes);
+        expect(run.scene['playAct2Square']).toHaveBeenCalledTimes(1);
+        expect(run.scene['recordStoryBeat']).toHaveBeenCalledWith(run.due, ACT3_BEATS.charizardGoes);
+    });
+});
+
 // ─── the region tells it, records it, and sends the player home ───
 
 const regionProto = (proto: object) => proto as Record<string, (this: unknown, ...args: unknown[]) => unknown>;
 
 describe('the region tells a handed-over scene', () => {
     it('Saltlight tells A2-1a and A2-5e; Harrowfield A4-1a; Skyreach the Long Walk; none tells another\'s', () => {
-        const tell = (proto: object, beat: RegionStoryBeat) =>
-            regionProto(proto)['regionStory'].call({}, beat === ACT3_BEATS.longWalk ? { beat, night: false, tookEmber: false } : { beat }) as { where: string; play: unknown } | null;
+        const tell = (proto: object, beat: RegionStoryBeat) => regionProto(proto)['regionStory'].call({}, storyOf(beat)) as { where: string; play: unknown } | null;
         expect(tell(SaltlightScene.prototype, 'act2.saltlight')).toEqual(expect.objectContaining({ where: 'saltlight/saltlight', play: playSaltlightOnMap }));
         expect(tell(SaltlightScene.prototype, SALTLIGHT_EPILOGUE_BEAT)).toEqual(expect.objectContaining({ where: 'saltlight/epilogue', play: playSaltlightEpilogueOnMap }));
         expect(tell(HarrowfieldScene.prototype, ACT4_BEATS.harrowfield)).toEqual(expect.objectContaining({ where: 'harrowfield/harrowfield', play: playHarrowfieldOnMap }));
@@ -321,6 +402,39 @@ describe('the region tells a handed-over scene', () => {
         expect(tell(SaltlightScene.prototype, ACT4_BEATS.harrowfield)).toBeNull();
         expect(tell(HarrowfieldScene.prototype, 'act2.saltlight')).toBeNull();
         expect(tell(SkyreachStepsScene.prototype, 'act2.saltlight')).toBeNull();
+    });
+
+    it('Halfturn tells A3-1a; the Observatory A3-7a and A3-7c; Lastlight A4-2a and the masks; none tells another\'s', () => {
+        const tell = (proto: object, beat: RegionStoryBeat) => regionProto(proto)['regionStory'].call({}, storyOf(beat)) as { where: string; play: unknown } | null;
+        expect(tell(HalfturnScene.prototype, ACT3_BEATS.halfturn)).toEqual(expect.objectContaining({ where: 'halfturn/halfturn', play: playHalfturnOnMap }));
+        expect(tell(ObservatoryScene.prototype, ACT3_BEATS.theRoadNorth)).toEqual(expect.objectContaining({ where: 'observatory/the-road-north', play: playObservatoryOnMap }));
+        expect(tell(ObservatoryScene.prototype, ACT3_BEATS.charizardGoes)).toEqual(expect.objectContaining({ where: 'observatory/charizard-goes' }));
+        expect(tell(LastlightScene.prototype, ACT4_BEATS.lastlight)).toEqual(expect.objectContaining({ where: 'lastlight/lastlight', play: playLastlightOnMap }));
+        expect(tell(LastlightScene.prototype, ACT4_BEATS.masks)).toEqual(expect.objectContaining({ where: 'lastlight/masks', play: playMasksOnMap }));
+        // Each region tells exactly the beats the table hands it.
+        const scenes = [
+            [Scenes.RegionSaltlight, SaltlightScene],
+            [Scenes.RegionSkyreach, SkyreachStepsScene],
+            [Scenes.RegionHalfturn, HalfturnScene],
+            [Scenes.RegionObservatory, ObservatoryScene],
+            [Scenes.RegionHarrowfield, HarrowfieldScene],
+            [Scenes.RegionLastlight, LastlightScene],
+        ] as const;
+        for (const [key, scene] of scenes) {
+            for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
+                expect(tell(scene.prototype, beat) !== null, `${key} tells ${beat}`).toBe(REGION_STORIES[beat].scene === key);
+            }
+        }
+    });
+
+    it('plays A3-7c with the dragon it was handed', async () => {
+        const telling = regionProto(ObservatoryScene.prototype)['regionStory'].call({}, { beat: ACT3_BEATS.charizardGoes, dragon: 'zekrom' }) as {
+            play: (ctx: RegionStoryContext) => Promise<boolean>;
+        };
+        const run = regionStoryStaging({ anchor: () => null });
+        await expect(telling.play(run.ctx)).resolves.toBe(true);
+        expect(run.said).toContain('story.act3.charizard-goes.zekrom');
+        expect(run.said).not.toContain('story.act3.charizard-goes.reshiram');
     });
 
     it('takes the story off its own arrival only', () => {

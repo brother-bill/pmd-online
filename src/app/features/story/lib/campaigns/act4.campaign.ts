@@ -37,7 +37,9 @@
  * Harrowfield and Lastlight over their paintings, "Hold it for me" at night and
  * Kirlia's masks (`act4-square-cutscenes.ts`); the boss floors Calyrex (the
  * crossing), Enamorus, the Loyal Three, Ogerpon and Terapagos
- * (`keeper-scenes.act4.ts`).
+ * (`keeper-scenes.act4.ts`). Since R85 the square hands Harrowfield,
+ * Lastlight and the masks to their region maps, which tell them; the
+ * paintings are the fallback while a map's painting will not load.
  *
  * **Built** (part 2, 2026-11-03): Movements 4 to 6, and the act is
  * released. The festival at the Landing (`act4-festival-cutscene.ts`); the
@@ -271,7 +273,10 @@ export const ACT4_CAMPAIGN = defineCampaign({
         storyBoss(B.enamorus, 'tiny-meadow', M0_DONE, { required: false }),
 
         // ─── Movement 2: Chains ───
-        // A4-2a (E, trimmable): Lastlight, told over its painting from the square.
+        // A4-2a (E, trimmable): Lastlight. Raised on the square and handed to
+        // Lastlight's own map, which tells it and sends the player back (R85,
+        // `lastlight-region-cutscenes.ts`); over its painting on the square
+        // while that map's painting will not load.
         square(B.lastlight, M1_DONE, 60, { required: false }),
         // A4-2b to A4-2d (S, core, key): a chain snaps on each Path, any
         // order; `loyal-mercy-<name>` after each.
@@ -279,7 +284,8 @@ export const ACT4_CAMPAIGN = defineCampaign({
         storyBoss(B.munkidori, 'side-path', M1_DONE, { key: true }),
         storyBoss(B.fezandipiti, 'forest-path', M1_DONE, { key: true }),
         // Kirlia at Lastlight after the third, with the three masks: the
-        // bridge to Uproar Forest. Over the Lastlight painting, trimmable.
+        // bridge to Uproar Forest, trimmable. Handed to Lastlight's map as
+        // A4-2a is.
         square(B.masks, ACT4_M2_DONE, 80, { required: false }),
 
         // ─── Movement 3: The Ogre's Masks ───

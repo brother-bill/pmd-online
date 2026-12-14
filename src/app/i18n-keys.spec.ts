@@ -6,6 +6,7 @@ import './features/story/lib/campaigns';
 import { storyCampaigns } from './features/story/lib/campaign-registry';
 import { isBeatBuilt } from './features/story/lib/campaign';
 import { ledgerSceneSlug } from './features/story/lib/scene-ledger';
+import type { PlayerStoryPlayOutcome } from './features/story/services/scene-ledger.service';
 import { GROUNDS_TOUR_STOPS } from './features/town/scenes/district/guild-tour-cutscene';
 import { readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -23,6 +24,7 @@ import {
     serializeState,
 } from '@singularity/pmd-contracts';
 import type { BugReportDiagnostics, TranslationPack } from '@singularity/pmd-contracts';
+import { SEEDED_WEEKLY_SCHEDULE } from '@singularity/pmd-contracts';
 import type { BugReportPreviewField } from './features/settings/services/bug-report/bug-report.service';
 import { QUIZ_CONFIG } from './features/story/scenes/personality-quiz/game-config';
 import { QUIZ_LENGTHS } from './features/story/scenes/personality-quiz/quiz-sitting';
@@ -222,6 +224,11 @@ for (const path of files) {
  */
 const SUBTREE_READS: Readonly<Record<string, string>> = {
     'personality_quiz.questions': 'the quiz reads its question ids out of this subtree',
+    // The scene editor names its keys off this prefix (`K` in editor-outline.ts
+    // and the editor dialog); editor-choices.spec.ts walks every key it builds,
+    // in all three packs.
+    'story.playerStories.editor': 'the scene editor builds its keys from this prefix (doc 90 §4.6)',
+    'story.playerStories.templates': 'the template shelf builds its keys from this prefix; templates.spec.ts resolves every one (doc 90 §5)',
 };
 
 // ─── the families ──────────────────────────────────────────────────────────
@@ -582,6 +589,9 @@ const FAMILIES: Readonly<Record<string, Family>> = {
         ]),
     ),
     'story.restaurant.station.tag.*': one(STATION_TAGS),
+    // How one of the player's stories played, when it went wrong (the scene
+    // ledger's Your stories tab, `storyResultKey`; doc 90 §3).
+    'story.ledger.stories.result.*': one(members<Exclude<PlayerStoryPlayOutcome, 'played'>>()(['missing', 'unreadable', 'solo', 'unavailable'])),
     'story.restaurant.tutorial.coach.*': one(COACH_STEPS),
     'story.restaurant.prompt.*': one(promptWords()),
     'story.restaurant.prompt.key.*': one(
@@ -607,6 +617,8 @@ const FAMILIES: Readonly<Record<string, Family>> = {
     'story.restaurant.hud.held.*': one(['pot', 'pan', 'plate', 'bottle', 'mix', 'mop']),
     'story.restaurant.hud.step.*': one(['chopped', 'raw']),
     'story.restaurant.hud.watching.**': one(['spectator', 'parked'], ['', 'Next']),
+    // A Weekly Trial preset's name (doc 87 §4.4, `seededPresetName`): one per scheduled preset.
+    'dungeon.seeded.preset.*': one(SEEDED_WEEKLY_SCHEDULE.map(preset => preset.id)),
 };
 
 /**

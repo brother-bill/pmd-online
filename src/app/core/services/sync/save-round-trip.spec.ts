@@ -216,7 +216,7 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         // the keys are simply not applied (offline-safe, doc 21 §6).
         await expect(
             save.importBlob({ ...blob, home: [{ id: 'main' }], townRecords: [{ id: 'dojo' }] }),
-        ).resolves.toEqual({ recipesKept: 0, playtimeRaised: false });
+        ).resolves.toEqual({ recipesKept: 0, playtimeRaised: false, runsKept: 0 });
     });
 
     it('round-trips home and townRecords once their collections exist', async () => {
@@ -408,7 +408,7 @@ describe('cloud-save round trip (doc 21 §3.6 / M-A)', () => {
         it('replaces them whole on a plain importBlob (dev tools, a parked save coming back)', async () => {
             const fromA = await deviceAPush();
 
-            await expect(save.importBlob(fromA)).resolves.toEqual({ recipesKept: 0, playtimeRaised: false });
+            await expect(save.importBlob(fromA)).resolves.toEqual({ recipesKept: 0, playtimeRaised: false, runsKept: 0 });
 
             expect(await known()).toEqual(['scroll-from-a', 'starter-plank']);
         });

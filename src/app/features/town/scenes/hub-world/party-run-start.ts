@@ -13,7 +13,7 @@ export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
     answer: Pick<MissionPlanAnswerService, 'acceptedMissions' | 'isCleared'>;
     run: Pick<DungeonRunService, 'runSeed' | 'runInstanceId' | 'setMissionPlan' | 'setHostFirstClear' | 'setPartyVotesEnabled'> &
-        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt'>>;
+        Partial<Pick<DungeonRunService, 'setPartyStory' | 'contentsSalt' | 'seedRecord'>>;
     /**
      * Story in a party (doc 68 §3.8): the boss beat this save plays on the
      * dungeon's boss floor, which the run start carries so every follower
@@ -81,6 +81,10 @@ export async function startPartyRun(
     // (`floor-contents.ts`); the starter's salt is the party's.
     const contentsSalt = deps.run.contentsSalt?.() ?? null;
     if (contentsSalt !== null) extras.contentsSalt = contentsSalt;
+    // The run's public seed beside its layout seed (doc 87 §9.2.3): a
+    // follower plays `runSeed` as it is and shares the party's seed line.
+    const seeds = deps.run.seedRecord?.();
+    if (seeds) Object.assign(extras, seeds);
     // "Everyone has cleared it" is the field's absence — never `false`.
     if (firstClear) extras.hostFirstClear = true;
     if (deps.story) {

@@ -9,7 +9,7 @@ import { AUTH_BROWSER_REDIRECT, authInterceptor } from '@singularity/ngx-auth';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { LAST_USER_HINT_KEY, LEGACY_TOKEN_STORAGE_KEY, PmdAuthService } from './pmd-auth.service';
 import { providePmdAuth } from './pmd-auth.providers';
-import { GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
+import { DISCORD_REDIRECT_PENDING_KEY, GOOGLE_REDIRECT_PENDING_KEY, TWITCH_REDIRECT_PENDING_KEY } from './browser-auth-callback';
 
 /**
  * pmd-online's account session is ngx-auth's cookie session (owner,
@@ -583,6 +583,129 @@ describe('PmdAuthService — browser-redirect flows through the cookie session',
         expect(sessionStorage.length).toBe(1);
         expect(sessionStorage.getItem(TWITCH_REDIRECT_PENDING_KEY)).toBe('1');
         sessionStorage.removeItem(TWITCH_REDIRECT_PENDING_KEY);
+    });
+
+    it('offers Discord only when GET /auth/providers says discord: true, and forgets it when the read fails', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, twitch: true });
+        expect(current.auth.discordAvailable()).toBe(false);
+        await providers(current, { google: true, twitch: true, discord: true });
+        expect(current.auth.discordAvailable()).toBe(true);
+        const loading = current.auth.loadAuthProviders();
+        unreachable(await current.take('/api/auth/providers'));
+        await loading;
+        expect(current.auth.discordAvailable()).toBe(false);
+    });
+
+    it('Discord sign-in leaves for the same cookie flow as Twitch, marking the tab as Discord sign-in', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, twitch: true, discord: false });
+        current.auth.signInWithDiscord();
+        expect(current.redirect).not.toHaveBeenCalled();
+
+        await providers(current, { google: true, twitch: true, discord: true });
+        current.auth.signInWithDiscord();
+        const url = new URL(current.redirect.mock.calls[0][0] as string, window.location.origin);
+        expect(url.origin).toBe(window.location.origin);
+        expect(url.pathname).toBe('/api/auth/discord');
+        expect(url.searchParams.get('origin')).toBe(window.location.origin);
+        expect(url.searchParams.get('returnUrl')).toBe(window.location.pathname + window.location.search + window.location.hash);
+        expect(url.searchParams.has('responseMode')).toBe(false);
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('sign-in');
+        sessionStorage.clear();
+    });
+
+    it('a Discord sign-in that cannot leave takes its mark back and says so', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { discord: true });
+        current.redirect.mockImplementation(() => { throw new Error('blocked'); });
+        current.auth.signInWithDiscord();
+        expect(current.auth.flowResult()).toBe('provider_unavailable');
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBeNull();
+    });
+
+    it('continues a pending link through Discord when the account signs in with Discord', async () => {
+        current = boot();
+        await nobody(current);
+        await providers(current, { google: true, discord: true });
+        const handling = current.auth.handleAuthFlowResult('link_required');
+        const pending = { provider: 'google', displayName: 'Private name', emailHint: 'b•••@gmail.com',
+            existingProviders: ['discord'], expiresAt: '2099-01-01T00:00:00Z' };
+        (await current.take('/api/auth/link/pending')).flush(pending);
+        await handling;
+        current.auth.continuePendingLink('discord');
+        expect(new URL(current.redirect.mock.calls[0][0] as string, window.location.origin).pathname).toBe('/api/auth/discord');
+        expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('sign-in');
+        sessionStorage.clear();
+    });
+
+    describe('Link Discord: GET /auth/discord/link as JSON, then navigate to its url', () => {
+        const DISCORD_AUTHORIZE = 'https://discord.com/oauth2/authorize?client_id=1&state=s';
+        const answer = (status: number, body: unknown): Response =>
+            new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            sessionStorage.clear();
+        });
+
+        it('asks with credentials for JSON, then leaves for the authorize URL, marking the tab as a Discord link', async () => {
+            current = await signedIn();
+            await providers(current, { google: true, discord: true });
+            const fetch = vi.fn(async () => answer(200, { url: DISCORD_AUTHORIZE }));
+            vi.stubGlobal('fetch', fetch);
+            expect(await current.auth.linkDiscord()).toBe('navigating');
+            const [requested, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+            const url = new URL(requested, window.location.origin);
+            expect(url.pathname).toBe('/api/auth/discord/link');
+            expect(url.searchParams.get('origin')).toBe(window.location.origin);
+            expect(url.searchParams.get('returnUrl')).toBe(window.location.pathname + window.location.search + window.location.hash);
+            expect(init.credentials).toBe('include');
+            expect((init.headers as Record<string, string>)['Accept']).toBe('application/json');
+            expect(Object.keys(init.headers as Record<string, string>).map(name => name.toLowerCase())).not.toContain('authorization');
+            expect(current.redirect).toHaveBeenCalledExactlyOnceWith(DISCORD_AUTHORIZE);
+            expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBe('link');
+        });
+
+        it('asks nothing when Discord is switched off', async () => {
+            const fetch = vi.fn();
+            vi.stubGlobal('fetch', fetch);
+            current = await signedIn();
+            await providers(current, { google: true, discord: false });
+            expect(await current.auth.linkDiscord()).toBe('not_configured');
+            expect(fetch).not.toHaveBeenCalled();
+            expect(current.redirect).not.toHaveBeenCalled();
+        });
+
+        it('asks nothing when nobody is signed in', async () => {
+            const fetch = vi.fn();
+            vi.stubGlobal('fetch', fetch);
+            current = boot();
+            await nobody(current);
+            await providers(current, { discord: true });
+            expect(await current.auth.linkDiscord()).toBe('signed-out');
+            expect(fetch).not.toHaveBeenCalled();
+            expect(current.redirect).not.toHaveBeenCalled();
+        });
+
+        it.each([
+            ['an unreachable server', () => Promise.reject(new TypeError('offline')), 'offline'],
+            ['a Discord account that is another player\'s', () => Promise.resolve(answer(409, { code: 'identity_in_use' })), 'identity_in_use'],
+            ['a server with Discord switched off', () => Promise.resolve(answer(503, { code: 'not_configured' })), 'not_configured'],
+            ['a server error', () => Promise.resolve(answer(500, { message: 'boom' })), 'unavailable'],
+            ['an answer with no url', () => Promise.resolve(answer(200, { link: DISCORD_AUTHORIZE })), 'unavailable'],
+            ['a url that is not a web address', () => Promise.resolve(answer(200, { url: 'javascript:alert(1)' })), 'unavailable'],
+        ] as const)('stays on the page for %s', async (_, reply, outcome) => {
+            current = await signedIn();
+            await providers(current, { discord: true });
+            vi.stubGlobal('fetch', vi.fn(reply));
+            expect(await current.auth.linkDiscord()).toBe(outcome);
+            expect(current.redirect).not.toHaveBeenCalled();
+            expect(sessionStorage.getItem(DISCORD_REDIRECT_PENDING_KEY)).toBeNull();
+        });
     });
 
     it('linking Google is the cookie link flow, signed in only', async () => {

@@ -32,6 +32,7 @@ const LOG_KEY = /^dungeon\.log\.(.+)$/;
  */
 export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     article: 'info',
+    seeded: 'info',
     shop: 'info',
     iq: 'info',
     ability: 'status',

@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { StoryScript } from '../../story/lib/story-script';
-import { placeStoryActor } from '../../story/scenes/story-backdrops';
-import { BACKDROP_UNDER_CAST_DEPTH, type BackdropPoint, type HeldBlack } from '../../story/scenes/story-staging';
-import { MemoryShades, SILHOUETTE_LOOK, type MemoryShadesHost } from './keeper-memory';
-import { CROSSING_SHAPES } from './keeper-scenes.act4';
+import { StoryScript } from '../../../features/story/lib/story-script';
+import { placeStoryActor } from '../../../features/story/scenes/story-backdrops';
+import { BACKDROP_UNDER_CAST_DEPTH, type BackdropPoint, type HeldBlack } from '../../../features/story/scenes/story-staging';
+import { MemoryShades, SILHOUETTE_LOOK, type MemoryShadesHost } from './memory-shades';
+import { CROSSING_SHAPES } from '../../../features/dungeon/scenes/keeper-scenes.act4';
 
 /**
  * Calyrex's crossing (owner playtest 2026-11-29): remembered shapes stood on

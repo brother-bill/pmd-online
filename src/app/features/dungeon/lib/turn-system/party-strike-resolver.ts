@@ -37,6 +37,38 @@ export interface PartyStrikeSeed {
 export interface PartyStrikeOptions {
     /** The host's own peer id, so a hit on the host's leader names it. */
     localPeerId?: string;
+    /**
+     * Told of every swing as it resolves: the move it cast (undefined for
+     * the regular attack) and the swing as it goes on the wire. A linked
+     * chain's swing names its own link, so a watcher can tell which move
+     * did what (`foeHurtBy`). It only watches: the resolution is the same
+     * with it or without it.
+     */
+    onSwing?: (moveName: string | undefined, strike: ResolvedStrike) => void;
+}
+
+/**
+ * The moves whose own swing took HP off a foe, once each, in cast order
+ * (doc 87 §3.4, §6): `strikeResolved.foeHurtBy`, what the attacker earns its
+ * own move rank points from. Pass `watch` as `PartyStrikeOptions.onSwing`
+ * and read `moves` once the strike resolved. A hit on an enemy-side body
+ * counts; a miss, a heal, a hit on a teammate or an escort, and the regular
+ * attack (Extra Striker's swing among them) do not.
+ */
+export function foeHurtByWatcher(): {
+    watch: NonNullable<PartyStrikeOptions['onSwing']>;
+    readonly moves: string[];
+} {
+    const moves: string[] = [];
+    return {
+        moves,
+        watch: (moveName, strike) => {
+            if (!moveName || moves.includes(moveName)) return;
+            if (strike.hits.some(hit => hit.targetEnemyId !== undefined && !hit.miss && hit.damage > 0)) {
+                moves.push(moveName);
+            }
+        },
+    };
 }
 
 /**
@@ -199,7 +231,7 @@ function resolveOnStream(
         for (const resolve of CombatResolver.strikes(mirror, action, context)) {
             const results = resolve();
             const sfx = strikeSfxFromResults(results);
-            strikes.push({
+            const strike: ResolvedStrike = {
                 vfx: vfxHitsFromResults(results),
                 ...(Object.keys(sfx).length > 0 ? { sfx } : {}),
                 // A result on the attacker itself (Swords Dance, Rest) is
@@ -208,7 +240,9 @@ function resolveOnStream(
                 hits: replicatedHitsFromResults(results, lookup, true, logEnds).filter(
                     hit => hit.targetPeerId !== mirror.peerId,
                 ),
-            });
+            };
+            strikes.push(strike);
+            options.onSwing?.(action.moveName, strike);
         }
     };
 

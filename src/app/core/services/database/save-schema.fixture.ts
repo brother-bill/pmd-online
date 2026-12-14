@@ -66,13 +66,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdProfile": {
-        "version": 6,
-        "fingerprint": "717f1265",
+        "version": 7,
+        "fingerprint": "445f2d82",
         "previous": {
-            "version": 5,
-            "commit": "e8dcac03",
+            "version": 6,
+            "commit": "db9e77d8",
             "schema": {
-                "version": 5,
+                "version": 6,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -102,6 +102,9 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                         "type": "number"
                     },
                     "deedPurchase": {
+                        "type": "object"
+                    },
+                    "rescueThanksJournal": {
                         "type": "object"
                     },
                     "rankPoints": {
@@ -574,13 +577,13 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
         }
     },
     "pmdRunState": {
-        "version": 16,
-        "fingerprint": "2a8ad974",
+        "version": 18,
+        "fingerprint": "fd6d2ea6",
         "previous": {
-            "version": 15,
-            "commit": "fb69daf2",
+            "version": 17,
+            "commit": "3f61ef68",
             "schema": {
-                "version": 15,
+                "version": 17,
                 "primaryKey": "id",
                 "type": "object",
                 "properties": {
@@ -676,6 +679,19 @@ export const SAVE_SCHEMA_FIXTURE: Record<string, SaveSchemaFixtureEntry> = {
                     },
                     "restedBellyBonus": {
                         "type": "number"
+                    },
+                    "maxBellyRaise": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 1000
+                    },
+                    "moveRankPoints": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 250
+                        }
                     },
                     "cafeMeal": {
                         "type": "object",

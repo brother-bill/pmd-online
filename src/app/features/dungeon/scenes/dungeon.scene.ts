@@ -201,7 +201,18 @@ import {
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
-import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag } from './carry-bag';
+import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
+import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
+import { seededEndOf } from '../lib/seeded-entry';
+import {
+    seededWeeklyBest,
+    type SeededCheckpoint,
+    type SeededResult,
+} from '../../../shared/lib/records/seeded-records';
+import {
+    SeededResultDialogComponent,
+    type SeededResultData,
+} from '../ui/dialog/seeded-result-dialog/seeded-result-dialog.component';
 import {
     DungeonLoadRecovery,
     dungeonEntryKind,
@@ -258,6 +269,7 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import type { RunResume } from '../services/dungeon-run.service';
 import { MusicService } from '../../../core/services/music/music.service';
 import { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
+import { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import { PickupSfxCue } from '../lib/pickup-sfx-cue';
 import { PICKUP_SFX } from '../../../shared/config/pickup-sfx.config';
 import { GRAYPATCH_REVEAL_SFX } from '../../../shared/config/graypatch-sfx.config';
@@ -411,6 +423,7 @@ import type { DungeonTalkTarget } from './dungeon-talk-prompt';
 import type { BossArena } from '../lib/boss/boss-arena-builder';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { cafeMealEffect, parkedCafeMeal } from '../../../shared/lib/cafe-meal/cafe-meal';
+import { parkedMoveRankPoints, type MoveRankLedger } from '../lib/progression/move-rank-ledger';
 import { CAFE_MEAL_KEYS } from '../../../shared/config/cafe/cafe-meals.config';
 import { emotePortraitIcon } from '../../multiplayer/lib/emote/emote-portrait';
 import {
@@ -766,6 +779,8 @@ export class DungeonScene extends BaseScene {
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
     private readonly battleSfx = inject(BattleSfxService);
+    /** The place's ambient bed: a Keeper scene's `ambience` (`KeeperSceneSpec`). */
+    private readonly placeSound = inject(AmbienceService);
     /** The pickup sound: ours, an ally's Pickup, a teammate's (once each). */
     private readonly pickupSfx = new PickupSfxCue(sound =>
         void this.battleSfx.play(sound.key, { volume: sound.volume }),
@@ -1215,7 +1230,7 @@ export class DungeonScene extends BaseScene {
         return {
             dungeonId: () => {
                 const run = scene.run;
-                if (!run.isActive() || run.isPit() || run.isRaid() || run.isDojo() || run.isTutorial?.() || run.isStoryRun()) {
+                if (!run.isActive() || run.isPit() || run.isRaid() || run.isSeeded?.() || run.isDojo() || run.isTutorial?.() || run.isStoryRun()) {
                     return null;
                 }
                 return run.dungeon()?.id ?? null;
@@ -1301,6 +1316,7 @@ export class DungeonScene extends BaseScene {
             get dungeonTurnStore() { return scene.dungeonTurnStore; },
             get musicService() { return scene.musicService; },
             get battleSfx() { return scene.battleSfx; },
+            get placeSound() { return scene.placeSound; },
             get uiSettings() { return scene.uiSettings; },
             get phoneLayout() { return scene.phoneLayout; },
             get assetService() { return scene.assetService; },
@@ -1534,7 +1550,9 @@ export class DungeonScene extends BaseScene {
 
         // Pit resume: capture the copies' snapshot BEFORE anything consumes
         // the resume payload (initTurnSystem does, ahead of ally spawns)
-        this.pitResumeParty = this.run.isPit() ? this.run.peekPitParty() : null;
+        // A seeded attempt's checkpoint carries its copies in the same slot
+        // (SR-3, `seededResumeOf`), so a reload rebuilds them the same way.
+        this.pitResumeParty = this.run.isPit() || this.run.isSeeded?.() ? this.run.peekPitParty() : null;
 
         const mapName = await tileset;
         if (this.sceneVisit !== visit) return;
@@ -1559,6 +1577,14 @@ export class DungeonScene extends BaseScene {
                 // persistLeader is gated off in pit mode, and the quicksave
                 // keeps the copies' own levels (`pitPartyToSave`)
                 const copy = await this.pitCopyOf(this.leaderEntry);
+                if (this.sceneVisit !== visit) return;
+                this.leaderEntry = copy;
+            }
+            if (this.leaderEntry && this.run.isSeeded?.()) {
+                // A seeded run's leader (doc 87 §4.1): the week's preset
+                // leader, or a copy of your own at the synced level. Never
+                // the roster doc, so no write can reach the real member.
+                const copy = await this.seededLeaderOf(this.leaderEntry);
                 if (this.sceneVisit !== visit) return;
                 this.leaderEntry = copy;
             }
@@ -3507,13 +3533,23 @@ export class DungeonScene extends BaseScene {
             // comes along. A dojo bout takes no bag (and never resumes): a
             // fixed kit, or on the open mat a COPY that is never written
             // back (`stockDojoBag`).
+            // A seeded run leaves the bag in town (doc 87 §4.1): the run
+            // starts from its fixed kit, and the home bag is never read.
             if (this.run.isDojo()) {
                 this.dojoWalkedOut = false;
                 await stockDojoBag(this.saveService, this.dungeonTurnStore, this.run);
+            } else if (this.run.isSeeded?.()) {
+                // A resumed attempt's bag is the checkpoint's (SR-3): the kit
+                // went in once, on the attempt's first floor.
+                if (!resume) stockSeededKit(this.dungeonTurnStore, this.run.seededKit());
             } else {
                 await this.carryBagIn();
             }
             this.fillRestedBelly = !resume && (restedBonus > 0 || (meal?.bellyBonus ?? 0) > 0);
+            // The team's move rank points (doc 87 §5), read once a run and
+            // before the first body is built: every roster Pokémon fights
+            // at the team's rank from its first floor.
+            await DungeonScene.loadMoveRanks(this);
             // Fresh run, resume or join alike: one run grant per run
             // instance, never awaited here — the floor builds either way.
             this.openAcquisitionRun();
@@ -3638,6 +3674,8 @@ export class DungeonScene extends BaseScene {
         // The skills switched off at the team desk (owner 2026-12-10) are
         // read from the roster on every floor, so the entry is the one word.
         setIqSkillsOff(adapter.stats, this.leaderEntry?.iqSkillsOff);
+        // The team's move ranks (doc 87 §4), before the engine sizes its PP
+        adapter.moveRanks = DungeonScene.teamMoveRanks(this);
         adapter.wireEntityGrid(
             this.entityGrid,
             (x, y) => !!this.dungeonState.getTileStateAt(x, y)?.hasBazaarStall,
@@ -3711,6 +3749,12 @@ export class DungeonScene extends BaseScene {
             this.dungeonState,
         );
         if (continuesFloor) this.turnEngine.continueFloor();
+        // Move ranks (doc 87 §3.4): the run's ledger earns on this engine,
+        // and a floor the party just walked onto earns its per-floor share
+        // afresh (a leader switch is the same floor, so it does not).
+        const moveRanks = DungeonScene.moveRankLedger(this);
+        if (moveRanks && !continuesFloor) moveRanks.startFloor();
+        this.turnEngine.setMoveRankLedger(moveRanks);
 
         // Floor-carried PP into the fresh engine's tracker (run() applies
         // these over its full-PP init — the same hook resumes use)
@@ -3729,7 +3773,7 @@ export class DungeonScene extends BaseScene {
         // leader switch moves nothing: each member's carry holds the links
         // it stood with (`captureCarryOver`), and `repointPartyCarry` trades
         // the carries, links and all, between the two roles.
-        const entryLinks = this.leaderEntry && this.run.isPit()
+        const entryLinks = this.leaderEntry && (this.run.isPit() || this.run.isSeeded?.())
             ? runCopyMoveLinks(this.leaderEntry, adapter.moves)
             : this.leaderEntry?.moveLinks;
         this.turnEngine.setMoveLinks(
@@ -3918,7 +3962,7 @@ export class DungeonScene extends BaseScene {
         this.turnEngine.setFloorTurnLimit(
             bossFloor || this.dojoArena || this.run.isTutorial?.()
                 ? 0
-                : this.run.isPit()
+                : this.run.isPit() || this.run.isSeeded?.()
                   ? BALANCE.pitFloorTurnLimit
                   : BALANCE.floorTurnLimit,
         );
@@ -4006,6 +4050,8 @@ export class DungeonScene extends BaseScene {
             this.run.isPit() || this.run.isDojo() || this.run.isTutorial?.()
                 ? undefined
                 : async recruit => this.offerWildRecruit(recruit);
+        // A seeded run recruits nothing either (doc 87 §4.1): nothing persists.
+        if (this.run.isSeeded?.()) this.turnEngine.onWildRecruit = undefined;
         // The Pit of 104 Trials only: a fainting wild very rarely sings
         // Perish Song (owner 2026-12-10, `faint-song.ts`).
         this.turnEngine.setFaintSongChance(this.run.isPit() ? BALANCE.pitFaintPerishSongChance : 0);
@@ -4066,7 +4112,9 @@ export class DungeonScene extends BaseScene {
         // dungeon to complete one in) and no weather (the mat is indoors,
         // and a sandstorm would break the symmetry the arena promises).
         if (runActive && !bossFloor && !this.dojoArena && !this.run.isTutorial?.()) {
-            if (!this.run.isPit() && !this.run.isRaid()) {
+            // A seeded run wears registry skins as the Pit does, and keeps
+            // no mission's credit (doc 87 §4.1): none are staged in one.
+            if (!this.run.isPit() && !this.run.isRaid() && !this.run.isSeeded?.()) {
                 if (freshEntry) {
                     await this.loadActiveMissions();
                 }
@@ -4117,9 +4165,21 @@ export class DungeonScene extends BaseScene {
         // 8 to a "Reload now"). No dojo quicksave: a bout's copies are its
         // ruleset's, and a bout that could be parked would let a losing
         // fighter walk out and come back fresh.
-        if (runActive && !this.run.isDojo() && !this.run.isTutorial?.()) {
+        // No seeded quicksave either (doc 87 §4.1): it keeps nothing, so
+        // nothing of it is parked (`quicksaveRun`).
+        if (runActive && !this.run.isDojo() && !this.run.isTutorial?.() && !this.run.isSeeded?.()) {
             void this.quicksaveRun().catch(
                 this.crashReports.reportRejection('dungeon/quicksave'),
+            );
+        }
+        // A seeded attempt keeps its place in the save instead (SR-3): the
+        // floor as it stood on arrival, written into the one-attempt record
+        // (`seeded-records.ts`), so a reload resumes it rather than spending
+        // the day's attempt. Its clock starts with its first floor.
+        if (runActive && this.run.isSeeded?.()) {
+            this.run.startSeededClock();
+            void this.checkpointSeededAttempt().catch(
+                this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
             );
         }
 
@@ -5082,6 +5142,14 @@ export class DungeonScene extends BaseScene {
             await this.advanceFloor();
             return;
         }
+        // The 99th floor's stairs end a seeded run (doc 87 §4.1): no arena,
+        // no floor below, the run cleared.
+        if (this.run.isActive() && this.run.endsSeededRun?.(this.dungeonTurnStore.floorNumber())) {
+            this.dungeonTurnStore.addMessage('dungeon.log.seeded.reached-end');
+            this.dungeonTurnStore.setEndReason('clear');
+            this.turnEngine?.stop();
+            return;
+        }
         if (
             this.run.isActive() &&
             !this.run.onBossFloor() &&
@@ -5809,6 +5877,11 @@ export class DungeonScene extends BaseScene {
             // bag was free to spend (doc 30 §1.4). Writing the flag off
             // explicitly keeps the roster entry and the live entity agreeing
             // about a slot that just changed hands.
+            //
+            // Never written in a seeded run (doc 87 §4.1): its kit came from
+            // nowhere and its team are copies, so a write would hand a real
+            // roster member an item the save never had.
+            const persist = !this.run.isSeeded?.();
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
@@ -5817,16 +5890,18 @@ export class DungeonScene extends BaseScene {
                         heldItem: data.itemKey,
                         heldItemSticky: false,
                     };
-                    void this.saveService.updateRosterEntry(this.leaderEntry.id, {
-                        heldItem: data.itemKey,
-                        heldItemSticky: false,
-                    });
+                    if (persist) {
+                        void this.saveService.updateRosterEntry(this.leaderEntry.id, {
+                            heldItem: data.itemKey,
+                            heldItemSticky: false,
+                        });
+                    }
                 }
                 this.endMegaIfStoneGone(data.targetId);
                 return;
             }
             if (this.allyRoster.has(data.targetId)) {
-                void this.saveService.updateRosterEntry(data.targetId, {
+                if (persist) void this.saveService.updateRosterEntry(data.targetId, {
                     heldItem: data.itemKey,
                     heldItemSticky: false,
                 });
@@ -5849,7 +5924,8 @@ export class DungeonScene extends BaseScene {
         // promised to cost nothing. The copy's own slot still empties.
         this.onBus(AppEvents.ITEM_TAKEN, data => {
             const emptied = { heldItem: null, heldItemSticky: false };
-            const persist = !this.run.isDojo();
+            // A seeded run (doc 87 §4.1) writes nothing home either.
+            const persist = !(this.run.isDojo() || !!this.run.isSeeded?.());
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place
@@ -5877,7 +5953,8 @@ export class DungeonScene extends BaseScene {
         // nothing. The bout's copies stay stuck for the rest of the fight;
         // the roster never hears about it.
         this.onBus(AppEvents.HELD_ITEM_STICKY, data => {
-            if (this.run.isDojo()) return;
+            // A seeded run's bodies are copies too (doc 87 §4.1).
+            if ((this.run.isDojo() || !!this.run.isSeeded?.())) return;
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     this.leaderEntry = { ...this.leaderEntry, heldItemSticky: data.sticky };
@@ -5896,7 +5973,9 @@ export class DungeonScene extends BaseScene {
 
         // Vitamins persist their permanent boost to the roster (doc 06 §4),
         // like held-item equips above — enemies/wilds resolve to nothing
+        // A seeded run keeps no boost (doc 87 §4.1): its team are copies.
         this.onBus(AppEvents.ITEM_STAT_BOOST, data => {
+            if (this.run.isSeeded?.()) return;
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             void this.saveService.applyStatBoost(rosterId, data.stat, data.amount);
@@ -5905,7 +5984,10 @@ export class DungeonScene extends BaseScene {
         // Gummis eaten mid-run raise IQ too (doc 16): persist the
         // type-derived gain and reflect it on the live entity so IQ-skill
         // thresholds crossed mid-run take effect immediately
+        // Not in a seeded run, for the vitamins' reason above: the gain is
+        // the save's answer, and a seeded run writes nothing to it.
         this.onBus(AppEvents.ITEM_IQ_GAIN, async data => {
+            if (this.run.isSeeded?.()) return;
             const rosterId = this.rosterIdFor(data.entityId);
             if (!rosterId) return;
             const gain = await this.saveService.applyGummiIq(rosterId, data.itemKey);
@@ -6058,6 +6140,14 @@ export class DungeonScene extends BaseScene {
             // you did not do. Leaving the mat forfeits — same door, no save.
             if (this.run.sparring()) {
                 this.leaveSparArena();
+                return;
+            }
+            // A seeded run never parks (doc 87 §4.1): Rest gives the attempt
+            // up, which ends it as a walk-out (`finishSeededRun`). The ground
+            // menu asked first. Reason first, then stop, as the dojo's below.
+            if (this.run.isSeeded?.()) {
+                this.dungeonTurnStore.setEndReason('escape');
+                this.turnEngine?.stop();
                 return;
             }
             if (this.run.isDojo()) {
@@ -6533,6 +6623,11 @@ export class DungeonScene extends BaseScene {
         const dojoBout = this.run.dojoBout();
         if (dojoBout) {
             await this.finishDojoBout(dojoBout);
+            return;
+        }
+        // A seeded run settles nothing for the same reason (doc 87 §4.1).
+        if (this.run.isSeeded?.()) {
+            await this.finishSeededRun();
             return;
         }
         const rescueVisit = this.rescueVisit;
@@ -8109,7 +8204,7 @@ export class DungeonScene extends BaseScene {
         // already climbs with its floors, so it counts no depth on top.
         this.dungeonState.setMoneyLevel(
             this.run.isActive() ? this.run.dl() : 1,
-            this.run.isPit() ? 1 : floorNumber,
+            this.run.isPit() || this.run.isSeeded?.() ? 1 : floorNumber,
         );
         const hiddenAt = lastStep.dungeon_generation_info;
         // The loot pool's key, from the same run and floor as the piles.
@@ -8347,7 +8442,7 @@ export class DungeonScene extends BaseScene {
         const dungeonLevel = this.run.isActive() ? this.run.dl() : 1;
         // The chamber lies off the floor whose seal it opened, so its piles
         // are worth that floor's, and its loot is that floor's pool.
-        this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() ? 1 : floorNumber);
+        this.dungeonState.setMoneyLevel(dungeonLevel, this.run.isPit() || this.run.isSeeded?.() ? 1 : floorNumber);
         const lootKey = runFloorLootKey(this.run, floorNumber);
         this.dungeonState.processGenerationResult(this.secretRoom.tiles, lootKey);
         // The last floor's item sprites go with its state, before the art wait.
@@ -9197,6 +9292,11 @@ export class DungeonScene extends BaseScene {
         // `peers()` briefly empty, is still a party floor.
         if (!this.mayFieldLocalAllies()) return;
         let party = (await this.saveService.getParty()).filter(m => m.partySlot > 0);
+        if (this.run.isSeeded?.()) {
+            // A seeded team (doc 87 §4.1): the week's preset partners, or
+            // copies of your own at the synced level.
+            party = await this.seededPartners(party);
+        }
         if (this.run.isPit()) {
             // Everyone descends as a level-5 copy (pit-config); the real
             // entries are never written mid-pit (persistLeader gated).
@@ -9457,7 +9557,11 @@ export class DungeonScene extends BaseScene {
      *
      * The ask carries the bag the run carried in (#6247, `runGrantAsk`, whose
      * header lists the entries that ask none and why), so the bag is on the
-     * server from the entry on, with no request of its own.
+     * server from the entry on, with no request of its own. Every kind asks
+     * (job 9023): a story descent, the Pit, a raid or a dojo bout opens a
+     * loadout-only run, whose grant only links a Rest's upload to its entry
+     * (`runKey`); recruit slots stay an expedition's (`mayAskAcquisition`),
+     * and a refusal of such a run is never said in the log.
      *
      * A party run (§3.1.10) sends its shared run id as `partyRunId`, the
      * audit link between the members' own runs and nothing more. Late
@@ -9471,8 +9575,11 @@ export class DungeonScene extends BaseScene {
         this.acquisitionRun = null;
         const bag = this.dungeonTurnStore.inventory();
         this.carriedInLoadout = runItemRows(bag);
+        const def = this.run.isActive() ? this.run.dungeon() : null;
         const planned = runGrantAsk({
-            dungeonId: this.run.isActive() ? this.run.dungeon()?.id : undefined,
+            // The activity the run parks under: the Pit's and a raid's own
+            // id for their loadout-only runs, the dungeon's otherwise.
+            dungeonId: def ? savedRunIdFor(this.run, def) : undefined,
             kind: this.run.capRunKind(),
             runInstanceId: this.run.runInstanceId(),
             partyRun: !this.mayFieldLocalAllies(),
@@ -9523,6 +9630,9 @@ export class DungeonScene extends BaseScene {
      * and a wild recruit alike (`coop-allies.ts`).
      */
     private mayFieldLocalAllies(): boolean {
+        // A seeded run is solo by rule (doc 87 §4.1): never a party run, so
+        // its own team walks in whoever else is in the room.
+        if (this.run.isSeeded?.()) return true;
         return mayFieldLocalAllies({
             partyRun: this.run.partyRun(),
             sessionActive: this.session.isActive(),
@@ -9600,6 +9710,8 @@ export class DungeonScene extends BaseScene {
         ally.nickname = entry.nickname;
         ally.heldItem = entry.heldItem ?? null;
         ally.heldItemSticky = entry.heldItemSticky === true;
+        // A roster Pokémon fights with, and earns, the team's move ranks (doc 87 §4)
+        ally.moveRanks = DungeonScene.teamMoveRanks(this);
         // A carry's stats are the live ones, which already hold the held
         // item's bonus: adding it again stacked a band's +10 on every floor
         // and every leader switch. Only a fresh body gets it here, which is
@@ -9631,6 +9743,7 @@ export class DungeonScene extends BaseScene {
             this.cutsceneActive ||
                 this.bossIntroActive ||
                 this.run.isPit() ||
+                this.run.isSeeded?.() ||
                 this.run.isDojo() ||
                 (this.session.isActive() && this.session.peers().length > 0),
         );
@@ -10442,7 +10555,7 @@ export class DungeonScene extends BaseScene {
         const tailInMs = groups ? Math.max(logInMs, landings[landings.length - 1] ?? 0) : logInMs;
         this.afterMs(tailInMs, () => {
             print(groups ? groups.tail : strike.log);
-            if (own) this.takeOwnStrikeSelf(strike);
+            if (own) this.takeOwnStrikeSelf(strike, own.request.action);
         });
         if (own) {
             const doneInMs = Math.max(tailInMs, (lastSwing?.endAt ?? 0) - this.time.now);
@@ -10500,12 +10613,15 @@ export class DungeonScene extends BaseScene {
      * Our own body's part of our host-resolved strike (doc 55 §4.1): what it
      * did to us, which is ours to apply, and the charge a two-turn move left
      * us holding — the host's resolver keeps that on its mirror, and our own
-     * engine is what fires the release next turn.
+     * engine is what fires the release next turn. The rank points the
+     * strike earned are ours too (doc 87 §6), from the `action` we sent and
+     * the host's word on which of its moves hurt a foe.
      */
-    private takeOwnStrikeSelf(strike: ResolvedStrikeEvent): void {
+    private takeOwnStrikeSelf(strike: ResolvedStrikeEvent, action: HostStrikeRequest['action']): void {
         const adapter = this.playerAdapter;
         if (!adapter || !this.turnEngine) return;
         if (strike.self) this.turnEngine.applyOwnStrikeSelf(strike.self);
+        this.turnEngine.earnHostStrikeRanks(action, strike.foeHurtBy);
         // Bide's wait is a charge too, under its own line; its store starts
         // empty here, because the hits that fill it land on THIS body.
         const biding = strike.log.some(line => line.key === 'dungeon.log.combat.bide-storing');
@@ -11917,7 +12033,10 @@ export class DungeonScene extends BaseScene {
      * mission, posts no SOS (`endRun`'s defeat) and records no clear.
      */
     private async quicksaveRun(entry?: { party: PmdRunPartyMember[]; turnsOnFloor: number }): Promise<boolean> {
-        if (this.run.isTutorial?.()) return false;
+        // A seeded run parks nothing (doc 87 §4.1): its def is a borrowed
+        // segment skin, so a row saved under it would sit on that dungeon's
+        // own parked run.
+        if (this.run.isTutorial?.() || this.run.isSeeded?.()) return false;
         const def = this.run.dungeon();
         if (!def) return false;
         const isPit = this.run.isPit();
@@ -11925,6 +12044,9 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: savedRunIdFor(this.run, def),
             runSeed: this.run.runSeed(),
+            // Its public seed and how the layout seed came from it (doc 87
+            // §9.2.3), so a resume never asks the server again.
+            ...this.run.seedRecord?.(),
             floorNumber: this.dungeonTurnStore.floorNumber(),
             belly: this.dungeonTurnStore.belly(),
             // Without this floor's gains (`floor-gains.ts`): a reload resumes
@@ -11952,6 +12074,9 @@ export class DungeonScene extends BaseScene {
             // The descent this run is (doc 68 §3.9), so a resume replays it
             // rather than asking the director again (`parkedDescentBeat`).
             storyDescentBeat: this.run.descent?.()?.beat ?? null,
+            // Rank points earned since the last bank (doc 87 §5), so a reload
+            // loses none. An SOS freeze carries none: the run's end banked them.
+            ...parkedMoveRankPoints(DungeonScene.moveRankLedger(this)),
             status: 'active',
             rescueJobId: null,
             // Resume rebuilds this floor from the seed — without the looted
@@ -11992,7 +12117,7 @@ export class DungeonScene extends BaseScene {
      * A read or write that fails is reported and leaves the row as it was.
      */
     private async guardSavedRun(): Promise<{ count: number } | null> {
-        if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.()) return null;
+        if (this.run.hasResume() || !this.run.isActive() || this.run.isDojo() || this.run.isTutorial?.() || this.run.isSeeded?.()) return null;
         const def = this.run.dungeon();
         if (!def) return null;
         const id = savedRunIdFor(this.run, def);
@@ -12147,7 +12272,7 @@ export class DungeonScene extends BaseScene {
         // The same code a board-free SOS gets. Null for a dungeon a code
         // cannot name, and then the board post stands on its own.
         const code = this.rescueCodes.sosCodeFor(
-            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed(), ...this.run.seedRecord?.() },
             this.leaderEntry?.species,
         );
 
@@ -12162,6 +12287,7 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: def.id,
             runSeed: this.run.runSeed(),
+            ...this.run.seedRecord?.(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
             inventory: fromBag ?? inventory,
@@ -12255,7 +12381,7 @@ export class DungeonScene extends BaseScene {
         postLimit = false,
     ): Promise<boolean> {
         const code = this.rescueCodes.sosCodeFor(
-            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed() },
+            { dungeonId: def.id, floorNumber: floor, runSeed: this.run.runSeed(), ...this.run.seedRecord?.() },
             this.leaderEntry?.species,
         );
         if (!code) {
@@ -12268,6 +12394,7 @@ export class DungeonScene extends BaseScene {
         await this.db.saveRunState({
             dungeonId: def.id,
             runSeed: this.run.runSeed(),
+            ...this.run.seedRecord?.(),
             floorNumber: floor,
             belly: this.dungeonTurnStore.belly(),
             inventory: this.dungeonTurnStore
@@ -13697,6 +13824,84 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * A seeded run's leader (doc 87 §4.1, `seeded-run.ts`): a Weekly Trial's
+     * preset leader, whoever leads at home, or the Daily Descent's copy of
+     * your own leader at `BALANCE.seededRunEntryLevel`.
+     */
+    private async seededLeaderOf(entry: PmdRosterEntry): Promise<PmdRosterEntry> {
+        const run = this.run.seededRun();
+        // A resumed attempt (SR-3): the checkpoint's leader, first in its team.
+        const parkedLeader = this.pitResumeParty?.[0];
+        if (run && isSeededWeek(run)) {
+            const parked = parkedLeader?.rosterId === seededPresetId(0) ? parkedLeader : undefined;
+            return seededPresetEntry(run.preset.team[0], 0, parked);
+        }
+        // The daily's leader is the one the attempt began with, even when
+        // another leads at home now; gone from the roster, today's leader.
+        let own = entry;
+        if (parkedLeader && parkedLeader.rosterId !== entry.id) {
+            own = (await this.saveService.getRoster()).find(member => member.id === parkedLeader.rosterId) ?? entry;
+        }
+        const parked = this.pitResumeParty?.find(member => member.rosterId === own.id);
+        return seededCopyOf(own, getDefaultMoveset, parked);
+    }
+
+    /**
+     * A seeded run's partners: the week's preset ones, or copies of `own`.
+     * A resumed attempt (SR-3) brings back the partners its checkpoint
+     * holds and no others, as they stood: one who fainted before it sits
+     * out, and the daily's are the attempt's own, whoever partners at home
+     * now.
+     */
+    private async seededPartners(own: PmdRosterEntry[]): Promise<PmdRosterEntry[]> {
+        const run = this.run.seededRun();
+        const parked = this.pitResumeParty;
+        if (run && isSeededWeek(run)) {
+            return run.preset.team
+                .slice(1)
+                .map((member, i) => ({ member, slot: i + 1 }))
+                .filter(({ slot }) => !parked || parked.some(p => p.rosterId === seededPresetId(slot)))
+                .map(({ member, slot }) =>
+                    seededPresetEntry(member, slot, parked?.find(p => p.rosterId === seededPresetId(slot))),
+                );
+        }
+        if (!parked) return Promise.all(own.map(member => seededCopyOf(member, getDefaultMoveset)));
+        const roster = await this.saveService.getRoster();
+        const leaderId = parked[0]?.rosterId;
+        const partners = parked
+            .filter(member => member.rosterId !== leaderId)
+            .flatMap(member => {
+                const entry = roster.find(row => row.id === member.rosterId);
+                return entry ? [{ entry, member }] : [];
+            });
+        return Promise.all(partners.map(({ entry, member }) => seededCopyOf(entry, getDefaultMoveset, member)));
+    }
+
+    /**
+     * Write the floor just reached into the seeded attempt's record (SR-3,
+     * `TownRecordsService.checkpointSeededAttempt`): the floor, the bag and
+     * vitals as they stood on arrival, the copies' levels and moves, the
+     * turns and the time. Read before the first await: the floor can go.
+     */
+    private async checkpointSeededAttempt(): Promise<void> {
+        const run = this.run.seededRun();
+        if (!run) return;
+        const checkpoint: SeededCheckpoint = {
+            floor: this.dungeonTurnStore.floorNumber(),
+            belly: this.dungeonTurnStore.belly(),
+            inventory: this.dungeonTurnStore
+                .inventory()
+                .map(stack => ({ itemKey: stack.itemKey, count: stack.count, ...(stack.sticky ? { sticky: true } : {}) })),
+            party: this.snapshotPartyVitals(),
+            team: this.snapshotPitParty(),
+            turnCount: this.dungeonTurnStore.turnNumber(),
+            maxBellyRaise: this.dungeonTurnStore.maxBellyRaise(),
+            money: this.dungeonTurnStore.runMoney(),
+        };
+        await this.townRecords.checkpointSeededAttempt(run.mode, run.key, checkpoint, this.run.seededElapsedMs());
+    }
+
+    /**
      * A dojo entrant: a COPY of a roster member, clamped to the ruleset's
      * level cap (`null` = the open mat, nothing clamped). Under the cap
      * nothing changes but the object identity; over it, the copy drops to
@@ -13806,8 +14011,15 @@ export class DungeonScene extends BaseScene {
      */
     private async persistLeader(owned?: () => boolean): Promise<void> {
         if (owned && !owned()) return;
+        // Move rank points bank wherever experience does, the Pit's too
+        // (doc 87 §4, §5). Taken before the first await, so the quicksave
+        // that follows a Rest or a floor advance never carries them again.
+        const rankBank = DungeonScene.bankMoveRanks(this);
         // Pit runs never write progression back (level-5 copies, pit-config)
-        if (this.run.isPit()) return;
+        if (this.run.isPit()) return rankBank ?? undefined;
+        // A seeded run takes no levels home (doc 87 §4.1): its team is
+        // synced copies or a week's preset, and has no ledger to bank.
+        if (this.run.isSeeded?.()) return rankBank ?? undefined;
         // Dojo bouts never write progression back either (dojo-config), and
         // for a stronger reason: the entrant IS a discarded copy, so a write
         // here would push a level-capped stat block over the real member.
@@ -13849,6 +14061,54 @@ export class DungeonScene extends BaseScene {
                 ? this.saveService.updateRosterEntry(id, patch, owned)
                 : this.saveService.updateRosterEntry(id, patch));
         }
+        if (rankBank) await rankBank;
+    }
+
+    // Move ranks (doc 87 §4, §5). Static, as `teamItemHolders` is, so the
+    // scene doubles the specs drive `persistLeader` and the ally spawn with
+    // need none of it: a double with no run holds no ledger.
+
+    /** The run's move rank ledger, or null (no run, a dojo bout, a spar). */
+    private static moveRankLedger(scene: DungeonScene): MoveRankLedger | null {
+        return scene.run?.moveRankLedger?.() ?? null;
+    }
+
+    /**
+     * Read the team's banked move rank points into the run's ledger, once a
+     * run. A read that fails is reported, and the run goes on at rank 1
+     * rather than not at all.
+     */
+    private static async loadMoveRanks(scene: DungeonScene): Promise<void> {
+        const ledger = DungeonScene.moveRankLedger(scene);
+        if (!ledger || ledger.loaded) return;
+        try {
+            ledger.loadBanked(await scene.saveService.moveRankPoints());
+        } catch (error) {
+            scene.crashReports.reportRejection('dungeon/load-move-ranks')(error);
+        }
+    }
+
+    /** The team's move ranks for a roster body; undefined in a dojo bout or a spar. */
+    private static teamMoveRanks(scene: DungeonScene): Readonly<Record<string, number>> | undefined {
+        return DungeonScene.moveRankLedger(scene)?.ranks();
+    }
+
+    /**
+     * Fold the run's unbanked move rank points into the profile. The points
+     * leave the ledger at once (`takeUnbanked`); a write that fails puts
+     * them back, unbanked, so the next bank or quicksave carries them, and
+     * is reported. Never rejects. Null, and no promise at all, when there
+     * is nothing to bank, so a run that earned nothing saves on the same
+     * beats as before.
+     */
+    private static bankMoveRanks(scene: DungeonScene): Promise<void> | null {
+        const ledger = DungeonScene.moveRankLedger(scene);
+        const taken = ledger?.takeUnbanked();
+        if (!ledger || !taken) return null;
+        return scene.saveService.bankMoveRankPoints(taken).catch((error: unknown) => {
+            ledger.returnUnbanked(taken);
+            scene.crashReports.reportRejection('dungeon/bank-move-ranks')(error);
+        });
     }
 
     /**
@@ -13871,7 +14131,7 @@ export class DungeonScene extends BaseScene {
      * Everything is read before the first await: the floor can go meanwhile.
      */
     private async persistTaughtMove(entity: DungeonEntity): Promise<void> {
-        if (this.run.isDojo()) return;
+        if (this.run.isDojo() || this.run.isSeeded?.()) return;
         if (this.run.isPit()) return this.persistPitTaughtMove(entity);
         const rosterId = this.rosterIdFor(entity.id);
         if (!rosterId) return;
@@ -14028,8 +14288,10 @@ export class DungeonScene extends BaseScene {
         // Pit: the next floor may cross into a new 5-floor segment — the
         // run re-skins (tileset + spawn table) via pitAdvanceTo
         const nextFloor = this.dungeonTurnStore.floorNumber() + (toSecretRoom ? 0 : 1);
-        if (this.run.isPit() && !toSecretRoom) {
-            this.run.pitAdvanceTo(nextFloor);
+        if ((this.run.isPit() || this.run.isSeeded?.()) && !toSecretRoom) {
+            // A seeded run re-skins the same way, by its own segment order.
+            if (this.run.isSeeded?.()) this.run.seededAdvanceTo(nextFloor);
+            else this.run.pitAdvanceTo(nextFloor);
             const segmentMap = this.run.dungeon()?.tileset;
             if (segmentMap && segmentMap !== this.currentMapName) {
                 this.currentMapName = segmentMap;
@@ -14147,6 +14409,8 @@ export class DungeonScene extends BaseScene {
         return {
             savedRunId: () => {
                 const def = scene.run.dungeon();
+                // A seeded run parks nothing, so it has no row to read back.
+                if (scene.run.isSeeded?.()) return null;
                 return def ? savedRunIdFor(scene.run, def) : null;
             },
             runSeed: () => scene.run.runSeed(),
@@ -14380,7 +14644,7 @@ export class DungeonScene extends BaseScene {
         // Expeditions only, gated as the graypatch room is below: a raid
         // borrows a dungeon's id, and the pit, the dojo and the tutorial are
         // not the dungeon's own floors.
-        if (!this.run.isActive() || this.run.isPit() || this.run.isRaid() || this.run.isDojo() || this.run.isTutorial?.()) return;
+        if (!this.run.isActive() || this.run.isPit() || this.run.isRaid() || this.run.isSeeded?.() || this.run.isDojo() || this.run.isTutorial?.()) return;
         const def = this.run.dungeon();
         if (!def) return;
         const floor = this.dungeonTurnStore.floorNumber();
@@ -14414,6 +14678,7 @@ export class DungeonScene extends BaseScene {
             !this.run.isActive() ||
             this.run.isPit() ||
             this.run.isRaid() ||
+            this.run.isSeeded?.() ||
             this.run.isDojo() || this.run.isTutorial?.()
         ) {
             return;
@@ -14795,6 +15060,55 @@ export class DungeonScene extends BaseScene {
      * walked in, at full health — because the fighters on the mat were
      * discarded copies and the real entries were never touched.
      */
+    /**
+     * The end of a seeded run (doc 87 §4.1): the results, and nothing
+     * written. Its team, kit, Poké and loot stay in the run; no clear, no
+     * first clear, no missions, no penalty and no parked run, because the
+     * run kept nothing and staked nothing. The record a phase 1 run does
+     * keep (`townRecords`, the result screen) is SR-3's.
+     */
+    private async finishSeededRun(): Promise<void> {
+        const run = this.run.seededRun();
+        // Everything read before the run ends: its end, the deepest floor
+        // (the last one's, the 99th on a clear), the turns, the time and
+        // the team, leader first.
+        const result: SeededResult = {
+            key: run?.key ?? '',
+            floor: this.dungeonTurnStore.floorNumber(),
+            turns: this.dungeonTurnStore.turnNumber(),
+            elapsedMs: this.run.seededElapsedMs(),
+            end: seededEndOf(this.dungeonTurnStore.endReason()),
+            team: this.snapshotPitParty().map(member => member.species),
+            at: new Date().toISOString(),
+        };
+        this.carriedBagCustody?.release();
+        this.run.endRun();
+        this.cleanupTurnSystem();
+        // The one record a seeded run keeps (SR-3): written before the
+        // screen, so a reload on it still finds the day spent.
+        let best: SeededResult | null = null;
+        if (run && result.key) {
+            try {
+                const record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                best = run.mode === 'weekly' ? seededWeeklyBest(record, result.key) : null;
+            } catch (error) {
+                this.crashReports.reportRejection('dungeon/seeded-finish')(error);
+            }
+        }
+        const ref = this.dialogService.open<SeededResultDialogComponent, SeededResultData>(SeededResultDialogComponent, {
+            data: {
+                mode: run?.mode ?? 'daily',
+                result,
+                best,
+                presetId: run && isSeededWeek(run) ? run.preset.id : null,
+            },
+            ...STORY_DIALOG_BACKDROP,
+        });
+        this._settlingRun = false;
+        await firstValueFrom(ref.closed);
+        this.changeScene();
+    }
+
     private async finishDojoBout(bout: DojoBout): Promise<void> {
         const won = this.dungeonTurnStore.endReason() === 'clear';
         const walkedOut = this.dojoWalkedOut;
