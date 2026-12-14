@@ -52,6 +52,16 @@ export interface FloorEncounterHost {
     readConditions?(scene: KeeperSceneSpec): Promise<(condition: KeeperCondition) => boolean>;
     /** A key scene seen to its end that is not this save's to play (the director's `witnessed`). */
     witnessed?(beatId: string): Promise<void>;
+    /**
+     * Has this save witnessed the beat's key scene early, as a guest (the
+     * story state's `hasWitnessed`)? Absent: never, so no skip is offered.
+     */
+    hasWitnessed?(beatId: string): Promise<boolean>;
+    /**
+     * Ask watch-or-skip before a key scene this save witnessed early (doc 68
+     * §3.8), as a story box choice: true to skip. Absent: never offered.
+     */
+    askSkip?(def: FloorEncounterDef): Promise<boolean>;
     // ─── the floor ───
     /** Where it stands: a free tile in the stairs' room, the same on every client. */
     pickTile(): GridPosition | null;
@@ -117,6 +127,12 @@ interface LiveEncounter {
     lastAt: GridPosition | null;
     /** The freed mini-boss's display stand-in, up only while its outro plays. */
     standIn: FloorActor | null;
+    /**
+     * The skip for a scene this save witnessed early (doc 68 §3.8): `offer`
+     * until the player answers, then `watch` or `skip`; null when there is
+     * nothing to offer (a party, a scene never witnessed).
+     */
+    skip: 'offer' | 'watch' | 'skip' | null;
 }
 
 /** A direction a floor plays: the runner's staging ones and `{ sfx }`. */
@@ -203,6 +219,8 @@ export class FloorEncounter {
         });
         const def = floorEncounterDef(beat);
         if (!beat || !def) return;
+        const skip = await this.skipOffer(beat, ownBeat);
+        if (generation !== this.generation) return;
         const tile = this.host.pickTile();
         if (!tile) return;
         let sleeper: FloorActor | null = null;
@@ -218,7 +236,7 @@ export class FloorEncounter {
             if (!sleeper) return;
         }
         console.debug(`[FloorEncounter] ${beat} staged at (${tile.x},${tile.y})`);
-        this.live = { def, beat, tile, phase: 'waiting', sleeper, board: this.host.board(), lastAt: null, standIn: null };
+        this.live = { def, beat, tile, phase: 'waiting', sleeper, board: this.host.board(), lastAt: null, standIn: null, skip };
     }
 
     /** Every frame: speak when the leader arrives, settle when it is over. */
@@ -255,6 +273,37 @@ export class FloorEncounter {
         this.live = null;
         this.busy = false;
         this.waved = null;
+    }
+
+    /**
+     * Offer the skip (doc 68 §3.8) when the scene is this save's own beat,
+     * witnessed early, and the run is solo: in a party it plays in full on
+     * every screen. A save that cannot be read offers nothing.
+     */
+    private async skipOffer(beat: string, ownBeat: string | null): Promise<LiveEncounter['skip']> {
+        if (beat !== ownBeat || this.host.partyActive() || this.host.partyStory()) return null;
+        try {
+            return (await this.host.hasWitnessed?.(beat)) === true ? 'offer' : null;
+        } catch (error) {
+            this.host.reportError(error);
+            return null;
+        }
+    }
+
+    /**
+     * Ask the offered skip before the scene's first word, once: the answer
+     * holds for the rest of the encounter (the outro too). A box that fails
+     * watches.
+     */
+    private async askSkip(live: LiveEncounter): Promise<void> {
+        if (live.skip !== 'offer' || !this.host.askSkip) return;
+        let skipped = false;
+        try {
+            skipped = await this.host.askSkip(live.def);
+        } catch (error) {
+            this.host.reportError(error);
+        }
+        live.skip = skipped ? 'skip' : 'watch';
     }
 
     private settledBeats(): Set<string> {
@@ -301,6 +350,8 @@ export class FloorEncounter {
      * no direction is one `say`, as it always was.
      */
     private async play(live: LiveEncounter, beats: readonly (KeeperLine | FloorDirection)[], keeper: FloorKeeper): Promise<void> {
+        // A witnessed scene the player skipped: its blocks are not said or staged.
+        if (live.skip === 'skip') return;
         const generation = this.generation;
         const staged = beats.some(entry => isKeeperDirection(entry));
         if (!staged) {
@@ -340,7 +391,10 @@ export class FloorEncounter {
 
     /** The bound line, said once as the team reaches it, over the live mini-boss. */
     private async meet(live: LiveEncounter): Promise<void> {
+        const generation = this.generation;
         live.phase = 'met';
+        await this.askSkip(live);
+        if (generation !== this.generation) return;
         const id = floorEncounterEnemyId(live.beat);
         const origin = this.host.enemyPosition(id) ?? live.lastAt ?? live.tile;
         const stage = () => this.host.floorStage?.() ?? null;
@@ -359,6 +413,8 @@ export class FloorEncounter {
     private async speak(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
         live.phase = 'met';
+        await this.askSkip(live);
+        if (generation !== this.generation) return;
         const track = storyFloorTrack(live.beat);
         if (track) this.host.holdMusic(true, track);
         try {
@@ -381,6 +437,9 @@ export class FloorEncounter {
      */
     private async free(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
+        // Fell before anyone met it: the skip is still asked before its outro.
+        await this.askSkip(live);
+        if (generation !== this.generation) return;
         await this.settle(live);
         if (generation !== this.generation) return;
         const outro = await this.beats(live.def, live.def.scene.outro);
@@ -406,6 +465,8 @@ export class FloorEncounter {
     private async dream(live: LiveEncounter): Promise<void> {
         const generation = this.generation;
         live.phase = 'met';
+        await this.askSkip(live);
+        if (generation !== this.generation) return;
         this.host.holdMusic(true);
         try {
             await this.play(live, await this.beats(live.def, live.def.scene.intro), this.actorKeeper(live));
