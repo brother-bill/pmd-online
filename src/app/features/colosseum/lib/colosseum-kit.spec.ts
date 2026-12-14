@@ -6,6 +6,7 @@ import { getPMDMove } from '../../../shared/lib/pokemon-data';
 import { pitMoveUsable } from './colosseum-generator';
 import {
     KIT_TEMPLATES,
+    OFFERED_KIT_TEMPLATES,
     applyKitToFighter,
     kitTotals,
     makePiece,
@@ -23,8 +24,8 @@ describe('rollKitPiece: pieces that change the fight', () => {
     const rng = mulberry32(77);
     const pieces = Array.from({ length: 4000 }, (_, i) => rollKitPiece(rng, `p${i}`));
 
-    it('rolls every template, and every piece is self-describing (name, text, icon)', () => {
-        expect(new Set(pieces.map(p => p.template))).toEqual(new Set(KIT_TEMPLATES.map(t => t.id)));
+    it('rolls every offered template, and every piece is self-describing (name, text, icon)', () => {
+        expect(new Set(pieces.map(p => p.template))).toEqual(new Set(OFFERED_KIT_TEMPLATES.map(t => t.id)));
         for (const p of pieces) {
             expect(p.name).toMatch(/^story\.colosseum\.piece\./);
             expect(p.text).toMatch(/^story\.colosseum\.piece\./);
@@ -51,6 +52,18 @@ describe('rollKitPiece: pieces that change the fight', () => {
         expect(Math.min(...plainStat('common'))).toBeGreaterThanOrEqual(5);
         expect(Math.min(...plainStat('rare'))).toBeGreaterThan(Math.max(...plainStat('uncommon')));
         expect(Math.min(...plainStat('uncommon'))).toBeGreaterThan(Math.max(...plainStat('common')));
+    });
+
+    it('never offers the Giant\'s Belt, and a kit that holds one keeps it (doc 64 §9.4, #6467)', () => {
+        // An army bout is N v N: nobody is ever outnumbered two to one.
+        expect(OFFERED_KIT_TEMPLATES.map(t => t.id)).not.toContain('giantsBelt');
+        expect(KIT_TEMPLATES.map(t => t.id)).toContain('giantsBelt');
+        for (const rarity of ['common', 'uncommon', 'rare'] as const) {
+            const prng = mulberry32(11);
+            for (let i = 0; i < 300; i++) expect(rollKitPiece(prng, `g${i}`, rarity).template).not.toBe('giantsBelt');
+        }
+        const held = makePiece('kept', 'giantsBelt', 'common', { value: C.pieceRolls.titan.common[0] });
+        expect(held?.affixes).toEqual([{ kind: 'titanPct', value: C.pieceRolls.titan.common[0] }]);
     });
 
     it('is deterministic in its stream', () => {

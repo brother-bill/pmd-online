@@ -83,7 +83,7 @@ import { bossRecruitChance, recruitLevelBand } from '../dungeon/lib/progression/
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { calculateMatchup, defaultInputs } from './damage-calculator/damage-calculator';
 import { CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
-import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { hopInBell } from '../colosseum/lib/colosseum-hop-in';
 import { FINAL_BOUT, ladderRowFor } from '../colosseum/lib/colosseum-opponents';
 import { prizeFor, runCeiling } from '../colosseum/lib/colosseum-army-run';
@@ -1046,8 +1046,8 @@ describe('Marowak’s Colosseum manual', () => {
         });
     });
 
-    it('describes every kit piece, by the name the game gives it', () => {
-        expect(Object.keys(COLOSSEUM_KIT_PIECES).sort()).toEqual(KIT_TEMPLATES.map(t => t.id).sort());
+    it('describes every kit piece the run offers, by the name the game gives it', () => {
+        expect(Object.keys(COLOSSEUM_KIT_PIECES).sort()).toEqual(OFFERED_KIT_TEMPLATES.map(t => t.id).sort());
         for (const [id, piece] of Object.entries(COLOSSEUM_KIT_PIECES)) {
             if (id === 'typeBoost' || id === 'tm') continue;
             expect(piece.name, id).toBe(enText(`story.colosseum.piece.${id}.name`).replace("'", '’'));
