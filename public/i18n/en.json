@@ -17557,6 +17557,12 @@
                     "1": "We're a hundred and eight. We're fine. Nobody asks how we're fine.",
                     "2": "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult."
                 }
+            },
+            "board": {
+                "name": "Notice Board"
+            },
+            "trailhead": {
+                "name": "Set Out Exploring"
             }
         },
         "evolution": {
