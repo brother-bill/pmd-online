@@ -7,11 +7,14 @@ import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service'
 import { PlayerAliasService } from '../../../../core/services/alias/player-alias.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { PortraitLoaderService } from '../../../lib/portraits/portrait-loader.service';
+import { DialogService } from '../../../../core/services/dialog/dialog.service';
+import { getDebugNode } from '@angular/core';
+import type { PmdAccountMenuComponent } from '../../account-menu/pmd-account-menu.component';
 
-function setup(data?: { fromTwitch?: boolean; fromDiscord?: boolean }) {
+function setup(data?: { fromTwitch?: boolean; switchAccount?: boolean; fromDiscord?: boolean }) {
     TestBed.resetTestingModule();
     const auth = {
-        signInAvailable: true, isSignedIn: signal(false), user: signal(null),
+        signInAvailable: true, isSignedIn: signal(false), user: signal<{ id: number; email: string } | null>(null),
         twitchAvailable: signal(false), discordAvailable: signal(false), flowResult: signal<string | null>(null),
         pendingLink: signal<{ emailHint: string; existingProviders: ('google' | 'twitch' | 'discord')[] } | null>(null),
         flowBusy: signal(false), loadAuthProviders: vi.fn(async () => undefined),
@@ -21,12 +24,15 @@ function setup(data?: { fromTwitch?: boolean; fromDiscord?: boolean }) {
         }),
         signInWithTwitch: vi.fn(), signInWithDiscord: vi.fn(), continuePendingLink: vi.fn(),
         cancelPendingLink: vi.fn(async () => true),
+        logoutState: signal<'idle' | 'signing-out' | 'failed'>('idle'),
+        signOut: vi.fn(), switchAccount: vi.fn(),
     };
     TestBed.configureTestingModule({
         imports: [SignInDialogComponent, TranslateModule.forRoot()],
         providers: [
             { provide: PmdAuthService, useValue: auth },
-            { provide: PlayerAliasService, useValue: { alias: signal(null) } },
+            { provide: PlayerAliasService, useValue: { alias: signal(null), load: vi.fn(async () => null), reset: vi.fn() } },
+            { provide: DialogService, useValue: { claimInput: vi.fn(() => () => undefined) } },
             { provide: SyncService, useValue: {} },
             { provide: PortraitLoaderService, useValue: {} },
         ],
@@ -37,6 +43,9 @@ function setup(data?: { fromTwitch?: boolean; fromDiscord?: boolean }) {
             linked: 'Accounts linked.', linkRequired: 'Account {{email}} exists. Use {{provider}}.',
             notConfigured: 'This sign-in provider is not configured yet.',
             twitchNotConfigured: 'Twitch sign-in is not available right now.',
+            intro: 'Sign in to back up your rescue team.', switchIntro: 'Choose the account to sign in with.',
+            signOut: 'Sign out', signedInAs: 'Signed in as {{email}}', signingOut: 'Signing out…',
+            signedOut: 'Signed out.', menu: { account: 'Account', switchAccount: 'Switch account' },
             discord: 'Sign in with Discord', emailUnverified: 'Verify your email, then try again.',
             identityInUse: 'This sign-in identity already belongs to another account.',
             discordLinked: 'Discord linked.',
@@ -117,6 +126,73 @@ describe('Twitch sign-in dialog', () => {
         document.activeElement?.dispatchEvent(event);
         await vi.waitFor(() => expect(document.querySelector('cdk-dialog-container')).toBeNull());
         expect(document.activeElement).toBe(trigger);
+    });
+});
+
+describe('the sign-in dialog and the account menu', () => {
+    afterEach(() => {
+        TestBed.inject(Dialog).closeAll();
+        document.querySelectorAll('body > button').forEach(button => button.remove());
+    });
+
+    /** The account menu as the dialog hears it: its two outputs. */
+    function accountMenu(): PmdAccountMenuComponent {
+        const element = document.querySelector('app-pmd-account-menu');
+        expect(element, 'the account menu').not.toBeNull();
+        return getDebugNode(element)!.componentInstance as PmdAccountMenuComponent;
+    }
+
+    const body = (): string => document.querySelector('cdk-dialog-container .panel')?.textContent?.replace(/\s+/g, ' ') ?? '';
+
+    it('signed in with the account known: the account menu in place of the Sign out button', async () => {
+        const { auth, flush } = setup();
+        auth.isSignedIn.set(true);
+        auth.user.set({ id: 7, email: 'player@example.com' });
+        await flush();
+        expect(document.querySelector('.lib-account-menu__trigger')?.textContent?.trim()).toBe('Account');
+        const buttons = [...document.querySelectorAll('cdk-dialog-container button')].map(b => b.textContent?.trim());
+        expect(buttons).not.toContain('Sign out');
+        accountMenu().signOut.emit();
+        expect(auth.signOut).toHaveBeenCalledOnce();
+    });
+
+    it('signed in before the account details arrive: the plain Sign out button, no menu', async () => {
+        const { auth, flush } = setup();
+        auth.isSignedIn.set(true);
+        await flush();
+        expect(document.querySelector('app-pmd-account-menu')).toBeNull();
+        const signOut = [...document.querySelectorAll<HTMLButtonElement>('cdk-dialog-container button')]
+            .find(button => button.textContent?.trim() === 'Sign out')!;
+        signOut.click();
+        expect(auth.signOut).toHaveBeenCalledOnce();
+    });
+
+    it('Switch account ends the session through the service, then the signed-out view asks for the account', async () => {
+        const { auth, flush } = setup();
+        auth.isSignedIn.set(true);
+        auth.user.set({ id: 7, email: 'player@example.com' });
+        await flush();
+        accountMenu().switchAccount.emit();
+        expect(auth.switchAccount).toHaveBeenCalledOnce();
+        expect(auth.signOut).not.toHaveBeenCalled();
+        // api-time confirmed: signed out, and Google's button is back.
+        auth.isSignedIn.set(false);
+        auth.user.set(null);
+        await flush();
+        expect(body()).toContain('Choose the account to sign in with.');
+        expect(body()).not.toContain('Sign in to back up your rescue team.');
+        await vi.waitFor(() => expect(auth.renderSignInButton).toHaveBeenCalled());
+    });
+
+    it('opened by Switch account (signed out already), it asks for the account; any other door, the usual intro', async () => {
+        const switching = setup({ switchAccount: true });
+        await switching.flush();
+        expect(body()).toContain('Choose the account to sign in with.');
+        TestBed.inject(Dialog).closeAll();
+
+        const other = setup();
+        await other.flush();
+        expect(body()).toContain('Sign in to back up your rescue team.');
     });
 });
 

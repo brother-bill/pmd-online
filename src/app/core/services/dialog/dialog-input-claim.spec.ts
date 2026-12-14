@@ -142,6 +142,29 @@ describe('DialogService.claimInput — a panel that takes the pad', () => {
         expect(keys).toEqual(['ArrowDown', 'ArrowUp']);
     });
 
+    it('an ARIA menu owns its arrows: the d-pad becomes its keydown, and a real arrow key reaches it untouched', () => {
+        // ngx-ui's lib-menu (under the account menu) is `role="menu"` and
+        // moves its own roving item; the pad's walk must not take it over.
+        panel.removeAttribute('data-pmd-arrow-owner');
+        panel.setAttribute('role', 'menu');
+        panelButton.setAttribute('role', 'menuitem');
+        service.open(HostDialogComponent);
+        const keys: { key: string; prevented: boolean }[] = [];
+        panel.addEventListener('keydown', event => keys.push({ key: event.key, prevented: event.defaultPrevented }));
+        service.claimInput({ element: panel, cancel: () => undefined });
+
+        panelButton.focus();
+        padDown(PAD.DOWN);
+        padDown(PAD.UP);
+        panelButton.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+        expect(keys).toEqual([
+            { key: 'ArrowDown', prevented: false },
+            { key: 'ArrowUp', prevented: false },
+            { key: 'ArrowDown', prevented: false },
+        ]);
+        expect(document.activeElement).toBe(panelButton);
+    });
+
     it('drives a claim with NO dialog under it — the Stadium results panel', () => {
         // The other claimant in the app is opened from inside a dialog, which
         // is why both bridges used to stand down on "no dialog is open" and

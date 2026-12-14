@@ -185,3 +185,34 @@ it('openSignIn opens the sign-in dialog, asking the server again first on a page
     expect(recheckSession).toHaveBeenCalledOnce();
     expect(open).toHaveBeenCalledTimes(2);
 });
+
+describe('openSwitchAccount (the second half of Switch account)', () => {
+    function host(auth: { disableGoogleAutoSelect: ReturnType<typeof vi.fn>; onSignedIn?: () => void }) {
+        TestBed.resetTestingModule();
+        const open = vi.fn();
+        TestBed.configureTestingModule({ providers: [
+            { provide: Router, useValue: { events: new Subject<NavigationEnd>() } },
+            { provide: PmdAuthService, useValue: auth },
+            { provide: DialogService, useValue: { open } },
+            { provide: CrashReportService, useValue: { reportRejection: () => vi.fn() } },
+        ] });
+        return { open, flows: TestBed.inject(AuthFlowHostService) };
+    }
+
+    it("turns Google's auto-select off and opens the sign-in dialog, saying it is a switch", async () => {
+        const auth = { disableGoogleAutoSelect: vi.fn(async () => undefined) };
+        const { open, flows } = host(auth);
+        await flows.openSwitchAccount();
+        expect(auth.disableGoogleAutoSelect).toHaveBeenCalledOnce();
+        expect(open).toHaveBeenCalledOnce();
+        expect(open.mock.calls[0][1]).toEqual({ autoFocus: 'first-tabbable', restoreFocus: true, data: { switchAccount: true } });
+    });
+
+    it('stacks no second sign-in dialog over one already open (the switch was chosen in it)', async () => {
+        const auth = { disableGoogleAutoSelect: vi.fn(async () => undefined), onSignedIn: () => undefined };
+        const { open, flows } = host(auth);
+        await flows.openSwitchAccount();
+        expect(auth.disableGoogleAutoSelect).toHaveBeenCalledOnce();
+        expect(open).not.toHaveBeenCalled();
+    });
+});

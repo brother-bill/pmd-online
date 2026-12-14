@@ -3,6 +3,8 @@ import { inject, makeEnvironmentProviders, provideAppInitializer } from '@angula
 import { AUTH_CONFIG, AuthService, SessionStore, provideSessionEndpoints } from '@singularity/ngx-auth';
 import type { AuthConfig, CurrentUser, SessionEndpoints } from '@singularity/ngx-auth';
 import { apiBase, ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
+import { CrashReportService } from '../crash-report/crash-report.service';
+import { AuthFlowHostService } from './auth-flow-host.service';
 import { PmdAuthApi } from './pmd-auth-api';
 import { PmdAuthService } from './pmd-auth.service';
 
@@ -14,6 +16,10 @@ import { PmdAuthService } from './pmd-auth.service';
  *   build), so the interceptor sends credentials to it and to nothing else.
  * - A logout stays on the page (`onLogout` replaces ngx-auth's default
  *   navigation to `/`): the game has no signed-in-only route to leave.
+ * - Switch account (`onSwitchAccount`) does not leave for Google's redirect
+ *   flow: this app signs in with Google Identity Services, so once the old
+ *   session's logout is confirmed it opens the sign-in dialog, with Google's
+ *   auto-select turned off (`AuthFlowHostService.openSwitchAccount`).
  * - `SessionStore` drives `PmdAuthService.sessionEndpoints()`, over the
  *   auth routes' definitions (`PmdAuthApi`); ngx-auth's `AuthService` runs
  *   the sign-in flows over its own.
@@ -23,6 +29,10 @@ import { PmdAuthService } from './pmd-auth.service';
 export const PMD_AUTH_CONFIG: AuthConfig = {
     apiBaseUrl: apiBase(),
     onLogout: () => undefined,
+    onSwitchAccount: () => {
+        const crashes = inject(CrashReportService);
+        inject(AuthFlowHostService).openSwitchAccount().catch(crashes.reportRejection('auth switch account'));
+    },
 };
 
 /** The endpoints the session store drives. Called in an injection context. */

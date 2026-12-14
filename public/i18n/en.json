@@ -64,7 +64,21 @@
         "discordLinked": "Discord linked. Your server roles will show as badges on your player card.",
         "discordEmailUnverified": "Your Discord account has no verified email. Sign in with Google or Twitch, then link Discord in Settings.",
         "discordIdentityInUse": "That Discord account is already linked to another player.",
-        "discordNotConfigured": "Discord sign-in is not available right now. Use Google or Twitch, or play as a guest and sign in later."
+        "discordNotConfigured": "Discord sign-in is not available right now. Use Google or Twitch, or play as a guest and sign in later.",
+        "switchIntro": "Choose the account to sign in with. Google's button lets you pick any of your Google accounts.",
+        "menu": {
+            "account": "Account",
+            "signedInAs": "Signed in as",
+            "switchAccount": "Switch account",
+            "signOutFailed": "Sign-out failed. You are still signed in on this browser.",
+            "retrySignOut": "Try signing out again"
+        },
+        "elsewhere": {
+            "signedInAs": "You're now signed in as {{email}} (changed in another tab).",
+            "signedIn": "You're now signed in to another account (changed in another tab).",
+            "signedOut": "You were signed out in another tab.",
+            "dismiss": "OK"
+        }
     },
     "service_availability": {
         "offline_title": "You are offline",
