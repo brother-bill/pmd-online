@@ -74,6 +74,27 @@ export function recoversOnItsOwn(cause: WorldUnavailableCause, state: WorldSessi
     return true;
 }
 
+/**
+ * An idle drop: the relay ended a socket that stopped answering its pings
+ * (`bye{idle}`, doc 50 §5.1), most often a tab the browser froze in the
+ * background. It is not an outage, since the next Join opens the world
+ * again, so it is kept as a breadcrumb and reported only when it keeps
+ * happening (`reportsIdleDrop`). A reconnect after it that fails is lost
+ * with another reason and reported as any loss is (Sentry
+ * PMD-ONLINE-52/5Q, 2026-12-14).
+ */
+export function isIdleDrop(cause: WorldUnavailableCause, state: WorldSessionState): boolean {
+    return cause === 'socket-lost' && state.state === 'lost' && state.reason === 'idle';
+}
+
+/**
+ * Whether the session's `drops`th idle drop (from 1) goes to the report:
+ * from `BALANCE.worldAvailability.idleDropsBeforeReport` on.
+ */
+export function reportsIdleDrop(drops: number): boolean {
+    return drops >= BALANCE.worldAvailability.idleDropsBeforeReport;
+}
+
 /** The wait before re-check `step` (from 0): `recheckMinMs`, doubling, capped at `recheckMaxMs`. */
 export function recheckDelayMs(step: number): number {
     const { recheckMinMs, recheckMaxMs } = BALANCE.worldAvailability;
@@ -93,6 +114,8 @@ export interface WorldUnavailableFacts {
     directoryMs: number | null;
     /** `navigator.onLine`, or null where there is no navigator. */
     online: boolean | null;
+    /** The idle drops this session has had so far (`isIdleDrop`), this one included. */
+    idleDrops: number;
 }
 
 /** Where the report is filed in Sentry, and its message: one issue per cause (the fingerprint). */
@@ -128,8 +151,9 @@ const whole = (value: number | null): string =>
 
 /**
  * The report's tags: the cause, the loss's reason, the last close code,
- * the tries made, the last directory try's milliseconds and whether the
- * browser thought it was online. No name, no id, no URL: every value is a
+ * the tries made, the last directory try's milliseconds, whether the
+ * browser thought it was online and the session's idle drops so far (a
+ * failed reconnect after one says so). No name, no id, no URL: every value is a
  * closed word or a number.
  */
 export function worldUnavailableTags(cause: WorldUnavailableCause, facts: WorldUnavailableFacts): Record<string, string> {
@@ -141,5 +165,6 @@ export function worldUnavailableTags(cause: WorldUnavailableCause, facts: WorldU
         attempts: whole(facts.attempts),
         directory_ms: whole(facts.directoryMs),
         online: facts.online === null ? 'unknown' : String(facts.online),
+        idle_drops: whole(facts.idleDrops),
     };
 }

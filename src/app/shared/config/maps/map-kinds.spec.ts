@@ -56,9 +56,11 @@ describe('map kinds', () => {
         expect(mapKind('toString')).toBeUndefined();
         expect(mapKind('peak')).toBe('other');
         expect(mapKind('square')).toBe('other');
+        expect(mapKind('guild-hall')).toBe('interior');
+        expect(mapKind('postoffice')).toBe('interior');
         expect(friendAreaOfMap('forest')).toBeNull();
         expect(friendAreaOfMap('zone-safari')).toBe('safari');
         const kinds = new Set(Object.values(MAP_KINDS));
-        expect([...kinds].sort()).toEqual(['base-camp', 'friend-area', 'other']);
+        expect([...kinds].sort()).toEqual(['base-camp', 'friend-area', 'interior', 'other']);
     });
 });

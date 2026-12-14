@@ -331,9 +331,11 @@ import { DatabaseService } from '../../../../core/services/database/database.ser
 import type { PmdRosterEntry, PmdRunState } from '../../../../core/services/database/database.service';
 import type { RescueJob } from '../../../dungeon/services/rescue.service';
 import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../../../dungeon/services/rescue.service';
+import { rescueRewardGone } from '../../../dungeon/lib/rescue-reward/rescue-reward-gone';
 import { PmdAuthService } from '../../../../core/services/auth/pmd-auth.service';
 import { RescueCodeService } from '../../../dungeon/services/rescue-code.service';
 import { LayoutSeedService, type LayoutSeedRefusal } from '../../../dungeon/services/layout-seed.service';
+import { SeededAttemptsService } from '../../../dungeon/services/seeded-attempts.service';
 import { offlineSeeds, runSeedsOf, type RunSeeds } from '../../../../shared/lib/run-seeds/run-seeds';
 import { RescueThanksService } from '../../../dungeon/services/rescue-thanks.service';
 import { RescueConfirmService } from '../../../dungeon/services/rescue-confirm.service';
@@ -459,6 +461,7 @@ export class HubWorldScene extends DistrictScene {
     private readonly rescueCodes = inject(RescueCodeService);
     /** Salted layout seeds for a fresh expedition and a code rescue (doc 87 §9.2). */
     private readonly layoutSeeds = inject(LayoutSeedService);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly battleSfx = inject(BattleSfxService);
     private readonly particleLoader = inject(ParticleLoaderService);
     private readonly sheetLoader = inject(SheetLoaderService);
@@ -4927,6 +4930,9 @@ export class HubWorldScene extends DistrictScene {
         // player chooses, so its start finds the salted answer already in
         // (doc 87 §9.2.3).
         this.layoutSeeds.prepareFresh();
+        // The day's released seeds too (doc 87 §5.2), so a guest's seeded
+        // start finds them there and the gate names the seed it will play.
+        this.seededAttempts.prepareToday();
         await this.progress.whenLoaded();
         // Not awaited: this returns once the gate is UP — `openStation` and
         // the test hooks await it. The door is Set Out Exploring (doc 69 G1),
@@ -4987,13 +4993,11 @@ export class HubWorldScene extends DistrictScene {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const { seededKeyFor, seededResumeOf, seededRunForKey } = entry;
-        const key = seededKeyFor(mode, this.storyClock);
-        const run = seededRunForKey(mode, key);
-        if (!run) {
-            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
-            return;
-        }
+        const { seededKeyFor, seededResumeOf, seededRunOfAttempt, seededStartOf } = entry;
+        const clientKey = seededKeyFor(mode, this.storyClock);
+        // An end the server never answered goes again before anything new
+        // opens (SR-5). Not awaited: it decides nothing here.
+        void this.seededAttempts.sendPendingEnds();
         let record: PmdSeededRecord;
         try {
             record = await this.townRecords.seeded();
@@ -5002,29 +5006,68 @@ export class HubWorldScene extends DistrictScene {
             await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
             return;
         }
-        const status = seededStatus(record, mode, key);
+        const status = seededStatus(record, mode, clientKey);
         if (status.kind === 'done') {
-            const data: SeededResultData = { mode, result: status.result, best: null, presetId: null };
+            const data: SeededResultData = {
+                mode,
+                result: status.result,
+                best: null,
+                presetId: null,
+                board: this.seededAttempts.boardOffered(),
+            };
             await import('../../../dungeon/ui/dialog/seeded-result-dialog/seeded-result-dialog.component')
                 .then(({ SeededResultDialogComponent }) => this.dialogService.open(SeededResultDialogComponent, { data }))
                 .catch(this.crashReports.reportRejection('hub/seeded-result-chunk'));
             return;
         }
-        const attempt = status.kind === 'in-progress' ? status.attempt : null;
+        // In play: the attempt comes back on its own floors (its server seed,
+        // or the public one) and its own recording, never a new open.
+        const resumed = status.kind === 'in-progress' ? status.attempt : null;
+        let start: ReturnType<typeof seededStartOf>;
+        if (resumed) {
+            const run = seededRunOfAttempt(mode, resumed);
+            start = run ? { run, attempt: resumed } : null;
+        } else {
+            // Doc 87 §5.2: a signed-in player's attempt is opened on the
+            // server and plays its seed; a guest plays the released seed;
+            // with no answer it plays as phase 1, never recorded.
+            const source = await this.seededAttempts.source(mode);
+            if (source.kind === 'refused') {
+                await this.sayStory([
+                    this.storyText(
+                        source.code === 'seeded.daily-spent'
+                            ? 'story.hub.seeded.daily_spent_account'
+                            : 'story.hub.seeded.server_generator',
+                    ),
+                ]);
+                return;
+            }
+            start = seededStartOf(mode, clientKey, source);
+        }
+        if (!start) {
+            await this.sayStory([this.storyText('story.hub.seeded.unavailable')]);
+            return;
+        }
+        const { run, attempt } = start;
+        const attemptKey = attempt.recording?.attemptKey;
         const refusal = this.run.startSeededRun(
             run,
             GENERATOR_VERSION,
-            attempt ? { salt: attempt.salt, resume: seededResumeOf(attempt), elapsedMs: attempt.elapsedMs } : undefined,
+            resumed
+                ? { salt: resumed.salt, resume: seededResumeOf(resumed), elapsedMs: resumed.elapsedMs, ...(attemptKey ? { attemptKey } : {}) }
+                : attemptKey
+                  ? { salt: null, attemptKey }
+                  : undefined,
         );
         if (refusal) {
             const params = Object.fromEntries(Object.entries(refusal.params ?? {}).map(([name, value]) => [name, String(value)]));
             await this.sayStory([this.storyText(refusal.key, params)]);
             return;
         }
-        if (!attempt) {
+        if (!resumed) {
             const began = await this.townRecords
                 .beginSeededAttempt(mode, {
-                    key,
+                    ...attempt,
                     salt: this.run.contentsSalt(),
                     startedAt: new Date().toISOString(),
                     floor: 1,
@@ -5446,7 +5489,7 @@ export class HubWorldScene extends DistrictScene {
         const seed = Number(job.seed);
         if (!Number.isFinite(seed)) return null;
         const startJobId = claimed && carried.has(claimed.id) && !claimed.startedAt ? claimed.id : null;
-        const rewardGone = !!carriedMissions.get(job.id)?.reward?.item && job.rewardClaimed === true;
+        const rewardGone = rescueRewardGone(carriedMissions.get(job.id), job);
         // The job's seed is the fallen run's LAYOUT seed: the floors with no
         // public seed to go with them, so the run plays it offline.
         return { seeds: offlineSeeds(seed), startJobId, rewardGone, job };

@@ -6,6 +6,7 @@ import { PartySessionService } from '../../../services/party-session.service';
 import { ChatService } from '../../../services/chat.service';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import {
+    PARTY_INVITE_OUTCOME_KEYS,
     PartyInviteService,
     type PartyInviteOutcome,
 } from '../../../services/party-invite.service';
@@ -31,8 +32,9 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
  *
  * It is one list that keyboard, pad and touch all reach: every control is a
  * native button in the dialog frame, which supplies the focus trap, and
- * `DialogService` drives it from a pad. That is why it, and not a walk-up
- * ghost, is where a player acts on another player (§7a.2).
+ * `DialogService` drives it from a pad. That is why it was made the entry
+ * point for acting on another player (§7a.2); the walk-up player card on a
+ * stranger's ghost offers the same Invite and Mute & hide since #6461.
  *
  * The Zosma row heads it, so the roster is also where you join or leave.
  */
@@ -252,14 +254,7 @@ export class WorldRosterDialogComponent {
     private readonly data = inject<WorldRosterDialogData | null>(DIALOG_DATA, { optional: true });
 
     /** What a row says about the invite we sent them (doc 50 §7a.2). */
-    protected readonly outcomeKeys: Record<PartyInviteOutcome, string> = {
-        pending: 'story.zosma.invite.status.pending',
-        joined: 'story.zosma.invite.status.joined',
-        declined: 'story.zosma.invite.status.declined',
-        busy: 'story.zosma.invite.status.busy',
-        full: 'story.zosma.invite.status.full',
-        'no-answer': 'story.zosma.invite.status.no-answer',
-    };
+    protected readonly outcomeKeys = PARTY_INVITE_OUTCOME_KEYS;
 
     /** Nobody in this world but you: the roster says who shows up here, and how to meet a friend. */
     protected readonly onlyYou = computed(() => this.session.worldRoster().length <= 1);

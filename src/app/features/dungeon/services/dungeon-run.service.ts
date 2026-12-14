@@ -262,6 +262,12 @@ export interface SeededRunAttempt {
     readonly salt: number | null;
     readonly resume?: RunResume | null;
     readonly elapsedMs?: number;
+    /**
+     * A recorded attempt's `attemptKey` (doc 87 §5.2, SR-5): the scene
+     * reports each new floor and the end under it. Absent for an attempt
+     * that is never recorded (phase 1: offline, or a guest).
+     */
+    readonly attemptKey?: string;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -309,6 +315,8 @@ export class DungeonRunService implements RunInPlay {
     private readonly _seededFloor = signal(0);
     /** The seeded run's clock (`seededElapsedMs`): time banked by a resume, and when this visit's started. */
     private _seededClock: { baseMs: number; from: number | null } = { baseMs: 0, from: null };
+    /** The recorded seeded attempt's key (`seededAttemptKey`), or null for one never recorded. */
+    private _seededAttemptKey: string | null = null;
     private readonly _tutorial = signal(false);
     /** Weekly-raid state (raid-config): the ISO week key, or null. */
     private readonly _raidWeekKey = signal<string | null>(null);
@@ -822,7 +830,16 @@ export class DungeonRunService implements RunInPlay {
             }
         }
         this._seededClock = { baseMs: Math.max(0, attempt?.elapsedMs ?? 0), from: null };
+        this._seededAttemptKey = attempt?.attemptKey ?? null;
         return null;
+    }
+
+    /**
+     * The `attemptKey` this seeded run's reports name (doc 87 §5.2, SR-5),
+     * or null outside one and for an attempt that is never recorded.
+     */
+    seededAttemptKey(): string | null {
+        return this._seeded() ? this._seededAttemptKey : null;
     }
 
     /**
@@ -895,6 +912,7 @@ export class DungeonRunService implements RunInPlay {
         this._seeded.set(null);
         this._seededFloor.set(0);
         this._seededClock = { baseMs: 0, from: null };
+        this._seededAttemptKey = null;
     }
 
     runSeed(): number {

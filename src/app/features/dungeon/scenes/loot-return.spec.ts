@@ -129,6 +129,20 @@ describe('expedition loot comes home to the bag', () => {
         expect(byId['apple_red']).toBe(2);
     });
 
+    it("keeps the plain escape heading on a Leave after a rescue's reward was found gone, and brings the bag home (#6019)", async () => {
+        await carryIn();
+        // `leaveAfterRequest('reward-gone')`: nothing finished, so no flag,
+        // then the same walk-out reason.
+        store.setEndReason('escape');
+        const { results } = await exitRun({ leftAfterRequest: false });
+        expect(results.outcome).toBe('clear');
+        expect(results.headingKey).not.toBe('story.results.heading.request-done');
+        expect(results.subheadingKey).not.toBe('story.results.subheading.request-done');
+        const byId = Object.fromEntries((await save.getBag()).map(e => [e.itemId, e.qty]));
+        expect(byId['oran_berry']).toBe(3);
+        expect(byId['apple_red']).toBe(2);
+    });
+
     it('records a boss story reward as paid when the run that carried it banks, and names it on the results (owner 2026-12-06)', async () => {
         store.earnRunMoney(1400);
         store.setEndReason('escape');

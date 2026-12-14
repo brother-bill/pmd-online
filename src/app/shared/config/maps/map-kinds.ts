@@ -18,15 +18,18 @@
  *   carry the `house`, `sign` and yard points they were authored with when
  *   a base could stand on them (2026-10-15 to 2026-11-05); no scene reads
  *   them as a house any more.
- * - **other** — every other map: the town (square, both roads and the
- *   guild hall under the Guild Grounds), the
- *   region maps (doc 68), and three imports nothing plays (the hut, the
- *   post office, and the PMDO `peak` camp, which has no collision layer).
+ * - **interior** — a room behind a town door, painted 1:1 and walked as a
+ *   district: the guild hall under the Guild Grounds (the tree-hut door),
+ *   and the Pelipper Post Office (doc 87 §2.4 and §1.4, the owner's Rescue
+ *   Team painting; its scene, G-5, is what will load it).
+ * - **other** — every other map: the town (square and both roads), the
+ *   region maps (doc 68), and two imports nothing plays (the hut, and the
+ *   PMDO `peak` camp, which has no collision layer).
  *
  * `map-kinds.spec.ts` holds this table to the files on disk, to `CAMPS` and
  * to the priced friend areas, so a new map cannot land without a kind.
  */
-export type MapKind = 'base-camp' | 'friend-area' | 'other';
+export type MapKind = 'base-camp' | 'friend-area' | 'interior' | 'other';
 
 export const MAP_KINDS = {
     // Base camps: the seven grounds a base stands on, in picker order.
@@ -52,11 +55,13 @@ export const MAP_KINDS = {
     'zone-final-island': 'friend-area', 'zone-enclosed-island': 'friend-area', 'zone-treasure-sea': 'friend-area',
     'zone-deep-sea-floor': 'friend-area', 'zone-seafloor-cave': 'friend-area', 'zone-bountiful-sea': 'friend-area',
     'zone-serene-sea': 'friend-area', 'zone-deep-sea-current': 'friend-area', 'zone-stratos-lookout': 'friend-area',
+    // Interiors: rooms behind a town door.
+    'guild-hall': 'interior', postoffice: 'interior',
     // Other: the town, the region maps, and imports nothing plays.
-    square: 'other', north: 'other', south: 'other', 'guild-hall': 'other',
+    square: 'other', north: 'other', south: 'other',
     'region-saltlight': 'other', 'region-skyreach': 'other', 'region-halfturn': 'other',
     'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other',
-    hut: 'other', postoffice: 'other', peak: 'other',
+    hut: 'other', peak: 'other',
 } as const satisfies Readonly<Record<string, MapKind>>;
 
 /** A map file in `public/maps`, without `.json`. */

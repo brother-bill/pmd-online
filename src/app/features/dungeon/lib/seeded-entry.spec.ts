@@ -5,8 +5,11 @@ import {
     seededEndOf,
     seededKeyFor,
     seededPresetName,
+    seededRecordingLine,
     seededResumeOf,
     seededRunForKey,
+    seededRunOfAttempt,
+    seededStartOf,
     seededShareLine,
     seededStatusLine,
     seededTimeLeftLabel,
@@ -105,5 +108,58 @@ describe('seeded-entry (doc 87 §4.4, SR-3)', () => {
         expect(seededStatusLine({ ...base, record: { weekly: { best: { ...RESULT, key: '2026-W50' } } } }, 'weekly')).toBe(
             enInstant('set_out.seeded.status.weekly_best', { floor: 47, time: '38:12' }),
         );
+    });
+
+    describe('phase 2: where an attempt takes its seed (doc 87 §5.2, SR-5)', () => {
+        const DAY = '2026-12-15';
+        const ATTEMPT_KEY = '7d4c4a7e-9a0b-4c6d-8f7e-1a2b3c4d5e6f'; // gitleaks:allow (a test attemptKey uuid)
+
+        it('plays a recorded attempt on the ticket\'s day, seed and generator, and keeps its key', () => {
+            const start = seededStartOf('daily', DAY, {
+                kind: 'recorded',
+                ticket: { attemptKey: ATTEMPT_KEY, key: DAY, seed: 4_000_000_000, generatorVersion: 17 },
+            });
+            const pub = seededRunForKey('daily', DAY)!;
+            expect(start?.run).toEqual({ ...pub, seed: 4_000_000_000, generatorVersion: 17 });
+            expect(start?.attempt).toEqual({
+                key: DAY,
+                seed: 4_000_000_000,
+                generatorVersion: 17,
+                recording: { attemptKey: ATTEMPT_KEY },
+            });
+        });
+
+        it('plays a guest\'s released seed unrecorded, and the weekly keeps its preset', () => {
+            const week = seededKeyFor('weekly', { gameDay: () => DAY, gameWeek: () => '2026-W51' });
+            const start = seededStartOf('weekly', week, { kind: 'released', release: { key: week, seed: 77, generatorVersion: 17 } });
+            expect(start?.run.seed).toBe(77);
+            expect(start?.run).toMatchObject({ mode: 'weekly', preset: expect.any(Object) });
+            expect(start?.attempt.recording).toBeUndefined();
+        });
+
+        it('plays the public seed with no answer: phase 1, nothing server-held, never recorded', () => {
+            const start = seededStartOf('daily', DAY, { kind: 'public' });
+            expect(start?.run).toEqual(seededRunForKey('daily', DAY));
+            expect(start?.attempt).toEqual({ key: DAY });
+        });
+
+        it('lays a saved attempt\'s floors again from the seed it started on', () => {
+            const base = { key: DAY, salt: 1, startedAt: '', floor: 3, turns: 0, elapsedMs: 0, team: [] } satisfies SeededAttempt;
+            expect(seededRunOfAttempt('daily', base)).toEqual(seededRunForKey('daily', DAY));
+            expect(seededRunOfAttempt('daily', { ...base, seed: 9, generatorVersion: 17 })?.seed).toBe(9);
+        });
+
+        it('says where a result stands with the server', () => {
+            expect(seededRecordingLine(t, RESULT)).toBe(enText('dungeon.seeded.record.unrecorded'));
+            expect(seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'pending' } })).toBe(
+                enText('dungeon.seeded.record.pending'),
+            );
+            expect(seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.pace' } })).toBe(
+                enText('dungeon.seeded.record.refused'),
+            );
+            expect(
+                seededRecordingLine(t, { ...RESULT, recording: { attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 } }),
+            ).toBe('Recorded: B47F in 38:40 by the server\'s clock. Your friends see it on the friends board.');
+        });
     });
 });

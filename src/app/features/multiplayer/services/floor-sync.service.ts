@@ -1443,30 +1443,22 @@ export class FloorSyncService {
     }
 
     /**
-     * Who resolves strikes on this floor (doc 55 §4.11): `'host'` when the
-     * floor host does, absent on a legacy floor (and every spar).
-     */
-    floorCombat(): 'host' | undefined {
-        return this.state?.combat;
-    }
-
-    /**
-     * We hold the floor AND it is a host-combat floor: our own strikes go
-     * out as `strikeResolved` (`submitHostStrike`) instead of `peerActed`
-     * plus their HP.
+     * We hold a co-op floor, whose host resolves every strike (doc 55 §4.3):
+     * our own strikes go out as `strikeResolved` (`submitHostStrike`). False
+     * on a spar, whose hits stay owner-authoritative (doc 25).
      */
     hostResolvesCombat(): boolean {
-        return this.host !== null && this.state?.combat === 'host';
+        return this.host !== null && this.state !== null && !isSparring(this.state);
     }
 
     /**
-     * We are NOT this floor's host, and it resolves every strike (doc 55
-     * §4.4): our attacks go to it as a `strike` at decision time and nothing
-     * about them is rolled here. False under a legacy host (no `combat`),
-     * on the host itself, and on a spar (the stamp skips one).
+     * We are NOT this co-op floor's host (doc 55 §4.4): our attacks go to it
+     * as a `strike` at decision time and nothing about them is rolled here.
+     * False on the host itself and on a spar. Since #6466 there is no
+     * legacy floor to fall back to: the `combat` stamp is not read.
      */
     strikesViaHost(): boolean {
-        return this.host === null && this.state?.combat === 'host' && !this.isSparringFloor();
+        return this.host === null && this.state !== null && !isSparring(this.state);
     }
 
     /** Authority named by the applied floor state. */
@@ -1680,12 +1672,11 @@ export class FloorSyncService {
         if (sparring) {
             this.state = startSparringMatch(this.state, sparring.ruleset, sparring.seats);
         }
-        // Every client of this build stamps it, the host and the rest alike:
-        // the state hash covers `combat`, so a peer that waited to hear it
-        // would pull a snapshot on every floor. The elected host is this
-        // build unless a deploy landed mid-session; under an older host the
-        // first `stateHash` disagrees and the snapshot it pulls (no
-        // `combat`) puts the peer back on the legacy reports.
+        // Every client stamps it, the host and the rest alike: the state hash
+        // covers `combat`, so a peer that waited to hear it would pull a
+        // snapshot on every floor. Nothing in this build reads it any more
+        // (#6466); it stays for the builds before that, which go back to the
+        // legacy outcome reports on a floor without it.
         this.stampHostCombat();
         if (hostId === this.session.selfId) {
             this.host = new FloorHost(floor);
@@ -2047,10 +2038,8 @@ export class FloorSyncService {
      * FLOOR HOST: one of our own strikes, already resolved by our engine at
      * its hit frame (doc 55 ticket 6). It goes round our own queue as the
      * `attack` intent it always was — numbered, deduped and acknowledged
-     * like a peer's — and comes out as ONE `strikeResolved` (+ its KOs),
-     * which replaces the `peerActed` and the per-enemy `enemyHpSet` our
-     * strikes used to send. A follow-up swing is its own event that spends
-     * nothing, like a follow-up `peerActed`.
+     * like a peer's — and comes out as ONE `strikeResolved` (+ its KOs).
+     * A follow-up swing is its own event that spends nothing.
      */
     submitHostStrike(strike: HostStrikeOutcome): void {
         if (!this.hostResolvesCombat()) return;
@@ -2061,7 +2050,7 @@ export class FloorSyncService {
                 moveName: strike.moveName,
                 spd: strike.spd,
                 // Only ever read if a successor host gets the retry: it
-                // orders the legacy `peerActed`, particles and all.
+                // orders a `peerActed` from it, particles and all.
                 vfx: strike.strikes[0]?.vfx,
                 sfx: strike.strikes[0]?.sfx,
                 hitDelayMs: strike.hitDelayMs,
@@ -2267,17 +2256,6 @@ export class FloorSyncService {
         const held = this.strikeReports;
         this.strikeReports = null;
         for (const report of held ?? []) report();
-    }
-
-    /**
-     * Host: the authoritative HP our own strike just left an enemy on, sent
-     * at the hit frame (doc 51 §1) instead of at round end. Ordered through
-     * the host's own queue so it lands right behind the strike's
-     * `peerActed`; the round-end diff stays as the back-stop.
-     */
-    hostReportStrikeHp(enemyId: string, hp: number): void {
-        if (!this.host || !this.state) return;
-        this.runAsHost(() => this.hostSetEnemyHp(enemyId, hp, this.session.selfId));
     }
 
     /**
@@ -3253,6 +3231,23 @@ export class FloorSyncService {
         };
     }
 
+    /**
+     * The hash the 5 s check compares, with the stream position it belongs
+     * to and the intent watermarks it mixes (doc 39 §2.3). Read-only, for a
+     * two-client probe (`mp-two-clients.mjs --intent-loss`): two clients at
+     * the same `seq` must report the same `hash`. Null off a floor.
+     */
+    stateFingerprint(): { floor: number; seq: number; hash: number; intentSeen: Record<string, number> } | null {
+        const state = this.state;
+        if (!state) return null;
+        return {
+            floor: state.floor,
+            seq: state.seq,
+            hash: floorStateHash(state, { scene: this.partySpeaksScene() }),
+            intentSeen: { ...(state.intentSeen ?? {}) },
+        };
+    }
+
     private handleIntent(from: string, intent: FloorIntent, seq: number | undefined): void {
         // A betting spectator must not influence the fight via attacks, items,
         // revives, swaps, or other gameplay intents (even with a modified client).
@@ -3309,7 +3304,7 @@ export class FloorSyncService {
         }
         // A throw that carries its thrower's sheet is the host's to resolve
         // (doc 55 ticket 8). One without (an older peer) keeps `peerThrew`.
-        if (intent.kind === 'throwItem' && intent.sheet && seq !== undefined && this.state.combat === 'host') {
+        if (intent.kind === 'throwItem' && intent.sheet && seq !== undefined && !isSparring(this.state)) {
             const events = this.host.throwItem(this.state, from, seq, intent,
                 () => this.onThrowIntent?.(from, seq, intent) ?? 'sheet');
             mplog('host-validate', `throw #${seq} from ${sid(from)} →`, events.map(e => e.body.kind).join(','));
@@ -3763,12 +3758,12 @@ export class FloorSyncService {
         // The roster is read back off the reducer rather than the event body
         // so both halves of the fan-out (this, and the snapshot back-stop
         // below) quote the same frozen list.
-        // On a host-combat floor a non-host's own kill is the host's too
-        // (doc 55 §4.4): nothing removed or paid for it here, so it takes
-        // the same path a teammate's does. `creditedDefeats` keeps a kill
-        // this client did settle (a thrown item) from paying twice.
+        // On a co-op floor a non-host's own kill is the host's too (doc 55
+        // §4.4): nothing removed or paid for it here, so it takes the same
+        // path a teammate's does. `creditedDefeats` keeps a kill this client
+        // did settle (a trap) from paying twice.
         // So is the host's own kill with a thrown item (`ownThrowKills`).
-        const ownKillIsOrdered = !this.host && this.state.combat === 'host';
+        const ownKillIsOrdered = this.strikesViaHost();
         if (
             event.body.kind === 'enemyDefeated' &&
             (event.body.byPeerId !== this.session.selfId ||
@@ -4122,8 +4117,9 @@ export class FloorSyncService {
     }
 
     /**
-     * This build's floor host resolves every strike (doc 55 §4.11). Never on
-     * a spar: its owner-authoritative hit model is out of scope (doc 25).
+     * Stamp a co-op floor `combat: 'host'` (doc 55 §4.11). Never on a spar:
+     * its owner-authoritative hit model is out of scope (doc 25). Kept for
+     * the hash and for builds before #6466, which read it; this one does not.
      */
     private stampHostCombat(): void {
         if (!this.state || this.state.combat === 'host' || this.state.teams !== undefined) return;
@@ -4141,8 +4137,8 @@ export class FloorSyncService {
         if (!this.state) return;
         const newHostId = this.electFloorHost(this.state.floor);
         if (newHostId === this.session.selfId && !this.host) {
-            // We resolve strikes from here on, whoever held the floor before:
-            // a floor adopted from an older host had no `combat`.
+            // A floor adopted from an older host had no `combat`: stamp it
+            // for the builds that still read it.
             this.stampHostCombat();
             this.host = new FloorHost(this.state.floor, this.state.seq);
             this.intentSeen = { ...(this.state.intentSeen ?? {}) };

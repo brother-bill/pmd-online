@@ -1,0 +1,287 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting, type TestRequest } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { ConnectionHealthService } from '@singularity/ngx-ui';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
+import {
+    finishSeededAttempt,
+    settleSeededEnd,
+    type PmdSeededRecord,
+    type SeededResult,
+    type SeededResultRecording,
+} from '../../../shared/lib/records/seeded-records';
+import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
+import { SeededAttemptsService } from './seeded-attempts.service';
+import { SeededReleaseStore } from './seeded-release.store';
+
+/**
+ * Seeded runs, phase 2 (doc 87 §5.2, SR-5): where an attempt takes its seed,
+ * and what reaches the server. The offline path first: an attempt that gets
+ * no answer plays as phase 1 and is never recorded.
+ */
+
+const ATTEMPT_KEY = '7d4c4a7e-9a0b-4c6d-8f7e-1a2b3c4d5e6f'; // gitleaks:allow (a test attemptKey uuid)
+const DAY = '2026-12-15';
+const WEEK = '2026-W51';
+
+const RELEASE = (mode: 'daily' | 'weekly', seed: number) => ({
+    mode,
+    key: mode === 'daily' ? DAY : WEEK,
+    generatorVersion: GENERATOR_VERSION,
+    seed,
+    releasedAt: '2026-12-15T07:00:00.000Z',
+});
+
+const TODAY = {
+    daily: RELEASE('daily', 111),
+    weekly: RELEASE('weekly', 222),
+    nextDayAt: '2099-01-01T07:00:00.000Z',
+};
+
+const TICKET = {
+    attemptKey: ATTEMPT_KEY,
+    mode: 'daily',
+    key: DAY,
+    generatorVersion: GENERATOR_VERSION,
+    seed: 4_000_000_000,
+    startedAt: '2026-12-15T08:00:00.000Z',
+    closesAt: '2026-12-16T07:00:00.000Z',
+};
+
+function setup(options: { online?: boolean; signedIn?: boolean } = {}) {
+    const record = vi.fn();
+    let seeded: PmdSeededRecord = {};
+    const townRecords = {
+        seeded: async () => seeded,
+        settleSeededEnd: async (mode: 'daily' | 'weekly', recording: SeededResultRecording) => {
+            seeded = settleSeededEnd(seeded, mode, recording);
+            return seeded;
+        },
+    };
+    TestBed.configureTestingModule({
+        providers: [
+            provideHttpClient(),
+            provideHttpClientTesting(),
+            { provide: ConnectionHealthService, useValue: { record } },
+            { provide: ONLINE_FEATURES, useValue: options.online ?? true },
+            { provide: PmdAuthService, useValue: { isSignedIn: () => options.signedIn ?? false, renewSession: async () => false } },
+            { provide: TownRecordsService, useValue: townRecords },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+        ],
+    });
+    return {
+        attempts: TestBed.inject(SeededAttemptsService),
+        http: TestBed.inject(HttpTestingController),
+        record,
+        setRecord: (next: PmdSeededRecord) => (seeded = next),
+        getRecord: () => seeded,
+    };
+}
+
+/** The one request to `path` in flight, once the lazy chunk has sent it. */
+async function next(http: HttpTestingController, path: string): Promise<TestRequest> {
+    let found: TestRequest[] = [];
+    await vi.waitFor(() => {
+        found = http.match(req => req.url.endsWith(path));
+        expect(found).toHaveLength(1);
+    });
+    return found[0];
+}
+
+afterEach(() => {
+    vi.useRealTimers();
+    TestBed.inject(HttpTestingController).verify();
+    TestBed.resetTestingModule();
+});
+
+describe('SeededAttemptsService: the offline path (phase 1)', () => {
+    it('plays the public seed in a build with no server, and asks nothing', async () => {
+        const { attempts, http } = setup({ online: false, signedIn: true });
+        expect(await attempts.source('daily')).toEqual({ kind: 'public' });
+        expect(attempts.boardOffered()).toBe(false);
+        expect(await attempts.board('daily', DAY)).toEqual({ kind: 'unavailable' });
+        await attempts.sendPendingEnds();
+        http.expectNone(() => true);
+    });
+
+    it('plays the public seed when a signed-in open gets no answer, and never records it', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = attempts.source('daily');
+        (await next(http, '/pmd/seeded/attempts')).error(new ProgressEvent('error'));
+        expect(await source).toEqual({ kind: 'public' });
+    });
+
+    it('plays the public seed on a 5xx or a server with no salt', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        for (const [status, body] of [
+            [500, { message: 'boom' }],
+            [503, { code: 'layout_salt_unconfigured', message: 'layout_salt_unconfigured' }],
+        ] as const) {
+            const source = attempts.source('weekly');
+            (await next(http, '/pmd/seeded/attempts')).flush(body, { status, statusText: 'x' });
+            expect(await source).toEqual({ kind: 'public' });
+        }
+    });
+
+    it('plays the public seed when the open times out, and reports the slow link', async () => {
+        const { attempts, http, record } = setup({ signedIn: true });
+        vi.useFakeTimers();
+        const source = attempts.source('daily');
+        await vi.waitFor(() => expect(http.match(req => req.url.endsWith('/pmd/seeded/attempts'))).toHaveLength(1));
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(await source).toEqual({ kind: 'public' });
+        expect(record).toHaveBeenCalledWith('timeout', expect.any(Number));
+    });
+
+    it('plays a guest\'s attempt on the public seed when today\'s seeds cannot be read', async () => {
+        const { attempts, http } = setup({ signedIn: false });
+        const source = attempts.source('daily');
+        (await next(http, '/pmd/seeded/today')).error(new ProgressEvent('error'));
+        expect(await source).toEqual({ kind: 'public' });
+    });
+});
+
+describe('SeededAttemptsService: recorded attempts', () => {
+    it('opens a signed-in attempt with its generator and an idempotency key, and plays the ticket', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const source = attempts.source('daily');
+        const open = await next(http, '/pmd/seeded/attempts');
+        expect(open.request.method).toBe('POST');
+        expect(open.request.body).toEqual({ mode: 'daily', generator: GENERATOR_VERSION });
+        expect(open.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/i);
+        expect(open.request.withCredentials).toBe(true);
+        open.flush(TICKET, { status: 201, statusText: 'Created' });
+        expect(await source).toEqual({ kind: 'recorded', ticket: TICKET });
+    });
+
+    it('refuses today\'s daily when the account already spent it, and an out-of-date generator', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        for (const code of ['seeded.daily-spent', 'seeded.generator-mismatch'] as const) {
+            const source = attempts.source('daily');
+            (await next(http, '/pmd/seeded/attempts')).flush({ statusCode: 409, message: code }, { status: 409, statusText: 'Conflict' });
+            expect(await source).toEqual({ kind: 'refused', code });
+        }
+    });
+
+    it('gives a guest the released seed, unrecorded, and reads today once for the day', async () => {
+        const { attempts, http } = setup({ signedIn: false });
+        const store = TestBed.inject(SeededReleaseStore);
+        attempts.prepareToday();
+        (await next(http, '/pmd/seeded/today')).flush(TODAY);
+        await vi.waitFor(() => expect(store.today()).toEqual(TODAY));
+        expect(await attempts.source('weekly')).toEqual({ kind: 'released', release: TODAY.weekly });
+        // Kept until its day ends: no second read.
+        attempts.prepareToday();
+        http.expectNone(req => req.url.endsWith('/pmd/seeded/today'));
+    });
+
+    it('reports a floor and asks nothing back', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        attempts.checkpoint(ATTEMPT_KEY, 12);
+        const checkpoint = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/checkpoints`);
+        expect(checkpoint.request.body).toEqual({ floor: 12 });
+        // A pace refusal is just a floor the server does not hold.
+        checkpoint.flush({ statusCode: 409, message: 'seeded.pace' }, { status: 409, statusText: 'Conflict' });
+    });
+
+    it('records an end with the server\'s time, and keeps a refusal\'s code', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const ended = attempts.end(ATTEMPT_KEY, { floor: 47, turns: 2210, end: 'fainted' });
+        const end = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        expect(end.request.body).toEqual({ floor: 47, turns: 2210, outcome: 'fainted' });
+        end.flush(
+            {
+                attemptKey: ATTEMPT_KEY,
+                mode: 'daily',
+                key: DAY,
+                generatorVersion: GENERATOR_VERSION,
+                floor: 47,
+                turns: 2210,
+                outcome: 'fainted',
+                startedAt: '2026-12-15T08:00:00.000Z',
+                floorAt: '2026-12-15T08:38:40.000Z',
+                endedAt: '2026-12-15T08:39:00.000Z',
+            },
+            { status: 201, statusText: 'Created' },
+        );
+        expect(await ended).toEqual({ attemptKey: ATTEMPT_KEY, state: 'recorded', timeMs: (38 * 60 + 40) * 1000 });
+
+        const closed = attempts.end(ATTEMPT_KEY, { floor: 47, turns: 2210, end: 'gave-up' });
+        (await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`)).flush(
+            { statusCode: 410, message: 'seeded.attempt-closed' },
+            { status: 410, statusText: 'Gone' },
+        );
+        expect(await closed).toEqual({ attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.attempt-closed' });
+    });
+
+    it('keeps an unanswered end pending, and sends it again later until it lands', async () => {
+        const { attempts, http, setRecord, getRecord } = setup({ signedIn: true });
+        const result: SeededResult = {
+            key: DAY,
+            floor: 9,
+            turns: 300,
+            elapsedMs: 600_000,
+            end: 'cleared',
+            team: ['Pikachu'],
+            at: 'x',
+            recording: { attemptKey: ATTEMPT_KEY, state: 'pending' },
+        };
+        setRecord(finishSeededAttempt({}, 'daily', result).record);
+
+        const ended = attempts.end(ATTEMPT_KEY, result);
+        (await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`)).flush(null, { status: 502, statusText: 'Bad Gateway' });
+        expect(await ended).toEqual({ attemptKey: ATTEMPT_KEY, state: 'pending' });
+
+        const sent = attempts.sendPendingEnds();
+        const retry = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        expect(retry.request.body).toEqual({ floor: 9, turns: 300, outcome: 'cleared' });
+        retry.flush({ statusCode: 400, message: 'seeded.clear-short' }, { status: 400, statusText: 'Bad Request' });
+        await sent;
+        expect(getRecord().daily?.result?.recording).toEqual({ attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.clear-short' });
+        // Settled: nothing is owed now.
+        await attempts.sendPendingEnds();
+        http.expectNone(() => true);
+    });
+
+    it('sends nothing owed while signed out: the end waits for its account', async () => {
+        const { attempts, http, setRecord } = setup({ signedIn: false });
+        setRecord(
+            finishSeededAttempt({}, 'daily', {
+                key: DAY, floor: 3, turns: 1, elapsedMs: 1, end: 'fainted', team: [], at: 'x',
+                recording: { attemptKey: ATTEMPT_KEY, state: 'pending' },
+            }).record,
+        );
+        await attempts.sendPendingEnds();
+        http.expectNone(() => true);
+    });
+});
+
+describe('SeededAttemptsService: the friends board', () => {
+    it('reads the board for one mode and key, and says a guest needs an account', async () => {
+        const guest = setup({ signedIn: false });
+        expect(guest.attempts.boardOffered()).toBe(false);
+        expect(await guest.attempts.board('daily', DAY)).toEqual({ kind: 'signed-out' });
+        TestBed.inject(HttpTestingController).verify();
+        TestBed.resetTestingModule();
+
+        const { attempts, http } = setup({ signedIn: true });
+        expect(attempts.boardOffered()).toBe(true);
+        const board = attempts.board('weekly', WEEK);
+        const read = await next(http, '/pmd/seeded/board');
+        expect(read.request.params.get('mode')).toBe('weekly');
+        expect(read.request.params.get('key')).toBe(WEEK);
+        read.flush({ mode: 'weekly', key: WEEK, rows: [] });
+        expect(await board).toEqual({ kind: 'board', board: { mode: 'weekly', key: WEEK, rows: [] } });
+    });
+
+    it('says the board is unavailable when it cannot be read', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const board = attempts.board('daily', DAY);
+        (await next(http, '/pmd/seeded/board')).flush(null, { status: 503, statusText: 'Unavailable' });
+        expect(await board).toEqual({ kind: 'unavailable' });
+    });
+});

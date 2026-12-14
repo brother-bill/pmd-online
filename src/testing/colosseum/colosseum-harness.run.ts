@@ -61,7 +61,7 @@ import {
 } from '../../app/features/colosseum/lib/colosseum-consumables';
 import { colosseumSimVersion } from '../../app/features/colosseum/lib/colosseum-fingerprint';
 import { copiesCap, fighterMoves, generateRow } from '../../app/features/colosseum/lib/colosseum-generator';
-import { KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
+import { OFFERED_KIT_TEMPLATES, makePiece } from '../../app/features/colosseum/lib/colosseum-kit';
 import { estimateOdds, favouriteShare } from '../../app/features/colosseum/lib/colosseum-odds';
 import { FINAL_BOUT, opponentRepeats, resolveOpponents } from '../../app/features/colosseum/lib/colosseum-opponents';
 import { ColosseumSim, formationArea, frontColumn, spawnTiles, validFormation } from '../../app/features/colosseum/lib/colosseum-sim';
@@ -1154,13 +1154,13 @@ function shareWithItem(m: ColosseumMatchup, item: ConsumableId | null, sims: num
     return won / sims;
 }
 
-/** One kit piece per template and rarity, at the middle of its roll (a type piece names the army's commonest type). */
+/** One kit piece per offered template and rarity, at the middle of its roll (a type piece names the army's commonest type). */
 function kitProbes(m: ColosseumMatchup): { key: string; piece: KitPiece }[] {
     const counts = new Map<string, number>();
     for (const f of m.red) for (const t of typesOf(f.species)) counts.set(t, (counts.get(t) ?? 0) + 1);
     const top = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'Normal';
     const out: { key: string; piece: KitPiece }[] = [];
-    for (const t of KIT_TEMPLATES) {
+    for (const t of OFFERED_KIT_TEMPLATES) {
         for (const rarity of t.rarities) {
             const range = t.affix?.rolls[rarity];
             const roll: { value?: number; param?: string } = {};

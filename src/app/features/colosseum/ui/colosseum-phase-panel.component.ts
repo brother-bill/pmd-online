@@ -5,6 +5,8 @@ import {
     afterRenderEffect,
     computed,
     inject,
+    input,
+    output,
     signal,
     viewChild,
 } from '@angular/core';
@@ -28,7 +30,8 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
 
 /**
  * The run's current step, down the right of the screen between bouts (doc
- * 64 v2 §1): the start (the entry fee), the next bout (both sides scouted,
+ * 64 v2 §1): the start (the entry fee, and Marowak's How does this work?
+ * into the manual, §10.6), the next bout (both sides scouted,
  * the prize, what the kit adds, To the sand or Cash out), the Spoils and
  * Kecleon's stall. The recruit after each bout is the army picker's
  * (`ColosseumArmyPickerComponent`), which the HUD mounts in this panel's
@@ -87,6 +90,20 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
                                 <p class="note" data-testid="colosseum-start-short">{{ t('story.colosseum.start.short', { fee: fmt(rules.entryFee) }) }}</p>
                             }
                         }
+                        <!-- Marowak offers the manual (doc 64 §10.6): the same
+                             Journal section as the top bar's How to play. -->
+                        <div class="host-line" data-testid="colosseum-marowak-line">
+                            <p class="lede">{{ t('story.colosseum.start.marowak') }}</p>
+                            <button type="button"
+                                #marowakHowTo
+                                libGameBtn variant="secondary"
+                                data-testid="colosseum-marowak-how-to"
+                                aria-haspopup="dialog"
+                                [attr.aria-expanded]="manualOpen()"
+                                (click)="howTo.emit(marowakHowTo)">
+                                {{ t('story.colosseum.start.howTo') }}
+                            </button>
+                        </div>
                     }
                     @case ('place') {
                         <h2 class="panel-title">{{ boutName() }}</h2>
@@ -356,6 +373,14 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
             .note {
                 color: var(--pmd-info, #9fd3ff);
             }
+            .host-line {
+                display: flex;
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 8px;
+                padding-top: 10px;
+                border-top: 2px solid rgba(255, 255, 255, 0.16);
+            }
             .refusal {
                 color: var(--pmd-warn, #ffb347);
             }
@@ -469,6 +494,11 @@ import { LibGameButtonDirective } from '@singularity/ngx-ui';
     ],
 })
 export class ColosseumPhasePanelComponent {
+    /** The manual is up (the HUD opens it): this step's own How does this work? reads as expanded. */
+    readonly manualOpen = input(false);
+    /** Marowak's How does this work?, with the button focus returns to when the manual closes. */
+    readonly howTo = output<HTMLElement>();
+
     protected readonly store = inject(ColosseumHudStore);
     protected readonly run = inject(ColosseumRunService);
     private readonly trans = inject(TranslationService);

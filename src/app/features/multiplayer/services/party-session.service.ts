@@ -860,6 +860,20 @@ function fromWorldPresence(raw: unknown): Record<string, unknown> | null {
  * broadcast, and shared-seed run starts; floor-host arbitration and the
  * room combat lock build on top of it.
  */
+/**
+ * What `PartySessionService.useTestIntentLoss` is doing to this client's
+ * floor intents (doc 39 §4 step 9): the share it drops, and how many it was
+ * handed and dropped since the page loaded (or the last `resetTestIntentLoss`).
+ */
+export interface TestIntentLoss {
+    /** Whole or fractional percent, 0 to 100. */
+    percent: number;
+    /** Floor intents handed to an open room's transport. */
+    sent: number;
+    /** Of those, the ones dropped instead of sent. */
+    dropped: number;
+}
+
 /** ICE servers for `PartySessionService.useTestIceServers` (e2e only). */
 export interface TestIceServers {
     iceServers: { urls: string | string[]; username?: string; credential?: string }[];
@@ -898,6 +912,8 @@ export class PartySessionService {
      * opened after that uses them and nothing else.
      */
     private testIceServers: RTCConfiguration | null = null;
+    /** `useTestIntentLoss`'s rate and tallies; 0% (nothing dropped) until a probe sets one. */
+    private testIntentLoss: TestIntentLoss = { percent: 0, sent: 0, dropped: 0 };
 
     private room: Room | null = null;
     private sendPresenceAction?: (payload: PresencePayload) => void;
@@ -3293,6 +3309,16 @@ export class PartySessionService {
     /** Non-host → host: submit an intent for validation (doc 10 §2). */
     sendFloorIntent(envelope: IntentEnvelope): boolean {
         if (!this.sendIntentAction) return false;
+        const loss = this.testIntentLoss;
+        loss.sent++;
+        // A lost packet, not a refused send: the transport took it, so the
+        // caller is told it went (the outbox spends a try on it, as on a real
+        // loss) and the host never hears of it. `Math.random`, never the
+        // gameplay stream: a drop must not move the seeded draws (`rng.ts`).
+        if (loss.percent > 0 && Math.random() * 100 < loss.percent) {
+            loss.dropped++;
+            return true;
+        }
         this.sendIntentAction(envelope);
         return true;
     }
@@ -3480,6 +3506,41 @@ export class PartySessionService {
             iceServers: config.iceServers.map(({ urls, username, credential }) => ({ urls, username, credential })),
             iceTransportPolicy: config.iceTransportPolicy ?? 'all',
         };
+    }
+
+    /**
+     * Drop `percent`% of the floor intents this client sends from now on,
+     * at random, after the floor sync has handed them over (doc 39 §4
+     * step 9): the lossy upstream hop the outbox's resends exist for, on a
+     * real party. Only the peer-to-host hop loses anything — a host applies
+     * its own intents without the wire — so a client that is (or becomes)
+     * the floor host drops nothing while it hosts. Through
+     * `__pmdTestApi.setIntentLoss`, for `mp-two-clients.mjs --intent-loss`.
+     * The tallies keep counting across rate changes, so a probe can lift
+     * the loss and still read what it did. A rate above 0 is refused outside
+     * a dev build or the e2e build's `environment.debugHooks` (`?debug`
+     * installs the test hooks on a production build too); 0 is always
+     * allowed, since it only turns the loss off.
+     */
+    useTestIntentLoss(percent: number): TestIntentLoss {
+        if (!Number.isFinite(percent) || percent < 0 || percent > 100) {
+            throw new RangeError(`PartySessionService.useTestIntentLoss: ${percent} is not a percent from 0 to 100`);
+        }
+        if (percent > 0 && !isDevMode() && !environment.debugHooks) {
+            throw new Error('PartySessionService.useTestIntentLoss: debug hooks only');
+        }
+        this.testIntentLoss.percent = percent;
+        return this.testIntentLossStats();
+    }
+
+    /** What `useTestIntentLoss` is set to, and what it has dropped (a copy). */
+    testIntentLossStats(): TestIntentLoss {
+        return { ...this.testIntentLoss };
+    }
+
+    /** No loss and zero tallies: `__pmdTestApi.resetGame`'s clean slate. */
+    resetTestIntentLoss(): void {
+        this.testIntentLoss = { percent: 0, sent: 0, dropped: 0 };
     }
 
     /**

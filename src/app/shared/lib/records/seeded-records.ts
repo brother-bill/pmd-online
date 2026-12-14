@@ -29,6 +29,13 @@ import { isRecord } from '../util/is-record';
  * refuses a daily for a day that already has an attempt, finished or not.
  * An attempt belongs to its own day or week: one left unfinished when the
  * day rolls is simply not today's, and today's is open.
+ *
+ * **Phase 2 (SR-5)** adds what a recorded attempt needs to survive a reload:
+ * the server-held seed it plays (`seed`, `generatorVersion`), the key its
+ * reports name (`recording`), and on its result whether the server has
+ * recorded its end (`SeededResult.recording`). An attempt with none of them
+ * is a phase 1 one: started offline or by a guest, on the public seed, and
+ * never recorded (doc 87 §5.2).
  */
 
 export type SeededMode = 'daily' | 'weekly';
@@ -69,6 +76,30 @@ export interface SeededCheckpoint {
     money?: number;
 }
 
+/**
+ * A recorded attempt's server half (doc 87 §5.2, SR-5): the `attemptKey`
+ * api-time minted at the open, which every checkpoint and the end name.
+ */
+export interface SeededRecording {
+    attemptKey: string;
+}
+
+/**
+ * Where a recorded attempt's end stands with the server:
+ *
+ * - `pending`: written before the end was sent, and kept when no answer
+ *   came, so the end is sent again later (`seededPendingEnds`). A repeat of
+ *   the same end answers with the stored result, so a resend is safe.
+ * - `recorded`: api-time recorded it; `timeMs` is its time on the server's
+ *   clock (`floorAt − startedAt`), the time the friends board ranks.
+ * - `refused`: api-time answered with a keyed refusal (`code`, one of
+ *   `SEEDED_ATTEMPT_ERRORS`): the attempt is on no board.
+ */
+export type SeededResultRecording =
+    | { attemptKey: string; state: 'pending' }
+    | { attemptKey: string; state: 'recorded'; timeMs: number }
+    | { attemptKey: string; state: 'refused'; code: string };
+
 /** The attempt in play. */
 export interface SeededAttempt {
     /** The game day key (`2026-12-14`) or the game week key (`2026-W51`). */
@@ -85,6 +116,15 @@ export interface SeededAttempt {
     /** The team's species, leader first: the share line names them. */
     team: string[];
     checkpoint?: SeededCheckpoint;
+    /**
+     * The server-held seed this attempt plays (doc 87 §4.2, phase 2), and the
+     * generator api-time released it at; absent for the public phase 1 seed
+     * (`seededRunFor`). A reload lays the same floors from it.
+     */
+    seed?: number;
+    generatorVersion?: number;
+    /** Present when api-time opened the attempt: it is recorded (SR-5). */
+    recording?: SeededRecording;
 }
 
 /** A finished attempt, as the result screen shows it and the share line says it. */
@@ -97,6 +137,8 @@ export interface SeededResult {
     end: SeededEnd;
     team: string[];
     at: string;
+    /** A recorded attempt's end with the server (SR-5); absent for one never recorded. */
+    recording?: SeededResultRecording;
 }
 
 /** One mode's record. */
@@ -191,10 +233,31 @@ function checkpointOf(raw: unknown): SeededCheckpoint | undefined {
     };
 }
 
+function recordingOf(raw: unknown): SeededRecording | undefined {
+    if (!isRecord(raw) || typeof raw['attemptKey'] !== 'string' || !raw['attemptKey']) return undefined;
+    return { attemptKey: raw['attemptKey'] };
+}
+
+function resultRecordingOf(raw: unknown): SeededResultRecording | undefined {
+    const recording = recordingOf(raw);
+    if (!recording || !isRecord(raw)) return undefined;
+    const { attemptKey } = recording;
+    if (raw['state'] === 'pending') return { attemptKey, state: 'pending' };
+    if (raw['state'] === 'recorded') {
+        const timeMs = whole(raw['timeMs']);
+        return timeMs === null ? undefined : { attemptKey, state: 'recorded', timeMs };
+    }
+    if (raw['state'] === 'refused' && typeof raw['code'] === 'string') return { attemptKey, state: 'refused', code: raw['code'] };
+    return undefined;
+}
+
 function attemptOf(raw: unknown): SeededAttempt | undefined {
     if (!isRecord(raw) || typeof raw['key'] !== 'string' || !raw['key']) return undefined;
     const salt = raw['salt'];
     const checkpoint = checkpointOf(raw['checkpoint']);
+    const seed = whole(raw['seed']);
+    const generatorVersion = whole(raw['generatorVersion'], 1);
+    const recording = recordingOf(raw['recording']);
     return {
         key: raw['key'],
         salt: typeof salt === 'number' && Number.isInteger(salt) ? salt : null,
@@ -204,6 +267,10 @@ function attemptOf(raw: unknown): SeededAttempt | undefined {
         elapsedMs: whole(raw['elapsedMs']) ?? 0,
         team: strings(raw['team']),
         ...(checkpoint ? { checkpoint } : {}),
+        // The server seed and its generator travel together, or not at all:
+        // half of the pair would lay floors no server released.
+        ...(seed !== null && generatorVersion !== null ? { seed, generatorVersion } : {}),
+        ...(recording ? { recording } : {}),
     };
 }
 
@@ -212,6 +279,7 @@ function resultOf(raw: unknown): SeededResult | undefined {
     const end = raw['end'];
     const floor = whole(raw['floor'], 1);
     if (floor === null || typeof end !== 'string' || !SEEDED_ENDS.includes(end as SeededEnd)) return undefined;
+    const recording = resultRecordingOf(raw['recording']);
     return {
         key: raw['key'],
         floor,
@@ -220,6 +288,7 @@ function resultOf(raw: unknown): SeededResult | undefined {
         end: end as SeededEnd,
         team: strings(raw['team']),
         at: typeof raw['at'] === 'string' ? raw['at'] : '',
+        ...(recording ? { recording } : {}),
     };
 }
 
@@ -371,4 +440,58 @@ export function finishSeededAttempt(
         if (betterSeededResult(result, best)) next.best = result;
     }
     return { record: withMode(record, mode, next), recorded: true };
+}
+
+// ── a recorded attempt's end (SR-5) ────────────────────────────────────────
+
+/** One end still owed to the server: the mode, and the result whose end it is. */
+export interface SeededPendingEnd {
+    readonly mode: SeededMode;
+    readonly result: SeededResult;
+    readonly attemptKey: string;
+}
+
+/**
+ * Every recorded end the server has not answered yet (`state: 'pending'`),
+ * one per attempt: the daily's result, the weekly's last and its best (the
+ * same attempt is listed once).
+ */
+export function seededPendingEnds(record: PmdSeededRecord): SeededPendingEnd[] {
+    const ends: SeededPendingEnd[] = [];
+    const seen = new Set<string>();
+    for (const mode of ['daily', 'weekly'] as const) {
+        const own = record[mode];
+        for (const result of [own?.result, own?.best]) {
+            const recording = result?.recording;
+            if (!result || recording?.state !== 'pending' || seen.has(recording.attemptKey)) continue;
+            seen.add(recording.attemptKey);
+            ends.push({ mode, result, attemptKey: recording.attemptKey });
+        }
+    }
+    return ends;
+}
+
+/**
+ * Settle a recorded end: every result of `mode` that carries `attemptKey`
+ * (the last, and the weekly's best when it is the same attempt) takes the
+ * server's answer. Pass `pending` to leave it owed. The same object back
+ * when no result carries the key.
+ */
+export function settleSeededEnd(
+    record: PmdSeededRecord,
+    mode: SeededMode,
+    recording: SeededResultRecording,
+): PmdSeededRecord {
+    const own = record[mode];
+    if (!own) return record;
+    const settle = (result: SeededResult | undefined): SeededResult | undefined =>
+        result?.recording?.attemptKey === recording.attemptKey ? { ...result, recording } : result;
+    const result = settle(own.result);
+    const best = settle(own.best);
+    if (result === own.result && best === own.best) return record;
+    return withMode(record, mode, {
+        ...own,
+        ...(result ? { result } : {}),
+        ...(best ? { best } : {}),
+    });
 }

@@ -949,6 +949,19 @@ export const BALANCE = {
      */
     layoutSeedTimeoutMs: 3_000,
     /**
+     * Recorded seeded attempts (`SeededAttemptsService`, doc 87 §5.2, SR-5).
+     * `Open`: how long entering the Daily Descent or the Weekly Trial waits
+     * for `POST /pmd/seeded/attempts` (or a guest for `GET /pmd/seeded/today`)
+     * before the attempt plays as phase 1, on the public seed and never
+     * recorded. The player is waiting on it, so it is short.
+     * `Report`: a checkpoint, an end, or a friends board read. A checkpoint
+     * nobody waits on, and an end the result screen waits on once; one that
+     * gets no answer is sent again later.
+     * A timeout is reported to `ConnectionHealthService.record`.
+     */
+    seededOpenTimeoutMs: 4_000,
+    seededReportTimeoutMs: 8_000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -1010,6 +1023,17 @@ export const BALANCE = {
         restartRetryMs: 2_000,
         restartJitterMs: 500,
         restartWindowMs: 120_000,
+        /**
+         * The idle drops (`bye{idle}`: the relay's pings went unanswered,
+         * most often a tab the browser froze in the background) one session
+         * keeps as breadcrumbs before the next one is reported as
+         * `socket-lost` (Sentry PMD-ONLINE-52/5Q, 2026-12-14). One or two
+         * are a laptop lid or a phone in a pocket, and the next Join
+         * reconnects; a third in one session is a keepalive that fails on a
+         * tab in use, which is worth an event. A reconnect that fails after
+         * an idle drop is reported whatever this says.
+         */
+        idleDropsBeforeReport: 3,
         /**
          * While the Zosma row is up (Play Together, the world roster), it
          * asks `GET /worlds` again this often, so a world that opens or

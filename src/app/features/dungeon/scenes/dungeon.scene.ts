@@ -204,6 +204,7 @@ import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
 import { isSeededWeek, seededCopyOf, seededPresetEntry, seededPresetId } from '../lib/seeded-run';
 import { seededEndOf } from '../lib/seeded-entry';
+import { SeededAttemptsService } from '../services/seeded-attempts.service';
 import {
     seededWeeklyBest,
     type SeededCheckpoint,
@@ -497,7 +498,8 @@ import { entryOverParked, returnParkedGoods } from '../lib/run-resume/parked-run
 import { acquisitionRefusalKey } from '../../../shared/lib/registry/acquisition-grant';
 import { newIdempotencyKey } from '../../../shared/lib/registry/registry-queue';
 import type { ConfirmData } from '../../../shared/components/dialog/confirm-dialog/confirm-dialog.component';
-import { RescueService, rescueCodeFrom, rescueJobIdFrom } from '../services/rescue.service';
+import { RescueService, rescueCodeFrom, rescueJobIdFrom, rescueJobToMission } from '../services/rescue.service';
+import { rescueRewardGone, rescuesToRecheck } from '../lib/rescue-reward/rescue-reward-gone';
 import { RescueConfirmService } from '../services/rescue-confirm.service';
 import { offerRescueReclaim } from '../services/rescue-reclaim';
 import { RescueCodeService } from '../services/rescue-code.service';
@@ -775,6 +777,7 @@ export class DungeonScene extends BaseScene {
     /** A scene ledger replay's parked save: its boss outro is reached by `defeatAll` (see `devAction`). */
     private readonly parkedSave = inject(StoryDevStateService);
     private readonly townRecords = inject(TownRecordsService);
+    private readonly seededAttempts = inject(SeededAttemptsService);
     private readonly musicService = inject(MusicService);
     private readonly uiSettings = inject(UiSettingsService);
     private readonly phoneLayout = inject(PhoneLayoutService);
@@ -838,6 +841,11 @@ export class DungeonScene extends BaseScene {
     private requestLeaveClose?: () => void;
     /** This run ended on the request question's Leave: its results say so. */
     private leftAfterRequest = false;
+    /**
+     * The rescues of this run found with their reward item gone at a stairs
+     * (`recheckRescueReward`), by mission id, so each is said once.
+     */
+    private rescueRewardChecked?: { runId: string; gone: Set<string> };
     private fallenHinted = new Set<string>();
     /**
      * Seeds spent on a revive the host has not answered yet: body peer id →
@@ -2175,30 +2183,21 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
-     * One of our strikes, at its hit frame (doc 51 §1): the attack goes on
-     * the wire now, so the host's reply races the rest of the swing instead
-     * of starting after it. The host follows it with the HP the strike left
-     * each enemy on — its peers used to wait for the round-end diff to see
-     * the host's own damage. The strike's other reports (a guest's damage,
-     * statuses, KOs) were held by FloorSync while it resolved
-     * (`onPlayerStrikeResolving`), and follow it out from here.
+     * One of our strikes, at its hit frame (doc 51 §1), resolved by our own
+     * engine: the floor host's on a co-op floor, which goes out as its
+     * `strikeResolved` (doc 55 ticket 6), or either seat's on a spar, which
+     * goes out as the `attack` (doc 25). A co-op non-host never gets here:
+     * its strikes go to the host at decision time (`sendOwnStrike`). The
+     * strike's other reports (a spar's hit on the other seat) were held by
+     * FloorSync while it resolved (`onPlayerStrikeResolving`), and follow it
+     * out from here.
      */
     private mirrorStrikeToParty(strike: PlayerStrike): void {
         try {
             if (!this.session.isActive() || !this.playerAdapter) return;
-            if (this.floorSync.hostResolvesCombat()) {
-                this.submitHostStrike(strike, this.playerAdapter.stats.travelSpeed ?? 1);
-                return;
-            }
-            this.submitAttack(strike, this.playerAdapter.stats.travelSpeed ?? 1);
-            if (!this.floorSync.isHosting()) return;
-            for (const enemy of this.enemies) {
-                // Overkill leaves a body below zero; the wire says 0
-                const hp = Math.max(0, enemy.stats.hp);
-                if (this.lastEnemyHpSync.get(enemy.id) === hp) continue;
-                this.lastEnemyHpSync.set(enemy.id, hp);
-                this.floorSync.hostReportStrikeHp(enemy.id, hp);
-            }
+            const spd = this.playerAdapter.stats.travelSpeed ?? 1;
+            if (this.floorSync.hostResolvesCombat()) this.submitHostStrike(strike, spd);
+            else this.submitAttack(strike, spd);
         } finally {
             this.floorSync.releaseStrikeReports();
         }
@@ -4181,6 +4180,12 @@ export class DungeonScene extends BaseScene {
             void this.checkpointSeededAttempt().catch(
                 this.crashReports.reportRejection('dungeon/seeded-checkpoint'),
             );
+            // A recorded attempt (doc 87 §5.2, SR-5) reports the floor too, as
+            // it comes up: the server stamps its own receipt, which is the
+            // board's time. Nobody waits on it. A resume reports its floor
+            // again, which the server answers with the first receipt.
+            const attemptKey = this.run.seededAttemptKey?.();
+            if (attemptKey) this.seededAttempts.checkpoint(attemptKey, this.dungeonTurnStore.floorNumber());
         }
 
         // Keep-4 move learning (doc 03 §5): ask which move to forget
@@ -10165,21 +10170,32 @@ export class DungeonScene extends BaseScene {
 
     private async askRequestLeave(kind: RequestLeaveKind): Promise<void> {
         const runId = this.run.runInstanceId();
+        // A rescue whose reward item another rescuer took (#6019): its own
+        // words, Continue or Leave, and the same live exit on Leave.
+        const rewardGone = kind === 'reward-gone';
         const { ref, answer } = this.dialogService.ask(
             {
-                title: this.promptText('story.dungeon.request-leave.title'),
+                title: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.title'
+                    : 'story.dungeon.request-leave.title'),
                 body: this.promptText(
-                    kind === 'found'
-                        ? 'story.dungeon.request-leave.body-found'
-                        : 'story.dungeon.request-leave.body-done',
+                    rewardGone
+                        ? 'story.dungeon.rescue-reward-gone.body'
+                        : kind === 'found'
+                            ? 'story.dungeon.request-leave.body-found'
+                            : 'story.dungeon.request-leave.body-done',
                 ),
                 // In a party the answer is this player's alone (owner
                 // 2026-12-10): no vote, and nobody else's run changes.
                 note: this.session.isActive()
                     ? this.promptText('story.dungeon.request-leave.party-note')
                     : undefined,
-                confirmLabel: this.promptText('story.dungeon.request-leave.leave'),
-                cancelLabel: this.promptText('story.dungeon.request-leave.stay'),
+                confirmLabel: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.leave'
+                    : 'story.dungeon.request-leave.leave'),
+                cancelLabel: this.promptText(rewardGone
+                    ? 'story.dungeon.rescue-reward-gone.continue'
+                    : 'story.dungeon.request-leave.stay'),
                 // It opens mid-play and cannot be undone: a press that reaches
                 // it unread keeps the team exploring.
                 defaultTo: 'cancel',
@@ -10190,7 +10206,7 @@ export class DungeonScene extends BaseScene {
         this.requestLeaveClose = close;
         try {
             const leave = await answer;
-            if (leave && this.run.runInstanceId() === runId) this.leaveAfterRequest();
+            if (leave && this.run.runInstanceId() === runId) this.leaveAfterRequest(kind);
         } finally {
             if (this.requestLeaveClose === close) {
                 this.requestLeaveClose = undefined;
@@ -10223,10 +10239,16 @@ export class DungeonScene extends BaseScene {
      * (`leaveRun`) and everyone else plays on. A teammate lying down is
      * carried out only when nobody is left standing to revive them, since
      * they would otherwise be stranded (`checkStrandedDown`).
+     *
+     * Leaving on a rescue whose reward is gone (`reward-gone`) is the same
+     * exit with nothing finished: the plain escape heading and its own log
+     * line, not the request-done ones. The claim is kept, as the
+     * entrance's Leave keeps it (#6297).
      */
-    private leaveAfterRequest(): void {
+    private leaveAfterRequest(kind: RequestLeaveKind = 'done'): void {
         if (!this.requestLeaveRunOpen()) return;
-        this.leftAfterRequest = true;
+        const rewardGone = kind === 'reward-gone';
+        this.leftAfterRequest = !rewardGone;
         if (this.session.isActive() && !this.run.sparring()) {
             this.floorSync.reportLeftRun();
             const othersStanding = teammateStillStanding(
@@ -10235,7 +10257,9 @@ export class DungeonScene extends BaseScene {
             );
             if (!othersStanding) this.carryFallenOut();
         }
-        this.dungeonTurnStore.addMessage('dungeon.log.mission.leaving');
+        this.dungeonTurnStore.addMessage(rewardGone
+            ? 'dungeon.log.rescue.reward-gone-leaving'
+            : 'dungeon.log.mission.leaving');
         // Reason first, then stop: the engine's own escape order.
         this.dungeonTurnStore.setEndReason('escape');
         this.turnEngine?.stop();
@@ -11838,13 +11862,11 @@ export class DungeonScene extends BaseScene {
             enemies: Object.fromEntries(
                 Object.entries(roster.enemies).filter(([id]) => isReplicatedEnemyId(id)),
             ),
-            // Our own kills leave our board before the host orders them.
-            // Until it does they are pending, not missing. On a host-combat
-            // floor nothing of ours kills on our board (doc 55 §4.6): a body
-            // gone here that the host still has standing is wrongly dead.
-            defeated: this.floorSync.strikesViaHost()
-                ? roster.defeated
-                : [...roster.defeated, ...this.creditedDefeats],
+            // Nothing of ours kills on our board but a trap (doc 55 §4.6),
+            // and `placeSharedEnemy` holds off while that report is in our
+            // outbox: a body gone here that the host still has standing is
+            // wrongly dead.
+            defeated: roster.defeated,
         });
         if (isEmptyRepair(plan)) return;
         mplog(
@@ -11945,14 +11967,11 @@ export class DungeonScene extends BaseScene {
             // landed meanwhile, or the other caller placing it first.
             if (this.turnEngine !== engine || matches()) return null;
             // A kill of ours the host has not answered yet is pending, not
-            // missing. On a host-combat floor only the report still in our
-            // outbox says so (a thrown item, until doc 55 ticket 8): once the
-            // host has it, its roster is the answer.
-            const ownKillPending = this.floorSync.strikesViaHost()
-                ? this.floorSync.defeatReportPending(spawn.enemyId)
-                : this.creditedDefeats.has(spawn.enemyId);
+            // missing, and only the report still in our outbox says so (a
+            // trap's kill: strikes and throws are the host's). Once the host
+            // has it, its roster is the answer.
             if (
-                ownKillPending ||
+                this.floorSync.defeatReportPending(spawn.enemyId) ||
                 this.floorSync.sharedEnemyRoster()?.defeated.includes(spawn.enemyId)
             ) {
                 return null;
@@ -13096,7 +13115,7 @@ export class DungeonScene extends BaseScene {
         // Asked only once the rescue is recorded (confirmed, or kept while
         // the confirmer asks on): a claim another team won, or a withdrawn
         // job, is no finished request to go home on.
-        if (offerLeave) this.requestLeave.queue('done');
+        if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
     /**
@@ -13149,7 +13168,7 @@ export class DungeonScene extends BaseScene {
             if (at) emitColumn('rescue-arrival', { at });
             if (rescueCode) this.mintAokCode(rescueCode);
         }
-        if (offerLeave) this.requestLeave.queue('done');
+        if (offerLeave) this.requestLeave.queue('done', missionId);
     }
 
     /** Settle an escort's shared arrival; only the mission owner writes the ledger. */
@@ -14332,6 +14351,53 @@ export class DungeonScene extends BaseScene {
 
         if (this.tutorialMemoryLayout) await this.armTutorialMemoryRoom();
         this.announceFloorEntry();
+        // Not awaited: the read is bounded, and only ever costs time.
+        void this.recheckRescueReward()
+            .catch(this.crashReports.reportRejection('dungeon/rescue-reward-recheck'));
+    }
+
+    /**
+     * At each stairs, re-read the run's claimed rescue and say ONCE when
+     * another rescuer already took its reward item (a shared SOS, #6019).
+     * The entrance asked the same before floor 1 (#6297,
+     * `HubWorldScene.claimedRescueSeed`); the save upload cannot bring the
+     * news mid-run, because it never runs during floor play
+     * (`SyncService.armCheckpoint`).
+     *
+     * Only this device's accepted BOARD rescue in this dungeon that still
+     * promises an item is read (`rescuesToRecheck`), and only when signed
+     * in. When the answer says the reward is gone, the mission is rewritten
+     * at once to points only, on the save and on the floor, so turn-in and
+     * every later check (a stairs, the next entry) see no promised item:
+     * that rewrite, whatever the player answers, is what makes it once per
+     * rescue. An answer for a run that ended or changed is dropped. The
+     * reward itself stays the server's call at turn-in (`rewardWon`); a
+     * missed, failed or late read only costs time.
+     */
+    private async recheckRescueReward(): Promise<void> {
+        if (!this.auth.isSignedIn() || !this.run.isActive()) return;
+        const runId = this.run.runInstanceId();
+        if (this.rescueRewardChecked?.runId !== runId) {
+            this.rescueRewardChecked = { runId, gone: new Set() };
+        }
+        const checked = this.rescueRewardChecked;
+        const dungeonId = this.run.dungeon()?.id;
+        if (rescuesToRecheck(this.activeMissions, dungeonId, checked.gone).length === 0) return;
+        const mine = await this.rescue.listMine();
+        if (this.run.runInstanceId() !== runId || !this.requestLeaveRunOpen()) return;
+        // Picked again on the answer: the floor's list as it stands now.
+        for (const { entry, jobId } of rescuesToRecheck(this.activeMissions, dungeonId, checked.gone)) {
+            const job = mine.find(candidate => candidate.id === jobId);
+            if (!job || !rescueRewardGone(entry.mission, job)) continue;
+            const mission = rescueJobToMission(job);
+            entry.mission = mission;
+            if (entry.doc) {
+                entry.doc = { ...entry.doc, missionJson: mission as unknown as Record<string, unknown> };
+            }
+            checked.gone.add(mission.id);
+            this.requestLeave.queue('reward-gone', mission.id);
+            await this.saveService.refreshAcceptedMission(mission);
+        }
     }
 
     /**
@@ -15072,7 +15138,8 @@ export class DungeonScene extends BaseScene {
         // Everything read before the run ends: its end, the deepest floor
         // (the last one's, the 99th on a clear), the turns, the time and
         // the team, leader first.
-        const result: SeededResult = {
+        const attemptKey = this.run.seededAttemptKey?.() ?? null;
+        let result: SeededResult = {
             key: run?.key ?? '',
             floor: this.dungeonTurnStore.floorNumber(),
             turns: this.dungeonTurnStore.turnNumber(),
@@ -15080,6 +15147,10 @@ export class DungeonScene extends BaseScene {
             end: seededEndOf(this.dungeonTurnStore.endReason()),
             team: this.snapshotPitParty().map(member => member.species),
             at: new Date().toISOString(),
+            // A recorded attempt's end is owed to the server from here on
+            // (SR-5): written as pending, so a reload before the answer
+            // still sends it (`SeededAttemptsService.sendPendingEnds`).
+            ...(attemptKey ? { recording: { attemptKey, state: 'pending' as const } } : {}),
         };
         this.carriedBagCustody?.release();
         this.run.endRun();
@@ -15089,7 +15160,14 @@ export class DungeonScene extends BaseScene {
         let best: SeededResult | null = null;
         if (run && result.key) {
             try {
-                const record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                let record = await this.townRecords.finishSeededAttempt(run.mode, result);
+                if (attemptKey) {
+                    // The end, waited on once (bounded): the screen then says
+                    // whether the server recorded it, and with what time.
+                    const recording = await this.seededAttempts.end(attemptKey, result);
+                    result = { ...result, recording };
+                    if (recording.state !== 'pending') record = await this.townRecords.settleSeededEnd(run.mode, recording);
+                }
                 best = run.mode === 'weekly' ? seededWeeklyBest(record, result.key) : null;
             } catch (error) {
                 this.crashReports.reportRejection('dungeon/seeded-finish')(error);
@@ -15101,6 +15179,7 @@ export class DungeonScene extends BaseScene {
                 result,
                 best,
                 presetId: run && isSeededWeek(run) ? run.preset.id : null,
+                board: this.seededAttempts.boardOffered(),
             },
             ...STORY_DIALOG_BACKDROP,
         });

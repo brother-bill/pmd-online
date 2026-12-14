@@ -549,6 +549,10 @@ test.describe('Zosma: two players meet, party up, and one goes away and back', (
         expect(cardTokens, 'the card was asked for once, with a relay token').toHaveLength(1);
         expect(cardTokens[0]).toBeTruthy();
 
+        // A stranger's card carries the world roster row's Invite and Mute & hide (#6461).
+        await expect(card.getByRole('button', { name: `Invite ${b.alias} to your party`, exact: true })).toBeVisible();
+        await expect(card.getByRole('button', { name: `Mute and hide ${b.alias}`, exact: true })).toBeVisible();
+
         const add = card.getByRole('button', { name: `Add friend: ${b.alias}`, exact: true });
         await add.click();
         await expect(card.getByText('Request sent', { exact: true })).toBeVisible();
