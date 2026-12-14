@@ -443,7 +443,7 @@ None today.
 | Ice Hammer |  | stat-stages | self stages rule | L1 | Crabominable |   |   | same |
 | Ice Punch | ✓ | status-chance | range eos, freeze chance eos | L12 E32 TM |   |   |   |   |
 | Ice Shard | ✓ | range | range eos | L21 E11 | Abomasnow, Cetoddle, Froslass +6 |   |   | same |
-| Ice Spinner |  |   |   | L2 | Cetitan, Cetoddle |   |   | same |
+| Ice Spinner |  |   |   | L2 TM | Cetitan, Cetoddle |   |   | same |
 | Icicle Crash |  | flinch |   | L13 E6 | Arctibax, Arctovish, Arctozolt +3; boss: Chien-Pao, Glastrier |   | chain cringe | same |
 | Icicle Spear | ✓ | multi-hit | hits eos, range eos | L5 E10 TM |   |   | KO 78% HP | same |
 | Icy Wind | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L41 E2 TM | Amaura, Arctibax, Bergmite +14; boss: Regice |   |   | same |
@@ -753,7 +753,7 @@ None today.
 | Stomping Tantrum |  | fixed-damage | damage rule override | L9 E2 TM | Annihilape, Golett, Marowak-Alola |   |   | same |
 | Stone Axe |  |   |   | L1 |   |   |   |   |
 | Stone Edge | ✓ |   | range eos | L43 TM | Barbaracle, Boldore, Carbink +27; boss: Diancie, Heatran |   |   | same |
-| Stored Power |  | fixed-damage | damage rule override | L9 E2 | Munna, Musharna; boss: Chimecho, Latias +1 |   |   | same |
+| Stored Power |  | fixed-damage | damage rule override | L9 E2 TM | Munna, Musharna; boss: Chimecho, Latias +1 |   |   | same |
 | Storm Throw |  |   |   | L1 E2 |   |   |   |   |
 | Strange Steam |  | status-chance |   | L1 |   |   |   |   |
 | Strength | ✓ |   | range eos | L6 E3 TM | Mudbray, Stufful |   |   | same |
