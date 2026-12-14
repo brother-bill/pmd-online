@@ -12,10 +12,28 @@ import { provideFakeAuthSession, type FakeAuthServer } from '../../../../testing
 import { provideFakePmdSave, type SaveApiRequest } from '../../../../testing/fake-pmd-save';
 import type { PmdApiAnswer } from '../../../../testing/pmd-api-testing';
 import { LAST_SYNCED_KEY } from './last-synced';
-import { PARKED_SAVE_KEY_PREFIX, readParkedSave, readPendingRestore, readSaveOwner, writeSaveOwner } from './save-owner';
+import {
+    PARKED_SAVE_KEY_PREFIX,
+    clearSaveOwner,
+    readGuestOffered,
+    readGuestSave,
+    readParkedSave,
+    readPendingRestore,
+    readSaveOwner,
+    writeSaveOwner,
+} from './save-owner';
 import { CLOUD_SAVE_UNREADABLE_NOTICE } from './cloud-save-unreadable';
 import { RECONCILE_LEASE_KEY } from './reconcile-lease';
-import { OTHER_ACCOUNT_NOTICE, SyncService, UNPARKED_NOTICE } from './sync.service';
+import {
+    GUEST_KEPT_NOTICE,
+    NEW_FOR_ACCOUNT_NOTICE,
+    OTHER_ACCOUNT_NOTICE,
+    SIGNED_OUT_GUEST_NOTICE,
+    SIGNED_OUT_NEW_NOTICE,
+    SyncService,
+    UNPARKED_NOTICE,
+} from './sync.service';
+import { SAVE_REVISION_NOTICE_KEY } from './save-revision';
 import { startPmdAuth } from '../auth/pmd-auth.providers';
 
 /** What a stand-in `importBlob` reports: a restore that kept nothing of the local save. */
@@ -133,6 +151,9 @@ describe('SyncService: the local save belongs to an account', () => {
                         recreated: () => recreated,
                         recreate: async () => {
                             recreated = true;
+                            // An empty database: a new install nobody played.
+                            local = blob('Rescue Team', LOCAL_AT);
+                            fresh = true;
                             return true;
                         },
                     },
@@ -145,14 +166,38 @@ describe('SyncService: the local save belongs to an account', () => {
         return { auth, sync };
     }
 
-    /** Sign out here, then in as `who` (the redirect flow's return). */
+    /**
+     * Switch account to `who`, chosen in the sign-in dialog: its logout, then
+     * the sign-in that follows, then the dialog closing. The save moves once,
+     * for the account that signs in, never through a sign-out in between.
+     */
     async function switchTo(auth: PmdAuthService, who: typeof A): Promise<void> {
-        auth.signOut();
+        // The sign-in dialog the switch is chosen in holds `onSignedIn`.
+        auth.onSignedIn = () => undefined;
+        auth.switchAccount();
         await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
         server.user = who;
         await auth.handleAuthFlowResult('signed_in');
         expect(auth.user()?.id).toBe(who.id);
+        auth.onSignedIn = undefined;
+        auth.signInClosed();
     }
+
+    /** Sign out here, on purpose (Settings → Account, or the account menu). */
+    async function signOut(auth: PmdAuthService): Promise<void> {
+        auth.signOut();
+        await vi.waitFor(() => expect(auth.isSignedIn()).toBe(false));
+    }
+
+    /** Sign in as `who` from signed out (the sign-in dialog's return). */
+    async function signIn(auth: PmdAuthService, who: typeof A): Promise<void> {
+        server.user = who;
+        await auth.handleAuthFlowResult('signed_in');
+        expect(auth.user()?.id).toBe(who.id);
+    }
+
+    /** The line the page will say after its reload (`parkRevisionNotice`). */
+    const noticeAfterReload = () => localStorage.getItem(SAVE_REVISION_NOTICE_KEY);
 
     /** Another tab of this browser signed in as `who` (or out, for null). */
     function otherTabSignsIn(who: typeof A | null): void {
@@ -261,54 +306,23 @@ describe('SyncService: the local save belongs to an account', () => {
             expect(TestBed.inject(TransferNoticeService).notice()?.key).toBe(UNPARKED_NOTICE);
         });
 
-        it('B with no cloud save is asked, never pushed silently; carrying the save over pushes it as B’s', async () => {
+        it('B with no save anywhere is never shown A’s: A’s is kept, and B starts a new save, pushing nothing', async () => {
             const { auth, sync } = await bootAsA();
             clouds.set(B.id, null);
 
-            await switchTo(auth, B);
-            expect(await sync.settled(), 'a question is open').toBe(false);
-            expect(sync.foreignSave()?.kept).toBe(true);
-            expect(sync.foreignSave()?.local.profile.teamName).toBe('Team A');
-            expect(await sync.pushSnapshot()).toBe(false);
-            expect(puts()).toEqual([]);
-            expect(readSaveOwner(), 'still A’s until answered').toBe(A.id);
-
-            expect(await sync.adoptForeignSave()).toBe(true);
-            expect(puts()).toEqual([{ method: 'PUT', as: B.id, team: 'Team A' }]);
-            expect(readSaveOwner()).toBe(B.id);
-            expect(readParkedSave(A.id)?.userId, 'A keeps a copy').toBe(A.id);
-        });
-
-        it('…and starting a new save throws the local database away and reloads, pushing nothing', async () => {
-            const { auth, sync } = await bootAsA();
-            clouds.set(B.id, null);
             await switchTo(auth, B);
             await sync.settled();
-
-            expect(await sync.startNewSave()).toBe(true);
+            expect(sync.foreignSave(), 'nothing of A’s is offered to B').toBeNull();
             expect(recreated).toBe(true);
             expect(reload).toHaveBeenCalledTimes(1);
             expect(readSaveOwner()).toBe(B.id);
+            expect(readParkedSave(A.id)?.userId, 'A keeps its save').toBe(A.id);
+            expect(noticeAfterReload()).toBe(NEW_FOR_ACCOUNT_NOTICE);
             expect(puts()).toEqual([]);
         });
 
-        it('a guest save is adopted by the first account that signs in, as before', async () => {
-            server.user = null;
-            local = blob('Team Guest', LOCAL_AT);
-            const { auth, sync } = boot();
-            await auth.sessionReady;
-            expect(auth.isSignedIn()).toBe(false);
-            expect(readSaveOwner()).toBeNull();
-
-            clouds.set(B.id, null);
-            server.user = B;
-            await auth.handleAuthFlowResult('signed_in');
-            await sync.settled();
-            expect(puts()).toEqual([{ method: 'PUT', as: B.id, team: 'Team Guest' }]);
-            expect(readSaveOwner()).toBe(B.id);
-        });
-
         it('a device from before owners were recorded reads its owner off its sync stamp', async () => {
+            clearSaveOwner();
             localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
             server.user = B;
             clouds.set(B.id, null);
@@ -463,10 +477,13 @@ describe('SyncService: the local save belongs to an account', () => {
             open();
             await sync.settled();
 
-            expect(local.profile.teamName, 'B’s save never went in').toBe('Team A');
-            expect(readSaveOwner(), 'never stamped C over B’s data').toBe(A.id);
+            // B's save never went in: C, with no save anywhere, starts a new
+            // one (A's is kept), and nobody's data is stamped C's.
+            expect(local.profile.teamName).not.toBe('Team B');
+            expect(recreated).toBe(true);
+            expect(readSaveOwner()).toBe(C.id);
             expect(readPendingRestore()).toBeNull();
-            expect(sync.foreignSave()?.local.profile.teamName, 'C is asked about A’s save').toBe('Team A');
+            expect(sync.foreignSave(), 'C is never shown A’s save').toBeNull();
             expect(parkedTeam(A.id)).toBe('Team A');
             expect(puts()).toEqual([]);
         });
@@ -588,6 +605,7 @@ describe('SyncService: the local save belongs to an account', () => {
         });
 
         it('…and an older parked copy for the stamp’s account is never overwritten from a save only the stamp names', async () => {
+            clearSaveOwner();
             const parked = { userId: A.id, parkedAt: OLD_AT, blob: blob('Team A parked', OLD_AT), stamp: null, revision: null };
             localStorage.setItem(`${PARKED_SAVE_KEY_PREFIX}${A.id}`, JSON.stringify(parked));
             localStorage.setItem(LAST_SYNCED_KEY, JSON.stringify({ savedAt: OLD_AT, contentHash: null, userId: A.id }));
@@ -620,13 +638,17 @@ describe('SyncService: the local save belongs to an account', () => {
                 expect(puts()).toEqual([]);
             });
 
-            it('B with no cloud save is told no copy was kept', async () => {
+            it('B with no cloud save is told no copy was kept, and offered only a new save', async () => {
                 const { auth, sync } = await bootAsA();
                 clouds.set(B.id, null);
                 await switchTo(auth, B);
                 expect(await sync.settled()).toBe(false);
                 expect(sync.foreignSave()?.kept).toBe(false);
+                expect(sync.foreignSave()?.privateSave).toBe(true);
+                // A's save is never carried over to B, even when asked.
+                expect(await sync.adoptForeignSave()).toBe(false);
                 expect(puts()).toEqual([]);
+                expect(local.profile.teamName).toBe('Team A');
             });
         });
     });
@@ -676,7 +698,9 @@ describe('SyncService: the local save belongs to an account', () => {
             clouds.set(B.id, null);
             otherTabSignsIn(B);
             expect(sync.conflict(), 'not B’s question').toBeNull();
-            await vi.waitFor(() => expect(sync.foreignSave()).not.toBeNull());
+            await vi.waitFor(() => expect(readSaveOwner()).toBe(B.id));
+            expect(recreated, 'B starts a new save; A’s is kept').toBe(true);
+            expect(readParkedSave(A.id)?.userId).toBe(A.id);
             expect(puts()).toEqual([]);
         });
     });
@@ -715,7 +739,8 @@ describe('SyncService: the local save belongs to an account', () => {
             await vi.waitFor(() => expect(auth.user()?.id).toBe(B.id));
             await sync.settled();
             expect(puts()).toEqual([]);
-            expect(sync.foreignSave(), 'B is asked instead').not.toBeNull();
+            expect(readSaveOwner(), 'B starts its own save instead').toBe(B.id);
+            expect(readParkedSave(A.id)?.userId).toBe(A.id);
         });
     });
 
@@ -750,7 +775,8 @@ describe('SyncService: the local save belongs to an account', () => {
             await auth.handleAuthFlowResult('signed_in');
             expect(await sync.pushSnapshot()).toBe(false);
             expect(puts()).toEqual([]);
-            expect(sync.foreignSave()).not.toBeNull();
+            expect(readParkedSave(A.id)?.userId, 'A’s save is kept for A').toBe(A.id);
+            expect(readSaveOwner()).toBe(B.id);
         });
     });
 
