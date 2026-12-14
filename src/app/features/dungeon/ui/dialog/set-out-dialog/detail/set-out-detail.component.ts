@@ -157,6 +157,17 @@ export type SetOutSection = 'requests' | 'wildlife' | 'rules';
                 <span aria-hidden="true">▤</span> {{ wiki.label }}
             </button>
             }
+            @if (ev.board; as board) {
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="event-wiki"
+                data-set-out-event-board
+                (click)="openSeededBoard.emit(board.mode)">
+                {{ board.label }}
+            </button>
+            }
         </section>
         }
 
@@ -710,6 +721,8 @@ export class SetOutDetailComponent {
     readonly eventPanel = input<EventPanel | null>(null);
     /** The event panel's "Read more": the wiki section to open in the handbook. */
     readonly openWiki = output<string>();
+    /** The seeded panel's Friends board: which board to open. */
+    readonly openSeededBoard = output<'daily' | 'weekly'>();
     /** Requests for this place (G4); shown only for a dungeon (`requestsShown`). */
     readonly requests = input<readonly PlaceRequest[]>([]);
     readonly requestsShown = input(false);

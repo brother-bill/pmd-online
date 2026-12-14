@@ -1,4 +1,4 @@
-import { nextGameDayRollover, seededPresetForWeekKey, type SeededRunMode } from '@singularity/pmd-contracts';
+import { nextGameDayRollover, seededPresetForWeekKey, type SeededRunMode, type SeededTodayResponse } from '@singularity/pmd-contracts';
 import { seededStatus, type PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import {
     seededPresetName,
@@ -33,6 +33,18 @@ export interface SeededGateInput {
     readonly weekKey: string;
     /** The panel's clock: now on the server's clock, and how to write a time. */
     readonly clock: EventPanelClock;
+    /**
+     * The seeds api-time released (doc 87 §5.2, SR-5), when the gate has
+     * read them: online, the run plays its mode's seed, so the panel names
+     * that one. Absent or for another key, the public seed (phase 1).
+     */
+    readonly released?: SeededTodayResponse | null;
+}
+
+/** The seed the panel names for `mode`'s `key`: the released one when it is that key's, else the public one. */
+export function seededPanelSeed(input: Pick<SeededGateInput, 'released'>, mode: SeededRunMode, key: string, publicSeed: number): number {
+    const release = input.released?.[mode];
+    return release && release.key === key ? release.seed : publicSeed;
 }
 
 function keyOf(input: Pick<SeededGateInput, 'dayKey' | 'weekKey'>, mode: SeededRunMode): string {
@@ -107,10 +119,17 @@ export function seededEventPanel(input: SeededGateInput, mode: SeededRunMode): E
         ],
         next: null,
         paragraphs: [
-            run ? t(daily ? 'set_out.seeded.panel.seed_daily' : 'set_out.seeded.panel.seed_weekly', { key, seed: run.seed }) : '',
+            run
+                ? t(daily ? 'set_out.seeded.panel.seed_daily' : 'set_out.seeded.panel.seed_weekly', {
+                      key,
+                      seed: seededPanelSeed(input, mode, key, run.seed),
+                  })
+                : '',
             t(daily ? 'set_out.seeded.panel.what_daily' : 'set_out.seeded.panel.what_weekly'),
             t('set_out.seeded.panel.share'),
+            t('set_out.seeded.panel.recorded'),
         ].filter(Boolean),
         notes,
+        board: { label: t('dungeon.seeded.board.open'), mode },
     };
 }

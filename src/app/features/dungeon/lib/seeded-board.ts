@@ -1,0 +1,54 @@
+import type { SeededBoardRow, SeededRunMode } from '@singularity/pmd-contracts';
+import { SEEDED_END_KEYS, formatSeededTime, type SeededTranslate } from './seeded-entry';
+
+/**
+ * The seeded runs' friends board as the player reads it (doc 87 §5.2, Q7,
+ * ticket SR-5). api-time builds the board (`GET /pmd/seeded/board`): the
+ * caller's and their friends' ended attempts, one row an account, ranked by
+ * the deepest floor and then by the server's time to it. Pure, so what each
+ * row says is specified in `seeded-board.spec.ts`.
+ *
+ * The rows are put in board order here too (`seededBoardOrder`): depth
+ * first, then the server's time, then the rank the server gave. That is
+ * the server's own order, kept so a board this build reads is never shown
+ * shuffled.
+ */
+
+/** One row, in words. */
+export interface SeededBoardLine {
+    /** The account: one row each, so the track key. */
+    readonly id: number;
+    readonly rank: number;
+    /** The player's name, with "(you)" on the caller's own row: the row's own words, never only its color. */
+    readonly name: string;
+    readonly you: boolean;
+    /** "B47F". */
+    readonly floor: string;
+    /** The server's time to the deepest floor, "38:12". */
+    readonly time: string;
+    /** How it ended: "Cleared", "Fainted", "Gave up". */
+    readonly end: string;
+}
+
+/** The board's rows in board order: deeper first, then faster on the server's clock, then the server's rank. */
+export function seededBoardOrder(rows: readonly SeededBoardRow[]): SeededBoardRow[] {
+    return [...rows].sort((a, b) => b.floor - a.floor || a.timeMs - b.timeMs || a.rank - b.rank || a.userId - b.userId);
+}
+
+/** The board's rows, in board order and in words. */
+export function seededBoardLines(t: SeededTranslate, rows: readonly SeededBoardRow[]): SeededBoardLine[] {
+    return seededBoardOrder(rows).map(row => ({
+        id: row.userId,
+        rank: row.rank,
+        name: row.you ? t('dungeon.seeded.board.you', { name: row.alias }) : row.alias,
+        you: row.you,
+        floor: t('dungeon.seeded.result.value.floor', { floor: row.floor }),
+        time: formatSeededTime(row.timeMs),
+        end: t(SEEDED_END_KEYS[row.outcome].word),
+    }));
+}
+
+/** The board's heading line: which run, on which day or week. */
+export function seededBoardRunLine(t: SeededTranslate, mode: SeededRunMode, key: string): string {
+    return t(mode === 'daily' ? 'dungeon.seeded.board.run_daily' : 'dungeon.seeded.board.run_weekly', { key });
+}

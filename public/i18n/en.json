@@ -679,7 +679,8 @@
                 "seed_weekly": "This week's seed: {{key}}, number {{seed}}. Everyone walks the same floors and meets the same Pokémon and items.",
                 "what_daily": "99 floors in the Pit's shape, each stretch of five wearing another dungeon. Bring any team: everyone enters at the same level with the same kit, and the items and shiny Pokémon are rolled again for each attempt. One attempt a day.",
                 "what_weekly": "99 floors in the Pit's shape, played with the week's preset team and bag. Try as often as you like: your best run counts.",
-                "share": "Nothing is ranked yet. At the end, Copy result gives you a line to share."
+                "share": "At the end, Copy result gives you a line to share.",
+                "recorded": "Signed in and online, the server records your attempt and ranks it on your friends board: deepest floor first, then the time the server measured. An attempt started offline is never recorded."
             }
         }
     },
@@ -2323,7 +2324,9 @@
                 }
             },
             "seeded": {
-                "unavailable": "The seeded run can't start right now. Try again in a moment."
+                "unavailable": "The seeded run can't start right now. Try again in a moment.",
+                "daily_spent_account": "Today's Daily Descent attempt is already spent on this account, maybe on another device. A new seed comes at 2 AM New York time.",
+                "server_generator": "This build plays a different version of today's run than the server does, so its floors would come out different. Reload for the update."
             }
         },
         "act1": {
@@ -20237,6 +20240,33 @@
                 "fighting-spirit": "Fighting Spirit",
                 "after-dark": "After Dark",
                 "rough-scales": "Rough Scales"
+            },
+            "record": {
+                "unrecorded": "Not recorded: only an attempt a signed-in player starts online goes on the friends board.",
+                "pending": "Not recorded yet: the server didn't answer. The result is sent again the next time you open the gate or the friends board.",
+                "refused": "The server didn't record this attempt, so it is on no board.",
+                "recorded": "Recorded: B{{floor}}F in {{time}} by the server's clock. Your friends see it on the friends board."
+            },
+            "board": {
+                "title": "Friends board",
+                "open": "Friends board",
+                "modes_label": "Which run",
+                "about": "You and your friends, deepest floor first, then the fastest time to it by the server's clock. Only finished attempts are listed.",
+                "loading": "Loading the board…",
+                "signed_out": "Sign in to record your attempts and see your friends' results.",
+                "unavailable": "The board can't be reached right now.",
+                "empty": "Nobody on your friends list has finished this run yet.",
+                "retry": "Try again",
+                "you": "{{name}} (you)",
+                "run_daily": "Daily Descent, seed of {{key}}",
+                "run_weekly": "Weekly Trial, week {{key}}",
+                "col": {
+                    "rank": "Rank",
+                    "player": "Player",
+                    "floor": "Floor",
+                    "time": "Time",
+                    "end": "How it ended"
+                }
             }
         }
     },

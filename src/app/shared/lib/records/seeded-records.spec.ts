@@ -3,9 +3,11 @@ import {
     betterSeededResult,
     checkpointSeededAttempt,
     finishSeededAttempt,
+    seededPendingEnds,
     seededRecordOf,
     seededStatus,
     seededWeeklyBest,
+    settleSeededEnd,
     type PmdSeededRecord,
     type SeededAttempt,
     type SeededCheckpoint,
@@ -140,5 +142,61 @@ describe('seeded-records (doc 87 §4.4, SR-3)', () => {
             weekly: { attempt: { key: WEEK, salt: 1.5, floor: -3, checkpoint: { floor: 2, belly: 10, inventory: [{ itemKey: 'x', count: 0 }, 5] } } },
         });
         expect(hostile.weekly?.attempt).toMatchObject({ salt: null, floor: 1, checkpoint: { floor: 2, inventory: [] } });
+    });
+
+    describe('a recorded attempt (doc 87 §5.2, SR-5)', () => {
+        const KEY = '7d4c4a7e-9a0b-4c6d-8f7e-1a2b3c4d5e6f'; // gitleaks:allow (a test attemptKey uuid)
+
+        it('keeps the server seed and the recording through a checkpoint and a reload', () => {
+            const recorded = attempt(DAY, { seed: 123_456, generatorVersion: 17, recording: { attemptKey: KEY } });
+            const began = beginSeededAttempt({}, 'daily', recorded).record;
+            const checked = checkpointSeededAttempt(began, 'daily', DAY, CHECKPOINT, 1000);
+            const reloaded = seededRecordOf(JSON.parse(JSON.stringify(checked)));
+            const back = reloaded.daily?.attempt;
+            expect(back?.seed).toBe(123_456);
+            expect(back?.generatorVersion).toBe(17);
+            expect(back?.recording).toEqual({ attemptKey: KEY });
+        });
+
+        it('drops half a server seed, and a recording with no key, as unreadable', () => {
+            const record = seededRecordOf({ daily: { attempt: { ...attempt(), seed: 5, recording: { attemptKey: '' } } } });
+            expect(record.daily?.attempt?.seed).toBeUndefined();
+            expect(record.daily?.attempt?.recording).toBeUndefined();
+        });
+
+        it('lists a pending end once, even when the weekly holds it as both its last and its best', () => {
+            const pending = result(WEEK, { recording: { attemptKey: KEY, state: 'pending' } });
+            const record = finishSeededAttempt({}, 'weekly', pending).record;
+            expect(record.weekly?.best?.recording?.state).toBe('pending');
+            expect(seededPendingEnds(record)).toEqual([{ mode: 'weekly', result: pending, attemptKey: KEY }]);
+            // An unrecorded result (offline, a guest) owes nothing.
+            expect(seededPendingEnds(finishSeededAttempt({}, 'daily', result(DAY)).record)).toEqual([]);
+        });
+
+        it('settles the end on every result that carries its key, and nothing else', () => {
+            const pending = result(WEEK, { recording: { attemptKey: KEY, state: 'pending' } });
+            const record = finishSeededAttempt({}, 'weekly', pending).record;
+            const settled = settleSeededEnd(record, 'weekly', { attemptKey: KEY, state: 'recorded', timeMs: 2_300_000 });
+            expect(settled.weekly?.result?.recording).toEqual({ attemptKey: KEY, state: 'recorded', timeMs: 2_300_000 });
+            expect(settled.weekly?.best?.recording).toEqual({ attemptKey: KEY, state: 'recorded', timeMs: 2_300_000 });
+            expect(seededPendingEnds(settled)).toEqual([]);
+            // Another attempt's answer changes nothing: the same object back.
+            expect(settleSeededEnd(record, 'weekly', { attemptKey: 'other', state: 'refused', code: 'seeded.pace' })).toBe(record);
+            expect(settleSeededEnd(record, 'daily', { attemptKey: KEY, state: 'refused', code: 'seeded.pace' })).toBe(record);
+        });
+
+        it('reads each recording state back from the save, and drops one it cannot read', () => {
+            const states = [
+                { attemptKey: KEY, state: 'pending' },
+                { attemptKey: KEY, state: 'recorded', timeMs: 5 },
+                { attemptKey: KEY, state: 'refused', code: 'seeded.attempt-closed' },
+            ];
+            for (const recording of states) {
+                expect(seededRecordOf({ daily: { result: { ...result(DAY), recording } } }).daily?.result?.recording).toEqual(recording);
+            }
+            for (const recording of [{ attemptKey: KEY, state: 'recorded' }, { attemptKey: KEY, state: 'lost' }, { state: 'pending' }]) {
+                expect(seededRecordOf({ daily: { result: { ...result(DAY), recording } } }).daily?.result?.recording).toBeUndefined();
+            }
+        });
     });
 });
