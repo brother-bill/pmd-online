@@ -60,7 +60,8 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
         const findings = validateScenePack(read.stored.pack, gameScenePackRegistries({ english }));
         if (findings.length > 0) return 'unreadable';
         const played = await this.player.play(read.stored.pack);
-        return played.ok ? 'played' : 'unavailable';
+        if (played.ok) return 'played';
+        return played.reason === 'solo' ? 'solo' : 'unavailable';
     }
 
     /** The English pack every key is checked against (doc 90 §1.3): loaded at boot as the default language. */

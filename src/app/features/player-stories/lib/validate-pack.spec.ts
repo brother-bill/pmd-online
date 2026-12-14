@@ -336,10 +336,14 @@ describe('validateScenePack: registries (doc 90 §7 step 5)', () => {
         expect(findings(withBlocks([{ kind: 'line', who: 'hero', say: { key: LINE_A }, emotion: 'Thinking' }, { kind: 'line', who: 'partner', say: { key: LINE_B }, emotion: 'Doubtful' }]))).toEqual([]);
     });
 
-    it('refuses an unknown map, and a known one until map stages play (PS-6)', () => {
-        const known = MAP_PREVIEW_ENTRIES.find(entry => entry.target !== null)!.id;
+    it('takes a map stage (PS-6), and refuses an unknown map or a preview row that is no map stage', () => {
+        expect(findings(withBlocks([], pack => (pack.acts[0]!.scenes[0]!.stage = { map: 'town:square' })))).toEqual([]);
         expect(only(withBlocks([], pack => (pack.acts[0]!.scenes[0]!.stage = { map: 'town:moon' })))).toMatchObject({ code: 'unknownMap', path: 'acts[0].scenes[0].stage.map' });
-        expect(only(withBlocks([], pack => (pack.acts[0]!.scenes[0]!.stage = { map: known })))).toMatchObject({ code: 'mapStageNotYet', subject: known });
+        // Previewable, but not a map stage: a painting, an interior, the player's own house.
+        for (const id of ['boss:mt-thunder', 'town:cafe', 'interiors:home-room', 'cutscene:beach']) {
+            expect(MAP_PREVIEW_ENTRIES.find(entry => entry.id === id)?.target, id).toBeTruthy();
+            expect(only(withBlocks([], pack => (pack.acts[0]!.scenes[0]!.stage = { map: id }))), id).toMatchObject({ code: 'unknownMap', subject: id });
+        }
     });
 
     it('refuses a key that is not in en.json, and a namespace that is not a line', () => {
@@ -408,6 +412,25 @@ describe('validateScenePack: references (doc 90 §7 step 6)', () => {
         expect(only(withBlocks([{ kind: 'direction', do: 'prop', prop: 'stellarLamp', at: 'ghost' }]))).toMatchObject({ path: `${B}[0].at`, code: 'unknownBody' });
         expect(only(withBlocks([{ kind: 'choice', id: 'q', prompt: { key: LINE_A }, asker: 'cast:ghost', options: [{ id: 'a', label: { text: 'A' }, replies: [] }] }]))).toMatchObject({ path: `${B}[0].asker`, code: 'unknownCast' });
         expect(findings(withBlocks([{ kind: 'direction', do: 'face', who: 'nib', to: 'up-left' }, { kind: 'direction', do: 'chains', who: 'all', state: 'release' }]))).toEqual([]);
+    });
+
+    it("on a map stage, takes the map's own anchors and the painted ones, and refuses another map's", () => {
+        const onSquare = (blocks: ScenePackBlock[]) => withBlocks(blocks, pack => (pack.acts[0]!.scenes[0]!.stage = { map: 'town:square' }));
+        expect(findings(onSquare([
+            { kind: 'direction', do: 'walk', who: 'nib', to: { at: 'board', step: { x: -2, y: 1 } } },
+            { kind: 'direction', do: 'walk', who: 'nib', to: { at: 'spawn' } },
+            { kind: 'direction', do: 'walk', who: 'nib', to: { at: 'left' } },
+            { kind: 'direction', do: 'fire', state: 'lit', at: { at: 'gate' } },
+        ]))).toEqual([]);
+        // The Guild Grounds' dojo is no point of the square's.
+        expect(only(onSquare([{ kind: 'direction', do: 'walk', who: 'nib', to: { at: 'dojo' } }]))).toMatchObject({ path: `${B}[0].to.at`, code: 'unknownAnchor', subject: 'dojo' });
+        // A map's point means nothing on a painting.
+        expect(only(withBlocks([{ kind: 'direction', do: 'walk', who: 'nib', to: { at: 'board' } }]))).toMatchObject({ code: 'unknownAnchor', subject: 'board' });
+        // A cast member's place is shared by every scene, painted ones too: painted names only.
+        expect(only(withBlocks([], pack => {
+            pack.acts[0]!.scenes[0]!.stage = { map: 'town:square' };
+            pack.cast[0]!.place = { at: 'board' };
+        }))).toMatchObject({ path: 'cast[0].place.at', code: 'unknownAnchor' });
     });
 
     it('refuses an anchor a painted stage does not have', () => {

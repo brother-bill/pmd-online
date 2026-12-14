@@ -2086,6 +2086,12 @@ export const BALANCE = {
         mapTilePx: 16,
         /** A cast member stepping on or off a map stage: its fade (Reduce motion: a cut). */
         mapEnterMs: 300,
+        /**
+         * The longest one `{ walk }` on a map stage may take before the story
+         * goes on (the walk is left to finish): a route round the square's
+         * far side is about 1,200 px, 17 s at the walk's 72 px a second.
+         */
+        mapWalkDeadlineMs: 20_000,
     },
 
     /**

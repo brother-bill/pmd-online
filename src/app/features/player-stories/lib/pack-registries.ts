@@ -1,7 +1,7 @@
 import { speciesByName } from '@singularity/pmd-contracts';
 import { BATTLE_SFX_KEYS } from '../../../shared/config/battle-sfx-keys';
 import { KNOWN_PORTRAIT_EMOTIONS } from '../../../shared/config/emotes/emote-registry';
-import { MAP_PREVIEW_ENTRIES } from '../../../shared/config/maps/map-preview-registry';
+import { MAP_STAGE_ENTRIES, mapPreviewEntry, mapStageOf } from '../../../shared/config/maps/map-preview-registry';
 import { catalogTrack } from '../../../shared/config/music-catalog';
 import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { LEGEND_RING_LOOKS } from '../../../shared/lib/cutscene-stage/legend-rings';
@@ -66,9 +66,15 @@ const SETS = {
     sounds: new Set(BATTLE_SFX_KEYS),
     animations: new Set(SCENE_PACK_ANIMATIONS),
     ringLooks: new Set<string>(LEGEND_RING_LOOKS),
-    // A row with no preview target cannot stand anything up.
-    maps: new Set(MAP_PREVIEW_ENTRIES.filter(entry => entry.target !== null).map(entry => entry.id)),
+    // The outdoor maps whose anchors this build publishes (doc 90 §1.4, PS-6).
+    maps: new Set(MAP_STAGE_ENTRIES.map(entry => entry.id)),
 } as const;
+
+/** The anchors map stage `id` publishes (`mapStageOf`), or none. */
+export function mapStageAnchorsOf(id: string): readonly string[] {
+    const entry = mapPreviewEntry(id);
+    return (entry && mapStageOf(entry)?.anchors) ?? [];
+}
 
 /** The registries the game checks a pack against, over the English pack it has loaded. */
 export function gameScenePackRegistries(input: GameScenePackRegistriesInput): ScenePackRegistries {
@@ -81,6 +87,7 @@ export function gameScenePackRegistries(input: GameScenePackRegistriesInput): Sc
             return row.retired ? 'retired' : 'ok';
         },
         isEmotion: isScenePackEmotion,
+        mapAnchors: mapStageAnchorsOf,
         hasKey: key => packHasKey(input.english, key),
         keyMoves: input.keyMoves ?? [],
     };

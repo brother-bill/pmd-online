@@ -19,8 +19,12 @@ import type { StorySpeaker } from '../../story/ui/dialog/story-text-dialog/story
 import { TranslationService } from '@singularity/ngx-utils';
 import { packAnimationNeeds } from '../lib/pack-assets';
 import { PackSpeech } from '../lib/pack-speech';
+import { SceneLedgerStageService, type MapStageRefusal, type MapStageVisit } from '../../town/services/story-stage/scene-ledger-stage.service';
+import { isMapStageHost } from '../../town/scenes/district/map-stage-host';
+import { MapPackStage } from '../scenes/map-pack-stage';
 import { PaintedPackStage } from '../scenes/painted-pack-stage';
 import { ScenePackPlayer, type PackPlayOptions, type PackPlayResult, type PackStage } from '../scenes/scene-pack-player';
+import { SwitchingPackStage, type StandingStage } from '../scenes/switching-pack-stage';
 import { PlayerImageStore } from './player-image.store';
 
 /**
@@ -38,13 +42,28 @@ import { PlayerImageStore } from './player-image.store';
  * write, and holds this folder's source to the same rule.
  */
 
+/**
+ * How a sitting reaches its map stages (doc 90 §1.4, PS-6): the hold
+ * `SceneLedgerStageService.openMapStage` opened, with the real save parked.
+ */
+export interface PackMapTravel {
+    /** Stand on map stage `entryId`, entered in quiet; false when it never came up. */
+    goTo(entryId: string): Promise<boolean>;
+}
+
 /** What the stage factory builds on: the scene, the pack, the reader's two leads, and the box's speaker. */
 export interface PackStageInput {
+    /** The scene the player stood in when the sitting began. */
     readonly scene: Phaser.Scene;
+    /** The scene the player stands in now: a map stage travels away from `scene`. */
+    currentScene(): Phaser.Scene | undefined;
     readonly pack: ScenePack;
     readonly leads: StoryCastPair;
     currentSpeaker(): StorySpeaker | null;
+    /** The player's picture for a slot as a texture on the scene stood in now, or null when this device lacks it. */
     picture(slot: ScenePackImageSlot): Promise<string | null>;
+    /** The map stages, held for this sitting; null for a pack that stands no scene on a map. */
+    readonly maps: PackMapTravel | null;
 }
 
 /** A stage ready to play on, with its sprites declared, and whether its scene is still up. */
@@ -56,7 +75,8 @@ export interface PackStageBuild {
 }
 
 /**
- * How the service builds its stage: the painted stage on the live scene.
+ * How the service builds its stage: painted stages on the live scene and
+ * map stages on the maps the sitting travels to (`SwitchingPackStage`).
  * A seam so a spec plays a pack without Phaser (`pack-player.no-save-writes.spec.ts`).
  */
 export const PACK_STAGE_FACTORY = new InjectionToken<(input: PackStageInput) => PackStageBuild>('PACK_STAGE_FACTORY', {
@@ -65,12 +85,38 @@ export const PACK_STAGE_FACTORY = new InjectionToken<(input: PackStageInput) => 
         const loader = inject(PokemonLoaderService);
         const music = inject(MusicService);
         const sfx = inject(BattleSfxService);
-        return input => paintedStageBuild(input, { loader, music, sfx });
+        return input => switchingStageBuild(input, { loader, music, sfx });
     },
 });
 
-/** How playing a pack went: played to its end (or left), or nothing could play it here. */
-export type ScenePackPlayOutcome = { readonly ok: true; readonly result: PackPlayResult } | { readonly ok: false; readonly reason: 'noScene' | 'noCast' };
+/** What opens the map stages for a sitting: the ledger stage's park and put back (`SceneLedgerStageService.openMapStage`). */
+export interface PackMapStages {
+    open(): Promise<{ readonly ok: true; readonly visit: MapStageVisit } | { readonly ok: false; readonly reason: MapStageRefusal }>;
+}
+
+/** The map stages' seam: town's ledger stage by default; a spec hands in its own. */
+export const PACK_MAP_STAGES = new InjectionToken<PackMapStages>('PACK_MAP_STAGES', {
+    providedIn: 'root',
+    factory: () => {
+        const ledgerStage = inject(SceneLedgerStageService);
+        return { open: () => ledgerStage.openMapStage() };
+    },
+});
+
+/**
+ * How playing a pack went: played to its end (or left), or nothing could
+ * play it here. `solo`: it stands a scene on a map, and other players are
+ * here (doc 90 §9); `busy`: the map stages cannot be held now (a replay or
+ * a preview is up, a dungeon floor, or the save could not be parked).
+ */
+export type ScenePackPlayOutcome =
+    | { readonly ok: true; readonly result: PackPlayResult }
+    | { readonly ok: false; readonly reason: 'noScene' | 'noCast' | 'solo' | 'busy' };
+
+/** Does any scene of `pack` stand on a map? */
+export function packStandsOnMaps(pack: ScenePack): boolean {
+    return pack.acts.some(act => act.scenes.some(scene => 'map' in scene.stage));
+}
 
 @Injectable({ providedIn: 'root' })
 export class ScenePackPlayerService {
@@ -82,36 +128,67 @@ export class ScenePackPlayerService {
     private readonly images = inject(PlayerImageStore);
     private readonly announcer = inject(LiveAnnouncer, { optional: true });
     private readonly stageFactory = inject(PACK_STAGE_FACTORY);
+    private readonly mapStages = inject(PACK_MAP_STAGES);
 
     /**
      * Play `pack` from its start on the scene the player stands in, asking
      * its premises first unless `opts` answers them. Resolves when the
      * sitting is over. The pack must already have passed the game's
      * validator (`validateScenePack`).
+     *
+     * A pack that stands a scene on a map holds the map stages for the
+     * whole sitting (PS-6): the real save is parked before anything plays
+     * and put back, byte for byte, after the stage is struck, and the
+     * player walks back to where they stood. It is solo only (doc 90 §9).
      */
     async play(pack: ScenePack, opts: PackPlayOptions = { premises: 'ask' }): Promise<ScenePackPlayOutcome> {
         const scene = this.scenes.getCurrentScene();
         if (!scene) return { ok: false, reason: 'noScene' };
         const [cast, params, profile] = await Promise.all([this.storyState.peekCast(), this.storyState.storyParams(), this.save.getProfile()]);
         if (!cast) return { ok: false, reason: 'noCast' };
+        let visit: MapStageVisit | null = null;
+        if (packStandsOnMaps(pack)) {
+            const opened = await this.mapStages.open();
+            if (!opened.ok) return { ok: false, reason: opened.reason === 'company' ? 'solo' : 'busy' };
+            visit = opened.visit;
+        }
+        try {
+            return await this.sit(scene, pack, opts, { cast, params, teamName: profile.teamName }, visit);
+        } finally {
+            await visit?.close();
+        }
+    }
+
+    private async sit(
+        scene: Phaser.Scene,
+        pack: ScenePack,
+        opts: PackPlayOptions,
+        reads: { cast: NonNullable<Awaited<ReturnType<StoryStateService['peekCast']>>>; params: Awaited<ReturnType<StoryStateService['storyParams']>>; teamName: string },
+        visit: MapStageVisit | null,
+    ): Promise<ScenePackPlayOutcome> {
+        const { cast, params, teamName } = reads;
         const speech = new PackSpeech(pack, {
             script: new StoryScript(this.trans, cast.current, params),
-            teamName: profile.teamName,
+            teamName,
             speciesName: species => this.storyState.speciesName(species),
         });
         const session = this.storySay.createSession();
+        const currentScene = () => this.scenes.getCurrentScene() ?? undefined;
         const build = this.stageFactory({
             scene,
+            currentScene,
             pack,
             leads: cast.current,
             currentSpeaker: () => session.currentSpeaker(),
-            picture: slot => this.picture(scene, slot, speech.text(slot.alt).text),
+            picture: slot => this.picture(currentScene() ?? scene, slot, speech.text(slot.alt).text),
+            maps: visit ? { goTo: entryId => visit.goTo(entryId) } : null,
         });
         const player = new ScenePackPlayer({
             say: lines => session.say(lines, { disableClose: true }),
             stage: build.stage,
             speech,
-            isActive: () => build.isActive(),
+            // Leave on the banner ends the sitting at its next step.
+            isActive: () => build.isActive() && !visit?.left(),
         });
         try {
             await build.prepare();
@@ -159,23 +236,69 @@ export class ScenePackPlayerService {
     }
 }
 
-/** The painted stage on the live scene, with its own director and cast stage. */
-function paintedStageBuild(
-    input: PackStageInput,
-    services: { loader: PokemonLoaderService; music: MusicService; sfx: BattleSfxService },
-): PackStageBuild {
-    const director = new CutsceneDirector(input.scene, { onFlash: () => void services.sfx.play('EVT_Battle_Flash') });
-    const cast = new CutsceneStage(input.scene, services.loader);
-    const leads = {
+interface StageServices {
+    readonly loader: PokemonLoaderService;
+    readonly music: MusicService;
+    readonly sfx: BattleSfxService;
+}
+
+/** The reader's two leads as a stage draws them (a display read of the cast). */
+function leadsOf(input: PackStageInput) {
+    return {
         hero: { species: input.leads.hero.species, shiny: input.leads.hero.shiny },
         partner: { species: input.leads.partner.species, shiny: input.leads.partner.shiny },
     };
+}
+
+/**
+ * A sitting's stage: painted stages over the scene stood in, map stages on
+ * the maps the sitting travels to (`SwitchingPackStage`). Each stage that
+ * goes up loads what the pack's bodies need first (`packAnimationNeeds`).
+ */
+function switchingStageBuild(input: PackStageInput, services: StageServices): PackStageBuild {
+    const leads = leadsOf(input);
+    const needs = packAnimationNeeds(input.pack, { hero: leads.hero.species, partner: leads.partner.species });
+    const stage = new SwitchingPackStage({
+        sceneNow: () => input.currentScene(),
+        painted: async () => {
+            const scene = input.currentScene();
+            if (!scene) return null;
+            const built = paintedStage(scene, input, services);
+            await bounded(built.cast.ensureLoaded(needs));
+            return built.standing;
+        },
+        map: async entryId => {
+            if (!input.maps || !(await input.maps.goTo(entryId))) return null;
+            const scene = input.currentScene();
+            const hold = isMapStageHost(scene) ? scene.holdForMapStage({ onFlash: () => void services.sfx.play('EVT_Battle_Flash') }) : null;
+            if (!hold) return null;
+            const map = new MapPackStage({
+                hold,
+                pack: input.pack,
+                leads,
+                music: services.music,
+                sfx: services.sfx,
+                reducedMotion: prefersReducedMotion,
+                currentSpeaker: input.currentSpeaker,
+                picture: input.picture,
+            });
+            await bounded(hold.stage.ensureLoaded(needs));
+            return { stage: map, isActive: () => map.isActive() };
+        },
+    });
+    return { stage, prepare: () => Promise.resolve(), isActive: () => stage.isActive() };
+}
+
+/** The painted stage on `scene`, with its own director and cast stage. */
+function paintedStage(scene: Phaser.Scene, input: PackStageInput, services: StageServices): { standing: StandingStage; cast: CutsceneStage } {
+    const director = new CutsceneDirector(scene, { onFlash: () => void services.sfx.play('EVT_Battle_Flash') });
+    const cast = new CutsceneStage(scene, services.loader);
     const stage = new PaintedPackStage({
-        scene: input.scene,
+        scene,
         director,
         cast,
         pack: input.pack,
-        leads,
+        leads: leadsOf(input),
         music: services.music,
         sfx: services.sfx,
         reducedMotion: prefersReducedMotion,
@@ -184,20 +307,20 @@ function paintedStageBuild(
         isActive: () => !director.cancelled,
     });
     return {
-        stage: {
-            setScene: (act, scene) => stage.setScene(act, scene),
-            direct: block => stage.direct(block),
-            strike: async () => {
-                try {
-                    await stage.strike();
-                } finally {
-                    cast.destroyAll();
-                }
+        cast,
+        standing: {
+            stage: {
+                setScene: (act, sceneSpec) => stage.setScene(act, sceneSpec),
+                direct: block => stage.direct(block),
+                strike: async () => {
+                    try {
+                        await stage.strike();
+                    } finally {
+                        cast.destroyAll();
+                    }
+                },
             },
+            isActive: () => !director.cancelled,
         },
-        prepare: async () => {
-            await bounded(cast.ensureLoaded(packAnimationNeeds(input.pack, { hero: leads.hero.species, partner: leads.partner.species })));
-        },
-        isActive: () => !director.cancelled,
     };
 }

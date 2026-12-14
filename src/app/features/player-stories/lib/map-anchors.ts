@@ -1,5 +1,5 @@
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PAINTED_ANCHORS, paintedTilePx, type PaintedPlace } from './painted-anchors';
+import { PAINTED_ANCHORS, paintedTilePx, type PaintedPlace, type PaintedPoint } from './painted-anchors';
 
 /**
  * Where things stand on a map stage (doc 90 §1.4; PS-6): one of the town's
@@ -40,13 +40,21 @@ export function mapTilePx(): number {
     return BALANCE.playerStories.mapTilePx;
 }
 
+/**
+ * A point of the painted frame laid out around the map's `spawn`: the
+ * frame's `center` on `spawn`, one painted tile to one map tile. Where a
+ * cameo or a prop a pack places by painting pixels stands on a map.
+ */
+export function paintedArtOnMap(point: PaintedPoint, spawn: MapStagePoint): MapStagePoint {
+    const center = PAINTED_ANCHORS['center']!;
+    const scale = mapTilePx() / paintedTilePx();
+    return { x: Math.round(spawn.x + (point.x - center.x) * scale), y: Math.round(spawn.y + (point.y - center.y) * scale) };
+}
+
 /** A painted anchor's point, laid out around the map's `spawn` (see the header); null for a name that is not a painted one. */
 export function paintedAnchorOnMap(name: string, spawn: MapStagePoint): MapStagePoint | null {
     const painted = Object.hasOwn(PAINTED_ANCHORS, name) ? PAINTED_ANCHORS[name] : undefined;
-    const center = PAINTED_ANCHORS['center'];
-    if (!painted || !center) return null;
-    const scale = mapTilePx() / paintedTilePx();
-    return { x: Math.round(spawn.x + (painted.x - center.x) * scale), y: Math.round(spawn.y + (painted.y - center.y) * scale) };
+    return painted ? paintedArtOnMap(painted, spawn) : null;
 }
 
 /**

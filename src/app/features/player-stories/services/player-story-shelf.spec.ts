@@ -120,6 +120,15 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(await shelf.play(ID_A)).toBe('unavailable');
     });
 
+    it('answers solo for a story on a map in company, and unavailable when the map stages are busy', async () => {
+        const { shelf, backend, play } = setup();
+        await backend!.write(ID_A, await rowOf(scenePack(ID_A)), { maxBytes: Infinity });
+        play.mockResolvedValueOnce({ ok: false, reason: 'solo' });
+        expect(await shelf.play(ID_A)).toBe('solo');
+        play.mockResolvedValueOnce({ ok: false, reason: 'busy' });
+        expect(await shelf.play(ID_A)).toBe('unavailable');
+    });
+
     it('opens the scene editor by key on a stored pack, or on a new one, and resolves when it closes', async () => {
         const { shelf, openDialog, closed } = setup();
 

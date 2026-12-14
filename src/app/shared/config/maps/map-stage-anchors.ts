@@ -6,7 +6,7 @@ import type { BaseTerrainId } from '../terrain-registry';
  * stand up (`MAP_PREVIEW_ENTRIES`, whose rows say which map they stand up
  * through `mapStageOf`). A pack never holds a world pixel: it names one of
  * these, plus a step in whole tiles, and the stage reads the point off the
- * live map (`DistrictScene.mapStageAnchors`) and keeps it on standable
+ * live map (`DistrictScene.holdForMapStage`) and keeps it on standable
  * ground (`StageGround`).
  *
  * A map's anchors are its own named points: the "Stations" object layer of
