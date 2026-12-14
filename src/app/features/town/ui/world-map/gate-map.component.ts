@@ -100,7 +100,8 @@ const MIN_HIT_PX = 24;
  *   gate. The gate's detail pane follows it, the way the list's cursor
  *   drives it. Selection, never activation.
  * - **`choose`**: a node activated (click, Enter, Space, pad A). The gate
- *   scopes its list to that region (or opens the Pit's or the Raid's row).
+ *   scopes its list to that region (or opens the Pit's, the Raid's or a
+ *   seeded run's row).
  *
  * The cursor is CONTROLLED (`cursor` input): the gate owns which node is
  * selected, so switching views keeps it. Focus is never moved here: the
@@ -627,8 +628,10 @@ export class GateMapComponent {
     readonly cursor = input<string | null>(null);
     /** The region the gate's list is scoped to, ringed on the map. */
     readonly scope = input<string | null>(null);
-    /** Whether the Pit and the Raid are open (their nodes show then). */
+    /** Whether the Pit, the Raid and the seeded runs are open (their nodes show then). */
     readonly specials = input(false);
+    /** The seeded runs' status lines, for their nodes' names (doc 87 §4.4). */
+    readonly seededStatus = input<{ readonly daily?: string; readonly weekly?: string }>({});
     /** The week's raid's name, for its node. */
     readonly raidName = input('');
     /** Region node → requests in its open places (the pins; said in each node's name too). */
@@ -728,23 +731,38 @@ export class GateMapComponent {
     protected readonly nodes = computed<GateMapNode[]>(() => {
         const out: GateMapNode[] = [];
         for (const def of WORLD_MAP_NODES) {
-            if (def.kind === 'pit' || def.kind === 'raid') {
+            if (def.kind !== 'region') {
                 if (!this.specials()) continue;
-                out.push({
-                    id: def.id,
-                    def,
-                    short: this.t(def.kind === 'pit' ? 'world_map.short.pit' : 'world_map.short.raid'),
-                    name: def.kind === 'pit' ? pitName(key => this.t(key)) : this.raidName(),
-                    state: 'open',
-                    current: false,
-                    status: '',
-                });
+                out.push(this.specialNode(def));
                 continue;
             }
             out.push(this.regionNode(def));
         }
         return out;
     });
+
+    /**
+     * The Pit, the Raid and the seeded runs (doc 87 §4.4): always open once
+     * shown. A seeded node says where today's attempt or this week's best
+     * stands (`seededStatus`), in its name as its row does.
+     */
+    private specialNode(def: WorldMapNodeDef): GateMapNode {
+        const short: Record<Exclude<WorldMapNodeDef['kind'], 'region'>, string> = {
+            pit: 'world_map.short.pit',
+            raid: 'world_map.short.raid',
+            daily: 'world_map.short.daily',
+            weekly: 'world_map.short.weekly',
+        };
+        const kind = def.kind as Exclude<WorldMapNodeDef['kind'], 'region'>;
+        const name =
+            kind === 'pit'
+                ? pitName(key => this.t(key))
+                : kind === 'raid'
+                  ? this.raidName()
+                  : this.t(kind === 'daily' ? 'dungeon.seeded.name.daily' : 'dungeon.seeded.name.weekly');
+        const status = kind === 'daily' || kind === 'weekly' ? (this.seededStatus()[kind] ?? '') : '';
+        return { id: def.id, def, short: this.t(short[kind]), name, state: 'open', current: false, status };
+    }
 
     private regionNode(def: WorldMapNodeDef): GateMapNode {
         const region = getRegion(def.id);

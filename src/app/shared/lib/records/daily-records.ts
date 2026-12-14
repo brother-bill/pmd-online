@@ -1,7 +1,10 @@
+import type { PmdSeededRecord } from './seeded-records';
+
 /**
- * The save's memory of the daily one-shots (doc 21 §4, doc 34 §Daily Dig) —
- * today only the Daily Dig, the once-a-day ten-second whack-a-mole at
- * Meowth's casino.
+ * The save's memory of the daily one-shots (doc 21 §4, doc 34 §Daily Dig):
+ * the Daily Dig, the once-a-day ten-second whack-a-mole at Meowth's casino,
+ * and beside it the seeded runs' record (`seeded`, doc 87 §4.4), whose rules
+ * are `seeded-records.ts`'s.
  *
  * Pure, like `dojo-tickets.ts` and `fishing-records.ts`: every function here
  * takes the record and the day it is being read against and hands back a new
@@ -61,6 +64,12 @@ export interface PmdDailyRecord {
      * finds the row already paid and credits nothing.
      */
     digPaid?: boolean;
+    /**
+     * The seeded runs' record (doc 87 §4.4, SR-3): the Daily Descent's one
+     * attempt a day and the Weekly Trial's best, beside the Dig's row.
+     * Opaque here and read through `seededRecordOf` (`seeded-records.ts`).
+     */
+    seeded?: PmdSeededRecord;
 }
 
 /** A fresh record — every field absent, which reads as "never played". */

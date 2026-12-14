@@ -80,7 +80,7 @@ export type SetOutRow = GateRow | ActRow | StoryRunRow;
 
 /** The kicker over a row's name: the word carries the meaning, the colour only adds. */
 export interface RowKicker {
-    readonly key: 'event' | 'raid' | 'trials';
+    readonly key: 'event' | 'raid' | 'trials' | 'seeded';
     readonly text: string;
 }
 
@@ -184,6 +184,7 @@ function kicker(ctx: SetOutListContext, key: RowKicker['key']): RowKicker {
         event: ctx.t('set_out.kicker.event'),
         raid: ctx.t('set_out.kicker.raid'),
         trials: ctx.t('set_out.kicker.trials'),
+        seeded: ctx.t('set_out.kicker.seeded'),
     };
     return { key, text: text[key] };
 }
@@ -461,8 +462,8 @@ export function storyWaiting(ctx: Pick<SetOutListContext, 'lines' | 'actStates' 
 // ─── Events ───
 
 /**
- * The Events tab: the weekly raid and the Pit of 104 Trials (once they
- * open), then every event on now as its place's row with an EVENT kicker
+ * The Events tab: the weekly raid, the Pit of 104 Trials, the Daily
+ * Descent and the Weekly Trial (once they open), then every event on now as its place's row with an EVENT kicker
  * and its own line. The type chip narrows it to one kind.
  */
 export function eventItems(ctx: SetOutListContext): SetOutItem[] {
@@ -483,7 +484,7 @@ export function eventItems(ctx: SetOutListContext): SetOutItem[] {
         );
     }
     for (const row of specialRows(ctx.rows, ctx.specials)) {
-        const kind: EventKind = row.kind === 'pit' ? 'trials' : 'raid';
+        const kind: EventKind = row.kind === 'pit' ? 'trials' : row.kind === 'raid' ? 'raid' : 'seeded';
         out.push(item(ctx, row, { kicker: kicker(ctx, kind), eventKind: kind }));
     }
     return filter === 'all' ? out : out.filter(entry => entry.eventKind === filter);

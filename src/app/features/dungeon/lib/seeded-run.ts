@@ -1,15 +1,17 @@
 import {
     seededSegmentAt,
+    type SeededRunMode,
     type SeededKitItem,
     type SeededPresetMember,
     type SeededRun,
     type SeededWeek,
 } from '@singularity/pmd-contracts';
-import type { PmdRosterEntry } from '../../../core/services/database/database.service';
+import type { PmdPitPartyMember, PmdRosterEntry } from '../../../core/services/database/database.service';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { getDungeonById, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import type { LogLine } from '../../../shared/lib/log-line/log-line';
 import { pitCopyOf } from './progression/run-copy';
+import { normalizeMoveLinks } from './progression/move-links';
 
 /**
  * The seeded run mode (doc 87 §4.1 and §4.3, ticket SR-2): the Daily Descent
@@ -126,9 +128,15 @@ export function seededRunRefusal(run: SeededRun, generatorVersion: number): LogL
 export async function seededCopyOf(
     entry: PmdRosterEntry,
     defaultMoveset: (species: string, level: number) => Promise<string[]>,
+    /**
+     * The copy as a resumed attempt's checkpoint left it (SR-3): its level,
+     * moves, links and the item it holds from the kit. Absent on a fresh
+     * attempt.
+     */
+    parked?: PmdPitPartyMember,
 ): Promise<PmdRosterEntry> {
-    const copy = await pitCopyOf(entry, undefined, defaultMoveset, BALANCE.seededRunEntryLevel);
-    return { ...copy, heldItem: null, heldItemSticky: false };
+    const copy = await pitCopyOf(entry, parked, defaultMoveset, BALANCE.seededRunEntryLevel);
+    return { ...copy, heldItem: parked?.heldItem ?? null, heldItemSticky: false };
 }
 
 /** The roster id a weekly preset member goes by in the run: never a real roster row's. */
@@ -144,18 +152,43 @@ export function seededPresetId(slot: number): string {
  * would find nothing to change. Everything the preset does not say is a
  * new Pokémon's: no XP, no IQ, no vitamins, no links.
  */
-export function seededPresetEntry(member: SeededPresetMember, slot: number): PmdRosterEntry {
+export function seededPresetEntry(
+    member: SeededPresetMember,
+    slot: number,
+    /** The member as a resumed attempt's checkpoint left it (SR-3); absent on a fresh one. */
+    parked?: PmdPitPartyMember,
+): PmdRosterEntry {
+    const moves = parked ? [...parked.moves] : [...member.moves];
     return {
         id: seededPresetId(slot),
         species: member.species,
         dexNo: member.dexNo,
-        level: member.level,
-        xp: 0,
-        moves: [...member.moves],
-        heldItem: member.heldItem,
+        level: parked?.level ?? member.level,
+        xp: parked?.xp ?? 0,
+        moves,
+        ...(parked?.moveLinks ? { moveLinks: normalizeMoveLinks(moves, parked.moveLinks) } : {}),
+        heldItem: parked ? (parked.heldItem ?? null) : member.heldItem,
         heldItemSticky: false,
         partySlot: slot,
         isBossRecruit: false,
         recruitedAt: '1970-01-01T00:00:00.000Z',
     };
+}
+
+/**
+ * The gate's ids for the two runs (SR-3): what Set Out Exploring closes
+ * with, as the Pit's `PIT_ID` and the raid's `RAID_ID` are, and the track
+ * keys of their rows. Never a registry dungeon's id.
+ */
+export const SEEDED_DAILY_ID = 'seeded-daily';
+export const SEEDED_WEEKLY_ID = 'seeded-weekly';
+
+/** The gate id of `mode`'s run. */
+export function seededGateId(mode: SeededRunMode): string {
+    return mode === 'daily' ? SEEDED_DAILY_ID : SEEDED_WEEKLY_ID;
+}
+
+/** The mode a gate id names, or null for any other id. */
+export function seededModeOfGateId(id: string | undefined | null): SeededRunMode | null {
+    return id === SEEDED_DAILY_ID ? 'daily' : id === SEEDED_WEEKLY_ID ? 'weekly' : null;
 }

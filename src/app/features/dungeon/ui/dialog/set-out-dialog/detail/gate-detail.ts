@@ -16,7 +16,19 @@ import { REGION_ICON_IDS, type RegionIconId } from '../../../../../../shared/com
 
 /** A chip on the banner. The word carries the meaning; colour only adds. */
 export interface GateKicker {
-    readonly key: 'story' | 'cleared' | 'new' | 'trials' | 'raid' | 'raid-claimed' | 'region' | 'route' | 'locked' | 'event' | 'ongoing';
+    readonly key:
+        | 'story'
+        | 'cleared'
+        | 'new'
+        | 'trials'
+        | 'raid'
+        | 'raid-claimed'
+        | 'region'
+        | 'route'
+        | 'locked'
+        | 'event'
+        | 'ongoing'
+        | 'seeded';
     readonly text: string;
 }
 
@@ -37,6 +49,7 @@ const KICKER_GLYPH: Readonly<Record<GateKicker['key'], string>> = {
     locked: '⊘',
     event: '✦',
     ongoing: '◷',
+    seeded: '☀',
 };
 
 export function kickerGlyph(key: GateKicker['key']): string {
@@ -71,7 +84,9 @@ export interface GateLead {
 }
 
 export interface GateDetail {
-    readonly kind: 'dungeon' | 'pit' | 'raid' | 'group' | 'locked';
+    readonly kind: 'dungeon' | 'pit' | 'raid' | 'seeded' | 'group' | 'locked';
+    /** The banner's own icon where it is not a region's: a seeded run's (`daily` / `weekly`). */
+    readonly iconId?: RegionIconId;
     readonly title: string;
     readonly subtitle: string;
     /** The region this place sits in, or null for the Pit and the Raid. */
@@ -297,6 +312,24 @@ export function gateDetail(input: GateDetailInput): GateDetail {
         storyQuests: info.storyQuests,
         partyCapNote: info.partyCapNote,
     };
+    if (row.kind === 'daily' || row.kind === 'weekly') {
+        // A seeded run (doc 87 §4.4, SR-3): floors and the level everyone
+        // enters at on the at-a-glance line; where the attempt stands and
+        // the time left are its event panel's. No wildlife facts: its
+        // floors wear twenty dungeons' skins, so no one table is its own.
+        return {
+            ...common,
+            kind: 'seeded',
+            iconId: row.kind,
+            title: info.title,
+            subtitle: row.blurb,
+            regionId: null,
+            kickers: [{ key: 'seeded', text: t('set_out.detail.kicker.seeded') }],
+            glance: glanceLine(t, factTiles(info), null, flag(t, 'recruit-none')),
+            wildFacts: [],
+            flags: [],
+        };
+    }
     if (row.kind === 'pit') {
         return {
             ...common,
@@ -351,11 +384,13 @@ export function dungeonBeatHomes(campaigns: readonly GateCampaignBeats[]): Reado
 }
 
 /**
- * The banner's icon (doc 69 §8.2): the Pit and the Raid have their own, a
- * dungeon or region shows its region's, and anything else shows none.
+ * The banner's icon (doc 69 §8.2): the Pit, the Raid and the seeded runs
+ * have their own, a dungeon or region shows its region's, and anything else
+ * shows none.
  */
-export function gateDetailIcon(detail: Pick<GateDetail, 'kind' | 'regionId'>): RegionIconId | null {
+export function gateDetailIcon(detail: Pick<GateDetail, 'kind' | 'regionId' | 'iconId'>): RegionIconId | null {
     if (detail.kind === 'pit' || detail.kind === 'raid') return detail.kind;
+    if (detail.iconId) return detail.iconId;
     const id = detail.regionId as RegionIconId | null;
     return id && REGION_ICON_IDS.includes(id) ? id : null;
 }
