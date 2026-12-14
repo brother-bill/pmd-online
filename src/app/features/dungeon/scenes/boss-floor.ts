@@ -108,6 +108,8 @@ import type { AssetService } from '../../../core/services/asset.service';
 import type { BattleSfxService } from '../../../core/services/battle-sfx/battle-sfx.service';
 import type { AmbienceService } from '../../../core/services/ambience/ambience.service';
 import type { DialogService } from '../../../core/services/dialog/dialog.service';
+import { CREDITS_ROLL_DIALOG } from '../../../core/dialogs/credits-roll.dialog';
+import { creditsRollData } from './keeper-credits';
 import type { StorySayService } from '../../story/services/story-say.service';
 import type { DungeonRunService } from '../services/dungeon-run.service';
 import type { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
@@ -1523,6 +1525,7 @@ export class BossFloor {
         // Owed for the whole run once owed: a scene that pays twice (a
         // Keeper's gift and a scene that also plays) is still the first clear.
         const rewardOwed = await this.bossRewardOwed;
+        const script = await this.host.buildDungeonStoryScript();
         return {
             director,
             music: this.host.musicService,
@@ -1563,7 +1566,7 @@ export class BossFloor {
                 return actor;
             },
             passWithoutFight: options => this.passBossWithoutFight(options, isActive),
-            script: await this.host.buildDungeonStoryScript(),
+            script,
             // StorySayService, not a dialog per batch: consecutive beats
             // reuse the box that is already open, so the panel and the
             // speaker's portrait never blink out between two sentences.
@@ -1624,6 +1627,17 @@ export class BossFloor {
             reframe: () => this.bossScene?.camera.refresh(),
             cameraTarget: point => this.bossScene?.camera.clampTarget(point) ?? point,
             placeSound: this.host.placeSound,
+            // The roll is this client's own: its save, its pace. Not a box,
+            // so it is not a step of the scene the host orders.
+            rollCredits: async credits => {
+                if (!isActive()) throw visitLost();
+                const data = await creditsRollData(credits, this.encounterMemory(false), script);
+                if (!isActive()) throw visitLost();
+                this.host.cutsceneCue?.clear();
+                this.host.storySay.close();
+                await firstValueFrom(this.host.dialogService.openDialog(CREDITS_ROLL_DIALOG, { data }).closed);
+                if (!isActive()) throw visitLost();
+            },
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);

@@ -12,8 +12,10 @@ import {
     type KeeperSceneSpec,
     type KeeperStagingDirection,
 } from './keeper-scene';
-import { DARKRAI_VERDICT_CHOICE_ID } from './keeper-scenes.act3';
-import { ACT4_KEEPER_SCENES, CHIME_LOST_AND_FOUND, DARKRAI_MOUTH } from './keeper-scenes.act4';
+import { AZELF_FIRST } from './keeper-scenes.act2';
+import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID } from './keeper-scenes.act3';
+import { ACT4_KEEPER_SCENES, CHIME_LOST_AND_FOUND, CREDITS_VOWS, DARKRAI_MOUTH, PECHARUNT_FIRST, THIRD_VOW_CHOICE_ID } from './keeper-scenes.act4';
+import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
 import { keeperSceneAnimations } from './cutscene-assets';
 import { floorEncounterBeats } from './floor-encounter';
 import { floorEncounterDef } from '../../story/config/story-floor-encounters.config';
@@ -259,5 +261,49 @@ describe("Pecharunt's chains (keeper-chains.ts, owner 2026-11-29: on the hands' 
                 expect(['slack', 'taut', 'loosened', 'release', undefined]).toContain(entry.state);
             }
         }
+    });
+});
+
+describe("Pecharunt's credits (doc 71 A4-6a): the roll, not narrated boxes", () => {
+    const P = 'story.act4.pecharunt.first.credits';
+    const after = resolveKeeperBlock(PECHARUNT_FIRST.after ?? [], () => true);
+    /** The block as words: a line by its key's last part, the music by its track, the roll as `credits`. */
+    const words = after.flatMap(entry => {
+        if (!isKeeperDirection(entry)) return [entry.key.replace(`${P}.`, '')];
+        if ('music' in entry) return [`music:${entry.music}`];
+        if ('credits' in entry) return ['credits'];
+        return [];
+    });
+    const roll = after.find((entry): entry is Extract<KeeperBeat, { credits: unknown }> => isKeeperDirection(entry) && 'credits' in entry);
+
+    it('sets the scene over the guild, rolls under the Ending Theme, and says its last two lines under the Epilogue Theme', () => {
+        expect(words).toEqual([`music:${BOSS_ENDING_BGM.endingTheme}`, '1', 'credits', `music:${BOSS_ENDING_BGM.epilogueTheme}`, '8', '9']);
+        expect(after[0]).toEqual({ black: true, backdrop: 'guild-hall' });
+    });
+
+    it("rolls the Partner's three lines between its blocks, in the Partner's voice", () => {
+        expect(roll?.credits.between).toEqual([
+            { who: 'partner', key: `${P}.3` },
+            { who: 'partner', key: `${P}.5` },
+            { who: 'partner', key: `${P}.7`, emotion: 'Happy' },
+        ]);
+    });
+
+    it('reads back the three vows, each as the scene that asks it asks it', () => {
+        expect(roll?.credits.vows).toBe(CREDITS_VOWS);
+        expect(CREDITS_VOWS).toEqual([
+            { id: AZELF_FIRST.choice?.id, promptKey: AZELF_FIRST.choice?.promptKey },
+            { id: ARCEUS_FIRST.choice?.id, promptKey: ARCEUS_FIRST.choice?.promptKey },
+            { id: THIRD_VOW_CHOICE_ID, promptKey: PECHARUNT_FIRST.outroChoice?.promptKey },
+        ]);
+    });
+
+    it('no longer narrates the roll: the stage-note boxes are gone from the scene and the packs', () => {
+        const spoken = keeperSceneKeys(PECHARUNT_FIRST);
+        for (const gone of ['2', '4', '6']) {
+            expect(spoken).not.toContain(`${P}.${gone}`);
+            expect(enNode(`${P}.${gone}`)).toBeUndefined();
+        }
+        for (const kept of ['1', '3', '5', '7', '8', '9']) expect(spoken).toContain(`${P}.${kept}`);
     });
 });
