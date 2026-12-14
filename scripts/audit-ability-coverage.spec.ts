@@ -34,7 +34,7 @@ test('the probe sees a damage half and misses an ability with none', () => {
     const jaw = probeDamage('Strong Jaw');
     assert.ok(jaw);
     assert.equal(jaw.side, 'attacker');
-    assert.equal(probeDamage('Leaf Guard'), undefined);
+    assert.equal(probeDamage('Klutz'), undefined);
 });
 
 test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-06)', () => {
@@ -43,8 +43,12 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     assert.equal(row('Water Bubble').state, 'works-damage');
     // Not built yet: Commander means nothing without a Dondozo to ride.
     assert.equal(row('Commander').state, 'inert');
-    // Fomantis holds Leaf Guard alone, so nothing it has works yet.
-    assert.ok(row('Leaf Guard').reliant.some(body => body.name === 'Fomantis'));
+    // Built since (#6486): Fomantis held Leaf Guard alone, and it works now.
+    assert.equal(row('Leaf Guard').state, 'works');
+    assert.ok(!row('Leaf Guard').reliant.some(body => body.name === 'Fomantis'));
+    // Not built yet: Healer is Audino's, and Hatenna holds nothing else that works.
+    assert.equal(row('Healer').state, 'inert');
+    assert.ok(row('Healer').reliant.some(body => body.name === 'Hatenna'));
 });
 
 test('lists a body whose second damage ability the calc never holds', () => {

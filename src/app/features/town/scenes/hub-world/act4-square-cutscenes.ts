@@ -19,6 +19,7 @@ import type { Act3SquareContext } from './act3-square-cutscenes';
 import { BELL_RING_SFX, type THIRD_VOW_OPTIONS } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { storySfxKey } from '../../../story/config/story-sound.config';
 import { SILHOUETTE_LOOK, silhouetteGlow } from '../../../../shared/lib/cutscene-stage/memory-shades';
+import { riseVoices, type RisingVoices } from '../../../../shared/lib/cutscene-stage/rising-voices';
 import { jirachiStageClears } from './jirachi-week-cutscene';
 import { CHIME_POST_STATION } from './act2-square-cutscenes';
 import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, type LineCues, type PaintingMark, type PaintingRole } from './painting-cast';
@@ -73,8 +74,9 @@ import { HILL_SET, raiseHillSet, type HillSet } from './hill-set';
  *   first place and Alakazam walking up to the middle one
  *   (`THREE_SEATS_MARKS`), with `alakazam-charter`'s extra exchange.
  * - A4-6c "The Return": staged at the Old Well at dusk (`RETURN_WELL_STAGING`):
- *   the walker hidden, the Partner on the rim, the town's voices said by
- *   name with their faces (`ACT4_RETURN_VOICE_CAST`), the hero's kitchen on
+ *   the walker hidden, the Partner on the rim, the town's voices rising out
+ *   of the well as lines on screen, each after its speaker's name
+ *   (`ACT4_RETURN_VOICE_CAST`, `rising-voices.ts`), the hero's kitchen on
  *   a blank stage with the choice to go back (`RETURN_CROSSING_CHOICE`), the
  *   bell heard, then the hero down the hill path with it ringing; then the
  *   square's hill (A1-6's set) with the pair sitting on it and the tail
@@ -143,7 +145,8 @@ export const ACT4_SQUARE_DEX_NOS = [...new Set(Object.values(ACT4_SQUARE_CAST).m
  * The town's voices out of the well at A4-6c who are not in the square's own
  * cast (story consistency report 2026-11-29, §8: fourteen unnamed boxes in a
  * row read as noise, not as the town calling). Each line is said by its
- * speaker, by name and with their face; nobody here is staged. Whiscash,
+ * speaker, by name (rising out of the well as lines on screen, so with no
+ * face since doc 71 §15 item 13); nobody here is staged. Whiscash,
  * Kecleon, Magnemite, Sableye, Chime and Miltank speak from
  * `ACT4_SQUARE_CAST`. Kept apart so only the Return warms these portraits
  * (`ACT4_RETURN_DEX_NOS`).
@@ -378,7 +381,8 @@ export const ACT4_SQUARE_LINES = {
     return: {
         // R60: how long the hero has been gone.
         open: [narrator('story.act4.return.open.1'), narrator('story.act4.return.open.2'), narrator('story.act4.return.open.3')],
-        // The town, by name and face (report §8): each voice in its speaker's own tic.
+        // The town, by name (report §8): each voice in its speaker's own tic,
+        // risen out of the well as lines on screen (`rising-voices.ts`), never a box.
         voices: [
             whiscash('story.act4.return.voice.1', 'Happy'),
             sceneLine('kecleon')('story.act4.return.voice.2'),
@@ -397,8 +401,9 @@ export const ACT4_SQUARE_LINES = {
             sceneLine('okidogi')('story.act4.return.voice.11', 'Determined'),
             sceneLine('ogerpon')('story.act4.return.voice.12', 'Happy'),
             sceneLine('jirachi')('story.act4.return.voice.13'),
-            narrator('story.act4.return.lighthouse.1'),
         ],
+        // Said in a box while the risen voices hold above the well: the player's continue lets them go.
+        lighthouse: [narrator('story.act4.return.lighthouse.1')],
         narration: [
             narrator('story.act4.return.narration.1'),
             narrator('story.act4.return.narration.2'),
@@ -520,6 +525,8 @@ export interface Act4SquareContext extends Act3SquareContext {
     playMusic(track: string): void;
     /** One sound (any `sound/battle` key): the bell. */
     playSfx(key: string): void;
+    /** Say a line to a screen reader, politely: the Return's risen voices, which are canvas text. */
+    announce(text: string): void;
 }
 
 /** What the post asks (A4-7b, doc 71 §13.2): a tone choice; only Zangoose's line follows. */
@@ -1578,6 +1585,8 @@ export const RETURN_WELL_STAGING = {
     walkPxPerSec: 48,
     /** The hero's fade in on the path, ms (a cut under Reduce motion). */
     fadeInMs: 600,
+    /** Where the town's voices rise from, from the well's center: its mouth. */
+    voicesFrom: { dx: 0, dy: -8 },
 } as const;
 
 /** Where the hero sets out from: toward the hill, at most `pathReach` from the well. */
@@ -1603,9 +1612,12 @@ export function returnWellAnimations(script: StoryScript): CutsceneAnimationDecl
  * is good too"). The square fades out, then in at dusk: the walker is
  * hidden for the whole scene and the camera is on the Old Well, where the
  * Partner sits on the rim (`RETURN_WELL_STAGING`). The Partner looks into
- * the well as the town's voices rise out of it, each said by its speaker,
- * by name and with their face, and for Uxie's rule (the reunion's cause,
- * and why it costs the hero no memories this time). The hero's side is the
+ * the well as the town's voices rise out of it (doc 71 §9, §15 item 13):
+ * lines on screen, one after another and overlapping, each after its
+ * speaker's name (`riseVoices`), each announced to a screen reader. Once
+ * all are up they hold over the lighthouse line's box and fade when the
+ * player continues past it. The Partner looks in again for Uxie's rule (the
+ * reunion's cause, and why it costs the hero no memories this time). The hero's side is the
  * kitchen on a blank stage (`playAcross`), where they choose to go back
  * (`RETURN_CROSSING_CHOICE`). Back at the well the bell is heard before the
  * sprite (doc 13 §9): the ring, the Partner turning round with a "!", then
@@ -1639,6 +1651,7 @@ export async function playReturn(
         await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
         dark = true;
     }
+    let voices: RisingVoices | null = null;
     let hill: HillSet | null = null;
     let answer: ReturnCrossing | null = null;
     try {
@@ -1657,7 +1670,19 @@ export async function playReturn(
         }
 
         await ctx.say(cueLines(say(L.open), { 1: () => partner?.face('up') }));
-        await ctx.say(say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]));
+        // The town's voices rise out of the well, the speaker's name on each line (§24's attribution).
+        const town = say([...L.voices, ...(opts.raikouWaiting ? L.raikouWaiting : L.raikouRunning), ...L.voicesEnd]);
+        const mouth = { x: well.x + W.voicesFrom.dx, y: well.y + W.voicesFrom.dy };
+        voices = riseVoices(
+            ctx.scene,
+            town.map(line => ({ speaker: line.speaker?.name ? script.t('story.box.speaker', { name: line.speaker.name }) : '', text: line.text })),
+            { from: mouth, reducedMotion: still, wait: ms => director.wait(ms), announce: text => ctx.announce(text) },
+        );
+        await voices.risen;
+        // Up and held: they stay over the lighthouse line until the player continues past it.
+        await ctx.say(say(L.lighthouse));
+        await voices.dismiss();
+        voices = null;
         // The Partner turns back to the square for the cold open's lines.
         partner?.face('down');
         await ctx.say(say(L.narration));
@@ -1760,6 +1785,7 @@ export async function playReturn(
         return answer;
     } finally {
         if (dark) camera.fadeIn(600, 0, 0, 0);
+        voices?.destroy();
         hill?.destroy();
         stage.destroyAll();
         ctx.setPlayerVisible(true);

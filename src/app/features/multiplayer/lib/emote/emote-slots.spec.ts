@@ -133,6 +133,12 @@ describe('deriveOwnedEmotes (doc 23 §11.4)', () => {
         expect(owned.has('anim.dance')).toBe(false); // brown belt, unearned
     });
 
+    it('gives the little dance once the second Lantern Festival has played, and not before', () => {
+        expect(deriveOwnedEmotes(NOTHING).has('anim.little-dance')).toBe(false);
+        expect(deriveOwnedEmotes({ ...NOTHING, storyBeats: ['act4.terapagos'] }).has('anim.little-dance')).toBe(false);
+        expect(deriveOwnedEmotes({ ...NOTHING, storyBeats: ['act4.festival'] }).has('anim.little-dance')).toBe(true);
+    });
+
     it('ignores a non-emote fishing prize', () => {
         const owned = deriveOwnedEmotes({ ...NOTHING, fishingPrizes: ['skin-gilded', 'aquarium'] });
         expect([...owned].sort()).toEqual([...starterEmoteIds()].sort());

@@ -73,7 +73,7 @@ What stays open is in doc 88 §11.
 | `hiddenStairsUp` | 5 | adapt | hidden staircase chance (doc 30 §1.3) | no |
 | `ppSaver` | 5 | exists | IQ skill PP Saver | no |
 | `thrownBounce` | 5 | adapt | `throwCatcher` (Item Catcher) path in `item-use-handler.ts` | no |
-| `weatherDamageImmunity` | 5 | new | weather chip damage (Overcoat is not built) | no |
+| `weatherDamageImmunity` | 5 | adapt | ability kind `weatherChipImmunity` (Overcoat), as a held source | no |
 | `weatherDoubleStrike` | 5 | exists | ability kind `weatherDoubleStrike` (Swift Swim); `clear` needs the null-weather case | no |
 | `extraPpCost` | 4 | exists | ability kind `extraPpCost` (Pressure) | no |
 | `kecleonShopUp` | 4 | adapt | `kecleon_shop_chance` in `dungeon-generator.ts` | no |
@@ -100,7 +100,7 @@ What stays open is in doc 88 §11.
 | `waterCure` | 1 | new | status cure on a water tile | no |
 | `weatherStatusImmunity` | 1 | adapt | ability kind `statusImmunity`, gated on Clear | no |
 
-Items by what their effect needs: **629** exist, **195** adapt, **86** new.
+Items by what their effect needs: **629** exist, **200** adapt, **81** new.
 
 ## Locked-chamber placements
 

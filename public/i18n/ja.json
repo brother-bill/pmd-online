@@ -1919,7 +1919,8 @@
                     "charter": "けんしょう",
                     "town": "まち",
                     "garden": "にわ",
-                    "story": "ストーリー"
+                    "story": "ストーリー",
+                    "keys": "だいじなもの"
                 },
                 "state": {
                     "remembered": "思い出された",
@@ -1971,6 +1972,15 @@
                         "left": "旅立つときに 言ったこと",
                         "kept": "持っておいたもの"
                     }
+                },
+                "keys": {
+                    "hint": "チームが ストーリーで 持っている もの。だいじなものは 使っても なくならず、売ることも できない。",
+                    "placeholder": "ストーリーの だいじなものは まだ 持っていない。",
+                    "state": {
+                        "held": "持っている",
+                        "passed-on": "てばなした"
+                    },
+                    "carried-by": "{{name}}が 持っている"
                 }
             },
             "soon": {
@@ -7617,7 +7627,8 @@
                 "playdead": "たおれる",
                 "showoff": "アピール",
                 "shake": "くびを ふる",
-                "dance": "ダンス"
+                "dance": "ダンス",
+                "little-dance": "ちいさな ダンス"
             },
             "portrait": {
                 "happy": "えがお",
@@ -18675,6 +18686,7 @@
                 "speed-boost": "{{name}}の かそくで いどうそくどが あがった！",
                 "aftermath": "{{name}}の ゆうばくが さくれつした！",
                 "blocked-move": "{{name}}の {{ability}}が {{move}}を ふせいだ！",
+                "bounced": "{{name}}の {{ability}}が {{move}}を はねかえした！",
                 "shrugged": "{{name}}の {{ability}}で こうげきは きかなかった！",
                 "prevents-explosions": "{{name}}の {{ability}}で ばくはつが ふうじられている！",
                 "anger-point": "{{name}}の {{ability}}で こうげきと とくこうが さいだいまで あがった！",

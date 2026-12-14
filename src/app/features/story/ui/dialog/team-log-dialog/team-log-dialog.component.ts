@@ -21,6 +21,8 @@ import { BALANCE } from '../../../../../shared/config/balance.config';
 import { AssetService } from '../../../../../core/services/asset.service';
 import type { FlowerSpecies } from '../../../../../shared/config/flower-genetics';
 import { StoryDirectorService } from '../../../services/story-director.service';
+import type { StoryKeyItemsView } from '../../../services/story-director.service';
+import type { HeldKeyItem } from '../../../../../shared/config/story-key-items.config';
 import type { StoryJournalLine, StoryJournalRow, StoryJournalStatus } from '../../../lib/story-journal';
 import { dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -39,6 +41,12 @@ interface WaitingRunRow {
     readonly name: string;
     readonly lineKey: string;
 }
+
+/** The Key items page's chip per state (text plus a glyph, never color alone). */
+const KEY_ITEM_CHIPS: Readonly<Record<HeldKeyItem['state'], { glyph: string; key: string }>> = {
+    held: { glyph: '◆', key: 'story.square.log.keys.state.held' },
+    'passed-on': { glyph: '◇', key: 'story.square.log.keys.state.passed-on' },
+};
 
 /** The Story page's chip per status (text plus a glyph, never colour alone). */
 const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
@@ -59,6 +67,13 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
  * Under every page, the footer's Last Expedition button opens the previous
  * run's combat log over this dialog (`LAST_RUN_LOG_DIALOG`; until 2026-12-06
  * a row of the Tab menu's Team page).
+ *
+ * The KEY ITEMS page lists the story's key items this save has been given
+ * (doc 71 §15 items 6, 15): each with what it is, and who carries it or the
+ * line said when it was passed on. They are beats, not items
+ * (`heldKeyItems`, `shared/config/story-key-items.config.ts`), so the page
+ * reads the played beats and nothing else; an item not yet given is not
+ * listed, so the page spoils nothing.
  *
  * The TOWN page is what the town SAID: the session log of ambient chatter
  * (doc 20 §5), which is also the accessible copy of a layer that otherwise
@@ -331,7 +346,33 @@ const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: s
                     }
                 </ul>
                 }
-                } @else { @if (overheard().length === 0) {
+                } @else if (tab() === 'keys') {
+                <!-- The story's key items (doc 71 §15 items 6, 15): read-only
+                     rows like the Story page's, held or passed on. -->
+                @if (keyItems().items.length === 0) {
+                <p class="town-placeholder">{{ t('story.square.log.keys.placeholder') }}</p>
+                } @else {
+                <p class="town-hint">{{ t('story.square.log.keys.hint') }}</p>
+                <ul class="features" role="list">
+                    @for (item of keyItems().items; track item.def.id) {
+                    <li>
+                        <button type="button" libGameBtn variant="card" class="feature-row" data-team-log-key-item>
+                            <span class="feature-head">
+                                <span class="feature-name">{{ keyText(item.def.nameKey) }}</span>
+                                <span class="feature-state" [class.remembered]="item.state === 'held'">
+                                    <span aria-hidden="true">{{ keyChip(item).glyph }}</span>
+                                    {{ t(keyChip(item).key) }}
+                                </span>
+                            </span>
+                            <span class="feature-line">{{ keyText(item.def.descKey) }}</span>
+                            @if (keyItemWhere(item); as where) {
+                            <span class="feature-keeper">{{ where }}</span>
+                            }
+                        </button>
+                    </li>
+                    }
+                </ul>
+                } } @else { @if (overheard().length === 0) {
                 <p class="town-placeholder">
                     {{ t('story.square.log.town.placeholder') }}
                 </p>
@@ -593,8 +634,12 @@ export class TeamLogDialogComponent {
         { key: 'garden' as const, label: this.t('story.square.log.tab.garden') },
         { key: 'town' as const, label: this.t('story.square.log.tab.town') },
         { key: 'story' as const, label: this.t('story.square.log.tab.story') },
+        { key: 'keys' as const, label: this.t('story.square.log.tab.keys') },
     ];
-    protected readonly tab = signal<'charter' | 'garden' | 'town' | 'story'>('charter');
+    protected readonly tab = signal<'charter' | 'garden' | 'town' | 'story' | 'keys'>('charter');
+
+    /** The Key items page (doc 71 §15 items 6, 15), read once when the dialog opens. */
+    protected readonly keyItems = signal<StoryKeyItemsView>({ items: [], names: null });
 
     /** The Story page's rows (doc 68 §3.6), read once when the dialog opens. */
     protected readonly journal = signal<StoryJournalRow[]>([]);
@@ -671,6 +716,10 @@ export class TeamLogDialogComponent {
                 ),
             )
             .catch(this.crashReports.reportRejection('team-log/waiting-runs'));
+        void this.director
+            .keyItems()
+            .then(view => this.keyItems.set(view))
+            .catch(this.crashReports.reportRejection('team-log/key-items'));
         // Both reads are fire-and-forget: a failed one leaves its section
         // empty and is reported, never an unhandled rejection.
         void this.gates
@@ -751,6 +800,30 @@ export class TeamLogDialogComponent {
         const partner = this.vowLog().partner ?? this.t(SCENE_LINE_FALLBACK_NAMES.partner);
         const value = this.trans.instant(row.answerKey, { partner });
         return typeof value === 'string' ? plainStoryText(value) : row.answerKey;
+    }
+
+    protected keyChip(item: HeldKeyItem): { glyph: string; key: string } {
+        return KEY_ITEM_CHIPS[item.state];
+    }
+
+    /** A key item's name or line, with the pair's names filled in. */
+    protected keyText(key: string): string {
+        const value = this.trans.instant(key, this.keyItems().names ?? {});
+        return typeof value === 'string' ? plainStoryText(value) : key;
+    }
+
+    /**
+     * Under a key item: who carries it, or the line said when it was passed
+     * on ("Returned to Ogerpon."). Null when the save has no pair to name.
+     */
+    protected keyItemWhere(item: HeldKeyItem): string | null {
+        if (item.state === 'passed-on' && item.def.endedBy) return this.keyText(item.def.endedBy.lineKey);
+        const names = this.keyItems().names;
+        if (!names) return null;
+        const value = this.trans.instant('story.square.log.keys.carried-by', {
+            name: item.def.holder === 'hero' ? names.player : names.partner,
+        });
+        return typeof value === 'string' ? plainStoryText(value) : null;
     }
 
     /** One seed bag's row: its species and the colour its seed blooms. */

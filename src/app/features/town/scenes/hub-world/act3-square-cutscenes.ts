@@ -819,8 +819,10 @@ export async function playHourBefore(ctx: Act2SquareContext, opts: { wellReply: 
             { still, animations: hourBeforeAnimations(ctx.script) },
         );
         const c = cast;
-        // "Then the air folds, and Palkia is there too."
-        await ctx.say(cueLines(say(L.open), { 0: () => void c.enter('palkia', paintingRole(ACT3_SQUARE_CAST.palkia, S.palkia, S.scale), still ? 0 : 900) }));
+        // "Then the air folds, and Palkia is there too": a pale flash, and Palkia
+        // opens out of a seam in the air (doc 70 §14 item 4; the title screen has
+        // no Palkia of its own to borrow). Reduced motion: a cut to the mark.
+        await ctx.say(cueLines(say(L.open), { 0: () => void c.enter('palkia', paintingRole(ACT3_SQUARE_CAST.palkia, S.palkia, S.scale), { arrive: 'fold' }) }));
         // Then each turns to the pair to say what the quarrel is about.
         await ctx.say(
             cueLines(say(L.quarrel), {

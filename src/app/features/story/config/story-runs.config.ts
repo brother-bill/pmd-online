@@ -1,4 +1,5 @@
 import type { DungeonDef, SpawnEntry } from '../../../shared/config/dungeon-registry';
+import type { Direction8 } from '../../../shared/types/grid';
 
 /**
  * Story runs (doc 68 §1.2, §3.2 item 5b): short authored dungeons that
@@ -59,6 +60,19 @@ export interface StoryRunCrewMember {
     dexNo: number;
     /** How this member fights in character (doc 68 §2.4), if it does. */
     tell?: CrewTell;
+    /**
+     * A fixed kit, as given: it replaces `getBossMoveset` for this member
+     * (`BossFloor.spawnBosses`). Every move must be in the move data, and
+     * the boss's sprite set follows it (`animationsForMoves`).
+     */
+    moves?: readonly string[];
+    /**
+     * It fights bound by a chain of light from a point out of sight in
+     * `from` (`boss-fight-chain.ts`): the chain the Keeper scene draws in its
+     * intro, held taut on the live boss until the outro takes over.
+     * Presentation only: each client draws its own, nothing goes on the wire.
+     */
+    chain?: { from: Direction8 };
 }
 
 /**
@@ -103,11 +117,24 @@ const RASCAL_CREW: readonly StoryRunCrewMember[] = [
  * Act 3's climb to the Skyreach waystation at night (doc 70 A3-3d): one
  * floor of the pilgrims' stair, then Chime under the bell. The waystation
  * has no arena of its own, so the run wears Sky Tower's tileset (doc 70 §14
- * item 8 records the gap).
+ * item 8 records the gap). Chime fights on its chain of light (`chain`, the
+ * one `CHIME_BELL` draws around the fight) and rings Heal Bell (`moves`).
  */
 export const SKYREACH_BELL_ID = 'skyreach-bell';
 
-const CHIME_CREW: readonly StoryRunCrewMember[] = [{ species: 'Chimecho', dexNo: 358 }];
+/**
+ * Chime's kit in the fight under the bell (doc 70 §14 item 8): the bell it
+ * is named for, and moves from Chimecho's own learnset that sit under the
+ * run's boss BP cap (80 at Temporal Tower's band, where its generic kit was
+ * Extrasensory, Confusion, Astonish and Stored Power). Heal Bell cures the
+ * boss side; the boss AI already reaches for a team cure when one of its
+ * side is afflicted, so it needs no AI of its own.
+ */
+export const CHIME_BELL_MOVES: readonly string[] = ['Heal Bell', 'Extrasensory', 'Astonish', 'Yawn'];
+
+const CHIME_CREW: readonly StoryRunCrewMember[] = [
+    { species: 'Chimecho', dexNo: 358, moves: CHIME_BELL_MOVES, chain: { from: 'up' } },
+];
 
 export const STORY_RUNS: Readonly<Record<string, StoryRunDef>> = {
     [RASCAL_CHASE_ID]: {

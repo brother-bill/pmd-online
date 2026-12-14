@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AssetService } from '../../../../core/services/asset.service';
 import { HubWorldPlayer } from '../../../../core/scenes/hub-props/HubWorldPlayer';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { EMOTE_REGISTRY, emoteLoops } from '../../../../shared/config/emotes/emote-registry';
+import { EMOTE_REGISTRY, emoteChoreography, emoteLoops, getEmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import type { EmoteDef } from '../../../../shared/config/emotes/emote-registry';
 import { HUB_NPC_ANIMATIONS, HUB_PLAYER_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { PMDAnimationDriver } from '../../../../shared/lib/pokemon-sprite/pmd-animation-driver';
@@ -67,7 +67,26 @@ const SPECIES = [
 
 type Species = (typeof SPECIES)[number];
 
-const ANIM_EMOTES = EMOTE_REGISTRY.filter(def => def.kind === 'anim');
+/**
+ * The rows that play one animation. A choreography row (the little dance)
+ * has its own tests at the end of this file: what it shows is a sequence,
+ * not one name.
+ */
+const ANIM_EMOTES = EMOTE_REGISTRY.filter(def => def.kind === 'anim' && emoteChoreography(def) === null);
+
+/**
+ * Phaser's `anims.pause(frame)`, which the stock fake sprite lacks: it stops
+ * the clock on that frame (`PMDAnimationDriver.holdFrame`, the little dance).
+ */
+function withPause<T extends object>(sprite: T): T {
+    const target = sprite as unknown as FakeSprite & { anims: { pause?: (frame?: unknown) => unknown; pausedAt?: unknown } };
+    target.anims.pause = (frame?: unknown) => {
+        target.anims.isPlaying = false;
+        target.anims.pausedAt = frame;
+        return target;
+    };
+    return sprite;
+}
 
 /** The chain's first animation the species has: what the emote must show. */
 function expectedAnimation(def: EmoteDef, species: Species): string {
@@ -105,7 +124,7 @@ async function walker(species: Species) {
     const addSprite = fake.scene.add.sprite;
     fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) =>
         // The walker's update retires a body whose frame has no source.
-        Object.assign(addSprite(...args), { frame: { source: {}, data: {} } })) as typeof addSprite;
+        withPause(Object.assign(addSprite(...args), { frame: { source: {}, data: {} } }))) as typeof addSprite;
     Object.assign(fake.scene, {
         events,
         input: { keyboard: { createCursorKeys: () => ({ up: key, down: key, left: key, right: key }), addKey: () => key } },
@@ -131,6 +150,8 @@ async function walker(species: Species) {
 /** A peer's ghost: a bare driver on the ghost's set, with nothing re-idling it. */
 async function ghost(species: Species) {
     const fake = fakePhaserScene(makeSpriteManifest(species.anims, { id: species.id, name: species.name }));
+    const addSprite = fake.scene.add.sprite;
+    fake.scene.add.sprite = ((...args: Parameters<typeof addSprite>) => withPause(addSprite(...args))) as typeof addSprite;
     const manager = new PokemonSpriteManager(fake.scene, species.id, { animations: HUB_NPC_ANIMATIONS });
     await manager.loadStandalone();
     const driver = new PMDAnimationDriver(fake.scene, manager);
@@ -326,6 +347,93 @@ describe("every anim() emote on a peer's ghost (what other players see)", () => 
         await settle();
         expect(load).toHaveBeenCalledWith(['Sleep']);
         expect(bubbles).toEqual([nap.glyph]);
+        expect(driver.shownAnimation).toBe('Idle');
+    });
+});
+
+/**
+ * The little dance on a real body (doc 71 §15 item 9): two held Walk frames
+ * and a Hop, the cutscenes' choreography (`little-dance.ts`), on the wheel.
+ * The walker idles on every frame it stands still, which is what the held
+ * steps must survive; any species can do it (Walk and Hop are universal).
+ */
+describe('the little dance on a real body (doc 71 §15 item 9)', () => {
+    const littleDance = getEmoteDef('anim.little-dance')!;
+
+    /** Run the dance's pending timer, let its awaits settle, and stand still a frame. */
+    async function nextBeat(timers: { cb: () => void }[], frame: () => void): Promise<void> {
+        timers.splice(0).forEach(timer => timer.cb());
+        await settle();
+        frame();
+    }
+
+    for (const species of SPECIES) {
+        it(`${species.name}: steps left, steps right, hops, and rests, through the walker standing still`, async () => {
+            const { player, frame } = await walker(species);
+            const { stage, bubbles, timers } = stageFor(() => player.driver);
+            frame();
+            const driver = player.driver!;
+            const body = player.sprite as unknown as FakeSprite;
+            const facing = driver.facing;
+
+            stage.perform('self', littleDance, 'Little Dance');
+            await settle();
+            frame();
+            frame();
+            expect(bubbles, 'a body animation, not a bubble').toEqual([]);
+            expect(driver.shownAnimation, 'the first step survives the walker idling').toBe('Walk');
+            expect(body.anims.currentAnim?.key).toMatch(/_Walk_left$/);
+            expect(body.anims.isPlaying, 'a held frame, not a walk').toBe(false);
+            expect(timers.map(timer => timer.ms)).toEqual([BALANCE.littleDance.stepMs]);
+
+            await nextBeat(timers, frame);
+            expect(body.anims.currentAnim?.key).toMatch(/_Walk_right$/);
+            expect(body.anims.isPlaying).toBe(false);
+
+            await nextBeat(timers, frame);
+            expect(driver.shownAnimation, 'the hop, fetched while the feet stepped').toBe('Hop');
+            expect(body.anims.currentAnim?.key).toContain(`_Hop_${facing}`);
+
+            await nextBeat(timers, frame);
+            expect(driver.shownAnimation).toBe('Idle');
+            expect(driver.facing, 'facing the way it faced before').toBe(facing);
+            expect(timers).toEqual([]);
+        });
+    }
+
+    it('walking off mid-dance ends it there: no more steps, no hop', async () => {
+        const { player, key, frame } = await walker(SPECIES[0]);
+        const { stage, timers } = stageFor(() => player.driver);
+        frame();
+        stage.perform('self', littleDance, 'Little Dance');
+        await settle();
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Walk');
+
+        key.isDown = true;
+        frame();
+        key.isDown = false;
+        frame();
+        expect(player.driver!.shownAnimation).toBe('Idle');
+
+        for (let beat = 0; beat < 3; beat++) await nextBeat(timers, frame);
+        expect(player.driver!.shownAnimation, 'the dance does not take the body back').toBe('Idle');
+    });
+
+    it("a peer's ghost dances it too, from a cold Hop", async () => {
+        const { fake, driver } = await ghost(SPECIES[2]);
+        const { stage, bubbles, timers } = stageFor(() => driver);
+        const frame = () => driver.setIdle('left');
+        stage.perform('peer-a', littleDance, 'Little Dance');
+        await settle();
+        frame();
+        expect(bubbles).toEqual([]);
+        expect(driver.shownAnimation).toBe('Walk');
+        await nextBeat(timers, frame);
+        await nextBeat(timers, frame);
+        expect(driver.shownAnimation).toBe('Hop');
+        expect(fake.loadedAnimNames()).toContain('Hop');
+        await nextBeat(timers, frame);
         expect(driver.shownAnimation).toBe('Idle');
     });
 });
