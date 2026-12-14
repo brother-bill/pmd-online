@@ -691,6 +691,7 @@ function keyBaseLines(): Site[] {
         ...lines('hub-chatter.ts', HUB_CAST.map(c => c.keyBase), ['name']),
         ...HUB_CHATTER.flatMap(def => chatterLineKeys(def).map(key => ({ key, at: 'hub-chatter.ts' }))),
         ...lines('board-notices.ts', BOARD_NOTICES.map(n => n.keyBase), ['notice']),
+        ...BOARD_NOTICES.flatMap(n => (n.action ? [{ key: n.action.labelKey, at: 'board-notices.ts' }] : [])),
         // A feature with a station of its own also says it is shut, and soon.
         ...TOWN_FEATURES.flatMap(def =>
             lines(
