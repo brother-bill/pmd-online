@@ -39,13 +39,13 @@ interface WaitingRunRow {
     readonly lineKey: string;
 }
 
-/** The Story page's chip per status (text plus a glyph, never colour alone). */
-/** The Key items page's chip per state (text plus a glyph, never colour alone). */
+/** The Key items page's chip per state (text plus a glyph, never color alone). */
 const KEY_ITEM_CHIPS: Readonly<Record<HeldKeyItem['state'], { glyph: string; key: string }>> = {
     held: { glyph: '◆', key: 'story.square.log.keys.state.held' },
     'passed-on': { glyph: '◇', key: 'story.square.log.keys.state.passed-on' },
 };
 
+/** The Story page's chip per status (text plus a glyph, never colour alone). */
 const JOURNAL_CHIPS: Readonly<Record<StoryJournalStatus, { glyph: string; key: string }>> = {
     complete: { glyph: '🔆', key: 'story.square.log.story.state.complete' },
     'in-progress': { glyph: '◐', key: 'story.square.log.story.state.in-progress' },
