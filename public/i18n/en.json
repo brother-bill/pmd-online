@@ -1873,6 +1873,21 @@
                 "blurb": "Everybody remembered. Now the names come home."
             }
         },
+        "creditsRoll": {
+            "vows": "Your vows, in your own words",
+            "vow": {
+                "1": "The first vow",
+                "2": "The second vow",
+                "3": "The last thing you said"
+            },
+            "pause": "Pause",
+            "resume": "Resume",
+            "previous": "Previous",
+            "next": "Next",
+            "continue": "Continue",
+            "pageOf": "{{page}} of {{count}}",
+            "more": "Every license, version and source is in Settings, under Credits."
+        },
         "line": {
             "main": {
                 "name": "Main Story"
@@ -17062,11 +17077,8 @@
                     },
                     "credits": {
                         "1": "The guild, some time later. {{partner}} is telling the new recruits a story.",
-                        "2": "(The credits roll, over stills from your Team Log.)",
                         "3": "So there's this beach.",
-                        "4": "(Every act card, three moments each. Every vow, in your own words.)",
                         "5": "And somebody's face-down in the sand, and I'm like, you'd better be breathing.",
-                        "6": "(The names roll on.)",
                         "7": "…No, it's a good story. It's got a bell in it.",
                         "8": "Thank you for playing.",
                         "9": "Stay a while. There's a hill above town."

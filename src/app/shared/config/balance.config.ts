@@ -1637,6 +1637,21 @@ export const BALANCE = {
     },
 
     /**
+     * The credits roll (doc 71 A4-6a, `CreditsRollDialogComponent`), which
+     * Pecharunt's `{ credits }` opens. It scrolls at `scrollPxPerSec` (CSS
+     * px of the roll) after a `startHoldMs` hold on the title; under Reduce
+     * motion it pages instead, one block a page, each held `pageHoldMs`.
+     * Either way it stops while paused, and at its end. A name list longer
+     * than `namesPerPanel` is split across pages (and scrolls as one).
+     */
+    creditsRoll: {
+        scrollPxPerSec: 36,
+        startHoldMs: 2_000,
+        pageHoldMs: 7_000,
+        namesPerPanel: 40,
+    },
+
+    /**
      * The legendaries' ring effects (`legend-rings.ts`, owner R12): a port of
      * the title film's set pieces (`scripts/title-film/page/variants/town-v9/
      * boss.js` `bossShot`, `kit.js` `Burst`), every number the film's own,
