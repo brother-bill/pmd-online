@@ -12,7 +12,7 @@ import type { FloorProp, FloorStage } from './floor-staging';
 import { hidingFloorFor, type HidingFloorRow } from '../config/hiding-floor.config';
 import { clampHidingStep, hidingFloorOver, hidingFloorPlays, hidingStepAfter } from '../lib/boss/hiding-floor';
 import { STORY_GUESTS, isStoryGuestId } from './story-guests';
-import { isKeeperDirection } from './keeper-scene';
+import { isKeeperDirection, keeperVowWatcher } from './keeper-scene';
 import type { KeeperBlock, KeeperLine } from './keeper-scene';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
 import { crewHpScales, descentCrewOpening, type DescentCrewMember } from '../../story/config/story-descents.config';
@@ -3068,6 +3068,7 @@ export class BossFloor {
             if (line.choice) line.choice.party = {
                 progress: () => this.host.partyVote.progress(), result, choose,
             };
+            if (line.choice && choice.vow) line.choice.vow = { watcher: keeperVowWatcher(script) };
             let voting = true;
             this.measureBossSceneBoxWhile(() => voting);
             try {

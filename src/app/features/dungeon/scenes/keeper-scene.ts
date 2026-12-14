@@ -6,8 +6,8 @@ import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './
 
 /** The runner's staging contract lives with its one executor (`floor-staging.ts`); re-exported for every spec and scene that reads it here. */
 export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
-import type { StoryLine, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
-import type { StorySpeakerInfo } from '../../story/lib/story-script';
+import type { StoryLine, StorySpeaker, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import { speakerOf, type StoryScript, type StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossOutroTrack } from '../../../shared/config/music-registry';
 import type { AmbienceId } from '../../../core/services/ambience/ambience-registry';
 import type { BossSceneBgm } from '../../../shared/config/music-registry';
@@ -186,7 +186,9 @@ export interface KeeperCastMember {
  * - `{ pause: ms }` holds a silence with no box ("a long silence, 4
  *   seconds").
  * - `{ prompt: key }` asks a one-option prompt ("Show me."): the party
- *   answers it, nothing is recorded. The option is `<key>-opt.go`.
+ *   answers it, nothing is recorded. The option is `<key>-opt.go`. With
+ *   `vow: true` the box asks it on the Vow page (Pecharunt's "Keep it.",
+ *   doc 71 A4-5c: "written by the pen of the Vow UI").
  */
 export type KeeperDirection =
     | { enter: string }
@@ -199,7 +201,7 @@ export type KeeperDirection =
     | KeeperPropDirection
     | { cameo: KeeperCameo }
     | { pause: number }
-    | { prompt: string }
+    | { prompt: string; vow?: true }
     | KeeperCueDirection
     | KeeperFireDirection
     | KeeperHoardDirection
@@ -484,6 +486,21 @@ export interface KeeperChoice {
      * is the same question either way.
      */
     local?: true;
+    /**
+     * Ask it on the Vow page (doc 68 §3.4, #6487: `StoryChoice.vow`), with
+     * the Partner watching. Only the box changes: the answer recorded is
+     * the one the choice records anyway, the pick solo, the party's verdict
+     * in a party, this player's own when `local`.
+     */
+    vow?: true;
+}
+
+/**
+ * Who watches a vow being written (`StoryVow.watcher`): the Partner, in
+ * their own coat, so a shiny Partner watches with the shiny face.
+ */
+export function keeperVowWatcher(script: Pick<StoryScript, 'cast'>): StorySpeaker {
+    return speakerOf(script.cast.partner, 'Normal', 'partner');
 }
 
 /**
@@ -1165,7 +1182,7 @@ async function sayBeats(
             } else if ('sfx' in entry) void ctx.sfx.play(entry.sfx);
             else if ('pause' in entry) await bounded(ctx.director.wait(entry.pause));
             else if ('credits' in entry) await rollCredits(ctx, spec, entry);
-            else await askPrompt(ctx, spec, entry.prompt);
+            else await askPrompt(ctx, spec, entry.prompt, entry.vow);
         }
         await flush();
     } finally {
@@ -1285,7 +1302,6 @@ async function toBlack(ctx: BossEncounterContext, black: boolean): Promise<void>
     await bounded(ctx.director.wait(ms));
 }
 
-/** A one-option prompt ("Show me."): asked through the party vote, recorded nowhere. */
 /**
  * A `{ credits }`: the roll, for as long as the player keeps it open (no
  * deadline: it is theirs to watch or close). A context with no roll to
@@ -1299,13 +1315,18 @@ async function rollCredits(ctx: BossEncounterContext, spec: KeeperSceneSpec, ent
     if (entry.credits.between.length > 0) await ctx.say(entry.credits.between.map(line => lineFor(ctx, spec, line)));
 }
 
-async function askPrompt(ctx: BossEncounterContext, spec: KeeperSceneSpec, promptKey: string): Promise<void> {
+/**
+ * A one-option prompt ("Show me."): asked through the party vote, recorded
+ * nowhere. A `vow` one ("Keep it.") is asked on the Vow page.
+ */
+async function askPrompt(ctx: BossEncounterContext, spec: KeeperSceneSpec, promptKey: string, vow?: true): Promise<void> {
     await ctx.partyChoice({
         step: `prompt:${promptKey}`,
         promptKey,
         optionKeys: [KEEPER_PROMPT_OPTION],
         tieBreak: KEEPER_PROMPT_OPTION,
         speaker: keeperSpeaker(ctx, spec),
+        ...(vow ? { vow } : {}),
     });
 }
 
@@ -1374,6 +1395,7 @@ async function askKeeperChoice(
               optionKeys: [...choice.options],
               tieBreak: 'seeded',
               speaker: asker,
+              ...(choice.vow ? { vow: choice.vow } : {}),
           });
     if (!active()) return null;
     await memory.setChoice?.(choice.id, option);
@@ -1384,7 +1406,9 @@ async function askKeeperChoice(
 
 /** A `local` choice: this client's own story box, never the party vote. The first option if the box closed unanswered. */
 async function askLocally(ctx: BossEncounterContext, choice: KeeperChoice, asker: StorySpeakerInfo): Promise<string> {
-    const result = await ctx.say([ctx.script.choice(choice.id, choice.promptKey, [...choice.options], asker)]);
+    const line = ctx.script.choice(choice.id, choice.promptKey, [...choice.options], asker);
+    if (choice.vow && line.choice) line.choice.vow = { watcher: keeperVowWatcher(ctx.script) };
+    const result = await ctx.say([line]);
     const picked = result[choice.id];
     return picked && choice.options.includes(picked) ? picked : choice.options[0];
 }
