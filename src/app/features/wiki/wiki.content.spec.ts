@@ -292,12 +292,12 @@ describe('battle calculations', () => {
         expect(topic.paragraphs).toContain(REGULAR_ATTACK_WORDS);
         // The Fluffy example is real: Wooloo (Fluffy) takes about half of what a
         // Lv 1 foe of its build would without it.
-        const hit = (ability?: string) => calculate(gen,
-            new Pokemon(gen, 'Charmander', { level: 5 }),
-            new Pokemon(gen, 'Wooloo', { level: 1, ...(ability ? { ability } : {}) }),
+        const wooloo = new Pokemon(gen, 'Wooloo', { level: 1 });
+        const withoutFluffy = new Pokemon(gen, 'Wooloo', { level: 1, ability: 'Run Away' as never });
+        const hit = (defender: Pokemon) => calculate(gen, new Pokemon(gen, 'Charmander', { level: 5 }), defender,
             new Move(gen, REGULAR_ATTACK_MOVE), undefined as never).range()[1];
-        expect(new Pokemon(gen, 'Wooloo', { level: 1 }).ability).toBe('Fluffy');
-        expect(hit()).toBeLessThanOrEqual(Math.ceil(hit('Run Away') / 2));
+        expect(wooloo.ability).toBe('Fluffy');
+        expect(hit(wooloo)).toBeLessThanOrEqual(Math.ceil(hit(withoutFluffy) / 2));
     });
 
     it('says what taking the middle of 85-100% costs, from a real Tiny Woods hit (doc 01, row 10)', () => {
