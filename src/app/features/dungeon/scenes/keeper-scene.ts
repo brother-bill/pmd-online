@@ -282,7 +282,7 @@ export const KEEPER_FIRE_OFFSET = { x: 0, y: 1 } as const;
 /** The keys `isKeeperDirection` reads a direction by, one per kind. */
 const KEEPER_DIRECTION_KEYS = [
     'enter', 'leave', 'black', 'pause', 'prompt', 'prop', 'cameo', 'white', 'music', 'sfx',
-    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'rings', 'fire', 'chains',
+    'walk', 'face', 'emote', 'pan', 'shake', 'flash', 'anim', 'dance', 'rings', 'fire', 'chains',
     'silhouette', 'shade', 'ascend', 'credits',
 ] as const;
 
@@ -290,7 +290,9 @@ const KEEPER_DIRECTION_KEYS = [
  * The owner's Act 4 playtest (2026-11-29) added three, all block-local:
  * - `{ black: true, memory: true }` holds the black as a blank stage (no
  *   painting) that `{ silhouette }` can stand remembered shapes on, and
- *   `{ shade }` move, hop or fade (`keeper-memory.ts`): Calyrex's crossing.
+ *   `{ shade }` move, hop, dance or fade (`memory-shades.ts`): Calyrex's
+ *   crossing. `{ shade: id, dance: true }` is the little dance on a
+ *   remembered shape, the same choreography as `{ dance: id }` below.
  * - `{ ascend: 'hero' }` takes this client's hero up into the sky as a
  *   small light with twinkles, and leaves them gone
  *   (`light-ascend.ts`; a fade where they stand under Reduce motion): the
@@ -396,10 +398,22 @@ export function isKeeperDirection(entry: KeeperBeat | KeeperVariant): entry is K
     return KEEPER_DIRECTION_KEYS.some(key => key in entry);
 }
 
-/** Is this direction one of the runner's staging directions (`KeeperStagingDirection`)? */
+/**
+ * Is this direction one of the runner's staging directions (`KeeperStagingDirection`)?
+ *
+ * `{ dance: id }` (doc 71 §15 item 9) is one: the little dance on a body on
+ * the floor, `little-dance.ts`, played by `floor-staging.ts` like every
+ * staging direction: two Walk frames held left and right as a wiggle, then
+ * one Hop, then at rest; the two-step alone under Reduce motion. The
+ * bodies it names are declared `LITTLE_DANCE_ANIMATIONS` up front
+ * (`keeperSceneAnimations`). A `{ shade, dance: true }` is NOT one: it is
+ * the same dance on a remembered shape standing on the memory black, which
+ * the block's shades play (`MemoryShades.act`).
+ */
 export function isKeeperStagingDirection(entry: KeeperDirection): entry is KeeperStagingDirection {
     return (
         'walk' in entry || 'face' in entry || 'emote' in entry || 'pan' in entry || 'shake' in entry || 'flash' in entry || 'anim' in entry || 'rings' in entry
+        || ('dance' in entry && !('shade' in entry))
     );
 }
 

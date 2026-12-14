@@ -30,6 +30,7 @@ import { HIT_BLINK_COUNT, HIT_BLINK_INTERVAL_MS, playHitBlink } from '../hit-fla
 import { followDungeonLeader } from '../../../../shared/lib/rendering/camera-pixel-grid';
 import { prefersReducedMotion } from '../../../../shared/lib/motion/reduced-motion';
 import { playOneShot } from '../../../../shared/lib/cutscene-stage/one-shot';
+import { littleDance } from '../../../../shared/lib/cutscene-stage/little-dance';
 import type { LoggerService } from '../../../../core/services/logger/logger.service';
 import type { DevToolSwitches } from '../dungeon-debugger';
 import { RestHold, type RestStopReason, type RestWatch } from './rest-hold';
@@ -2215,6 +2216,30 @@ export class DungeonPlayer {
                 ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
                 () => !!this.sprite?.scene,
             );
+        } finally {
+            this.cinematicOneShot = false;
+        }
+    }
+
+    /**
+     * Cutscene: the little dance where the leader stands (`little-dance.ts`,
+     * a Keeper scene's `{ dance: 'hero' }`): two held Walk frames, then a
+     * Hop (the two-step alone under Reduce motion), then at rest facing the
+     * way it faced. The idle settle is held off for it, as for a one-shot,
+     * so the held frames are not stood up on the next frame. Not a turn
+     * action.
+     */
+    public async cinematicDance(reducedMotion: boolean): Promise<void> {
+        const driver = this.animationDriver;
+        if (!driver || !this.sprite?.scene) return;
+        this.cinematicOneShot = true;
+        try {
+            await littleDance(driver, {
+                facing: this.currentDirection as Direction8,
+                reducedMotion,
+                wait: ms => new Promise(resolve => this.scene.time.delayedCall(ms, resolve)),
+                alive: () => !!this.sprite?.scene,
+            });
         } finally {
             this.cinematicOneShot = false;
         }
