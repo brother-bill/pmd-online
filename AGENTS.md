@@ -1297,16 +1297,31 @@ pnpm run lint:doc-followups               # whenever a doc under docs/audit or d
     pushes nothing (api-time refuses only an OLDER `savedAt`, and a push
     stamps now, so a blind PUT wins). `sync.cookie-session.spec.ts` pins it
     over the real `SessionStore`. A stand-in `PmdAuthService` given to the
-    real `SyncService` needs `sessionStarted$` and `sessionChangedElsewhere$`
-    (`NEVER` will do) and `whenSettled()`.
+    real `SyncService` needs `sessionStarted$`, `sessionChangedElsewhere$`,
+    `accountChangedElsewhere$` and `signedOut$` (`NEVER` will do),
+    `signedOutOnPurpose()` and `whenSettled()`.
   - **The local save has an owner** (`sync/save-owner.ts`, review of
     #1388): recorded at the first answered reconcile, read off the sync
-    stamp on a device from before. Another account's save is never pushed:
-    that account's cloud save is restored and the owner's save parked under
-    its id (it comes back when that account signs in here again), and an
-    account with no cloud save is asked (`SyncService.foreignSave`,
-    `ForeignSaveDialogComponent`). A guest's save is adopted as before.
-    Another tab switching accounts is a new session here
+    stamp on a device from before.
+  - **One local save per account, plus a separate guest save** (owner
+    2026-12-13, the superproject's `guidelines/platform/account-management.md`
+    §7, option B). Another account's save is never pushed for, or shown to,
+    the account signed in: it is kept under its owner's id
+    (`pmd.sync.parked.<id>`, it comes back when that account signs in here
+    again), and the account gets its own kept save, its cloud save, or a new
+    save (`SyncService.resolveNotMine`). The guest's save (no owner) is never
+    pushed as anyone's (`mayPushAs`): it is kept apart (`pmd.sync.parked.guest`)
+    while an account plays, and offered ONCE to an account with no save, or
+    only a save with no progress (`ForeignSaveOffer.guest`,
+    `pmd.sync.guestOffered`). Sign out ON PURPOSE (here, another tab, or a
+    Switch account whose sign-in ends with nobody: `PmdAuthService.signedOut$`,
+    told from an expiry by `SIGNED_OUT_ON_PURPOSE_KEY`) keeps the account's
+    save and brings the guest's back, or starts a new guest game
+    (`leaveAccountSave`); an expired session moves nothing. Switch account
+    moves the save once, for the account that signs in. A tab past the title
+    whose save another tab swapped reloads into it (`followElsewhere`). A
+    save whose owner only its sync stamp names keeps the old "carry it over"
+    question. Another tab switching accounts is a new session here
     (`sessionChangedElsewhere$`, the last-user hint's `storage` event), and a
     PUT whose session moved while it was built is dropped before it is sent.
     A restore into the local save (another account's cloud save, a parked
