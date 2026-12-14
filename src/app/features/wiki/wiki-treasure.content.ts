@@ -132,6 +132,27 @@ const VAPOREON = EEVEE_EVOLUTIONS.find(evo => evo.species === 'Vaporeon');
 const takes = (condition: string): string => condition.replace(/^with /, '');
 const IQ_RIBBON_EEVEE = EEVEE_EVOLUTIONS.filter(evo => evo.condition.startsWith('at IQ'));
 
+/**
+ * Rockruff's forms, the evolutions the town clock's hour decides (owner
+ * 2026-12-14; `evolutionHourOf`): each with its types and its window, as the
+ * Luminous Spring offers them.
+ */
+export const ROCKRUFF_EVOLUTIONS = evolutionTargets('Rockruff').map(({ toSpecies }) => ({
+    species: toSpecies,
+    types: typesOf(toSpecies),
+    condition: stepCondition('Rockruff', toSpecies) ?? '',
+}));
+
+export const ROCKRUFF_CHART: WikiGalleryFigure = {
+    kind: 'gallery',
+    caption: `Rockruff’s ${ROCKRUFF_EVOLUTIONS.length} forms of Lycanroc, each with its type and the hours it is open.`,
+    tiles: ROCKRUFF_EVOLUTIONS.map(evo => ({
+        art: [species(evo.species)],
+        label: evo.species,
+        detail: `${listAnd([...evo.types])} type. ${sentenceCase(evo.condition)}.`,
+    })),
+};
+
 // ─── Evolution items ───
 
 const EVOLUTION_ITEM_IDS: readonly string[] = Object.values(ITEM_REGISTRY)
@@ -495,7 +516,7 @@ export const EVOLUTION_SECTION: WikiSection = {
         more: { paragraphs: [
             `Only ${MOVE_EVOLUTIONS.length} evolutions need a move: ${listAnd(MOVE_EVOLUTIONS.map(evo => `${evo.from} (${evo.move}${evo.level ? `, from level ${evo.level}` : ''})`))}. No other evolution looks at moves.`,
         ] },
-        difference: 'Trading, friendship and the time of day never matter. A trade or friendship evolution takes something else instead: see the next topic. Any other evolution Explorers of Sky did not have that is not by level takes a Luminous Ribbon.',
+        difference: 'Trading and friendship never matter, and the time of day matters only for Rockruff (see Rockruff and the hour). A trade or friendship evolution takes something else instead: see the next topic. Any other evolution Explorers of Sky did not have that is not by level takes a Luminous Ribbon.',
         links: [wikiSection('where-pokemon-live', 'Every Pokémon’s evolution: search it, or browse the Pokédex')] },
         { title: 'Trade and friendship evolutions', paragraphs: [
             `Nothing here needs a trade or friendship. ${sentenceCase(example(TRADE_FRIENDSHIP_EXAMPLES.linkCable))}: the Link Cable stands in for the trade.`,
@@ -508,6 +529,12 @@ export const EVOLUTION_SECTION: WikiSection = {
             ...(IQ_RIBBON_EEVEE.length > 0 ? [`${listAnd(IQ_RIBBON_EEVEE.map(evo => evo.species))} each evolve ${IQ_RIBBON_EEVEE[0].condition}, at any time of day. When more than one is open, you choose at the Spring.`] : []),
             'Every other one takes its own evolution item. See the table below for where to find each.',
         ], figure: EEVEE_CHART },
+        { title: 'Rockruff and the hour', paragraphs: [
+            `Rockruff evolves into the Lycanroc of the hour on the town clock, the clock the sky in town follows: ${listAnd(ROCKRUFF_EVOLUTIONS.map(evo => `${evo.species} ${evo.condition}`))}.`,
+            'The Luminous Spring lists all three forms with their hours written out in your own time, and says what time it is on the town clock. Only the form whose hours it is now can be picked, so to get Lycanroc-Midnight, bring a Rockruff of the right level to the Spring at night on the town clock.',
+            'A Lycanroc that has already evolved keeps its form.',
+        ], difference: 'In the main series only a Rockruff with Own Tempo becomes Dusk Form, in one evening hour. Here any Rockruff can, for the whole dusk.',
+        figure: ROCKRUFF_CHART },
         { title: 'Evolution items', paragraphs: [
             `There are ${EVOLUTION_ITEM_IDS.length} evolution items, in three rarities: ${listAnd(EVOLUTION_BANDS.map(band => `${evolutionItemsInBand(band).length} ${BAND_NAMES[band].toLowerCase()}`))}.`,
             'No counter in town sells them, they never lie loose on a floor, and the Post Vault never carries them. They come from dungeons, deposit boxes and friends.',

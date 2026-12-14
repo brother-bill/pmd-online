@@ -1,6 +1,13 @@
 import { EVOLUTION_EDGES, REGISTER_SPECIES_DEX, registerEvolution } from '@singularity/pmd-contracts';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
-import { evolutionFitFor, evolutionNeedsFor, evolutionOptionsFor, evolutionTargets, spendableHeldItem } from './evolution';
+import {
+    evolutionFitFor,
+    evolutionHourOf,
+    evolutionNeedsFor,
+    evolutionOptionsFor,
+    evolutionTargets,
+    spendableHeldItem,
+} from './evolution';
 
 describe('evolution engine (doc 12)', () => {
     it('level evolutions gate on the dex evoLevel', () => {
@@ -188,6 +195,8 @@ describe('same-region regional evolutions', () => {
             for (const { toSpecies } of evolutionTargets(species.name)) {
                 const into = dex.species.get(toSpecies)!;
                 if (into.name === into.baseSpecies) continue;
+                // A form the hour decides (Lycanroc-Midnight) is no region's.
+                if (evolutionHourOf(species.name, toSpecies)) continue;
                 expect(species.forme?.split('-')[0], `${species.name} → ${toSpecies}`).toBe(into.forme?.split('-')[0]);
             }
         }
@@ -358,5 +367,77 @@ describe('evolution edges shared with the Guild Register', () => {
         expect(spendableHeldItem({ heldItem: 'razor_fang', heldItemSticky: true })).toBeUndefined();
         expect(spendableHeldItem({ heldItem: null })).toBeUndefined();
         expect(spendableHeldItem({})).toBeUndefined();
+    });
+});
+
+/**
+ * Discord, 2026-12 (owner design 2026-12-14): a Rockruff raised for Midnight
+ * Lycanroc and evolved at midnight became Midday Lycanroc, because only the
+ * base forme was ever offered. The game clock's hour now decides the form.
+ */
+describe('evolutions the hour decides: Rockruff into the Lycanroc of the hour', () => {
+    // New York civil time, December (EST, UTC-5).
+    const NOON = new Date('2026-12-14T17:00:00Z');
+    const DUSK = new Date('2026-12-15T00:30:00Z'); // 19:30
+    const MIDNIGHT = new Date('2026-12-15T05:00:00Z'); // 00:00
+    const offered = (level: number, at?: Date) =>
+        evolutionOptionsFor('Rockruff', level, 0, 0, [], [], undefined, at ? { at } : {});
+
+    it.each([
+        [NOON, 'Lycanroc', 'day'],
+        [DUSK, 'Lycanroc-Dusk', 'dusk'],
+        [MIDNIGHT, 'Lycanroc-Midnight', 'night'],
+    ] as const)('offers one form at %s: %s', (at, form, hour) => {
+        expect(offered(25, at)).toEqual([
+            { toSpecies: form, toDexNo: 745, toTypes: ['Rock'], condition: 'time', evoLevel: 25, hour },
+        ]);
+    });
+
+    it('offers nothing below level 25, whatever the hour, and nothing with no clock', () => {
+        for (const at of [NOON, DUSK, MIDNIGHT]) expect(offered(24, at)).toEqual([]);
+        expect(offered(60)).toEqual([]);
+    });
+
+    it('lists the two shut forms as time needs, and all three below the level', () => {
+        expect(evolutionNeedsFor('Rockruff', 30, 0, 0, [], [], undefined, { at: MIDNIGHT })).toEqual([
+            { toSpecies: 'Lycanroc', toDexNo: 745, need: 'time', hour: 'day', level: 25 },
+            { toSpecies: 'Lycanroc-Dusk', toDexNo: 745, need: 'time', hour: 'dusk', level: 25 },
+        ]);
+        expect(evolutionNeedsFor('Rockruff', 10, 0, 0, [], [], undefined, { at: MIDNIGHT }).map(n => n.toSpecies)).toEqual([
+            'Lycanroc',
+            'Lycanroc-Dusk',
+            'Lycanroc-Midnight',
+        ]);
+    });
+
+    it('a Luminous Ribbon, an item or IQ never opens a shut form', () => {
+        const rich = evolutionOptionsFor('Rockruff', 100, 9, 999, ['link_cable'], [], 'M', { at: NOON });
+        expect(rich.map(o => o.toSpecies)).toEqual(['Lycanroc']);
+    });
+
+    it('walks the same three edges for the Guild Register, and the register takes each', () => {
+        expect(evolutionTargets('Rockruff')).toEqual([
+            { toSpecies: 'Lycanroc', toDexNo: 745 },
+            { toSpecies: 'Lycanroc-Dusk', toDexNo: 745 },
+            { toSpecies: 'Lycanroc-Midnight', toDexNo: 745 },
+        ]);
+        for (const form of ['Lycanroc', 'Lycanroc-Dusk', 'Lycanroc-Midnight']) {
+            expect(registerEvolution('Rockruff', form)).toEqual({ species: form, dexNo: 745 });
+        }
+        // The forme @pkmn files Dusk under is nothing the game keeps.
+        expect(evolutionTargets('Rockruff-Dusk')).toEqual([]);
+    });
+
+    it('names the window of each step, and none for a step the hour does not decide', () => {
+        expect(evolutionHourOf('Rockruff', 'Lycanroc')).toBe('day');
+        expect(evolutionHourOf('Rockruff', 'Lycanroc-Dusk')).toBe('dusk');
+        expect(evolutionHourOf('Rockruff', 'Lycanroc-Midnight')).toBe('night');
+        expect(evolutionHourOf('Charmander', 'Charmeleon')).toBeUndefined();
+    });
+
+    it('lets only Rockruff\'s forms through the base-formes-only filter', () => {
+        // #6647 owns the other alt formes @pkmn lists (Meowstic-F, Toxtricity-Low-Key, ...).
+        expect(evolutionTargets('Espurr').map(t => t.toSpecies)).toEqual(['Meowstic']);
+        expect(evolutionTargets('Toxel').map(t => t.toSpecies)).toEqual(['Toxtricity']);
     });
 });
