@@ -5,6 +5,7 @@ import {
     getEmoteDef,
     ledgerEmoteIds,
     starterEmoteIds,
+    storyEmoteIds,
 } from '../../../../shared/config/emotes/emote-registry';
 
 /**
@@ -124,6 +125,11 @@ export interface EmoteOwnershipSources {
     readonly fishingPrizes: readonly string[];
     /** `pmdTownRecords.garden.wild` — species whose Ledger row completed. */
     readonly ledgerSpecies: readonly string[];
+    /**
+     * Story beats this save has played, of those a `story` row names
+     * (`storyEmoteBeats`, read through `PLAYED_BEATS`). Absent: none.
+     */
+    readonly storyBeats?: readonly string[];
 }
 
 /**
@@ -147,6 +153,7 @@ export function deriveOwnedEmotes(sources: EmoteOwnershipSources): Set<string> {
         if (id) owned.add(id);
     }
     for (const id of ledgerEmoteIds(sources.ledgerSpecies)) owned.add(id);
+    for (const id of storyEmoteIds(sources.storyBeats ?? [])) owned.add(id);
     for (const id of [...owned]) {
         if (!getEmoteDef(id)) owned.delete(id);
     }
