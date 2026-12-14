@@ -623,6 +623,9 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Brave Bird', 'phys', 'Flying', 3, 6500],
     // Generation 5.
     ['Foul Play', 'phys', 'Dark', 2, 6500],
+    // Stored Power and Ice Spinner passed their doc-83 checks on 2026-12-13
+    // (#6320) and went on sale with the contract regeneration.
+    ['Stored Power', 'spec', 'Psychic', 2, 6500],
     ['Heavy Slam', 'phys', 'Steel', 2, 6500],
     ['Hex', 'spec', 'Ghost', 2, 6500],
     ['Electroweb', 'spec', 'Electric', 2, 6500],
@@ -676,6 +679,7 @@ const SCARLET_VIOLET_TM_LIST: readonly [string, TmKind, TmType, TmTier, number][
     ['Pounce', 'phys', 'Bug', 2, 6500],
     ['Temper Flare', 'phys', 'Fire', 2, 6500],
     ['Psychic Noise', 'spec', 'Psychic', 2, 6500],
+    ['Ice Spinner', 'phys', 'Ice', 2, 6500],
     ['Upper Hand', 'phys', 'Fighting', 2, 6500],
     ['Hard Press', 'phys', 'Steel', 2, 6500],
 ];
