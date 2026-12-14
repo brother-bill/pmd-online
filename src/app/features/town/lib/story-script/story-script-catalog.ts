@@ -2782,15 +2782,15 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-three-seats',
             title: 'Three seats',
-            where: 'The square, the first entry after the farewell, told over the hill at dusk (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
+            where: 'The square, the first entry after the farewell, on the square\'s own hill at dusk, A1-6\'s set (A4-6b, key scene). A player gets the Return straight on when it is due; it is the next point.',
             beatId: 'act4.three-seats',
             entries: withStoryMap([
-                stage('Black.'),
+                stage('The square fades to its hill at evening, as A1-6 set it; the walker hides. Tyranitar sits facing the town with Starly on his head, two empty places beside him. At the footsteps Alakazam walks up the slope to the middle one.'),
                 ...t4(A4.threeSeats.open),
                 ...t4(A4.threeSeats.talk),
                 when('alakazam-charter = pay', t4(A4.threeSeats.pay)),
                 ...t4(A4.threeSeats.close),
-                stage('The black lifts.'),
+                stage('The hill fades back to the square.'),
             ], STORY_MAP_STEPS.threeSeats),
         },
         {
@@ -2820,7 +2820,7 @@ const ACT4: ScriptSection = {
                 ...t4(A4.return.bell),
                 stage('The hero comes down the hill path to the well, the bell ringing in their paw.'),
                 ...t4(A4.return.arrive),
-                stage('Black: the hill. A tail flame on the ridge (a flare).'),
+                stage("The well fades to the square's hill at evening, as A1-6 set it: the pair sit side by side facing the town. A tail flame on the ridge (a flare)."),
                 ...t4(A4.return.hill),
                 stage('The Partner turns to the hero.'),
                 ...t4(A4.return.seen),

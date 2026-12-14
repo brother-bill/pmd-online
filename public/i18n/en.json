@@ -17675,6 +17675,10 @@
                 "read": "Read it",
                 "pay": "Settle up",
                 "pay-hint": "The fee is paid at the counter this notice names, not here at the board."
+            },
+            "region": {
+                "title": "{{region}} Notice Board",
+                "empty": "Nothing is posted for {{region}} right now."
             }
         },
         "player-card": {

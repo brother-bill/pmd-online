@@ -1432,11 +1432,13 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **The Totodile garnish** at Calyrex's table (A4-1b) is not staged.
 
     **Left open by part 2** (2026-11-03):
-    - **Maps and sets**: the guild hall (A4-7a), the hill (A4-6b, A4-6c's
-      second half) and the Evensong district (item 14, A4-7c) are told over
-      paintings (`guild-hall`, `hill-dusk`, `partner-town-dusk`; art pass 2,
-      doc 68 §3.2), not sets; the Return's well half plays in the square at dusk. Evensong
-      is not a visitable district or a Zosma room yet.
+    - **Maps and sets**: the guild hall (A4-7a) and the Evensong district
+      (item 14, A4-7c) are told over paintings (`guild-hall`,
+      `partner-town-dusk`; art pass 2, doc 68 §3.2), not sets; the Return's
+      well half plays in the square at dusk. Evensong is not a visitable
+      district or a Zosma room yet. The hill (A4-6b, A4-6c's second half)
+      was told over `hill-dusk` too until 2026-12-14; it is the square's own
+      hill now, the set from A1-6 (item 13, `hill-set.ts`).
     - **The festival's choral oath box** (every portrait in a row, letter by
       letter in unison) and **the lantern wall's closed vocabulary** (item
       8): the oath is a narrated line; the lanterns are the authored set.
@@ -1446,14 +1448,17 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       re-bound three as its crew; each friend's break line is said after it.
       `loyal-mercy` lowers that friend's HP (`BALANCE.loyalMercyHpScale`),
       solo only (a party's HP must match on every client).
-    - **The Stellar Lamp lit floors** are not staged: the Chasm's floors
-      play at the descent's band. The graypatch floors are built since
-      2026-12-14 (`descent-silence.ts`, its rows in
-      `descent-silence.config.ts`): on the story descent the color washes
-      out from B25F to all gray on B39F, and the floor music is gone from
-      B30F, by §8's floors (§12's sound table cuts it at B25F; §8 wins).
-      The dungeon plays no footstep sounds, so B35F has nothing to silence.
-      B40F, the Keeper's floor, and free play are untouched.
+    - **The Stellar Lamp lit floors** are not staged as a set: the Chasm's
+      floors play at the descent's band. The darkness itself is real since
+      2026-12-14: without the Lamp (`act4.terapagos` played, read from each
+      client's own save) B30F to B39F play as dark floors, and with it they
+      are lit (`StoryDescentDef.dark` in `story-descents.config.ts`). The
+      graypatch floors are built since 2026-12-14 (`descent-silence.ts`, its
+      rows in `descent-silence.config.ts`): on the story descent the color
+      washes out from B25F to all gray on B39F, and the floor music is gone
+      from B30F, by §8's floors (§12's sound table cuts it at B25F; §8
+      wins). The dungeon plays no footstep sounds, so B35F has nothing to
+      silence. B40F, the Keeper's floor, and free play are untouched.
     - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
       Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
       silhouette under a lamp's glow (§24); the lifting of the hoard is
@@ -1472,9 +1477,6 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
       counts "One, two." (the without-Tyranitar line), and the walk's
       "Tyranitar walks with the team" is not staged.
-    - **A party member who has not reached the festival** sees Pecharunt's
-      scene only if the starter's save calls for it (the party word); there
-      is no template boss for them.
     - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
       yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
       bargain, the chalk star). Post-game slot 2 and campaign beacons are
@@ -1498,7 +1500,18 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
   save; Phase 2, the unbinding and the farewell then play **per client**,
   each player's own Partner and their own choices, and the run ends for
   everyone at once ("This part is yours."). A member before that beat sees
-  the template boss and no scene.
+  the template boss and no scene. **Built** (2026-12-14, #6488): the
+  "template boss" is the row's wild pair (`PECHARUNT_WILD_FIRST` /
+  `_REVISIT`). The `silent-chasm` row names the beat a follower's own save
+  needs before it takes the party's scene (`partyNeeds: 'act4.festival'`),
+  and `partySceneBeat` (`party-story.ts`) hands a follower without it no
+  scene beat. Its outcome is `none`: nothing witnessed, no `alsoPlays`, no
+  choice written. The run's length and Phase 1's crew stay the party's (the
+  descent comes from the party word), so only the scene and the save's
+  writes differ. Vow 3 is asked per player (`local: true`), so no vote waits
+  on that member, and since the party's scene orders only its phases, a
+  shorter scene on one client holds nobody: the fight waits for readers
+  (`readerHoldMs`), and the run's end needs no other client's `done`.
 - **The Loyal Three waves** read the host's `loyal-mercy` for timing (the
   host drives combat, doc 55); each guest's own answers are recorded on
   their save.
@@ -1899,9 +1912,17 @@ subtree. The act card is `story.campaign.act4.card.*`.
 13. **Part 2's staging** (§15 item 20): the Lantern Festival is at the
     Landing pond under the night grade, to the festival's night track; the
     walk and the epilogue's post play in the square by day; the well and
-    the Return's first half at dusk; three seats, Names, Evensong and the
-    Return's hill over paintings (`hill-dusk`, `guild-hall`,
-    `partner-town-dusk`; over black when decided).
+    the Return's first half at dusk; Names and Evensong over paintings
+    (`guild-hall`, `partner-town-dusk`; over black when decided). Three
+    seats and the Return's hill were over `hill-dusk` too; since 2026-12-14
+    both sit on the square's own hill, A1-6's set (item 13 of §15): the
+    evening's amber and violet over the live map, the camera up-slope, the
+    cast seated facing the town (`hill-set.ts`, shared with A1-6's
+    `playVignetteBell`). Alakazam walks up the slope to the middle place,
+    the tail flame flares over the ridge, the hero hops where they sit and
+    the Partner leans in; under Reduce motion there are no walks and no
+    fades. `hill-dusk` left the backdrop table and its allowlist; the CDN
+    keeps the file.
 14. **Pecharunt's scene carries Movement 5's end and the credits** in one
     Keeper scene: the outro is Phase 2, the unbinding, the trio, "Keep it."
     and the farewell; the outro choice is Vow 3; the `after` block is the
@@ -2365,9 +2386,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 
 - #6487 **The Vow UI and the Team Log's last page** (item 12): Vow 3 is
   Pecharunt's outro choice; the screen is doc 68 §3.4's.
-- #6488 **A party member before the festival** at Pecharunt (§16.1): there
-  is no per-member scene or template boss for them; they see the starter's
-  scene through the party word.
+- #6488 done **A party member before the festival** at Pecharunt (§16.1):
+  they meet the wild Pecharunt, and their save keeps nothing of the finale.
 - #6490 **Quests gated on a beat** (item 16): `StoryQuestDef.requires` has no
   beat, so `loyal-three-rumor` and `loyal-three-hunt` have not moved to a
   Lastlight board.

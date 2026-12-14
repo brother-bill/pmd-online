@@ -37,6 +37,7 @@ import { FakeMediaMatcher } from '../../../../../../testing/fake-media-matcher';
 import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.config';
 import { getTownFeature } from '../../../../../shared/config/town/town-features';
 import { enInstant } from '../../../../../../testing/en-pack';
+import { placementFor, REGIONS } from '../../../../../shared/config/regions/regions.config';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { StoryDirectorService } from '../../../../story/services/story-director.service';
 import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
@@ -1413,5 +1414,100 @@ describe('BulletinBoardDialogComponent', () => {
         expect(owed.size).toBe(items);
         // Every request either path made named one of those ids.
         for (const [request] of grant.mock.calls) expect(owed.has(request.id)).toBe(true);
+    });
+
+    /**
+     * A region map's board (doc 68 §5, #6491): the square's postings scoped
+     * to that region's dungeons, under the region's name. The Expeditions
+     * tab, the rescue codes and the Daily Descent stay on the square's board.
+     */
+    describe('scoped to one region', () => {
+        const regionOf = (mission: Mission) => placementFor(mission.dungeonId)?.regionId;
+        let board: Mission[];
+
+        beforeEach(() => {
+            vi.useFakeTimers({ toFake: ['Date'] });
+            vi.setSystemTime(new Date('2026-10-05T01:30:00Z'));
+            onTestFinished(() => {
+                vi.useRealTimers();
+            });
+            board = generateDailyBoard(gameDayKey(new Date()));
+            // The region's short name is read too, as a player reads it.
+            TestBed.overrideProvider(TranslationService, {
+                useValue: {
+                    instant: (key: string, params?: Record<string, unknown>) =>
+                        key.startsWith('dungeon_select.region.') ? enInstant(key, params) : boardInstant(key, params),
+                },
+            });
+        });
+
+        function openFor(regionId: string): void {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: { regionId } });
+        }
+
+        const rowIds = (): string[] => fixture.componentInstance['rows']().map((row: { id: string }) => row.id);
+        const tabLabels = (el: HTMLElement) => [...el.querySelectorAll('.tab')].map(tab => tab.textContent!.trim());
+
+        it("lists only the day's postings in the region, under the region's name", async () => {
+            const regionId = regionOf(board[0])!;
+            const region = REGIONS.find(r => r.id === regionId)!;
+            openFor(regionId);
+            const el = await render();
+            const short = enInstant(`${region.keyBase}.short`);
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe(`${short} Notice Board`);
+            expect(rowIds()).toEqual(board.filter(m => regionOf(m) === regionId).map(m => m.id));
+            expect(rowIds().length).toBeLessThanOrEqual(board.length);
+        });
+
+        it('leaves the square board unchanged with no region', async () => {
+            const el = await render();
+            expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('Bulletin Board');
+            expect(rowIds()).toEqual(board.map(m => m.id));
+            expect(tabLabels(el)).toContain('Expeditions');
+        });
+
+        it('says a region with nothing posted has nothing, in its own line inside the list', async () => {
+            const bare = REGIONS.find(r => !board.some(m => regionOf(m) === r.id))!;
+            expect(bare, 'every region has a posting today: pick another day').toBeDefined();
+            openFor(bare.id);
+            const el = await render();
+            const rows = el.querySelectorAll('.missions li');
+            expect(rows).toHaveLength(1);
+            expect(rows[0].classList.contains('empty')).toBe(true);
+            expect(rows[0].textContent!.trim()).toBe(`Nothing is posted for ${enInstant(`${bare.keyBase}.short`)} right now.`);
+        });
+
+        it('scopes the Accepted tab by the posting\'s dungeon', async () => {
+            const inside = board[0];
+            const regionId = regionOf(inside)!;
+            const outside = board.find(m => regionOf(m) !== regionId);
+            expect(outside, "today's board is one region's").toBeDefined();
+            missionDocs = [inside, outside!].map(mission => ({
+                id: mission.id,
+                boardDate: gameDayKey(new Date()),
+                missionJson: mission,
+                status: 'accepted',
+                progress: {},
+                acceptedAt: '2026-10-05T01:00:00.000Z',
+            }));
+            openFor(regionId);
+            const el = await render();
+            clickTab(el, 'Accepted');
+            expect(rowIds()).toEqual([inside.id]);
+        });
+
+        it('keeps the Expeditions tab, the rescue codes and the Daily Descent on the square', async () => {
+            TestBed.overrideProvider(ProgressService, {
+                useValue: { highestUnlockedIndex: () => 1, clearedIds: () => new Set(), isUnlocked: () => true, isCleared: () => true },
+            });
+            openFor(regionOf(board[0])!);
+            const el = await render();
+            expect(tabLabels(el)).toEqual(['Daily', 'Story', 'Rescues', 'Accepted']);
+            expect(el.querySelector('[data-board-seeded]')).toBeNull();
+            clickTab(el, 'Rescues');
+            expect(rowIds()).not.toContain('rescue-codes');
+            // Signed out, the reason is still the rescue board's own.
+            expect(el.querySelector('.missions li.empty')!.textContent).toContain('Sign in');
+        });
     });
 });

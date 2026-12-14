@@ -8,13 +8,14 @@ import { parkedDescentBeat } from './parked-descent';
 import { startPartyRun, type PartyRunStartDeps } from './party-run-start';
 import { DungeonRunService } from '../../../dungeon/services/dungeon-run.service';
 import type { PmdRunState } from '../../../../core/services/database/database.service';
-import { getDungeonById, type DungeonDef } from '../../../../shared/config/dungeon-registry';
+import { darknessForFloor, getDungeonById, type DungeonDef } from '../../../../shared/config/dungeon-registry';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
 import { playableBeats } from '../../../story/lib/campaign';
 import { ACT4_CAMPAIGN, ACT4_MOVEMENTS, ACT4_TWO_SEATS_AFTER } from '../../../story/lib/campaigns/act4.campaign';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
+import { PLAYED_BEATS } from '../../../story/services/played-beats';
 
 /**
  * A parked expedition resumes as what it WAS (owner 2026-11-04): a
@@ -115,7 +116,7 @@ describe('a parked expedition resumes as the descent it was parked as', () => {
         const store = TestBed.inject(DungeonTurnStore);
         store.startDungeon();
         run.startRun(SIDE_PATH, 1);
-        run.applyStoryDescent(beat);
+        await run.applyStoryDescent(beat);
         const saveRunState = vi.fn(async (_state: Omit<PmdRunState, 'id' | 'updatedAt'>) => {});
         const scene = {
             run,
@@ -224,13 +225,13 @@ describe('a save at each Act 4 movement, across the per-movement road (R59)', ()
         for (const id of seed) expect(open.has(id), id).toBe(true);
     });
 
-    it.each(SAVES)("$movement: a story run of every Keeper due is that Keeper's descent, never the full depth", save => {
+    it.each(SAVES)("$movement: a story run of every Keeper due is that Keeper's descent, never the full depth", async save => {
         for (const descent of STORY_DESCENTS) {
             const beat = keeperDue(save, descent.dungeonId);
             if (!beat) continue;
             const def = getDungeonById(descent.dungeonId)!;
             run.startRun(def, 1);
-            run.applyStoryDescent(beat);
+            await run.applyStoryDescent(beat);
             expect(run.descent()?.beat, descent.dungeonId).toBe(descent.beat);
             expect(run.totalFloors(), descent.dungeonId).toBe(descent.floors - 1);
             expect(run.totalFloors()).toBeLessThan(def.floors);
@@ -259,5 +260,53 @@ describe('a save at each Act 4 movement, across the per-movement road (R59)', ()
     it.each(SAVES)('$movement: what the act still asks for is only its descents', save => {
         const required = ACT4_MOVEMENTS.flatMap(m => m.requiredDungeons).filter(id => !save.clears.includes(id));
         for (const id of required) expect(STORY_DESCENTS.some(d => d.dungeonId === id), id).toBe(true);
+    });
+});
+
+/**
+ * The Chasm's B30F to B39F are dark unless the team holds the Stellar Lamp
+ * (doc 71 §8), the `act4.terapagos` beat. A descent parked inside the band
+ * resumes on its floor with its length unchanged either way; only the
+ * darkness reads the Lamp.
+ */
+describe('a Chasm descent parked in its dark band (doc 71 §8)', () => {
+    /** Resume a descent parked on `floor`; `atScene` is B35F's darkness when the scene change is asked for. */
+    async function resumeChasm(lamp: boolean, floor: number) {
+        TestBed.configureTestingModule({
+            providers: [{ provide: PLAYED_BEATS, useValue: { hasBeat: async (beat: string) => lamp && beat === 'act4.terapagos' } }],
+        });
+        const run = TestBed.inject(DungeonRunService);
+        let atScene: string | null = null;
+        const hub = {
+            run,
+            session: { isActive: () => false },
+            storyDirector: { bossBeatAt: async () => PECHARUNT },
+            changeScene: vi.fn(() => {
+                atScene = darknessForFloor(run.dungeon(), floor);
+            }),
+        } as unknown as HubWorldScene;
+        await HubWorldScene.prototype['launchFrozenRun'].call(hub, CHASM, parked(CHASM, floor, PECHARUNT));
+        return { run, atScene };
+    }
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    it.each([false, true])('resumes on B35F as the 40-floor descent, Lamp or not (lamp: %s)', async lamp => {
+        const { run } = await resumeChasm(lamp, 35);
+        expect(run.consumeResume()!.floor).toBe(35);
+        expect(run.descent()?.beat).toBe(PECHARUNT);
+        expect(run.totalFloors()).toBe(39);
+    });
+
+    it('without the Lamp, the floor it resumes on is dark', async () => {
+        const { run, atScene } = await resumeChasm(false, 35);
+        expect(atScene).toBe('dark');
+        expect(darknessForFloor(run.dungeon(), 35)).toBe('dark');
+    });
+
+    it('with the Lamp, it is lit before the scene is asked for', async () => {
+        const { run, atScene } = await resumeChasm(true, 35);
+        expect(atScene).toBe('none');
+        expect(darknessForFloor(run.dungeon(), 35)).toBe('none');
     });
 });
