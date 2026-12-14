@@ -608,6 +608,17 @@ export const BALANCE = {
      */
     descentMusicFadeMs: 2500,
     /**
+     * Giratina's turned and inverted arena (doc 70 §14 item 11,
+     * `inverted-arena.ts`; the HP shares that turn it are its config row).
+     * `quarterTurnMs`: one 90° turn of the view, eased at a steady speed,
+     * so the 90° to 180° step and the turn back from 180° on the last hit
+     * take one and two of these. `invertMs`: the colors going negative as
+     * the fight opens, and coming back as it ends. `swayPeriodMs` and
+     * `swayDegrees`: one swing of a hanging prop, there and back, and how
+     * far it swings each way.
+     */
+    invertedArena: { quarterTurnMs: 900, invertMs: 500, swayPeriodMs: 5200, swayDegrees: 6 },
+    /**
      * Players one party holds, self included (doc 50 §7a.7). THE party cap:
      * `PartySessionService`'s admission count, the dojo's ffa seats, the
      * boss arena's spawn slots, the retired cutscene channel's roster parse
