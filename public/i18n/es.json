@@ -677,6 +677,21 @@
                 }
             }
         },
+        "creditsRoll": {
+            "vows": "Tus promesas, con tus propias palabras",
+            "vow": {
+                "1": "La primera promesa",
+                "2": "La segunda promesa",
+                "3": "Lo último que dijiste"
+            },
+            "pause": "Pausar",
+            "resume": "Reanudar",
+            "previous": "Anterior",
+            "next": "Siguiente",
+            "continue": "Continuar",
+            "pageOf": "{{page}} de {{count}}",
+            "more": "Todas las licencias, versiones y fuentes están en Ajustes, en Créditos."
+        },
         "line": {
             "main": {
                 "name": "Historia principal"
@@ -11409,6 +11424,11 @@
                 "notice": "Descenso diario: ya está la semilla de hoy. 99 pisos, los mismos para todos, un intento. {{status}}.",
                 "open": "Abrir el Descenso diario"
             },
+            "notice-action": {
+                "read": "Leerlo",
+                "pay": "Saldar la cuenta",
+                "pay-hint": "La tarifa se paga en el mostrador que nombra este aviso, no aquí en el tablón."
+            },
             "region": {
                 "title": "Tablón de {{region}}",
                 "empty": "No hay nada publicado para {{region}} por ahora."
@@ -15986,11 +16006,8 @@
                     },
                     "credits": {
                         "1": "El gremio, algún tiempo después. {{partner}} les está contando una historia a los nuevos reclutas.",
-                        "2": "(Pasan los créditos, sobre imágenes de vuestro Diario del equipo.)",
                         "3": "Pues hay una playa.",
-                        "4": "(Cada carta de acto, tres momentos cada una. Cada promesa, con vuestras propias palabras.)",
                         "5": "Y hay alguien boca abajo en la arena, y yo en plan: más te vale estar respirando.",
-                        "6": "(Los nombres siguen pasando.)",
                         "7": "…No, es una historia bonita. Sale una campana.",
                         "8": "Gracias por jugar.",
                         "9": "Quédate un rato. Hay una colina sobre el pueblo."

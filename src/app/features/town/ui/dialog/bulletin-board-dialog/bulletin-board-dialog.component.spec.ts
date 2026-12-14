@@ -38,6 +38,10 @@ import { UI_SHORT_SCREEN_QUERY } from '../../../../../shared/config/ui-scale.con
 import { getTownFeature } from '../../../../../shared/config/town/town-features';
 import { enInstant } from '../../../../../../testing/en-pack';
 import { placementFor, REGIONS } from '../../../../../shared/config/regions/regions.config';
+import { pressActivationKey } from '@singularity/ngx-ui';
+import { StoryDirectorService } from '../../../../story/services/story-director.service';
+import { BOARD_BEAT_SCENES, BOARD_NOTICE_ROWS, type BoardBeatScene } from '../../../lib/board-notice/board-beat-scenes';
+import { NOTICE_ACTION_LABELS, type NoticeDef } from '../../../config/board-notices';
 
 // The board closes itself over the EventBus to reopen the expedition review,
 // and the bus extends Phaser's emitter — slow under jsdom and needing a
@@ -1024,6 +1028,100 @@ describe('BulletinBoardDialogComponent', () => {
         open.click();
         expect(close).toHaveBeenCalledTimes(1);
         expect(emit).toHaveBeenCalledWith(AppEvents.OPEN_SEEDED_ENTRY, { mode: 'daily' });
+    });
+
+    // ─── A notice with an action (doc 70 item 15, #6490) ───
+    // No shipped notice carries one yet: these fixture rows do.
+
+    const ACTION_ROWS: NoticeDef[] = [
+        { id: 'fixture-letter', keyBase: 'story.fixture.letter', requires: {},
+            action: { kind: 'read', beat: 'fixture.letter', labelKey: NOTICE_ACTION_LABELS.read } },
+        { id: 'fixture-fee', keyBase: 'story.fixture.fee', requires: {},
+            action: { kind: 'pay', beat: 'fixture.fee', labelKey: NOTICE_ACTION_LABELS.pay } },
+        { id: 'fixture-no-scene', keyBase: 'story.fixture.no-scene', requires: {},
+            action: { kind: 'read', beat: 'fixture.no-scene', labelKey: NOTICE_ACTION_LABELS.read } },
+        { id: 'fixture-not-due', keyBase: 'story.fixture.not-due', requires: {},
+            action: { kind: 'read', beat: 'fixture.not-due', labelKey: NOTICE_ACTION_LABELS.read } },
+    ];
+
+    function actionNotices(): void {
+        const scene: BoardBeatScene = async () => true;
+        TestBed.overrideProvider(BOARD_NOTICE_ROWS, { useValue: ACTION_ROWS });
+        TestBed.overrideProvider(BOARD_BEAT_SCENES, { useValue: new Map([
+            ['fixture.letter', scene], ['fixture.fee', scene], ['fixture.not-due', scene],
+        ]) });
+        TestBed.overrideProvider(StoryDirectorService, { useValue: {
+            dueBeat: async (beat: string) => (beat === 'fixture.not-due' ? null : { beat: { id: beat } }),
+            moment: async () => ({ due: null, nudgeKeys: [] }),
+        } });
+    }
+
+    const noticeCard = (el: HTMLElement, id: string) => el.querySelector<HTMLElement>(`[data-board-notice="${id}"]`)!;
+    const noticeButton = (el: HTMLElement, id: string) =>
+        noticeCard(el, id).querySelector<HTMLButtonElement>('[data-board-notice-action]');
+
+    it("puts a notice's action on its card as the game's secondary button, labeled from the pack", async () => {
+        actionNotices();
+        const el = await render();
+        const read = noticeButton(el, 'fixture-letter')!;
+        expect(noticeCard(el, 'fixture-letter').getAttribute('role')).toBe('note');
+        expect(noticeCard(el, 'fixture-letter').textContent).toContain('story.fixture.letter.notice');
+        expect(read.tagName).toBe('BUTTON');
+        expect(read.type).toBe('button');
+        expect(read.hasAttribute('libgamebtn')).toBe(true);
+        expect(read.getAttribute('variant')).toBe('secondary');
+        expect(read.textContent!.trim()).toBe(enInstant('story.board.notice-action.read'));
+        expect(read.disabled).toBe(false);
+        expect(read.hasAttribute('aria-describedby')).toBe(false);
+        expect(noticeCard(el, 'fixture-letter').querySelector('.pay-hint')).toBeNull();
+    });
+
+    it('says a pay notice is paid at the counter it names, and describes its button with that', async () => {
+        actionNotices();
+        const el = await render();
+        const pay = noticeButton(el, 'fixture-fee')!;
+        expect(pay.textContent!.trim()).toBe(enInstant('story.board.notice-action.pay'));
+        const hint = noticeCard(el, 'fixture-fee').querySelector<HTMLElement>('.pay-hint')!;
+        expect(hint.textContent!.trim()).toBe(enInstant('story.board.notice-action.pay-hint'));
+        expect(pay.getAttribute('aria-describedby')).toBe(hint.id);
+        expect(el.querySelectorAll(`[id="${hint.id}"]`)).toHaveLength(1);
+    });
+
+    it('shows no button for a beat with no scene or not due, and still pins the notice', async () => {
+        actionNotices();
+        const el = await render();
+        for (const id of ['fixture-no-scene', 'fixture-not-due']) {
+            expect(noticeCard(el, id).textContent).toContain(`story.fixture.${id.slice('fixture-'.length)}.notice`);
+            expect(noticeButton(el, id), id).toBeNull();
+        }
+    });
+
+    it('presses the action by pointer, Enter and Space, and the summary counts its notice', async () => {
+        actionNotices();
+        const pressed = vi.spyOn(BulletinBoardDialogComponent.prototype as unknown as { playNoticeAction(note: unknown): Promise<void> },
+            'playNoticeAction').mockResolvedValue(undefined);
+        onTestFinished(() => pressed.mockRestore());
+        const el = await render();
+        const read = noticeButton(el, 'fixture-letter')!;
+        // The pad's A presses the focused control the same way: it is a
+        // native, focusable button in the notes region.
+        read.focus();
+        expect(document.activeElement).toBe(read);
+        read.click();
+        expect(pressActivationKey(read, 'Enter')).toBe(true);
+        expect(pressActivationKey(read, ' ')).toBe(true);
+        expect(pressed).toHaveBeenCalledTimes(3);
+        for (const [note] of pressed.mock.calls) expect(note).toEqual(expect.objectContaining({ id: 'fixture-letter' }));
+    });
+
+    it('grays every action out once one is pressed: one handoff per board', async () => {
+        actionNotices();
+        const el = await render();
+        const instance = fixture.componentInstance as unknown as { noticeActionRequested: { set(value: boolean): void } };
+        instance.noticeActionRequested.set(true);
+        fixture.detectChanges();
+        expect(noticeButton(el, 'fixture-letter')!.disabled).toBe(true);
+        expect(noticeButton(el, 'fixture-fee')!.disabled).toBe(true);
     });
 
     it('pins no Daily Descent before Tiny Woods is cleared', async () => {
