@@ -60,6 +60,10 @@ export interface SceneEmoteStageDeps {
      * sheet over the same body. Best-effort, as the particle itself is.
      */
     onParticle?(speakerId: string, sheetKey: string, at: { x: number; y: number }, head: { x: number; y: number }): void;
+    /** A sound that rings once as this speaker's emote starts (`EmoteStageHooks.accentSfx`). */
+    accentSfx?(speakerId: string): string | null;
+    /** Plays what `accentSfx` names; omit and no emote makes a sound. */
+    playSfx?(key: string): void;
 }
 
 export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
@@ -96,6 +100,8 @@ export function createSceneEmoteStage(deps: SceneEmoteSpeakerDeps): EmoteStage {
             : undefined,
         delay: (ms, cb) => void scene.time.delayedCall(ms, cb),
         reducedMotion: deps.reducedMotion,
+        ...(deps.accentSfx ? { accentSfx: (id: string) => deps.accentSfx!(id) } : {}),
+        ...(deps.playSfx ? { playSfx: (key: string) => deps.playSfx!(key) } : {}),
     });
 }
 

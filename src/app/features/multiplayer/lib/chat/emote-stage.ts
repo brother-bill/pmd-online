@@ -70,6 +70,15 @@ export interface EmoteStageHooks {
     delay(ms: number, cb: () => void): void;
     /** App reduced-motion opt-out: shorten the hold (doc 23 §11.2). */
     reducedMotion?: boolean;
+    /**
+     * A sound that rings with this speaker's emotes, or null for none: a
+     * small cosmetic the scene decides (the town's held bell, doc 71 §15
+     * item 15). Asked once per `perform`, so it rings when the emote starts
+     * and never on a looping row's repeats, which are the body's own.
+     */
+    accentSfx?(speakerId: string): string | null;
+    /** Play a one-shot sound by key, best-effort; what `accentSfx` names goes here. */
+    playSfx?(key: string): void;
 }
 
 /**
@@ -122,6 +131,7 @@ export class EmoteStage {
      */
     perform(speakerId: string, def: EmoteDef, name: string): void {
         this.waiting.delete(speakerId);
+        this.playAccent(speakerId);
         try {
             switch (def.kind) {
                 case 'anim':
@@ -139,6 +149,23 @@ export class EmoteStage {
             // Last resort: the name in a bubble still tells the party who
             // did what, which is the whole point of the gesture.
             this.hooks.bubble(speakerId, name);
+        }
+    }
+
+    /**
+     * The speaker's accent sound, once, as the emote starts. Kept out of the
+     * emote's own try: a sound that fails must not turn the emote into its
+     * last-resort name bubble, and the emote must not lose its sound to a
+     * bubble that fails.
+     */
+    private playAccent(speakerId: string): void {
+        const play = this.hooks.playSfx;
+        if (!play) return;
+        try {
+            const key = this.hooks.accentSfx?.(speakerId);
+            if (key) play(key);
+        } catch {
+            // A cosmetic: the emote goes on without it.
         }
     }
 

@@ -192,6 +192,24 @@ describe('SceneChatLayer — an emote particle reported for a second renderer (g
  * is standing here. Nobody here, nothing said; a plain line is the chat
  * panel's to announce, never the room's.
  */
+describe('SceneChatLayer — an emote\'s accent sound (doc 71 §15 item 15)', () => {
+    it('plays what the room names for the speaker, once per emote, and never for a chat line', () => {
+        const stub = stubScene();
+        const played: string[] = [];
+        const layer = new SceneChatLayer({
+            scene: stub.scene,
+            body: key => ({ self: { sprite: sprite(1, 1) }, 'peer-a': { sprite: sprite(9, 9) } })[key] ?? null,
+            createBubble: () => ({ setPosition: () => undefined, destroy: vi.fn() }),
+            accentSfx: speakerId => (speakerId === 'self' ? 'EVT_Bell' : null),
+            playSfx: key => void played.push(key),
+        });
+        layer.receive({ speakerId: 'self', text: 'Happy', emoteId: 'emoji.happy' });
+        layer.receive({ speakerId: 'peer-a', text: 'Happy', emoteId: 'emoji.happy' });
+        layer.receive({ speakerId: 'self', text: 'hello' });
+        expect(played).toEqual(['EVT_Bell']);
+    });
+});
+
 describe('SceneChatLayer — an emote performed here is announced', () => {
     function announcing(bodies: Record<string, SceneChatBody>) {
         const stub = stubScene();
