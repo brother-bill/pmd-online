@@ -616,6 +616,11 @@ const ROAD_BY_DUNGEON: ReadonlyMap<string, StoryRoadDef> = new Map(
     STORY_ROADS.flatMap(road => road.dungeonIds.map(id => [id, road] as const)),
 );
 
+/** The story road a dungeon lies on (`STORY_ROADS`), or undefined for the many that are on none. */
+export function storyRoadOf(dungeonId: string): StoryRoadDef | undefined {
+    return ROAD_BY_DUNGEON.get(dungeonId);
+}
+
 /** The road's way in to one of its doors: the road drawn, and whatever else that door needs. */
 function roadGate(road: StoryRoadDef, dungeonId: string): Gate {
     const extra = road.alsoNeeds?.[dungeonId];
