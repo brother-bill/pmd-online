@@ -3,7 +3,7 @@ import type { ActCompleteData } from '../../../story/ui/dialog/act-complete-dial
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { BACKDROP_UNDER_CAST_DEPTH, castLines, lightScene, overBlack, sceneLine, sceneThought, type HeldBlack, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
 import { overBackdrop, placeStoryProp, type StoryBackdrop } from '../../../story/scenes/story-backdrops';
-import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { stageDirection, type CutsceneAnimationDecl, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { offViewClearancePx } from '../../../../shared/lib/cutscene-stage/off-view';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
@@ -25,6 +25,7 @@ import { cueLines, pairRoles, paintingAnimations, paintingRole, PaintingCast, ty
 import { storyMapCues, type StoryMapCue } from '../../lib/story-map/story-map';
 import { STORY_MAP_STEPS } from '../../lib/story-map/story-map-views';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
+import { HILL_SET, raiseHillSet, type HillSet } from './hill-set';
 
 // stage-audit: features/town/scenes/hub-world/act4-walk-cutscene.spec.ts
 // stage-audit: features/town/scenes/hub-world/act4-stone-hill-cutscene.spec.ts
@@ -67,17 +68,17 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  *   Staged on the square: the pair walks from the walker to the gate past
  *   the Old Well, the keepers turn at their stations and the rest of the
  *   town lines the road (`playWalk`).
- * - A4-6b "Three seats": the hill at dusk, over its painting (no hill set),
- *   Tyranitar and Starly in the first place and Alakazam walking up to the
- *   middle one (`THREE_SEATS_STAGING`), with `alakazam-charter`'s extra
- *   exchange.
+ * - A4-6b "Three seats": the hill at dusk, on the square's own hill as A1-6
+ *   set it (`hill-set.ts`, doc 71 §15 item 13): Tyranitar and Starly in the
+ *   first place and Alakazam walking up to the middle one
+ *   (`THREE_SEATS_MARKS`), with `alakazam-charter`'s extra exchange.
  * - A4-6c "The Return": staged at the Old Well at dusk (`RETURN_WELL_STAGING`):
  *   the walker hidden, the Partner on the rim, the town's voices said by
  *   name with their faces (`ACT4_RETURN_VOICE_CAST`), the hero's kitchen on
  *   a blank stage with the choice to go back (`RETURN_CROSSING_CHOICE`), the
  *   bell heard, then the hero down the hill path with it ringing; then the
- *   hill over its painting with the pair sitting on it and the tail flame
- *   (`RETURN_HILL_STAGING`), Vow 3's echo; then the act card
+ *   square's hill (A1-6's set) with the pair sitting on it and the tail
+ *   flame (`RETURN_HILL_MARKS`), Vow 3's echo; then the act card
  *   (`ACT4_COMPLETE_CARD`).
  * - The epilogue (A4-7a to A4-7d): Nib's name (over the guild hall
  *   painting, the guild on it: `NAMES_STAGING`), the post (`chime-post`,
@@ -1384,85 +1385,153 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
 }
 
 /**
- * A4-6b's marks on the `hill-dusk` painting (painting px): three places in a
- * row on the hilltop, their backs to the camera, looking out over the town.
- * Tyranitar sits in the first with Starly on his head; Alakazam walks up from
- * off the right of the frame (`from`, not checked: where he comes in from)
- * and sits in the middle one. The third (`third`) stays empty.
+ * A4-6b's marks on the square's hill (`HILL_SET`, world px from
+ * `ctx.hill()`, A1-6's set): three places in a row on the hilltop, looking
+ * out over the town below. Tyranitar sits in the first with Starly on his
+ * head; Alakazam walks up the slope from the east (`from`, in frame, where
+ * he fades in as he sets out) and sits in the middle one. The third
+ * (`third`) stays empty.
  */
-export const THREE_SEATS_STAGING = {
-    tyranitar: { at: { x: 146, y: 128 }, facing: 'up' },
-    starly: { at: { x: 146, y: 108 }, facing: 'up' },
-    alakazam: { at: { x: 170, y: 128 }, facing: 'up' },
-    third: { x: 194, y: 128 },
-    from: { x: 340, y: 128 },
-    scale: 0.8,
-} as const;
+export const THREE_SEATS_MARKS = {
+    tyranitar: { x: -30, y: 0 },
+    starly: { x: -30, y: -22 },
+    alakazam: { x: 0, y: 0 },
+    third: { x: 30, y: 0 },
+    from: { x: 96, y: 36 },
+} as const satisfies Record<string, StagePoint>;
+
+/** A4-6b's walk up the hill: Alakazam's pace (px a second, unhurried) and his fade in as he sets out (ms; none under Reduce motion). */
+export const THREE_SEATS_WALK = { walkPxPerSec: 36, fadeInMs: 600 } as const;
 
 /** What A4-6b loads (declared in the scene): Alakazam walks up the hill; Tyranitar and Starly sit and turn. */
-export const THREE_SEATS_ANIMATIONS: CutsceneAnimationDecl = paintingAnimations([
-    { species: ACT4_SQUARE_CAST.tyranitar.species },
-    { species: ACT4_SQUARE_CAST.starly.species },
-    { species: ACT4_SQUARE_CAST.alakazam.species, walks: true },
+export const THREE_SEATS_ANIMATIONS: CutsceneAnimationDecl = declareAnimations([
+    { species: ACT4_SQUARE_CAST.tyranitar.species, animations: SPRITE_STILL_ANIMATIONS },
+    { species: ACT4_SQUARE_CAST.starly.species, animations: SPRITE_STILL_ANIMATIONS },
+    { species: ACT4_SQUARE_CAST.alakazam.species, animations: CUTSCENE_WALK_ANIMATIONS },
 ]);
 
 /**
- * A4-6b, mid-credits: the hill at dusk, over its painting, with the three
- * places on it (`THREE_SEATS_STAGING`); `alakazam-charter`. Alakazam walks
- * up on "Footsteps." and sits in the middle place; he turns to the empty
- * third on "looks at the third place", Tyranitar turns to him for "Leave
- * it?", and both look out over the town again on "Leave it."
+ * Hide a body that is about to set out, and hand back what fades it in
+ * where it stands, its shadow with it (a walk on in frame: Alakazam up the
+ * hill, the hero down the path to the well).
  */
-export function playThreeSeats(ctx: Act2SquareContext, opts: { paidCharter: boolean }): Promise<void> {
+function waitingToSetOut(ctx: Act2SquareContext, actor: StageActor, ms: number): () => void {
+    const shadowAlpha = actor.shadow.alpha;
+    actor.sprite.setAlpha(0);
+    actor.shadow.setAlpha(0);
+    return () => {
+        ctx.scene.tweens.add({ targets: actor.sprite, alpha: 1, duration: ms });
+        ctx.scene.tweens.add({ targets: actor.shadow, alpha: shadowAlpha, duration: ms });
+    };
+}
+
+/**
+ * A4-6b, mid-credits: the hill at dusk, on the square's own hill as A1-6
+ * set it (`raiseHillSet`, doc 71 §15 item 13), with the three places on it
+ * (`THREE_SEATS_MARKS`); `alakazam-charter`. The walker hides; Tyranitar
+ * and Starly sit in the first place, facing the town. Alakazam fades in down
+ * the slope and walks up on "Footsteps.", to sit in the middle place; he
+ * turns to the empty third on "looks at the third place", Tyranitar turns to
+ * him for "Leave it?", and both look out over the town again on "Leave it."
+ * The map is on screen on the lines that talk about it
+ * (`STORY_MAP_STEPS.threeSeats`). Reduce motion: no fades and no walk,
+ * Alakazam already in his place.
+ */
+export async function playThreeSeats(ctx: Act2SquareContext, opts: { paidCharter: boolean }): Promise<void> {
+    const { stage, director } = ctx;
+    const lines = linesFor(ctx);
+    const say = (table: readonly SceneLine[], cues: LineCues = {}) =>
+        cueLines(cueLines(lines(table), storyMapCues(ctx.map, table, STORY_MAP_STEPS.threeSeats)), cues);
     const L = ACT4_SQUARE_LINES.threeSeats;
-    const S = THREE_SEATS_STAGING;
+    const M = THREE_SEATS_MARKS;
     const C = ACT4_SQUARE_CAST;
-    const blocks = [L.open, L.talk, ...(opts.paidCharter ? [L.pay] : []), L.close];
-    const talk = blocks.indexOf(L.talk);
-    const pay = opts.paidCharter ? blocks.indexOf(L.pay) : -1;
-    return toldOverBackdrop(ctx, blocks, 'hill-dusk', {
-        map: STORY_MAP_STEPS.threeSeats,
-        cast: {
-            roles: {
-                tyranitar: paintingRole(C.tyranitar, S.tyranitar, S.scale),
-                starly: paintingRole(C.starly, S.starly, S.scale),
-                alakazam: paintingRole(C.alakazam, { at: S.from, facing: 'left' }, S.scale),
-            },
-            animations: THREE_SEATS_ANIMATIONS,
-            cues: (cast, block) =>
-                block === 0
-                    ? { 1: () => void cast.move('alakazam', S.alakazam.at, 'up', { ms: 3200 }) }
-                    : block === talk
-                      ? {
-                            0: () => cast.face('alakazam', 'up'),
-                            2: () => cast.face('alakazam', 'right'),
-                            3: () => cast.face('tyranitar', 'right'),
-                            4: () => {
-                                cast.face('alakazam', 'up');
-                                cast.face('tyranitar', 'up');
-                            },
-                        }
-                      : block === pay
-                        ? { 0: () => void cast.emote('alakazam', '…') }
-                        : {},
-        },
-    });
+    const still = ctx.reducedMotion();
+    const camera = ctx.scene.cameras.main;
+    let set: HillSet | null = null;
+    let faded = false;
+    try {
+        await stage.ensureLoaded(THREE_SEATS_ANIMATIONS);
+        set = await raiseHillSet({ scene: ctx.scene, stage, hill: ctx.hill(), still });
+        ctx.setPlayerVisible(false);
+        const hill = set;
+        const tyranitar = await hill.seat(C.tyranitar.species, M.tyranitar);
+        // Starly on his head, to the end.
+        await hill.seat(C.starly.species, M.starly, { footing: 'air' });
+        const seat = hill.at(M.alakazam);
+        const alakazam = await hill.seat(C.alakazam.species, still ? M.alakazam : M.from, {
+            facing: still ? HILL_SET.facing : stageDirection(-M.from.x, -M.from.y),
+            walkSpeed: THREE_SEATS_WALK.walkPxPerSec,
+        });
+        const setOut = alakazam && !still ? waitingToSetOut(ctx, alakazam, THREE_SEATS_WALK.fadeInMs) : null;
+        hill.reveal();
+
+        let walked: Promise<void> = Promise.resolve();
+        await ctx.say(
+            say(L.open, {
+                // "Footsteps. Alakazam walks up the hill, sits down in the middle place"
+                1: () => {
+                    if (!alakazam || !setOut) return;
+                    setOut();
+                    // Awaited after the block; pre-handled so a scene cancelled mid-line leaves no unhandled rejection.
+                    walked = quietOnCancel(alakazam.walkTo(seat).then(() => alakazam.face(HILL_SET.facing)));
+                },
+                // "Tyranitar looks at him for a long time."
+                3: () => tyranitar?.face('right'),
+                // His "…" with nothing to say, and back to the town.
+                4: () => tyranitar?.face(HILL_SET.facing),
+            }),
+        );
+        await walked;
+        alakazam?.face(HILL_SET.facing);
+        await ctx.say(
+            say(L.talk, {
+                0: () => alakazam?.face(HILL_SET.facing),
+                // "(Alakazam looks at the third place, for a while.)"
+                2: () => alakazam?.face('right'),
+                // "Leave it?"
+                3: () => tyranitar?.face('right'),
+                // "Leave it.": both look out over the town again.
+                4: () => {
+                    alakazam?.face(HILL_SET.facing);
+                    tyranitar?.face(HILL_SET.facing);
+                },
+            }),
+        );
+        if (opts.paidCharter) {
+            await ctx.say(
+                say(L.pay, {
+                    0: () => {
+                        if (alakazam) void director.emote(alakazam.sprite, '…', 700);
+                    },
+                }),
+            );
+        }
+        await ctx.say(say(L.close));
+        if (!still) {
+            await fadeCameraOut(camera, 700, CAMERA_FADE_EVENTS);
+            faded = true;
+        }
+    } finally {
+        set?.destroy();
+        stage.destroyAll();
+        ctx.setPlayerVisible(true);
+        ctx.restoreCamera();
+        if (faded) camera.fadeIn(700, 0, 0, 0);
+    }
 }
 
 /** The Vow 3 answer the hill echoes, or null for a save that never answered. */
 export type ThirdVow = (typeof THIRD_VOW_OPTIONS)[number];
 
 /**
- * A4-6c's marks on the `hill-dusk` painting (painting px): the pair sitting
- * side by side on the hilltop where A4-6b's three sat, backs to the camera,
- * looking out over the town; on the dance the Partner leans in (`lean`).
+ * A4-6c's marks on the square's hill (world px from `ctx.hill()`): the pair
+ * sit in A1-6's two seats (`HILL_SET.hero`, `HILL_SET.partner`), where
+ * A4-6b's three sat, looking out over the town; on the dance the Partner
+ * leans in (`lean`, a step toward the hero).
  */
-export const RETURN_HILL_STAGING = {
-    hero: { at: { x: 156, y: 128 }, facing: 'up' },
-    partner: { at: { x: 176, y: 128 }, facing: 'up' },
-    lean: { x: 168, y: 128 },
-    scale: 0.8,
-} as const;
+export const RETURN_HILL_MARKS = {
+    lean: { x: 4, y: 0 },
+} as const satisfies Record<string, StagePoint>;
 
 /**
  * A4-6c's other side (owner 2026-11-29, "how the hero player reunites with
@@ -1486,7 +1555,10 @@ export function returnKitchenAnimations(script: StoryScript): CutsceneAnimationD
 
 /** What A4-6c's hill loads (declared in the scene): the pair sit, turn and hop; the Partner leans in (a short walk). */
 export function returnHillAnimations(script: StoryScript): CutsceneAnimationDecl {
-    return paintingAnimations([{ species: script.cast.hero.species }, { species: script.cast.partner.species, walks: true }]);
+    return declareAnimations([
+        { species: script.cast.hero.species, animations: SPRITE_STILL_ANIMATIONS },
+        { species: script.cast.partner.species, animations: CUTSCENE_WALK_ANIMATIONS },
+    ]);
 }
 
 /**
@@ -1538,12 +1610,14 @@ export function returnWellAnimations(script: StoryScript): CutsceneAnimationDecl
  * (`RETURN_CROSSING_CHOICE`). Back at the well the bell is heard before the
  * sprite (doc 13 §9): the ring, the Partner turning round with a "!", then
  * the hero coming down the hill path to the well with the bell ringing in
- * their paw (a ♪ over them). Then the hill, over its painting (a tail flame
- * on the ridge as a flare), with the pair sitting on it
- * (`RETURN_HILL_STAGING`), Vow 3's echo (the Partner turns to the hero for
- * it) and the little dance (the hero hops where they sit, and the Partner
- * leans in). Reduced motion: no walk, no fades, the hero set down beside the
- * well. A sprite that does not load is left out; every line still plays.
+ * their paw (a ♪ over them). Then the square's own hill, as A1-6 set it
+ * (`raiseHillSet`, doc 71 §15 item 13), with the pair sitting on it facing
+ * the town, a tail flame on the ridge as a flare, Vow 3's echo (the Partner
+ * turns to the hero for it) and the little dance (the hero hops where they
+ * sit, and the Partner leans in, `RETURN_HILL_MARKS`). Reduced motion: no
+ * walk, no fades, no flare and no hop, the hero set down beside the well and
+ * the Partner's lean a cut. A sprite that does not load is left out; every
+ * line still plays.
  * Resolves with the crossing's answer, null when unanswered.
  */
 export async function playReturn(
@@ -1553,7 +1627,6 @@ export async function playReturn(
     const { stage, director, script } = ctx;
     const say = linesFor(ctx);
     const L = ACT4_SQUARE_LINES.return;
-    const S = RETURN_HILL_STAGING;
     const W = RETURN_WELL_STAGING;
     const well = opts.well ?? OLD_WELL_POINT;
     const still = ctx.reducedMotion();
@@ -1566,8 +1639,7 @@ export async function playReturn(
         await fadeCameraOut(camera, 500, CAMERA_FADE_EVENTS);
         dark = true;
     }
-    let black: HeldBlack | null = null;
-    let cast: PaintingCast<'hero' | 'partner'> | null = null;
+    let hill: HillSet | null = null;
     let answer: ReturnCrossing | null = null;
     try {
         ctx.setPlayerVisible(false);
@@ -1622,11 +1694,7 @@ export async function playReturn(
         let walked: Promise<void> = Promise.resolve();
         if (hero && !still) {
             // Faded in as they set out, their shadow with them.
-            const shadowAlpha = hero.shadow.alpha;
-            hero.sprite.setAlpha(0);
-            hero.shadow.setAlpha(0);
-            ctx.scene.tweens.add({ targets: hero.sprite, alpha: 1, duration: W.fadeInMs });
-            ctx.scene.tweens.add({ targets: hero.shadow, alpha: shadowAlpha, duration: W.fadeInMs });
+            waitingToSetOut(ctx, hero, W.fadeInMs)();
             // Awaited after the line; pre-handled so a scene cancelled mid-line leaves no unhandled rejection.
             walked = quietOnCancel(hero.walkTo(beside));
         }
@@ -1644,32 +1712,55 @@ export async function playReturn(
             hero.faceToward(partner.position);
             partner.faceToward(hero.position);
         }
-        black = await overBackdrop(ctx.scene, 'hill-dusk', still ? 0 : 700);
+        // The hill (A1-6's set, `hill-set.ts`): the square fades out on the
+        // pair at the well and in on them sitting up on the hill at evening.
+        hill = await raiseHillSet({ scene: ctx.scene, stage, hill: ctx.hill(), still });
+        dark = !still;
         stage.destroyAll();
-        cast = await PaintingCast.stand(ctx, black, pairRoles(ctx.script, S, S.scale), { still, animations: returnHillAnimations(ctx.script) });
-        const c = cast;
+        // The hill brings its own evening, the same dusk: one, not two.
+        light.destroy();
+        await stage.ensureLoaded(returnHillAnimations(script));
+        const set = hill;
+        const seated = await set.seatPair(script);
+        set.reveal();
+        dark = false;
+        const toHero = (): void => {
+            if (seated.partner && seated.hero) seated.partner.faceToward(seated.hero.position);
+            else seated.partner?.face('left');
+        };
         await ctx.say(say(L.hill));
         // Charizard's tail flame, far off on the ridge: once, and gone.
-        if (!still) await black.flare(0xff8a3d, { peak: 0.35, inMs: 600, holdMs: 500, outMs: 1100 });
+        await set.flare(0xff8a3d, { peak: 0.35, inMs: 600, holdMs: 500, outMs: 1100 });
         // R30: the first thing on the hill is nothing at all; the Partner turns to the hero for it.
-        await ctx.say(cueLines(say(L.seen), { 0: () => c.face('partner', 'left') }));
-        if (opts.vow) await ctx.say(cueLines(say(L[opts.vow]), { 0: () => c.face('partner', 'left') }));
+        await ctx.say(cueLines(say(L.seen), { 0: toHero }));
+        if (opts.vow) await ctx.say(cueLines(say(L[opts.vow]), { 0: toHero }));
         await ctx.say(
             cueLines(say(L.dance), {
-                0: () => c.face('partner', 'left'),
+                0: toHero,
                 // "You do the little dance, sitting down. {{partner}} leans on you."
                 1: () => {
-                    void c.hop('hero', 2);
-                    void c.move('partner', S.lean, 'up-left', { ms: 700 });
+                    void set.hop(seated.hero, 2);
+                    const partner = seated.partner;
+                    if (!partner) return;
+                    const lean = set.at(RETURN_HILL_MARKS.lean);
+                    if (still) {
+                        partner.placeAt(lean);
+                        toHero();
+                    } else {
+                        // Pre-handled: a walk its scene cancelled turns nobody (`quietOnCancel`).
+                        void quietOnCancel(partner.walkTo(lean).then(toHero));
+                    }
                 },
             }),
         );
-        await black.lift(still ? 0 : 900);
+        if (!still) {
+            await fadeCameraOut(camera, 900, CAMERA_FADE_EVENTS);
+            dark = true;
+        }
         return answer;
     } finally {
         if (dark) camera.fadeIn(600, 0, 0, 0);
-        black?.destroy();
-        cast?.dismiss();
+        hill?.destroy();
         stage.destroyAll();
         ctx.setPlayerVisible(true);
         light.destroy();
