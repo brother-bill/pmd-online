@@ -29,6 +29,7 @@ import {
     storyDescentLevel,
     type StoryDescentDef,
 } from '../../story/config/story-descents.config';
+import { PLAYED_BEATS } from '../../story/services/played-beats';
 import { DungeonSpawnTablesService } from './dungeon-spawn-tables.service';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import { floorSeedFrom, freshSeed } from '../../../shared/lib/util/rng';
@@ -333,6 +334,8 @@ export class DungeonRunService implements RunInPlay {
     /** What the run takes from town (`RUN_MEAL`, `RUN_REST`). */
     private readonly meal = inject(RUN_MEAL);
     private readonly rest = inject(RUN_REST);
+    /** This save's played beats: whether a descent's dark band is lit (`applyStoryDescent`). */
+    private readonly playedBeats = inject(PLAYED_BEATS);
 
     /**
      * Well rested (doc 58 §4.2, item 5) for THIS run: the max-belly bonus,
@@ -1259,11 +1262,12 @@ export class DungeonRunService implements RunInPlay {
      */
     private _partyStory: PartyStoryWord | null = null;
 
-    setPartyStory(word: PartyStoryWord | null): void {
+    setPartyStory(word: PartyStoryWord | null): Promise<void> {
         this._partyStory = word;
         // The starter's boss beat decides the descent for every member, so
-        // a party walks the same number of floors (doc 71 §16.1).
-        this.applyStoryDescent(word?.beat ?? null);
+        // a party walks the same number of floors (doc 71 §16.1). Whether its
+        // dark band is lit is this member's own save (`applyStoryDescent`).
+        return this.applyStoryDescent(word?.beat ?? null);
     }
 
     /**
@@ -1271,8 +1275,18 @@ export class DungeonRunService implements RunInPlay {
      * beat one is declared for, or the dungeon's full depth when it is not.
      * Only an expedition of a registry dungeon is ever capped; idempotent,
      * so the solo launch and the party word may both say it.
+     *
+     * The descent and its length are set before the first await, so a
+     * caller that reads `totalFloors()` straight after needs no await. A
+     * descent with a dark band (`StoryDescentDef.dark`, the Chasm's B30F to
+     * B39F, doc 71 §8) starts dark and is swapped for the lit copy once this
+     * save says the band's beat has played; await it before the floor build.
+     * Each client reads its OWN save, the starter's word notwithstanding:
+     * darkness is local presentation (the mask, exploration marking and the
+     * Z-target list, `DungeonTurnState.floorDarkness`), nothing replicated
+     * reads it, so a party's members may see the band differently.
      */
-    applyStoryDescent(beat: string | null): void {
+    async applyStoryDescent(beat: string | null): Promise<void> {
         const current = this._dungeon();
         if (!current || this.capRunKind() !== 'expedition') return;
         const source = getDungeonById(current.id);
@@ -1280,6 +1294,15 @@ export class DungeonRunService implements RunInPlay {
         const descent = storyDescentFor(source.id, beat) ?? null;
         this._descent.set(descent);
         this._dungeon.set(descent ? storyDescentDungeon(source, descent) : source);
+        if (!descent?.dark) return;
+        const lit = await this.playedBeats.hasBeat(descent.dark.litBy).catch((error: unknown) => {
+            // An unreadable save is a team without the Lamp: dark, as unlit.
+            this.crashReports.reportRejection('dungeon-run/descent-lit')(error);
+            return false;
+        });
+        // A run started or re-applied meanwhile owns the dungeon now.
+        if (!lit || this._descent() !== descent || this._dungeon()?.id !== source.id) return;
+        this._dungeon.set(storyDescentDungeon(source, descent, true));
     }
 
     /** Only an expedition carries story: a raid, the pit, a dojo bout and a story run never do. */
