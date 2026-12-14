@@ -7143,6 +7143,7 @@
                 "return": "Volver",
                 "source": {
                     "starvation": "el hambre",
+                    "crash": "el choque al fallar",
                     "recoil": "el retroceso",
                     "contact": "la represalia por contacto",
                     "weather": "el clima",
@@ -18712,6 +18713,7 @@
                 "intercepted": "¡{{name}} interceptó el ataque!",
                 "grit": "¡{{name}} aguantó a pura fuerza de voluntad!",
                 "drained": "¡{{name}} absorbió {{amount}} PS!",
+                "crashed": "¡{{name}} siguió de largo y se estrelló! (−{{amount}} PS)",
                 "recoil": "¡{{name}} se ve afectado por el retroceso!",
                 "mist": "¡{{name}} está protegido por la Neblina!",
                 "move-inert": "{{move}} todavía no tiene efecto.",

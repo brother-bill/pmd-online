@@ -474,6 +474,10 @@ export class FloorHost {
                         }),
                     ];
                 }
+                // A collapsed walk (doc 39 §2.5.1) is still one move: its
+                // `via` rides the one event, and every client fires its
+                // per-step tile triggers along it. Only the landing tile is
+                // checked above, so a race there rolls the whole walk back.
                 return this.spendAndMaybeAdvance(state, [
                     this.emit({
                         kind: 'peerMoved',
@@ -481,6 +485,9 @@ export class FloorHost {
                         to: intent.to,
                         roomIndex: intent.roomIndex,
                         spd: intent.spd,
+                        ...(intent.via && intent.via.length > 0
+                            ? { via: intent.via.map(tile => ({ ...tile })) }
+                            : {}),
                     }),
                 ]);
             }

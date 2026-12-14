@@ -2538,6 +2538,97 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(sync.defeatReportPending('enemy-1')).toBe(false);
         });
     });
+
+    describe('a free walk is resent as one move that carries its path (doc 39 §2.5.1)', () => {
+        const A = { x: 5, y: 6 };
+        const B = { x: 5, y: 7 };
+        const C = { x: 5, y: 8 };
+
+        it('sends each free step as it is taken, and resends the unacked ones folded into the newest', async () => {
+            followFloor('aaa-host');
+            session.intentsSent = [];
+            for (const to of [A, B, C]) sync.reportMove(to, 0);
+            expect(session.intentsSent.map(envelope => [envelope.seq, envelope.intent])).toEqual([
+                [1, expect.objectContaining({ kind: 'move', to: A })],
+                [2, expect.objectContaining({ kind: 'move', to: B })],
+                [3, expect.objectContaining({ kind: 'move', to: C })],
+            ]);
+            expect(session.intentsSent.some(envelope => 'via' in envelope.intent && envelope.intent.via)).toBe(false);
+
+            // Every send was lost: the resends walk the whole path at once.
+            session.intentsSent = [];
+            await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent.map(envelope => [envelope.seq, envelope.intent])).toEqual([
+                [1, expect.objectContaining({ kind: 'move', to: C, via: [A, B] })],
+                [2, expect.objectContaining({ kind: 'move', to: C, via: [B] })],
+                [3, expect.objectContaining({ kind: 'move', to: C })],
+            ]);
+            expect(session.intentsSent[2].intent).not.toHaveProperty('via');
+
+            // The host's watermark over the whole run retires it.
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'intentsSeen', through: { [SELF]: 3 } } }, 'aaa-host');
+            expect(sync.intentDeliveryStats().pending).toBe(0);
+        });
+
+        it('never folds a step that spends the round', async () => {
+            followFloor('aaa-host');
+            sync.seedFloorEnemies([
+                { enemyId: 'enemy-1', pos: { x: 8, y: 8 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
+            ]);
+            session.intentsSent = [];
+            sync.reportMove(A, 0);
+            sync.reportMove(B, 0);
+            const first = session.intentsSent.map(envelope => envelope.intent);
+            session.intentsSent = [];
+            await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent.map(envelope => envelope.intent)).toEqual(first);
+            expect(first.every(intent => !('via' in intent) || intent.via === undefined)).toBe(true);
+        });
+
+        it('host: orders one peerMoved, fires every tile in order, and passes its watermark over the run', () => {
+            hostFloor();
+            const steps: [string, GridPos][] = [];
+            sync.onPeerStepped = (peerId, to) => void steps.push([peerId, to]);
+            const a = { x: 6, y: 6 };
+            const b = { x: 6, y: 7 };
+            const c = { x: 6, y: 8 };
+            const deliver = (seq: number, intent: IntentEnvelope['intent']) =>
+                session.onFloorIntent!({ from: PEER, floor: 1, seq, intent, sentAt: 0 }, PEER);
+
+            // The original of step 2 overtook a lost step 1, and waits.
+            deliver(2, { kind: 'move', to: b, roomIndex: 0 });
+            expect(session.sent).toEqual([]);
+            // Step 1's resend carries the walk; step 2's stale copy is dropped.
+            deliver(1, { kind: 'move', to: c, roomIndex: 0, via: [a, b] });
+            expect(session.sent.map(event => event.body)).toEqual([
+                { kind: 'peerMoved', peerId: PEER, to: c, roomIndex: 0, spd: undefined, via: [a, b] },
+                // Three free steps on a three-player floor: the world ticks,
+                // as it would have after the third separate step.
+                { kind: 'roundAdvanced', round: 1 },
+                { kind: 'intentsSeen', through: { [PEER]: 3 } },
+            ]);
+            expect(steps).toEqual([[PEER, a], [PEER, b], [PEER, c]]);
+            expect(sync.roundPeers().find(peer => peer.peerId === PEER)?.spent).toBe(0);
+
+            // Step 3 is a duplicate now: no second walk.
+            deliver(3, { kind: 'move', to: c, roomIndex: 0 });
+            deliver(4, { kind: 'move', to: { x: 6, y: 9 }, roomIndex: 0 });
+            expect(steps).toEqual([[PEER, a], [PEER, b], [PEER, c], [PEER, { x: 6, y: 9 }]]);
+            expect(sync.desync()).toBeNull();
+        });
+
+        it("guest: a teammate's collapsed walk fires the tile triggers on every tile, then the landing", () => {
+            followFloor('aaa-host');
+            const steps: [string, GridPos][] = [];
+            sync.onPeerStepped = (peerId, to) => void steps.push([peerId, to]);
+            session.onFloorEvent!({ seq: 1, floor: 1, body: {
+                kind: 'peerMoved', peerId: PEER, to: { x: 7, y: 8 }, roomIndex: 0,
+                via: [{ x: 7, y: 6 }, { x: 7, y: 7 }],
+            } }, 'aaa-host');
+            expect(steps).toEqual([[PEER, { x: 7, y: 6 }], [PEER, { x: 7, y: 7 }], [PEER, { x: 7, y: 8 }]]);
+        });
+    });
 });
 
 describe('FloorSyncService — a floor host that arrives late (doc 51 §3 B)', () => {

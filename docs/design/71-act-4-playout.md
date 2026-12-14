@@ -2350,7 +2350,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   road): Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and
   Found's count); the masks, the Stellar Lamp, Enamorus's ribbon and the two
   bells as key items; the little dance as a hero emote; the choral oath box
-  and the lantern wall's closed vocabulary; the Return's rising subtitles;
+  and the lantern wall's closed vocabulary (designed in doc 92); the
+  Return's rising subtitles;
   credits with Team Log stills and a name list; Act 4's dotted road on the
   Gate map (`CAMPAIGN_ROUTE` stops at Act 3).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
