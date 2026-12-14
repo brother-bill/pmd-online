@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **97** abilities, held by 945 bodies (876 in game).
+- Works: **100** abilities, held by 956 bodies (885 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **22** abilities, held by 34 bodies (21 in game).
-- Does nothing: **93** abilities, held by 222 bodies (149 in game).
+- Does nothing: **90** abilities, held by 211 bodies (140 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **143** species and formes (80 in game) have no ability that does anything.
+- **138** species and formes (76 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,10 +40,9 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Infiltrator | 5 | 9 | 9 | 4 | **Cottonee**, **Whimsicott**, **Espurr**, **Meowstic**, **Noibat**, **Noivern**, **Dreepy**, **Drakloak**, **Dragapult** | Moves ignore substitutes and foe's Reflect/Light Screen/Safeguard/Mist/Aurora Veil. |
 | Healer | 5 | 8 | 8 | 7 | **Audino**, **Audino-Mega**, **Alomomola**, **Spritzee**, **Aromatisse**, **Hatenna**, **Hattrem**, **Hatterene** | 30% chance this Pokemon's ally has its status cured at the end of each turn. |
 | Klutz | 4 | 8 | 8 | 0 | **Buneary**, **Lopunny**, **Woobat**, **Swoobat**, **Golett**, **Golurk**, **Stufful**, **Bewear** | This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used. |
-| Prankster | 5 | 7 | 9 | 9 | **Banette-Mega**, **Cottonee**, **Whimsicott**, Tornadus, Thundurus, **Klefki**, **Impidimp**, **Morgrem**, **Grimmsnarl** | This Pokemon's Status moves have priority raised by 1, but Dark types are immune. |
+| Prankster | 5 | 7 | 9 | 7 | **Banette-Mega**, **Cottonee**, **Whimsicott**, Tornadus, Thundurus, **Klefki**, **Impidimp**, **Morgrem**, **Grimmsnarl** | This Pokemon's Status moves have priority raised by 1, but Dark types are immune. |
 | Unnerve | 5 | 7 | 8 | 1 | **Joltik**, **Galvantula**, **Litleo**, **Pyroar**, **Rookidee**, **Corvisquire**, **Corviknight**, Calyrex | While this Pokemon is active, it prevents opposing Pokemon from using their Berries. |
 | Cheek Pouch | 6 | 6 | 6 | 3 | **Bunnelby**, **Diggersby**, **Dedenne**, **Skwovet**, **Greedent**, **Maushold** | If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect. |
 | Regenerator | 5 | 6 | 6 | 4 | **Audino**, **Mienfoo**, **Mienshao**, **Gossifleur**, **Eldegoss**, **Hydrapple** | This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out. |
@@ -125,13 +124,11 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Poison Puppeteer | 9 | 0 | 1 | 1 | Pecharunt | Pecharunt: If this Pokemon poisons a target, the target also becomes confused. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
-| Screen Cleaner | 8 | 0 | 1 | 0 | Mr. Rime | On switch-in, the effects of Aurora Veil, Light Screen, and Reflect end for both sides. |
 | Slow Start | 4 | 0 | 1 | 1 | Regigigas | On switch-in, this Pokemon's Attack and Speed are halved for 5 turns. |
 | Soul-Heart | 7 | 0 | 1 | 1 | Magearna | This Pokemon's Special Attack is raised by 1 stage when another Pokemon faints. |
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
 | Teravolt | 5 | 0 | 1 | 1 | Zekrom | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 | Turboblaze | 5 | 0 | 1 | 1 | Reshiram | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
-| Unseen Fist | 8 | 0 | 1 | 1 | Urshifu | This Pokemon's contact moves ignore the target's protection, except Max Guard. |
 | Victory Star | 5 | 0 | 1 | 1 | Victini | This Pokemon and its allies' moves have their accuracy multiplied by 1.1. |
 
 ## Abilities with only their damage half
@@ -167,7 +164,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
-| Frisk | 18 | 19 | 10 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
+| Frisk | 18 | 19 | 8 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Anticipation | 9 | 9 | 5 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
@@ -189,10 +186,9 @@ Both of these bodies' abilities change damage through @smogon/calc, whose Pokém
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Infiltrator**: does nothing; held by 9 species met in game (9 in the dex, 4 of them with no other ability that works). Main series: "Moves ignore substitutes and foe's Reflect/Light Screen/Safeguard/Mist/Aurora Veil."
 - **Healer**: does nothing; held by 8 species met in game (8 in the dex, 7 of them with no other ability that works). Main series: "30% chance this Pokemon's ally has its status cured at the end of each turn."
 - **Klutz**: does nothing; held by 8 species met in game (8 in the dex). Main series: "This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used."
-- **Prankster**: does nothing; held by 7 species met in game (9 in the dex, 9 of them with no other ability that works). Main series: "This Pokemon's Status moves have priority raised by 1, but Dark types are immune."
+- **Prankster**: does nothing; held by 7 species met in game (9 in the dex, 7 of them with no other ability that works). Main series: "This Pokemon's Status moves have priority raised by 1, but Dark types are immune."
 - **Unnerve**: does nothing; held by 7 species met in game (8 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, it prevents opposing Pokemon from using their Berries."
 - **Cheek Pouch**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect."
 - **Regenerator**: does nothing; held by 6 species met in game (6 in the dex, 4 of them with no other ability that works). Main series: "This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."
@@ -274,13 +270,11 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Poison Puppeteer**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pecharunt: If this Pokemon poisons a target, the target also becomes confused."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
-- **Screen Cleaner**: does nothing; held by 0 species met in game (1 in the dex). Main series: "On switch-in, the effects of Aurora Veil, Light Screen, and Reflect end for both sides."
 - **Slow Start**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon's Attack and Speed are halved for 5 turns."
 - **Soul-Heart**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Special Attack is raised by 1 stage when another Pokemon faints."
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
-- **Unseen Fist**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's contact moves ignore the target's protection, except Max Guard."
 - **Victory Star**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon and its allies' moves have their accuracy multiplied by 1.1."
 - **Weak Armor**: only its damage half works (into it: Bullet Seed ×1.41), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 6 species met in game (6 in the dex). Main series: "If a physical attack hits this Pokemon, Defense is lowered by 1, Speed is raised by 2."
 - **Refrigerate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 3 species met in game (3 in the dex). Main series: "This Pokemon's Normal-type moves become Ice type and have 1.2x power."
@@ -309,7 +303,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 93 abilities that do nothing, most common first: Infiltrator, Healer, Klutz, Prankster, Unnerve, Cheek Pouch, Regenerator, Moxie, Quick Feet, Flower Veil, Poison Touch, Rattled, Sweet Veil, Defiant, Competitive, Honey Gather, Ripen, Thermal Exchange, Protosynthesis, Telepathy, Corrosion, Cotton Down, Gooey, Hospitality, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Aroma Veil, Ball Fetch, Battery, Berserk, Commander, Cud Chew, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Screen Cleaner, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze, Unseen Fist, Victory Star.
+- #6486 Build the 90 abilities that do nothing, most common first: Healer, Klutz, Prankster, Unnerve, Cheek Pouch, Regenerator, Moxie, Quick Feet, Flower Veil, Poison Touch, Rattled, Sweet Veil, Defiant, Competitive, Honey Gather, Ripen, Thermal Exchange, Protosynthesis, Telepathy, Corrosion, Cotton Down, Gooey, Hospitality, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Aroma Veil, Ball Fetch, Battery, Berserk, Commander, Cud Chew, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze, Victory Star.
 - #6486 Give the 22 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Armor Tail, Dazzling, Parental Bond, Queenly Majesty, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 - #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download), Bruxish (Dazzling).
 
@@ -331,8 +325,6 @@ Every ability they hold does nothing or is declined.
 | Victini | Victory Star |
 | **Audino** | Healer, Regenerator |
 | **Audino-Mega** | Healer |
-| **Cottonee** | Prankster, Infiltrator |
-| **Whimsicott** | Prankster, Infiltrator |
 | **Yamask** | Mummy |
 | **Cofagrigus** | Mummy |
 | **Zorua** | Illusion |
@@ -357,8 +349,6 @@ Every ability they hold does nothing or is declined.
 | **Swirlix** | Sweet Veil |
 | **Slurpuff** | Sweet Veil |
 | **Klefki** | Prankster |
-| **Noibat** | Frisk, Infiltrator |
-| **Noivern** | Frisk, Infiltrator |
 | Zygarde | Aura Break |
 | Hoopa | Magician |
 | **Charjabug** | Battery |
@@ -412,7 +402,6 @@ Every ability they hold does nothing or is declined.
 | **Eiscue** | Ice Face |
 | **Morpeko** | Hunger Switch |
 | **Duraludon** | Light Metal, Heavy Metal |
-| Urshifu | Unseen Fist |
 | Glastrier | Chilling Neigh |
 | Spectrier | Grim Neigh |
 | Calyrex | Unnerve |
@@ -518,6 +507,7 @@ Every ability they hold does nothing or is declined.
 | Hydration | Works | 9 | 12 |
 | Unburden | Works | 9 | 10 |
 | Volt Absorb | Works | 9 | 10 |
+| Infiltrator | Works | 9 | 9 |
 | Sniper | Works (damage roll) | 9 | 9 |
 | Serene Grace | Works | 8 | 10 |
 | Strong Jaw | Works (damage roll) | 8 | 10 |
@@ -605,4 +595,6 @@ Every ability they hold does nothing or is declined.
 | Air Lock | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
 | Drizzle | Works | 0 | 1 |
+| Screen Cleaner | Works | 0 | 1 |
 | Transistor | Works (damage roll) | 0 | 1 |
+| Unseen Fist | Works | 0 | 1 |

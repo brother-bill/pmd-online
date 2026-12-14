@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StoryLine } from '../ui/dialog/story-text-dialog/story-text-dialog.component';
 import { StoryScript } from '../lib/story-script';
-import { castLines, sceneLine, STORY_LIGHT_TINTS, wholePixelCoverScale } from './story-staging';
+import { castLines, sceneChorus, sceneLine, STORY_LIGHT_TINTS, wholePixelCoverScale } from './story-staging';
 import {
     ACT2_SQUARE_CAST,
     ACT2_SQUARE_LINES,
@@ -54,6 +54,27 @@ describe('the story staging kit', () => {
         // The narrator is nobody to cut to.
         expect(lines[1].cutOff).toBeUndefined();
         expect('cutOff' in lines[2]).toBe(false);
+    });
+
+    it('resolves a chorus: every face in its order and coat, the line once, nobody alone', () => {
+        const cast = { ...ACT2_SQUARE_CAST, purple: { species: 'Kecleon', dexNo: 352, variant: { variantId: '0001' } } };
+        const [line] = castLines(script(), cast, species => `[${species}]`)([
+            sceneChorus(['hero', 'partner', 'narrator', 'nib', 'nobody', 'purple'])('oath', 'Happy'),
+        ]);
+        expect(line.text).toBe('oath');
+        expect(line.speaker).toBeUndefined();
+        expect(line.chorus?.map(member => [member.name, member.who, member.emotion])).toEqual([
+            ['Hero', 'hero', 'Happy'],
+            ['Pal', 'partner', 'Happy'],
+            ['Nib', 'nib', 'Happy'],
+            ['[Kecleon]', 'purple', 'Happy'],
+        ]);
+        expect(line.chorus?.[3].variant).toEqual({ variantId: '0001' });
+    });
+
+    it('says a chorus with nobody to draw as narration', () => {
+        const [line] = castLines(script(), ACT2_SQUARE_CAST, species => species)([sceneChorus(['narrator', 'nobody'])('d')]);
+        expect(line).toEqual({ text: 'd' });
     });
 
     it('lights dawn, dusk and night with at least one tint each', () => {

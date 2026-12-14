@@ -17,7 +17,8 @@
  *
  * Speakers resolve to a portrait: the hero, the Partner, the narrator, the
  * scene's own cast (`ScriptLine.cast`), a voice with no face (`ScriptLine.voice`,
- * the "?" portrait), or a species by its registry name.
+ * the "?" portrait), a species by its registry name, or a chorus
+ * (`ScriptLine.chorus`) of any of those but the narrator and a voice.
  * A proper name the registry does not know is in `NAMED_SPEAKERS`;
  * `scene-ledger-scripts.spec.ts` fails a speaker that resolves to nothing.
  */
@@ -25,7 +26,7 @@ import { getPMDSpecies } from '../../../../shared/lib/pokemon-data/pmd-species-a
 import type { LedgerCast, LedgerCondition, LedgerEntry, LedgerSpeaker, SceneLedgerScripts } from '../../../story/lib/scene-ledger';
 import type { KeeperCondition } from '../../../dungeon/scenes/keeper-scene';
 import { isScriptChoice, isScriptConditional, isScriptLine, STORY_SCRIPT } from './story-script-catalog';
-import type { ScriptCast, ScriptEntry, ScriptScene, ScriptSection, ScriptSpeaker } from './story-script-catalog';
+import type { ScriptCast, ScriptChorusMember, ScriptEntry, ScriptScene, ScriptSection, ScriptSpeaker } from './story-script-catalog';
 
 /** Speakers named by something other than their species ('Chime' is a Chimecho). */
 const NAMED_SPEAKERS: Readonly<Record<string, string>> = {
@@ -52,6 +53,19 @@ export function ledgerSpeaker(speaker: ScriptSpeaker, cast?: ScriptCast, voice?:
     if (!species || species.num <= 0) return null;
     const out: LedgerCast = { species: species.name, dexNo: species.num };
     return named ? { ...out, name: speaker } : out;
+}
+
+/**
+ * A chorus as the replay draws it: each member that has a face. The
+ * narrator, a faceless voice and a name nothing resolves drop out of the
+ * row; a chorus left with nobody is said as narration. Null for that.
+ */
+export function ledgerChorus(members: readonly ScriptChorusMember[]): LedgerSpeaker | null {
+    const faces = members.flatMap(member => {
+        const who = ledgerSpeaker(member.speaker, member.cast);
+        return who === 'hero' || who === 'partner' || (who !== null && typeof who === 'object' && 'dexNo' in who) ? [who] : [];
+    });
+    return faces.length ? { chorus: faces } : null;
 }
 
 function withParams(
@@ -89,7 +103,7 @@ function convert(entries: readonly ScriptEntry[], sceneParams: Readonly<Record<s
         } else if (isScriptLine(entry)) {
             out.push({
                 kind: 'line',
-                who: ledgerSpeaker(entry.speaker, entry.cast, entry.voice) ?? 'narrator',
+                who: (entry.chorus ? ledgerChorus(entry.chorus) : ledgerSpeaker(entry.speaker, entry.cast, entry.voice)) ?? 'narrator',
                 key: entry.key,
                 ...(entry.emotion ? { emotion: entry.emotion } : {}),
                 ...(entry.thought ? { thought: true as const } : {}),
