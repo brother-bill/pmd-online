@@ -4547,6 +4547,7 @@
         ]},
         {"id": "act4-pecharunt", "title": "Pecharunt: the hoard, the unbinding, the farewell, the credits", "where": "Silent Chasm B40F, the descent's Keeper (A4-5c to A4-6a, key scenes). Phase 1 is one fight with the re-bound Loyal Three as its crew (loyal-mercy lowers each one's HP, solo); everything after it reads this client's own save. act4.unbinding and act4.farewell are recorded after Pecharunt's own beat, each only where due (personal).", "rows": [
             {"kind":"direction","depth":0,"text":"Pecharunt arrives (playful)."},
+            {"kind":"direction","depth":0,"text":"Everything ever taken hangs in the dark above the room on threads, like wind chimes: a front door, paper lanterns, a spoon-shaped light, a music box. They sway (held still under Reduce motion). Nothing rings."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.pecharunt.first.intro.0"},
             {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.act4.pecharunt.first.intro.1"},
             {"kind":"direction","depth":0,"text":"The Partner: !"},
@@ -4591,6 +4592,7 @@
             {"kind":"direction","depth":0,"text":"Fezandipiti, the last wave, falls."},
             {"kind":"line","depth":0,"speaker":"Fezandipiti","key":"story.act4.pecharunt.first.waves.fezandipiti"},
             {"kind":"direction","depth":0,"text":"The fight ends when the Keeper and the last wave have fallen."},
+            {"kind":"direction","depth":0,"text":"Everything ever taken hangs in the dark above the room on threads, like wind chimes: a front door, paper lanterns, a spoon-shaped light, a music box. They sway (held still under Reduce motion). Nothing rings."},
             {"kind":"direction","depth":0,"text":"Okidogi arrives."},
             {"kind":"direction","depth":0,"text":"Munkidori arrives."},
             {"kind":"direction","depth":0,"text":"Fezandipiti arrives."},
@@ -4655,6 +4657,7 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.pecharunt.first.unbind.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.pecharunt.first.unbind.2"},
             {"kind":"direction","depth":0,"text":"Every chain lets go: the links fall and fade."},
+            {"kind":"direction","depth":0,"text":"Everything hanging lifts, slowly, one thing after another, up and out of sight, as a sweep of motes rises through the room (under Reduce motion, they fade where they hang)."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.pecharunt.first.unbind.3"},
             {"kind":"line","depth":0,"speaker":"Okidogi","key":"story.act4.pecharunt.first.unbind.4"},
             {"kind":"line","depth":0,"speaker":"Munkidori","key":"story.act4.pecharunt.first.unbind.4b"},

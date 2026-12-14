@@ -16,6 +16,7 @@ import { AZELF_FIRST } from './keeper-scenes.act2';
 import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID } from './keeper-scenes.act3';
 import { ACT4_KEEPER_SCENES, CHIME_LOST_AND_FOUND, CREDITS_VOWS, DARKRAI_MOUTH, PECHARUNT_FIRST, THIRD_VOW_CHOICE_ID } from './keeper-scenes.act4';
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
+import { storySfxCue } from '../../story/config/story-sound.config';
 import { keeperSceneAnimations } from './cutscene-assets';
 import { floorEncounterBeats } from './floor-encounter';
 import { floorEncounterDef } from '../../story/config/story-floor-encounters.config';
@@ -261,6 +262,27 @@ describe("Pecharunt's chains (keeper-chains.ts, owner 2026-11-29: on the hands' 
                 expect(['slack', 'taut', 'loosened', 'release', undefined]).toContain(entry.state);
             }
         }
+    });
+});
+
+describe("Pecharunt's hoard (keeper-hoard.ts, doc 71 §15 item 10): hung, then lifted at the unbinding", () => {
+    const scene = PECHARUNT_FIRST;
+    const hoards = (block: KeeperSceneSpec['intro']) =>
+        resolveKeeperBlock(block, () => true).flatMap(entry => (isKeeperDirection(entry) && 'hoard' in entry ? [entry.hoard] : []));
+
+    it('hangs in the intro, before a word, and again as the outro comes up on its new stage', () => {
+        expect(scene.intro[0]).toEqual({ hoard: 'hang' });
+        expect(scene.outro[0]).toEqual({ hoard: 'hang' });
+        expect(hoards(scene.intro)).toEqual(['hang']);
+        expect(hoards(scene.outro)).toEqual(['hang', 'lift']);
+    });
+
+    it('lifts as every chain lets go, with the rising rush', () => {
+        const outro = resolveKeeperBlock(scene.outro, () => true);
+        const release = outro.findIndex(entry => isKeeperDirection(entry) && 'chains' in entry && entry.chains === 'all' && entry.state === 'release');
+        expect(outro[release + 1]).toEqual({ hoard: 'lift' });
+        const rush = storySfxCue('risingRush');
+        expect(outro.slice(release + 2, release + 2 + rush.length)).toEqual(rush);
     });
 });
 
