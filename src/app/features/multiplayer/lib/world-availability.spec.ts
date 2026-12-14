@@ -1,8 +1,10 @@
 import { BALANCE } from '../../../shared/config/balance.config';
 import {
     WORLD_UNAVAILABLE_WHERE,
+    isIdleDrop,
     recheckDelayMs,
     recoversOnItsOwn,
+    reportsIdleDrop,
     worldUnavailableCause,
     worldUnavailableTags,
     type WorldAvailabilityInput,
@@ -80,7 +82,7 @@ describe('worldUnavailableTags', () => {
     it('carries the cause and the moment as closed words and numbers', () => {
         expect(
             worldUnavailableTags('socket-lost', {
-                reason: 'lost', lastCloseCode: 1006, attempts: 6, directoryMs: 812.4, online: true,
+                reason: 'lost', lastCloseCode: 1006, attempts: 6, directoryMs: 812.4, online: true, idleDrops: 1,
             }),
         ).toEqual({
             where: WORLD_UNAVAILABLE_WHERE,
@@ -90,13 +92,14 @@ describe('worldUnavailableTags', () => {
             attempts: '6',
             directory_ms: '812',
             online: 'true',
+            idle_drops: '1',
         });
     });
 
     it('tags a restart that outlasted its window relay-restart', () => {
         expect(
             worldUnavailableTags('relay-restart', {
-                reason: 'relay-restart', lastCloseCode: 1006, attempts: 49, directoryMs: null, online: true,
+                reason: 'relay-restart', lastCloseCode: 1006, attempts: 49, directoryMs: null, online: true, idleDrops: 0,
             }),
         ).toMatchObject({ cause: 'relay-restart', reason: 'relay-restart', close_code: '1006', attempts: '49' });
     });
@@ -104,8 +107,28 @@ describe('worldUnavailableTags', () => {
     it('says none or unknown for what was never measured, and never passes free text', () => {
         expect(
             worldUnavailableTags('directory-http-503', {
-                reason: 'Team Bolt', lastCloseCode: null, attempts: 2, directoryMs: null, online: null,
+                reason: 'Team Bolt', lastCloseCode: null, attempts: 2, directoryMs: null, online: null, idleDrops: 0,
             }),
         ).toMatchObject({ cause: 'directory-http-503', reason: 'none', close_code: 'none', directory_ms: 'none', online: 'unknown' });
+    });
+});
+
+describe('isIdleDrop and reportsIdleDrop (Sentry PMD-ONLINE-52/5Q, 2026-12-14)', () => {
+    it('is an idle drop only for a world the relay ended idle', () => {
+        expect(isIdleDrop('socket-lost', { state: 'lost', reason: 'idle' })).toBe(true);
+        expect(isIdleDrop('socket-lost', { state: 'lost', reason: 'lost' })).toBe(false);
+        expect(isIdleDrop('socket-lost', { state: 'lost', reason: 'unavailable' })).toBe(false);
+        expect(isIdleDrop('socket-lost', { state: 'lost', reason: 'moved' })).toBe(false);
+        expect(isIdleDrop('relay-restart', { state: 'lost', reason: 'relay-restart' })).toBe(false);
+        expect(isIdleDrop('directory-timeout', { state: 'off' })).toBe(false);
+    });
+
+    it('reports an idle drop only from the session\'s idleDropsBeforeReport-th on', () => {
+        const n = BALANCE.worldAvailability.idleDropsBeforeReport;
+        expect(n).toBeGreaterThan(1);
+        expect(reportsIdleDrop(1)).toBe(false);
+        expect(reportsIdleDrop(n - 1)).toBe(false);
+        expect(reportsIdleDrop(n)).toBe(true);
+        expect(reportsIdleDrop(n + 1)).toBe(true);
     });
 });

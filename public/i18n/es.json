@@ -7257,6 +7257,12 @@
                 "party-note": "Cada compañero elige por su cuenta: quien sale vuelve a casa con su expedición completa, y quien se queda sigue explorando.",
                 "leave": "Salir de la mazmorra",
                 "stay": "Seguir explorando"
+            },
+            "rescue-reward-gone": {
+                "title": "Otro rescatador llegó antes",
+                "body": "Otro rescatador ya terminó este rescate. Solo ganarás puntos de rescate. ¿Continuar o salir?",
+                "continue": "Continuar",
+                "leave": "Salir"
             }
         },
         "district": {
@@ -11140,6 +11146,8 @@
             "start": {
                 "title": "La campaña del ejército",
                 "lede": "La entrada cuesta {{fee}} P de tu dinero. Marowak te ofrece tres Pokémon y eliges uno para empezar, y tras cada combate sumas uno más, hasta {{cap}}. Supera {{bouts}} combates: cada victoria suma un premio a tu bolsa, y puedes cobrar entre combates. Cada combate perdido te cuesta uno de tus {{hearts}} corazones, y solo la Final admite apuesta.",
+                "marowak": "Marowak golpea la arena con su hueso: «¿Primera vez en mi arena? Pregunta y te enseño cómo funciona todo.»",
+                "howTo": "¿Cómo funciona esto?",
                 "go": "Pagar {{fee}} P y entrar",
                 "short": "Necesitas llevar {{fee}} P para entrar.",
                 "last": "Última campaña:"
@@ -16678,6 +16686,7 @@
         "player-card": {
             "close": "Cerrar",
             "level": "Nv. {{level}}",
+            "muted": "Has silenciado y ocultado a {{name}}. Para deshacerlo, abre Quién está aquí.",
             "look": {
                 "done": "Hecho",
                 "edit": "Cambiar aspecto",
@@ -19299,7 +19308,8 @@
                 "sos-failed": "No se pudo enviar el SOS. El derrumbe sigue en pie.",
                 "aok-minted": "Envíales el código de todo despejado. Lo verás al volver al pueblo, y queda el primero en los códigos de rescate del tablón de anuncios.",
                 "offered": "Tu SOS ofrece {{item}} a quien te rescate.",
-                "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después."
+                "offer-failed": "No se pudo apartar ese objeto, así que tu SOS no ofrece nada. Podrás agradecer a quien te rescate después.",
+                "reward-gone-leaving": "Tu equipo vuelve a casa. El rescate sigue a tu nombre."
             },
             "boss": {
                 "teleported": "¡{{name}} se teletransportó al otro lado de la arena!",

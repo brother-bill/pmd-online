@@ -48,7 +48,7 @@ import { eosAbilities } from '../../shared/lib/pokemon-data/pmd-species-adapter'
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from '../../shared/lib/pokemon-data/pmd-move-overrides';
 import { calcPMDTypeEffectiveness } from '../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { COLOSSEUM_CONSUMABLES, CONSUMABLE_IDS } from '../colosseum/lib/colosseum-consumables';
-import { KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
+import { OFFERED_KIT_TEMPLATES } from '../colosseum/lib/colosseum-kit';
 import { FINAL_BOUT, ladderRowFor, opponentLevelFor } from '../colosseum/lib/colosseum-opponents';
 import { KIT_RARITIES, type ConsumableId, type KitRarity } from '../colosseum/lib/colosseum-types';
 import { TRADE_CATEGORY_RULES } from '../../shared/lib/items/item-trade';
@@ -1442,7 +1442,7 @@ function kitRolls(rolls: Readonly<Partial<Record<KitRarity, readonly [number, nu
 
 const KIT_ROLLS = COLOSSEUM.pieceRolls;
 
-/** Each kit piece's name and effect. The spec holds ids to `KIT_TEMPLATES` and names to en.json. */
+/** Each offered kit piece's name and effect. The spec holds ids to `OFFERED_KIT_TEMPLATES` and names to en.json. */
 export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effect: string }>> = {
     muscleBand: { name: 'Muscle Band', effect: `Attack ${kitRolls(KIT_ROLLS.stat)}.` },
     wiseGlasses: { name: 'Wise Glasses', effect: `Sp. Atk ${kitRolls(KIT_ROLLS.stat)}.` },
@@ -1452,7 +1452,6 @@ export const COLOSSEUM_KIT_PIECES: Readonly<Record<string, { name: string; effec
     leftovers: { name: 'Leftovers', effect: `Each fighter heals a share of its max HP every turn: ${kitRolls(KIT_ROLLS.regen, '')}.` },
     typeBoost: { name: 'Type items (Charcoal, Mystic Water and the rest)', effect: `Fighters of the item’s type: Attack and Sp. Atk ${kitRolls(KIT_ROLLS.type)}.` },
     rallyFlag: { name: 'Rally Flag', effect: `Attack and Sp. Atk for each fighter past the first ${COLOSSEUM.swarmFrom}: ${kitRolls(KIT_ROLLS.swarm)}.` },
-    giantsBelt: { name: 'Giant’s Belt', effect: `Max HP ${kitRolls(KIT_ROLLS.titan)}, only when the other side fields at least ${1 / COLOSSEUM.titanShare}× as many fighters.` },
     choiceBand: { name: 'Choice Band', effect: `Attack +${COLOSSEUM.choicePct}%, but each fighter repeats its first move.` },
     choiceSpecs: { name: 'Choice Specs', effect: `Sp. Atk +${COLOSSEUM.choicePct}%, but each fighter repeats its first move.` },
     focusSash: { name: 'Focus Sash', effect: 'Each fighter survives its first knockout blow with 1 HP.' },
@@ -1476,7 +1475,7 @@ const RARITY_NAMES: Readonly<Record<KitRarity, string>> = { common: 'Common', un
 export const COLOSSEUM_KIT_TABLE: WikiTable = {
     caption: 'Kit pieces. A plain piece rolls its number when offered. Every piece works on your whole army.',
     headings: ['Piece', 'Rarity', 'What it does'],
-    rows: KIT_TEMPLATES.map(template => {
+    rows: OFFERED_KIT_TEMPLATES.map(template => {
         const piece = COLOSSEUM_KIT_PIECES[template.id];
         const rarities = template.rarities.map(r => RARITY_NAMES[r]);
         return [

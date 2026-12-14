@@ -1024,6 +1024,17 @@ export const BALANCE = {
         restartJitterMs: 500,
         restartWindowMs: 120_000,
         /**
+         * The idle drops (`bye{idle}`: the relay's pings went unanswered,
+         * most often a tab the browser froze in the background) one session
+         * keeps as breadcrumbs before the next one is reported as
+         * `socket-lost` (Sentry PMD-ONLINE-52/5Q, 2026-12-14). One or two
+         * are a laptop lid or a phone in a pocket, and the next Join
+         * reconnects; a third in one session is a keepalive that fails on a
+         * tab in use, which is worth an event. A reconnect that fails after
+         * an idle drop is reported whatever this says.
+         */
+        idleDropsBeforeReport: 3,
+        /**
          * While the Zosma row is up (Play Together, the world roster), it
          * asks `GET /worlds` again this often, so a world that opens or
          * fills while the dialog is open shows up in its lobby (owner

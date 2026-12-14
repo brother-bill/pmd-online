@@ -18,7 +18,7 @@ import { WorldDirectoryService, type DirectoryLoadFacts } from './world-director
  */
 
 const ZOSMA: WorldDirectory = [{ id: 'zosma', name: 'Zosma', population: 3, capacity: 50, open: true }];
-const { recheckMinMs, recheckMaxMs } = BALANCE.worldAvailability;
+const { recheckMinMs, recheckMaxMs, idleDropsBeforeReport } = BALANCE.worldAvailability;
 
 function setup(options: { directoryAnswers?: (WorldDirectory | null)[] } = {}) {
     const answers = [...(options.directoryAnswers ?? [])];
@@ -72,7 +72,7 @@ function setup(options: { directoryAnswers?: (WorldDirectory | null)[] } = {}) {
         directory.lastLoad.set({ failure, attempts: 2, durationMs, at: Date.now() });
         flush();
     };
-    const lose = (reason: 'lost' | 'moved' | 'unavailable', facts: WorldLinkFacts = { attempts: 6, lastCloseCode: 1006 }) => {
+    const lose = (reason: 'lost' | 'moved' | 'unavailable' | 'idle', facts: WorldLinkFacts = { attempts: 6, lastCloseCode: 1006 }) => {
         session.worldLinkFacts.set(facts);
         session.worldState.set({ state: 'lost', reason });
         flush();
@@ -108,6 +108,7 @@ describe('WorldAvailabilityService', () => {
             attempts: '2',
             directory_ms: '4012',
             online: String(navigator.onLine),
+            idle_drops: '0',
         });
         expect(crash.connectivityBreadcrumb).toHaveBeenCalledWith({
             event: 'world-unavailable',
@@ -260,6 +261,94 @@ describe('WorldAvailabilityService', () => {
         await vi.advanceTimersByTimeAsync(recheckMaxMs * 4);
         expect(directory.load).not.toHaveBeenCalled();
         expect(session.joinWorld).not.toHaveBeenCalled();
+    });
+
+    describe('an idle drop (Sentry PMD-ONLINE-52/5Q, 2026-12-14)', () => {
+        /** The relay's `bye{idle}` after one good connection: what the 16 warnings a day were. */
+        const dropIdle = (t: ReturnType<typeof setup>) => t.lose('idle', { attempts: 1, lastCloseCode: 4000 });
+        /** The player's next Join: the room opens, and either gets in or does not. */
+        const rejoin = (t: ReturnType<typeof setup>) => {
+            t.session.joinWorld('auto');
+            t.flush();
+        };
+
+        it('is a breadcrumb, never a report or a count in the budget', () => {
+            const t = setup();
+            dropIdle(t);
+            expect(t.service.cause()).toBe('socket-lost');
+            expect(t.crash.connectivityBreadcrumb).toHaveBeenCalledOnce();
+            expect(t.crash.connectivityBreadcrumb).toHaveBeenCalledWith(expect.objectContaining({
+                event: 'world-unavailable',
+                attempt: 1,
+                facts: expect.objectContaining({ cause: 'socket-lost', world_reason: 'idle' }),
+            }));
+            expect(t.crash.admitDegradation).not.toHaveBeenCalled();
+            expect(t.crash.captureMessage).not.toHaveBeenCalled();
+        });
+
+        it('says nothing more when the next Join gets back in', () => {
+            const t = setup();
+            dropIdle(t);
+            rejoin(t);
+            t.session.worldState.set({ state: 'in' });
+            t.flush();
+            expect(t.service.cause()).toBeNull();
+            expect(t.crash.captureMessage).not.toHaveBeenCalled();
+        });
+
+        it('reports the reconnect that fails after it, saying it followed one', () => {
+            const t = setup();
+            dropIdle(t);
+            rejoin(t);
+            t.lose('lost', { attempts: 6, lastCloseCode: 1006 });
+            expect(t.crash.admitDegradation).toHaveBeenCalledOnce();
+            expect(t.crash.captureMessage).toHaveBeenCalledOnce();
+            expect(t.crash.captureMessage).toHaveBeenCalledWith(WORLD_UNAVAILABLE_MESSAGE, expect.objectContaining({
+                tags: expect.objectContaining({ cause: 'socket-lost', reason: 'lost', attempts: '6', idle_drops: '1' }),
+                fingerprint: [WORLD_UNAVAILABLE_WHERE, 'socket-lost'],
+            }));
+            expect(t.crash.connectivityBreadcrumb).toHaveBeenCalledTimes(2);
+        });
+
+        it('reports a room that could not open at all after it', () => {
+            const t = setup();
+            dropIdle(t);
+            rejoin(t);
+            t.lose('unavailable', { attempts: 0, lastCloseCode: 4000 });
+            expect(t.crash.captureMessage).toHaveBeenCalledWith(WORLD_UNAVAILABLE_MESSAGE, expect.objectContaining({
+                tags: expect.objectContaining({ cause: 'socket-lost', reason: 'unavailable', idle_drops: '1' }),
+            }));
+        });
+
+        it(`reports idle drop number ${idleDropsBeforeReport} of a session, once, as socket-lost`, () => {
+            const t = setup();
+            for (let drop = 1; drop < idleDropsBeforeReport; drop += 1) {
+                dropIdle(t);
+                rejoin(t);
+                t.session.worldState.set({ state: 'in' });
+                t.flush();
+            }
+            expect(t.crash.captureMessage).not.toHaveBeenCalled();
+            dropIdle(t);
+            expect(t.crash.admitDegradation).toHaveBeenCalledWith(WORLD_UNAVAILABLE_WHERE, 'Town world unavailable: socket-lost');
+            expect(t.crash.captureMessage).toHaveBeenCalledOnce();
+            expect(t.crash.captureMessage).toHaveBeenCalledWith(WORLD_UNAVAILABLE_MESSAGE, expect.objectContaining({
+                tags: expect.objectContaining({ cause: 'socket-lost', reason: 'idle', attempts: '1', idle_drops: String(idleDropsBeforeReport) }),
+            }));
+            // One a session per cause, as before.
+            rejoin(t);
+            dropIdle(t);
+            expect(t.crash.captureMessage).toHaveBeenCalledOnce();
+            expect(t.crash.connectivityBreadcrumb).toHaveBeenCalledTimes(idleDropsBeforeReport + 1);
+        });
+
+        it('is not rejoined by itself: the next Join does that', async () => {
+            const t = setup({ directoryAnswers: [ZOSMA] });
+            dropIdle(t);
+            await vi.advanceTimersByTimeAsync(recheckMaxMs * 4);
+            expect(t.directory.load).not.toHaveBeenCalled();
+            expect(t.session.joinWorld).not.toHaveBeenCalled();
+        });
     });
 
     it('stops re-checking when the player leaves the world', async () => {
