@@ -240,6 +240,33 @@ export function abilityStatusMoveAccuracyScalar(
 }
 
 /**
+ * Infiltrator: does `source`'s move (or anything else it inflicts) pass
+ * `target`'s Reflect, Light Screen, Safeguard and Mist? Never for a body's
+ * own effects on itself, which none of the four ever stopped. Undefined
+ * `source` (a trap, the weather) passes nothing. Reads no RNG.
+ */
+export function abilityBypassesScreens(source: DungeonEntity | undefined, target: DungeonEntity): boolean {
+    return !!source && source.id !== target.id && !!mechanicOf(source, 'bypassScreens');
+}
+
+/** The one guard Unseen Fist does not pass, as the main series has it. */
+const UNSEEN_FIST_HOLDS = 'Max Guard';
+
+/**
+ * Unseen Fist: does `attacker`'s move go through the guard `guardMove`
+ * laid? Only a contact move (the caller decides that, counting the regular
+ * attack as one), and never Max Guard's. Reads no RNG.
+ */
+export function abilityPassesGuard(attacker: DungeonEntity, contact: boolean, guardMove: string | undefined): boolean {
+    return contact && guardMove !== UNSEEN_FIST_HOLDS && !!mechanicOf(attacker, 'contactPassesGuards');
+}
+
+/** Screen Cleaner: does this body end every Reflect and Light Screen as a floor begins? */
+export function abilityClearsScreensOnFloorEntry(entity: DungeonEntity): boolean {
+    return !!mechanicOf(entity, 'floorEntryClearScreens');
+}
+
+/**
  * Batch B — damage-path predicates. All deterministic (no RNG), so the caller
  * can place them where the crit/damage rolls are always consumed, keeping the
  * seeded stream stable: the golden only shifts when an ability actually fires.

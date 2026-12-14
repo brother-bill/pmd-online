@@ -14,6 +14,7 @@ import {
     abilityNamed,
     abilityStatusBleed,
     abilityStatusDuration,
+    abilityBypassesScreens,
 } from './ability-engine';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
@@ -1434,9 +1435,11 @@ export function guardAgainst(holder: DungeonEntity, attack: GuardedAttack): Enti
 /**
  * Damage multiplier the target's screens let through for a move of this
  * category. Reflect covers Physical (the regular attack included — it is
- * cast with Tackle's Physical category), Light Screen covers Special.
+ * cast with Tackle's Physical category), Light Screen covers Special. An
+ * `attacker` with Infiltrator passes both (`abilityBypassesScreens`).
  */
-export function screenScalarFor(entity: DungeonEntity, category?: string): number {
+export function screenScalarFor(entity: DungeonEntity, category?: string, attacker?: DungeonEntity): number {
+    if (abilityBypassesScreens(attacker, entity)) return 1;
     return screenScalar(category, {
         reflect: hasStatus(entity, 'reflect'),
         lightScreen: hasStatus(entity, 'lightScreen'),
@@ -1445,10 +1448,11 @@ export function screenScalarFor(entity: DungeonEntity, category?: string): numbe
 
 /**
  * Mist: a FOE cannot lower the holder's stat stages. Self-inflicted drops
- * (Overheat's own Sp. Atk fall) still land, same rule as Clear Body.
+ * (Overheat's own Sp. Atk fall) still land, same rule as Clear Body, and so
+ * does a drop from an Infiltrator holder (`abilityBypassesScreens`).
  */
 export function mistBlocksStatDrop(target: DungeonEntity, source?: DungeonEntity): boolean {
-    return !!source && source.id !== target.id && hasStatus(target, 'mist');
+    return !!source && source.id !== target.id && hasStatus(target, 'mist') && !abilityBypassesScreens(source, target);
 }
 
 /** The stored `data` of one active status, or undefined when it isn't up. */
@@ -1746,7 +1750,7 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  * a seed with no seeder, a Disable naming no move, Foresight on a
  * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
  * and IQ immunity, Safeguard (majors only: Yawn lands, its eventual sleep
- * does not), the same state already up, and one major at a time.
+ * does not; an Infiltrator `source` passes it), the same state already up, and one major at a time.
  *
  * `source` is whoever would inflict it and `data` the state's own payload
  * (the Encore'd or Disabled move name), as `apply` takes them. `weather` is
@@ -1784,7 +1788,8 @@ export function statusRefused(
     if (abilityBlocksStatus(entity, type, weather)) return true;
     if (iqBlocksStatus(entity, type)) return true;
     // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
-    if (meta.major && hasStatus(entity, 'safeguard')) return true;
+    // An Infiltrator source passes it.
+    if (meta.major && hasStatus(entity, 'safeguard') && !abilityBypassesScreens(source, entity)) return true;
     if (hasStatus(entity, type)) return true;
     if (!meta.major) return false;
     const superseded = supersededBy(entity, type);

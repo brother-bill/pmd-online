@@ -262,6 +262,26 @@ export type PMDAbilityMechanic =
      * at `scalar` times its accuracy (Wonder Skin).
      */
     | { kind: 'statusMoveAccuracyScalar'; scalar: number }
+    /**
+     * The holder's moves, and whatever else it inflicts on another Pokémon,
+     * pass the target's Reflect, Light Screen, Safeguard and Mist as if they
+     * were not up (Infiltrator). Read where each of the four is
+     * (`screenScalarFor`, `statusRefused`, `mistBlocksStatDrop`).
+     */
+    | { kind: 'bypassScreens' }
+    /**
+     * The holder's contact moves, and its regular attack, go through Protect,
+     * the shields and the team guards; Max Guard alone still holds (Unseen
+     * Fist). Read where a guard turns a move away (`CombatResolver.guardOn`).
+     */
+    | { kind: 'contactPassesGuards' }
+    /**
+     * When a floor begins with the holder on it, or the holder turns up on
+     * one partway through, Reflect and Light Screen end on every Pokémon
+     * there (Screen Cleaner). Read beside Pickup, on floor entry, and where
+     * a late spawn lands (`TurnEngine.applyScreenCleaner`).
+     */
+    | { kind: 'floorEntryClearScreens' }
     /** Sleep-family durations rolled on the holder are scaled (Early Bird). */
     | { kind: 'sleepDurationScalar'; scalar: number }
     /** No affliction on the holder outlasts `turns` (Natural Cure). */
@@ -1255,6 +1275,27 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description:
             'A status move another Pokémon aims at it that can be turned back, such as Thunder Wave, Growl, Spore or Leech Seed, bounces off it and lands on the Pokémon that used it instead. A bounced move is not bounced again, and Roar and Whirlwind just fail against it.',
         mechanic: { kind: 'reflectStatusMoves' },
+    },
+    Infiltrator: {
+        name: 'Infiltrator',
+        description:
+            "Its moves slip past the target's Reflect and Light Screen, which do not soften its hits, and past Mist, which does not stop it lowering the target's stats. Safeguard does not keep off a status it gives.",
+        // Aurora Veil lays the same two screens here, so it is passed too.
+        // The Decoy (Substitute) is not a screen in a dungeon: it draws
+        // attacks rather than soaking them, and Infiltrator leaves it be.
+        mechanic: { kind: 'bypassScreens' },
+    },
+    'Unseen Fist': {
+        name: 'Unseen Fist',
+        description:
+            'Its contact moves and its regular attack go straight through Protect, Detect, the shields such as Spiky Shield, and team guards such as Wide Guard and Quick Guard, and a shield it breaks through does not punish it. Max Guard alone still stops them.',
+        mechanic: { kind: 'contactPassesGuards' },
+    },
+    'Screen Cleaner': {
+        name: 'Screen Cleaner',
+        description:
+            'When a floor begins with it there, or when it turns up partway through one, Reflect and Light Screen end on every Pokémon on the floor, on both sides.',
+        mechanic: { kind: 'floorEntryClearScreens' },
     },
 };
 

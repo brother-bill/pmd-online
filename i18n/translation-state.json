@@ -691,6 +691,7 @@
         "dungeon.log.ability.pickup": ["191dc2c11922d6d2","191dc2c11922d6d2"],
         "dungeon.log.ability.prevents-explosions": ["859303d462c9a5f1","859303d462c9a5f1"],
         "dungeon.log.ability.prevents-stat-loss": ["5d40fcd22006c1ad","5d40fcd22006c1ad"],
+        "dungeon.log.ability.screens-cleared": ["cb98e2708458b9dd","cb98e2708458b9dd"],
         "dungeon.log.ability.shed-status": ["da9a7289cb13e8a5","da9a7289cb13e8a5"],
         "dungeon.log.ability.shield-dust": ["53d7d18442648b37","53d7d18442648b37"],
         "dungeon.log.ability.shrugged": ["d581f506ef2f1b1b","d581f506ef2f1b1b"],
