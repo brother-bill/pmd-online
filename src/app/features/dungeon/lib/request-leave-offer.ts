@@ -16,12 +16,23 @@
  *   completes when the item leaves the dungeon alive (a collapse loses it,
  *   doc 05 §1), so its question says so rather than promising the reward.
  *
+ * - `reward-gone`: not a finished request but news about one. A stairs
+ *   re-read of the run's claimed rescue found that another rescuer already
+ *   took its reward item (a shared SOS, #6019): the rescue now pays rescue
+ *   points only, so Continue or Leave (`DungeonScene.recheckRescueReward`).
+ *
  * Two completions before the question opens make ONE question, and a
  * `found` one wins, because its condition is the one the player has to
  * hear. A completion while the question is open is answered by that same
  * question; the next completion after it is answered asks again.
+ *
+ * `reward-gone` waits beside them rather than in their place, since a
+ * completion's question does not tell the player the reward is gone: it
+ * opens after them (`found` > `done` > `reward-gone`), and once for every
+ * rescue waiting on it. A `done` for that same rescue drops it, because the
+ * finished rescue makes the news moot.
  */
-export type RequestLeaveKind = 'done' | 'found';
+export type RequestLeaveKind = 'done' | 'found' | 'reward-gone';
 
 /** What the scene reads off itself on each poll. */
 export interface RequestLeaveMoment {
@@ -36,24 +47,39 @@ export interface RequestLeaveMoment {
 }
 
 export class RequestLeaveOffer {
-    private waiting: RequestLeaveKind | null = null;
-    private open = false;
+    /** A finished request's question (`found` or `done`). */
+    private waiting: Exclude<RequestLeaveKind, 'reward-gone'> | null = null;
+    /** Mission ids whose rescue reward was found gone, not yet asked about. */
+    private readonly rewardGone = new Set<string>();
+    private open: RequestLeaveKind | null = null;
 
-    /** A request finished: ask at the next moment the player is free. */
-    queue(kind: RequestLeaveKind): void {
-        if (this.open) return;
+    /**
+     * A request finished (`done`, `found`): ask at the next moment the
+     * player is free. `missionId` names the request, which a `done` uses to
+     * drop that rescue's waiting `reward-gone`.
+     */
+    queue(kind: 'done' | 'found', missionId?: string): void;
+    /** A rescue's reward item was found gone: say so once (see the type). */
+    queue(kind: 'reward-gone', missionId: string): void;
+    queue(kind: RequestLeaveKind, missionId?: string): void {
+        if (kind === 'reward-gone') {
+            if (missionId !== undefined) this.rewardGone.add(missionId);
+            return;
+        }
+        if (kind === 'done' && missionId !== undefined) this.rewardGone.delete(missionId);
+        if (this.open === 'done' || this.open === 'found') return;
         if (this.waiting === 'found') return;
         this.waiting = kind;
     }
 
     /** True while a question is waiting to open. */
     get pending(): boolean {
-        return this.waiting !== null;
+        return this.waiting !== null || this.rewardGone.size > 0;
     }
 
     /** True while the question is on screen. */
     get asking(): boolean {
-        return this.open;
+        return this.open !== null;
     }
 
     /**
@@ -63,23 +89,32 @@ export class RequestLeaveOffer {
     take(moment: RequestLeaveMoment): RequestLeaveKind | null {
         if (!moment.runOpen) {
             this.waiting = null;
+            this.rewardGone.clear();
             return null;
         }
-        if (this.open || this.waiting === null || !moment.canAsk) return null;
-        const kind = this.waiting;
-        this.waiting = null;
-        this.open = true;
+        if (this.open !== null || !this.pending || !moment.canAsk) return null;
+        let kind: RequestLeaveKind;
+        if (this.waiting !== null) {
+            kind = this.waiting;
+            this.waiting = null;
+        } else {
+            // One line answers every rescue found gone so far.
+            kind = 'reward-gone';
+            this.rewardGone.clear();
+        }
+        this.open = kind;
         return kind;
     }
 
     /** The question closed, whatever the answer. */
     closed(): void {
-        this.open = false;
+        this.open = null;
     }
 
     /** A new run, or the scene going away. */
     reset(): void {
         this.waiting = null;
-        this.open = false;
+        this.rewardGone.clear();
+        this.open = null;
     }
 }

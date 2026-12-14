@@ -1,5 +1,5 @@
 import type { AheadBook, SeenBook } from './intent-seen';
-import { prune, record, seenOf } from './intent-seen';
+import { cover, prune, record, seenOf } from './intent-seen';
 
 /**
  * Doc 39 §2.4's watermark maths, built for the café's `ck*` channel
@@ -76,6 +76,28 @@ describe('intent-seen', () => {
         record(seen, ahead, 'x', 5);
         expect(seen).toEqual({ x: 1 });
         expect(ahead).toEqual({ x: [3] });
+    });
+
+    it('covers the seqs a collapsed move stood for, dropping their buffered copies (doc 39 §2.5.1)', () => {
+        // Seq 5 arrived and stood for 6 and 7 too; 6 and 9 were buffered early.
+        const covered = cover({ x: 5 }, { x: [6, 9] }, 'x', 7);
+        expect(covered).toEqual({ seen: { x: 7 }, ahead: { x: [9] }, ready: [] });
+        // …and an early seq right past the covered run is released by it.
+        expect(cover({ x: 5 }, { x: [6, 8, 9, 11] }, 'x', 7)).toEqual({
+            seen: { x: 9 },
+            ahead: { x: [11] },
+            ready: [8, 9],
+        });
+    });
+
+    it('changes nothing when the cover is at or below the watermark', () => {
+        const seen = { x: 7 };
+        const ahead = { x: [9] };
+        expect(cover(seen, ahead, 'x', 7)).toEqual({ seen, ahead, ready: [] });
+        expect(cover(seen, ahead, 'x', 3)).toEqual({ seen, ahead, ready: [] });
+        expect(cover(seen, ahead, 'x', 8.5)).toEqual({ seen, ahead, ready: [] });
+        expect(seen).toEqual({ x: 7 });
+        expect(ahead).toEqual({ x: [9] });
     });
 
     it('prunes a departed sender', () => {

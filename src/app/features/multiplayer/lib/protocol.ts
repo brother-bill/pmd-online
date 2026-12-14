@@ -534,14 +534,27 @@ export type FloorIntent =
      *  it as an offer, and when that teammate walks back into the sender in
      *  the same round it orders the mutual swap, spending both turns
      *  (`FloorHost`, doc 10 §3.1). An older host reads it as a plain step
-     *  into an occupied tile and refuses it, which is the same bump. */
-    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean; swapOffer?: boolean }
+     *  into an occupied tile and refuses it, which is the same bump.
+     *  `via`: the free steps this move stands for, in order, before `to`
+     *  (doc 39 §2.5.1, at most `MOVE_VIA_MAX`). An unacknowledged free step
+     *  in the sender's outbox is rewritten to land where the newest one
+     *  does, carrying its own tile and every later one here, so a resend
+     *  delivers the whole walk as one move. Its seq stands for the next
+     *  `via.length` seqs too: the host advances its watermark over them. */
+    | { kind: 'move'; to: GridPos; roomIndex?: number; spd?: number; swap?: boolean; swapOffer?: boolean; via?: GridPos[] }
     /**
      * One of our strikes, sent at its hit frame with the geometry it just
      * resolved (doc 51 §1). The first strike of a turn IS the turn: it spends
      * allowance. `followUp` marks every later strike of that same turn — a
      * multi-hit move's next hit, a linked chain's next move, an Extra Striker
      * swing — which the host fans out for the particles and never charges.
+     *
+     * A spar's strike (doc 25), and the floor host's own on a co-op floor
+     * (`submitHostStrike`, which comes out as `strikeResolved`). A co-op
+     * peer's strike is a `strike`; it sends `attack` only for a cast refused
+     * before it reached the wire (sealed, locked, no PP), which resolved
+     * nothing and carries no `vfx`, so the swing and the spent turn reach
+     * the round (doc 55 §4.11).
      */
     | ({
           kind: 'attack';
@@ -778,9 +791,9 @@ export type FloorIntent =
      * Host-authoritative combat (doc 55 §4.2): one of my actions, sent at
      * DECISION (swing start), for the floor host to resolve. The envelope's
      * `seq` is the action id that `strikeResolved` / `strikeRefused` answer.
-     * `moveName` absent is the regular attack. Sent only on a floor whose
-     * state says `combat: 'host'`; under an older host a peer keeps sending
-     * `attack` and its outcome reports.
+     * `moveName` absent is the regular attack. Every co-op peer's strike,
+     * never a spar's: the legacy `attack` and its outcome reports for an
+     * unstamped floor went in #6466 (doc 55 §4.11).
      *
      * `struggle`: the attacker had no PP left and Struggles. It still goes
      * as the regular attack (no `moveName`), which is how the host resolves
@@ -869,8 +882,11 @@ export type FloorEventBody =
      * `swap`: one half of a MUTUAL swap the host matched (doc 10 §3.1):
      * neither client moved on its own, so the mover's client walks this
      * step when it arrives, and it spends that player's turn like any step.
+     * `via`: the free steps a collapsed `move` intent carried, in order,
+     * before `to` (doc 39 §2.5.1). Every client fires its per-step tile
+     * triggers on each of them, then on `to`, as if each were its own event.
      */
-    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean; swap?: boolean }
+    | { kind: 'peerMoved'; peerId: string; to: GridPos; roomIndex?: number; spd?: number; free?: boolean; swap?: boolean; via?: GridPos[] }
     /** `followUp`: a later strike of a turn already spent (see the `attack` intent). */
     | ({
           kind: 'peerActed';
@@ -1487,6 +1503,12 @@ export const SWEEP_STRIKES_OTHER_FLOOR = 2;
 /** One floor-intent retry cadence and bound (doc 39). */
 export const INTENT_RESEND_INTERVAL_MS = 2_000;
 export const INTENT_RESEND_MAX_TRIES = 10;
+/**
+ * The most free steps one collapsed `move` may carry in `via` (doc 39
+ * §2.5.1). Past it the outbox starts a new run rather than truncating a
+ * path, because a dropped tile is a tile trigger nobody else fires.
+ */
+export const MOVE_VIA_MAX = 8;
 
 /**
  * Sweep strikes before a missing SPARRING seat forfeits (doc 25 §6). Same

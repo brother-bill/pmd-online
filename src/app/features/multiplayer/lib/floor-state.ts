@@ -392,11 +392,13 @@ export interface FloorSimState {
     /** The live sparring match. Only ever set alongside `teams`. */
     match?: DojoMatchState;
     /**
-     * Who resolves a peer's strike on this floor (doc 55 §4.11). `'host'`:
-     * the floor host does, from the `strike` intent, and a new peer sends
-     * that instead of its own outcome reports. ABSENT is the legacy floor
-     * (each attacker resolves its own strikes), which is every floor an
-     * older host runs, so no party has to be all one build.
+     * Who resolves a peer's strike on this floor (doc 55 §4.11). Every
+     * co-op floor is stamped `'host'`, and never a spar. This build no
+     * longer reads it: the floor host resolves every co-op strike, and the
+     * legacy path an unstamped floor used to select (each attacker resolving
+     * its own strikes and reporting the outcome) was deleted in #6466. It is
+     * still stamped because the state hash covers it and builds from before
+     * that deletion fall back to the legacy path on a floor without it.
      */
     combat?: 'host';
     /**
@@ -1368,20 +1370,34 @@ export function applyEvent(state: FloorSimState, event: FloorEvent): FloorSimSta
             // the round action. Without this, the floor-entry position
             // report burned everyone's first-round allowance and rounds
             // advanced before anyone had really moved.
-            const prev = next.peers[body.peerId];
-            const changed =
-                prev !== undefined &&
-                (prev.pos.x !== body.to.x || prev.pos.y !== body.to.y);
+            //
+            // A collapsed walk's `via` tiles (doc 39 §2.5.1) come first, each
+            // a step of its own: it seats the peer, may join a fight, and
+            // counts toward the free-roam tick, as a separate event would.
+            // The sender folds only steps that spend nothing, so none of them
+            // is charged; the landing step is judged from the last of them.
+            // The host still closes the round at most once per event.
+            let walked = next;
+            let at = next.peers[body.peerId]?.pos;
+            for (const tile of body.via ?? []) {
+                const stepped = at !== undefined && (at.x !== tile.x || at.y !== tile.y);
+                walked = trackParticipation(upsertPeer(walked, body.peerId, { ...tile }), {
+                    peerId: body.peerId,
+                });
+                if (stepped && !body.free) walked = { ...walked, freeMoves: (walked.freeMoves ?? 0) + 1 };
+                at = tile;
+            }
+            const changed = at !== undefined && (at.x !== body.to.x || at.y !== body.to.y);
             // Danger-scoped spending (2026-07-15): a step only costs a
             // round action while its mover starts IN combat range (so
             // fleeing costs turns but exploring is free) — or always, for a
             // seated fighter in an arena. Free steps are counted so the
             // no-combat world can still tick.
-            const inCombat = stepSpendsAction(state, body.peerId);
+            const inCombat = stepSpendsAction(walked === next ? state : walked, body.peerId);
             // Every position report — in-place ones included — is a chance
             // to join an enemy's fight (EXP participation, see the ledger).
             const moved = trackParticipation(
-                upsertPeer(next, body.peerId, body.to, body.roomIndex),
+                upsertPeer(walked, body.peerId, body.to, body.roomIndex),
                 { peerId: body.peerId },
             );
             if (!changed) return moved;

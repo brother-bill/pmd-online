@@ -598,14 +598,14 @@ export class TurnEngine implements TurnEngineContext {
      * floor host resolves our strikes. Then nothing about an attack is rolled
      * here — its outcome arrives as the host's `strikeResolved` — and the
      * attack branch sends a `strike` at decision time through `onHostStrike`
-     * instead of resolving. Unset (solo, the host itself, a spar, a legacy
-     * floor) is false: every strike resolves here as it always has.
+     * instead of resolving. Unset (solo) or false (the host itself, a spar)
+     * and every strike resolves here as it always has.
      */
     strikesViaHost?: () => boolean;
     /**
      * Co-op: the floor host orders a Volt Switch trade between two players
      * (`PlayerStrike.swapWith` → `HostStrikeOutcome.swapWith`, doc 55). True
-     * on a host-combat floor. Unset, or false (a spar, a legacy floor), and
+     * on a co-op floor. Unset (solo) or false (a spar), and
      * such a trade is refused: nobody would move the other player's body.
      */
     partySwapsOrdered?: () => boolean;

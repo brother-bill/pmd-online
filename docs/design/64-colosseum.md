@@ -671,7 +671,8 @@ Spoils after every bout, win or lose. That gives a loss too much, given R4.
 every template (v1's piece tables):
 
 - **plain:** Muscle Band, Wise Glasses, Defense Scarf, Zinc Band, Oran
-  Charm, Leftovers, the 18 type items, Rally Flag, Giant's Belt;
+  Charm, Leftovers, the 18 type items, Rally Flag, and Giant's Belt (no
+  longer offered since #6467, §9.4);
 - **held:** Choice Band and Specs, Focus Sash, Lum Berry, Quick Claw, TMs;
 - **game changers:** Reviver Seed, Call for Backup, Link Cable, Tera Shard,
   Heat Rock, Damp Rock;
@@ -1272,10 +1273,13 @@ the two shortest lose Poké; no run passed 5,500; draws 0.4%.
 - **Giant's Belt does nothing in the army run** (0.0pp at every bout in
   `items`): bouts are N v N, so no side is ever outnumbered two to one.
   The manual already says it rarely applies. Left as it is here, because
-  making it work is a content change (its text names the ratio). Still so
-  on 2026-12-12 (`giantsBelt` in `KIT_TEMPLATES`, `titanShare` 0.5): the
-  fix, dropping it from the army's offers or making it "when not
-  outnumbered", is under Open items.
+  making it work is a content change (its text names the ratio).
+  **Dropped from the offers** (#6467, 2026-12-14): the Spoils and the stall
+  draw from `OFFERED_KIT_TEMPLATES`, which leaves it out (`offered: false`
+  on its `KIT_TEMPLATES` row). The template stays, so a kit that already
+  holds one reads back and still shows its text; the wiki's kit table and
+  the harness's `items` probe list only offered pieces. Rewording it to
+  "when not outnumbered" would have made it a second Oran Charm.
 
 ### §9.5 Re-tune for 2 hearts and an honest opener (2026-10-30)
 
@@ -1879,9 +1883,19 @@ the HUD button calls `openJournal('colosseum')`.
   arena's Escape-to-leave never sees it. A bout playing is paused while the
   manual is open and stays paused after (the PAUSED card's Resume does not
   take focus from under the dialog). Focus returns to the button.
-- Not built here: Marowak's "How does this work?" line at the arena.
-- Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual) and
-  `colosseum-hud-how-to.component.spec.ts`.
+- Marowak's line (2026-12-14, #6468): the start step of the phase panel
+  (`colosseum-phase-panel.component.ts`), under the entry fee, carries
+  Marowak's greeting (`story.colosseum.start.marowak`) and a **How does
+  this work?** button (`story.colosseum.start.howTo`). It shows on every
+  start step, a player who cannot pay the fee or has hit the day's cap
+  included, and nowhere else: once a run is under way the top bar's How to
+  play is the way in. It opens the same manual through the HUD's
+  `openHowTo`, so one Journal is up at a time whichever button asked, and
+  focus returns to the button that opened it. Reading it pays nothing and
+  starts nothing.
+- Specs: `wiki.content.spec.ts` (Marowak's Colosseum manual),
+  `colosseum-hud-how-to.component.spec.ts`, and Marowak's line in
+  `colosseum-hud-run.component.spec.ts`.
 
 ### §10.7 Recalibration
 
@@ -2807,13 +2821,11 @@ the reference curve by a lot. §3.3's bands are pitched with that in mind.
 Checked against the code on 2026-12-12. The #3120 children are built
 (§10); this is what the design still leaves undone.
 
-- #6467 **Giant's Belt does nothing in the army run** (§9.4): bouts are N v
-  N, so no side is ever outnumbered two to one. Drop it from the army's
-  offers, or make it "when not outnumbered" (its text names the ratio, so
-  either is a content change).
-- #6468 **Marowak's "How does this work?" line at the arena** (§10, the
-  manual's as-built note). The HUD's How to play button opens the manual;
-  Marowak never offers it.
+- #6467 done **Giant's Belt does nothing in the army run** (§9.4): bouts are
+  N v N, so no side is ever outnumbered two to one. Dropped from the army's
+  offers on 2026-12-14.
+- #6468 done **Marowak's "How does this work?" line at the arena** (§10.6,
+  the manual's as-built note): built on the run's start step, 2026-12-14.
 - #6469 **The Daily Card as a seeded daily army run** (§14 call 3, v1 phase
   7).
 - #6470 **Roster mode**: your own Pokémon in the draft (§14 call 4, v1 §5).

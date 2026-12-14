@@ -52,6 +52,8 @@ import {
 import { TownRecordsService } from '../../../../../core/services/town-ledger/town-records.service';
 import type { PmdSeededRecord } from '../../../../../shared/lib/records/seeded-records';
 import { seededEventPanel, seededGateEntries, seededPresetInfo } from './seeded-gate';
+import { SeededReleaseStore } from '../../../services/seeded-release.store';
+import type { SeededBoardData } from '../seeded-board-dialog/seeded-board-dialog.component';
 import { seededStatusLine } from '../../../lib/seeded-entry';
 import { SEEDED_DAILY_ID, SEEDED_WEEKLY_ID, seededPresetEntry } from '../../../lib/seeded-run';
 import { seededPresetForWeekKey } from '@singularity/pmd-contracts';
@@ -673,6 +675,7 @@ function specialRowIdOfNode(nodeId: string): string | null {
                             [storyNotice]="storyNotice()"
                             (takeStoryQuests)="acceptStoryQuests()"
                             (openWiki)="openWiki($event)"
+                            (openSeededBoard)="openSeededBoard($event)"
                             (openRequest)="openRequest($event)" />
                     </div>
                     <!-- "There is more below": the owner could not tell the
@@ -1254,6 +1257,7 @@ export class SetOutDialogComponent {
     /** False in the community build: the raid panel notes there is no server. */
     private readonly online = inject(ONLINE_FEATURES);
     private readonly serverClock = inject(ServerClock);
+    private readonly seededReleases = inject(SeededReleaseStore);
     private readonly townRecords = inject(TownRecordsService);
     private readonly openedWith = inject<SetOutDialogData | null>(DIALOG_DATA, { optional: true });
     private readonly handbook = inject(HANDBOOK);
@@ -1419,6 +1423,7 @@ export class SetOutDialogComponent {
         dayKey: this.serverClock.gameDay(),
         weekKey: this.serverClock.gameWeek(),
         clock: { now: new Date(this.nowMinute() * 60_000), lang: this.trans.getCurrentLang() },
+        released: this.seededReleases.today(),
     }));
 
     /** The Daily Descent's and the Weekly Trial's rows (doc 87 §4.4, `seeded-gate.ts`). */
@@ -2515,6 +2520,20 @@ export class SetOutDialogComponent {
         const missionId = request.id.slice(request.id.indexOf(':') + 1);
         const ref = this.dialogs.openDialog(BULLETIN_BOARD_DIALOG, { data: { tab: request.boardTab, missionId } });
         ref.closed.subscribe(() => void this.refreshRequests());
+    }
+
+    /**
+     * The seeded panel's Friends board (doc 87 §5.2, SR-5), over the gate.
+     * Its own chunk: the board and the requests behind it load on the press.
+     * A guest's board says an account is needed; nothing is hidden here.
+     */
+    protected openSeededBoard(mode: 'daily' | 'weekly'): void {
+        import('../seeded-board-dialog/seeded-board-dialog.component')
+            .then(({ SeededBoardDialogComponent }) => {
+                const data: SeededBoardData = { mode };
+                this.dialogs.open<unknown, SeededBoardData>(SeededBoardDialogComponent, { data });
+            })
+            .catch(this.crashReports.reportRejection('SetOutDialog.openSeededBoard'));
     }
 
     /** The event panel's "Read more": the handbook, over the gate, at that section. */

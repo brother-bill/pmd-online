@@ -4,7 +4,6 @@ vi.mock('phaser', async () =>
 
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FloorEventJournal } from '../lib/floor-event-journal';
-import { Injector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DOJO_DEFAULT_RULESET } from '../lib/dojo-ruleset';
 import { initialFloorState, upsertPeer } from '../lib/floor-state';
@@ -28,7 +27,6 @@ import {
     roundEngine,
 } from '../../../../testing/floor-sync-net.harness';
 import type { FakePresence } from '../../../../testing/floor-sync-net.harness';
-import { SILENT_MP_EVENT_LOG } from '../../../../testing/mp-event-log.fake';
 
 /**
  * F2 and F3 (see records/audit/2026-09-11-p2p-plumbing.md).
@@ -816,79 +814,6 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             { peerId: PEER, direction: 'up', moveName: 'Ember', ...timing },
             { enemyId: 'enemy', hp: 3, byPeerId: PEER },
         ]);
-    });
-
-    it("names the host as the striker of the HP its own strike left", () => {
-        hostFloor();
-        sync.seedFloorEnemies([
-            { enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
-        ]);
-        session.sent = [];
-        sync.hostReportStrikeHp('enemy-1', 4);
-        expect(session.sent.map(event => event.body)).toContainEqual(
-            { kind: 'enemyHpSet', enemyId: 'enemy-1', hp: 4, byPeerId: SELF },
-        );
-    });
-
-    it('orders a guest strike as it leaves the guest — attack, damage, KO — through jitter, once each', () => {
-        hostFloor();
-        sync.seedFloorEnemies([
-            { enemyId: 'enemy-1', pos: { x: 7, y: 6 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
-        ]);
-        session.sent = [];
-        const order: string[] = [];
-        sync.onPeerActed = () => void order.push('vfx');
-        sync.onEnemyDamageIntent = () => void order.push('damage');
-        sync.onEnemyDefeated = () => void order.push('ko');
-
-        // PEER's own client, driven the way the turn engine drives it at a
-        // hit frame (doc 51 §1): the strike's damage and KO are reported
-        // from INSIDE its resolution, before the attack itself can be sent.
-        const peerSession = Object.assign(new FakeSession(), { selfId: PEER });
-        peerSession.presence = [dungeonPresence(SELF, 1), dungeonPresence(VICTIM, 1)];
-        const guest = Injector.create({
-            providers: [FloorSyncService, SILENT_MP_EVENT_LOG, { provide: PartySessionService, useValue: peerSession }],
-        }).get(FloorSyncService);
-        guest.startFloor(1);
-        guest.seedExpectedPeers([
-            { peerId: SELF, pos: { x: 5, y: 5 }, roomIndex: 0 },
-            { peerId: PEER, pos: { x: 6, y: 5 }, roomIndex: 0 },
-            { peerId: VICTIM, pos: { x: 7, y: 5 }, roomIndex: 0 },
-        ]);
-        guest.holdStrikeReports();
-        guest.reportEnemyDamage('enemy-1', 7);
-        guest.reportEnemyDefeated('enemy-1');
-        guest.submitIntent({ kind: 'attack', direction: 'right', moveName: 'Tackle' });
-        guest.releaseStrikeReports();
-        const wire = peerSession.intentsSent;
-        guest.stopFloor();
-        expect(wire.map(envelope => [envelope.seq, envelope.intent.kind])).toEqual([
-            [1, 'attack'], [2, 'damageEnemy'], [3, 'defeatEnemy'],
-        ]);
-
-        // Controlled jitter: the KO and the damage overtake their attack.
-        // They must wait for it, not replace it or land ahead of its swing.
-        const deliver = (envelope: IntentEnvelope) =>
-            session.onFloorIntent!(structuredClone(envelope), PEER);
-        deliver(wire[2]);
-        deliver(wire[1]);
-        expect(order).toEqual([]);
-        expect(session.sent).toEqual([]);
-
-        deliver(wire[0]);
-        expect(order).toEqual(['vfx', 'damage', 'ko']);
-        // The kill ended the fight, so the round closes behind it.
-        expect(session.sent.map(event => event.body.kind)).toEqual([
-            'peerActed', 'enemyDefeated', 'roundAdvanced', 'intentsSeen',
-        ]);
-        expect(session.sent.at(-1)?.body).toEqual({ kind: 'intentsSeen', through: { [PEER]: 3 } });
-
-        // A retry after the ack is a transport duplicate, not a second swing,
-        // particle, damage application or kill.
-        deliver(wire[0]);
-        expect(order).toEqual(['vfx', 'damage', 'ko']);
-        expect(session.sent).toHaveLength(4);
-        expect(session.snapshotsSent.at(-1)).toMatchObject({ to: PEER, state: { intentSeen: { [PEER]: 3 } } });
     });
 
     it('measures one retained intent through loss, retry and ordered acknowledgement', async () => {
@@ -2317,34 +2242,34 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
                 { enemyId: 'enemy-1', pos: { x: 6, y: 6 }, dir: 'up', species: 'Wingull', level: 7, shiny: false },
             ]);
 
-        it("stamps combat: 'host' on a co-op floor and hands it over in snapshots — never on a spar", () => {
+        it("resolves every co-op strike on the host, and still stamps combat: 'host' for older builds — never on a spar", () => {
             hostFloor();
-            expect(sync.floorCombat()).toBe('host');
             expect(sync.hostResolvesCombat()).toBe(true);
             session.onSnapshotRequest!(PEER);
             expect(session.snapshotsSent.at(-1)?.state.combat).toBe('host');
             sync.stopFloor();
 
             followFloor('aaa-host');
-            expect(sync.floorCombat()).toBe('host');
             expect(sync.hostResolvesCombat()).toBe(false);
             sync.stopFloor();
 
             hostFloor({ seats: [SELF, PEER] });
-            expect(sync.floorCombat()).toBeUndefined();
             expect(sync.hostResolvesCombat()).toBe(false);
+            session.onSnapshotRequest!(PEER);
+            expect(session.snapshotsSent.at(-1)?.state.combat).toBeUndefined();
         });
 
-        it("takes an older host's floor as it is, and stamps it on migrating to us", () => {
+        it("stamps a floor adopted from an older host on migrating to us", () => {
             followFloor('aaa-host');
-            // An older host's snapshot carries no `combat`: its floor is legacy.
+            // An older host's snapshot carries no `combat`.
             session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0 }, 'aaa-host');
-            expect(sync.floorCombat()).toBeUndefined();
             session.presence = [dungeonPresence(PEER, 1)];
             vi.advanceTimersByTime(BALANCE.floorSnapshotRequestHoldMs);
             sync.reevaluateHost();
             expect(sync.isHosting()).toBe(true);
-            expect(sync.floorCombat()).toBe('host');
+            expect(sync.hostResolvesCombat()).toBe(true);
+            session.onSnapshotRequest!(PEER);
+            expect(session.snapshotsSent.at(-1)?.state.combat).toBe('host');
             expect(session.sent.map(event => event.body.kind)).toContain('hostChanged');
         });
 
@@ -2503,9 +2428,11 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(refused).toHaveBeenCalledWith(2, 'allowance');
         });
 
-        it("still applies an older peer's damageEnemy on a host-combat floor", () => {
+        // Neither is a strike's outcome report: a peer's own trap still
+        // damages an enemy on its board, and a cast refused before the wire
+        // (sealed, no PP) still spends its turn as an `attack` (doc 55 §4.11).
+        it("still applies a peer's trap damage and a refused cast's attack on a co-op floor", () => {
             hostFloor();
-            expect(sync.floorCombat()).toBe('host');
             const damage = vi.fn();
             sync.onEnemyDamageIntent = damage;
             session.onFloorIntent!({ from: PEER, seq: 1, floor: 1, sentAt: 0,
@@ -2538,22 +2465,18 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             at: { x: 5, y: 5 }, strikes: [{ vfx: [], hits: [{ targetEnemyId: 'enemy-1', damage: 7, hpAfter: 0, fainted: true }] }],
             log: [], spd: 1,
         });
-        /** An older host's floor: its snapshot carries no `combat`. */
-        const legacyFloor = () => {
-            followFloor('aaa-host');
-            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0 }, 'aaa-host');
-            expect(sync.floorCombat()).toBeUndefined();
-        };
-
-        it('strikes through the host only as a non-host, on a co-op host-combat floor', () => {
+        it('strikes through the host as a non-host on every co-op floor, never on a spar', () => {
             followFloor('aaa-host');
             expect(sync.strikesViaHost()).toBe(true);
             sync.stopFloor();
             hostFloor();
             expect(sync.strikesViaHost()).toBe(false);
             sync.stopFloor();
-            legacyFloor();
-            expect(sync.strikesViaHost()).toBe(false);
+            // A floor whose host stamped no `combat` (a build from before the
+            // stamp) is no legacy floor any more (#6466): the host resolves.
+            followFloor('aaa-host');
+            session.onSnapshot!({ ...initialFloorState(1, 'aaa-host'), seq: 0 }, 'aaa-host');
+            expect(sync.strikesViaHost()).toBe(true);
         });
 
         it('sends the strike numbered, holds the gate on it, and opens it on a refusal', () => {
@@ -2605,17 +2528,6 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             expect(sync.roundPeers().find(peer => peer.peerId === SELF)?.spent).toBe(1);
         });
 
-        it('under an older host: nothing goes as a strike, and our own kill stays ours', () => {
-            legacyFloor();
-            const killed = vi.fn();
-            sync.onEnemyDefeated = killed;
-            expect(sync.submitStrike(strike)).toBeNull();
-            expect(session.intentsSent.map(envelope => envelope.intent.kind)).not.toContain('strike');
-            session.onFloorEvent!({ seq: 1, floor: 1,
-                body: { kind: 'enemyDefeated', enemyId: 'enemy-1', byPeerId: SELF, participants: [SELF] } }, 'aaa-host');
-            expect(killed).not.toHaveBeenCalled();
-        });
-
         it('knows a defeat report of ours is pending until the host acknowledges it', () => {
             followFloor('aaa-host');
             sync.reportEnemyDefeated('enemy-1');
@@ -2624,6 +2536,97 @@ describe('FloorSyncService — who a payload came from (F2/F3)', () => {
             session.onFloorEvent!({ seq: 1, floor: 1,
                 body: { kind: 'intentsSeen', through: { [SELF]: 1 } } }, 'aaa-host');
             expect(sync.defeatReportPending('enemy-1')).toBe(false);
+        });
+    });
+
+    describe('a free walk is resent as one move that carries its path (doc 39 §2.5.1)', () => {
+        const A = { x: 5, y: 6 };
+        const B = { x: 5, y: 7 };
+        const C = { x: 5, y: 8 };
+
+        it('sends each free step as it is taken, and resends the unacked ones folded into the newest', async () => {
+            followFloor('aaa-host');
+            session.intentsSent = [];
+            for (const to of [A, B, C]) sync.reportMove(to, 0);
+            expect(session.intentsSent.map(envelope => [envelope.seq, envelope.intent])).toEqual([
+                [1, expect.objectContaining({ kind: 'move', to: A })],
+                [2, expect.objectContaining({ kind: 'move', to: B })],
+                [3, expect.objectContaining({ kind: 'move', to: C })],
+            ]);
+            expect(session.intentsSent.some(envelope => 'via' in envelope.intent && envelope.intent.via)).toBe(false);
+
+            // Every send was lost: the resends walk the whole path at once.
+            session.intentsSent = [];
+            await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent.map(envelope => [envelope.seq, envelope.intent])).toEqual([
+                [1, expect.objectContaining({ kind: 'move', to: C, via: [A, B] })],
+                [2, expect.objectContaining({ kind: 'move', to: C, via: [B] })],
+                [3, expect.objectContaining({ kind: 'move', to: C })],
+            ]);
+            expect(session.intentsSent[2].intent).not.toHaveProperty('via');
+
+            // The host's watermark over the whole run retires it.
+            session.onFloorEvent!({ seq: 1, floor: 1,
+                body: { kind: 'intentsSeen', through: { [SELF]: 3 } } }, 'aaa-host');
+            expect(sync.intentDeliveryStats().pending).toBe(0);
+        });
+
+        it('never folds a step that spends the round', async () => {
+            followFloor('aaa-host');
+            sync.seedFloorEnemies([
+                { enemyId: 'enemy-1', pos: { x: 8, y: 8 }, dir: 'left', species: 'Rattata', level: 5, shiny: false },
+            ]);
+            session.intentsSent = [];
+            sync.reportMove(A, 0);
+            sync.reportMove(B, 0);
+            const first = session.intentsSent.map(envelope => envelope.intent);
+            session.intentsSent = [];
+            await vi.advanceTimersByTimeAsync(FLOOR_SWEEP_INTERVAL_MS);
+            expect(session.intentsSent.map(envelope => envelope.intent)).toEqual(first);
+            expect(first.every(intent => !('via' in intent) || intent.via === undefined)).toBe(true);
+        });
+
+        it('host: orders one peerMoved, fires every tile in order, and passes its watermark over the run', () => {
+            hostFloor();
+            const steps: [string, GridPos][] = [];
+            sync.onPeerStepped = (peerId, to) => void steps.push([peerId, to]);
+            const a = { x: 6, y: 6 };
+            const b = { x: 6, y: 7 };
+            const c = { x: 6, y: 8 };
+            const deliver = (seq: number, intent: IntentEnvelope['intent']) =>
+                session.onFloorIntent!({ from: PEER, floor: 1, seq, intent, sentAt: 0 }, PEER);
+
+            // The original of step 2 overtook a lost step 1, and waits.
+            deliver(2, { kind: 'move', to: b, roomIndex: 0 });
+            expect(session.sent).toEqual([]);
+            // Step 1's resend carries the walk; step 2's stale copy is dropped.
+            deliver(1, { kind: 'move', to: c, roomIndex: 0, via: [a, b] });
+            expect(session.sent.map(event => event.body)).toEqual([
+                { kind: 'peerMoved', peerId: PEER, to: c, roomIndex: 0, spd: undefined, via: [a, b] },
+                // Three free steps on a three-player floor: the world ticks,
+                // as it would have after the third separate step.
+                { kind: 'roundAdvanced', round: 1 },
+                { kind: 'intentsSeen', through: { [PEER]: 3 } },
+            ]);
+            expect(steps).toEqual([[PEER, a], [PEER, b], [PEER, c]]);
+            expect(sync.roundPeers().find(peer => peer.peerId === PEER)?.spent).toBe(0);
+
+            // Step 3 is a duplicate now: no second walk.
+            deliver(3, { kind: 'move', to: c, roomIndex: 0 });
+            deliver(4, { kind: 'move', to: { x: 6, y: 9 }, roomIndex: 0 });
+            expect(steps).toEqual([[PEER, a], [PEER, b], [PEER, c], [PEER, { x: 6, y: 9 }]]);
+            expect(sync.desync()).toBeNull();
+        });
+
+        it("guest: a teammate's collapsed walk fires the tile triggers on every tile, then the landing", () => {
+            followFloor('aaa-host');
+            const steps: [string, GridPos][] = [];
+            sync.onPeerStepped = (peerId, to) => void steps.push([peerId, to]);
+            session.onFloorEvent!({ seq: 1, floor: 1, body: {
+                kind: 'peerMoved', peerId: PEER, to: { x: 7, y: 8 }, roomIndex: 0,
+                via: [{ x: 7, y: 6 }, { x: 7, y: 7 }],
+            } }, 'aaa-host');
+            expect(steps).toEqual([[PEER, { x: 7, y: 6 }], [PEER, { x: 7, y: 7 }], [PEER, { x: 7, y: 8 }]]);
         });
     });
 });

@@ -31,11 +31,13 @@ import {
     checkpointSeededAttempt,
     finishSeededAttempt,
     seededRecordOf,
+    settleSeededEnd,
     type PmdSeededRecord,
     type SeededAttempt,
     type SeededCheckpoint,
     type SeededMode,
     type SeededResult,
+    type SeededResultRecording,
 } from '../../../shared/lib/records/seeded-records';
 import { daysBetweenKeys, emptyGardenRecord } from '../../../shared/lib/garden/garden';
 import type { PmdGardenRecord } from '../../../shared/types/records/garden';
@@ -372,6 +374,17 @@ export class TownRecordsService {
         return this.mutateSeeded(record => {
             const next = finishSeededAttempt(record, mode, result);
             return { record: next.record, result: next.record };
+        });
+    }
+
+    /**
+     * Settle a recorded attempt's end with the server's answer
+     * (`settleSeededEnd`, SR-5). Returns the record as it stands after.
+     */
+    async settleSeededEnd(mode: SeededMode, recording: SeededResultRecording): Promise<PmdSeededRecord> {
+        return this.mutateSeeded(record => {
+            const next = settleSeededEnd(record, mode, recording);
+            return { record: next, result: next };
         });
     }
 

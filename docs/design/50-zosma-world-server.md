@@ -682,7 +682,8 @@ or Team Talk needs.
   The `[E]` prompt, by contrast, is station-only (`promptTargets`), and
   making 49 strangers prompt targets would bury the stations in a crowd.
   The walk-up player card on a ghost shipped later (#4541) with Add friend
-  and Report, but without Invite or Mute & hide (Open items).
+  and Report, and carries the roster row's Invite and Mute & hide since
+  #6461 (below).
 - **Invites cannot cross worlds**: the server only delivers to a `to` in the
   sender's world. Join-by-code can join someone in Chertan while you are in
   Zosma. Then party presence still shows each of you to the other (P2P),
@@ -716,6 +717,31 @@ or Team Talk needs.
     once the inviter's own presence is admitted. If neither happens within
     `partyFullRefusalWindowMs`, nothing is sent, and the inviter reads "no
     answer".
+- **Shipped (#6461): Invite and Mute & hide on the player card.** The card on
+  a stranger's ghost (`features/town/ui/player-card/`) offers the roster
+  row's two actions, in the roster's words. What the build settled:
+  - Offered on a stranger with a world between us only
+    (`playerCardWorldActions`): never on our own card, a party-mate
+    (`PlayerCardTarget.partyMate`, read off the map when the card opened), a
+    pure-P2P peer, or a world peer api-time's card calls our own account
+    (`relation: 'self'`). Invite is withheld from a muted name, as on the
+    roster. Neither waits on api-time's card, since both go through the
+    world and the mute list.
+  - Invite is `PartyInviteService.invite`, so the party it may create still
+    asks the online-play gate. The answer is the roster's line
+    (`PARTY_INVITE_OUTCOME_KEYS`, shared by both), spoken in the card's one
+    live region when it changes on that opening; an answer that stood
+    before the card opened is the roster's to show. While one is out the
+    button is `aria-disabled`, never `disabled`, so the pad keeps focus.
+  - Mute & hide is one press, with no confirmation: a safety action that
+    asks first is one a player stops using. The ghost is hidden at once, so
+    the card closes with it (the map already closed a card whose peer was
+    muted), and the page's live region says who was muted and that Who's
+    here is where to undo it (`story.player-card.muted`). Unmuting stays on
+    the roster, since a muted stranger has no ghost to open a card on.
+  - Invite is a stranger's card's first control, so a key or pad opening
+    lands focus there rather than on Close. An Invite pressed by mistake
+    costs the invitee one prompt they can decline.
 
 ### §7a.3 The party tag: many parties, visibly
 
@@ -1041,7 +1067,9 @@ sidebar still label a stranger by pseudonym alone.
 In world mode, a **muted pseudonym's ghost is hidden too** ("Mute & hide").
 Muting a stranger who follows you around should make them go away, not only
 their text. The mute list is reused, so no save-schema bump is needed.
-Muting and unmuting is done from the world roster (ticket 1b-8).
+Muting and unmuting is done from the world roster (ticket 1b-8). A
+stranger's player card mutes too (#6461), and closes as their ghost goes;
+unmuting stays on the roster.
 
 Two more rules come with parties (#1114):
 
@@ -1172,7 +1200,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 |---|---|---|
 | World pod down, or tunnel down | The Zosma row reads "Zosma is unavailable". Parties work | `GET /worlds` fails, and so does the socket |
 | One slow or failed `GET /worlds` | The row keeps the last count, marked "(may be out of date)", for up to 60 s | A failed try (4 s timeout, an HTTP error, a bad body) is tried once more after 1 s; the last good directory stays, stale, for `directoryStaleMs` (`WorldDirectoryService`, owner 2026-12-02) |
-| The row reads "unavailable" for any cause | The same face, and it comes back by itself when the cause passes; Try again stays | `WorldAvailabilityService`: a connectivity breadcrumb each time, one Sentry warning "Town world unavailable" per cause per session (`directory-timeout`, `directory-http-<status>`, `directory-parse`, `directory-network`, `socket-lost`, `relay-restart`, `banned`) with the close code, tries, directory ms and `navigator.onLine`. The weather (`socket-lost`, `directory-network`, `directory-timeout`, or any cause but `relay-restart`, `banned`, a directory 5xx or `directory-parse` while `navigator.onLine` is false) is an expected-network kind since 2026-12-12: counted in the daily summary every time and sent only on a sampled share of devices' days (`worldUnavailableBudgetMessage`, `expected-network.ts`); a re-check after 15 s doubling to 60 s for the directory, a restart past its window and a socket the room gave up on (never a ban, `moved`, `abuse` or `idle`). The issue report carries the world state and its last five changes |
+| The row reads "unavailable" for any cause | The same face, and it comes back by itself when the cause passes; Try again stays | `WorldAvailabilityService`: a connectivity breadcrumb each time, one Sentry warning "Town world unavailable" per cause per session (`directory-timeout`, `directory-http-<status>`, `directory-parse`, `directory-network`, `socket-lost`, `relay-restart`, `banned`) with the close code, tries, directory ms and `navigator.onLine`. The weather (`socket-lost`, `directory-network`, `directory-timeout`, or any cause but `relay-restart`, `banned`, a directory 5xx or `directory-parse` while `navigator.onLine` is false) is an expected-network kind since 2026-12-12: counted in the daily summary every time and sent only on a sampled share of devices' days (`worldUnavailableBudgetMessage`, `expected-network.ts`); a re-check after 15 s doubling to 60 s for the directory, a restart past its window and a socket the room gave up on (never a ban, `moved`, `abuse` or `idle`). An idle drop (`bye{idle}`: a socket that stopped answering pings, most often a tab frozen in the background) is not an outage, since the next Join opens the world again: it is a breadcrumb only, not counted in the budget, until the session's third (`idleDropsBeforeReport`), and a reconnect after it that fails is reported as any loss, every report carrying `idle_drops` (Sentry PMD-ONLINE-52/5Q, 2026-12-14). The issue report carries the world state and its last five changes |
 | Pod restarts mid-session (a deploy) | With a standby up: no notice, ghosts freeze for about 2 s and return. With none: "Zosma restarts in 30 seconds", then the row reads "Zosma is restarting…" until it is back | The outgoing holder hands the lease (§3.3) to the standby and sends `bye{restart}` at once; the 30 s `notice{restart}` (`WORLD_RESTART_NOTICE_MS`) is given only when no standby is up. On `bye{restart}` or a socket closed 1012 (Service Restart), `WorldRoom` reconnects with `resume`: the first try after 0.25–1 s (`restartFirstRetryMs` plus `restartFirstJitterMs`, #5546), then every 2 s (plus up to 0.5 s of jitter) for up to 2 minutes, past the usual five tries; only then "unavailable", reported as `relay-restart` (owner 2026-12-02). A standby that does not hold the lease answers `hello` with `bye{restart}` before any `welcome`, which reads the same. The standby's `/worlds` and `/health` counts are mirrored from the holder. If the API server is unreachable the holder keeps serving (fail-static); on a rollout that is capped at 60 s, the longest a town can be split |
 | Connection lost, and 5 reconnect attempts fail | A toast says "Lost connection to Zosma"; you are back to solo in the same spot | `mode` goes to `null`. Nothing to recover, because nothing is persisted |
 | api-time down | New joins fail with "Zosma is unavailable". Players already in stay, and reconnects work | `resume` needs no api-time |
@@ -1286,7 +1314,7 @@ The contract also exports:
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541) without Invite or Mute & hide; the rest is not built. Each is a bullet under Open items |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461; the rest is not built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1338,8 +1366,9 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   figure, names, rank, the server's records and Add friend, opened by a
   click, a tap, `[E]` or the pad (`features/town/ui/player-card/`), and
   Report since #5820. Invite and Mute & hide on it are the next bullet.
-- #6461 **Invite and Mute & hide on the player card** (§7a.2, phase 2). Both
-  are on the world roster row today; the card carries neither.
+- #6461 done: **Invite and Mute & hide on the player card** (§7a.2, phase 2),
+  on a stranger's card, with the roster row's words (the §7a.2 "Shipped
+  (#6461)" notes).
 - #6462 **Room population badges on the town map** (§15, phase 2). The relay
   reports seats per world (`GET /worlds`, `GET /population`) and the
   square's online badge reads the total; nothing counts players per room,

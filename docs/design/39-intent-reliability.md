@@ -17,8 +17,9 @@ aborts with a ticket refund and a voided pool. The shared
 the sequenced floor outbox, ordered watermark, dedupe, retry bound and
 host-migration state described in §2.2–§2.9. The §2.12 sync chip and
 give-up line (Q1, Q2) landed on 2026-10-07 — see the note at the head of
-§2.12. Move-path collapsing (§4 step 8) and the Q3 refund beyond the
-Reviver Seed (step 11) are not built; both are under Open items.
+§2.12. Move-path collapsing (§4 step 8) landed on 2026-12-14 — see the
+note at the head of §2.5.1. The Q3 refund beyond the Reviver Seed
+(step 11) is not built; it is under Open items.
 Measurements and remaining uncertainty are recorded in
 `records/audit/2026-09-25-coop-intent-delivery.md`.
 
@@ -407,6 +408,36 @@ rejected: it turns a watermark integer into a per-intent answer, and
 `faint` is the only kind that needs it.)
 
 #### §2.5.1 Superseding `move` without losing what happened on the way
+
+> **Built 2026-12-14** (#6481), with three refinements the text below
+> does not spell out. They come from the outbox's contiguous watermark: a
+> seq can never be dropped, and "unacked" is not "never received", since
+> the ack is coalesced.
+>
+> - **Every unacked free step is rewritten, not removed.**
+>   `collapseFreeStep` (`features/multiplayer/lib/move-path.ts`) gives each
+>   entry of the trailing run of free steps the newest landing tile and,
+>   in `via`, its OWN tile followed by every later one. Each seq still
+>   goes out; whichever reaches the host first carries the rest of the
+>   walk from there, and one the host already applied is a duplicate as
+>   before. The bound is on the run: at most `MOVE_VIA_MAX` (8) tiles in
+>   any `via`, and a ninth older step starts a new run.
+> - **The host passes its watermark over the seqs a `via` stood for**
+>   (`cover` in `intent-seen.ts`, called from `handleIntentEnvelope`): a
+>   move at seq N with `via.length` L acknowledges N..N+L, and a buffered
+>   copy of any of them is dropped rather than applied after it, which
+>   would walk the player back. The watermark is shared state, so a
+>   migrated host inherits it.
+> - **The reducer walks `via` as steps.** Each tile seats the player,
+>   may join a fight (EXP participation) and counts toward the free-roam
+>   tick; the landing step is judged from the last of them. The round
+>   still closes at most once per event, and an occupied landing tile
+>   rolls the whole walk back (`moveRejected`), not just its last step.
+>
+> The host hands its own intents to itself, so only a guest's outbox
+> folds. Specs: `move-path.spec.ts`, `intent-seen.spec.ts`, the
+> "collapsed walk" block of `floor-sim.spec.ts`, and "a free walk is
+> resent as one move" in `floor-sync.service.spec.ts`.
 
 The owner's rule (Q7) is that superseding must not silently drop a pickup
 on a skipped tile, a trap that was stepped on, or a stairs tile. Worked
@@ -942,7 +973,10 @@ lands:
   `onPeerStepped`** by the time step 8 is built. Today it is the only one
   (`dungeon.scene.ts:2720-2723`); a second one rides `via` unchanged, but a
   trigger needing more than a tile position forces the queueing fallback in
-  §2.5.1.
+  §2.5.1. *Answered when step 8 was built (2026-12-14):* the scene's
+  `onPeerStepped` does three things, all from a tile alone (the collision
+  marker, `checkPeerMonsterHouse`, and the ghost's `GhostStepQueue`), so
+  `via` carries them all.
 
 ---
 
@@ -1016,24 +1050,28 @@ design creates, free, for someone else to use.
 
 ## Open items
 
-Checked against the code on 2026-12-12. Steps 1 to 7, 10 and 12 of §4
-are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`);
+Checked against the code on 2026-12-14. Steps 1 to 8, 10 and 12 of §4
+are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`),
+loss hook and `--intent-loss` scenario;
 this is what the design still leaves undone.
 
-- #6481 **Supersede `move` with `via`** (§2.5.1, §4 step 8, Q7). Not
-  built: every floor `move` is its own outbox entry, so a peer that lags
-  walks late, step by step (the queueing fallback §2.5.1 names). The outbox
-  has `supersede`, but only the café and the dojo lobby call it; the floor's
-  `move` intent and `peerMoved` carry no `via`.
+- #6481 done **Supersede `move` with `via`** (§2.5.1, §4 step 8, Q7).
+  Built 2026-12-14; see the note at the head of §2.5.1.
 - #6482 **The Q3 refund for the other consumables** (§2.12, §3.1, §4
   step 11). Only the Reviver Seed comes back (doc 55 §4.6). A thrown or
   dropped item whose intent the host refused, or that never reached it, is
   not refunded: there is no `consumableRef` and no `dungeon.log.mp.refunded`
   line. §2.12 says Q3's premise changed (a give-up no longer drops a
   payload), so the rule for these kinds is re-decided before it is built.
-- #6483 **The lossy-channel scenario** (§4 step 9, doc 10's Definition
-  of done M8). Neither half exists: no test API hook drops a share of the
-  floor intents, and `scripts/mp-two-clients.mjs` has no `--intent-loss`
-  scenario. Today the resend path is proved by unit specs over a fake
-  transport only. The doc's `?debug` gate is out of date: a new hook goes
-  behind `environment.debugHooks`, like the rest of `__pmdTestApi`.
+- #6483 **The lossy-channel scenario as a deploy-gate check** (§4 step 9,
+  doc 10's Definition of done M8). Both halves are built (2026-12-14):
+  `__pmdTestApi.setIntentLoss(pct)` (`PartySessionService.useTestIntentLoss`,
+  dev or `environment.debugHooks` only, not `?debug`) drops that share of a
+  peer's floor intents after the outbox counted the try, and
+  `scripts/mp-two-clients.mjs --intent-loss <pct>` (with `--kill-host` for
+  the host change) walks both clients under loss, lifts it, and exits 1
+  unless intents were dropped, every outbox drained, nothing was given up
+  at 50% or less, no client desynced, and both hash the same state at one
+  seq (`roundState().fingerprint`). What is left: no workflow runs the two
+  scenarios where e2e runs, and the scenario has not had its first run on
+  a box allowed to launch two browsers.
