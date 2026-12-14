@@ -66,6 +66,7 @@ import {
     disabledMove,
     encoredMove,
     hasStatus,
+    countsAsAsleep,
     isAsleep,
     isBlinded,
     isExposed,
@@ -99,7 +100,7 @@ import {
     abilitySleepAura,
     abilitySpeedBoostInterval,
     abilitySuppressesExplosions,
-    abilityBlocksIndirectDamage,
+    abilityBlocksWeatherChip,
     abilityNamed,
     hasAbilityMechanic,
 } from './ability-engine';
@@ -190,9 +191,9 @@ import {
 import { activeTerrain, floorConditionLabel, floorRegenScale, terrainBlocksStatus } from './floor-conditions';
 import { isDamagingWeather, weatherChipImmune } from './weather-rules';
 
-/** Weather chip passes this body by: its type, or Magic Guard (only a direct hit hurts it). */
+/** Weather chip passes this body by: its type, Overcoat, or Magic Guard (only a direct hit hurts it). */
 function chipImmune(entity: DungeonEntity, weather: string | null | undefined): boolean {
-    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksIndirectDamage(entity);
+    return weatherChipImmune(entity.stats.types, weather) || abilityBlocksWeatherChip(entity);
 }
 import { CombatResolver, REGULAR_ATTACK_MOVE, resultImpactDelayMs } from './combat-resolver';
 import { RETALIATE_ATTACK_DELTA, retaliators } from './retaliate';
@@ -1411,6 +1412,7 @@ export class TurnEngine implements TurnEngineContext {
         this.trapHandler = new TrapEffectHandler(store, this.statusEngine, this.ppTracker);
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
+        this.statusEngine.getWeather = () => this.getWeather();
         this.statusEngine.showIndicator = (entity, statuses) => {
             // Held, it draws the row as it is now, not as it is when it lands.
             const row = statuses.map(status => ({ ...status }));
@@ -6685,7 +6687,7 @@ export class TurnEngine implements TurnEngineContext {
                     victim.id === holder.id ||
                     victim.stats.hp <= 0 ||
                     victim.isRemotePeer ||
-                    !isAsleep(victim) ||
+                    !countsAsAsleep(victim) ||
                     chebyshev(holder.position, victim.position) > aura.radius
                 ) {
                     continue;
@@ -6695,8 +6697,12 @@ export class TurnEngine implements TurnEngineContext {
                 if (hasStatus(victim, 'nightmare')) continue;
                 // Turn the sleep into the nightmare it deserves. Success is
                 // the whole effect for this tick — the flat damage below is
-                // only for a sleeper the state could not be laid on.
-                if (this.applyStatusToEntity(victim, 'nightmare', holder)) continue;
+                // only for a sleeper the state could not be laid on. A
+                // Comatose holder has no sleep to turn (it only counts as
+                // asleep), and its ability refuses the nightmare anyway, so
+                // it goes straight to the flat damage without a refusal line
+                // every tick.
+                if (isAsleep(victim) && this.applyStatusToEntity(victim, 'nightmare', holder)) continue;
                 this.recordFatalDamage(victim, {
                     source: holder.speciesName,
                     move: 'Bad Dreams',

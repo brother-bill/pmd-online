@@ -90,6 +90,7 @@ export {
 // Ability effects (PMD-authentic descriptions + structured mechanics)
 export type { PMDAbilityEffect, PMDAbilityMechanic } from './pmd-ability-effects';
 export {
+    MAJOR_STATUSES_AND_DROWSY,
     PMD_ABILITY_EFFECTS,
     getPMDAbilityDesc,
     getPMDAbilityMechanic,

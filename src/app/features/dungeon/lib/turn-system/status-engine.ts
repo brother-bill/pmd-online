@@ -7,6 +7,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityBlocksStatus,
+    abilityCountsAsAsleep,
     abilityBoostsSpeedOnCringe,
     abilityCuresInWeather,
     abilityEndTurnCureChance,
@@ -1183,6 +1184,17 @@ export function isAsleep(entity: DungeonEntity): boolean {
 }
 
 /**
+ * Does whatever asks "is this TARGET asleep" count this Pokémon as asleep?
+ * A sleeper by any of the three names, or a Comatose holder, which is never
+ * asleep by status and acts as normal, but is treated as asleep by what is
+ * done to a sleeper (Bad Dreams today). Never the question for whether a
+ * body can act: that is the statuses' own (`canAct`).
+ */
+export function countsAsAsleep(entity: DungeonEntity): boolean {
+    return isAsleep(entity) || abilityCountsAsAsleep(entity);
+}
+
+/**
  * Does a body carrying this status row lie in its sleep pose
  * (`PMDAnimationDriver.setAsleep`)? Any of the sleep family does.
  *
@@ -1737,13 +1749,16 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  * does not), the same state already up, and one major at a time.
  *
  * `source` is whoever would inflict it and `data` the state's own payload
- * (the Encore'd or Disabled move name), as `apply` takes them.
+ * (the Encore'd or Disabled move name), as `apply` takes them. `weather` is
+ * the floor's sky, for an immunity that holds only under one (Leaf Guard in
+ * sun); `apply` reads it off `StatusEngine.getWeather`.
  */
 export function statusRefused(
     entity: DungeonEntity,
     type: StatusType,
     source?: DungeonEntity,
     data?: EntityStatus['data'],
+    weather?: string | null,
 ): boolean {
     const meta = STATUS_META[type];
     if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) return true;
@@ -1766,7 +1781,7 @@ export function statusRefused(
     if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
     if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
-    if (abilityBlocksStatus(entity, type)) return true;
+    if (abilityBlocksStatus(entity, type, weather)) return true;
     if (iqBlocksStatus(entity, type)) return true;
     // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
     if (meta.major && hasStatus(entity, 'safeguard')) return true;
@@ -1794,6 +1809,13 @@ export class StatusEngine {
      * its icon when that hit lands, not when it resolved (doc 07 §3.5).
      */
     showIndicator?: (entity: DungeonEntity, statuses: EntityStatus[]) => void;
+
+    /**
+     * The floor's sky where a status lands, for an immunity that holds only
+     * under one (Leaf Guard in sun). The turn engine sets it; unset, such an
+     * immunity never holds, as Hydration never fires without its `env`.
+     */
+    getWeather?: () => string | null | undefined;
 
     private redrawIndicator(entity: DungeonEntity, statuses: EntityStatus[]): void {
         if (this.showIndicator) this.showIndicator(entity, statuses);
@@ -1831,7 +1853,7 @@ export class StatusEngine {
             return false;
         };
 
-        if (statusRefused(entity, type, source, data)) return refuse();
+        if (statusRefused(entity, type, source, data, this.getWeather?.())) return refuse();
 
         entity.statuses ??= [];
         // Nightmare and Sleepless take the sleep they supersede OFF (see

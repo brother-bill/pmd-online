@@ -42,6 +42,7 @@ import {
 } from '../lib/boss/boss-cutscene-staging';
 import { BossSceneCamera } from '../lib/cutscene/boss-scene-camera';
 import { InvertedArena, type InvertedArenaSnapshot } from '../lib/boss/inverted-arena';
+import { BossFightChain, crewFightChains, type BossFightChainSnapshot } from './boss-fight-chain';
 import { invertedArenaFor } from '../config/inverted-arena.config';
 import { CutsceneDirector } from '../../../shared/lib/cutscene-stage/cutscene-director';
 import type { CutsceneAnimationDecl, CutsceneStage } from '../../../shared/lib/cutscene-stage/cutscene-stage';
@@ -344,6 +345,13 @@ export class BossFloor {
      * and before the fight starts or after it ends.
      */
     private invertedArena: InvertedArena | null = null;
+    /**
+     * A story crew member's chain of light on the live boss (doc 70 §14
+     * item 8, `boss-fight-chain.ts`: Chime's) while its fight is on: null
+     * on every other arena, and before the fight starts or once the outro
+     * has begun.
+     */
+    private fightChain: BossFightChain | null = null;
     /**
      * A `phases` boss (owner R82, `boss-phases.ts`), for this arena visit:
      * the forme the fight is on (`formeIndex`, into `BossDef.phases`), the
@@ -742,6 +750,7 @@ export class BossFloor {
         this.stopSceneWatch();
         this.scenePhase = null;
         this.dropInvertedArena();
+        this.dropFightChain();
         if (this.bossScene) {
             this.bossScene.camera.destroy();
             this.host.stage.events.off('update', this.bossScene.step);
@@ -920,11 +929,17 @@ export class BossFloor {
         const movesFor = (species: string) => levelKit
             ? getDefaultMoveset(species, level)
             : getBossMoveset(species, level, 9, bossBpCap);
+        // A story crew member with a fixed kit (`StoryRunCrewMember.moves`,
+        // Chime's Heal Bell) fights with it as given, keyed by its slot so a
+        // second body of the same species keeps the generic kit.
+        const fixedKit = (i: number): readonly string[] | undefined => storyCrew?.[i]?.moves;
+        const kitKey = (i: number): string => (fixedKit(i) ? `slot:${i}` : speciesAt(i));
         if (!carry) this.resetFormes();
         const kits = new Map<string, string[]>();
         for (let i = 0; i < arena.bossSpawns.length; i++) {
-            const species = speciesAt(i);
-            if (!kits.has(species)) kits.set(species, await movesFor(species));
+            const key = kitKey(i);
+            const fixed = fixedKit(i);
+            if (!kits.has(key)) kits.set(key, fixed ? [...fixed] : await movesFor(speciesAt(i)));
         }
 
         if (!active()) return [];
@@ -973,7 +988,7 @@ export class BossFloor {
             // guardian rendering a frozen frame mid-fight is the failure
             // this whole narrowing has to not cause.
             const species = speciesAt(i);
-            const moves = kits.get(species) ?? [];
+            const moves = kits.get(kitKey(i)) ?? [];
             const hpScale = hpMultiplier * (hpScales[i] ?? 1) * choiceScale;
             const boss = await this.buildBossBody({
                 id,
@@ -1401,6 +1416,34 @@ export class BossFloor {
             reducedMotion: () => this.host.uiSettings.reduceMotion(),
             turnInput: turns => this.host.player?.setViewQuarterTurns(turns),
         });
+    }
+
+    /**
+     * Hold a story crew member's chain of light on its live body for the
+     * fight (`StoryRunCrewMember.chain`, `boss-fight-chain.ts`): Chime's,
+     * on the Skyreach run; nothing on any other arena. Mounted once the
+     * intro is over; local presentation, from this client's own board.
+     */
+    mountFightChain(): void {
+        this.dropFightChain();
+        const links = crewFightChains(this.host.run.storyRun?.()?.crew);
+        if (links.length === 0) return;
+        this.fightChain = new BossFightChain(this.host.stage, links, {
+            // Each body's joints are `EnemyEntity.cinematicJoints`.
+            bodies: () => this.host.turnEngine?.getAllEnemies() ?? [],
+            reducedMotion: () => this.host.uiSettings.reduceMotion(),
+        });
+    }
+
+    /** Take the fight's chain down at once (the outro begins, so its own `{ chains }` takes over; the floor ends). */
+    dropFightChain(): void {
+        this.fightChain?.destroy();
+        this.fightChain = null;
+    }
+
+    /** The fight's chains as they stand, or null when none is mounted (diagnostics, specs). */
+    fightChainSnapshot(): BossFightChainSnapshot[] | null {
+        return this.fightChain ? this.fightChain.snapshot() : null;
     }
 
     /** The fight is over (the outro, a Pit trial won): turn back, give the colors back, then take it down. */
@@ -2389,6 +2432,10 @@ export class BossFloor {
             // The host's swarm is on the board (and seeded, so a guest's
             // snapshot carries it): the fight is on, for the whole party.
             this.enterScenePhase('battle');
+            // A crew member fighting on its chain (Chime's, doc 70 §14 item
+            // 8) is bound before the white clears, so the chain the intro
+            // showed is still there when the fight is.
+            this.mountFightChain();
             await ctx.director.fadeFromWhite(700);
             if (!active()) return;
             // The white has cleared on the fight: an arena with a world of
@@ -2596,6 +2643,8 @@ export class BossFloor {
         // Giratina's world lets go with the last hit: the view turns back
         // to 0° and the colors come back under the outro.
         this.endInvertedArena();
+        // The fight's chain comes down; the outro binds its own.
+        this.dropFightChain();
         const ctx = await this.buildBossCutsceneCtx();
         if (!ctx) {
             this.enterScenePhase('done');

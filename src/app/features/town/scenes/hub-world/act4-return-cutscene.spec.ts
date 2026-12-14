@@ -7,7 +7,6 @@ import { StoryScript } from '../../../story/lib/story-script';
 import {
     ACT4_RETURN_DEX_NOS,
     ACT4_RETURN_VOICE_CAST,
-    ACT4_SQUARE_CAST,
     ACT4_SQUARE_DEX_NOS,
     ACT4_SQUARE_LINES,
     RETURN_CROSSING_CHOICE,
@@ -31,7 +30,9 @@ import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../s
  * A4-6c "The Return", staged in the square (story consistency report
  * 2026-11-29, §8.3; owner: "A reunion fix is good too"). The walker is
  * hidden from the first line, the Partner sits alone on the Old Well's rim,
- * the town's voices are said by name, the hero's kitchen asks the choice
+ * the town's voices rise out of the well as lines on screen, each after its
+ * speaker's name and each announced (doc 71 §9, §15 item 13; the rise
+ * itself is `rising-voices.spec.ts`'s), the hero's kitchen asks the choice
  * to go back, the bell is heard before the hero is seen, and the hero comes
  * down the hill path to the well with it ringing. Then the pair sit on the
  * square's own hill, A1-6's set (`hill-set.ts`, doc 71 §15 item 13).
@@ -42,11 +43,11 @@ import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../s
  */
 
 const play =
-    (answer: ReturnCrossing | null, opts: { still?: boolean } = {}) =>
+    (answer: ReturnCrossing | null, opts: { still?: boolean } = {}, story: { raikouWaiting?: boolean } = {}) =>
     (ctx: Record<string, unknown>) =>
-        playReturn({ ...ctx, reducedMotion: () => opts.still ?? false } as unknown as Act4SquareContext, {
+        playReturn({ announce: () => undefined, ...ctx, reducedMotion: () => opts.still ?? false } as unknown as Act4SquareContext, {
             vow: 'remember',
-            raikouWaiting: false,
+            raikouWaiting: story.raikouWaiting ?? false,
             well: OLD_WELL_POINT,
         }).then(result => result);
 
@@ -57,6 +58,10 @@ interface Recorded {
     spawns: { species: string; at: StagePoint; opts: Record<string, unknown> }[];
     /** Every line the box showed, with its speaker's name and face. */
     lines: { key: string; name: string | undefined; dexNo: number | undefined; choice?: boolean }[];
+    /** Every line said to a screen reader (the risen voices), in order. */
+    announced: string[];
+    /** The Partner's facing as each voice was announced. */
+    partnerAtVoice: string[];
     /** The Partner's facing as each line showed. */
     partnerFacing: Map<string, string>;
     /** Was the walker visible as each line showed? */
@@ -66,13 +71,20 @@ interface Recorded {
     bodies: { species: string; actor: StageActor; opts: Record<string, unknown> }[];
 }
 
-async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, opts: { still?: boolean } = {}): Promise<Recorded> {
+async function recordedRun(
+    square: SquareCase,
+    answer: ReturnCrossing | null,
+    opts: { still?: boolean } = {},
+    story: { raikouWaiting?: boolean } = {},
+): Promise<Recorded> {
     const order: string[] = [];
     const spawns: Recorded['spawns'] = [];
     const lines: Recorded['lines'] = [];
     const partnerFacing = new Map<string, string>();
     const walkerAtLine = new Map<string, boolean>();
     const actors = new Map<string, StageActor>();
+    const announced: string[] = [];
+    const partnerAtVoice: string[] = [];
     const bodies: Recorded['bodies'] = [];
     const sprites = new Map<unknown, string>();
     let walker = true;
@@ -106,13 +118,19 @@ async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, op
                 }
                 return actor;
             };
-            result = await play(answer, opts)({ ...ctx, director });
+            result = await play(answer, opts, story)({ ...ctx, director });
         },
         {
-            script: new StoryScript({ instant: (key: string) => key }, {
+            // The speaker's tag as the box writes it, so a risen voice reads "Whiscash: story.act4.return.voice.1".
+            script: new StoryScript({ instant: (key: string, params?: { name?: string }) => (key === 'story.box.speaker' ? `${params?.name}:` : key) }, {
                 hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
                 partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
             }),
+            announce: (text: string) => {
+                order.push(`announce ${text}`);
+                announced.push(text);
+                partnerAtVoice.push(actors.get('Eevee')?.direction ?? '?');
+            },
             say: async (said: (string | StoryLine)[]) => {
                 for (const entry of said) {
                     if (typeof entry === 'string') continue;
@@ -133,7 +151,7 @@ async function recordedRun(square: SquareCase, answer: ReturnCrossing | null, op
             playSfx: (key: string) => void order.push(`sfx ${key}`),
         },
     );
-    return { answer: result, order, spawns, lines, partnerFacing, walkerAtLine, actors, bodies };
+    return { answer: result, order, spawns, lines, announced, partnerAtVoice, partnerFacing, walkerAtLine, actors, bodies };
 }
 
 const [LIVE] = SQUARE_CASES;
@@ -173,24 +191,45 @@ describe('A4-6c "The Return": staged at the Old Well', () => {
         expect(run.order.at(-1)).toBe('walker shown');
     });
 
-    it('says each voice by its speaker, with their face', async () => {
+    it('raises the voices out of the well instead of boxes, each after its speaker\'s name, and announces each in order', async () => {
+        for (const raikouWaiting of [false, true]) {
+            const run = await recordedRun(LIVE, 'go', {}, { raikouWaiting });
+            const raikou = raikouWaiting ? 'waiting' : 'running';
+            expect(run.announced).toEqual([
+                'Whiscash: story.act4.return.voice.1',
+                'Kecleon: story.act4.return.voice.2',
+                'Magnemite: story.act4.return.voice.3',
+                'Lapras: story.act4.return.voice.4',
+                'Hoothoot: story.act4.return.voice.5',
+                'Pachirisu: story.act4.return.voice.6',
+                'Sableye: story.act4.return.voice.7',
+                'Chime: story.act4.return.voice.8',
+                'Miltank: story.act4.return.voice.9',
+                'Lugia: story.act4.return.voice.10',
+                `Raikou: story.act4.return.voice.raikou.${raikou}`,
+                'Okidogi: story.act4.return.voice.11',
+                'Ogerpon: story.act4.return.voice.12',
+                'Jirachi: story.act4.return.voice.13',
+            ]);
+            // No voice is a box any more; the narration around them still is.
+            expect(run.lines.filter(line => /return\.voice\./.test(line.key))).toEqual([]);
+            expect(run.lines.map(line => line.key)).toContain('story.act4.return.narration.1');
+        }
+    });
+
+    it('holds the risen voices over the lighthouse line\'s box: after the last voice and before the narration', async () => {
         const run = await recordedRun(LIVE, 'go');
-        const voice = (key: string) => run.lines.find(line => line.key === key)!;
-        expect(voice('story.act4.return.voice.1')).toMatchObject({ name: 'Whiscash', dexNo: ACT4_SQUARE_CAST.whiscash.dexNo });
-        expect(voice('story.act4.return.voice.2')).toMatchObject({ name: 'Kecleon', dexNo: ACT4_SQUARE_CAST.kecleon.dexNo });
-        expect(voice('story.act4.return.voice.4')).toMatchObject({ name: 'Lapras', dexNo: ACT4_RETURN_VOICE_CAST.lapras.dexNo });
-        expect(voice('story.act4.return.voice.8')).toMatchObject({ name: 'Chime', dexNo: ACT4_SQUARE_CAST.chime.dexNo });
-        expect(voice('story.act4.return.voice.raikou.running')).toMatchObject({ name: 'Raikou' });
-        expect(voice('story.act4.return.voice.13')).toMatchObject({ name: 'Jirachi' });
-        // Every voice has a speaker; only the narrator's lines around them are unattributed.
-        const voices = run.lines.filter(line => /return\.voice\./.test(line.key));
-        expect(voices).toHaveLength(14);
-        expect(voices.every(line => line.name && line.dexNo)).toBe(true);
+        const lastVoice = at(run.order, 'announce Jirachi: story.act4.return.voice.13');
+        const lighthouse = at(run.order, 'say story.act4.return.lighthouse.1');
+        expect(at(run.order, 'say story.act4.return.open.3')).toBeLessThan(at(run.order, 'announce Whiscash: story.act4.return.voice.1'));
+        expect(lighthouse).toBeGreaterThan(lastVoice);
+        expect(at(run.order, 'say story.act4.return.narration.1')).toBe(lighthouse + 1);
     });
 
     it('has the Partner look into the well for the voices and for Uxie, and turn round at the ring', async () => {
         const run = await recordedRun(LIVE, 'go');
-        expect(run.partnerFacing.get('story.act4.return.voice.1')).toBe('up');
+        expect(run.partnerAtVoice).toHaveLength(14);
+        expect(run.partnerAtVoice.every(facing => facing === 'up')).toBe(true);
         expect(run.partnerFacing.get('story.act4.return.why.1')).toBe('up');
         expect(run.partnerFacing.get('story.act4.return.why.1b')).toBe('up');
         expect(run.partnerFacing.get('story.act4.return.bell.1')).not.toBe('up');

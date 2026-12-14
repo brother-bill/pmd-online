@@ -12,7 +12,9 @@ import { duskKey } from '../lib/story-dusk';
 import { playableStoryCampaigns, storyBeat, storyCampaigns } from '../lib/campaign-registry';
 import { jirachiWeekState } from '../lib/jirachi-week';
 import { squareWeather, type SquareWeather } from '../lib/square-weather';
+import { squareStutterActive, squareStutterForVisit, type SquareStutterPlan } from '../lib/square-stutter';
 import { storyJournalRows, type StoryJournalRow } from '../lib/story-journal';
+import { heldKeyItems, type HeldKeyItem } from '../../../shared/config/story-key-items.config';
 import type { JirachiWeekState } from '../lib/jirachi-week';
 import type {
     DueStoryBeat,
@@ -37,6 +39,16 @@ import { GAME_CLOCK } from '../../../core/services/clock/game-clock';
 export interface StoryMomentAnswer {
     due: DueStoryBeat | null;
     nudgeKeys: readonly string[];
+}
+
+/**
+ * The Team Log's Key items page (doc 71 §15 items 6, 15): the items this
+ * save has been given, and the names that fill their lines.
+ */
+export interface StoryKeyItemsView {
+    readonly items: readonly HeldKeyItem[];
+    /** `{{player}}` and `{{partner}}` for the item lines; null before the save has a pair. */
+    readonly names: { readonly player: string; readonly partner: string } | null;
 }
 
 /**
@@ -475,6 +487,33 @@ export class StoryDirectorService {
     }
 
     /**
+     * The story's key items (doc 71 §21 item 6: beats, not items), derived
+     * from the beats this save PLAYED. A key scene only witnessed in another
+     * player's party hands this save nothing. Never throws: a failed read is
+     * reported and lists nothing.
+     */
+    async keyItems(): Promise<StoryKeyItemsView> {
+        try {
+            // The items stand on the beats alone: a roster that will not read
+            // costs the lines their names, never the list its rows.
+            const [snapshot, cast] = await Promise.all([
+                this.snapshot(),
+                this.storyState.peekCast().catch((error: unknown) => {
+                    this.crashReports.reportRejection('story-director/key-items-cast')(error);
+                    return null;
+                }),
+            ]);
+            return {
+                items: heldKeyItems(snapshot.beats),
+                names: cast ? { player: cast.current.hero.name, partner: cast.current.partner.name } : null,
+            };
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/key-items')(error);
+            return { items: [], names: null };
+        }
+    }
+
+    /**
      * The square's weather during Movement 3 (doc 68 §2.5, "two weathers"),
      * or null when it is the square's own. Never throws. A dev pin
      * (`pinSquareWeather`) answers first, whatever the story or the day.
@@ -489,6 +528,36 @@ export class StoryDirectorService {
         } catch (error) {
             this.crashReports.reportRejection('story-director/square-weather')(error);
             return null;
+        }
+    }
+
+    /**
+     * The square's repeat stutter (doc 70 §3 A3-0a, `square-stutter.ts`):
+     * whether this visit gets one, and after what delay, rolled from
+     * `random` (a presentation stream, never the gameplay RNG). Null outside
+     * the window (before A3-0a, after A3-2a, no Act 3) or on a miss. Never
+     * throws.
+     */
+    async squareStutterForVisit(random: () => number = Math.random): Promise<SquareStutterPlan | null> {
+        try {
+            const act3 = this.playableCampaigns().find(campaign => campaign.id === 'act3');
+            if (!act3) return null;
+            return squareStutterForVisit(act3, await this.snapshot(), random);
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/square-stutter')(error);
+            return null;
+        }
+    }
+
+    /** Is the square still stuttering (A3-0a played, A3-2a not)? Read again when a visit's stutter fires. Never throws. */
+    async squareStutterActive(): Promise<boolean> {
+        try {
+            const act3 = this.playableCampaigns().find(campaign => campaign.id === 'act3');
+            if (!act3) return false;
+            return squareStutterActive(act3, await this.snapshot());
+        } catch (error) {
+            this.crashReports.reportRejection('story-director/square-stutter')(error);
+            return false;
         }
     }
 
