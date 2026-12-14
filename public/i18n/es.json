@@ -9757,7 +9757,7 @@
                 "dungeon": "Con el ratón o con el dedo: haz clic o toca una casilla explorada para caminar hasta ella, o un Pokémon para colocarte a su lado mirándolo. Mantén pulsado el botón izquierdo para guiar la marcha. Mantén pulsado el botón derecho del ratón para girarte hacia el puntero sin moverte. La marcha se detiene cuando aparece un enemigo, pierdes PS, recoges algo, encuentras una trampa, te entra hambre o pulsas cualquier tecla o botón.",
                 "dungeonWait": "Esperar un turno sin actuar: mantén Correr y pulsa Espacio (Ⓐ en un mando). Mantén ambos pulsados para descansar turno tras turno. El descanso se detiene cuando tus PS están al máximo, aparece un enemigo, recibes daño o te afecta un estado.",
                 "dungeonMap": "El minimapa también te lleva: haz clic o toca un punto para caminar hasta allí. Con teclado o mando, pulsa Mayús+M (L3 en el mando) para poner un cursor en el mapa, muévelo con las flechas o la cruceta y pulsa Intro o Ⓐ para caminar hasta allí. F6 (R3) también llega al mapa, después de la barra de herramientas.",
-                "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C recentra la cámara 3D, mantén Z o R."
+                "walkingTurn": "Gira sin dar un paso: mantén pulsada Z, C o R (Ⓨ en un mando, o Y en los botones táctiles) y pulsa una dirección. Funciona en el pueblo y en las mazmorras. En tu campamento, donde Ⓨ abre el editor y C tiene su propia función, mantén Z o R."
             }
         },
         "partner_select": {

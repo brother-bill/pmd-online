@@ -11551,7 +11551,7 @@
                 "dungeon": "With a mouse or a finger: click or tap an explored tile to walk there, or a Pokémon to walk up beside it and face it. Hold the left button to steer the walk. Hold the right mouse button to turn toward the pointer without moving. A walk stops when an enemy comes into view, you lose HP, you pick something up, you find a trap, you get hungry, or you press any key or button.",
                 "dungeonWait": "Wait a turn without acting: hold Sprint and press Space (Ⓐ on a pad). Keep both held to rest turn after turn. The rest stops when your HP is full, an enemy comes into view, you are hurt or a status lands.",
                 "dungeonMap": "The minimap walks you too: click or tap a spot on it to walk there. With a keyboard or a pad, press Shift+M (L3 on a pad) to put a cursor on the map, move it with the arrow keys or the d-pad, and press Enter or Ⓐ to walk there. F6 (R3) reaches the map too, after the toolbar.",
-                "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C recenters the 3D camera, hold Z or R."
+                "walkingTurn": "Turn without taking a step: hold Z, C or R (Ⓨ on a pad, or Y on the touch buttons) and press a direction. It works in town and in a dungeon. On your camp, where Ⓨ opens the editor and C has a job of its own, hold Z or R."
             }
         },
         "partner_select": {
