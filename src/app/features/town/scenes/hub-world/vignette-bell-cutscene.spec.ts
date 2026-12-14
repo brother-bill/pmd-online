@@ -53,7 +53,7 @@ function context(pick?: 'ask' | 'wait' | 'sit-closer', spawns = true, bellArt = 
             image: vi.fn(() => gameObject('bell')),
             text: vi.fn(() => gameObject('text')),
         },
-        tweens: { add: vi.fn() },
+        tweens: { add: vi.fn(), killTweensOf: vi.fn() },
     };
     const actor = () => ({ walkTo: vi.fn(async () => void log.push('walk')), face: vi.fn() });
     const hero = { species: 'Pikachu', dexNo: 25, name: 'Hero' };
