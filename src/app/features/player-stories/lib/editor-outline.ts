@@ -228,6 +228,7 @@ export function trackName(id: string): string {
 export type FindingPlace =
     | { readonly tab: 'script'; readonly act: number; readonly scene: number | null; readonly ref: BlockRef | null; readonly rowId: string }
     | { readonly tab: 'cast'; readonly member: number }
+    | { readonly tab: 'pictures'; readonly slot: number }
     | { readonly tab: 'pack'; readonly rowId: typeof PACK_ROW_ID };
 
 const SCENE_RE = /^acts\[(\d+)\](?:\.scenes\[(\d+)\])?/;
@@ -242,6 +243,8 @@ export function placeOfPath(path: string): FindingPlace {
     const bare = path.startsWith('pack.') ? path.slice('pack.'.length) : path;
     const cast = /^cast\[(\d+)\]/.exec(bare);
     if (cast) return { tab: 'cast', member: Number(cast[1]) };
+    const picture = /^images\[(\d+)\]/.exec(bare);
+    if (picture) return { tab: 'pictures', slot: Number(picture[1]) };
     const scene = SCENE_RE.exec(bare);
     if (!scene) return { tab: 'pack', rowId: PACK_ROW_ID };
     const act = Number(scene[1]);

@@ -18,7 +18,7 @@ import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-se
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
@@ -947,8 +947,10 @@ function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTabl
         caption,
         headings: ['Item', 'What it does'],
         // A retired item is sold and found nowhere, so no page lists it.
+        // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
+        // its row would say what its disguise says.
         rows: Object.values(ITEM_REGISTRY)
-            .filter(item => !item.retired && match(item))
+            .filter(item => !item.retired && !isLookalike(item) && match(item))
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(item => [item.name, itemLine(item)]),
     };
@@ -985,6 +987,21 @@ export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
+/**
+ * The lookalikes (doc 06 §3.12, #6643), each with the item it looks like and
+ * what it really does. This table is the only place the truth is told: in
+ * the game a lookalike shows its counterpart's Info text with "...?" after
+ * it, as in Explorers of Sky, which has no way to identify one.
+ */
+export const LOOKALIKE_TABLE: WikiTable = {
+    caption: 'Lookalike items',
+    headings: ['Item', 'Looks like', 'What it really does', 'Sells for'],
+    rows: Object.values(ITEM_REGISTRY)
+        .filter(item => isLookalike(item) && !item.retired)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(item => [item.name, lookalikeLooksLike(item) ?? '', item.lookalike!.truth, `${commas(item.sellPrice)} Poké`]),
+};
+
 /** The Specs, found by the flags the engine reads, never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
@@ -1012,9 +1029,13 @@ export const LINKED_CHAIN_BELLY_WORDS = listAnd(
 );
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
-/** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
+/**
+ * Items called Gummi that are food, not IQ: anything named Gummi that is not
+ * `iq-gain` (none since the Rainbow Gummi became one). Never a lookalike: the
+ * Wander Gummi is no food either, and it has its own row in `LOOKALIKE_TABLE`.
+ */
 export const BELLY_GUMMIS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain');
+    .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain' && !isLookalike(item));
 
 /** The Belly the Rainbow Gummi restores eaten in a dungeon, from its registry row. */
 function rainbowGummiBelly(): number {
@@ -2566,6 +2587,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
+                `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
@@ -2667,6 +2689,12 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
+            { title: 'Lookalike items', paragraphs: [
+                'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
+                'No lookalike can be found or bought yet.',
+            ], table: LOOKALIKE_TABLE,
+            difference: 'The Dropeye Seed and the Slip Seed are not here yet.',
+            links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',

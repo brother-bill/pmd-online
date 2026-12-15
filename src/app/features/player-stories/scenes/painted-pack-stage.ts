@@ -88,10 +88,22 @@ export interface PaintedStageDeps {
     reducedMotion(): boolean;
     /** The speaker of the line in the box now, for `TalkStaging`. */
     currentSpeaker(): StorySpeaker | null;
-    /** The player's picture for a slot as a loaded texture key, or null when this device lacks it (doc 90 §6). */
-    picture(slot: ScenePackImageSlot): Promise<string | null>;
+    /** The picture this device shows for a slot, loaded as a texture, or null when it lacks one (doc 90 §6). */
+    picture(slot: ScenePackImageSlot): Promise<StagePicture | null>;
     /** False once the scene under the stage has gone. */
     isActive(): boolean;
+}
+
+/**
+ * A picture loaded for a slot: its texture and its own size, which is the
+ * slot's when it is the slot's own picture and may differ when this device's
+ * player bound another picture to the slot (PS-11). Positions on the stage
+ * are scaled to the picture actually drawn.
+ */
+export interface StagePicture {
+    readonly key: string;
+    readonly width: number;
+    readonly height: number;
 }
 
 /** Over the painting and its cast: the light's tint, the wash, a missing picture's frame. */
@@ -284,10 +296,10 @@ export class PaintedPackStage implements PackStage {
         }
         if ('image' in ref) {
             const slot = this.deps.pack.images.find(candidate => candidate.id === ref.image) ?? null;
-            const key = slot ? await this.deps.picture(slot).catch(() => null) : null;
-            if (slot && key) {
-                const held = await overBlack(scene, inMs, { backdrop: key });
-                return { stage: { held, size: { width: slot.width, height: slot.height } }, missingPicture: null };
+            const picture = slot ? await this.deps.picture(slot).catch(() => null) : null;
+            if (slot && picture) {
+                const held = await overBlack(scene, inMs, { backdrop: picture.key });
+                return { stage: { held, size: { width: picture.width, height: picture.height } }, missingPicture: null };
             }
             const held = await overBlack(scene, inMs, { blankStage: true });
             return { stage: { held, size: PAINTED_STAGE_SIZE }, missingPicture: slot };

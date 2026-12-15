@@ -4605,6 +4605,10 @@ export class TestApiService implements TestApiHookSink {
              *
              *   __pmdTestApi.worldGhosts()
              *   // [{ peerId, x, y, depth, direction, walking, species }]
+             *
+             * The square holds everyone in its room but draws only the ghosts
+             * near its camera's view, and says which with `inView` (#5460
+             * step 2); a room without it draws every ghost it lists.
              */
             worldGhosts: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {

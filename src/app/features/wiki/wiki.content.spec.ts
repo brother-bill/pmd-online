@@ -12,7 +12,7 @@ import {
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
-    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
+    IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, LOOKALIKE_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
     RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
@@ -519,8 +519,10 @@ describe('player wiki derived tables', () => {
     });
 
     it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
+        // The lookalikes have a table of their own (doc 06 §3.12), and are in
+        // no category table: there their row would tell their disguise.
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
-            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE];
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE, LOOKALIKE_TABLE];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
         const names = new Set(Object.values(ITEM_REGISTRY).map(item => item.name));
         for (const name of listed) expect(names.has(name), name).toBe(true);
@@ -535,6 +537,26 @@ describe('player wiki derived tables', () => {
         for (const table of catalogue) for (const row of table.rows) expect(row[1].length, row[0]).toBeGreaterThan(5);
         expect(KEY_BOX_TABLE.rows.map(row => row[0])).toContain('Link Box');
         expect(TOOL_TABLE.rows.map(row => row[0])).toContain('Watering Can');
+        // The Plain Seed is a real seed, not a lookalike.
+        expect(SEED_ORB_TABLE.rows.map(row => row[0])).toContain('Plain Seed');
+    });
+
+    it('tells each lookalike’s truth in one table, and in no category table (doc 06 §3.12)', () => {
+        const lookalikes = Object.values(ITEM_REGISTRY).filter(item => item.lookalike);
+        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Sells for']);
+        expect(LOOKALIKE_TABLE.rows.map(row => row[0])).toEqual(lookalikes.map(item => item.name).sort((a, b) => a.localeCompare(b)));
+        for (const item of lookalikes) {
+            const row = LOOKALIKE_TABLE.rows.find(r => r[0] === item.name)!;
+            expect(row[2], item.id).toBe(item.lookalike!.truth);
+            expect(row[3], item.id).toBe(`${item.sellPrice} Poké`);
+        }
+        expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Oren Berry')![1]).toBe('Oran Berry');
+        expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Gaggle Specs')![1]).toBe('Goggle Specs');
+        const categoryRows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
+            KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE].flatMap(table => table.rows.map(row => row[0]));
+        for (const item of lookalikes) expect(categoryRows, item.id).not.toContain(item.name);
+        const topic = section('items').topics.find(t => t.title === 'Lookalike items')!;
+        expect(topic.table).toBe(LOOKALIKE_TABLE);
     });
 
     it('says "Tradable at the Trade Post" only of what the Post will list', () => {
@@ -863,7 +885,10 @@ describe('player wiki lines the #5448 audits corrected', () => {
     });
 
     it('reads the Gummi belly and IQ from the registry; every Gummi raises IQ, the Rainbow Gummi too (Discord 2026-12-08)', () => {
+        // The Wander Gummi is named Gummi and raises no IQ, but it is a
+        // lookalike (doc 06 §3.12), not food: it is in its own table.
         expect(BELLY_GUMMIS).toEqual([]);
+        expect(ITEM_REGISTRY['wander_gummi'].effect.kind).not.toBe('iq-gain');
         const food = section('items').topics.find(t => t.title === 'Food, berries and drinks')!.paragraphs!.join(' ');
         expect(food).toContain('Gummis raise IQ (see Recruitment & IQ).');
         expect(food).not.toContain('Rainbow Gummi');

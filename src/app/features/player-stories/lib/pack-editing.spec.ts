@@ -1,4 +1,4 @@
-import { checkScenePack } from '@singularity/pmd-contracts';
+import { SCENE_PACK_LIMITS, checkScenePack } from '@singularity/pmd-contracts';
 import type { ScenePack, ScenePackBlock } from '@singularity/pmd-contracts';
 import { EditHistory } from './edit-history';
 import { checkDraft, contractFinding } from './editor-check';
@@ -8,9 +8,11 @@ import {
     EDITABLE_DIRECTION_KINDS,
     addAct,
     addCast,
+    addImageSlot,
     addScene,
     blockAt,
     castIdFor,
+    imageSlotUses,
     insertBlock,
     moveBlock,
     moveScene,
@@ -20,10 +22,12 @@ import {
     removeAct,
     removeBlock,
     removeCast,
+    removeImageSlot,
     removeScene,
     replaceBlock,
     startingAt,
     updateCast,
+    updateImageSlot,
     updateScene,
     type BlockListRef,
 } from './pack-editing';
@@ -223,5 +227,52 @@ describe('EditHistory', () => {
         expect(history.undo(5)).toBe(4);
         expect(history.undo(4)).toBe(3);
         expect(history.undo(3)).toBeNull();
+    });
+});
+
+describe('pack-editing: picture slots (PS-11)', () => {
+    const picture = { hash: 'a'.repeat(64), width: 640, height: 360 };
+
+    it('adds a slot naming the stored picture, its words empty until written, and Check sends the player to it', () => {
+        const pack = newScenePack('3f2b8c1e-9a4d-4e6b-8c2f-1d7a5e9b0c34', 'en');
+        const added = addImageSlot(pack, picture, { text: '', lang: 'en' })!;
+        expect(added.id).toBe('picture-1');
+        expect(added.pack.images).toEqual([{ id: 'picture-1', ...picture, alt: { text: '', lang: 'en' } }]);
+        expect(addImageSlot(added.pack, picture, { text: 'x' })!.id).toBe('picture-2');
+        // The contract requires a picture's words: an empty slot is a finding on the Pictures tab.
+        const check = checkScenePack(added.pack);
+        expect(check.ok).toBe(false);
+        expect(placeOfPath('images[0].alt.text')).toEqual({ tab: 'pictures', slot: 0 });
+        expect(placeOfPath('pack.images[3]')).toEqual({ tab: 'pictures', slot: 3 });
+        expect(rowsHolding({ tab: 'pictures', slot: 0 })).toEqual([]);
+        const named = updateImageSlot(added.pack, 'picture-1', { alt: { text: 'The well', lang: 'en' } });
+        expect(checkScenePack(named).ok).toBe(true);
+    });
+
+    it('holds a pack to the contract\'s limit of slots', () => {
+        let pack = newScenePack('3f2b8c1e-9a4d-4e6b-8c2f-1d7a5e9b0c34', 'en');
+        for (let i = 0; i < SCENE_PACK_LIMITS.images; i++) pack = addImageSlot(pack, picture, { text: `P${i}` })!.pack;
+        expect(addImageSlot(pack, picture, { text: 'one more' })).toBeNull();
+    });
+
+    it('swaps a slot\'s picture keeping its id, counts its uses, and removes it leaving the uses for Check', () => {
+        let pack = addImageSlot(newScenePack('3f2b8c1e-9a4d-4e6b-8c2f-1d7a5e9b0c34', 'en'), picture, { text: 'Camp' })!.pack;
+        pack = updateScene(pack, 0, 0, { stage: { image: 'picture-1' } });
+        pack = insertBlock(pack, { act: 0, scene: 0, nest: [] }, 0, { kind: 'direction', do: 'black', on: true, painting: { image: 'picture-1' } });
+        expect(imageSlotUses(pack, 'picture-1')).toBe(2);
+        expect(imageSlotUses(pack, 'picture-2')).toBe(0);
+
+        const swapped = updateImageSlot(pack, 'picture-1', { hash: 'b'.repeat(64), width: 320, height: 180 });
+        expect(swapped.images[0]).toEqual({ id: 'picture-1', hash: 'b'.repeat(64), width: 320, height: 180, alt: { text: 'Camp' } });
+        expect(imageSlotUses(swapped, 'picture-1')).toBe(2);
+
+        const removed = removeImageSlot(swapped, 'picture-1');
+        expect(removed.images).toEqual([]);
+        expect(removed.acts[0]!.scenes[0]!.stage).toEqual({ image: 'picture-1' });
+        const findings = checkDraft(removed, gameScenePackRegistries({ english: {} })).findings;
+        expect(findings.filter(finding => finding.code === 'unknownImage').map(finding => finding.path)).toEqual([
+            'acts[0].scenes[0].stage.image',
+            'acts[0].scenes[0].blocks[0].painting.image',
+        ]);
     });
 });
