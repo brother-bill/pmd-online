@@ -4,8 +4,7 @@ import { act1GateLine } from '../../../../../story/config/act1-leads.config';
 import type { GateRow, GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { EntryInfo } from '../../dungeon-select-dialog/gate-info';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../../../../shared/components/region-icon/region-icon.types';
-import { dungeonLevel, type DungeonDef } from '../../../../../../shared/config/dungeon-registry';
-import { floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
+import { buildsMonsterHouses } from '../../../../lib/dungeon-generator/floor-generation-profile';
 
 /**
  * The Set Out Exploring gate's detail pane, resolved (doc 69 §4 [P], ticket
@@ -185,16 +184,6 @@ function flag(t: GateTranslate, key: GateFlag['key'], act = 0): GateFlag {
         'side-trip': t('set_out.detail.flag.side_trip', { n: act }),
     };
     return { key, glyph: FLAG_GLYPH[key], text: text[key] };
-}
-
-/**
- * Whether a dungeon's floors can hold a Monster House: the chance its own
- * floor profile hands the generator (`BALANCE.floorHazardsByDL`, then the
- * dungeon's `floorPropertyOverrides` row). The chip used to show on every
- * dungeon, Tiny Woods included, where the chance is 0 (Discord 2026-12-11).
- */
-export function buildsMonsterHouses(def: DungeonDef): boolean {
-    return floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance > 0;
 }
 
 /**

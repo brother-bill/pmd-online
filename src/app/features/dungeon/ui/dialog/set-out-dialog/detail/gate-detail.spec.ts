@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../../shared/config/dungeon-registry';
-import { floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
+import { buildsMonsterHouses, floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
@@ -9,7 +9,7 @@ import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gat
 import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
 import { PIT_ENTRY_LEVEL } from '../../../../../../shared/config/pit-config';
-import { buildsMonsterHouses, dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
+import { dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
 
 /**
  * The Set Out Exploring detail pane's model (doc 69 §4 [P], ticket G2): what

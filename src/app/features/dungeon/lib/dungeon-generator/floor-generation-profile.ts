@@ -9,7 +9,7 @@ import {
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
-import { buriedItemDensityFor } from '../../../../shared/config/dungeon-registry';
+import { buriedItemDensityFor, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 
 /** What a floor's profile reads from its dungeon: only how much it buries. */
@@ -204,4 +204,15 @@ export function floorGenerationProfile(
         hiddenStairsChance: BALANCE.hiddenStairsChance,
         bonusWonderTileChance: BALANCE.wonderTileFloorChance,
     };
+}
+
+/**
+ * Whether a registry dungeon's floors can hold a Monster House: the chance
+ * its own floor profile hands the generator (`BALANCE.floorHazardsByDL`,
+ * then the dungeon's `floorPropertyOverrides` row). The Set Out chip and the
+ * wiki's "from <dungeon>" both read it, so neither can promise a house the
+ * generator will not build (Discord 2026-12-11).
+ */
+export function buildsMonsterHouses(def: DungeonDef): boolean {
+    return floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance > 0;
 }

@@ -1439,6 +1439,8 @@ export class TurnEngine implements TurnEngineContext {
     private spawnerTiles?: Tile[][];
     private spawnerLoader?: PokemonLoaderService;
     private spawnerPool?: PokemonConfig[];
+    /** A sprung Monster House's wave, while its sprites load (`springMonsterHouseWave`). */
+    private houseWaveLanding: Promise<void> | null = null;
     private spawnerOptions?: SpawnOptions;
 
     constructor(
@@ -1675,6 +1677,12 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
+            // A Monster House that sprang on the last turn: its wave lands
+            // before anyone acts again (`waitForHouseWave`, bounded).
+            if (this.houseWaveLanding) {
+                await this.waitForHouseWave();
+                if (!this.running) break;
+            }
             // Solo runs speed prompts before the action. MP already reports
             // player allowance through intents; enemy speed steps belong to
             // the completed world round, never to a new input prompt.
@@ -3267,6 +3275,10 @@ export class TurnEngine implements TurnEngineContext {
      * authority). Spawns onto the house's own tiles from the spawner
      * context; each new enemy fires onReinforcementSpawned so the scene's
      * existing MP announcement (enemyReinforced) replicates it to puppets.
+     *
+     * Until the wave has landed the loop holds the leader's next turn
+     * (`waitForHouseWave`), so the house's Pokémon are in the room before
+     * the leader acts again, as in Explorers of Sky.
      */
     async springMonsterHouseWave(houseTiles: GridPosition[]): Promise<void> {
         if (
@@ -3278,7 +3290,9 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             return;
         }
-        const wave = await EnemySpawner.spawnMonsterHouseWave(
+        // Started before anything is awaited, so the spawner's placement and
+        // species draws still come off the stream at the trigger, as before.
+        const landing = EnemySpawner.spawnMonsterHouseWave(
             this.spawnerScene,
             houseTiles,
             this.spawnerTiles,
@@ -3286,9 +3300,43 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerLoader,
             this.spawnerPool,
             this.spawnerOptions,
-        );
-        for (const enemy of wave) {
-            if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+        ).then(wave => {
+            for (const enemy of wave) {
+                if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+            }
+        });
+        this.houseWaveLanding = landing;
+        try {
+            await landing;
+        } finally {
+            if (this.houseWaveLanding === landing) this.houseWaveLanding = null;
+        }
+    }
+
+    /**
+     * Whether a sprung Monster House's wave is still loading
+     * (`springMonsterHouseWave`), which holds the leader's next turn.
+     */
+    houseWaveLoading(): boolean {
+        return this.houseWaveLanding !== null;
+    }
+
+    /**
+     * Hold the loop until a sprung Monster House's wave has landed, at most
+     * `BALANCE.monsterHouseWaveHoldMs`. Past the bound the turn goes on and
+     * the wave still lands when its sprites do; a failed load holds nothing.
+     */
+    private async waitForHouseWave(): Promise<void> {
+        const landing = this.houseWaveLanding;
+        if (!landing) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = setTimeout(resolve, BALANCE.monsterHouseWaveHoldMs);
+        });
+        try {
+            await Promise.race([landing.catch(() => undefined), bound]);
+        } finally {
+            clearTimeout(timer);
         }
     }
 
