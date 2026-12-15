@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **107** abilities, held by 979 bodies (906 in game).
+- Works: **112** abilities, held by 1005 bodies (931 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **22** abilities, held by 34 bodies (21 in game).
-- Does nothing: **83** abilities, held by 188 bodies (119 in game).
+- Does nothing: **78** abilities, held by 162 bodies (94 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **120** species and formes (59 in game) have no ability that does anything.
+- **116** species and formes (56 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,10 +40,7 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Klutz | 4 | 8 | 8 | 0 | **Buneary**, **Lopunny**, **Woobat**, **Swoobat**, **Golett**, **Golurk**, **Stufful**, **Bewear** | This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used. |
 | Prankster | 5 | 7 | 9 | 7 | **Banette-Mega**, **Cottonee**, **Whimsicott**, Tornadus, Thundurus, **Klefki**, **Impidimp**, **Morgrem**, **Grimmsnarl** | This Pokemon's Status moves have priority raised by 1, but Dark types are immune. |
-| Unnerve | 5 | 7 | 8 | 1 | **Joltik**, **Galvantula**, **Litleo**, **Pyroar**, **Rookidee**, **Corvisquire**, **Corviknight**, Calyrex | While this Pokemon is active, it prevents opposing Pokemon from using their Berries. |
-| Cheek Pouch | 6 | 6 | 6 | 3 | **Bunnelby**, **Diggersby**, **Dedenne**, **Skwovet**, **Greedent**, **Maushold** | If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect. |
 | Regenerator | 5 | 6 | 6 | 3 | **Audino**, **Mienfoo**, **Mienshao**, **Gossifleur**, **Eldegoss**, **Hydrapple** | This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out. |
 | Moxie | 5 | 5 | 5 | 0 | **Sandile**, **Krokorok**, **Krookodile**, **Scraggy**, **Scrafty** | This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Quick Feet | 4 | 5 | 5 | 0 | **Granbull**, **Teddiursa**, **Ursaring**, **Poochyena**, **Mightyena** | If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis. |
@@ -52,7 +49,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Defiant | 5 | 3 | 4 | 2 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
 | Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
 | Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
-| Ripen | 8 | 3 | 3 | 0 | **Applin**, **Flapple**, **Appletun** | When this Pokemon eats certain Berries, the effects are doubled. |
 | Thermal Exchange | 9 | 3 | 3 | 3 | **Frigibax**, **Arctibax**, **Baxcalibur** | This Pokemon's Attack is raised by 1 when damaged by Fire moves; can't be burned. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Corrosion | 7 | 2 | 2 | 2 | **Salandit**, **Salazzle** | This Pokemon can poison or badly poison a Pokemon regardless of its typing. |
@@ -71,12 +67,11 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
 | Berserk | 7 | 1 | 1 | 0 | **Drampa** | This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP. |
 | Commander | 9 | 1 | 1 | 1 | **Tatsugiri** | If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats. |
-| Cud Chew | 9 | 1 | 1 | 0 | **Farigiraf** | If this Pokemon eats a Berry, it will eat that Berry again at the end of the next turn. |
 | Dancer | 7 | 1 | 1 | 1 | **Oricorio** | After another Pokemon uses a dance move, this Pokemon uses the same move. |
 | Disguise | 7 | 1 | 1 | 1 | **Mimikyu** | (Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead. |
 | Electromorphosis | 9 | 1 | 1 | 0 | **Bellibolt** | This Pokemon gains the Charge effect when it takes a hit from an attack. |
 | Emergency Exit | 7 | 1 | 1 | 1 | **Golisopod** | This Pokemon switches out when it reaches 1/2 or less of its maximum HP. |
-| Friend Guard | 5 | 1 | 1 | 1 | **Maushold** | This Pokemon's allies receive 3/4 damage from other Pokemon's attacks. |
+| Friend Guard | 5 | 1 | 1 | 0 | **Maushold** | This Pokemon's allies receive 3/4 damage from other Pokemon's attacks. |
 | Gulp Missile | 8 | 1 | 1 | 1 | **Cramorant** | When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis. |
 | Heavy Metal | 5 | 1 | 1 | 1 | **Duraludon** | This Pokemon's weight is doubled. |
 | Hunger Switch | 8 | 1 | 1 | 1 | **Morpeko** | If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn. |
@@ -179,10 +174,7 @@ Both of these bodies' abilities change damage through @smogon/calc, whose Pokém
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Klutz**: does nothing; held by 8 species met in game (8 in the dex). Main series: "This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used."
 - **Prankster**: does nothing; held by 7 species met in game (9 in the dex, 7 of them with no other ability that works). Main series: "This Pokemon's Status moves have priority raised by 1, but Dark types are immune."
-- **Unnerve**: does nothing; held by 7 species met in game (8 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, it prevents opposing Pokemon from using their Berries."
-- **Cheek Pouch**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect."
 - **Regenerator**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."
 - **Moxie**: does nothing; held by 5 species met in game (5 in the dex). Main series: "This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Quick Feet**: does nothing; held by 5 species met in game (5 in the dex). Main series: "If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis."
@@ -191,7 +183,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
 - **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
 - **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
-- **Ripen**: does nothing; held by 3 species met in game (3 in the dex). Main series: "When this Pokemon eats certain Berries, the effects are doubled."
 - **Thermal Exchange**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 1 when damaged by Fire moves; can't be burned."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Corrosion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon can poison or badly poison a Pokemon regardless of its typing."
@@ -210,12 +201,11 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
 - **Berserk**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP."
 - **Commander**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats."
-- **Cud Chew**: does nothing; held by 1 species met in game (1 in the dex). Main series: "If this Pokemon eats a Berry, it will eat that Berry again at the end of the next turn."
 - **Dancer**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "After another Pokemon uses a dance move, this Pokemon uses the same move."
 - **Disguise**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "(Mimikyu only) The first hit it takes is blocked, and it takes 1/8 HP damage instead."
 - **Electromorphosis**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon gains the Charge effect when it takes a hit from an attack."
 - **Emergency Exit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon switches out when it reaches 1/2 or less of its maximum HP."
-- **Friend Guard**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."
+- **Friend Guard**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's allies receive 3/4 damage from other Pokemon's attacks."
 - **Gulp Missile**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When hit after Surf/Dive, attacker takes 1/4 max HP and -1 Defense or paralysis."
 - **Heavy Metal**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's weight is doubled."
 - **Hunger Switch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn."
@@ -289,7 +279,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 83 abilities that do nothing, most common first: Klutz, Prankster, Unnerve, Cheek Pouch, Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Ripen, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Ball Fetch, Battery, Berserk, Commander, Cud Chew, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 78 abilities that do nothing, most common first: Prankster, Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Ball Fetch, Battery, Berserk, Commander, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 22 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Armor Tail, Dazzling, Parental Bond, Queenly Majesty, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 - #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download), Bruxish (Dazzling).
 
@@ -358,8 +348,6 @@ Every ability they hold does nothing or is declined.
 | Naganadel | Beast Boost |
 | Stakataka | Beast Boost |
 | Blacephalon | Beast Boost |
-| **Skwovet** | Cheek Pouch |
-| **Greedent** | Cheek Pouch |
 | **Gossifleur** | Cotton Down, Regenerator |
 | **Eldegoss** | Cotton Down, Regenerator |
 | **Yamper** | Ball Fetch |
@@ -374,8 +362,6 @@ Every ability they hold does nothing or is declined.
 | **Duraludon** | Light Metal, Heavy Metal |
 | Glastrier | Chilling Neigh |
 | Spectrier | Grim Neigh |
-| Calyrex | Unnerve |
-| **Maushold** | Friend Guard, Cheek Pouch |
 | **Toedscool** | Mycelium Might |
 | Toedscruel | Mycelium Might |
 | **Flittle** | Anticipation, Frisk |
@@ -483,15 +469,18 @@ Every ability they hold does nothing or is declined.
 | Sap Sipper | Works | 8 | 9 |
 | Damp | Works | 8 | 8 |
 | Healer | Works | 8 | 8 |
+| Klutz | Works | 8 | 8 |
 | Sticky Hold | Works | 8 | 8 |
 | Big Pecks | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
+| Unnerve | Works | 7 | 8 |
 | Magic Guard | Works | 7 | 7 |
 | Overcoat | Works | 7 | 7 |
 | Vital Spirit | Works | 7 | 7 |
 | Effect Spore | Works | 6 | 8 |
 | Steadfast | Works | 6 | 7 |
 | Adaptability | Works (damage roll) | 6 | 6 |
+| Cheek Pouch | Works | 6 | 6 |
 | Dry Skin | Works | 6 | 6 |
 | No Guard | Works | 6 | 6 |
 | Sand Rush | Works | 6 | 6 |
@@ -532,6 +521,7 @@ Every ability they hold does nothing or is declined.
 | Pure Power | Works (damage roll) | 3 | 3 |
 | Purifying Salt | Works (damage roll) | 3 | 3 |
 | Rain Dish | Works | 3 | 3 |
+| Ripen | Works | 3 | 3 |
 | Rough Skin | Works | 3 | 3 |
 | Shadow Tag | Works | 3 | 3 |
 | Simple | Works | 3 | 3 |
@@ -556,6 +546,7 @@ Every ability they hold does nothing or is declined.
 | Aroma Veil | Works | 1 | 1 |
 | Bad Dreams | Works | 1 | 1 |
 | Comatose | Works | 1 | 1 |
+| Cud Chew | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |
