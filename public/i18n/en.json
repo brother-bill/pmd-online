@@ -13535,6 +13535,11 @@
                     "outro": {
                         "1": "Better. Go home. You have one now."
                     }
+                },
+                "returned": {
+                    "intro": {
+                        "1": "That I did not predict. …Interesting."
+                    }
                 }
             },
             "lugia": {
