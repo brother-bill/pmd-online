@@ -20,8 +20,9 @@ import type { Direction8 } from '../../../shared/types/grid';
  * rejoiner from the whereabouts answer (`describeForParty`). The starter
  * plays the beat as its own; each follower's save is credited by
  * `guestStoryOutcome` against it. A member on a build from before party
- * story runs cannot build the id and sits the run out. The square and the
- * Dungeon Gate do not start one in a party yet.
+ * story runs cannot build the id and sits the run out. The square's offer
+ * and the Dungeon Gate's Story tab start one in a party the same way they
+ * start one solo (part 2 of #6488).
  *
  * The chase wears its own tileset, `BackLanes` (art pass 2, 2026-11-04):
  * rooftops for walls, lit house fronts where a wall meets the lane, wet

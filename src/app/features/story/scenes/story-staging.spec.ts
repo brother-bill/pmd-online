@@ -142,26 +142,6 @@ describe("Act 2's town scenes (doc 68 §2.2 to §2.4)", () => {
             expect(text).toContain(String(lookup('story.square.station.gate')));
         }
     });
-
-    it('the chase offer in a party says the company line and asks nothing', async () => {
-        const said: StoryLine[] = [];
-        const ctx = {
-            script: script(),
-            speciesName: (species: string) => species,
-            stage: { ensureLoaded: async () => undefined, spawn: async () => null, remove: () => undefined },
-            director: { emote: async () => undefined },
-            playerSprite: { x: 100, y: 100 },
-            waypoint: () => ({ x: 100, y: 20 }),
-            reducedMotion: () => true,
-            say: async (lines: (string | StoryLine)[]) => {
-                said.push(...(lines as StoryLine[]));
-                return { [RASCAL_CHASE_CHOICE.id]: 'go' };
-            },
-        } as unknown as Act2SquareContext;
-        expect(await playRascalChaseOffer(ctx, { company: true })).toBe('later');
-        expect(said.map(line => line.text)).toEqual(ACT2_SQUARE_LINES.offer.company.map(line => line.key));
-        expect(said.some(line => line.choice)).toBe(false);
-    });
 });
 
 describe('wholePixelCoverScale', () => {

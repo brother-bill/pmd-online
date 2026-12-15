@@ -271,7 +271,6 @@ describe('set out rows', () => {
                 label: 'The Back Lanes',
                 blurb: t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey),
                 floors: 3,
-                blocked: false,
             });
             expect(first).toMatchObject({ id: `act:main:2/story-run:${RASCAL_CHASE_ID}`, beacon: true, act: 2, campaignId: 'act2', depth: 1 });
             expect(t(STORY_RUNS[RASCAL_CHASE_ID].waitingKey)).toBe("Team Rascal's trail is still warm.");
@@ -296,13 +295,6 @@ describe('set out rows', () => {
             expect(items.map(entry => entry.row.kind)).toEqual(['act', 'story-run']);
         });
 
-        it('in a party it says story runs are solo, and is marked blocked', () => {
-            const items = storyItems(context({ actStates: act2Now, storyRuns: [chase], inParty: true }));
-            const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
-            expect(row.blocked).toBe(true);
-            expect(row.blurb).toBe(t('set_out.story_run.party'));
-        });
-
         it('makes Story the default tab, as a waiting place does', () => {
             expect(storyWaiting(context({ actStates: act2Now, storyRuns: [chase] }))).toBe(true);
             expect(storyWaiting(context({ actStates: act2Now }))).toBe(false);
@@ -312,7 +304,7 @@ describe('set out rows', () => {
             expect(storyItems(context({ actStates: act2Now, storyRuns: [ghost] })).some(e => e.row.kind === 'story-run')).toBe(false);
         });
 
-        it('its detail: the waiting line, the floors and that it is solo, under its act', () => {
+        it('its detail: the waiting line, the floors and that it takes no rescue requests, under its act', () => {
             const items = storyItems(context({ actStates: act2Now, storyRuns: [chase] }));
             const row = items.find(entry => entry.row.kind === 'story-run')!.row as StoryRunRow;
             const detail = storyRunDetail(t, row, 'Act 2 · The Toll');
@@ -324,7 +316,6 @@ describe('set out rows', () => {
                 t('set_out.story_run.floors', { floors: 3 }),
                 t('set_out.story_run.solo'),
             ]);
-            expect(storyRunDetail(t, { ...row, blocked: true }, '').lines[0]).toBe(t('set_out.story_run.party'));
         });
     });
     describe('the story lines (#6365 item 4)', () => {

@@ -307,3 +307,132 @@ describe('ghostFootprint: the card keeps the box it opened on, carried with the 
         expect(placeGhostFootprint(footprint, { x: 460, y: 185 })).toEqual({ left: 444, top: 153, right: 476, bottom: 193 });
     });
 });
+
+/**
+ * Zosma's districts draw only the ghosts near the camera's view, as the
+ * square does (#5460 step 2): everyone in the room is held and moved, and a
+ * ghost off the view is hidden and inactive and neither re-labeled, sorted
+ * nor animated until it comes back, current. A room that hands in no view
+ * (the club, the Stadium, the plot) draws every ghost as before.
+ */
+describe('a ghost off the camera view is held but not drawn (#5460 step 2)', () => {
+    const frameMs = BALANCE.townGhostFrameMs;
+    // The camera's view: x 0..320, y 0..180 (zoom 3 over a third of the map).
+    const view = { x: 0, y: 0, width: 320, height: 180 };
+    const farX = view.width + BALANCE.townGhostCullMarginPx + BALANCE.townGhostCullHysteresisPx + 50;
+
+    interface Toggle { visible: boolean; active: boolean; setVisible(v: boolean): Toggle; setActive(a: boolean): Toggle }
+
+    async function room(withView: boolean) {
+        const f = await setup();
+        const label = {
+            visible: true, text: '',
+            setPosition() {}, setColor() {}, destroy() {},
+            setText(text: string) { label.text = text; },
+            setVisible(visible: boolean) { label.visible = visible; },
+        };
+        f.opts.addLabel = (_x, _y, view) => { label.text = view.text; return label; };
+        const labelFor = vi.fn((p: PeerPresence) => ({ text: p.name, colour: '#fff' }));
+        f.opts.labelFor = labelFor;
+        const sort = vi.fn();
+        f.opts.sort = sort;
+        if (withView) f.opts.viewRect = () => view;
+        const hat = { visible: true, setVisible(visible: boolean) { hat.visible = visible; return hat; } };
+        const images = vi.spyOn(PMDAnimationDriver.prototype, 'accessoryImages').mockReturnValue([hat] as never);
+        const playWalk = vi.spyOn(PMDAnimationDriver.prototype, 'playWalk');
+        const setIdle = vi.spyOn(PMDAnimationDriver.prototype, 'setIdle');
+        onTestFinished(() => { images.mockRestore(); playWalk.mockRestore(); setIdle.mockRestore(); });
+        f.layer.render([peer], frameMs);
+        f.complete(f.manager);
+        await f.pending;
+        expect(f.layer.size).toBe(1);
+        // Phaser's `active`, which the stock fake sprite does not carry.
+        for (const s of f.fake.sprites) {
+            Object.assign(s, { active: true, setActive(active: boolean) { (s as unknown as Toggle).active = active; return s; } });
+        }
+        const [, sprite] = f.onSpawn.mock.calls[0] as [string, GhostSprite];
+        const body = sprite as unknown as Toggle;
+        const shadow = f.fake.sprites.find(s => (s as unknown) !== sprite) as unknown as Toggle;
+        sprite.getBounds = () => ({ x: sprite.x - 10, y: sprite.y - 20, width: 20, height: 24 });
+        for (const spy of [labelFor, sort, playWalk, setIdle]) spy.mockClear();
+        return { f, label, labelFor, sort, hat, playWalk, setIdle, body, shadow };
+    }
+
+    it('hides a ghost off the view and sets it inactive, still following presence', async () => {
+        const r = await room(true);
+        r.f.layer.render([peer], frameMs);
+        expect(r.f.layer.snapshot()[0].inView).toBe(true);
+        const shadowWas = r.shadow.visible;
+        r.sort.mockClear();
+
+        const away = { ...peer, name: 'Renamed', x: farX, y: 20, lastSeen: 1 };
+        r.f.layer.render([away], frameMs);
+        expect(r.body).toMatchObject({ visible: false, active: false });
+        expect(r.shadow).toMatchObject({ visible: false, active: false });
+        expect(r.label.visible).toBe(false);
+        expect(r.hat.visible).toBe(false);
+        expect(r.f.layer.snapshot()[0]).toMatchObject({ inView: false, x: farX, y: 20 });
+        // Not drawn: no walk-up, no card hit, no 3D body.
+        expect(r.f.layer.standing()).toEqual([]);
+        expect(r.f.layer.bodyAt({ x: farX, y: 10 })).toBeNull();
+        expect(r.f.layer.drawn('peer')).toBeUndefined();
+
+        // Walking on out there, past a label refresh: moved, but not
+        // re-labeled, sorted or animated.
+        const frames = Math.ceil(BALANCE.townGhostLabelRefreshMs / frameMs) + 1;
+        for (let n = 1; n <= frames; n++) {
+            r.f.layer.render([{ ...away, x: farX + n, mv: 1, dir: 'left', lastSeen: 1 + n }], frameMs);
+        }
+        expect(r.f.layer.snapshot()[0].x).toBeGreaterThan(farX);
+        expect(r.labelFor).not.toHaveBeenCalled();
+        expect(r.label.text).toBe('Friend');
+        expect(r.sort).not.toHaveBeenCalled();
+        expect(r.playWalk).not.toHaveBeenCalled();
+        expect(r.setIdle).not.toHaveBeenCalled();
+        expect(r.body.visible).toBe(false);
+
+        // Back in view: drawn this frame as it is now.
+        const back = { ...away, x: 100, y: 50, mv: 0, dir: 'up' as const, lastSeen: 99 };
+        r.f.layer.render([back], frameMs);
+        expect(r.body).toMatchObject({ visible: true, active: true });
+        expect(r.shadow).toMatchObject({ visible: shadowWas, active: true });
+        expect(r.label.visible).toBe(true);
+        expect(r.label.text).toBe('Renamed');
+        expect(r.sort).toHaveBeenCalledOnce();
+        expect(r.setIdle).toHaveBeenLastCalledWith('up');
+        expect(r.f.layer.snapshot()[0]).toMatchObject({ inView: true, x: 100, y: 50, direction: 'up', walking: false });
+        expect(r.f.layer.standing()).toEqual([{ peerId: 'peer', x: 100, y: 50 }]);
+        r.f.layer.reset();
+    });
+
+    it('comes back walking when it walks back in', async () => {
+        const r = await room(true);
+        r.f.layer.render([{ ...peer, x: farX, lastSeen: 1 }], frameMs);
+        expect(r.body.visible).toBe(false);
+        // A walk in from just past the margin: the track says moving.
+        const edge = view.width + BALANCE.townGhostCullMarginPx;
+        let report: PeerPresence = { ...peer, x: edge + 10, lastSeen: 2, mv: 1, dir: 'left' };
+        r.f.layer.render([report], frameMs);
+        for (let n = 0; n < 30 && r.body.visible === false; n++) {
+            report = { ...report, x: report.x - 2, lastSeen: report.lastSeen + 1 };
+            r.f.layer.render([report], frameMs);
+        }
+        expect(r.body).toMatchObject({ visible: true, active: true });
+        expect(r.playWalk).toHaveBeenCalledWith('left');
+        expect(r.f.layer.snapshot()[0]).toMatchObject({ inView: true, walking: true, direction: 'left' });
+        r.f.layer.reset();
+    });
+
+    it('a room with no view draws every ghost, as before', async () => {
+        const r = await room(false);
+        const away = { ...peer, name: 'Renamed', x: farX * 4, y: 20, lastSeen: 1 };
+        r.f.layer.render([away], frameMs);
+        expect(r.body).toMatchObject({ visible: true, active: true });
+        expect(r.label.visible).toBe(true);
+        expect(r.label.text).toBe('Renamed');
+        expect(r.sort).toHaveBeenCalled();
+        expect(r.f.layer.snapshot()[0]).toMatchObject({ inView: true, x: farX * 4 });
+        expect(r.f.layer.standing()).toEqual([{ peerId: 'peer', x: farX * 4, y: 20 }]);
+        r.f.layer.reset();
+    });
+});
