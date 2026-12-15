@@ -1,4 +1,10 @@
-import { EVOLUTION_EDGES, REGISTER_SPECIES_DEX, registerEvolution } from '@singularity/pmd-contracts';
+import {
+    EVOLUTION_EDGES,
+    REGISTER_FORM_SWAPS,
+    REGISTER_SPECIES_DEX,
+    registerEvolution,
+    registerSpeciesChange,
+} from '@singularity/pmd-contracts';
 import { pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import {
     evolutionFitFor,
@@ -6,6 +12,8 @@ import {
     evolutionNeedsFor,
     evolutionOptionsFor,
     evolutionTargets,
+    hourFormGroups,
+    hourFormSwapFor,
     spendableHeldItem,
 } from './evolution';
 
@@ -439,5 +447,41 @@ describe('evolutions the hour decides: Rockruff into the Lycanroc of the hour', 
         // #6647 owns the other alt formes @pkmn lists (Meowstic-F, Toxtricity-Low-Key, ...).
         expect(evolutionTargets('Espurr').map(t => t.toSpecies)).toEqual(['Meowstic']);
         expect(evolutionTargets('Toxel').map(t => t.toSpecies)).toEqual(['Toxtricity']);
+    });
+
+    describe('hourFormSwapFor: a Lycanroc changes into the form of the hour', () => {
+        const FORMS = ['Lycanroc', 'Lycanroc-Dusk', 'Lycanroc-Midnight'] as const;
+        const HOURS = [
+            [NOON, 'Lycanroc', 'day'],
+            [DUSK, 'Lycanroc-Dusk', 'dusk'],
+            [MIDNIGHT, 'Lycanroc-Midnight', 'night'],
+        ] as const;
+        const cases = FORMS.flatMap(form => HOURS.map(([at, hourForm, hour]) => [form, at, hourForm, hour] as const));
+
+        it.each(cases)('%s at %s: offered %s exactly when it is another form', (form, at, hourForm, hour) => {
+            const swap = hourFormSwapFor(form, at);
+            if (form === hourForm) {
+                expect(swap).toBeUndefined();
+            } else {
+                expect(swap).toEqual({ toSpecies: hourForm, toDexNo: 745, toTypes: ['Rock'], hour });
+                // The server takes every change the Spring offers.
+                expect(registerSpeciesChange(form, hourForm)).toEqual({ species: hourForm, dexNo: 745 });
+            }
+        });
+
+        it('offers nothing to Rockruff, Charizard or an unknown species, at any hour', () => {
+            for (const [at] of HOURS) {
+                expect(hourFormSwapFor('Rockruff', at)).toBeUndefined();
+                expect(hourFormSwapFor('Charizard', at)).toBeUndefined();
+                expect(hourFormSwapFor('Not-A-Pokemon', at)).toBeUndefined();
+            }
+        });
+
+        it('swaps inside exactly the Guild Register\'s REGISTER_FORM_SWAPS groups', () => {
+            // If these drift, the Spring could offer a change the server refuses.
+            const sorted = (groups: readonly (readonly string[])[]) =>
+                groups.map(group => [...group].sort()).sort((a, b) => a.join().localeCompare(b.join()));
+            expect(sorted(hourFormGroups())).toEqual(sorted(REGISTER_FORM_SWAPS));
+        });
     });
 });
