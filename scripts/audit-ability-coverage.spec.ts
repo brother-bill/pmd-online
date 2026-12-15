@@ -53,8 +53,14 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // And Healer, Audino's: Hatenna held nothing else that works, and does now.
     assert.equal(row('Healer').state, 'works');
     assert.ok(!row('Healer').reliant.some(body => body.name === 'Hatenna'));
-    // Not built yet: Klutz, the most common ability left that does nothing.
-    assert.equal(row('Klutz').state, 'inert');
+    // And Klutz, the most common after it, with the berry abilities: Unnerve
+    // was Calyrex's only ability, and Cheek Pouch the Skwovet line's and Maushold's.
+    for (const name of ['Klutz', 'Unnerve', 'Cheek Pouch', 'Ripen', 'Cud Chew']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Cheek Pouch').reliant.some(body => body.name === 'Skwovet'));
+    // Not built yet: Prankster, the most common ability left that does nothing.
+    assert.equal(row('Prankster').state, 'inert');
 });
 
 test('lists a body whose second damage ability the calc never holds', () => {
