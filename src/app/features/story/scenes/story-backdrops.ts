@@ -52,7 +52,11 @@ export const STORY_BACKDROPS = {
     // Art pass 2 (2026-11-04), the beats pass 1 left on plain black:
     /** A4-7a Nib's name and A4-6a the credits ("The guild, some time later"). */
     'guild-hall': 'feature/story/guild-hall.png',
-    /** A3-4b: the stash goes home; the last parcel at the pond. */
+    /**
+     * Whiscash's pond in the morning. Drawn for A3-4b's montage, which is
+     * board jobs now (#6490); kept for player stories (their starter
+     * template, and any saved pack that names it).
+     */
     'pond-morning': 'feature/story/pond-morning.png',
     /** A2-1b Ho-Oh's `after`: Mt. Faraway's summit over the sea, where Lugia answers. */
     'faraway-sea': 'feature/story/faraway-sea.png',

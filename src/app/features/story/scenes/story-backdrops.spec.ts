@@ -12,6 +12,13 @@ const sceneSources = [`${TOWN_SCENES}/hub-world`, `${TOWN_SCENES}/district`, '..
         .filter(file => file.endsWith('.ts') && !file.endsWith('.spec.ts') && /cutscene|keeper-scene|epilogue/.test(file))
         .map(file => ({ file: `${basename(dir)}/${file}`, text: readFileSync(join(SCENES, dir, file), 'utf8') })),
 );
+/**
+ * Player stories' starter templates show paintings too: `pond-morning` is
+ * theirs alone since A3-4b became board jobs (#6490), and a saved player
+ * pack may name it, so it is served for them.
+ */
+const PLAYER_TEMPLATES = '../../features/player-stories/lib/templates.ts';
+sceneSources.push({ file: 'player-stories/templates.ts', text: readFileSync(join(SCENES, PLAYER_TEMPLATES), 'utf8') });
 /** A painting named in a scene: `overBackdrop(scene, 'x'`, `backdrop: 'x'`, or `toldOverBackdrop(..., 'x')`. */
 const NAMED = /overBackdrop\([^,]+,\s*'([a-z-]+)'|backdrop: '([a-z-]+)'|\]\s*,\s*'([a-z-]+)'\s*[,)]/g;
 
