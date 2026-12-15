@@ -443,6 +443,51 @@ them through `pmdRoute` with the session (the cookies, and one renewal on a
 - **What it still trusts:** a forged log a reviewer did not open. The hold
   and a small board keep that number manageable. Phase 4 removes it.
 
+#### §5.3.1 The daily's team check as built (SR-8, fleet job 10088, 2026-12-15)
+
+SR-8 was dispatched before SR-7. On 2026-12-15 neither api-time nor
+pmd-online had a public board, a review hold or Report on any branch, and
+SR-6's input log was not on pmd-online's `main`. So this job built only the
+piece of SR-8 that needs none of them: the rule that says whether a daily
+attempt's team is one the server holds.
+
+`seededTeamCheck` (api-time, `app-modules/pmd/seeded/seeded-team-check.ts`)
+reads the `pmd_save_scan` rows that `SaveScanService` already writes for the
+save slot the attempt was played from. #5940's `checkSavePlausibility` feeds
+those rows. The check writes nothing and runs no scan of its own. A team is
+held when all three of these are true:
+
+1. **The brought slot revision was scanned.** Otherwise it fails
+   `unscanned`: a push's scan can fail without failing the push.
+2. **Its lineage is signed.** No scan of that revision says
+   `stamp-unsigned` or `stamp-signature-mismatch`, otherwise it fails
+   `lineage`. An operator's dismissal does not excuse a stamp, and a server
+   with no signing key puts nobody on the board.
+3. **No flag on the team stands at that revision or any earlier one.**
+   Otherwise it fails `team-flag`. The flags on the team are `xp-gain`,
+   `roster-gain`, `shiny-gain`, `saved-in-future`, a
+   `stamp-signature-mismatch` on an earlier revision, and an
+   `impossible-value` whose clamps reach a `roster.N.` path or are cut from
+   its evidence. Earlier revisions count because a flagged save can become
+   the base that later scans measure against. A flag stops counting once
+   an operator dismisses its scan; a `confirmed` flag, or one nobody has
+   reviewed, keeps counting. A reason row that does not parse fails closed.
+
+Money, bank, unlock and item flags are not about the team. The daily is
+played level-synced with the run's own starting kit (§4.1), so neither the
+bag nor the purse enters it.
+
+**What SR-8 still needs, once SR-7's board exists:**
+
+- The open (`POST /pmd/seeded/attempts`) names the slot, revision and blob
+  hash the run brought, as the world ticket does. That is a pmd-contracts
+  wire change and a client change.
+- The attempt records the check's verdict. That is a new
+  `pmd_seeded_attempt` column, so it needs a migration, and only one
+  migration can be pending at a time, so it is sequenced after SR-7's.
+- SR-7's public board leaves out a daily row whose team was not held. The
+  friends board stays as it is.
+
 ### §5.4 Phase 4: replay verification (not planned)
 
 - The turn engine is deterministic for a given seed and set of commands, and
@@ -829,3 +874,6 @@ FLEET_TICKET_END
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's
   filed ticket also needs salt-api added to its dependencies (§8).
+- none (SR-8's own ticket, filed 2026-12-12, holds it): the public daily
+  board's wire, attempt column and board filter (§5.3.1), after SR-7. The
+  team check is built.
