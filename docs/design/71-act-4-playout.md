@@ -1552,9 +1552,14 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       square), under every body, and hidden while a story scene holds the
       square. Its walk-up prompt ("Chalk Star") narrates two lines with no
       face, so what the mark means is in words too (WCAG 1.1.1). Nothing
-      wakes Jirachi. No chatter, board or revisit lines yet (Cubchoo,
-      Mewtwo, Pecharunt at the lantern wall, the Kecleon bargain).
-      Post-game slot 2 and campaign beacons are doc 68 §3.10 and §4's.
+      wakes Jirachi. Mewtwo's revisit line is built too (2026-12-15):
+      every Western Cave visit after the A2-5e pay-off (`MEWTWO_HEARD`)
+      says "You came back." (its greeting) and then "That I did not
+      predict. …Interesting." once `act4.epilogue.complete` is on the save,
+      in place of `heard.intro.1`; each client reads its own save in a
+      party. No chatter or board lines yet (Cubchoo, Pecharunt at the
+      lantern wall, the Kecleon bargain). Post-game slot 2 and campaign
+      beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1955,6 +1960,17 @@ rewrite any of them): the chalk star's walk-up, `story.square.poi.chalk-star.nam
 where Jirachi slept.") and `.2` ("Nobody says who drew it."), from §10's
 "Nobody says who drew it". The story browser lists them under "The days
 after" (`act4-ambient`).
+
+**A4-7e, the ambient epilogue** (#6497, 2026-12-15): Mewtwo's revisit line
+is said over two boxes, the playout's words verbatim: the revisit's own
+greeting `story.keeper.mewtwo.revisit.intro.1` ("You came back.") and then
+`story.keeper.mewtwo.returned.intro.1` ("That I did not predict.
+…Interesting."). The operator chose this split (option B) so that "You came
+back." is not said twice. The new key replaces
+`story.keeper.mewtwo.heard.intro.1` in `MEWTWO_HEARD`
+(`keeper-scenes.act1.ts`) once the beat `act4.epilogue.complete` has
+played. The challenge and the outro are unchanged. That ends §18's "who
+called you" thread.
 
 ## §21 Decisions taken by the builder (the owner may revisit)
 
@@ -2587,9 +2603,10 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   The credits roll is built (2026-12-14, §9), item 3's dotted road on the
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
-- #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall and the Kecleon
-  bargain. The chalk star is built (2026-12-15, §15 item 20).
+- #6497 **The ambient epilogue** (A4-7e, §10): chatter and board lines
+  for Cubchoo, Pecharunt at the lantern wall and the Kecleon bargain. The
+  chalk star is built (2026-12-15, §15 item 20), and so is Mewtwo's
+  revisit line (2026-12-15, §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left
