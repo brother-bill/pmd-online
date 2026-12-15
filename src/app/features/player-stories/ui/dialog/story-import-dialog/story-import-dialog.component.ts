@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
+import type { ElementRef} from '@angular/core';
+import { ChangeDetectionStrategy, Component, Injector, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { DialogRef } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
@@ -10,8 +11,10 @@ import type { EditorFinding } from '../../../lib/editor-check';
 import { storyFilePlace, type StoryFileRefusal } from '../../../lib/pack-file';
 import { StoryImportService, type StoryImportKeep, type StoryImportRead } from '../../../services/story-import';
 
-/** The importer's keys, in en, es and ja. */
+/** The importer's keys, in en, es and ja (pack-file.spec.ts resolves every one it builds). */
 const I = 'story.playerStories.import';
+/** The editor's keys: the importer shares its Check words for a problem (`check.code.*`). */
+const EDITOR = 'story.playerStories.editor';
 
 /** What the dialog closes with: the story kept, by its title; nothing when the player closed it first. */
 export interface StoryImportResult {
@@ -279,7 +282,7 @@ export class StoryImportDialogComponent {
         const place = storyFilePlace(problem.place);
         return this.t(`${I}.problem`, {
             where: this.t(`${I}.where.${place.where}`, place.params),
-            what: this.t(`story.playerStories.editor.check.code.${problem.code}`, { name: problem.subject }),
+            what: this.t(`${EDITOR}.check.code.${problem.code}`, { name: problem.subject }),
         });
     }
 

@@ -21,6 +21,7 @@ import { CrashReportService } from '../../../core/services/crash-report/crash-re
 import { MemoryRowBackend } from '../services/player-stories-db';
 import { PACK_ID_A, scenePack } from '../services/player-stories.testing';
 import { PLAYER_STORY_PACK_BACKEND, PlayerStoryStore } from '../services/player-story.store';
+import { CONTRACT_ISSUE_KINDS } from './editor-check';
 import { placeOfPath } from './editor-outline';
 import {
     STORY_FILE_EXTENSION,
@@ -36,7 +37,7 @@ import {
 } from './pack-file';
 import { gameScenePackRegistries, packHasKey } from './pack-registries';
 import { packTemplates } from './templates';
-import { inlineRemovedKeys, type ScenePackKeyMove } from './validate-pack';
+import { SCENE_PACK_FINDING_CODES, inlineRemovedKeys, type ScenePackKeyMove } from './validate-pack';
 
 /**
  * PS-10's acceptance (doc 90 §11): export then import is identical (the
@@ -221,6 +222,26 @@ describe('pack-file: every refusal is named', () => {
         expect(Object.keys(cases).sort()).toEqual([...STORY_FILE_REFUSALS].sort());
         for (const [lang, pack] of Object.entries({ en, es, ja })) {
             for (const reason of [...STORY_FILE_REFUSALS, 'noWords']) expect(packHasKey(pack, `story.playerStories.import.refused.${reason}`), `${lang} ${reason}`).toBe(true);
+        }
+    });
+
+    it('resolves every key the importer builds, in every language, with the same keys in each', () => {
+        const leaves = (node: unknown, path: string): string[] =>
+            typeof node === 'object' && node !== null ? Object.entries(node).flatMap(([key, value]) => leaves(value, `${path}.${key}`)) : [path];
+        const subtree = (pack: unknown) => leaves((pack as { story: { playerStories: { import: unknown } } }).story.playerStories.import, 'story.playerStories.import').sort();
+        expect(subtree(es)).toEqual(subtree(en));
+        expect(subtree(ja)).toEqual(subtree(en));
+        const built = [
+            ...['title', 'hint', 'pick', 'paste.label', 'paste.read', 'reading', 'problem', 'same', 'differs', 'keepBoth', 'replace', 'refused.more'],
+            ...['story', 'cast', 'act', 'scene', 'row'].map(where => `where.${where}`),
+            ...['conflict', 'full', 'unavailable', 'invalid'].map(saved => `saved.${saved}`),
+        ];
+        // Every problem a refusal lists reads the editor's Check words for its code.
+        for (const [lang, pack] of Object.entries({ en, es, ja })) {
+            for (const key of built) expect(packHasKey(pack, `story.playerStories.import.${key}`), `${lang} ${key}`).toBe(true);
+            for (const code of [...SCENE_PACK_FINDING_CODES, ...CONTRACT_ISSUE_KINDS.map(kind => `contract.${kind}`)]) {
+                expect(packHasKey(pack, `story.playerStories.editor.check.code.${code}`), `${lang} ${code}`).toBe(true);
+            }
         }
     });
 
