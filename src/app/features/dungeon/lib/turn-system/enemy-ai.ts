@@ -9,7 +9,7 @@ import {
     pmdGenerations,
 } from '../../../../shared/lib/pokemon-data';
 import { BALANCE, isMoveBpAllowedForEnemy } from '../../../../shared/config/balance.config';
-import { chance, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
+import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/lib/util/rng';
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
@@ -69,6 +69,7 @@ import {
     countsAsAsleep,
     hasAfflictingStatus,
     hasStatus,
+    isBlinded,
     isExposed,
     isInvisibleToEnemies,
     isPoisoned,
@@ -320,6 +321,7 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Orb, Grimy Food, Run Away and Stench are their only sources, so
         // there is no cast for a weight to apply to. `undefined` is the
         // honest entry: if one ever gets a move, it gets a row here.
+        // (What a blinkered Pokémon DOES is `blinkeredTurn`'s, not a score.)
         blinker: undefined,
         terrified: undefined,
         muzzled: undefined,
@@ -939,6 +941,12 @@ export class EnemyAI {
         context: TurnEngineContext,
         movementOnly = false,
     ): EntityAction {
+        // Blinker (#6643): it cannot see, so nothing below — no target, no
+        // leader, no orders — reaches it. It walks straight and swings at
+        // whatever stops it.
+        if (isBlinded(entity)) return this.blinkeredTurn(entity, context, movementOnly);
+        if (entity.blinkerSwung) entity.blinkerSwung = undefined;
+
         // Per-entity terrain rules (water/lava/ghost-walls) when available —
         // a Magikarp paths through pools, a Geodude paths around them.
         const isWalkable = (pos: GridPosition) =>
@@ -3685,6 +3693,52 @@ export class EnemyAI {
         }
 
         return null;
+    }
+
+    // ─── Blinker ───
+
+    /**
+     * A blinkered Pokémon's turn, Explorers of Sky's AI half of the state
+     * (#6643): "A non-player character will move in a random direction until
+     * it cannot move further before attacking" (Bulbapedia, Status condition
+     * (Mystery Dungeon), Blinker). Foes and partners alike, since both decide
+     * here; the leader is the player's, and Blinker cuts its sight instead
+     * (`TurnEngine.visibleArea`).
+     *
+     * - It steps the way it faces while it can (`canMoveTo`: walls, corners,
+     *   bodies, its own terrain). It sees no trap, so it avoids none.
+     * - Stopped, it swings the regular attack that way, at the wall or the
+     *   body in it, whoever that is. Blind, it picks no move for a target it
+     *   cannot see, so the swing spends no PP. The swing carries `confused`,
+     *   the resolver's flag for a swing that ignores sides: Explorers of Sky's
+     *   blinkered Pokémon "will treat allies as enemies", so a teammate in
+     *   the way is hit like a foe.
+     * - The turn after a swing it sets off in a random open direction (one
+     *   `pick`), so it does not hammer the same wall until the state ends.
+     *   Boxed in, it swings again.
+     * - A movement-only turn that is stopped waits.
+     */
+    private static blinkeredTurn(
+        entity: DungeonEntity,
+        context: TurnEngineContext,
+        movementOnly: boolean,
+    ): EntityAction {
+        if (entity.blinkerSwung) {
+            entity.blinkerSwung = undefined;
+            const open = getAdjacentPositions(entity.position).filter(a => context.canMoveTo(entity, a.pos));
+            if (open.length > 0) {
+                const { pos, dir } = pick(open);
+                return { type: 'move', direction: dir, targetPosition: pos };
+            }
+        }
+        const offset = DIRECTION_OFFSETS[entity.direction];
+        const ahead = { x: entity.position.x + offset.x, y: entity.position.y + offset.y };
+        if (context.canMoveTo(entity, ahead)) {
+            return { type: 'move', direction: entity.direction, targetPosition: ahead };
+        }
+        if (movementOnly) return { type: 'wait' };
+        entity.blinkerSwung = true;
+        return { type: 'attack', direction: entity.direction, moveName: undefined, confused: true };
     }
 
     // ─── Wandering ───
