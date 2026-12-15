@@ -2110,7 +2110,7 @@ const ACT2: ScriptSection = {
         {
             id: 'act2-epilogue-kecleon-dinner',
             title: "Epilogue: the Kecleon brothers' dinner",
-            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.',
+            where: 'The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.',
             beatId: KECLEON_DINNER_BEAT,
             entries: [
                 stage("Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."),
@@ -2189,7 +2189,7 @@ const ACT3: ScriptSection = {
                 ...t3(A3.skips.side),
                 stage('Another shake, and a flicker: each brother is back behind his own counter.'),
                 ...t3(A3.skips.back),
-                when('after the Kecleon dinner (A2-5e; stands in for kecleon-messages)', t3(A3.skips.dinner), t3(A3.skips.alone)),
+                when('after the Kecleon dinner (A2-5e, played once kecleon-messages was carried both ways)', t3(A3.skips.dinner), t3(A3.skips.alone)),
                 ...t3(A3.skips.persian),
             ],
         },

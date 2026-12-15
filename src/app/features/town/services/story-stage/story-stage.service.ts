@@ -14,7 +14,7 @@ import '../../../story/lib/campaigns';
 import { DungeonTurnStore } from '../../../dungeon/lib/turn-system/dungeon-turn.store';
 import { runDungeonDevAction } from '../../../dungeon/services/dungeon-dev-actions';
 import type { DungeonDevRefusal } from '../../../dungeon/services/dungeon-dev-actions';
-import { STORY_BEAT_TRIGGERS, storyBeatEffects, storySittings } from '../../lib/story-stage/story-stage-catalog';
+import { STORY_BEAT_TRIGGERS, storyBeatEffects, storyQuestBeats, storySittings } from '../../lib/story-stage/story-stage-catalog';
 import { buildStoryTimeline, stateBefore } from '../../lib/story-stage/story-timeline';
 import type { StoryPointState, StoryStep, StoryTimeline, StoryTimelineInput } from '../../lib/story-stage/story-timeline';
 import { DialogService } from '../../../../core/services/dialog/dialog.service';
@@ -182,6 +182,7 @@ export class StoryStageService {
             effects: storyBeatEffects(),
             clearFlags: id => [bossFirstMetFlag(id)],
             sittings: storySittings(),
+            questBeats: storyQuestBeats(),
         };
     }
 

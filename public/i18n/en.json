@@ -414,6 +414,14 @@
             "go": "Enter anyway",
             "back": "Not yet"
         },
+        "alone": {
+            "title": "Set out alone?",
+            "body": "Your party is in {{where}}. Setting out here starts a run of your own. To go with them, choose Back, then Join.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "a dungeon ({{floor}})",
+            "go": "Set out alone",
+            "back": "Back"
+        },
         "rail_label": "Places to go",
         "list_label": "{{tab}}: {{total}} entries",
         "tab": {
@@ -12334,6 +12342,26 @@
                     "2": "Arcanine: \"So the legends live. Guard that knowledge, young team.\""
                 }
             },
+            "kecleon-messages-out": {
+                "intro": {
+                    "1": "Green Kecleon: \"My brother has gone up Mt. Thunder to buy TMs. He went round by the bank, so as not to pass my counter.\"",
+                    "2": "Green Kecleon: \"Take him an Apple. Tell him… Thursday. Dinner. Free. …Free. (Don't say it was my idea. Say it was the stall's.)\""
+                },
+                "outro": {
+                    "1": "On the mountain, the purple Kecleon turns the Apple over twice, then wraps it the way he wraps a TM.",
+                    "2": "Purple Kecleon: \"Thursday. He has never once named a day. A day is a decision. …I'll think about it at my counter. That's where I think.\""
+                }
+            },
+            "kecleon-messages-back": {
+                "intro": {
+                    "1": "Purple Kecleon: \"I came home and my brother went out. Tiny Woods, picking Oran Berries. He picks berries when he's nervous.\"",
+                    "2": "Purple Kecleon: \"Take him an Oran Berry. Tell him yes. Tell him I'll bring the spicy apples. …No. Just the yes.\""
+                },
+                "outro": {
+                    "1": "In Tiny Woods, the green Kecleon holds the Oran Berry up to the light, says it is bruised, and keeps it anyway.",
+                    "2": "Green Kecleon: \"Yes. He said yes. …Yes. I'll need a second chair. And a table. Do I own a table?\""
+                }
+            },
             "regi-cipher-rock": {
                 "intro": {
                     "1": "Baltoy: \"The rock golem's chamber is covered in dot-script nobody can read…\"",
@@ -18123,6 +18151,8 @@
             "beasts-thunder-relic": "What the Storm Left Behind",
             "beasts-crater-rescue": "Smoke over the Crater",
             "beasts-north-wind": "The Water That Purifies",
+            "kecleon-messages-out": "A Message for My Brother",
+            "kecleon-messages-back": "The Reply",
             "regi-cipher-rock": "The Braille on the Wall",
             "regi-cipher-ice": "A Scholar on Thin Ice",
             "regi-cipher-steel": "The Vault Robber",

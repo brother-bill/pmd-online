@@ -12,10 +12,12 @@ import {
     ACT2_EPILOGUE_CAMPAIGN,
     KECLEON_CUSTOMER_GATE,
     KECLEON_DINNER_BEAT,
+    KECLEON_MESSAGES_BEAT,
     MEWTWO_PAYOFF_BEAT,
     SALTLIGHT_EPILOGUE_BEAT,
 } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT3_BEATS, ACT3_CAMPAIGN } from '../../../story/lib/campaigns/act3.campaign';
+import { getStoryQuest } from '../../../story/config/story-quests';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT2_DINNER_LINES, playKecleonDinner } from './act2-kecleon-dinner';
 import type { Act2SquareContext } from './act2-square-cutscenes';
@@ -85,13 +87,13 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
         expect(isCampaignActive(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(['act2.complete']))).toBe(true);
     });
 
-    it('plays the dinner on the next square entry after the act card for a Kecleon customer, and Saltlight only at the Landing', () => {
-        const done = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro']);
+    it('plays the dinner on the next square entry after the act card once both messages are carried, and Saltlight only at the Landing', () => {
+        const done = snapshotWith(['act1.complete', 'act2.complete', KECLEON_MESSAGES_BEAT]);
         const square = runStoryMoment({ kind: 'hub-enter' }, done, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
         expect(square.due?.beat.id).toBe(KECLEON_DINNER_BEAT);
         expect(square.due?.delivery).toBe('home');
 
-        const afterDinner = snapshotWith(['act2.complete', 'square.post-intro', KECLEON_DINNER_BEAT]);
+        const afterDinner = snapshotWith(['act2.complete', KECLEON_MESSAGES_BEAT, KECLEON_DINNER_BEAT]);
         const squareAgain = runStoryMoment({ kind: 'hub-enter' }, afterDinner, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
         expect(squareAgain.due).toBeNull();
         expect(squareAgain.nudgeKeys).toEqual(['story.campaign.nudge.saltlight-epilogue']);
@@ -100,26 +102,54 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
         expect(landing.due?.beat.id).toBe(SALTLIGHT_EPILOGUE_BEAT);
     });
 
-    it('gates the dinner on the trade post, the save\'s record of being a Kecleon customer', () => {
-        expect(KECLEON_CUSTOMER_GATE).toEqual({ kind: 'beat', beat: 'square.post-intro' });
+    it('gates the dinner on the Kecleon board quest, the beat its second leg records when claimed', () => {
+        expect(KECLEON_CUSTOMER_GATE).toEqual({ kind: 'beat', beat: KECLEON_MESSAGES_BEAT });
+        expect(KECLEON_MESSAGES_BEAT).toBe('quest.kecleon-messages');
+        // The leg that writes it: the reply carried back (doc 68 §2.7, "if
+        // the team carried both messages"), which needs the first leg.
+        expect(getStoryQuest('kecleon-messages-back')?.setsBeat).toBe(KECLEON_MESSAGES_BEAT);
+        expect(getStoryQuest('kecleon-messages-back')?.requires.quest).toBe('kecleon-messages-out');
+
         const stranger = snapshotWith(['act1.complete', 'act2.complete']);
         const square = runStoryMoment({ kind: 'hub-enter' }, stranger, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
         expect(square.due).toBeNull();
     });
 
-    it("puts a customer's dinner before Act 3's opener, and drops it once that opener played without it", () => {
+    it('is not due for a save that only opened the trade post (the old stand-in), and is due once the quest\'s beat is recorded', () => {
+        const customer = ['act1.complete', 'act2.complete', 'square.post-intro'];
+        const onlyCustomer = runStoryMoment({ kind: 'hub-enter' }, snapshotWith(customer), emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]);
+        expect(onlyCustomer.due).toBeNull();
+        expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, snapshotWith(customer)).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
+
+        const carried = snapshotWith([...customer, KECLEON_MESSAGES_BEAT]);
+        expect(runStoryMoment({ kind: 'hub-enter' }, carried, emptyCampaignsRecord(), [ACT2_EPILOGUE_CAMPAIGN]).due?.beat.id).toBe(
+            KECLEON_DINNER_BEAT,
+        );
+    });
+
+    it('keeps the dinner for a save that played it under the old stand-in', () => {
+        // Played before the quest existed: the beat stays recorded, so the
+        // dinner is not due again, Act 3 says its "Same time Thursday?" line,
+        // and the epilogue still completes on Saltlight and Mewtwo.
         const campaigns = [ACT2_EPILOGUE_CAMPAIGN, ACT3_CAMPAIGN];
-        const customer = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro']);
-        expect(runStoryMoment({ kind: 'hub-enter' }, customer, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(KECLEON_DINNER_BEAT);
-        const fed = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro', KECLEON_DINNER_BEAT]);
+        const fedEarly = snapshotWith(['act1.complete', 'act2.complete', 'square.post-intro', KECLEON_DINNER_BEAT]);
+        expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, fedEarly).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
+        expect(runStoryMoment({ kind: 'hub-enter' }, fedEarly, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(ACT3_BEATS.squareSkips);
+    });
+
+    it("puts the brothers' dinner before Act 3's opener, and drops it once that opener played without it", () => {
+        const campaigns = [ACT2_EPILOGUE_CAMPAIGN, ACT3_CAMPAIGN];
+        const carried = snapshotWith(['act1.complete', 'act2.complete', KECLEON_MESSAGES_BEAT]);
+        expect(runStoryMoment({ kind: 'hub-enter' }, carried, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(KECLEON_DINNER_BEAT);
+        const fed = snapshotWith(['act1.complete', 'act2.complete', KECLEON_MESSAGES_BEAT, KECLEON_DINNER_BEAT]);
         expect(runStoryMoment({ kind: 'hub-enter' }, fed, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(ACT3_BEATS.squareSkips);
 
-        // Never a customer: Act 3 opens without the dinner, and a trade post
-        // opened after that does not bring the dinner back.
+        // The messages never carried: Act 3 opens without the dinner, and a
+        // quest finished after that (too late) does not bring the dinner back.
         const stranger = snapshotWith(['act1.complete', 'act2.complete']);
         expect(runStoryMoment({ kind: 'hub-enter' }, stranger, emptyCampaignsRecord(), campaigns).due?.beat.id).toBe(ACT3_BEATS.squareSkips);
-        const lateCustomer = snapshotWith(['act1.complete', 'act2.complete', ACT3_BEATS.squareSkips, 'square.post-intro']);
-        expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, lateCustomer).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
+        const tooLate = snapshotWith(['act1.complete', 'act2.complete', ACT3_BEATS.squareSkips, KECLEON_MESSAGES_BEAT]);
+        expect(playableBeats(ACT2_EPILOGUE_CAMPAIGN, tooLate).map(b => b.id)).not.toContain(KECLEON_DINNER_BEAT);
     });
 
     it('completes once Saltlight and Mewtwo have played; the dinner is optional', () => {
