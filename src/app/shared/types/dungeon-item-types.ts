@@ -27,6 +27,8 @@ export enum ItemCategory {
     Material = 'material',
     /** Owned, never consumed: the Watering Can, the Saw and Hammer (doc 53 §1). */
     Tool = 'tool',
+    /** An Egg, walked in the bag to hatch it (doc 91 §8). */
+    Egg = 'egg',
 }
 
 export interface ItemConfig {
@@ -52,6 +54,7 @@ const CATEGORY_MAP: Record<ItemCategoryId, ItemCategory> = {
     furniture: ItemCategory.Furniture,
     material: ItemCategory.Material,
     tool: ItemCategory.Tool,
+    egg: ItemCategory.Egg,
 };
 
 export const ITEM_CONFIGS: Record<string, ItemConfig> = Object.fromEntries(

@@ -406,7 +406,8 @@ describe('economy claims — the Secret Bazaar (secret-bazaar.config.ts)', () =>
         // nothing at all, and `applyBazaarOffer` refuses it with
         // `dungeon.log.bazaar.no-swap` and the bag untouched.
         const empty = Object.values(ITEM_REGISTRY).filter(item => bazaarTradeReturn(1, item.id, 1) === null);
-        expect(empty.map(item => item.id).sort()).toEqual(['poke_money', 'watering_can']);
+        // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at all.
+        expect(empty.map(item => item.id).sort()).toEqual(['egg', 'poke_money', 'watering_can']);
         expect(empty.every(item => item.sellPrice === 0)).toBe(true);
         const floorItems = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot && item.sellPrice > 0);
         const cheapest = Math.min(...floorItems.map(item => item.sellPrice));

@@ -43,6 +43,7 @@ import type { PmdFishingRecord } from '../../../shared/types/records/fishing';
 import type { StoredRestaurantRecord } from '../../../shared/types/records/restaurant';
 import type { PmdWardrobeRecord } from '../wardrobe/wardrobe-records';
 import type { PmdCraftingRecord } from '../../../shared/lib/records/crafting-records';
+import type { PmdEggsRecord } from '../../../shared/lib/records/egg-records';
 import type { PmdPlaytimeRecord } from '../../../shared/lib/records/playtime-records';
 import type { ShopSalesRecord } from '../../../shared/types/records/shop-sales';
 import type { LayoutSource } from '../../../shared/lib/run-seeds/run-seeds';
@@ -729,6 +730,12 @@ export interface PmdTownRecords {
      */
     playtime?: PmdPlaytimeRecord;
     /**
+     * Eggs (doc 91 §8, schema v10): the waiting Egg and the hatched ones
+     * that bind an egg item. Read with `eggRecordOf`; written only through
+     * `EggService` (`features/town`).
+     */
+    eggs?: PmdEggsRecord;
+    /**
      * Shop refreshes per day (doc 08 §3.1): tracks cost escalation. Its
      * `food` field is the green counter's food delivery after a dungeon
      * clear, read with `foodRestockOf` (`food-restock.ts`); it does not
@@ -955,6 +962,8 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
             // waiting — identity.
             // v9 added optional `playtime` (#5150, active seconds per
             // device). Absent = no play counted yet — identity.
+            // v10 added optional `eggs` (doc 91 §8). Absent = no Egg
+            // ever received — identity.
             migrationStrategies: {
                 1: (d: unknown) => d,
                 2: (d: unknown) => d,
@@ -965,6 +974,7 @@ export function saveCollections(logger: Pick<LoggerService, 'info'>) {
                 7: (d: unknown) => d,
                 8: (d: unknown) => d,
                 9: (d: unknown) => d,
+                10: (d: unknown) => d,
             },
         },
         pmdBag: {

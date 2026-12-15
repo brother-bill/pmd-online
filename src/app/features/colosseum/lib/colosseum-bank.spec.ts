@@ -37,8 +37,14 @@ const SIM_VERSION = '1d763771';
  * (the harness's 5000 exhibition cards: 99.3%, never more than one repeat):
  * Normal and Fighting moves halved on a Ghost, not blocked, and fixed damage
  * reading no type (#5647) moved the bands back toward a clean card.
+ * 0.92 from the 1d763771 bank regenerated with modern level-up moves
+ * (#6785; `simVersion` did not move), which measures 92.65% over these 2000
+ * seeds (the harness's 5000 exhibition cards: 92.2%, never more than one
+ * repeat): new movesets moved which species are usable and which matchups
+ * land in each bout's band. The army run's cards still repeat no opponent
+ * species at all.
  */
-const CARD_CLEAN_SHARE = 0.97;
+const CARD_CLEAN_SHARE = 0.92;
 const CARD_WORST_REPEATS = 2;
 
 const row = (bout: number, id: string, red = 'Rattata', blue = 'Onix') => ({
