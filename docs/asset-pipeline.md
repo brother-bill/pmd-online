@@ -250,6 +250,10 @@ Notes:
   names (exact, then prefix, then the generator's `ALIASES`). A new forme
   name that matches neither is drawn as its base form; the run prints how
   many did, and `pmd-portrait.spec.ts` spot-checks the table.
+  The matching lives in `scripts/lib/spritecollab-tracker.ts`, which
+  `scripts/scan-sprite-variants.ts` shares: that scan lists every form
+  SpriteCollab draws beside whether a player can get it
+  ([variant-scan-2026-12.md](variant-scan-2026-12.md)).
 - Don't run coverage sync while a bulk HEAD sweep (`diff-cdn.sh` on a big
   category) is running — rate-limited responses read as false "missing".
   The sync script retries non-404s, but avoid the overlap anyway.
