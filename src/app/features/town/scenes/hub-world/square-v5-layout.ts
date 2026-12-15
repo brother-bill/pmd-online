@@ -11,6 +11,7 @@ import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/di
 import { ACTOR_TIE_BREAK, DISTRICT_LIGHTING_DEPTHS, districtPropDepth } from '../../../../core/scenes/district-kit/district-plumbing';
 import type { MapPoint, MapRect } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
+import { GUILD_STAIRS_DOWN, GUILD_STAIRS_EXIT, GUILD_STAIRS_STATION, SQUARE_V5_GUILD_STAIRS, v5GuildStairsColliders, v5GuildStairsDrawn } from './square-guild-stairs';
 import type { LightSource } from '../../../../shared/lib/lighting/light-map';
 
 /**
@@ -75,8 +76,12 @@ export function v5Descriptor(
     roads: readonly SquareRoad[],
     url: (path: string) => string,
 ): DistrictDescriptor {
+    const base = v4Descriptor(contract, roads, url);
     return {
-        ...v4Descriptor(contract, roads, url),
+        ...base,
+        // Down the guild's stairs (doc 87 §3.2), where the contract draws
+        // them: walking up into the bottom step goes down to the hall.
+        exits: v5GuildStairsDrawn(contract) ? { ...base.exits, [GUILD_STAIRS_EXIT]: GUILD_STAIRS_DOWN } : base.exits,
         cacheKey: SQUARE_V5_CACHE_KEY,
         mapJson: SQUARE_V5_MAP_KEY,
         imageAbove: undefined,
@@ -171,12 +176,17 @@ export const SQUARE_V5_COUNTER_FRONTS: readonly SquareV5CounterFront[] = [
     { object: { id: 'dome-counter', x: 604, y: 471, footY: 524 }, front: { x: 623, y: 520, w: 52, h: 4 } },
 ];
 
-/** v5's collision: the contract's colliders plus the counter fronts it misses (`SQUARE_V5_COUNTER_FRONTS`). */
+/**
+ * v5's collision: the contract's colliders plus the counter fronts it misses
+ * (`SQUARE_V5_COUNTER_FRONTS`), and the guild stairwell's walls where the
+ * contract draws it (`v5GuildStairsColliders`, doc 87 §3.2).
+ */
 export function v5Colliders(contract: Pick<SquareV5Contract, 'colliders' | 'objects'>): MapRect[] {
     const fronts = SQUARE_V5_COUNTER_FRONTS.filter(({ object }) =>
         contract.objects.some(o => o.id === object.id && o.x === object.x && o.y === object.y && o.footY === object.footY),
     ).map(({ front }) => front);
-    return [...contract.colliders, ...fronts];
+    const stairs = v5GuildStairsDrawn(contract) ? v5GuildStairsColliders() : [];
+    return [...contract.colliders, ...fronts, ...stairs];
 }
 
 /**
@@ -210,9 +220,14 @@ export const SQUARE_V5_STATION_NUDGES: readonly SquareV5StationNudge[] = [
     { key: 'tmshop', at: { x: 299, y: 237 }, to: { x: 300, y: 237 } },
 ];
 
-/** v5's station points: the contract's, with `SQUARE_V5_STATION_NUDGES` applied where they still hold. */
+/**
+ * v5's station points: the contract's, with `SQUARE_V5_STATION_NUDGES`
+ * applied where they still hold, and the guild's stairs at their stair head
+ * when the contract names no point of its own for them (placed from code,
+ * `square-guild-stairs.ts`; a contract that ever carries `stairs` wins).
+ */
 export function v5Stations(contract: Pick<SquareV5Contract, 'stations'>): Record<string, MapPoint> {
-    const stations: Record<string, MapPoint> = { ...contract.stations };
+    const stations: Record<string, MapPoint> = { [GUILD_STAIRS_STATION]: SQUARE_V5_GUILD_STAIRS, ...contract.stations };
     for (const { key, at, to } of SQUARE_V5_STATION_NUDGES) {
         const point = stations[key];
         if (point && point.x === at.x && point.y === at.y) stations[key] = { ...point, x: to.x, y: to.y };
