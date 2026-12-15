@@ -1050,10 +1050,9 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
   a Gummi, so the home bag never feeds one. A seeded run writes nothing.
 - **The Reviser Seed** never stands in for a Reviver Seed:
   `TurnEngine.nextReviverSeed` names its seeds by id.
-- **The picker.** The Mix Elixir's row shows who it works on: a Linoone
-  gets the Max Elixir's PP row, and anyone else the level glance, enabled.
-  `PartyTargetMember.species` carries the species, since `name` can be a
-  nickname.
+- **The picker.** The Mix Elixir keeps its disguise (owner, 2026-12-15):
+  every row is the Max Elixir's PP row, a Linoone's or not, as Explorers of
+  Sky shows nothing that would tell them apart.
 - **Where it resolves.** None is host-resolved (`hostResolvesItem`): the
   HP, PP, belly, warp and Endure of a bag use are the owner's, as the
   other non-host items' are.

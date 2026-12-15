@@ -3,7 +3,6 @@ import { lookalikeCounterpart, type ItemDef, type ItemEffect, type LookalikeVari
 import { logLine, type LogLine } from '../log-line/log-line';
 import { statLabel } from '../log-line/stat-label';
 import { chebyshev } from '../grid/grid-util';
-import { isOneOfSpecies } from '../pokemon-data/species-gate';
 
 /**
  * Who a bag item is used ON (owner, 2026-09-21).
@@ -162,11 +161,6 @@ export interface PartyTargetMember {
     id: string;
     /** Species name — also what the learnset is looked up by. */
     name: string;
-    /**
-     * The species itself, when `name` is what the player named it: the Mix
-     * Elixir's row asks it (doc 06 §3.12). `name` when absent.
-     */
-    species?: string;
     isLeader: boolean;
     stats: PartyTargetStats;
     moves: readonly string[];
@@ -296,13 +290,11 @@ export function partyTargetRow(
         // an Oren Berry offered to a Pokémon at full HP is refused as an
         // Oran Berry would be. With no targeted counterpart (the Gravelyrock
         // looks like ammunition) it is the level, the row's plain glance.
-        // The Mix Elixir's rows show who it works on: a Linoone's is the Max
-        // Elixir's PP row, and anyone else's the level, left enabled as
-        // drinking it for nothing is the player's call (it still fills).
+        // The Mix Elixir too: every row is the Max Elixir's, a Linoone's or
+        // not, as Explorers of Sky shows nothing (owner, 2026-12-15).
         case 'lookalike': {
             const counterpart = lookalikeCounterpart(def);
-            const worksOn = effect.variant !== 'species-pp' || isOneOfSpecies(member.species ?? member.name, effect.species);
-            return worksOn && counterpart && itemNeedsPartyTarget(counterpart)
+            return counterpart && itemNeedsPartyTarget(counterpart)
                 ? partyTargetRow(counterpart, member, learnable)
                 : row(logLine('story.bag.target.level', { level: member.stats.level }));
         }
