@@ -827,6 +827,77 @@ export function abilityTeamHost(
     return undefined;
 }
 
+/*
+ * Held items and berries (#6486, part 4): Klutz, Unnerve, Cheek Pouch,
+ * Ripen and Cud Chew. Klutz is read through `held-item-gate.ts`, the one
+ * door every passive held-item read goes through; the berry four are read
+ * on `ItemUseHandler`'s eat path.
+ */
+
+/** The two ability slots a body's stats carry, which is all Klutz needs. */
+export interface AbilitySlots {
+    ability?: string;
+    secondAbility?: string;
+}
+
+/**
+ * Klutz: the ability that keeps a body with these abilities from getting
+ * anything out of the item it holds, or undefined. Read off the abilities
+ * the body HAS, not `activeAbilities`, so Gastro Acid and a Mold Breaker
+ * leave it standing: a held item's stat bonus is counted into the stats
+ * when the body is built or the item is given, and a Klutz that came and
+ * went with Gastro Acid would take away a bonus it never added. Takes the
+ * stats alone because the gate's callers include a roster build, a sealed
+ * fighter and the town's status panel, which are not bodies. Reads no RNG.
+ */
+export function abilityDisablingHeldItem(stats: AbilitySlots | null | undefined): string | undefined {
+    if (!stats) return undefined;
+    return [stats.ability, stats.secondAbility].find(name =>
+        getPMDAbilityMechanics(name).some(mechanic => mechanic.kind === 'heldItemInert'),
+    );
+}
+
+/** `abilityDisablingHeldItem` as a yes or no. */
+export function abilityDisablesHeldItem(stats: AbilitySlots | null | undefined): boolean {
+    return abilityDisablingHeldItem(stats) !== undefined;
+}
+
+/**
+ * Unnerve: the foe of `eater` within its reach whose ability keeps it from
+ * eating a berry or a seed, or undefined. A foe here is a body on the other
+ * side of the floor (`isEnemy`), as `teammatesNear` reads "teammate". Reads
+ * no RNG.
+ */
+export function abilityUnnervesEater(
+    eater: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): TeamAbility | undefined {
+    for (const holder of bodies) {
+        if (holder.id === eater.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(eater)) continue;
+        const nerve = held(holder, 'foesCannotEat');
+        if (nerve && chebyshev(holder.position, eater.position) <= nerve.mechanic.radius) {
+            return { holder, ability: nerve.name };
+        }
+    }
+    return undefined;
+}
+
+/** Cheek Pouch: the share of max HP a berry the holder eats also gives back (0 when not held). */
+export function abilityBerryHealFraction(eater: DungeonEntity): number {
+    return mechanicOf(eater, 'berryHeal')?.fraction ?? 0;
+}
+
+/** Ripen: what a berry's HP or PP is multiplied by when the holder eats it (1 when not held). */
+export function abilityBerryScalar(eater: DungeonEntity): number {
+    return mechanicOf(eater, 'berryEffectScalar')?.scalar ?? 1;
+}
+
+/** Cud Chew: how many turns after the one it ate in a berry works again, or undefined when not held. */
+export function abilityBerryRepeatTurns(eater: DungeonEntity): number | undefined {
+    return mechanicOf(eater, 'berryRepeat')?.afterTurns;
+}
+
 /** Damp — no explosion may resolve while any of these entities holds it. */
 export function abilitySuppressesExplosions(
     entities: readonly (DungeonEntity | undefined)[],

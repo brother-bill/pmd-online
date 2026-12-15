@@ -190,6 +190,20 @@ describe('describeStatus — held item', () => {
         expect(keys).toEqual(['story.status.item.none', 'story.status.item.sticky']);
     });
 
+    it('says a Klutz holder’s item does nothing, and why, instead of listing its powers (#6486)', () => {
+        const klutz = subject({ heldItem: 'power_band', heldItemSticky: true });
+        klutz.stats = { ...klutz.stats, ability: 'Klutz' };
+        const rows = describeStatus(klutz).modifiers.filter(row => row.source === 'item');
+        expect(rows.map(row => row.effect)).toEqual([
+            { key: 'story.status.item.klutz', params: { ability: 'Klutz' } },
+            { key: 'story.status.item.sticky' },
+        ]);
+        // Its SECOND ability is enough (Explorers of Sky gives a Pokémon both).
+        const second = subject({ heldItem: 'power_band' });
+        second.stats = { ...second.stats, ability: 'Run Away', secondAbility: 'Klutz' };
+        expect(only(describeStatus(second), 'item').effect.key).toBe('story.status.item.klutz');
+    });
+
     it('has no item rows when nothing is held', () => {
         expect(describeStatus(subject()).modifiers.some(row => row.source === 'item')).toBe(
             false,

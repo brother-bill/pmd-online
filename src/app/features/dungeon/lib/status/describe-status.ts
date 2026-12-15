@@ -5,6 +5,7 @@ import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import { STATUS_META, statusNameLine } from '../turn-system/status-engine';
 import { createRosterStats } from '../turn-system/entity-stats-factory';
+import { abilityDisablingHeldItem } from '../turn-system/ability-engine';
 import {
     BRICK_TOUGH_MAX_HP,
     STAT_TRADE_DOWN,
@@ -338,6 +339,14 @@ function heldItemRows(subject: StatusSubject): StatusModifierRow[] {
         name: def.name,
         effect,
     });
+    // Klutz (`held-item-gate.ts`): the item is held and does nothing, and
+    // the panel says why rather than listing powers it does not have.
+    const klutz = abilityDisablingHeldItem(subject.stats);
+    if (klutz) {
+        rows.push(row('klutz', logLine('story.status.item.klutz', { ability: klutz })));
+        if (subject.heldItemSticky) rows.push(row('sticky', logLine('story.status.item.sticky')));
+        return rows;
+    }
     const held = def.held;
 
     for (const stat of ['atk', 'def', 'spAtk', 'spDef'] as const) {
