@@ -1,4 +1,5 @@
-import { gummiIqGain, iqStars, iqLabel, clampIq, GUMMI_TYPES } from './pmd-gummi';
+import { gummiIqGain, iqStars, iqLabel, clampIq, GUMMI_TYPES, speciesIqGain } from './pmd-gummi';
+import { isOneOfSpecies } from './species-gate';
 
 describe('pmd-gummi — type-derived IQ gain (all generations)', () => {
     it('grants +5 for a favourite (Gummi type == one of the mon types)', () => {
@@ -49,5 +50,23 @@ describe('pmd-gummi — type-derived IQ gain (all generations)', () => {
         expect(clampIq(-5)).toBe(0);
         expect(clampIq(1500)).toBe(999);
         expect(clampIq(120.6)).toBe(121);
+    });
+});
+
+describe('the species gate (a lookalike\'s, doc 06 §3.12)', () => {
+    it('matches a species by its dex name, and a regional forme as its species', () => {
+        expect(isOneOfSpecies('Linoone', ['Linoone'])).toBe(true);
+        expect(isOneOfSpecies('Linoone-Galar', ['Linoone'])).toBe(true);
+        expect(isOneOfSpecies('Zigzagoon', ['Linoone'])).toBe(false);
+        expect(isOneOfSpecies('Linoonea', ['Linoone'])).toBe(false);
+        expect(isOneOfSpecies('Bonsly', ['Sudowoodo', 'Bonsly'])).toBe(true);
+        expect(isOneOfSpecies('Bonsly', [])).toBe(false);
+    });
+
+    it('speciesIqGain: the item\'s IQ for its species, 0 for anyone else', () => {
+        const rock = { species: ['Sudowoodo', 'Bonsly'], iq: 10 };
+        expect(speciesIqGain(rock, 'Sudowoodo')).toBe(10);
+        expect(speciesIqGain(rock, 'Bonsly')).toBe(10);
+        expect(speciesIqGain(rock, 'Onix')).toBe(0);
     });
 });

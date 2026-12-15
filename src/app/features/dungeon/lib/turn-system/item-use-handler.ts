@@ -63,6 +63,7 @@ import type { Direction8 } from '../../../../shared/types/grid';
 import { who } from './log-ref';
 import { wholeFloorTiles } from './whole-floor-tiles';
 import { moveRankPpBonus } from './body-move-ranks';
+import { runLookalikeEffect } from './lookalike-effects';
 import type { ItemResolution } from '../../../multiplayer/lib/item-resolution';
 
 
@@ -965,13 +966,22 @@ export class ItemUseHandler {
                 damage = thrownItemDamage(def, thrower);
                 this.woundWithItem(target, damage, thrower, context, def.name);
             }
-            const fainted = before.hp > 0 && target.stats.hp <= 0;
-            if (fainted) {
+            const faint = (): true => {
                 target.stats.hp = 0;
                 context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
                 if (!target.isAlly) defeats.push(target.id);
-            } else if (def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                return true;
+            };
+            let fainted = before.hp > 0 && target.stats.hp <= 0 && faint();
+            if (!fainted && def.throwable?.applyEffectOnHit && def.effect.kind !== 'damage' && def.effect.kind !== 'teach-move') {
+                const hp = target.stats.hp;
                 this.executeSync(def.effect, def, thrower, target, context);
+                // A lookalike's hurt (the Oren Berry) is part of the hit: its
+                // damage on the wire, and a knock-out the host's like any.
+                if (def.effect.kind === 'lookalike' && target.stats.hp < hp) {
+                    damage += hp - target.stats.hp;
+                    fainted = hp > 0 && target.stats.hp <= 0 && faint();
+                }
             }
             hits.push(hitFrom(target, before, damage, fainted));
         }
@@ -1192,6 +1202,17 @@ export class ItemUseHandler {
             }
             return used;
         }
+        if (effect.kind === 'lookalike') {
+            // An Oren Berry's hurt (`hurt-eater`) is shown as an item's hit
+            // is. Thrown, a knock-out is the thrower's, through the defeat
+            // pipeline; eaten, the eater goes down in the turn's
+            // `settleFaints`, as a body felled by its own recoil does.
+            const hp = target.stats.hp;
+            const used = this.executeSync(effect, def, user, target, context, chosenMove, how);
+            const lost = hp - target.stats.hp;
+            if (lost > 0) await this.afterItemWound(target, lost, user, context, target !== user);
+            return used;
+        }
         return this.executeSync(effect, def, user, target, context, chosenMove, how);
     }
 
@@ -1224,7 +1245,9 @@ export class ItemUseHandler {
      * second helping itself. Reads no RNG.
      */
     private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
-        if (def.category !== 'berry' || how === 'shared') return;
+        // A body its own berry knocked out (an Oren Berry, doc 06 §3.12)
+        // eats nothing more: no pouch to heal it back, no second helping.
+        if (def.category !== 'berry' || how === 'shared' || eater.stats.hp <= 0) return;
         const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
         if (pouch > 0) {
             eater.stats.hp += pouch;
@@ -1733,8 +1756,16 @@ export class ItemUseHandler {
                 return true;
             }
 
-            // A `lookalike` (doc 06 §3.12) lands here too until its variant's
-            // effect block gives it a case: none can be found before then.
+            // The lookalikes (doc 06 §3.12): `lookalike-effects.ts`. The
+            // Wander Gummi is `apply-status` above, and the Plain Seed
+            // `heal-belly`.
+            case 'lookalike':
+                return runLookalikeEffect(effect, def, user, target, context, {
+                    store: this.store,
+                    ppTracker: this.ppTracker,
+                    statusEngine: this.statusEngine,
+                });
+
             case 'none':
             default:
                 context.addMessage('dungeon.log.item.unusable', { item: name });
@@ -2045,12 +2076,27 @@ export class ItemUseHandler {
         itemName: string,
     ): Promise<void> {
         this.woundWithItem(target, damage, attacker, context, itemName);
+        await this.afterItemWound(target, damage, attacker, context, true);
+    }
+
+    /**
+     * What follows an item's hit once the HP is gone: the damage shown and,
+     * when `defeats` and the hit knocked it out, the faint. Without
+     * `defeats` the body is left at 0 HP for the turn's `settleFaints`.
+     */
+    private async afterItemWound(
+        target: DungeonEntity,
+        damage: number,
+        attacker: DungeonEntity,
+        context: TurnEngineContext,
+        defeats: boolean,
+    ): Promise<void> {
         EventBus.emit(AppEvents.ENTITY_DAMAGED, {
             entityId: target.id,
             damage,
             remainingHp: Math.max(0, target.stats.hp),
         });
-        if (target.stats.hp <= 0) {
+        if (defeats && target.stats.hp <= 0) {
             target.stats.hp = 0;
             context.addMessage('dungeon.log.combat.fainted', { name: who(target) });
             EventBus.emit(AppEvents.ENTITY_DEFEATED, {

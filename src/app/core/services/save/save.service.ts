@@ -64,6 +64,7 @@ import {
     getPMDSpriteInfo,
     getPMDSpecies,
     iqGainFor,
+    speciesIqGain,
     clampIq,
     rollGender,
     speciesGenders,
@@ -1925,6 +1926,8 @@ export class SaveService {
         const roster = await this.getRoster();
         const member = roster.find(r => r.id === memberId);
         if (!member) return 0;
+        // A Gummi only: the Gravelyrock's IQ comes with a dungeon's belly.
+        if (getItemDef(itemId)?.effect.kind !== 'iq-gain') return 0;
         const gain = this.gummiGainFor(member, itemId);
         if (gain <= 0) return 0;
         if (!(await this.removeFromBag(itemId, 1))) return 0;
@@ -1967,6 +1970,11 @@ export class SaveService {
     /** Type-derived (or flat) IQ a Gummi grants this member; 0 if invalid. */
     gummiGainFor(member: PmdRosterEntry, itemId: string): number {
         const def = getItemDef(itemId);
+        // The Gravelyrock (a lookalike, doc 06 §3.12): IQ for its species
+        // alone, eaten in a dungeon. Town has no use for it (`townUseKind`).
+        if (def?.effect.kind === 'lookalike' && def.effect.variant === 'species-iq') {
+            return speciesIqGain(def.effect, member.species);
+        }
         if (def?.effect.kind !== 'iq-gain') return 0;
         const species = getPMDSpecies(member.species);
         if (def.effect.flat === undefined && !species) return 0;

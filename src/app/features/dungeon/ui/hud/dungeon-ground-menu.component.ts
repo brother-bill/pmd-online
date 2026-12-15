@@ -950,6 +950,7 @@ export class DungeonGroundMenuComponent {
         return entities.map(entity => ({
             id: entity.id,
             name: entityName(entity),
+            species: entity.speciesName,
             isLeader: entity.isPlayer === true,
             stats: entity.stats,
             moves: entity.moves,

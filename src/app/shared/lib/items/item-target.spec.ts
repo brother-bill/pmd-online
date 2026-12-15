@@ -1,6 +1,7 @@
 import { BALANCE } from '../../config/balance.config';
 import { getItemDef, ITEM_REGISTRY } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
+import { logLine } from '../log-line/log-line';
 import {
     itemNeedsPartyTarget,
     itemRestoresOneMove,
@@ -121,11 +122,26 @@ describe('lookalikes in the target picker', () => {
         expect(partyTargetRow(def('oren_berry'), full).disabled).toBe(true);
         const hurt = member();
         expect(partyTargetRow(def('oren_berry'), hurt)).toEqual(partyTargetRow(def('oran_berry'), hurt));
-        expect(partyTargetRow(def('mix_elixir'), hurt)).toEqual(partyTargetRow(def('max_elixir'), hurt));
         expect(partyTargetRow(def('dough_seed'), hurt)).toEqual(partyTargetRow(def('doom_seed'), hurt));
         // No targeted counterpart (a Gravelerock is thrown): the level.
         expect(partyTargetRow(def('gravelyrock'), hurt).fact).toEqual(partyTargetRow(def('vile_seed'), hurt).fact);
         expect(partyTargetRow(def('gravelyrock'), hurt).disabled).toBe(false);
+    });
+
+    it('shows who the Mix Elixir works on: a Linoone gets the Max Elixir’s row, anyone else the level', () => {
+        const linoone = member({ name: 'Zigzag', species: 'Linoone' });
+        expect(partyTargetRow(def('mix_elixir'), linoone)).toEqual(partyTargetRow(def('max_elixir'), linoone));
+        const fullLinoone = member({ name: 'Linoone', moveSlots: [{ currentPp: 20, maxPp: 20 }] });
+        expect(partyTargetRow(def('mix_elixir'), fullLinoone).disabled).toBe(true);
+        expect(partyTargetRow(def('mix_elixir'), member({ species: 'Linoone-Galar' })).fact)
+            .toEqual(logLine('story.bag.target.pp', { current: 10, max: 20 }));
+
+        // A Pikachu, even one named after a Linoone: the species decides.
+        for (const other of [member(), member({ name: 'Linoone', species: 'Pikachu' })]) {
+            const row = partyTargetRow(def('mix_elixir'), other);
+            expect(row.fact).toEqual(logLine('story.bag.target.level', { level: 12 }));
+            expect(row.disabled).toBe(false);
+        }
     });
 });
 

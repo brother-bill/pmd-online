@@ -1,6 +1,7 @@
 import type { TypeName } from '@pkmn/data';
 import { pmdGenerations } from './pmd-move-adapter';
 import { calcPMDTypeEffectiveness } from './pmd-type-effectiveness';
+import { isOneOfSpecies } from './species-gate';
 
 /**
  * PMD Gummi → IQ system (docs/faq/iq skill.txt).
@@ -66,6 +67,16 @@ export function iqGainFor(
     if (effect.flat !== undefined) return effect.flat;
     if (effect.allTypes) return Math.max(...GUMMI_TYPES.map(type => gummiIqGain(type, monTypes)));
     return effect.gummiType ? gummiIqGain(effect.gummiType, monTypes) : 0;
+}
+
+/**
+ * The IQ a species-gated item (the Gravelyrock, `species-iq`) grants a
+ * Pokémon of `species`: its `iq` for one of its `species`, else 0. Beside
+ * `iqGainFor` so the dungeon's eat (`SaveService.applyGummiIq`) asks one
+ * module for every IQ an item gives.
+ */
+export function speciesIqGain(effect: { species: readonly string[]; iq: number }, species: string): number {
+    return isOneOfSpecies(species, effect.species) ? effect.iq : 0;
 }
 
 /** Clamp an IQ total to the valid range. */
