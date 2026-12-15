@@ -647,8 +647,8 @@ function statusMoveTurnedAway(user: DungeonEntity, moveName: string, target: Dun
  * Could `moveName`, laying `state`, actually land on `target`? Asks the
  * engine's own refusal rule (`statusRefused`: type and ability immunity,
  * Safeguard, the same state or another major already up) with the source
- * and payload the resolver would pass, and the floor's sky (Leaf Guard in
- * sun), after the move's own type rule (`statusMoveTypeShielded`). An Encore
+ * and payload the resolver would pass, the floor's sky (Leaf Guard in
+ * sun) and the bodies on the floor (a veiling teammate near the target), after the move's own type rule (`statusMoveTypeShielded`). An Encore
  * or Disable with nothing cast yet names no move, and the resolver fails it
  * before it asks.
  */
@@ -658,12 +658,20 @@ function statusCanLand(
     state: StatusType,
     target: DungeonEntity,
     weather: string | null | undefined,
+    floorBodies: readonly DungeonEntity[],
 ): boolean {
     if (statusMoveTypeShielded(moveName, target)) return false;
     const named = target.stats.lastMoveUsed;
     if ((state === 'encore' || state === 'disable') && !named) return false;
     const sourceless = !!MOVE_INFLICTED_STATUSES[moveName] && SOURCELESS_INFLICTED.has(state);
-    return !statusRefused(target, state, sourceless ? undefined : user, named ? { moveName: named } : undefined, weather);
+    return !statusRefused(
+        target,
+        state,
+        sourceless ? undefined : user,
+        named ? { moveName: named } : undefined,
+        weather,
+        floorBodies,
+    );
 }
 
 /**
@@ -678,13 +686,14 @@ function partnerStatusReach(
     moveName: string,
     reach: DungeonEntity[],
     weather: string | null | undefined,
+    floorBodies: readonly DungeonEntity[] = [],
 ): DungeonEntity[] | null {
     const drops = foeStageDrops(moveName);
     const worth = reach.filter(t => worthAStatusTurn(t) && (!drops || stagesLeftToDrop(t, drops)));
     if (worth.length === 0) return null;
     const state = foeFacingState(user, moveName);
     if (!state) return worth;
-    const landable = worth.filter(t => statusCanLand(user, moveName, state, t, weather));
+    const landable = worth.filter(t => statusCanLand(user, moveName, state, t, weather, floorBodies));
     return landable.length > 0 ? landable : null;
 }
 
@@ -3050,7 +3059,13 @@ export class EnemyAI {
                 if (unturned.length === 0 && reach.length > 0) continue;
                 reach = unturned;
                 if (partner) {
-                    const landable = partnerStatusReach(entity, name, reach, context?.getWeather?.());
+                    const landable = partnerStatusReach(
+                        entity,
+                        name,
+                        reach,
+                        context?.getWeather?.(),
+                        context?.getFloorBodies?.(),
+                    );
                     if (!landable) continue;
                     reach = landable;
                 }

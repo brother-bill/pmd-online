@@ -3344,6 +3344,20 @@ export const BALANCE = {
          * series' half; Explorers of Sky never had the ability.
          */
         wonderSkinAccuracyScalar: 0.5,
+        /**
+         * The team abilities' reach (#6486): Healer, Flower Veil, Sweet Veil,
+         * Aroma Veil, Victory Star and Hospitality reach a holder's
+         * teammates within this many tiles, Chebyshev (`teammatesNear`).
+         * A dungeon has no "ally on the field", so the reading is the team
+         * around the holder, at Bad Dreams' reach. Our pick.
+         */
+        teamAbilityRadius: 2,
+        /** Healer: a nearby teammate's chance each turn to be cured, the main series' 30%. */
+        healerCureChance: 0.3,
+        /** Victory Star: the holder's and its nearby teammates' accuracy, the main series' ×1.1. */
+        victoryStarAccuracyScalar: 1.1,
+        /** Hospitality: the share of max HP each nearby teammate gets back as a floor begins, the main series' quarter. */
+        hospitalityHealFraction: 0.25,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

@@ -843,6 +843,15 @@ export interface TurnEngineContext {
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */
     getAllAllies?(): DungeonEntity[];
     /**
+     * Everyone standing on the floor, both sides, a party member's mirror
+     * included and decoys out: what the team abilities read to find the
+     * teammates near a holder (`teammatesNear`: Flower Veil, Sweet Veil,
+     * Aroma Veil, Victory Star). Unlike `getAllCombatants` it keeps the
+     * mirrors, because a peer's Sweet Veil guards the host's leader, and
+     * reading its ability writes nothing to it.
+     */
+    getFloorBodies?(): DungeonEntity[];
+    /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"
      * (Plus/Minus's pairing, Damp's presence check) means the whole party,
