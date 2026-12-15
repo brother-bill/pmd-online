@@ -1,4 +1,4 @@
-import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isThrowOnlyItem } from '../../../../shared/config/item-registry';
+import { fillsBellyWhenEaten, gummiDungeonBelly, getItemDef, isEggItem, isThrowOnlyItem } from '../../../../shared/config/item-registry';
 import { addCombatBonus } from './entity-stats-factory';
 import type {
     ItemCategoryId,
@@ -652,6 +652,13 @@ export class ItemUseHandler {
         if (!this.hasItem(itemKey, context)) return false;
         const def = getItemDef(itemKey);
         if (!def) return false;
+        // The Egg stays in the bag (doc 91 §8): thrown, it lands on a floor
+        // the run leaves behind, and an Egg not carried out is lost. It is
+        // held on to, as a refused throw (Embargo's) holds on to its item.
+        if (isEggItem(itemKey)) {
+            context.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return false;
+        }
 
         // Embargo covers the throw as well (doc 30 §1.1): a throw is the
         // other half of the bag menu's "use", and a Blast Seed hurled at a

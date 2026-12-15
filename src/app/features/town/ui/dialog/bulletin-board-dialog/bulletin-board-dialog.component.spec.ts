@@ -14,6 +14,8 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { EggService } from '../../../services/egg.service';
+import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PmdDialogScrollDirective } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-scroll.directive';
@@ -91,6 +93,11 @@ describe('BulletinBoardDialogComponent', () => {
             imports: [BulletinBoardDialogComponent],
             providers: [
                 { provide: DialogRef, useValue: { close: vi.fn() } },
+                // The board's Egg reads (doc 91 §3), held still: no waiting
+                // Egg, and empty spawn tables, so a board never starts the
+                // tables' lazy chunk here (its own spec drives both).
+                { provide: EggService, useValue: { waiting: async () => null, receive: async () => 'bag' } },
+                { provide: DungeonSpawnTablesService, useValue: { tables: () => null, load: async () => ({}) } },
                 { provide: TranslationService, useValue: { instant: boardInstant } },
                 // The seeded runs' record (doc 87 §4.4): none played.
                 { provide: TownRecordsService, useValue: { seeded: async () => ({}) } },
