@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **112** abilities, held by 1005 bodies (931 in game).
+- Works: **119** abilities, held by 1021 bodies (944 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
-- Damage half only, undocumented: **22** abilities, held by 34 bodies (21 in game).
-- Does nothing: **78** abilities, held by 162 bodies (94 in game).
+- Damage half only, undocumented: **19** abilities, held by 31 bodies (18 in game).
+- Does nothing: **74** abilities, held by 149 bodies (84 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **116** species and formes (56 in game) have no ability that does anything.
+- **107** species and formes (50 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,7 +40,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Prankster | 5 | 7 | 9 | 7 | **Banette-Mega**, **Cottonee**, **Whimsicott**, Tornadus, Thundurus, **Klefki**, **Impidimp**, **Morgrem**, **Grimmsnarl** | This Pokemon's Status moves have priority raised by 1, but Dark types are immune. |
 | Regenerator | 5 | 6 | 6 | 3 | **Audino**, **Mienfoo**, **Mienshao**, **Gossifleur**, **Eldegoss**, **Hydrapple** | This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out. |
 | Moxie | 5 | 5 | 5 | 0 | **Sandile**, **Krokorok**, **Krookodile**, **Scraggy**, **Scrafty** | This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Quick Feet | 4 | 5 | 5 | 0 | **Granbull**, **Teddiursa**, **Ursaring**, **Poochyena**, **Mightyena** | If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis. |
@@ -62,7 +61,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Water Compaction | 7 | 2 | 2 | 2 | **Sandygast**, **Palossand** | This Pokemon's Defense is raised 2 stages after it is damaged by a Water-type move. |
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
 | Cursed Body | 5 | 1 | 2 | 0 | Frillish, **Jellicent** | If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled. |
-| Mycelium Might | 9 | 1 | 2 | 2 | **Toedscool**, Toedscruel | This Pokemon's Status moves go last in their priority bracket and ignore Abilities. |
 | Ball Fetch | 8 | 1 | 1 | 1 | **Yamper** | No competitive use. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
 | Berserk | 7 | 1 | 1 | 0 | **Drampa** | This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP. |
@@ -83,10 +81,8 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Receiver | 7 | 1 | 1 | 1 | **Passimian** | This Pokemon copies the Ability of an ally that faints. |
 | Schooling | 7 | 1 | 1 | 1 | **Wishiwashi** | If user is Wishiwashi, changes to School Form if it has > 1/4 max HP, else Solo Form. |
 | Shields Down | 7 | 1 | 1 | 1 | **Minior** | If Minior, switch-in/end of turn it changes to Core at 1/2 max HP or less, else Meteor. |
-| Stall | 4 | 1 | 1 | 0 | **Sableye** | This Pokemon moves last among Pokemon using the same or greater priority moves. |
 | Stance Change | 6 | 1 | 1 | 1 | **Aegislash** | If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield. |
 | Supreme Overlord | 9 | 1 | 1 | 1 | **Kingambit** | This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies. |
-| Triage | 7 | 1 | 1 | 0 | **Comfey** | This Pokemon's healing moves have their priority increased by 3. |
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Wimp Out | 7 | 1 | 1 | 1 | **Wimpod** | This Pokemon switches out when it reaches 1/2 or less of its maximum HP. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
@@ -130,10 +126,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Stamina | 7 | 3 | 3 | into it: Bullet Seed ×0.72 | **Mudbray**, **Mudsdale**, **Archaludon** | This Pokemon's Defense is raised by 1 stage after it is damaged by a move. |
 | Aerilate | 6 | 2 | 2 | its Tackle ×1.21 | **Pinsir-Mega**, **Salamence-Mega** | This Pokemon's Normal-type moves become Flying type and have 1.2x power. |
 | Pixilate | 6 | 2 | 2 | its Tackle ×1.21 | **Gardevoir-Mega**, **Altaria-Mega** | This Pokemon's Normal-type moves become Fairy type and have 1.2x power. |
-| Armor Tail | 9 | 1 | 1 | into it: Quick Attack ×0.06 | **Farigiraf** | This Pokemon and its allies are protected from opposing priority moves. |
-| Dazzling | 7 | 1 | 1 | into it: Quick Attack ×0.06 | **Bruxish** | This Pokemon and its allies are protected from opposing priority moves. |
 | Parental Bond | 6 | 1 | 1 | its Tackle ×1.26 | **Kangaskhan-Mega** | This Pokemon's damaging moves hit twice. The second hit has its damage quartered. |
-| Queenly Majesty | 7 | 1 | 1 | into it: Quick Attack ×0.06 | **Tsareena** | This Pokemon and its allies are protected from opposing priority moves. |
 | Seed Sower | 9 | 1 | 1 | into it: Bullet Seed ×1.14 | **Arboliva** | When this Pokemon is hit by an attack, the effect of Grassy Terrain begins. |
 | Wind Rider | 9 | 0 | 2 | into it: Hurricane ×0.02 | Bramblin, Brambleghast | Attack raised by 1 if hit by a wind move or Tailwind begins. Wind move immunity. |
 | Beads of Ruin | 9 | 0 | 1 | its Dark Pulse ×1.30 | Chi-Yu | Active Pokemon without this Ability have their Special Defense multiplied by 0.75. |
@@ -152,7 +145,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
-| Frisk | 18 | 19 | 8 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
+| Frisk | 18 | 19 | 5 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
@@ -168,13 +161,11 @@ Both of these bodies' abilities change damage through @smogon/calc, whose Pokém
 | Pokémon | Abilities | Lost |
 |---|---|---|
 | **Porygon-Z** | Adaptability, Download | Download |
-| **Bruxish** | Dazzling, Strong Jaw | Dazzling |
 
 ## Needs a decision
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Prankster**: does nothing; held by 7 species met in game (9 in the dex, 7 of them with no other ability that works). Main series: "This Pokemon's Status moves have priority raised by 1, but Dark types are immune."
 - **Regenerator**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."
 - **Moxie**: does nothing; held by 5 species met in game (5 in the dex). Main series: "This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Quick Feet**: does nothing; held by 5 species met in game (5 in the dex). Main series: "If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis."
@@ -196,7 +187,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Water Compaction**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Defense is raised 2 stages after it is damaged by a Water-type move."
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
 - **Cursed Body**: does nothing; held by 1 species met in game (2 in the dex). Main series: "If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled."
-- **Mycelium Might**: does nothing; held by 1 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Status moves go last in their priority bracket and ignore Abilities."
 - **Ball Fetch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
 - **Berserk**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP."
@@ -217,10 +207,8 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Receiver**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon copies the Ability of an ally that faints."
 - **Schooling**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If user is Wishiwashi, changes to School Form if it has > 1/4 max HP, else Solo Form."
 - **Shields Down**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Minior, switch-in/end of turn it changes to Core at 1/2 max HP or less, else Meteor."
-- **Stall**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon moves last among Pokemon using the same or greater priority moves."
 - **Stance Change**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield."
 - **Supreme Overlord**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies."
-- **Triage**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's healing moves have their priority increased by 3."
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Wimp Out**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon switches out when it reaches 1/2 or less of its maximum HP."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
@@ -257,10 +245,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Stamina**: only its damage half works (into it: Bullet Seed ×0.72), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 3 species met in game (3 in the dex). Main series: "This Pokemon's Defense is raised by 1 stage after it is damaged by a move."
 - **Aerilate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 2 species met in game (2 in the dex). Main series: "This Pokemon's Normal-type moves become Flying type and have 1.2x power."
 - **Pixilate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 2 species met in game (2 in the dex). Main series: "This Pokemon's Normal-type moves become Fairy type and have 1.2x power."
-- **Armor Tail**: only its damage half works (into it: Quick Attack ×0.06), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "This Pokemon and its allies are protected from opposing priority moves."
-- **Dazzling**: only its damage half works (into it: Quick Attack ×0.06), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "This Pokemon and its allies are protected from opposing priority moves."
 - **Parental Bond**: only its damage half works (its Tackle ×1.26), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's damaging moves hit twice. The second hit has its damage quartered."
-- **Queenly Majesty**: only its damage half works (into it: Quick Attack ×0.06), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "This Pokemon and its allies are protected from opposing priority moves."
 - **Seed Sower**: only its damage half works (into it: Bullet Seed ×1.14), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."
 - **Wind Rider**: only its damage half works (into it: Hurricane ×0.02), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (2 in the dex). Main series: "Attack raised by 1 if hit by a wind move or Tailwind begins. Wind move immunity."
 - **Beads of Ruin**: only its damage half works (its Dark Pulse ×1.30), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Special Defense multiplied by 0.75."
@@ -275,13 +260,12 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Tablets of Ruin**: only its damage half works (into it: Tackle ×0.76), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Attack multiplied by 0.75."
 - **Vessel of Ruin**: only its damage half works (into it: Dark Pulse ×0.75), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Special Attack multiplied by 0.75."
 - **Porygon-Z**: holds Adaptability and Download, both damage abilities the calculator applies, and the calculator's Pokémon holds only Adaptability, so Download's damage half never happens.
-- **Bruxish**: holds Dazzling and Strong Jaw, both damage abilities the calculator applies, and the calculator's Pokémon holds only Strong Jaw, so Dazzling's damage half never happens.
 
 ## Open items
 
-- #6486 Build the 78 abilities that do nothing, most common first: Prankster, Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Ball Fetch, Battery, Berserk, Commander, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
-- #6486 Give the 22 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Armor Tail, Dazzling, Parental Bond, Queenly Majesty, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
-- #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download), Bruxish (Dazzling).
+- #6486 Build the 74 abilities that do nothing, most common first: Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Ball Fetch, Battery, Berserk, Commander, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Supreme Overlord, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
+- #6486 Give the 19 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Parental Bond, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
+- #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download).
 
 ## Species with no working ability
 
@@ -292,7 +276,6 @@ Every ability they hold does nothing or is declined.
 | **Alakazam-Mega** | Trace |
 | **Castform** | Forecast |
 | **Kecleon** | Color Change |
-| **Banette-Mega** | Prankster |
 | Rayquaza-Mega | Delta Stream |
 | **Wormadam** | Anticipation |
 | **Combee** | Honey Gather |
@@ -308,13 +291,10 @@ Every ability they hold does nothing or is declined.
 | Cobalion | Justified |
 | Terrakion | Justified |
 | Virizion | Justified |
-| Tornadus | Prankster |
-| Thundurus | Prankster |
 | Reshiram | Turboblaze |
 | Zekrom | Teravolt |
 | Keldeo | Justified |
 | **Aegislash** | Stance Change |
-| **Klefki** | Prankster |
 | Zygarde | Aura Break |
 | Hoopa | Magician |
 | **Charjabug** | Battery |
@@ -352,9 +332,6 @@ Every ability they hold does nothing or is declined.
 | **Eldegoss** | Cotton Down, Regenerator |
 | **Yamper** | Ball Fetch |
 | **Cramorant** | Gulp Missile |
-| **Impidimp** | Prankster, Frisk |
-| **Morgrem** | Prankster, Frisk |
-| **Grimmsnarl** | Prankster, Frisk |
 | **Runerigus** | Wandering Spirit |
 | **Stonjourner** | Power Spot |
 | **Eiscue** | Ice Face |
@@ -362,8 +339,6 @@ Every ability they hold does nothing or is declined.
 | **Duraludon** | Light Metal, Heavy Metal |
 | Glastrier | Chilling Neigh |
 | Spectrier | Grim Neigh |
-| **Toedscool** | Mycelium Might |
-| Toedscruel | Mycelium Might |
 | **Flittle** | Anticipation, Frisk |
 | Espathra | Opportunist, Frisk |
 | **Wiglett** | Gooey, Rattled |
@@ -472,6 +447,7 @@ Every ability they hold does nothing or is declined.
 | Klutz | Works | 8 | 8 |
 | Sticky Hold | Works | 8 | 8 |
 | Big Pecks | Works | 7 | 9 |
+| Prankster | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
 | Unnerve | Works | 7 | 8 |
 | Magic Guard | Works | 7 | 7 |
@@ -543,17 +519,23 @@ Every ability they hold does nothing or is declined.
 | Truant | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Motor Drive | Works | 1 | 3 |
+| Mycelium Might | Works | 1 | 2 |
+| Armor Tail | Works | 1 | 1 |
 | Aroma Veil | Works | 1 | 1 |
 | Bad Dreams | Works | 1 | 1 |
 | Comatose | Works | 1 | 1 |
 | Cud Chew | Works | 1 | 1 |
+| Dazzling | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |
 | Good as Gold | Works | 1 | 1 |
 | Marvel Scale | Works (damage roll) | 1 | 1 |
 | Punk Rock | Works (damage roll) | 1 | 1 |
+| Queenly Majesty | Works | 1 | 1 |
+| Stall | Works | 1 | 1 |
 | Steelworker | Works (damage roll) | 1 | 1 |
+| Triage | Works | 1 | 1 |
 | Well-Baked Body | Works | 1 | 1 |
 | Wonder Guard | Works | 1 | 1 |
 | Wonder Skin | Works | 1 | 1 |

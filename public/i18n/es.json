@@ -2177,6 +2177,11 @@
                     "1": "El agua clara corre bajo el puente camino del sur. En el lecho brillan guijarros lisos.",
                     "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza.",
                     "name": "Río"
+                },
+                "chalk-star": {
+                    "1": "Alguien ha dibujado con tiza una pequeña estrella en la piedra donde dormía Jirachi.",
+                    "2": "Nadie dice quién la dibujó.",
+                    "name": "Estrella de tiza"
                 }
             },
             "sleeper": {
@@ -18774,7 +18779,10 @@
                 "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!",
                 "unnerved": "¡{{ability}} de {{source}} pone tan nervioso a {{name}} que no puede comerse {{item}}!",
                 "ripen": "¡{{ability}} de {{name}} hizo madurar {{item}}!",
-                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!"
+                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!",
+                "quick-move-turned": "¡{{ability}} de {{source}} apartó el rápido {{move}} de {{name}}!",
+                "quick-move-dark": "¡{{name}} es de tipo Siniestro, así que {{move}} con {{ability}} de {{source}} no le afectó!",
+                "quick-move": "¡{{ability}} de {{name}} hizo rápido {{move}}! ¡Puede actuar otra vez!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

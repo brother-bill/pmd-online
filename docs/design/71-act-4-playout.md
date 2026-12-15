@@ -290,10 +290,10 @@ handwriting across the Hollow Crown to the World's Edge, with the eight
 doors of this act along it. Tyranitar joins as a guest ally (the doc 05
 path) for the Paths and the descent; Starly stays in the square and perches
 on the stone instead. If this is trimmed, Tyranitar stays on the stone and
-the scene ends on "Good. Read." As built (part 1), the guest ally is not
-built yet (§15 item 5), so the scene plays to the margin note ("Always
-does."), then the road line, and leaves out "Come with us" to "Yes. Come."
-(§21).
+the scene ends on "Good. Read." As built (part 1) the guest ally was not
+there and the scene left out "Come with us" to "Yes. Come." (§21 item 1);
+since §26 (2026-12-15) it plays them, after "Always does.", and Starly
+stays on his head for the whole scene.
 
 ---
 
@@ -1400,7 +1400,7 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       stages Tyranitar on the crossroads stone since 2026-11-20, Starly
       perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
-      with us" to "Yes. Come."
+      with us" to "Yes. Come.": built 2026-12-15 (§26).
     - **The palette swap** (item 6): built 2026-12-14 (#6494). The chain
       itself is drawn since 2026-11-30 ("The chains", §23): it glows
       taut, breaks, re-forms link by link and pulls the friend away. Now
@@ -1541,13 +1541,20 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
       The "name returned" stinger at A4-7a is its own row since 2026-12-13
       (`STORY_SFX.nameReturned`), on a stand-in until it is made.
-    - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
-      counts "One, two." (the without-Tyranitar line), and the walk's
-      "Tyranitar walks with the team" is not staged.
-    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
-      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-      bargain, the chalk star). Post-game slot 2 and campaign beacons are
-      doc 68 §3.10 and §4's.
+    - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
+      Found's Chime counts "One, two, three." with him beside the team and
+      "One, two." without, and the walk stages him a step behind the pair.
+    - **The ambient epilogue** (A4-7e): the chalk star is built since
+      2026-12-15 (#6497, `square-chalk-star.ts`). From
+      `act4.epilogue.complete` on, a small five-point star in chalk white
+      is drawn in code (Phaser Graphics, no art asset, no animation) on
+      the ground where Jirachi slept (`SquareLayout.jirachiStone`, on every
+      square), under every body, and hidden while a story scene holds the
+      square. Its walk-up prompt ("Chalk Star") narrates two lines with no
+      face, so what the mark means is in words too (WCAG 1.1.1). Nothing
+      wakes Jirachi. No chatter, board or revisit lines yet (Cubchoo,
+      Mewtwo, Pecharunt at the lantern wall, the Kecleon bargain).
+      Post-game slot 2 and campaign beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1942,11 +1949,19 @@ subtree. The act card is `story.campaign.act4.card.*`.
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
   is recorded, so it is still the nickname there.
 
+**The ambient epilogue** (A4-7e, written by the builder; the owner may
+rewrite any of them): the chalk star's walk-up, `story.square.poi.chalk-star.name`
+("Chalk Star"), `.1` ("Someone has drawn a small star in chalk on the stone
+where Jirachi slept.") and `.2` ("Nobody says who drew it."), from §10's
+"Nobody says who drew it". The story browser lists them under "The days
+after" (`act4-ambient`).
+
 ## §21 Decisions taken by the builder (the owner may revisit)
 
-1. **A4-0a is trimmed** to the map, the margin note and the road: there is
-   no guest-ally support, so "Come with us" to "Yes. Come." waits for it.
-   Tyranitar and Starly speak in portraits; nobody is staged on the stone.
+1. **A4-0a was trimmed** to the map, the margin note and the road: there
+   was no guest-ally support, so "Come with us" to "Yes. Come." waited for
+   it. Superseded by §26 (2026-12-15): the guest ally is built and the
+   lines are back; the scene is staged on the stone since 2026-11-20.
 2. **Harrowfield, Lastlight and the masks are told from the square** (no
    region maps then): over black when decided, over the `harrowfield` and
    `lastlight` paintings since the art passes (all on the CDN since
@@ -2503,6 +2518,43 @@ hoard are built; §15 item 20 says what each does.
   glows). It is each client's own drawing, a pure function of the time, so
   a party sees the same hoard without sending it.
 
+## §26 Tyranitar, the guest ally, built (2026-12-15)
+
+Item 5. Tyranitar walks with the team on the story guest path
+(`story-guests.ts`, the path Chime and Jirachi walk in Act 2): he joins on
+floor 1, solo only, carries between floors and sits out the rest of a run
+once he faints. One guest each on `rock-path`, `side-path` and
+`forest-path` while that Path's Loyal Three is due, and one on
+`silent-chasm` while `act4.pecharunt` is, all with one id
+(`story-guest-tyranitar`) and a join flag per run.
+
+- A4-0a plays "Come with us." to "Yes. Come." after "Always does.", verbatim
+  from §3 (`story.act4.two-seats.come.*`): Tyranitar turns up to the bird on
+  "…Bird stays.", Starly answers with a "♪", and he turns back down.
+- A4-4b stages him a step behind the pair, to every stop and into the gate.
+- A4-5b reads `{ guest }` for him: three '…' and "One, two, three." with him
+  on his feet beside the team (`story.act4.lost-and-found.three`), two and
+  "One, two." without.
+- His join lines are new, in A4-0a's two-word voice:
+  `story.act4.tyranitar.paths.join.*` (the same five on all three Paths) and
+  `story.act4.tyranitar.chasm.join.*`. English only, as the rest of this act.
+
+### Behavior (decided)
+
+- **The Keeper's room.** On the Paths he walks in with the team and stands
+  in the Loyal Three's scene as a guest cast member with no lines
+  (`keeper-scenes.act4.ts`). In the Chasm he stays above the last floor
+  (`keeperRoom: 'stays-above'`): B40F is the pair's own, so Pecharunt's
+  per-client scene and the farewell (§16.1) hold nobody another client
+  cannot see. His Chasm join says so ("Bottom's yours.").
+- **Starly stays on his head** for the whole of A4-0a, rather than flying
+  off before the map: the narration already says he does not move, and
+  "…Bird stays." needs the bird there.
+- **Two levels under the floor**, as an escort, not one as Chime: a
+  600-stat Pokémon one level under would walk the Paths for the team.
+- **Solo only**, as every story guest: a party run fields no local allies,
+  so in a party Chime counts two.
+
 ## Open items
 
 Checked against the code on 2026-12-12. Act 4 is built and released;
@@ -2542,9 +2594,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
   generating (the bell sourced) and uploading the files, and flipping each
   row.
-- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13 and 15):
-  Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and Found's
-  count); the bells ringing when their holder emotes (item 15; the masks,
+- #6496 **Act 4's pieces left** (items 6, 8, 9, 11, 13 and 15): the
+  bells ringing when their holder emotes (item 15; the masks,
   the lamp, the ribbon and the bells are listed as key items since
   2026-12-14); the little dance as a hero emote; the lantern wall's
   closed vocabulary (designed in doc 92); the Return's rising subtitles.
@@ -2552,8 +2603,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-  bargain and the chalk star.
+  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall and the Kecleon
+  bargain. The chalk star is built (2026-12-15, §15 item 20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left

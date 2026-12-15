@@ -10,8 +10,8 @@
  * floors it is found on, which dungeon it is the boss of, and how it joins:
  * the engine's own recruit rules (`recruitment.ts` over `PMD_RECRUIT_DATA`),
  * called the way the turn engine calls them. "Moves it learns" is its
- * level-up list (`learnedMoves` in `pages/moves/`: the Explorers of Sky table
- * in `pmd-learnset.generated.ts`, @pkmn's for a species that table lacks),
+ * level-up list (`learnedMoves` in `pages/moves/`: `levelUpLearnset`, the
+ * list of the newest main-series game the species appears in, #6785),
  * each move linked to its row on its type's move page. Its "Friend Area" is
  * where it lives once recruited and what that home costs
  * (`features/wiki/lib/friend-area-home.ts`, the finder's own words, #6139).
@@ -214,7 +214,7 @@ ${parts}</section>
 `;
 }
 
-/** What a learnset row says for a level: 0 is the mainline games' move learned on evolving. */
+/** What a learnset row says for a level: 0 is the move learned on evolving. */
 export function learnLevelText(level: number): string {
     return level === 0 ? EVOLVING_LEVEL : String(level);
 }
@@ -226,12 +226,8 @@ export const EVOLVING_LEVEL = 'On evolving';
 export const LEARNED = 'Learned';
 export const SKIPPED = 'Skipped: the game withholds this move';
 
-function learnsetSource(species: SpeciesFacts, learnset: Learnset): Html {
-    if (learnset.source === 'explorers') {
-        return html`<p>${species.name} learns these moves as it levels up, from the Explorers of Sky level-up list the game uses for it. A move the game withholds is skipped when its level comes.</p>
-`;
-    }
-    return html`<p>Explorers of Sky has no level-up list for ${species.name}, so the game uses the mainline games' list, shown here with each move at the first level any of them teaches it. A move the game withholds is skipped.</p>
+function learnsetSource(species: SpeciesFacts): Html {
+    return html`<p>${species.name} learns these moves as it levels up, from the level-up list of the newest main-series game it appears in. A move the game withholds is skipped when its level comes.</p>
 `;
 }
 
@@ -242,7 +238,7 @@ function movesSection(species: SpeciesFacts, learnset: Learnset, site: SiteConte
         rows.length === 0
             ? html`<p>${species.name} learns no moves by level.</p>
 `
-            : html`${learnsetSource(species, learnset)}<table>
+            : html`${learnsetSource(species)}<table>
 <caption>Moves ${species.name} learns by level</caption>
 <thead>
 <tr><th scope="col">Level</th><th scope="col">Move</th><th scope="col">Type</th><th scope="col">Category</th><th scope="col">In the game</th></tr>
