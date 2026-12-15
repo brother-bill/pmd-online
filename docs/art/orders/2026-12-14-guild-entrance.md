@@ -35,8 +35,8 @@ later._
 
 | # | Piece | Size (px), at | From |
 |---|---|---|---|
-| 1 | `base.png`, the walls | the hole, 64×64 at (836, 440), where the steps are not | PMDO CanyonCamp cliff strata (0,96)-(128,160), one tone a row in the cliff's own ledge rhythm, three tones a face (west `#483830` `#685840` `#906830`, east `#906830` `#c89838` `#e8d088`, back `#685840` `#906830` `#c89838`) |
-| 2 | `base.png`, the steps | five, 48 to 24 wide, at (844, 496) up to (856, 464) | The EoS guild stair (g01p01a), cleaned; each flipped to fall away, its rows a dark edge, two rows of shadow and the tread, a rung down the stone ramp a step, the west wall's shadow 2 to 6 px, a dark line where it meets each wall |
+| 1 | `base.png`, the walls | the hole, 64×64 at (836, 440), where the steps are not | PMDO CanyonCamp cliff strata (0,96)-(128,160), three tones a face (west `#483830` `#685840` `#906830`, east `#906830` `#c89838` `#e8d088`, back `#685840` `#906830` `#c89838`) in organic shapes (7×7 majority), dark blobs off the rim lifted to the mid tone |
+| 2 | `base.png`, the steps | five, 48 to 24 wide, at (844, 496) up to (856, 464) | Explorers of Sky's earth stairs (p01p03a, treads x 192 to 240 from y 304), each flipped to fall away, its tread, worn edge and drop three tones a rung down the stone ramp a step (lone pixels merged, the stones kept), back corners worn round, the west wall's shadow 2 to 6 px, a dark line where it meets each wall |
 | 3 | `base.png`, the opening and the drop | a 20×18 arch at (858, 446); a line round the west, north and east edges | Flat `#202020`; `#483830` |
 | 4 | `objects/guild-portal-banner.png` | 27×50 at (908, 400), foot 449 | The banner; the opening's lanterns hang on it |
 | 5 | The contract | — | Plants on the new ground removed; colliders re-cut so the steps are walkable and the walls are not; the station at the stair head (doc 87 §3.2) |

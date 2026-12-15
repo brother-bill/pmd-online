@@ -358,7 +358,46 @@ Docs and captures only:
 
 ### 3.5 Entrance concepts (G-2, H2 picked, waiting for the owner's final word)
 
-**H2, cleaned up (the seventh round, fleet job 9934, 2026-12-15, #6763).**
+**H2, natural earth (the eighth round, fleet job 9938, 2026-12-15, #6763).**
+The seventh round (below) made the dirt and the stairs worse: flat
+horizontal stripes and uniform blocks. The owner asked for LESS blocky:
+the sixth round's earth back ("organic, irregular dirt with natural
+texture", which he liked) with only its few dark smudges taken out, and
+natural earth or stone steps with slightly irregular, worn edges and small
+stones, in the style of Explorers of Sky's cave and cliff earth, not
+uniform rectangles; the soft step-by-step darkening, the grass lip, the
+spot and the lamps kept. So:
+
+- **The walls are the sixth round's organic earth again** (CanyonCamp's
+  strata, three tones a face, merged into large shapes), with its dark
+  smudges lifted: a darkest-tone blob floating inside a wall face, not
+  touching the hole's rim, takes the face's mid tone. The dark that runs
+  along the rim (under the grass lip and down the walls' outer edges)
+  stays; it is the shadow, not a smudge.
+- **The steps are Explorers of Sky's earth stairs**, the ones cut into the
+  cliffs on `feature/zone/eos/p01p03a-png-878/frame0.png`: worn,
+  wavy-edged treads with small stones. Their treads are 48 px wide, the
+  widest step's width, so each step is cut from them at its own width
+  (48, 42, 36, 30, 24), flipped to fall away from the player. Their 12
+  colors split into the tread, the worn edge and the drop, as three tones
+  a rung down the stone ramp per step, so the flight still darkens softly
+  step by step into the opening; a 3×3 majority merges lone pixels and
+  keeps the stones. The back corners of each step are worn round (2 px,
+  then 1), so no step is a rectangle. (A stagger of the ends on alternate
+  rows was tried and read as a dashed line, so it went.) The west wall's
+  hard shadow stays.
+- **Nothing else changed**: the spot, the hole's shape and size, the grass
+  lip, the opening, the lanterns and the banner.
+- **Checked the same way**: the audit is clean (no color outside v5's
+  palette over 5,531 changed pixels, on the grid, nothing clipped, no stray
+  seam), and the in-game captures are in the records under
+  `records/review/guild-entrance-h2-earth/` (`H2-day-play.png`,
+  `H2-night-play.png`, their `-crop2x` crops, the shipped square at the
+  same spot, `compare-H2.png`, and the 5327 fallback). Side by side with
+  the sixth and seventh rounds at 6x, it is the least blocky of the three.
+
+**H2, cleaned up (the seventh round, fleet job 9934, 2026-12-15, #6763),
+turned down: too blocky.**
 The owner picked H2, the grass lip ("almost there"), and kept everything
 about it: the spot, the grass lip, the two lamps over the opening, the
 unlit art lit by the game's lamps. Only the dirt and the pathway were to
@@ -444,21 +483,21 @@ gate (owner, 2026-12-15).
 #### 3.5.2 How the concepts were made
 
 - **The pieces, all real tiles at 1:1.**
-  - **The steps**: five of the EoS guild's stone steps
-    (`feature/zone/eos/g01p01a-png-878/frame0.png`), cleaned in the
-    workbench as before. Each is cut 6 px narrower than the one before
+  - **The steps**: since the eighth round, five of Explorers of Sky's
+    earth steps (`feature/zone/eos/p01p03a-png-878/frame0.png`, the stairs
+    cut into its cliffs). Each is cut 6 px narrower than the one before
     (48, 42, 36, 30, 24) and flipped so it falls away from the player. Its
-    rows take three tones one rung down the square's stone ramp per step
-    (`#f8f8a8` to `#483830`): a dark edge line, two rows of shadow, the
-    tread (row by row since the seventh round; the sixth mapped its light,
-    mid and dark zones, which kept EoS's joint speckle). The west wall's
-    hard shadow takes its west 2 to 6 px a band darker. Each step's ends
-    meet the walls with a dark line.
+    tread, worn edge and drop take three tones one rung down the square's
+    stone ramp per step (`#f8f8a8` to `#483830`), its back corners are worn
+    round, and the west wall's hard shadow takes its west 2 to 6 px a band
+    darker. Each step's ends meet the walls with a dark line. (The sixth
+    and seventh rounds used the EoS guild's cut-stone steps instead.)
   - **The walls**: PMDO's CanyonCamp cliff strata
     (`RawAsset/Tile/8x8/CanyonCamp.png`), held to three of the square's
-    browns per face, one tone a row in the cliff's own ledge rhythm (since
-    the seventh round; the sixth merged per-pixel bands into large shapes,
-    which stayed blotchy), filling whatever the narrowing steps leave: the
+    browns per face, merged into large organic shapes (a 7×7 majority),
+    with the dark blobs that do not touch the rim lifted to the mid tone
+    (the eighth round; the seventh round's flat row stripes were turned
+    down), filling whatever the narrowing steps leave: the
     west face `#483830` to `#906830`, the east face `#906830` to `#e8d088`,
     and the back wall `#685840` to `#c89838`.
   - **The opening**: flat `#202020` (the dome door's black), a 20 px arch.

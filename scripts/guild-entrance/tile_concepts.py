@@ -10,19 +10,18 @@ soft gradients, no airbrushed glow, no blurry edges, no noise"):
   (the rims).
 - **PMDO's tiles** (PMDCollab/RawAsset, `Tile/8x8/`): CanyonCamp's cliff
   strata for the stairwell's walls, at 1:1.
-- **Explorers of Sky's guild stair** (`feature/zone/eos/g01p01a-png-878/frame0.png`
-  on the CDN): the stone stair down the guild's cliff, 64 px wide on an 8 px
-  step, its 13 colors mapped onto v5's stone ramp by brightness.
+- **Explorers of Sky's earth stairs** (`feature/zone/eos/p01p03a-png-878/frame0.png`
+  on the CDN, see `EARTH_STAIRS`): worn, wavy-edged earth steps with small
+  stones, their colors split into three tones on v5's stone ramp.
 
-Nothing is drawn here. The script cuts, places and maps colors, then replays
-the hand edits made in PixelLab's pixelart_workbench (`STAIR_EDITS`,
-`BANNER_EDITS`: the same `map_colors` and `patch_pixels` operations, with the
-workbench's rule that one `map_colors` maps simultaneously). The night is not
+Nothing is drawn here. The script cuts, places and maps colors, and replays
+the banner's hand edits made in PixelLab's pixelart_workbench (its corners
+and outline, `BANNER_CORNERS`). The night is not
 painted into anything: it comes from the square's lamp system, the station
 lights of `square-v5-station-lights.ts` (doc 87 §3.5.5).
 
     python3 -I scripts/guild-entrance/tile_concepts.py build <v5-export> <sources> <out>
-        <sources> holds CanyonCamp.png and g01p01a.png. Writes <out>/H1 and
+        <sources> holds CanyonCamp.png and p01p03a.png. Writes <out>/H1 and
         <out>/H2 (doc 87 §3.5.3: the stairwell east of Ampharos's shop, its
         rim the square's sand pad or its grass blades over the earth), each a
         whole v5 export with `pieces.json` (what was placed where, from what).
@@ -57,26 +56,6 @@ GRASS = (0xb0, 0xf0, 0x78, 255)
 BLACK = (0x20, 0x20, 0x20, 255)
 #: The square's lamp post the banner is made from (the station lights' lantern sheet).
 LAMP_SHEET = 'objects/lamp-w-hedge-s-208-393.png'
-#: EoS guild stair colors onto v5's stone ramp (the dome-counter sheet's), by brightness rank.
-EOS_TO_V5 = {
-    'f7d78f': 'f8f8a8', 'e7c76f': 'f0e888', 'dfaf67': 'f8c888', 'd7a757': 'e8d088', 'cf975f': 'c89838',
-    'c78747': 'c89838', 'b77747': '906830', 'af6737': '886840', '875f37': '685840', '673f5f': '483830',
-    'b7676f': '906830', 'c78777': 'c89838', 'd79f7f': 'f8c888',
-}
-TREADS = {'#f0e888': '#f8f8a8', '#f8c888': '#f8f8a8', '#e8d088': '#f8f8a8'}
-#: The stair's hand edits in pixelart_workbench (2026-12-15), in order, on the 64x48 piece.
-STAIR_EDITS = [
-    *[('map', (1, 8 * k, 62, 8 * k + 2), TREADS) for k in range(6)],                      # treads: EoS speckle to flat stone
-    ('map', (0, 24, 63, 31), {'#f8f8a8': '#f0e888', '#f8c888': '#e8d088'}),                # step 4 one shade down
-    ('map', (0, 32, 63, 39), {'#f8f8a8': '#e8d088', '#f0e888': '#e8d088', '#f8c888': '#c89838',
-                              '#c89838': '#906830', '#906830': '#886840', '#886840': '#685840'}),  # step 5 two down
-    ('map', (0, 40, 63, 47), {'#f8f8a8': '#c89838', '#f0e888': '#c89838', '#e8d088': '#906830', '#f8c888': '#906830',
-                              '#c89838': '#685840', '#906830': '#685840', '#886840': '#483830', '#685840': '#483830'}),  # step 6
-    ('map', (2, 36, 61, 36), {'#906830': '#886840', '#685840': '#886840'}),                # step 5 riser lip, one shade
-    ('map', (2, 37, 61, 39), {'#906830': '#685840', '#886840': '#685840'}),                # step 5 riser body
-    ('map', (2, 44, 61, 44), {'#483830': '#685840', '#906830': '#685840'}),                # step 6 riser lip
-    ('map', (2, 45, 61, 47), {'#685840': '#483830', '#906830': '#483830'}),                # step 6 riser body
-]
 #: The banner's hand edits: the carpet's grass corners off the cloth, then a #483830
 #: outline on every free edge of the pennant (each empty pixel 4-adjacent to it).
 BANNER_CORNERS = [(13, 15), (14, 15), (24, 15), (25, 15), (13, 16), (25, 16), (13, 35), (25, 35)]
@@ -162,14 +141,6 @@ class Concept:
             f.write('\n')
 
 
-def stair_piece(eos: Image.Image) -> Image.Image:
-    """EoS's guild stair, six steps, on v5's ramp, with the workbench edits replayed."""
-    img = remap(eos.crop((208, 328, 272, 376)), {f'#{k}': f'#{v}' for k, v in EOS_TO_V5.items()})
-    for _, region, table in STAIR_EDITS:
-        img = map_colors(img, region, table)
-    return img
-
-
 def banner_sheet(v5: str) -> Image.Image:
     """The Lampkeepers' banner: the square's lamp post, its lantern swapped for a pennant cut
     from Xatu's carpet (its corner and border, mirrored), the lantern as the emblem."""
@@ -211,20 +182,57 @@ FACES = {'west': ('#483830', '#685840', '#906830'), 'east': ('#906830', '#c89838
 #: A step's three tones (EoS's own light, mid and dark zones), one rung darker each step down.
 STEP_RAMP = ('#f8f8a8', '#f0e888', '#e8d088', '#c89838', '#906830', '#685840', '#483830')
 DROP = '#483830'
+#: EoS's earth stairs, the ones cut into the cliffs on `feature/zone/eos/p01p03a-png-878/frame0.png`:
+#: worn, wavy-edged earth steps with small stones (owner 2026-12-15: "natural earth/stone steps with
+#: slightly irregular, worn edges and small stones ... not uniform rectangles"). Its treads are x 192
+#: to 240 (48 wide, the widest step's width), one step every 8 rows from y 304; its 12 colors split
+#: at these brightnesses into the tread (light), the worn edge (mid) and the drop (dark).
+EARTH_STAIRS = {'x': 192, 'y': 304, 'light': 190, 'mid': 150}
+#: Worn ends, a step's rows from its back (row 0) to its front: how far each end stands in from the
+#: wall: the back corners are worn round (a stagger on alternate rows read as a dashed line).
+WORN_INSET = (2, 1, 0, 0, 0, 0, 0, 0)
 #: The square's lamp posts carry nothing here: the light is two lanterns over the opening, station-
 #: light rows hung on the banner (doc 87 §3.5.5; the owner kept them, 2026-12-15).
 BANNER_AT = (908, 400)
 
 
 def strata_bands(canyon: Image.Image) -> np.ndarray:
-    """CanyonCamp's cliff strata as three bands (0 dark, 1 mid, 2 light), one band a ROW: the
-    cliff's own ledge rhythm (it repeats every 24 rows), read from each row's mean, so the walls
-    are clean horizontal ledges in hard bands, the way the square shades its houses, with no
-    blotch or speckle (owner 2026-12-15). Returned as 64 x 128, every row one band."""
+    """CanyonCamp's cliff strata as three bands (0 dark, 1 mid, 2 light), merged into large organic
+    shapes (a 7x7 majority): the sixth round's earth, which the owner liked ("organic, irregular
+    dirt with natural texture", 2026-12-15; the seventh round's flat row stripes were turned down)."""
+    from PIL import ImageFilter
     rgb_ = np.array(canyon.crop((0, 96, 128, 160)).convert('RGB')).astype(float)
-    row = (rgb_[..., 0] * .299 + rgb_[..., 1] * .587 + rgb_[..., 2] * .114).mean(1)
-    band = np.where(row < 145, 0, np.where(row < 170, 1, 2)).astype(np.uint8)
-    return np.repeat(band[:, None], 128, axis=1)
+    lum = rgb_[..., 0] * .299 + rgb_[..., 1] * .587 + rgb_[..., 2] * .114
+    lo, hi = np.percentile(lum, [38, 72])
+    band = np.where(lum < lo, 0, np.where(lum < hi, 1, 2)).astype(np.uint8)
+    return np.array(Image.fromarray(band * 100).filter(ImageFilter.ModeFilter(7))) // 100
+
+
+def lift_smudges(band: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """The owner's "few dark smudges": a dark blob (band 0) floating inside a wall face, not
+    touching the hole's rim (its left, top or right edge), goes to the face's mid tone. The
+    dark that runs along the rim, the shadow under the lip and the walls' edges, stays."""
+    h, w = band.shape
+    out = band.copy()
+    seen = np.zeros_like(band, bool)
+    for sy in range(h):
+        for sx in range(w):
+            if seen[sy, sx] or band[sy, sx] != 0 or faces[sy, sx] == '':
+                continue
+            stack, blob, edge = [(sy, sx)], [], False
+            seen[sy, sx] = True
+            while stack:
+                y, x = stack.pop()
+                blob.append((y, x))
+                edge |= x == 0 or y == 0 or x == w - 1
+                for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if 0 <= ny < h and 0 <= nx < w and not seen[ny, nx] and band[ny, nx] == 0 and faces[ny, nx] == faces[y, x]:
+                        seen[ny, nx] = True
+                        stack.append((ny, nx))
+            if not edge:
+                for y, x in blob:
+                    out[y, x] = 1
+    return out
 
 
 def blades(v5base: Image.Image, box) -> Image.Image:
@@ -242,44 +250,62 @@ def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
     arch. H1's rim is the square's own sand-pad edging, H2's the square's grass blades hanging over
     the earth. Two lanterns over the opening (station lights); the banner at the north-east."""
     c = Concept(v5, out)
-    eos = load(os.path.join(src, 'g01p01a.png'))
     canyon = load(os.path.join(src, 'CanyonCamp.png'))
     v5base = load(os.path.join(v5, 'base.png'))
     x0, x1, y0, y1, cx, n = (HOLE[k] for k in ('x0', 'x1', 'y0', 'y1', 'cx', 'steps'))
     px = np.array(c.base)
     col = lambda h: np.array([*rgb(h), 255], np.uint8)
-    band = strata_bands(canyon)
     steps_top = y1 - 8 * n
     widths = [48 - 6 * k for k in range(n)]
-    for y in range(y0, y1):                               # the walls, where the steps are not
+    faces = np.full((y1 - y0, x1 - x0), '', dtype=object)    # which wall face each pixel of the hole is
+    for y in range(y0, y1):
         for x in range(x0, x1):
             if y < steps_top:
-                face = 'back'
+                faces[y - y0, x - x0] = 'back'
             else:
                 w = widths[(y1 - 1 - y) // 8]
-                if cx - w // 2 <= x < cx + w // 2:
-                    continue
-                face = 'west' if x < cx else 'east'
-            px[y, x] = col(FACES[face][band[(y - y0) % 64, (x - x0) % 128]])
-    c.record('ground', 'walls', (x0, y0, x1, y1), 'PMDO CanyonCamp cliff strata (0,96)-(128,160), three hard tones a face, merged into large shapes (7x7 majority)')
-    stair = stair_piece(eos)
+                if not cx - w // 2 <= x < cx + w // 2:
+                    faces[y - y0, x - x0] = 'west' if x < cx else 'east'
+    strata = strata_bands(canyon)
+    band = lift_smudges(np.array([[strata[(y % 64), x % 128] for x in range(x1 - x0)] for y in range(y1 - y0)]), faces)
+    for y in range(y0, y1):                               # the walls, where the steps are not
+        for x in range(x0, x1):
+            face = faces[y - y0, x - x0]
+            if face:
+                px[y, x] = col(FACES[face][band[y - y0, x - x0]])
+    c.record('ground', 'walls', (x0, y0, x1, y1), 'PMDO CanyonCamp cliff strata (0,96)-(128,160), three tones a face in organic shapes (7x7 majority), dark blobs off the rim lifted to mid')
+    earth = load(os.path.join(src, 'p01p03a.png'))        # EoS's earth stairs (see EARTH_STAIRS)
+    def wall_at(y: int, x: int) -> np.ndarray:            # the wall a step's worn corner shows
+        return col(FACES['west' if x < cx else 'east'][band[y - y0, x - x0]])
     for k in range(n):                                    # the steps, nearest first
         w, xl = widths[k], cx - widths[k] // 2
-        a = np.array(stair.crop(((64 - w) // 2, k * 8, (64 - w) // 2 + w, k * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
-        # the EoS step's own rows, flipped to fall away: its riser (rows 0 to 3 now) is the drop to
-        # the next step down, its tread the rest. Cleaned to hard bands, a row at a time, with no
-        # joint speckle (owner 2026-12-15): a dark edge line, two rows of the drop's shadow, then
-        # the tread; one rung down the stone ramp a step, so the flight darkens into the opening.
-        light, mid, dark = (STEP_RAMP[min(k + d, 6)] for d in (0, 2, 3))
-        for r, h in enumerate((dark, mid, mid, light, light, light, light, light)):
-            a[r, :, :3] = rgb(h)
+        top = y1 - 8 * (k + 1)
+        ex, ey = EARTH_STAIRS['x'] + (48 - w) // 2, EARTH_STAIRS['y'] + 8 * (k % 2)
+        a = np.array(earth.crop((ex, ey, ex + w, ey + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+        # its own light, mid and dark (the tread, the worn edge, the drop) as three tones a rung
+        # down the stone ramp each step, so the flight darkens softly into the opening; lone
+        # pixels merged (a 3x3 majority), the small stones and the wavy edges kept
+        from PIL import ImageFilter
+        lum = a[..., 0] * .299 + a[..., 1] * .587 + a[..., 2] * .114
+        tone = np.where(lum >= EARTH_STAIRS['light'], 2, np.where(lum >= EARTH_STAIRS['mid'], 1, 0)).astype(np.uint8)
+        tone = np.array(Image.fromarray(tone * 100).filter(ImageFilter.ModeFilter(3))) // 100
         sh = 2 + k                                        # the west wall's shadow on it, wider the deeper
-        lit = (a[:, :sh, :3] == rgb(light)).all(-1)
-        a[:, :sh, :3] = np.where(lit[..., None], np.array(rgb(mid), np.uint8), np.array(rgb(dark), np.uint8))
+        tone[:, :sh] = np.maximum(tone[:, :sh].astype(int) - 1, 0)
+        light, mid, dark = (STEP_RAMP[min(k + d, 6)] for d in (0, 2, 3))
+        for t_, h in ((2, light), (1, mid), (0, dark)):
+            a[tone == t_, :3] = rgb(h)
+        a[..., 3] = 255
         a[:, 0, :3] = rgb(DROP)
         a[:, -1, :3] = rgb(DROP)
-        top = y1 - 8 * (k + 1)
         px[top:top + 8, xl:xl + w] = a
+        # worn: the step's back corners are gone, and its ends stand a pixel in on alternate rows
+        for r in range(8):
+            inset = WORN_INSET[r]
+            if inset:
+                for xx in list(range(xl, xl + inset)) + list(range(xl + w - inset, xl + w)):
+                    px[top + r, xx] = wall_at(top + r, xx)
+                px[top + r, xl + inset] = col(DROP)
+                px[top + r, xl + w - inset - 1] = col(DROP)
     ends = [(cx - widths[k] // 2 + dx, y1 - 8 * (k + 1), cx - widths[k] // 2 + dx + 1, y1 - 8 * k)
             for k in range(n) for dx in (0, widths[k] - 1)]   # where each step butts its walls: drawn on purpose
     c.record('ground', 'steps', (cx - widths[0] // 2, steps_top, cx + widths[0] // 2, y1),
