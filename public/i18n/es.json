@@ -7186,7 +7186,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "¡No afecta a {{name}}!",
-                "blinker-map": "No puedes ver el mapa: te han cegado."
+                "blinker-map": "No puedes ver el mapa: te han cegado.",
+                "y-ray-map": "Cuesta leer el mapa: los objetos y los Pokémon no aparecen en él."
             },
             "item": {
                 "orb-no-effect": "¡El orbe se consumió, pero no tuvo ningún efecto!",
@@ -19611,6 +19612,27 @@
             "egg": {
                 "moved": "¡Tu Huevo se movió!",
                 "kept": "No sueltas {{item}}."
+            },
+            "lookalike": {
+                "hurt": "¡{{name}} se comió {{item}}! ¡Ay! ¡{{name}} recibió {{amount}} de daño!",
+                "see-ya": "{{name}}: «¡Hasta luego!»",
+                "sob": {
+                    "look": "{{name}} se quedó mirando {{item}}...",
+                    "tears": "¡Algo en ello hizo llorar a {{name}}!",
+                    "resolve": "¡{{name}} lloró todo lo que tenía que llorar y encontró nuevas fuerzas!"
+                },
+                "nothing-for": "{{item}} no le hizo nada a {{name}}...",
+                "reviser": {
+                    "revived": "¡{{name}} revivió gracias a {{item}}!",
+                    "laughing": "...¡pero {{name}} se echó a reír y volvió a debilitarse!",
+                    "plain": "{{item}} se convirtió en {{result}}."
+                },
+                "dough": {
+                    "eaten": "¡{{name}} se comió {{item}}! Olía a dinero...",
+                    "next-floor": "¡En este piso hay más Poké de lo normal!",
+                    "aegis": "{{item}} no tuvo efecto en esta mazmorra..."
+                },
+                "sticky": "¿Eh? ¡{{item}} de la bolsa se volvió pegajoso!"
             }
         },
         "hud": {

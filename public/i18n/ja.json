@@ -7186,7 +7186,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "{{name}}には 効果がなかった！",
-                "blinker-map": "めが みえず マップが よめない。"
+                "blinker-map": "めが みえず マップが よめない。",
+                "y-ray-map": "マップが よみにくい：どうぐも ポケモンも うつらない。"
             },
             "item": {
                 "orb-no-effect": "たまは なくなったが 効果がなかった！",
@@ -19611,6 +19612,27 @@
             "egg": {
                 "moved": "タマゴが うごいた！",
                 "kept": "{{item}}は てばなさない。"
+            },
+            "lookalike": {
+                "hurt": "{{name}}は {{item}}を たべた！ いたい！ {{name}}は {{amount}}の ダメージを うけた！",
+                "see-ya": "{{name}}「あばよ！」",
+                "sob": {
+                    "look": "{{name}}は {{item}}を じっと みつめた…",
+                    "tears": "{{name}}は なぜか なみだが とまらない！",
+                    "resolve": "{{name}}は おもいきり ないて きもちを あらたにした！"
+                },
+                "nothing-for": "{{item}}は {{name}}には なんの こうかも なかった…",
+                "reviser": {
+                    "revived": "{{name}}は {{item}}で ふっかつした！",
+                    "laughing": "…しかし {{name}}は わらいころげて また たおれてしまった！",
+                    "plain": "{{item}}は {{result}}に なった。"
+                },
+                "dough": {
+                    "eaten": "{{name}}は {{item}}を たべた！ おかねの においが する…",
+                    "next-floor": "この フロアには いつもより ポケが おちている！",
+                    "aegis": "この ダンジョンでは {{item}}の こうかが なかった…"
+                },
+                "sticky": "あれ？ バッグの {{item}}が ベトベトに なった！"
             }
         },
         "hud": {
