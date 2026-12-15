@@ -1451,8 +1451,24 @@ Still owed (everything below is staged on the square or over a painting):
   stay in that scene. A board opened anywhere but the square pins the
   notices without their buttons. With no push, the Team Log's next line
   names the board (`story.square.log.story.next.board`).
-- **Return jobs** (A3-4b): not board missions; a montage over the
-  `pond-morning` painting.
+- **Return jobs** (A3-4b): four story quests on the square's board since
+  2026-12-15 (#6490), posted from A3-4a (`story-quests.ts`, the `return-*`
+  quests). The job text is Nib's label, in `{{nib}}`'s hand: a ribbon to
+  Azurill (Tiny Woods), a kite string to a Wingull who says it is not theirs
+  (Sky Tower), the good teacup to Spinda (Foggy Forest), and Whiscash's M
+  shell (Wish Cave), which is posted once the other three are claimed. Each
+  is a `deliver-item` job. That mission finds its target in the leader's bag,
+  so each keepsake is an item row (`KEEPSAKE_ITEMS`, category `key`: never
+  sold, shelved, dropped as loot, traded or vaulted), handed over when the
+  job is accepted, one per acceptance, and not to a save that still holds
+  one. Each claim's outro is the owner's one-line payoff, read in the reward
+  scene. The shell's outro is the montage's shell and pond lines, and its
+  claim records `act3.return-to-sender` (`setsBeat`), so the chatter and Act
+  4 read the beat as before. The beat's home is the board, never pushed, so
+  the square plays nothing; it stays trimmable and excludes nothing, so an
+  untaken job holds up no other beat and not the act. A save whose square
+  already played the montage is never offered the jobs (`notBeat`). The
+  reward scene takes lines only, so the pond staging went with the montage.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
   backwards roar are text.
 
@@ -1713,7 +1729,8 @@ Act 4's payoffs are in doc 71 §18.
   scenes** (hub beats), told over a painting or under a night or dawn
   grade, because their sets do not exist (§14.1). The two epilogue beats
   became the board's on 2026-12-14 (#6490): notices whose buttons play the
-  same square scenes (§14.1, "Board"). A3-7e is the square entry after
+  same square scenes (§14.1, "Board"). A3-4b became four board jobs on
+  2026-12-15 (#6490, §14.1, "Return jobs"). A3-7e is the square entry after
   Kyurem with priority above everything else, and opens the act card.
 - **A3-4c is the guild desk's** (`station` home, never pushed to the square).
 - **The act card's last line** points at Act 4 ("Act 4 is waiting. Talk to
@@ -1942,6 +1959,13 @@ lines NOT in the doc:
 - `act3.returns.open.2`: A ribbon to the Azurill by the fountain. A kite string to nobody who will say whose. A teacup to the café.
 - `act3.returns.shell.0`: The last parcel goes down to the pond: a shell with an M scratched on it.
 - `act3.returns.after.1`: That one was the hardest label. I didn't know her name either.
+
+These keys went with the montage on 2026-12-15 (#6490). The board jobs say
+them as `quest.return-*` (§14.1, "Return jobs"): each job's label, its
+owner's one-line payoff, and the shell's outro, which keeps `shell.1` and
+the three `after` lines with their speakers named in the line. `shell.0`
+became "The last keepsake is home: a shell with an M scratched on it.",
+since the shell is handed over in Wish Cave, not at the pond.
 
 *A3-4c, A3-4e*
 
@@ -2291,9 +2315,10 @@ question in doc 68's Open items (#5072).
   (`story-vow-page.ts`, beside the story box), as Vow 1 is; the screen is
   doc 68 §3.4's. The pen sound is a stand-in, the text crawl's blip
   (`vowPen`); generating the real one is #6495.
-- #6490 **Story on the quest board** (item 15, A3-4b): the return jobs as
-  board missions rather than a montage. Charizard's letter and the OVERDUE
-  charter are board notices with actions since 2026-12-14 (§14.1, "Board").
+- #6490 done **Story on the quest board** (item 15, A3-4b): the return jobs
+  are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
+  Charizard's letter and the OVERDUE charter are board notices with actions
+  since 2026-12-14 (§14.1, "Board").
 - #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
   and the hideout (its stash panel is built, §14.1), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,

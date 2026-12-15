@@ -128,7 +128,13 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
                 { provide: PmdAuthService, useValue: { isSignedIn: () => false } },
                 {
                     provide: StoryStateService,
-                    useValue: { hasBeat: async () => false, markBeat: async () => undefined },
+                    useValue: {
+                        hasBeat: async () => false,
+                        markBeat: async () => undefined,
+                        // A quest outro's names (`StoryQuestService.lineParams`).
+                        peekCast: async () => null,
+                        storyParams: async () => ({ nib: 'Nib' }),
+                    },
                 },
                 {
                     provide: ProgressService,
