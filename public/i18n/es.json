@@ -2140,6 +2140,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "pecharunt": {
+                    "1": "(sujetando un farol al revés) ¿Es mío?",
+                    "2": "(dándole la vuelta al farol, otra vez mal) ¿Es mío si lo suelto? Qué tontería.",
+                    "3": "(sin soltarlo) …Vale."
                 }
             },
             "poi": {

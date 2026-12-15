@@ -1551,7 +1551,21 @@ export function terrifiedBlocksMove(entity: DungeonEntity, category?: string): b
  * a second radius check anywhere (see visible-tiles.ts).
  */
 export function isBlinded(entity: DungeonEntity): boolean {
-    return hasStatus(entity, 'blinker');
+    return hasStatus(entity, 'blinker') || yRaySpecsBlind(entity);
+}
+
+/**
+ * Y-Ray Specs (a lookalike, doc 06 §3.12, #6643): any holder that is not a
+ * leader has Blinker for as long as it holds them, and no longer. Derived
+ * from the hand rather than applied as a status, so taking the Specs off
+ * ends it that instant and an Eyedrop Seed cannot. A leader (this player's,
+ * or a party peer's, who leads their own team) is excluded: the Specs cut
+ * a leader's MAP instead (`minimapHidesFor`), and never its sight. Read
+ * through `heldBonuses`, so Klutz turns it off.
+ */
+export function yRaySpecsBlind(entity: DungeonEntity): boolean {
+    if (entity.isPlayer || entity.isRemotePeer) return false;
+    return heldBonuses(entity)?.blindsNonLeader === true;
 }
 
 /**

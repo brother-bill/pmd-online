@@ -1428,9 +1428,13 @@ Still owed (everything below is staged on the square or over a painting):
   finish; a press reads on (during the crawl it brings the cut at once),
   and the new name is announced as any speaker change is. The ▯▯▯ name is
   the cue that is not color (WCAG 1.4.1). Then the gray takes him from the
-  feet up (`GrayDrain`) and he fades. The act card is the held dialog over
-  the square, after Tyranitar walks off the painting: item 14's act card
-  over a moving shot is not built.
+  feet up (`GrayDrain`) and he fades. The act card is over a moving shot
+  since 2026-12-15 (#6780): it opens as Tyranitar starts walking home,
+  over the summit painting in its blizzard, and the painting stays up
+  until the card closes (`playMap`'s `actCard`, which the square hands it).
+  A reader who outlasts the walk keeps the falling snow behind the card,
+  never the square. Under reduced motion it is a still frame of the summit,
+  Tyranitar already gone from his mark.
 - **Board** (item 15): the mechanism is built (#6490): a notice may carry
   one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
   the board to a board-home beat through the wrongness note's handoff, its
@@ -2328,6 +2332,9 @@ question in doc 68's Open items (#5072).
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
   2026-12-14 (§14.1).
+- #6780 done **The act card over the walk home** (item 14): Act 3's card
+  opens over Tyranitar walking off the summit painting, not over the
+  square, since 2026-12-15 (§14.1, the summit).
 - #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
   loop is a `shipped: false` row in `ambience-registry.ts` with its brief
   and prompt, held under its scene's music (ducked, never replacing it):
