@@ -8981,7 +8981,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "{{name}} is unaffected!",
-                "blinker-map": "You can't see the map: you've been blinded."
+                "blinker-map": "You can't see the map: you've been blinded.",
+                "y-ray-map": "The map is hard to read: items and Pokémon don't show up on it."
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
@@ -20182,6 +20183,27 @@
             "egg": {
                 "moved": "Your Egg moved!",
                 "kept": "You hold on to the {{item}}."
+            },
+            "lookalike": {
+                "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
+                "see-ya": "{{name}}: “See-ya!”",
+                "sob": {
+                    "look": "{{name}} stared at the {{item}}...",
+                    "tears": "Something about it moved {{name}} to tears!",
+                    "resolve": "{{name}} cried it all out, and found new resolve!"
+                },
+                "nothing-for": "The {{item}} did nothing for {{name}}...",
+                "reviser": {
+                    "revived": "{{name}} was revived by the {{item}}!",
+                    "laughing": "...but {{name}} burst out laughing and fainted again!",
+                    "plain": "The {{item}} turned into a {{result}}."
+                },
+                "dough": {
+                    "eaten": "{{name}} ate the {{item}}! It smelled like money...",
+                    "next-floor": "There is more Poké on this floor than usual!",
+                    "aegis": "The {{item}} had no effect in this dungeon..."
+                },
+                "sticky": "Huh? The {{item}} in the bag turned sticky!"
             }
         },
         "hud": {

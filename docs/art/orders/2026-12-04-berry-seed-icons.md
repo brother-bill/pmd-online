@@ -80,7 +80,7 @@ from one seed to another. Each one needs a new 16×16 icon.
 - **Seeds**: a recolor of the dump's seed shape (style ref
   `item/Seed_Red.None.png`; all seven share it). That is how PMD tells seeds
   apart, so a recolor is the right fidelity, and the cheapest of doc 31
-  §3's sources. The colors are proposals. The one rule is that all 17 seeds
+  §3's sources. The colors are proposals. The one rule is that all 18 seeds
   read apart from each other at game scale, judged in the F3 Asset gallery
   and a bag cell, never in an image viewer.
 
@@ -101,6 +101,11 @@ from one seed to another. Each one needs a new 16×16 icon.
 | 13 | `item/Seed_Vile.None.png` | `Seed_Red` | The seed in purple |
 | 14 | `item/Seed_Quick.None.png` | `Seed_Red` | The seed in lime green, clearly yellower than `Seed_Green` |
 | 15 | `item/Seed_Life.None.png` | `Seed_Red` | The seed in teal |
+| 16 | `item/Seed_Plain.None.png` | `Seed_Red` | The seed in a dull, washed-out beige, plainer than `Seed_Brown` (added 2026-12-15 with the Plain Seed, doc 06 §3.12) |
+
+The lookalike berries and seeds (the Oren Berry, Dough Seed, Reviser Seed
+and Via Seed, doc 06 §3.12) are not ordered: each wears its counterpart's
+sprite on purpose, and `berry-seed-icons.spec.ts` audits them as `disguise`.
 
 Credit: the berries and the recolors derive from PMDODump's item sprites,
 so each lands with the same attribution as the sprite it was drawn from

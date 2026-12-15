@@ -163,6 +163,8 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
  * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
  */
 export function isSupportiveEffect(kind: string): boolean {
+    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
+    // hurts, so a teammate's client is never handed one to apply as help.
     return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
 }
 
@@ -207,7 +209,12 @@ export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: who(user), item });
 
-/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+/**
+ * Effects representable by itemUsed without owner-only bag/PP/save state.
+ * Never a `lookalike` (doc 06 §3.12): each variant's effect block decides
+ * where it resolves. The Wander Gummi is the one lookalike on an ordinary
+ * kind (`apply-status`), and the host resolves it as it would a Blinker Seed.
+ */
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
@@ -1726,6 +1733,8 @@ export class ItemUseHandler {
                 return true;
             }
 
+            // A `lookalike` (doc 06 §3.12) lands here too until its variant's
+            // effect block gives it a case: none can be found before then.
             case 'none':
             default:
                 context.addMessage('dungeon.log.item.unusable', { item: name });
