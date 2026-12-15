@@ -72,7 +72,9 @@ describe('where a lookalike can come from: nowhere yet (doc 06 §3.12)', () => {
             ...dungeonShopStock(seed * 7919, 1 + (seed % 60)),
             ...bazaarWares(seed * 104729, 1 + (seed % 60)),
         ]).flat();
-        expect(leaked(shelves.map(entry => entry.key))).toEqual([]);
+        expect(shelves.length).toBeGreaterThan(0);
+        expect(shelves.every(entry => typeof entry.itemKey === 'string')).toBe(true);
+        expect(leaked(shelves.map(entry => entry.itemKey))).toEqual([]);
     });
 
     it('is never what Swalot brings back up', () => {

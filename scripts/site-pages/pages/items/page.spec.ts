@@ -97,8 +97,11 @@ test('the lookalikes are told, with what each really does, on the items sectionâ
     assert.ok(table, 'a "Lookalike items" table');
     const names = [...table.querySelectorAll('tbody th')].map(text);
     assert.deepEqual([...names].sort(), lookalikes.map(item => item.name).sort());
+    const bodyRows: Element[] = [...table.querySelectorAll('tbody tr')];
     for (const item of lookalikes) {
-        const cells = [...[...table.querySelectorAll('tbody tr')].find(tr => text(tr.querySelector('th')) === item.name)!.children].map(text);
+        const tr = bodyRows.find(r => text(r.querySelector('th')) === item.name);
+        assert.ok(tr, item.id);
+        const cells: string[] = [...tr.children].map(cell => text(cell));
         assert.equal(cells[2], item.lookalike!.truth, item.id);
     }
 });

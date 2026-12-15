@@ -3,7 +3,7 @@ import es from '../../../../public/i18n/es.json';
 import ja from '../../../../public/i18n/ja.json';
 import { LOOKALIKE_LOG, Y_RAY_MAP_NOTICE } from './lookalike-log.config';
 
-type Tree = { [key: string]: Tree | string };
+interface Tree { [key: string]: Tree | string }
 
 function resolve(key: string, pack: Tree): unknown {
     return key.split('.').reduce<unknown>((node, part) => (node as Tree | undefined)?.[part], pack);
