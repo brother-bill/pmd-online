@@ -2804,7 +2804,10 @@
         {"id": "revisit-mewtwo-heard", "title": "Mewtwo, after the pay-off", "where": "Western Cave boss floor, every visit after the pay-off (MEWTWO_HEARD).", "rows": [
             {"kind":"direction","depth":0,"text":"Mewtwo arrives (solemn)."},
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.intro.1"},
-            {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.intro.1"},
+            {"kind":"condition","depth":0,"text":"If the beat act4.epilogue.complete has played"},
+            {"kind":"line","depth":1,"speaker":"Mewtwo","key":"story.keeper.mewtwo.returned.intro.1"},
+            {"kind":"condition","depth":0,"text":"Otherwise"},
+            {"kind":"line","depth":1,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.intro.1"},
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.revisit.challenge.1"},
             {"kind":"direction","depth":0,"text":"The fight."},
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.outro.1"},

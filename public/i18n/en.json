@@ -12197,6 +12197,7 @@
             "materials": "🪵 Materials:",
             "money-lost": "💸 Lost {{amount}} carried Poké",
             "items-lost": "📦 Lost {{count}} carried item(s)",
+            "egg-lost": "🥚 Lost your Egg",
             "stolen": "🦎 Walked out with {{amount}} Poké of Kecleon's wares",
             "stolen-docked": "🦎 Walked out with {{amount}} Poké of Kecleon's wares, and the guild docked {{rp}} Rescue Points",
             "brought-home": "🎒 Brought home:",
@@ -13534,6 +13535,11 @@
                     },
                     "outro": {
                         "1": "Better. Go home. You have one now."
+                    }
+                },
+                "returned": {
+                    "intro": {
+                        "1": "That I did not predict. …Interesting."
                     }
                 }
             },

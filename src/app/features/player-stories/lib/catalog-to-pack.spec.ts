@@ -174,6 +174,13 @@ describe('catalogSceneToPack', () => {
         expect(premise?.default).toBe(premise?.options[0]?.id);
     });
 
+    it("asks a campaign's completion beat under the campaign's name: it has no ledger scene of its own", () => {
+        const heard = SCENES.find(scene => scene.id === 'revisit-mewtwo-heard');
+        expect(heard).toBeDefined();
+        const prompts = converted(heard!).premises.map(premise => ('key' in premise.prompt ? premise.prompt.key : ''));
+        expect(prompts).toContain('story.campaign.act4-epilogue.name');
+    });
+
     it('reads a choice asked earlier in the same scene as the pack choice, not a premise', () => {
         const entei = SCENES.find(scene => scene.id === 'entei');
         expect(entei).toBeDefined();
