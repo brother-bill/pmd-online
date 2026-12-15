@@ -58,8 +58,8 @@ export interface ActRow {
 
 /**
  * A story run waiting to be started (R74: the Back Lanes after "Not
- * tonight"), listed under its act on the Story tab. Story runs are solo:
- * in a party the row says so and does not launch (`blocked`).
+ * tonight"), listed under its act on the Story tab. In a party it starts
+ * for the whole party, as from the square (doc 68 §3.8).
  */
 export interface StoryRunRow {
     readonly kind: 'story-run';
@@ -69,11 +69,9 @@ export interface StoryRunRow {
     readonly campaignId: string;
     readonly act: number;
     readonly label: string;
-    /** The run's waiting line, or why a party cannot set out on it. */
+    /** The run's waiting line. */
     readonly blurb: string;
     readonly floors: number;
-    /** In a party: shown, never launched. */
-    readonly blocked: boolean;
 }
 
 export type SetOutRow = GateRow | ActRow | StoryRunRow;
@@ -129,8 +127,6 @@ export interface SetOutListContext {
     readonly storyDungeons: ReadonlySet<string>;
     /** Story runs whose beat is due (R74), listed under their act; none by default. */
     readonly storyRuns?: readonly WaitingStoryRun[];
-    /** In a party: the gate does not start a story run for a party yet (#6488), so their rows do not launch. */
-    readonly inParty?: boolean;
     readonly requestCounts: ReadonlyMap<string, PlaceRequestCounts>;
     /** The rail's filter: only places with requests, story quests included (Story and Free Exploration). */
     readonly noticesOnly: boolean;
@@ -314,13 +310,12 @@ export function actRow(ctx: SetOutListContext, act: CampaignRouteAct): ActRow {
 
 /** A waiting story run as its row, or null for an id that is no story run's. */
 export function storyRunRow(
-    ctx: Pick<SetOutListContext, 't' | 'inParty'>,
+    ctx: Pick<SetOutListContext, 't'>,
     run: WaitingStoryRun,
     act: Pick<CampaignRouteAct, 'act' | 'campaignId'>,
 ): StoryRunRow | null {
     const def = storyRun(run.runId);
     if (!def) return null;
-    const blocked = ctx.inParty === true;
     return {
         kind: 'story-run',
         id: `story-run:${run.runId}`,
@@ -328,9 +323,8 @@ export function storyRunRow(
         campaignId: act.campaignId,
         act: act.act,
         label: storyRunDisplayName(run.runId, ctx.t) ?? def.def.displayName,
-        blurb: ctx.t(blocked ? 'set_out.story_run.party' : def.waitingKey),
+        blurb: ctx.t(def.waitingKey),
         floors: def.def.floors,
-        blocked,
     };
 }
 

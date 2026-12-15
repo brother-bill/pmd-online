@@ -1262,7 +1262,7 @@ heard again only as itself coming home (A4-6c).
 | `chime-verdict` | doc 70 A3-3d | A4-7b |
 | `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
 | `alakazam-charter` | doc 70 §10.1 | A4-6b |
-| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns |
 | `latias-home` | A2-2b | A4-4a lanterns |
 | `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
 | `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
@@ -1557,9 +1557,25 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       says "You came back." (its greeting) and then "That I did not
       predict. …Interesting." once `act4.epilogue.complete` is on the save,
       in place of `heard.intro.1`; each client reads its own save in a
-      party. No chatter or board lines yet (Cubchoo, Pecharunt at the
-      lantern wall, the Kecleon bargain). Post-game slot 2 and campaign
-      beacons are doc 68 §3.10 and §4's.
+      party. Pecharunt stays in the square since 2026-12-15: a
+      `SQUARE_TOWNSFOLK` row (`square-pois.ts`) whose one line set holds
+      on `act4.epilogue.complete`, with no fallback, so it is not there
+      before. There is no lantern wall, so it stands by the Old Well
+      (§21 item 18), on the grass between the well and the plaza's
+      lantern post on v5, and cycles three lines with the lantern it
+      holds wrong told in each. It is not recruitable. Cubchoo's board
+      notice and the Kecleon bargain are built too (2026-12-15, §20):
+      from `act4.epilogue.complete` on, the board pins Cubchoo's note once
+      (`act4-cubchoo`, `board-notices.ts`), and the square's chatter can
+      draw the brothers' four-line haggle (`act4-kecleon-bargain`,
+      `hub-chatter.ts`, the green brother at `shop` first). The bargain
+      pays off the walk's "Eighty. When you're back. Eighty." (A4-4b),
+      which every save hears, so it is not gated on the Kecleon dinner
+      (`kecleon-messages`, §13.1). Corsola already minds her shell stall
+      at Saltlight (`region-maps.ts`). Still missing: the Loyal Three at
+      Lastlight (Okidogi guarding Kirlia's door), since Lastlight stands
+      only Kirlia and Spiritomb. Post-game slot 2 and campaign beacons are
+      doc 68 §3.10 and §4's.
 
 ---
 
@@ -1972,6 +1988,29 @@ back." is not said twice. The new key replaces
 played. The challenge and the outro are unchanged. That ends §18's "who
 called you" thread.
 
+**Pecharunt in the square** (A4-7e, 2026-12-15, written by the builder; the
+owner may rewrite any of them): §10's one line, split over three talks,
+each opening on the lantern it holds wrong, since a talk plays one line
+(`pick: 'cycle'`): `story.square.townsfolk.pecharunt.1` ("(holding a lantern
+upside down) Is it mine?"), `.2` ("(turning the lantern over, the wrong way
+again) It's mine if I let it go? That's stupid.") and `.3` ("(not letting go
+of it) …Okay."). The story browser lists them under "The days after"
+(`act4-ambient`), after the chalk star.
+
+**Cubchoo's notice and the Kecleon bargain** (A4-7e, #6497, 2026-12-15;
+the notice is written by the builder from §10, and the owner may rewrite
+it): `story.act4.epilogue.cubchoo.notice` ("Vast Ice Mountain sings at
+night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have
+a scarf. Unrelated. From Cubchoo"), pinned once on the board. A notice is
+plain text, so the sniffle is spelled into the word, as Cubchoo says it at
+the observatory (`story.region.observatory.cubchoo.1`). The bargain is
+§10's four words verbatim, as ambient chatter that alternates the brothers,
+the green one at the Kecleon shop first:
+`story.chatter.act4-kecleon-bargain.1` ("Eighty.", `shop`), `.2`
+("Seventy-five.", `tmshop`), `.3` ("…Eighty, then.", `shop`) and `.4`
+("Fine.", `tmshop`). The story browser lists both under "The days after"
+(`act4-ambient`), after Pecharunt.
+
 ## §21 Decisions taken by the builder (the owner may revisit)
 
 1. **A4-0a was trimmed** to the map, the margin note and the road: there
@@ -2050,6 +2089,14 @@ called you" thread.
     sourced sound lands; it is played in the farewell and on the hill.
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
+18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
+    2026-12-15). §10 puts it "in the square, by the lantern wall", but the
+    server-backed wall of doc 20 §6 was never built (its closed vocabulary
+    is #6496). So it stands on the verge beside the Old Well
+    (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
+    lantern post, and the lantern it holds is told in the words of each
+    line ("(holding a lantern upside down) Is it mine?"), not drawn. When a
+    lantern wall exists, moving the row there is a change of its point.
 
 
 ## §22 The owner's dialogue pass (#5072 R30, R31, R60, R61; 2026-11-29)
@@ -2618,10 +2665,11 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   The credits roll is built (2026-12-14, §9), item 3's dotted road on the
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
-- #6497 **The ambient epilogue** (A4-7e, §10): chatter and board lines
-  for Cubchoo, Pecharunt at the lantern wall and the Kecleon bargain. The
-  chalk star is built (2026-12-15, §15 item 20), and so is Mewtwo's
-  revisit line (2026-12-15, §20).
+- #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
+  Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's
+  revisit line, Pecharunt in the square (by the Old Well, §21 item 18),
+  Cubchoo's board notice and the Kecleon bargain are built (2026-12-15,
+  §15 item 20 and §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left

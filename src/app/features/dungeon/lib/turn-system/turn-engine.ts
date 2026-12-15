@@ -176,7 +176,8 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, PLAIN_SEED_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
@@ -2899,11 +2900,34 @@ export class TurnEngine implements TurnEngineContext {
         // Cud Chew: a berry eaten last turn comes back at this turn's end.
         if (this.playerAdapter.stats.hp > 0) this.itemHandler.chewCud(this.playerAdapter, this);
 
+        this.rollNoSlipCap();
+
         await this.tickAllyStatuses();
 
         if (!(await this.applyPartyWeatherChip())) return false;
         this.applyNaturalRegen();
         return true;
+    }
+
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12, #6643): while the leader or a
+     * local ally standing on the floor holds one, each personal turn has
+     * `BALANCE.noSlipCapStickyChancePerTurn` of gluing one clean bag pile
+     * down, through the Sticky Trap's own `makeRandomItemSticky`. The item
+     * is read through `heldBonuses`, so a Klutz holder's cap does nothing.
+     *
+     * Both draws ride the seeded stream (doc 10 §2), and nothing is drawn
+     * while nobody holds one, so every floor without a cap keeps the
+     * stream it had. The bag and the team are this client's own, so in a
+     * party only the holder's player rolls, the way Collector's box is
+     * rolled only on the KO'ing player's screen.
+     */
+    private rollNoSlipCap(): void {
+        const team = [this.playerAdapter, ...this.getAllAllies()];
+        if (!team.some(body => body.stats.hp > 0 && heldBonuses(body)?.bagTurnsSticky)) return;
+        if (gameplayRng() >= BALANCE.noSlipCapStickyChancePerTurn) return;
+        const stuck = this.store.makeRandomItemSticky();
+        if (stuck) this.addMessage(LOOKALIKE_LOG.sticky, { item: getItemDef(stuck)?.name ?? stuck });
     }
 
     /** Whether `entity` is standing on a wall tile (DmaType 0). */
@@ -4823,6 +4847,36 @@ export class TurnEngine implements TurnEngineContext {
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: ally.id, itemKey });
         this.store.syncEntities(this.snapshotEntities());
         this.onAllyRevived?.(ally);
+        return true;
+    }
+
+    /**
+     * Reviser Seed (a lookalike, doc 06 §3.12, #6643), the faint half Item
+     * Master gives a held Reviver Seed, answered the Reviser's way: the
+     * revive line, then the ally bursts out laughing and faints again. It
+     * stays fainted, and the seed in its hand becomes a Plain Seed (held,
+     * not stuck), persisted through `ITEM_GIVEN` like any new item in a hand.
+     *
+     * The same guards as `reviveFromHeldSeed`: an ally with Item Master, a
+     * seed that is not stuck, and no Klutz (`workingHeldItem`). The seed is
+     * a `lookalike` effect, never a `revive`, so the real revive path, the
+     * leader's intercept and the bag's prompt all keep refusing it.
+     */
+    private reviseFromHeldSeed(ally: DungeonEntity): boolean {
+        if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        const itemKey = workingHeldItem(ally);
+        const def = itemKey ? getItemDef(itemKey) : undefined;
+        if (def?.effect.kind !== 'lookalike' || def.effect.variant !== 'reviser') return false;
+        const name = who(ally);
+        this.addMessage(LOOKALIKE_LOG.reviser.revived, { name, item: def.name });
+        this.addMessage(LOOKALIKE_LOG.reviser.laughing, { name });
+        ally.heldItem = PLAIN_SEED_ITEM_ID;
+        ally.heldItemSticky = false;
+        this.addMessage(LOOKALIKE_LOG.reviser.plain, {
+            item: def.name,
+            result: getItemDef(PLAIN_SEED_ITEM_ID)?.name ?? PLAIN_SEED_ITEM_ID,
+        });
+        EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: PLAIN_SEED_ITEM_ID, returnedItemKey: null });
         return true;
     }
 
@@ -9403,11 +9457,15 @@ export class TurnEngine implements TurnEngineContext {
         // Item Master IQ: an ally's own held Reviver Seed goes first, and
         // asks nothing — it is the ally's to use.
         if (this.reviveFromHeldSeed(defeated)) return;
+        // A held Reviser Seed "revives" it, and it faints again laughing:
+        // it stays down, so the bag's seed is not offered for that faint.
+        const laughedOff = this.reviseFromHeldSeed(defeated);
 
         // Ally faint + a Reviver Seed in the bag: ASK before spending it
         // (the leader's own faint still auto-consumes, sync path). Solo-only
         // by construction — party runs are leader-only (doc 10 §1).
         if (
+            !laughedOff &&
             defeated.isAlly &&
             defeated.stats.hp <= 0 &&
             this.onConfirmAllyRevive &&

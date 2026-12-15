@@ -1,0 +1,262 @@
+import { describe, expect, it, vi } from 'vitest';
+import { TestBed } from '@angular/core/testing';
+import { signal } from '@angular/core';
+import { TranslationService } from '@singularity/ngx-utils';
+import { eggHatchDueAt } from '@singularity/pmd-contracts';
+import { DatabaseService, type PmdRosterEntry, type PmdTownRecords } from '../../../core/services/database/database.service';
+import { fakeDatabaseService } from '../../../core/services/database/database.testing';
+import { ServerClock } from '../../../core/services/clock/server-clock.service';
+import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
+import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { RegistryService, type EggMint } from '../../../core/services/registry/registry.service';
+import { SaveService } from '../../../core/services/save/save.service';
+import { ScreenNoticeService } from '../../../core/services/screen-notice/screen-notice.service';
+import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
+import type { PmdEgg } from '../../../shared/lib/records/egg-records';
+import { hatchRosterId } from '../lib/eggs/egg-hatch';
+import { EggHatchService, eggMissionId } from './egg-hatch.service';
+import { EggService, provideCarriedEgg } from './egg.service';
+
+/**
+ * The hatch (doc 91 §2.3, §4, EG-6) over the real save layer and the real
+ * egg service: the roster write, the Egg's record and the bag's `egg` row.
+ * The register is a stand-in answering as `pmdMintEgg` would.
+ *
+ * "A stored Egg gains no steps" is the walk's rule, pinned where it is made:
+ * `egg-walk.spec.ts` (no step counts without an `egg` row in the run's bag)
+ * and `egg-records.spec.ts` (`withEggSteps` adds nothing to an Egg in storage).
+ */
+
+/** 09:00 New York on 15 December: due at 02:00 on the 17th. */
+const ARRIVED = Date.parse('2026-12-15T14:00:00Z');
+const DUE = eggHatchDueAt(new Date(ARRIVED)).getTime();
+
+const WAITING: PmdEgg = {
+    id: 'mission:daily-2026-12-15-3:egg',
+    species: 'Pichu',
+    gender: 'F',
+    floor: 4,
+    receivedAt: ARRIVED,
+    place: 'bag',
+    steps: 250,
+    state: 'waiting',
+    rosterId: null,
+    itemId: null,
+    hatchedAt: null,
+};
+
+interface Setup {
+    egg?: PmdEgg;
+    inBag?: boolean;
+    now?: number;
+    trusted?: boolean;
+    mint?: EggMint;
+}
+
+function setup(seed: Setup = {}) {
+    const egg = seed.egg ?? WAITING;
+    const fake = fakeDatabaseService({
+        profile: [{ id: 'main', rankPoints: 0, money: 0, storyFlags: {}, updatedAt: '' }],
+        bag: (seed.inBag ?? egg.place === 'bag') ? [{ itemId: EGG_ITEM_ID, qty: 1 }] : [],
+        townRecords: [
+            {
+                id: 'main',
+                pendingRegistrations: [],
+                pendingReleases: [],
+                pendingRunReports: [],
+                pendingPrizes: [],
+                collectedIds: [],
+                updatedAt: '',
+                eggs: { v: 1, eggs: [egg] },
+            },
+        ],
+    });
+    const now = signal(seed.now ?? DUE);
+    const trusted = signal(seed.trusted ?? true);
+    const mintEgg = vi.fn(async (): Promise<EggMint> => seed.mint ?? { kind: 'signed-out' });
+    const recordMinted = vi.fn(async () => undefined);
+    const grant = vi.fn(async () => 'bag' as const);
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        providers: [
+            { provide: DatabaseService, useValue: fake.service },
+            { provide: ServerClock, useValue: { now: () => new Date(now()), trusted } },
+            { provide: RegistryService, useValue: { mintEgg, recordMinted } },
+            { provide: ItemGrantService, useValue: { grant } },
+            { provide: TranslationService, useValue: { instant: (key: string) => key } },
+            { provide: CrashReportService, useValue: { reportRejection: () => (error: unknown) => { throw error; } } },
+            provideCarriedEgg(),
+        ],
+    });
+    const c = fake.collections;
+    return {
+        hatch: TestBed.inject(EggHatchService),
+        eggs: TestBed.inject(EggService),
+        save: TestBed.inject(SaveService),
+        notices: TestBed.inject(ScreenNoticeService),
+        now,
+        trusted,
+        mintEgg,
+        recordMinted,
+        grant,
+        roster: () => c.pmdRoster.rows as unknown as PmdRosterEntry[],
+        stored: () => (c.pmdTownRecords.rows[0] as unknown as PmdTownRecords).eggs as { eggs: PmdEgg[] },
+        bagEggs: () => (c.pmdBag.rows as { itemId: string; qty: number }[]).find(row => row.itemId === EGG_ITEM_ID)?.qty ?? 0,
+    };
+}
+
+describe('EggHatchService.hatch (doc 91 §2.3, §4)', () => {
+    it('hatches a due Egg at level 1 into storage, with its gender, and takes the Egg out of the bag and the record', async () => {
+        const h = setup();
+        const outcome = await h.hatch.hatch();
+        expect(outcome.kind).toBe('hatched');
+        if (outcome.kind !== 'hatched') return;
+        const [pokemon] = h.roster();
+        expect(pokemon).toMatchObject({ id: hatchRosterId(WAITING), species: 'Pichu', level: 1, xp: 0, gender: 'F', partySlot: -1 });
+        expect(pokemon.registered).toBeUndefined();
+        expect(pokemon.moves.length).toBeGreaterThan(0);
+        expect(pokemon.moves.length).toBeLessThanOrEqual(4);
+        for (const move of outcome.eggMoves) expect(pokemon.moves).toContain(move);
+        // A female Pichu never brings a Thundershard (§6), so nothing binds and the record is empty.
+        expect(outcome.itemId).toBeNull();
+        expect(h.stored().eggs).toEqual([]);
+        expect(h.bagEggs()).toBe(0);
+        expect(await h.eggs.waiting()).toBeNull();
+    });
+
+    it('hatches nothing at 249 steps', async () => {
+        const h = setup({ egg: { ...WAITING, steps: 249 } });
+        expect(await h.hatch.hatch()).toEqual({ kind: 'not-ready' });
+        expect(h.roster()).toEqual([]);
+        expect((await h.eggs.waiting())?.steps).toBe(249);
+    });
+
+    it('hatches nothing before its roll, nor on a moved device clock the server has not vouched for', async () => {
+        const early = setup({ now: DUE - 1 });
+        expect(await early.hatch.hatch()).toEqual({ kind: 'not-ready' });
+        // The device says a month on; the server's clock is not trusted.
+        const moved = setup({ now: DUE + 30 * 86_400_000, trusted: false });
+        expect(await moved.hatch.hatch()).toEqual({ kind: 'not-ready' });
+        expect(moved.roster()).toEqual([]);
+        expect(moved.mintEgg).not.toHaveBeenCalled();
+    });
+
+    it('hatches from the Eggs tab as from the bag', async () => {
+        const h = setup({ egg: { ...WAITING, place: 'storage' }, inBag: false });
+        expect((await h.hatch.hatch()).kind).toBe('hatched');
+        expect(h.roster()).toHaveLength(1);
+    });
+
+    it('waits at the roster cap, and the Egg is not lost', async () => {
+        const h = setup();
+        vi.spyOn(h.save, 'canAddToRoster').mockResolvedValue(false);
+        expect(await h.hatch.hatch()).toEqual({ kind: 'roster-full' });
+        expect(h.roster()).toEqual([]);
+        expect(await h.eggs.waiting()).toMatchObject({ id: WAITING.id });
+        expect(h.bagEggs()).toBe(1);
+    });
+
+    it('takes the register’s uuid and coat for a signed-in player, and asks with the notice and species', async () => {
+        const h = setup({
+            mint: {
+                kind: 'minted',
+                pokemon: {
+                    id: '0b8a3a9e-5e7c-4b8e-9b55-3f1f2b0c9d11',
+                    species: 'Pichu',
+                    shiny: true,
+                    createdAt: '2026-12-17T07:05:00.000Z',
+                } as Extract<EggMint, { kind: 'minted' }>['pokemon'],
+            },
+        });
+        const outcome = await h.hatch.hatch();
+        expect(h.mintEgg).toHaveBeenCalledWith('daily-2026-12-15-3', 'Pichu');
+        expect(outcome).toMatchObject({ kind: 'hatched', registered: true });
+        expect(h.roster()[0]).toMatchObject({
+            id: '0b8a3a9e-5e7c-4b8e-9b55-3f1f2b0c9d11',
+            shiny: true,
+            registered: true,
+            registeredAt: '2026-12-17T07:05:00.000Z',
+        });
+        expect(h.recordMinted).toHaveBeenCalledWith('0b8a3a9e-5e7c-4b8e-9b55-3f1f2b0c9d11');
+    });
+
+    it('keeps the Egg when the register says not yet or cannot be reached', async () => {
+        for (const kind of ['not-yet', 'unreachable'] as const) {
+            const h = setup({ mint: { kind } });
+            expect(await h.hatch.hatch()).toEqual({ kind: kind === 'not-yet' ? 'register-not-yet' : 'register-unreachable' });
+            expect(h.roster()).toEqual([]);
+            expect(await h.eggs.waiting()).toMatchObject({ id: WAITING.id });
+        }
+    });
+
+    it('hatches unregistered when the register will never mint this Egg (a guest turned it in)', async () => {
+        const h = setup({ mint: { kind: 'refused' } });
+        expect(await h.hatch.hatch()).toMatchObject({ kind: 'hatched', registered: false });
+        expect(h.roster()[0].id).toBe(hatchRosterId(WAITING));
+    });
+
+    it('hatches the same Pokémon once when a cut-off hatch is retried', async () => {
+        const h = setup();
+        const markHatched = vi.spyOn(h.eggs, 'markHatched').mockRejectedValueOnce(new Error('tab closed'));
+        await expect(h.hatch.hatch()).rejects.toThrow('tab closed');
+        expect(h.roster()).toHaveLength(1);
+        markHatched.mockRestore();
+        const again = await h.hatch.hatch();
+        expect(again.kind).toBe('hatched');
+        expect(h.roster()).toHaveLength(1);
+        expect(await h.eggs.waiting()).toBeNull();
+    });
+
+    it('hatches once for two presses at once', async () => {
+        const h = setup();
+        const [a, b] = await Promise.all([h.hatch.hatch(), h.hatch.hatch()]);
+        expect(a).toBe(b);
+        expect(h.roster()).toHaveLength(1);
+    });
+
+    it('has nothing to hatch when the Egg the record names is in no bag (lost to a collapse)', async () => {
+        const none = setup({ egg: { ...WAITING, place: 'bag' }, inBag: false });
+        expect(await none.hatch.hatch()).toEqual({ kind: 'none' });
+    });
+});
+
+describe('the egg item (doc 91 §6)', () => {
+    it('binds a male Pichu’s Thundershard to it, and holds the item until it has a registry row', async () => {
+        // Find an Egg whose draw brings the item at the shipped chance.
+        let found: { id: string } | null = null;
+        const { hatchItem, eggSeed } = await import('../lib/eggs/egg-hatch');
+        for (let i = 0; i < 50 && !found; i++) {
+            const id = `mission:daily-x-${i}:egg`;
+            if (hatchItem({ species: 'Pichu', gender: 'M' }, eggSeed(id))) found = { id };
+        }
+        expect(found).not.toBeNull();
+        const h = setup({ egg: { ...WAITING, id: found!.id, gender: 'M', floor: 3 } });
+        const outcome = await h.hatch.hatch();
+        expect(outcome).toMatchObject({ kind: 'hatched', itemId: 'thundershard', itemGiven: false });
+        const [binding] = h.stored().eggs;
+        expect(binding).toMatchObject({ id: found!.id, state: 'hatched', rosterId: h.roster()[0].id, itemId: 'thundershard' });
+        expect(binding.itemGiven).toBeUndefined();
+        // No registry row for it yet (EG-7): nothing is granted, at the hatch or at hub entry.
+        await h.hatch.deliverOwedItems();
+        expect(h.grant).not.toHaveBeenCalled();
+    });
+});
+
+describe('the notice back in town (doc 91 §2.3)', () => {
+    it('says once per Egg that it is about to hatch, and nothing for an Egg not ready', async () => {
+        const h = setup();
+        expect(await h.hatch.noticeIfReady()).toBe(true);
+        expect(h.notices.current()?.text).toBe('story.eggs.notice.moving');
+        expect(await h.hatch.noticeIfReady()).toBe(false);
+        const early = setup({ now: DUE - 1 });
+        expect(await early.hatch.noticeIfReady()).toBe(false);
+        expect(early.notices.current()).toBeNull();
+    });
+});
+
+describe('eggMissionId', () => {
+    it('reads the notice back out of the grant id, and nothing else', () => {
+        expect(eggMissionId('mission:daily-2026-12-15-3:egg')).toBe('daily-2026-12-15-3');
+        expect(eggMissionId('egg')).toBeNull();
+    });
+});

@@ -104,10 +104,12 @@ export {
     MAX_IQ,
     gummiIqGain,
     iqGainFor,
+    speciesIqGain,
     clampIq,
     iqStars,
     iqLabel,
 } from './pmd-gummi';
+export { isOneOfSpecies } from './species-gate';
 
 // IQ groups + skills
 export type { IqSkill } from './pmd-iq';

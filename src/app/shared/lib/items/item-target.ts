@@ -290,6 +290,8 @@ export function partyTargetRow(
         // an Oren Berry offered to a Pokémon at full HP is refused as an
         // Oran Berry would be. With no targeted counterpart (the Gravelyrock
         // looks like ammunition) it is the level, the row's plain glance.
+        // The Mix Elixir too: every row is the Max Elixir's, a Linoone's or
+        // not, as Explorers of Sky shows nothing (owner, 2026-12-15).
         case 'lookalike': {
             const counterpart = lookalikeCounterpart(def);
             return counterpart && itemNeedsPartyTarget(counterpart)

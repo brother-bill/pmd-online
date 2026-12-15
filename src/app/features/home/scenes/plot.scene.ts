@@ -7301,6 +7301,16 @@ export class PlotScene extends DistrictScene {
         };
     }
 
+    /**
+     * No ghost is culled here (`DistrictScene.ghostViewRect`): the camp's
+     * and the house's 3D views draw every visitor from its 2D body
+     * (`peerGhostDrawn`) under their own camera, so a body hidden off the
+     * Phaser camera's view would drop out of them.
+     */
+    protected override ghostViewRect(): undefined {
+        return undefined;
+    }
+
     /** Our walker as both frames report it, in world px; undefined with no sprite. */
     private leaderFrame(): (WorldActor & { running: boolean; sitting: boolean }) | undefined {
         const sprite = this.player?.sprite;

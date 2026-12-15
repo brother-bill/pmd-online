@@ -1870,20 +1870,14 @@ const ACT2: ScriptSection = {
             beatId: 'act2.rascal-chase',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...table(L_OFFER.company, ACT2_SQUARE_CAST), stage('Nothing is asked: the chase is for two.')],
-                    [
-                        choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
-                            go: [
-                                stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
-                                ...table(L_OFFER.go, ACT2_SQUARE_CAST),
-                                stage('Into the back lanes (the story run).'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
-                        }, 'partner'),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                    go: [
+                        stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
+                        ...table(L_OFFER.go, ACT2_SQUARE_CAST),
+                        stage('Into the back lanes (the story run; in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2372,24 +2366,18 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-chime-climb',
             title: 'Up to the waystation',
-            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.',
+            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).',
             beatId: 'act3.chime',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...t3(A3.climb.company), stage('Nothing is asked: the climb is for two.')],
-                    [
-                        choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
-                            go: [
-                                stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
-                                ...t3(A3.climb.go),
-                                stage('Into the Skyreach story run.'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
-                        }, 'partner'),
+                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                    go: [
+                        stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
+                        ...t3(A3.climb.go),
+                        stage('Into the Skyreach story run (in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2624,6 +2612,13 @@ const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
               }
             : line,
     );
+/** A4-7e's Kecleon bargain (`act4-kecleon-bargain` in hub-chatter.ts): the green brother at `shop` first, then the TM shop's, in turn. */
+const KECLEON_BARGAIN: readonly SceneLine[] = [
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.1' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.2' },
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.3' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.4' },
+];
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_SPEAKERS);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
@@ -3048,10 +3043,18 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ambient',
             title: 'The days after',
-            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.",
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.",
             entries: [
                 stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
                 ...CHALK_STAR_LINES.map(narrator),
+                stage('Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn.'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.1'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.2'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.3'),
+                stage('The job board, once: a notice from Cubchoo.'),
+                narrator('story.act4.epilogue.cubchoo.notice'),
+                stage("Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."),
+                ...t4(KECLEON_BARGAIN).map(line => ({ ...line, bubble: true as const })),
             ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
