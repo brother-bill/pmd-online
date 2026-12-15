@@ -20715,7 +20715,16 @@
                 "no_answer": "Sin respuesta",
                 "pending": "Invitación enviada",
                 "ready": "Listo",
-                "you": "Tú"
+                "you": "Tú",
+                "in_dungeon_at": "En {{place}}, no vendrá"
+            },
+            "join": {
+                "one": "Unirse a {{name}} en {{place}}",
+                "many": "Unirse a {{name}} +{{others}} en {{place}}",
+                "party": "Unirse a tu grupo",
+                "aria": "{{label}}: una expedición en curso con {{members}}",
+                "party_aria": "{{label}}: una expedición en curso en {{floor}} con {{members}}",
+                "separator": ", "
             }
         },
         "kicker": {

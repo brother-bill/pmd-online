@@ -20715,7 +20715,16 @@
                 "no_answer": "返事なし",
                 "pending": "おさそい済み",
                 "ready": "じゅんびOK",
-                "you": "きみ"
+                "you": "きみ",
+                "in_dungeon_at": "{{place}}にいるので来られない"
+            },
+            "join": {
+                "one": "{{place}}の{{name}}に合流",
+                "many": "{{place}}の{{name}}たち（+{{others}}）に合流",
+                "party": "パーティに合流",
+                "aria": "{{label}}（進行中の探検：{{members}}）",
+                "party_aria": "{{label}}（進行中の探検・{{floor}}：{{members}}）",
+                "separator": "、"
             }
         },
         "kicker": {
