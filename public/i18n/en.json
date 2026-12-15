@@ -16159,6 +16159,12 @@
                     "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
                     "5": "Bring him back.",
                     "6": "We will."
+                },
+                "come": {
+                    "1": "Come with us.",
+                    "2": "(a long pause; he looks up, at the bird on his head) …Bird stays.",
+                    "3": "Chirp!",
+                    "4": "Yes. Come."
                 }
             },
             "harrowfield": {
@@ -17014,7 +17020,8 @@
                 "voice": {
                     "0": "From far below, up the stairs, comes a giggle: \"Ehehe~. Twenty more. I can hear you remembering, all the way down here. It's SO loud.\"",
                     "1": "That's the giggle from the hill. The night of the bell. It's been listening the whole time."
-                }
+                },
+                "three": "(no chime at all) One, two, three. Good."
             },
             "pecharunt": {
                 "first": {
@@ -17478,6 +17485,26 @@
                 "chime-bell": {
                     "name": "Chime's Bell",
                     "desc": "Chime's own small bell, given to {{partner}} with an apology. It rings. Chime says that's a selling point."
+                }
+            },
+            "tyranitar": {
+                "paths": {
+                    "join": {
+                        "1": "Walking. Together.",
+                        "2": "You came! Is Starly minding the stone?",
+                        "3": "Bird counts.",
+                        "4": "Chains. Break.",
+                        "5": "Then let's go and break one."
+                    }
+                },
+                "chasm": {
+                    "join": {
+                        "1": "Down. Far.",
+                        "2": "It's forty floors to the bottom. …Are you sure?",
+                        "3": "(holding up the spoon) For Alakazam.",
+                        "4": "Bottom's yours.",
+                        "5": "Then we'll bring him up to you."
+                    }
                 }
             }
         },
