@@ -1191,6 +1191,20 @@ export const BALANCE = {
      */
     townGhostLabelRefreshMs: 500,
     /**
+     * How far past the camera's view (world px, each side) a square ghost
+     * still counts as in view and is drawn and animated (`ghost-view.ts`,
+     * #5460 step 2). About a long floating label's width: the label hangs
+     * centered over the feet, which are the point tested, so a body whose
+     * feet are just off screen can still have half its name on it.
+     */
+    townGhostCullMarginPx: 80,
+    /**
+     * The band (world px) past `townGhostCullMarginPx` that a ghost already
+     * in view must also cross before it is culled. A ghost standing or
+     * pacing on the edge stays drawn rather than flickering in and out.
+     */
+    townGhostCullHysteresisPx: 24,
+    /**
      * How far in the past a peer's ghost is drawn (`GhostTrack`,
      * `features/town/lib/ghost-motion`): the square's and every district's,
      * the plot's and the Stadium's. Entity interpolation needs the next
