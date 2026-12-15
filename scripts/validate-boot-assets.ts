@@ -19,6 +19,10 @@
  * Every one of these has a fallback in the app, and that is why this is a
  * gate: a fallback that always fires is a missing asset nobody sees.
  *
+ * Requests go through `scripts/assets/cdn-retry.ts`: a miss counts only when
+ * it repeats, a 429 from the CDN's rate limit is waited out, and a file that
+ * never got an answer fails as "not checked", never as missing.
+ *
  * Run: node --experimental-transform-types --import ./scripts/ts-extension-resolver.mjs scripts/validate-boot-assets.ts
  * Env: ASSET_BASE_URL (default https://assets.tahatime.com), SKIP_CDN=1 to skip.
  */
@@ -35,6 +39,7 @@ import { UI_SFX_ASSETS } from '../src/app/shared/config/ui-sfx.config.ts';
 import { MENU_BORDER_PATH } from '../src/app/shared/config/menu-border.config.ts';
 import { PENDING_UPLOAD } from './assets/asset-refs.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
 
 const ASSET_BASE = assetBase();
 
@@ -57,26 +62,11 @@ const paths = [
     ]),
 ];
 
-/**
- * HEAD with retries, as validate-dungeon-registry.ts: a single CDN blip
- * must not fail CI, so only a miss that repeats 3× counts.
- */
-async function headOk(url: string): Promise<boolean> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
-        try {
-            const res = await fetch(url, { method: 'HEAD' });
-            if (res.ok) return true;
-        } catch {
-            // network throw → retry
-        }
-    }
-    return false;
-}
-
-const absent = (
-    await Promise.all(paths.map(async path => ((await headOk(`${ASSET_BASE}/${path}`)) ? null : path)))
-).filter((path): path is string => path !== null);
+const cdn = defaultCdnClient();
+const answers = await Promise.all(paths.map(async path => ({ path, answer: await cdn.request(`${ASSET_BASE}/${path}`) })));
+const absent = answers.filter(({ answer }) => answer.kind === 'absent').map(({ path }) => path);
+// A 429 that outlasted every wait, or no answer at all, says nothing about the file.
+const unchecked = answers.filter(({ answer }) => isUnchecked(answer));
 
 // A key waiting on the owner's upload (`PENDING_UPLOAD`) is reported, not
 // failed: the boot leaves a 404 out at once rather than waiting on it
@@ -87,10 +77,14 @@ for (const path of absent.filter(key => Object.hasOwn(PENDING_UPLOAD, key))) {
 }
 const missing = absent.filter(key => !Object.hasOwn(PENDING_UPLOAD, key));
 
+if (unchecked.length > 0) {
+    console.error(`✗ ${unchecked.length} boot asset(s) could not be checked on ${ASSET_BASE} (not missing; run it again):`);
+    for (const { path, answer } of unchecked) console.error(`  - ${path}: ${describeAnswer(answer)}`);
+}
 if (missing.length > 0) {
     console.error(`✗ ${missing.length} boot asset(s) missing on ${ASSET_BASE}:`);
     for (const path of missing) console.error(`  - ${path}`);
     console.error('Upload them (the owner\'s step) or drop the load that asks for them.');
-    process.exit(1);
 }
+if (unchecked.length > 0 || missing.length > 0) process.exit(1);
 console.log(`✓ ${paths.length} boot assets on ${ASSET_BASE}`);

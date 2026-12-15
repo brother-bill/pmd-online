@@ -18,6 +18,7 @@ import {
     parseLoadavg,
     parsePsi,
     parseProcStat,
+    quotaCgroup,
     topConsumers,
     topLevelCgroup,
     type CgroupReading,
@@ -66,7 +67,8 @@ export class HostSampler {
     constructor(private readonly paths: HostPaths = REAL_PATHS) {
         const own = cgroupV2Path(read(path.join(paths.proc, 'self/cgroup')));
         this.own = own && own !== '/' ? own : undefined;
-        this.slice = topLevelCgroup(this.own);
+        this.slice = quotaCgroup(this.own, cgroup => read(this.cgroupFile(cgroup, 'cpu.max')));
+        const top = topLevelCgroup(this.own);
         const weight = (cgroup: string | undefined) => {
             const value = cgroup ? Number(read(this.cgroupFile(cgroup, 'cpu.weight'))?.trim()) : NaN;
             return Number.isFinite(value) ? value : undefined;
@@ -86,6 +88,11 @@ export class HostSampler {
         if (sliceWeight !== undefined) meta.sliceWeight = sliceWeight;
         const ownWeight = weight(this.own);
         if (ownWeight !== undefined) meta.ownWeight = ownWeight;
+        if (top && top !== this.slice) {
+            meta.top = top;
+            const topWeight = weight(top);
+            if (topWeight !== undefined) meta.topWeight = topWeight;
+        }
         if (nice !== undefined) meta.nice = nice;
         this.meta = meta;
     }

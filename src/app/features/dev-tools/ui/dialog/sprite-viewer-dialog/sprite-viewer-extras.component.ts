@@ -12,8 +12,13 @@ import type { PortraitVariant } from '../../../../../shared/lib/portraits/portra
 import { DungeonLoaderService } from '../../../../dungeon/lib/dungeon-renderer/dungeon-loader.service';
 import { DEV_DUNGEON_TILESETS } from '../../../lib/sprite-viewer/dev-tilesets';
 
-/** How many particles or tilesets a filter lists at once. */
-const LIST_LIMIT = 12;
+/**
+ * How many particles a filter lists at once (the particle manifest runs to
+ * hundreds). The dungeon tilesets are not capped: all of
+ * `DEV_DUNGEON_TILESETS` is listed in a scroll area of its own (owner
+ * 2026-12-14: with the first 12 only, a tileset had to be searched for).
+ */
+const PARTICLE_LIST_LIMIT = 12;
 
 /**
  * The species' portraits (emotions) for the variant on the stage: what the
@@ -152,14 +157,14 @@ export class SpriteViewerPortraitsComponent {
                 }
             </ul>
 
-            <label class="field-label" for="sprite-viewer-tileset-search">{{ 'spriteViewer.live.tileset' | translate }}</label>
+            <label id="sprite-viewer-tileset-label" class="field-label" for="sprite-viewer-tileset-search">{{ 'spriteViewer.live.tileset' | translate }}</label>
             <input
                 id="sprite-viewer-tileset-search"
                 type="search"
                 class="search"
                 [value]="tilesetQuery()"
                 (input)="tilesetQuery.set($any($event.target).value)" />
-            <div class="chips" data-testid="sprite-viewer-tilesets">
+            <div class="chips tileset-chips" role="group" aria-labelledby="sprite-viewer-tileset-label" data-testid="sprite-viewer-tilesets">
                 @for (name of shownTilesets(); track name) {
                     <button type="button" libGameBtn variant="secondary" (click)="applyTileset(name)">{{ name }}</button>
                 }
@@ -178,6 +183,11 @@ export class SpriteViewerPortraitsComponent {
             .rows li { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
             .rows .name { flex: 1 1 8em; font-size: 0.8125rem; line-height: 1.3; word-break: break-all; }
             .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+            /* Every tileset is listed, so the chips scroll in a box of their
+               own. Each chip is a button, so Tab and the pad reach every one
+               and the browser scrolls the focused chip into view; the inset
+               keeps the game focus ring inside the clipped box. */
+            .tileset-chips { max-height: 14rem; overflow-y: auto; align-content: flex-start; padding: 3px; }
         `,
     ],
 })
@@ -195,12 +205,12 @@ export class SpriteViewerLiveComponent {
     protected readonly particleQuery = signal('');
     protected readonly shownParticles = computed(() => {
         const q = this.particleQuery().trim().toLowerCase();
-        return this.particles().filter(key => !q || key.toLowerCase().includes(q)).slice(0, LIST_LIMIT);
+        return this.particles().filter(key => !q || key.toLowerCase().includes(q)).slice(0, PARTICLE_LIST_LIMIT);
     });
     protected readonly tilesetQuery = signal('');
     protected readonly shownTilesets = computed(() => {
         const q = this.tilesetQuery().trim().toLowerCase();
-        return DEV_DUNGEON_TILESETS.filter(name => !q || name.toLowerCase().includes(q)).slice(0, LIST_LIMIT);
+        return DEV_DUNGEON_TILESETS.filter(name => !q || name.toLowerCase().includes(q));
     });
     /** What the last tileset pick did, as an i18n key and its name. */
     private readonly tileset = signal<{ key: string; name: string } | null>(null);

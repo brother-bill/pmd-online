@@ -123,11 +123,17 @@ describe('EggService.receive (doc 91 §3.4)', () => {
         expect((await h.eggs.waiting())?.place).toBe('bag');
     });
 
-    it('takes a new Egg once the last one was lost (record in the bag, no item carried)', async () => {
+    it('takes a new Egg once the last one was lost to a collapse (record in the bag, no item carried, §2.4 Q1 B)', async () => {
         const h = setup({ eggs: [WAITING] });
         expect(await h.eggs.waiting()).toBeNull();
         expect(await h.eggs.receive({ ...NEW_EGG, id: 'mission:d2:egg' })).toBe('bag');
         expect(h.stored()?.eggs.map(egg => egg.id)).toEqual(['mission:d2:egg']);
+    });
+
+    it('keeps the Egg a frozen run carries through a rescue, steps and arrival whole (§2.4)', async () => {
+        const h = setup({ eggs: [WAITING], runEgg: true });
+        expect(await h.eggs.waiting()).toEqual(WAITING);
+        expect(await h.eggs.walking()).toEqual({ id: WAITING.id, steps: WAITING.steps, goal: BALANCE.eggs.hatchSteps });
     });
 
     it('counts an Egg in a parked run\'s bag as held', async () => {

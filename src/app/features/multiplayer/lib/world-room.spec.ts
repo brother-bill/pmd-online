@@ -1,8 +1,9 @@
-import { WORLD_PROTOCOL_VERSION, mulberry32 } from '@singularity/pmd-contracts';
+import { WORLD_PROTOCOL_VERSION, WORLD_REGION_ROOMS, mulberry32, type WorldRoomKey } from '@singularity/pmd-contracts';
 import type { DataPayload } from 'trystero';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeWorldSocket as FakeSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
 import { WorldRoom, WorldTicketRefusal, worldRoomKeyFor, type WorldRoomStatus } from './world-room';
+import { REGION_MAPS, regionZoneId } from '../../town/scenes/region/region-maps';
 
 /**
  * `WorldRoom` against a fake socket: the tests play the relay's side of doc 50
@@ -68,7 +69,7 @@ function harness(getTicket = vi.fn(() => Promise.resolve('ticket-1')), random: (
     }
     const socket = (): FakeSocket => sockets.at(-1)!;
     /** Connect, get welcomed, and stand in `key` with `peers` already there. */
-    async function openIn(key: 'hub' | 'north' | 'restaurant' | null, peers: { id: string; d: object }[] = []) {
+    async function openIn(key: WorldRoomKey | null, peers: { id: string; d: object }[] = []) {
         await vi.advanceTimersByTimeAsync(0);
         room.setRoom(key);
         socket().open();
@@ -106,9 +107,23 @@ describe('WorldRoom (doc 50 §7)', () => {
         });
 
         it('maps presence locations to relay rooms, and dungeon and plot to none', () => {
-            expect(worldRoomKeyFor('north')).toBe('north');
-            expect(worldRoomKeyFor('dungeon')).toBeNull();
-            expect(worldRoomKeyFor('plot')).toBeNull();
+            expect(worldRoomKeyFor('north', '')).toBe('north');
+            expect(worldRoomKeyFor('hub', undefined)).toBe('hub');
+            expect(worldRoomKeyFor('dungeon', '')).toBeNull();
+            expect(worldRoomKeyFor('plot', '')).toBeNull();
+        });
+
+        it('maps a region map (zone + region:<id>) to that region\'s room, and every other zone to none (doc 68 §5)', () => {
+            expect(worldRoomKeyFor('zone', 'region:the-sealed-coast')).toBe('region:the-sealed-coast');
+            expect(worldRoomKeyFor('zone', 'region:evensong')).toBe('region:evensong');
+            // The guild hall, a friend area, a region the contract does not list, no zone id.
+            for (const zoneId of ['guild-hall', 'lush-prairie', 'region:nowhere', 'region:', '', undefined]) {
+                expect(worldRoomKeyFor('zone', zoneId), String(zoneId)).toBeNull();
+            }
+            // A region room is reached through `zone` only: a town location keeps its own room.
+            expect(worldRoomKeyFor('hub', 'region:the-sealed-coast')).toBe('hub');
+            expect(worldRoomKeyFor('region:the-sealed-coast', '')).toBeNull();
+            expect(worldRoomKeyFor('dungeon', 'region:the-sealed-coast')).toBeNull();
         });
     });
 
@@ -246,6 +261,28 @@ describe('WorldRoom (doc 50 §7)', () => {
             h.socket().frame({ t: 'msg', a: 'chat', d: line, from: 'alice' });
             expect(h.received.at(-1)).toEqual({ action: 'chat', data: line, peerId: 'alice' });
         });
+
+        // Doc 84: a region room is town chat, exactly as a town room is.
+        it.each(REGION_MAPS.map(region => regionZoneId(region.regionId) as WorldRoomKey))(
+            'carry town chat in the region room %s, both ways, and replay its recent lines',
+            async room => {
+                expect(WORLD_REGION_ROOMS).toContain(room);
+                const h = harness();
+                const replays: unknown[] = [];
+                h.room.onRecent = lines => replays.push(lines);
+                await h.openIn(room, [{ id: 'alice', d: { ...ALICE, location: 'zone', zoneId: room } }]);
+                expect(h.socket().framesOf('room')).toEqual([{ t: 'room', key: room }]);
+                const line = { k: 'q', p: 'greet.hello', t: '', ts: 1, seq: 1 };
+                void h.actions.chat.send(line);
+                expect(h.socket().framesOf('msg')).toEqual([{ t: 'msg', a: 'chat', d: line }]);
+
+                h.socket().frame({ t: 'msg', a: 'chat', d: line, from: 'alice' });
+                expect(h.received.at(-1)).toEqual({ action: 'chat', data: line, peerId: 'alice' });
+                const said = { from: 'alice', alias: 'Alias alice', d: line, ago: 1000 };
+                h.socket().frame({ t: 'recent', room, lines: [said] });
+                expect(replays).toEqual([[said]]);
+            },
+        );
 
         it('sends one frame per peer when targeted at several', async () => {
             const h = harness();

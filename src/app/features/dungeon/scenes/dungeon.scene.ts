@@ -6932,6 +6932,8 @@ export class DungeonScene extends BaseScene {
                 const loss = applyCollapseItemLoss(inventory);
                 inventory = loss.inventory;
                 results.lootLostQty = loss.lostQty;
+                // A carried Egg goes like any item (doc 91 §2.4, Q1 B), named on its own line.
+                if (loss.eggLost) results.eggLost = true;
             }
         }
         // A final collapse loses the quest item and its evidence. SOS
