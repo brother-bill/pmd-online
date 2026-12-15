@@ -204,7 +204,7 @@ import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolve
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
+import { raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -3808,10 +3808,8 @@ export class TurnEngine implements TurnEngineContext {
         await this.awaitAnimation(animDone, 'player-attack');
         if (landed && moveName) {
             // Owner-local, as in the local branch: the floor's weather flips
-            // on every screen from its own copy of the event, and Double
-            // Team's speed is this body's.
+            // on every screen from its own copy of the event.
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, adapter);
         }
         this.store.syncEntities(this.snapshotEntities());
         if (adapter.stats.hp <= 0) await this.handlePlayerDown();
@@ -3941,7 +3939,6 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, this.playerAdapter);
         }
 
         // Wait for attack animation to finish if it hasn't already
@@ -8954,27 +8951,6 @@ export class TurnEngine implements TurnEngineContext {
             TERRAINS.has(condition) ? [...TERRAINS] : [],
         );
         this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(condition) });
-    }
-
-    private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
-        // Only moves WITHOUT spe boost data belong here — Agility/Rock
-        // Polish/Autotomize (and every slow like String Shot) carry spe
-        // boosts and flow through combat-resolver's speed-level handling.
-        // Listing one in both places would double-step its speed level.
-        // (Tailwind was dropped 2026-07-22: isMoveImplemented blocks it from
-        // every moveset, so its entry here was unreachable.)
-        const SPEED_MOVES: Record<string, number> = {
-            'Double Team': 2,
-        };
-
-        const newSpeed = SPEED_MOVES[moveName];
-        if (newSpeed && raiseTimedTravelSpeedTo(entity.stats, newSpeed)) {
-            this.addMessage('dungeon.log.combat.speed-rose', { name: who(entity) });
-            // Play the "Double" speed-up animation if available
-            if (entity.playSpeedUpAnim) {
-                await entity.playSpeedUpAnim();
-            }
-        }
     }
 
     /**
