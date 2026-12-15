@@ -9923,6 +9923,10 @@
             "rank": "{{rank}}ランク",
             "travel": "いどう",
             "travel_here": "いまいる ばしょ",
+            "travel_population": {
+                "one": "ここに {{count}}にん",
+                "other": "ここに {{count}}にん"
+            },
             "travel_hint": "いきたい ばしょを えらぶと すぐに いけます。",
             "travel_stop": {
                 "square": {

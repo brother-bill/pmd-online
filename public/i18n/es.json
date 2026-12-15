@@ -9923,6 +9923,10 @@
             "rank": "Rango {{rank}}",
             "travel": "Viajar",
             "travel_here": "Estás aquí",
+            "travel_population": {
+                "one": "{{count}} aquí",
+                "other": "{{count}} aquí"
+            },
             "travel_hint": "Elige un lugar para ir allí al instante.",
             "travel_stop": {
                 "square": {
