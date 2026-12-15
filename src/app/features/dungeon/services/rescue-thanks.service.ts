@@ -6,9 +6,9 @@ import {
     RESCUE_THANKS_POKE_CAP,
     RescueThanksReceiptResponseSchema,
     RescueThanksReceiptSchema,
-    isRescueGiftItemId,
     pmdRescue,
 } from '@singularity/pmd-contracts';
+import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import type {
     RescueThanks,
     RescueThanksGift,
@@ -80,10 +80,10 @@ export function giftableItems(
     const rows = new Map<string, { itemId: string; bag: number; storage: number }>();
     const row = (itemId: string) => rows.get(itemId) ?? rows.set(itemId, { itemId, bag: 0, storage: 0 }).get(itemId)!;
     for (const entry of bag) {
-        if (entry.qty - entry.stickyQty > 0 && isRescueGiftItemId(entry.itemId)) row(entry.itemId).bag += entry.qty - entry.stickyQty;
+        if (entry.qty - entry.stickyQty > 0 && isRescueGiftItem(entry.itemId)) row(entry.itemId).bag += entry.qty - entry.stickyQty;
     }
     for (const entry of storage) {
-        if (entry.qty > 0 && isRescueGiftItemId(entry.itemId)) row(entry.itemId).storage += entry.qty;
+        if (entry.qty > 0 && isRescueGiftItem(entry.itemId)) row(entry.itemId).storage += entry.qty;
     }
     return [...rows.values()];
 }
@@ -381,7 +381,7 @@ export class RescueThanksService {
             const profile = await this.save.getProfile();
             return Math.max(0, profile.money) + Math.max(0, profile.bankMoney ?? 0) >= gift.amount;
         }
-        if (!isRescueGiftItemId(gift.itemId)) return false;
+        if (!isRescueGiftItem(gift.itemId)) return false;
         const [bag, storage] = await Promise.all([this.save.getBag(), this.save.getStorage()]);
         return giftableItems(bag, storage).some(row => row.itemId === gift.itemId);
     }

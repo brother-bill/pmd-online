@@ -8,6 +8,8 @@ import { ItemGrantService } from '../../../../core/services/grant/item-grant.ser
 import { SaveService } from '../../../../core/services/save/save.service';
 import { SyncService } from '../../../../core/services/sync/sync.service';
 import { getItemDef } from '../../../../shared/config/item-registry';
+import type { NewEgg } from '../../../../shared/lib/records/egg-records';
+import { EggService, type EggReceipt } from '../egg.service';
 import { rankBadgeView } from '../../../../shared/config/rank.config';
 import type { RankTier } from '../../../../shared/config/rank.config';
 import { StoryTextDialogComponent } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -19,6 +21,12 @@ export interface MissionPayment {
     itemNames: string[];
     /** Rank tiers the RP crossed; their ceremony is `showRankUps`. */
     crossed: RankTier[];
+    /**
+     * What became of the notice's Egg (doc 91 §3.4): in the bag, in the Eggs
+     * tab, refused because one is already held, or received before. Null
+     * when the job carried none.
+     */
+    egg: EggReceipt | null;
 }
 
 /**
@@ -37,6 +45,7 @@ export class MissionPayoutService {
     private readonly sync = inject(SyncService);
     private readonly dialogService = inject(DialogService);
     private readonly trans = inject(TranslationService);
+    private readonly eggs = inject(EggService);
 
     /**
      * Pay a completed mission, or null when the ledger refused it (already
@@ -49,17 +58,22 @@ export class MissionPayoutService {
      * pays the rank points alone, with no reward item, offer, treasure or
      * money. The grant ids stay keyed by the mission id, which carries the
      * SOS id, so a retry, a second tab or a refresh adds no grant either way.
+     *
+     * `egg` is a daily notice's "???" Egg (doc 91 §3), handed over like the
+     * reward items: before the status flip, keyed by its grant id
+     * (`mission:<id>:egg`), so a reload in between keeps it and a second
+     * press cannot pay twice. A player who already holds an Egg gets none.
      */
     async pay(
         doc: Pick<PmdMissionDoc, 'id'>,
         mission: Mission,
-        extras: { bonusItem: string | null; treasure: string | null; pointsOnly?: boolean },
+        extras: { bonusItem: string | null; treasure: string | null; egg?: NewEgg | null; pointsOnly?: boolean },
     ): Promise<MissionPayment | null> {
         if (extras.pointsOnly) {
             if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) return null;
             const { crossed } = await this.save.awardRp(mission.reward.rp);
             this.sync.markDirty();
-            return { itemNames: [], crossed };
+            return { itemNames: [], crossed, egg: null };
         }
         // Reward items are OWED before the mission is marked claimed
         // (2026-09-12). The status flip is the pay-once bound, so a reload
@@ -93,6 +107,9 @@ export class MissionPayoutService {
                 source: 'mission',
             });
         }
+        // A daily notice's Egg (doc 91 §3.4): the egg service refuses a
+        // second one, and an id it has received before.
+        const egg = extras.egg ? await this.eggs.receive(extras.egg) : null;
         // The state machine's word is final: only a `completed` doc becomes
         // `claimed`, once.
         if (!(await this.save.setMissionStatus(doc.id, 'claimed'))) return null;
@@ -103,7 +120,7 @@ export class MissionPayoutService {
         const itemNames = [mission.reward.item, extras.bonusItem, extras.treasure]
             .filter((id): id is string => !!id)
             .map(id => getItemDef(id)?.name ?? id);
-        return { itemNames, crossed };
+        return { itemNames, crossed, egg };
     }
 
     /**
