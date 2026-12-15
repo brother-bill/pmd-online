@@ -63,6 +63,7 @@ import { providePartyRoster } from './features/multiplayer/services/party-roster
 import { provideRunMeal } from './features/restaurant/services/restaurant-records.service';
 import { provideCarriedWallet } from './features/dungeon/lib/carried-wallet.provider';
 import { provideRunRest } from './core/services/town-ledger/town-records.service';
+import { provideCarriedEgg } from './features/town/services/egg.service';
 import { providePlayedBeats } from './features/story/services/played-beats';
 import { provideRunInPlay } from './features/dungeon/services/dungeon-run.service';
 import { providePlayerNotices } from './features/player-notices/services/player-notices.service';
@@ -204,6 +205,8 @@ export const appConfig: ApplicationConfig = {
         // The wallet a dungeon run can spend from (owner 2026-12-06).
         provideCarriedWallet(),
         provideRunRest(),
+        // The Egg a run walks in its bag (`CARRIED_EGG`, doc 91 §2.2).
+        provideCarriedEgg(),
         // The save's played beats (`PLAYED_BEATS`): a story descent's dark band, a story emote.
         providePlayedBeats(),
         // The cloud save's background checkpoint waits out a run in play (`RUN_IN_PLAY`).

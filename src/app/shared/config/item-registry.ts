@@ -134,6 +134,12 @@ export type ItemEffect =
      * Spent only when it broke something.
      */
     | { kind: 'tunnel' }
+    /**
+     * An Egg (doc 91 §6, §8). It is walked, never used: carried through a
+     * dungeon in the bag it counts steps toward hatching, and using it from
+     * the bag says so instead of doing nothing (the `sealed-key` treatment).
+     */
+    | { kind: 'egg' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -180,7 +186,16 @@ export type ItemCategoryId =
      * verb and is never consumed: the Watering Can at a flower, the Saw and
      * Hammer a recipe names.
      */
-    | 'tool';
+    | 'tool'
+    /**
+     * An Egg (doc 91 §3.4, §8): one bag slot, one copy, never sold, traded,
+     * sent by Post Vault or listed. Its details (species, steps, arrival)
+     * are not the item's: they live in the `eggs` record on
+     * `pmdTownRecords`, which the bag's `egg` row must agree with
+     * (`eggRecordOf`). A category of its own so every `Record` over
+     * categories (trade, bag sort, the shop's kind label) has to decide it.
+     */
+    | 'egg';
 
 /**
  * A family of minimap markers a held item can show on UNEXPLORED ground
@@ -1191,6 +1206,12 @@ export const SEALED_KEY_ITEM_ID = 'key';
  */
 export const LINK_BOX_ITEM_ID = 'link_box';
 
+/**
+ * The Egg (doc 91 §8) — one id, because the egg service keeps the bag's row
+ * and the `eggs` record in step, and the sale and trade doors refuse it.
+ */
+export const EGG_ITEM_ID = 'egg';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -1589,6 +1610,30 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 stackable: false,
             }),
         ),
+        // ─── the Egg (doc 91 §6, §8) ───
+        // One copy in one bag slot, given only by a board notice's "???"
+        // (EG-4) and kept in step with its `eggs` record by `EggService`.
+        // Never on a shelf, a stall or a floor (`shopWeight`/`stallWeight`
+        // 0, no `floorLoot`), never vault-eligible (so never sent by Post
+        // Vault or listed), `never` in `TRADE_CATEGORY_RULES`, and worth
+        // nothing to a counter: `sellPrice: 0` keeps it off the green
+        // counter's buy-back list, and the dungeon's carpet and Swalot refuse
+        // it by `isEggItem`. `buyPrice` is nominal, above the sell price like
+        // every row's (`item-registry.spec.ts`). The icon is PMDO's own Egg
+        // sprite on the CDN until EG-8's art.
+        def({
+            id: EGG_ITEM_ID,
+            name: 'Egg',
+            category: 'egg',
+            texture: 'Egg.None',
+            buyPrice: 1,
+            sellPrice: 0,
+            effect: { kind: 'egg' },
+            shopWeight: 0,
+            stallWeight: 0,
+            stackable: false,
+            vaultEligible: false,
+        }),
 
         // ─── throwables ───
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Rock_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
@@ -1737,6 +1782,14 @@ export const FLOOR_LOOT_POOL: readonly string[] = Object.freeze(
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
+}
+
+/**
+ * Whether `itemId` is the Egg (doc 91 §8). What the sale doors ask before
+ * they offer Poké or a swap for a bag row: an Egg is never sold.
+ */
+export function isEggItem(itemId: string): boolean {
+    return itemId === EGG_ITEM_ID;
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -1960,6 +2013,8 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Links one pair of moves together in the Moves menu, then it is gone. Breaking a link costs nothing.';
         case 'tunnel':
             return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
+        case 'egg':
+            return 'An Egg. It cannot be used: carry it in your bag through dungeons to help it hatch.';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }
