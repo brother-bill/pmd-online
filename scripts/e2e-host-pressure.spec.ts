@@ -14,6 +14,7 @@ import { HostSampler } from '../e2e/reporters/host-pressure.ts';
 import {
     cgroupV2Path,
     consumerName,
+    hostMetaLine,
     hostPressureMarkdown,
     hostSampleSeconds,
     HOST_SAMPLE_SECONDS,
@@ -26,6 +27,7 @@ import {
     parsePsi,
     pressureOver,
     pressureReading,
+    quotaCgroup,
     topConsumers,
     topLevelCgroup,
     type HostPressureRecord,
@@ -88,6 +90,50 @@ test('consumers: CPUs over the interval, busiest first, the job\'s own slice and
         'system.slice/docker-aa.scope': 4,
         'system.slice/minecraft.service': 3,
     });
+});
+
+test('consumers: a slice one level down leaves out its ancestor and lists its siblings', () => {
+    const before = new Map([['gh.slice', 0], ['gh.slice/gh-e2e.slice', 0], ['gh.slice/other.slice', 0], ['gh.slicer', 0]]);
+    const after = new Map([
+        ['gh.slice', 120_000_000],
+        ['gh.slice/gh-e2e.slice', 80_000_000],
+        ['gh.slice/other.slice', 40_000_000],
+        ['gh.slicer', 10_000_000],
+    ]);
+    assert.deepEqual(topConsumers(before, after, 10_000, '/gh.slice/gh-e2e.slice'), {
+        'gh.slice/other.slice': 4,
+        'gh.slicer': 1,
+    });
+    assert.deepEqual(topConsumers(before, after, 10_000, undefined), {
+        'gh.slice': 12,
+        'gh.slice/gh-e2e.slice': 8,
+        'gh.slice/other.slice': 4,
+        'gh.slicer': 1,
+    });
+});
+
+test('the quota cgroup is the nearest with a CPU quota, the top level when none has one', () => {
+    const tree = (quotas: Record<string, string>) => (cgroup: string) => quotas[cgroup];
+    const own = '/gh.slice/gh-e2e.slice/unit';
+    assert.equal(quotaCgroup(own, tree({})), '/gh.slice');
+    assert.equal(quotaCgroup(own, tree({ '/gh.slice': 'max 100000\n', [own]: 'max 100000\n' })), '/gh.slice');
+    assert.equal(quotaCgroup(own, tree({ [own]: '200000 100000\n', '/gh.slice/gh-e2e.slice': '800000 100000\n' })), own);
+    assert.equal(quotaCgroup(own, tree({ '/gh.slice': '1600000 100000\n', '/gh.slice/gh-e2e.slice': '800000 100000\n' })),
+        '/gh.slice/gh-e2e.slice', 'the nearest, not the tightest');
+    assert.equal(quotaCgroup(own, tree({ '/gh.slice': '400000 100000\n', '/gh.slice/gh-e2e.slice': '800000 100000\n' })),
+        '/gh.slice/gh-e2e.slice', 'the nearest even when an ancestor is tighter');
+    assert.equal(quotaCgroup('/', tree({})), undefined);
+    assert.equal(quotaCgroup(undefined, tree({})), undefined);
+});
+
+test('the meta line names the top-level cgroup when the slice is below it', () => {
+    assert.equal(hostMetaLine({
+        cpus: 24, psi: true, cgroup: '/gh.slice/gh-e2e.slice/unit', slice: '/gh.slice/gh-e2e.slice', sliceQuotaCpus: 8, sliceWeight: 50,
+        top: '/gh.slice', topWeight: 100,
+    }, 10_000), 'Sampled every 10 s: 24 CPUs visible; slice `/gh.slice/gh-e2e.slice` (quota 8 CPUs, CPUWeight 50); ' +
+        'top-level `/gh.slice` (CPUWeight 100); unit `/gh.slice/gh-e2e.slice/unit`.');
+    assert.match(hostMetaLine({ cpus: 4, psi: true, slice: '/a.slice/b.slice', top: '/a.slice' }, 0),
+        /slice `\/a\.slice\/b\.slice` \(no CPU quota\); top-level `\/a\.slice`\./);
 });
 
 function sample(t: number, at: { cpu: number; full?: number; slice: number; sliceWait?: number; periods?: number; throttled?: number; busy: number; load?: number; consumers?: Record<string, number> }): HostSample {
@@ -217,6 +263,8 @@ test('the sampler reads its own slice, its limits and the other cgroups, and kee
         assert.equal(sampler.meta.sliceWeight, 100);
         assert.equal(sampler.meta.ownWeight, 50);
         assert.equal(sampler.meta.psi, true);
+        assert.equal(sampler.meta.top, undefined, 'the slice is the top level');
+        assert.equal(sampler.meta.topWeight, undefined);
         const first = sampler.sample(1_000);
         assert.equal(first.consumers, undefined, 'nothing to compare the first sample with');
         host.state(2_000_000, 60_000_000, 30_000_000, 50_000_000);
@@ -229,6 +277,54 @@ test('the sampler reads its own slice, its limits and the other cgroups, and kee
         assert.equal(pressureOver(sampler.samples, 1_000, 11_000)?.sliceCpus, 6);
     } finally {
         host.cleanup();
+    }
+});
+
+test('the sampler takes the nearest quota-carrying cgroup as its slice and reports the top level apart', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'host-pressure-nested-'));
+    const paths = { proc: path.join(root, 'proc'), cgroupRoot: path.join(root, 'cg') };
+    const put = (file: string, text: string) => {
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, text);
+    };
+    const cg = (relative: string, file: string, text: string) => put(path.join(paths.cgroupRoot, relative, file), text);
+    const state = (job: number, periods: number, throttled: number, other: number) => {
+        put(path.join(paths.proc, 'pressure/cpu'), PSI(job / 10, 0));
+        put(path.join(paths.proc, 'pressure/memory'), PSI(0, 0));
+        cg('gh.slice', 'cpu.stat', CPU_STAT(job + other));
+        cg('gh.slice/gh-e2e.slice', 'cpu.stat', CPU_STAT(job, periods, throttled));
+        cg('gh.slice/gh-e2e.slice', 'cpu.pressure', PSI(job / 20, 0));
+        cg('gh.slice/gh-e2e.slice/unit', 'cpu.stat', CPU_STAT(job));
+        cg('gh.slice/other.slice', 'cpu.stat', CPU_STAT(other));
+    };
+    try {
+        put(path.join(paths.proc, 'self/cgroup'), '0::/gh.slice/gh-e2e.slice/unit\n');
+        cg('gh.slice', 'cpu.max', 'max 100000\n');
+        cg('gh.slice', 'cpu.weight', '100\n');
+        cg('gh.slice/gh-e2e.slice', 'cpu.max', '800000 100000\n');
+        cg('gh.slice/gh-e2e.slice', 'cpu.weight', '50\n');
+        cg('gh.slice/gh-e2e.slice/unit', 'cpu.max', 'max 100000\n');
+        state(0, 0, 0, 0);
+        const sampler = new HostSampler(paths);
+        assert.equal(sampler.meta.cgroup, '/gh.slice/gh-e2e.slice/unit');
+        assert.equal(sampler.meta.slice, '/gh.slice/gh-e2e.slice');
+        assert.equal(sampler.meta.sliceQuotaCpus, 8);
+        assert.equal(sampler.meta.sliceWeight, 50);
+        assert.equal(sampler.meta.top, '/gh.slice');
+        assert.equal(sampler.meta.topWeight, 100);
+        sampler.sample(1_000);
+        state(70_000_000, 100, 40, 30_000_000);
+        const second = sampler.sample(11_000);
+        assert.deepEqual(second.slice?.cpu, { usageUs: 70_000_000, periods: 100, throttled: 40, throttledUs: 40_000 });
+        const consumers = Object.keys(second.consumers ?? {});
+        assert.ok(!consumers.includes('gh.slice'), 'the ancestor holds the job\'s own CPU');
+        assert.ok(!consumers.includes('gh.slice/gh-e2e.slice'), 'the job\'s own slice');
+        assert.deepEqual(second.consumers, { 'gh.slice/other.slice': 3 });
+        const window = pressureOver(sampler.samples, 1_000, 11_000);
+        assert.equal(window?.sliceThrottledPct, 40);
+        assert.equal(window?.sliceCpus, 7);
+    } finally {
+        rmSync(root, { recursive: true, force: true });
     }
 });
 

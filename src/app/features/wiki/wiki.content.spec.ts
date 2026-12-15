@@ -8,13 +8,13 @@ import {
 import {
     ABILITY_COUNTS, ABILITY_DECLINED, ABILITY_TABLE, ABILITY_UNBUILT, ABILITY_UNBUILT_EOS, abilityGapSentence, STAT_STAGES,
     BELLY_GUMMIS, BLOCKED_MOVES, COLOSSEUM_BREAK_EVEN, COLOSSEUM_CARD_TABLE, COLOSSEUM_KIT_PIECES,
-    COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE,
+    COLOSSEUM_RUN_CEILING, COLOSSEUM_TOKEN_TABLE, COLOSSEUM_TURN_LIMIT, CRAFT_STATION_NAMES, CRAFT_STATION_TABLE, CRAFT_WEARABLE_NAMES,
     DAMAGE_EXAMPLE, EXAMPLE_ADJUSTED, MIDDLE_COST_EXAMPLE, MIDDLE_COST_ON_PAPER, MIDDLE_COST_WORDS, MIDDLE_EXAMPLE, REGULAR_ATTACK_WORDS, EXAMPLE_BOOSTED, EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME,
     FLOWER_GROW_TIME_SENTENCE, FLOWER_STAGE_HOURS, FLOWER_STAGE_TABLE, PICK_REGROW_HOURS, SLOW_FLOWER_SPECIES,
     FOOD_TABLE, FURNITURE_SET_EFFECTS, FURNITURE_SET_NAMES, FURNITURE_SET_TABLE, HAUL_TABLE, HELD_TABLE,
     IQ_COUNTS, IQ_TABLE, KEY_BOX_TABLE, iqGapSentence, MEGA_EVOLUTION_ROW, MEGA_EVOLUTION_TEXT,
     MATERIAL_TABLE, MOVE_RANK_TABLE, MOVE_SUPPORT, RANK_BADGE_ART, RANK_BADGE_GLYPH, RANK_TABLE, RECRUIT_LEVEL_TABLE, SEED_ORB_TABLE,
-    SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
+    RECIPE_SCROLL_TABLE, scrollRecipeName, SHINY_TABLE, STARTER_RECIPES, STATUS_TABLE, STONE_TABLE, THROWABLE_TM_TABLE, TOOL_TABLE, TOWN_FEATURE_TABLE, TRADE_NEVER,
     TRADE_YES, TRAP_TABLE_WIKI, TYPE_CHART, TYPE_FACTOR_TABLE, UNUSED_TOOLS, WIKI_CURATED, WIKI_SECTIONS, WONDER_TILE_TABLE,
     WILD_MOVE_DIFFERENCE, WILD_MOVE_TEXT, XRAY_ITEMS, ZOOM_ITEMS, oneIn, ENEMY_BP_CAP_WORDS, ENEMY_DAMAGE_SCALAR_WORDS,
     ACCOUNT_TABLE, DAMAGE_ABILITY_UNREAD, POST_TABLE, RECRUIT_ALWAYS, RECRUIT_FACTOR_TABLE, RECRUIT_FLAT,
@@ -67,6 +67,9 @@ import {
 import { bossDropItem, firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-registry';
+import { haulFor } from '../../shared/lib/material-haul/material-haul';
+import { wardrobeKey } from '../../shared/config/accessories.config';
+import { PIT_NAME } from '../../shared/config/pit-config';
 import { STORY_QUESTS } from '../story/config/story-quests';
 import { RESCUE_REWARD_ITEMS, RESCUE_REWARD_RP, rescueJobToMission, rescueRewardItem } from '../dungeon/services/rescue.service';
 import { RESCUE_CODE_LENGTH } from '../dungeon/lib/rescue-code/rescue-code';
@@ -619,6 +622,64 @@ describe('player wiki derived tables', () => {
         for (const name of [...STARTER_RECIPES, ...UNUSED_TOOLS]) expect(name).not.toMatch(/_/);
         for (const row of HAUL_TABLE.rows) for (const cell of row) expect(cell, row[0]).not.toMatch(/_/);
         expect(HAUL_TABLE.rows).toHaveLength(Object.keys(BALANCE.crafting.haul.table).length);
+    });
+
+    describe('recipe scrolls by dungeon', () => {
+        const scrollRecipes = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+        const outputName = (recipe: (typeof CRAFT_RECIPES)[number]): string => recipe.output.kind === 'accessory'
+            ? CRAFT_WEARABLE_NAMES[recipe.output.id]
+            : getItemDef(recipe.output.id)!.name;
+        const nameOf = scrollRecipeName;
+        const rowOf = (name: string) => RECIPE_SCROLL_TABLE.rows.find(row => row[0] === name);
+        const listed = (row: readonly string[] | undefined): string[] => (row?.[3] ? row[3].split(', ') : []);
+
+        it('names every wardrobe recipe as the wardrobe does, and every scroll recipe once', () => {
+            for (const recipe of CRAFT_RECIPES.filter(r => r.output.kind === 'accessory')) {
+                expect(CRAFT_WEARABLE_NAMES[recipe.output.id], recipe.id).toBe(enText(wardrobeKey(recipe.output.id)));
+            }
+            const names = scrollRecipes.map(nameOf);
+            for (const recipe of scrollRecipes) expect(nameOf(recipe), recipe.id).toContain(outputName(recipe));
+            // Two recipes make String: each says what it is made from.
+            expect(names).toContain('String (from Wool Tuft)');
+            // One name a recipe, or a cell could not say which of two it means; no name may hold the list's comma.
+            expect(new Set(names).size).toBe(names.length);
+            for (const name of names) expect(name, name).not.toMatch(/,|_/);
+        });
+
+        it('lists, for every dungeon, exactly the recipes the haul filter can teach there', () => {
+            for (const def of DUNGEON_REGISTRY) {
+                const expected = scrollRecipes
+                    .filter(recipe => recipe.themeTags?.some(tag => def.themeTags.includes(tag)))
+                    .map(nameOf);
+                const row = rowOf(def.displayName);
+                if (expected.length === 0) {
+                    expect(row, def.id).toBeUndefined();
+                    continue;
+                }
+                expect(new Set(listed(row)), def.id).toEqual(new Set(expected));
+                expect(listed(row), def.id).toHaveLength(expected.length);
+                expect(row?.[2], def.id).toBe(String(expected.length));
+            }
+            expect(RECIPE_SCROLL_TABLE.rows.length).toBeGreaterThan(0);
+            expect(rowOf(PIT_NAME)).toBeUndefined();
+        });
+
+        it('holds every scroll a real clear rolls to its dungeon’s row', () => {
+            for (const def of DUNGEON_REGISTRY) {
+                const names = new Set(listed(rowOf(def.displayName)));
+                for (let seed = 0; seed < 300; seed++) {
+                    const scroll = haulFor(def.themeTags, 5, seed, def.id, new Set()).scroll;
+                    if (scroll) expect(names.has(nameOf(CRAFT_RECIPES.find(r => r.id === scroll)!)), `${def.id}: ${scroll}`).toBe(true);
+                }
+            }
+        });
+
+        it('says the table lists what can drop, not the odds, and keeps the chance from BALANCE', () => {
+            const text = prose('crafting');
+            expect(text).toContain(`${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet`);
+            expect(text).toContain('not the odds of each');
+            expect(text).toContain('The Pit teaches none');
+        });
     });
 
     it('names each furniture set and its effect as the game does', () => {

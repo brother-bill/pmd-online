@@ -2,6 +2,7 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { missionResultLabel } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import type { ExpeditionResultsData } from '../ui/dialog/expedition-results-dialog/expedition-results-dialog.component';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { isEggItem } from '../../../shared/config/item-registry';
 import { dungeonName, type DungeonDef, type DungeonNameTranslate } from '../../../shared/config/dungeon-registry';
 import { pitName } from '../../../shared/config/pit-config';
 import type { PmdMissionDoc } from '../../../core/services/database/database.service';
@@ -90,11 +91,17 @@ export function unstickReturnedRows(inventory: readonly ReturnedItemRow[]): Retu
  * The cut itself keeps stickiness (doc 30 §1.4): the stuck share shrinks with
  * the rest, never past the row. The way home then frees it
  * (`unstickReturnedRows`), unless the run freezes for a rescue.
+ *
+ * A carried Egg is cut like any other item (owner, 2026-12-14: doc 91 §2.4,
+ * §12 Q1 answer B). Its row is one of qty 1, so any cut above nothing takes
+ * it, and `eggRecordOf` then reads its waiting record, still `bag`, as lost.
+ * `eggLost` says so, for the results' own line. A rescue never reaches here:
+ * a frozen run keeps its whole bag, the Egg with it.
  */
 export function applyCollapseItemLoss(
     inventory: readonly ReturnedItemRow[],
     lossPct: number = BALANCE.collapseItemLossPct,
-): { inventory: ReturnedItemRow[]; lostQty: number } {
+): { inventory: ReturnedItemRow[]; lostQty: number; eggLost: boolean } {
     const carriedQty = inventory.reduce((sum, e) => sum + e.qty, 0);
     const kept = inventory
         .map(entry => {
@@ -106,9 +113,12 @@ export function applyCollapseItemLoss(
             };
         })
         .filter(entry => entry.qty > 0);
+    const eggQty = (rows: readonly ReturnedItemRow[]) =>
+        rows.reduce((sum, e) => sum + (isEggItem(e.itemId) ? e.qty : 0), 0);
     return {
         inventory: kept,
         lostQty: carriedQty - kept.reduce((sum, e) => sum + e.qty, 0),
+        eggLost: eggQty(kept) < eggQty(inventory),
     };
 }
 

@@ -9,6 +9,7 @@ import { PmdAuthService } from '../auth/pmd-auth.service';
 import { DatabaseService, type PmdRunState } from '../database/database.service';
 import { pmdBagSchema, pmdProfileSchema, pmdRunStateSchema, pmdStorageSchema } from '../database/database.schema';
 import { PmdStorageEntrySchema } from '@singularity/pmd-contracts';
+import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
 
 addRxPlugin(RxDBMigrationSchemaPlugin);
 let opened: RxDatabase | undefined;
@@ -17,7 +18,7 @@ const snapshot = { dungeonId: 'tiny-woods', runSeed: 42, floorNumber: 1, belly: 
     inventory: [{ itemKey: 'oran_berry', count: 4 }, { itemKey: 'reviver_seed', count: 2 }],
     rescueRewardItem: 'joy_seed', status: 'awaiting-rescue' as const };
 
-async function harness() {
+async function harness(run: typeof snapshot = snapshot) {
     const storage = getRxStorageMemory();
     const name = `collapse_${randomToken(10)}`;
     async function boot() {
@@ -38,7 +39,7 @@ async function harness() {
     }
     const h = await boot();
     await h.save.updateProfile({ money: 200, storyFlags: {} });
-    await h.db.saveRunState(snapshot);
+    await h.db.saveRunState(run);
     const frozen = (await h.db.getRunState())!;
     return { ...h, frozen, reload: async () => { await opened!.close(); return boot(); } };
 }
@@ -67,6 +68,18 @@ describe('durable frozen collapse settlement', () => {
         expect(await next.db.getRunState()).toBeNull();
         expect(await next.save.settleFrozenCollapse(h.frozen, () => true)).toBe(false);
         expect((await next.save.getProfile()).money).toBe(50);
+    });
+
+    // Doc 91 §2.4, §12 Q1, the owner's answer B (2026-12-14): an SOS that
+    // expired or was given up is the collapse it put off, and it takes a
+    // carried Egg like any other item. Its one row is cut to nothing, so it
+    // never lands in storage, where an Egg has no row (§3.4).
+    it('loses a carried Egg like any item when the rescue never comes', async () => {
+        const h = await harness({ ...snapshot, inventory: [...snapshot.inventory, { itemKey: EGG_ITEM_ID, count: 1 }] });
+        expect(await h.save.settleFrozenCollapse(h.frozen, () => true)).toBe(true);
+        const totals = Object.fromEntries((await h.save.getStorage()).map(row => [row.itemId, row.qty + row.lockedQty]));
+        expect(totals).toEqual({ oran_berry: 2, reviver_seed: 1, joy_seed: 1 });
+        expect(await h.db.getRunState()).toBeNull();
     });
 
     it('does not recredit a delayed caller after a sibling completed and cleaned receipts', async () => {

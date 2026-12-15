@@ -11,9 +11,10 @@ the Colosseum HUD open them.
 
 Short plain sentences about what a player can do and how it works. No
 controls (the game shows its own prompts), no per-dungeon or per-floor
-numbers in the text, and no notes about how a feature used to work. The two
-places numbers by dungeon live are the finder and the floor generation
-table below, which read them from the game's own tables. The first section,
+numbers in the text, and no notes about how a feature used to work. The
+places facts by dungeon live are the finder, the floor generation table
+below and the crafting page's recipe scrolls table, which read them from the
+game's own tables. The first section,
 `features`, lists everything the game offers, one linked line each. A topic
 can carry a `difference` (works, but not as in the main series or Explorers
 of Sky) and a `note` (not built, or only in part); the page labels each box
@@ -168,6 +169,16 @@ Sky ones apart (#5647). The second prints the
 main-series summary, which is what the game shows for those, and is built
 from the dex, so a new row in `PMD_ABILITY_EFFECTS` moves an ability from
 one table to the other.
+
+The crafting page's "Recipe scrolls from dungeons" table (`RECIPE_SCROLL_TABLE`,
+Discord, 2026-12: "which recipes can drop in which dungeon specifically")
+lists, for every named dungeon, each recipe a clear can teach there. Its rows
+are `scrollRecipesFor` (`shared/lib/material-haul/material-haul.ts`), the
+same candidate list `haulFor` picks a scroll from, so the table cannot list
+a recipe the roll never offers. It names what can drop, never odds per
+recipe: the pick is one at random among the recipes the player does not know
+yet. Most dungeons can teach well over a hundred recipes, so the table sits
+folded under the topic's "More about".
 
 The few things a registry cannot say are named constants in
 `wiki.content.ts` (trap effects, adapted IQ skills, the Explorers of Sky item
