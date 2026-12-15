@@ -91,6 +91,10 @@ export function partyStrikeWorld(sheet: CombatSheet = SHEET, runCap?: number): P
     ];
     const everyone = (): DungeonEntity[] => [mirror, ...enemies];
     const statusEngine = new StatusEngine();
+    // The team veils look for a holder's teammates among these, as the
+    // engine's own `getFloorBodies` (a party member's mirror included).
+    const floorBodies = (): DungeonEntity[] => everyone().filter(e => e.stats.hp > 0);
+    statusEngine.getFloorBodies = floorBodies;
     const hostLog: LogLine[] = [];
 
     const ctx = {
@@ -103,6 +107,7 @@ export function partyStrikeWorld(sheet: CombatSheet = SHEET, runCap?: number): P
         removeEntity: () => undefined,
         getEntitiesById: (id: string) => everyone().find(e => e.id === id),
         getAllEnemies: () => enemies.filter(e => e.stats.hp > 0),
+        getFloorBodies: floorBodies,
         addMessage(key: string | LogLine, params?: LogParams): void {
             hostLog.push(typeof key === 'string' ? logLine(key, params) : key);
         },

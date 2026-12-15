@@ -103,6 +103,7 @@ import {
     abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
+    abilityTeamHost,
     hasAbilityMechanic,
 } from './ability-engine';
 import {
@@ -1408,6 +1409,7 @@ export class TurnEngine implements TurnEngineContext {
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
         this.statusEngine.getWeather = () => this.getWeather();
+        this.statusEngine.getFloorBodies = () => this.getFloorBodies();
         this.statusEngine.showIndicator = (entity, statuses) => {
             // Held, it draws the row as it is now, not as it is when it lands.
             const row = statuses.map(status => ({ ...status }));
@@ -1586,6 +1588,7 @@ export class TurnEngine implements TurnEngineContext {
 
             this.applyFloorEntryPickup();
             this.applyScreenCleaner(this.everyoneOnFloor());
+            this.applyHospitality();
         }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
@@ -6651,6 +6654,49 @@ export class TurnEngine implements TurnEngineContext {
         }
     }
 
+    /**
+     * Hospitality: as a floor begins, each body near a teammate that holds
+     * it gets back a share of its maximum HP, once whatever the number of
+     * hosts. Only the bodies this client owns are healed (its leader and
+     * local allies, and the enemies on the floor's authority), so a party
+     * member's host heals this leader here, where its HP lives. Heal Block
+     * stops it. No draws.
+     */
+    private applyHospitality(): void {
+        const bodies = this.getFloorBodies();
+        const guests = [this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())];
+        let healed = false;
+        for (const guest of guests) {
+            if (guest.stats.hp <= 0 || guest.stats.hp >= guest.stats.maxHp || isHealBlocked(guest)) continue;
+            const host = abilityTeamHost(guest, bodies);
+            if (!host) continue;
+            const amount = Math.min(
+                guest.stats.maxHp - guest.stats.hp,
+                Math.max(1, Math.floor(guest.stats.maxHp * host.fraction)),
+            );
+            guest.stats.hp += amount;
+            healed = true;
+            this.addMessage('dungeon.log.ability.healed-teammate', {
+                name: who(guest),
+                source: who(host.holder),
+                ability: host.ability,
+                amount,
+            });
+        }
+        if (healed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * TurnEngineContext: everyone standing on the floor, both sides, a party
+     * member's mirror included and decoys out. What the team abilities read
+     * for the teammates near a holder (`teammatesNear`).
+     */
+    getFloorBodies(): DungeonEntity[] {
+        return [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.entityGrid.getAllEnemies()].filter(
+            body => body.stats.hp > 0,
+        );
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -9023,6 +9069,7 @@ export class TurnEngine implements TurnEngineContext {
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
+            getFloorBodies: () => this.getFloorBodies(),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
