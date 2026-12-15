@@ -584,8 +584,16 @@ Spring's own edges — moves the row's `species`/`dexNo` to the evolved form,
 with the dex number from the shared table. The edges are
 `EVOLUTION_EDGES` in `libs/pmd-shared/pmd-contracts`, generated from the client's
 `evolutionTargets` (`pnpm run generate:evolution-edges`); `evolution.spec.ts`
-fails when the two disagree. Backwards, across a branch, or off the line is
-still the keyed 400. What was minted stays in `provenance`, which is never
+fails when the two disagree. A registered Pokémon may also change between
+the forms of one `REGISTER_FORM_SWAPS` group (Lycanroc's three, owner
+2026-12-15, #6651): the Spring turns a Lycanroc into the form of the current
+hour (`hourFormSwapFor`), and the register accepts any change inside the
+group through `registerSpeciesChange`, with the coat and gender kept as for
+an evolution. The hour is the Spring's to enforce, since the server has no
+clock to check it against. The groups are the client's `HOUR_EVOLUTIONS`
+targets, and `evolution.spec.ts` fails when the two disagree. Backwards,
+across a branch (Vaporeon to Jolteon), or off the line is still the keyed
+400 for everything else. What was minted stays in `provenance`, which is never
 edited. Until this landed the register did not know about evolution at all,
 so a player who evolved a registered Pokémon had **every** save refused —
 boot and checkpoint alike — and the server kept the last save from before it.

@@ -1009,6 +1009,21 @@ language packs for lookalike text:
   minimap notice `story.dungeon.status.y-ray-map` beside the Blinker's.
   The Gone Pebble's Endure says the status's own `enduring.applied`.
 
+### Gaggle Specs (2026-12-15)
+
+Sky's item text says the holder stands out and is easier for enemies to
+hit; it says nothing about Decoy, Invisible or Klutz. `EnemyAI.findTarget`
+reads `foesTargetFirst` through `heldBonuses()`:
+
+- The nearest holder in sight is the target, over a nearer body and over
+  an ally's Efficiency Expert / Exp. Go-Getter priority.
+- A decoy (a Substitute body, Follow Me) still wins over a holder.
+- An Invisible holder is walked past like any Invisible body.
+- Klutz turns it off, as it does every passive held item.
+- On the floor host a party peer's mirror counts from the first strike
+  that peer makes there: its held item arrives in the `CombatSheet`, and
+  presence does not carry one.
+
 ### Where they come from: nowhere yet
 
 Every lookalike and the Plain Seed carries `shopWeight: 0` and
@@ -1066,9 +1081,12 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
   "nothing" for any other eater; the game fills 11 for anyone
   (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
-- #6643 The held lookalikes' readers: Gaggle targeting, No-Slip stickiness,
-  and the Y-Ray Specs on the minimap (`minimapHidesFor`) and on a
-  non-leader holder.
+- #6643 The held lookalikes' readers: No-Slip stickiness, and the Y-Ray
+  Specs on the minimap (`minimapHidesFor`) and on a non-leader holder.
+  Gaggle targeting is done.
+- #6643 A party peer's held item on presence, so the floor host's mirror
+  draws attacks with Gaggle Specs before that peer's first strike.
+  Today the mirror learns the item only from a `CombatSheet`.
 - #6643 The lookalike-statuses block: the Dropeye Seed and the Slip Seed,
   with the statuses they need.
 - #6643 Where the lookalikes are found (floor pools, stalls), which moves

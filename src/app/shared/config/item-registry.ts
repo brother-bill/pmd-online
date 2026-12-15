@@ -318,8 +318,9 @@ export interface HeldBonuses {
     bellyDrainSteps?: number;
     /**
      * Gaggle Specs (a lookalike, doc 06 §3.12): foes pick the Pokémon
-     * holding it as their target before anyone else. Implemented by the
-     * Gaggle block (#6643); nothing reads it yet.
+     * holding it as their target before anyone else, below a decoy and
+     * never an Invisible holder. Read in `EnemyAI.findTarget` through
+     * `heldBonuses()`, so Klutz turns it off.
      */
     foesTargetFirst?: true;
     /**
