@@ -19525,6 +19525,8 @@
                 "resynced": "Piso multijugador resincronizado desde el anfitrión. Se reanuda.",
                 "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
                 "reconnecting": "Tus acciones aún no han llegado al anfitrión. Reconectando…",
+                "refunded": "Tu {{item}} nunca llegó al anfitrión. Vuelve a estar en tu bolsa.",
+                "refund-full": "Tu {{item}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperarlo! Se ha perdido.",
                 "desync-reason": {
                     "scene-replay": "un evento del piso no se pudo reproducir",
                     "own-gap": "el anfitrión perdió la pista de sus propios eventos del piso",
