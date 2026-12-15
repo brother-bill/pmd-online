@@ -24,6 +24,7 @@ import { isOppositeGender } from './gender';
 import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
 import { screenScalar } from './landed-damage';
 import type { StatusType } from '../../../../shared/types/status';
+import { traversalOf, type TerrainTraversal } from './terrain-traversal';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
     raiseTravelSpeedBase,
@@ -995,6 +996,38 @@ export const STATUS_META: Record<StatusType, StatusMeta> = {
         applyMsg: msg('dungeon.log.status.matBlock.applied'),
         expireMsg: msg('dungeon.log.status.matBlock.expired'),
     },
+
+    // ─── The lookalike seeds' two (doc 06 §3.12, #6643) ───
+    // Each has one producer, its seed: eaten, or thrown at whoever it hits.
+    dropeye: {
+        label: 'Dropeye',
+        glyph: '🌫️',
+        // Blinker's sheet family in another blue: both are the eyes.
+        icon: 'Question_DarkBlue.None',
+        major: false,
+        duration: [BALANCE.dropeyeTurns.min, BALANCE.dropeyeTurns.max],
+        immuneTypes: [],
+        bossMaxTurns: BALANCE.defensiveStatusBossMaxTurns,
+        applyMsg: msg('dungeon.log.status.dropeye.applied'),
+        expireMsg: msg('dungeon.log.status.dropeye.expired'),
+    },
+    slip: {
+        label: 'Slip',
+        glyph: '🌊',
+        icon: 'Exclaim_Blue.None',
+        major: false,
+        // A way across water is no harm done, so the AI's "already statused"
+        // read, a nap's payout and a Wonder Tile all leave it, as they leave
+        // Magnet Rise.
+        beneficial: true,
+        // Explorers of Sky's 127 turns are its "infinite": until the floor
+        // ends. Untimed also means it never runs out under a walker standing
+        // on water, which would strand it there.
+        duration: null,
+        immuneTypes: [],
+        applyMsg: msg('dungeon.log.status.slip.applied'),
+        expireMsg: msg('dungeon.log.status.slip.expired'),
+    },
 };
 
 /** The four things a Pokémon may try to do on a turn it gets. */
@@ -1151,6 +1184,10 @@ export const STATUS_ACTIONS: Record<StatusType, StatusActionRule> = {
     quickGuard: FREE,
     craftyShield: FREE,
     matBlock: FREE,
+    // Dropeye narrows the leader's sight (`hasDropeye`), and Slip widens
+    // where its holder may walk (`statusTraversal`); neither takes an action.
+    dropeye: FREE,
+    slip: FREE,
 };
 
 /** The rows `canAct` asks, in table order. */
@@ -1625,6 +1662,46 @@ export function isInvisibleToEnemies(entity: DungeonEntity): boolean {
  */
 export function isExposed(entity: DungeonEntity): boolean {
     return hasStatus(entity, 'exposed');
+}
+
+/**
+ * Dropeye (the Dropeye Seed, doc 06 §3.12): poor vision. Read by
+ * `TurnEngine.visibleArea` for the leader, as `isBlinded` is: the sight box
+ * stays, the lit room goes (visible-tiles.ts). Explorers of Sky's
+ * `HasDropeyeStatus`.
+ */
+export function hasDropeye(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'dropeye');
+}
+
+/**
+ * Slip (the Slip Seed, doc 06 §3.12): the holder walks on water. Explorers of
+ * Sky's `GetMobilityTypeCheckSlip` makes it a water walker, which crosses
+ * neither lava nor a chasm. Read through `statusTraversal`.
+ */
+export function isSlipped(entity: DungeonEntity): boolean {
+    return hasStatus(entity, 'slip');
+}
+
+/**
+ * Where this body may walk NOW: its species' traversal (`traversalOf`, cached
+ * on its stats), with what its statuses change applied on top. Exposed takes
+ * a Ghost's walls away, and Slip adds water. Never written back into
+ * `stats.traversal`, which is memoized off species and ability and outlives
+ * a floor, so no status can bake itself into it.
+ *
+ * The one read for every walker: the engine's `isWalkableFor` (allies, foes
+ * and every AI path) and the scene's own check on the leader's step, so the
+ * two can never disagree about a tile.
+ */
+export function statusTraversal(entity: Pick<DungeonEntity, 'stats' | 'statuses'>): TerrainTraversal {
+    const traversal = traversalOf(entity.stats);
+    const statuses = entity.statuses ?? [];
+    if (statuses.length === 0) return traversal;
+    const walls = traversal.walls && !statuses.some(s => s.type === 'exposed');
+    const water = traversal.water || statuses.some(s => s.type === 'slip');
+    if (walls === traversal.walls && water === traversal.water) return traversal;
+    return { ...traversal, walls, water };
 }
 
 /**

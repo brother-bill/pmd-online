@@ -327,6 +327,10 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         terrified: undefined,
         muzzled: undefined,
         invisible: undefined,
+        // The lookalike seeds' two (doc 06 §3.12): a Dropeye Seed and a Slip
+        // Seed are their only sources, so the same honest `undefined`.
+        dropeye: undefined,
+        slip: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones

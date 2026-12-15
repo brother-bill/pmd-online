@@ -38,10 +38,10 @@ function leaked(ids: Iterable<string>): string[] {
 }
 
 describe('where a lookalike can come from: nowhere yet (doc 06 §3.12)', () => {
-    it('has the eleven lookalikes and the Plain Seed', () => {
+    it('has the thirteen lookalikes and the Plain Seed', () => {
         expect(FAMILY.filter(item => isLookalike(item)).map(item => item.id).sort()).toEqual([
-            'dough_seed', 'gaggle_specs', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'no_slip_cap',
-            'oren_berry', 'reviser_seed', 'via_seed', 'wander_gummi', 'yray_specs',
+            'dough_seed', 'dropeye_seed', 'gaggle_specs', 'gone_pebble', 'gravelyrock', 'mix_elixir', 'no_slip_cap',
+            'oren_berry', 'reviser_seed', 'slip_seed', 'via_seed', 'wander_gummi', 'yray_specs',
         ]);
         expect(FAMILY_IDS.has(PLAIN_SEED_ITEM_ID)).toBe(true);
         expect(isLookalike(ITEM_REGISTRY[PLAIN_SEED_ITEM_ID])).toBe(false);
