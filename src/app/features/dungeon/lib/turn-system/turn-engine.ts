@@ -9069,6 +9069,7 @@ export class TurnEngine implements TurnEngineContext {
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
+            getFloorBodies: () => this.getFloorBodies(),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),

@@ -128,6 +128,17 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * A Pokémon has BOTH of its abilities at once (Explorers of Sky's rule,
  * `eosAbilities`), so every row here can be a body's first or its second.
  *
+ * ## The team abilities
+ *
+ * A dungeon has no "ally on the field", so the abilities that reach a
+ * holder's allies in the main series (Healer, Flower Veil, Sweet Veil,
+ * Aroma Veil, Victory Star, Hospitality) reach its teammates within
+ * `BALANCE.abilities.teamAbilityRadius` tiles instead, on either side of
+ * the floor, a party member's body included. `teammatesNear` in
+ * ability-engine.ts is the one read of who that is; a new ability that
+ * reaches the team around its holder reads it too. Telepathy needs no
+ * reach: a teammate's hit passes it by wherever it comes from.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. Five of them are Explorers of

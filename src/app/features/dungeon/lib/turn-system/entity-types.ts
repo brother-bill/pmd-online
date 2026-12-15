@@ -845,8 +845,8 @@ export interface TurnEngineContext {
     /**
      * Everyone standing on the floor, both sides, a party member's mirror
      * included and decoys out: what the team abilities read to find the
-     * teammates near a holder (`teammatesNear`: Flower Veil, Sweet Veil,
-     * Aroma Veil, Victory Star). Unlike `getAllCombatants` it keeps the
+     * teammates near a holder (`teammatesNear`: Healer, the three veils,
+     * Victory Star, Hospitality). Unlike `getAllCombatants` it keeps the
      * mirrors, because a peer's Sweet Veil guards the host's leader, and
      * reading its ability writes nothing to it.
      */
