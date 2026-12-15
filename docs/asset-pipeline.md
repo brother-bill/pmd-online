@@ -254,9 +254,12 @@ Notes:
   `scripts/scan-sprite-variants.ts` shares: that scan lists every form
   SpriteCollab draws beside whether a player can get it
   ([variant-scan-2026-12.md](variant-scan-2026-12.md)).
-- Don't run coverage sync while a bulk HEAD sweep (`diff-cdn.sh` on a big
-  category) is running — rate-limited responses read as false "missing".
-  The sync script retries non-404s, but avoid the overlap anyway.
+- A 429 from the CDN's per-IP rate limit is never read as "missing"
+  (`scripts/assets/cdn-retry.ts`, shared by the sync and the CDN
+  validators): it waits out `Retry-After`, 10 s at least, and a sweep that
+  still cannot get an answer for a dex number stops without writing
+  `sprite-coverage.ts`. Running the sync beside a bulk HEAD sweep
+  (`diff-cdn.sh` on a big category) is safe, only slower.
 
 ## Known state (2026-07-16)
 

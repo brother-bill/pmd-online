@@ -6,7 +6,7 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
-import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, OBSERVATORY_MAP, SALTLIGHT_MAP, SKYREACH_MAP, type RegionMapDef } from './region-maps';
+import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, OBSERVATORY_MAP, SALTLIGHT_MAP, SKYREACH_MAP, regionZoneId, type RegionMapDef } from './region-maps';
 import { NOTICE_BOARD_KEY } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
@@ -383,5 +383,40 @@ describe("region maps: the region's trailhead", () => {
         missing.scene.decorateStation(missing.trailhead, HARROWFIELD_MAP.trailhead);
         expect(missing.add.image).not.toHaveBeenCalled();
         expect(missing.registerLightingArt).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Strangers on a region map (doc 68 §5, doc 50 §5.1): the map is its
+ * region's Zosma room, so the world's peers in it arrive as `zone` with that
+ * region's `zoneId`. `peersHere` keeps exactly those, never a friend area's,
+ * the guild hall's or another region's, whoever sent them.
+ */
+describe('region maps: who is drawn here', () => {
+    const peer = (peerId: string, zoneId: string) =>
+        ({ peerId, name: peerId, location: 'zone', zoneId, placeKey: zoneId.replace(/^region:/, '') }) as const;
+
+    it.each([
+        ['Saltlight', SALTLIGHT_MAP],
+        ['Skyreach Steps', SKYREACH_MAP],
+        ['Halfturn', HALFTURN_MAP],
+        ['the Observatory', OBSERVATORY_MAP],
+        ['Harrowfield', HARROWFIELD_MAP],
+        ['Lastlight', LASTLIGHT_MAP],
+    ] as const)('%s draws the strangers in its own room only', (_name, map) => {
+        const here = regionZoneId(map.regionId);
+        const elsewhere = regionZoneId(map === SALTLIGHT_MAP ? SKYREACH_MAP.regionId : SALTLIGHT_MAP.regionId);
+        const everyone = [peer('w-eve', here), peer('w-sam', elsewhere), peer('w-hall', 'guild-hall'), peer('p-bob', here)];
+        const asked: string[] = [];
+        const scene = Object.assign(Object.create(SaltlightScene.prototype) as object, {
+            region: map,
+            descriptor: map.descriptor,
+            visiblePeersIn: (location: string) => {
+                asked.push(location);
+                return everyone;
+            },
+        }) as unknown as { peersHere(): { peerId: string }[] };
+        expect(scene.peersHere().map(p => p.peerId)).toEqual(['w-eve', 'p-bob']);
+        expect(asked).toEqual(['zone']);
     });
 });

@@ -12,17 +12,20 @@
  * `--dry-run` (`pnpm run audit:sprites`) is the audit: the same sweep, the
  * missing set printed, and nothing written.
  *
- * NOTE: don't run this while a bulk HEAD sweep (diff-cdn.sh) is hammering
- * the CDN — rate-limited responses read as false "missing".
+ * Only a 4xx that repeats counts as missing (`scripts/assets/cdn-retry.ts`).
+ * A 429 from the CDN's rate limit is waited out (`Retry-After`, 10 s at
+ * least), and a file the sweep could not get an answer for stops the run
+ * before anything is written: a false "missing" here would drop a species
+ * from every spawn pool.
  */
 import { writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { assetBase } from './assets/asset-base.ts';
+import { createCdnClient, describeAnswer, isUnchecked, type CdnClient, type CdnFetch, type CdnResponse } from './assets/cdn-retry.ts';
 
 export const MAX_SPRITE_ID = 1025;
 const CONCURRENCY = 25;
-const RETRIES = 2;
 
 export const COVERAGE_FILE = join(dirname(fileURLToPath(import.meta.url)), '../src/app/shared/config/sprite-coverage.ts');
 
@@ -42,39 +45,39 @@ export function parseArgs(argv: readonly string[]): SyncOptions {
 export interface SyncDeps {
     /** The asset tree's base URL, no trailing slash. */
     base: string;
-    fetch: (url: string, init: { method: 'HEAD' }) => Promise<{ ok: boolean; status: number }>;
+    fetch: CdnFetch<CdnResponse>;
     write: (path: string, text: string) => void;
     log: (line: string) => void;
-    /** Waits between retries; a spec passes one that does not. */
+    /** Waits between retries and out a rate limit; a spec passes one that does not. */
     sleep: (ms: number) => Promise<void>;
+    /** Epoch ms, for `Retry-After` and the shared rate-limit pause. */
+    now: () => number;
     today: () => string;
-}
-
-async function isMissing(id: number, deps: SyncDeps): Promise<boolean> {
-    const padded = String(id).padStart(4, '0');
-    for (let attempt = 0; attempt <= RETRIES; attempt++) {
-        try {
-            const res = await deps.fetch(`${deps.base}/sprites/${padded}/manifest.json`, { method: 'HEAD' });
-            if (res.ok) return false;
-            // retry transient failures; only a stable 404 counts as missing
-            if (res.status === 404 && attempt === RETRIES) return true;
-        } catch {
-            /* network hiccup — retry */
-        }
-        await deps.sleep(500 * (attempt + 1));
-    }
-    return true;
 }
 
 /** Every dex number 1..1025 whose sprite manifest the tree does not serve, ascending. */
 export async function findMissing(deps: SyncDeps): Promise<number[]> {
+    const cdn: CdnClient<CdnResponse> = createCdnClient({ fetch: deps.fetch, sleep: deps.sleep, now: deps.now, log: deps.log });
     const missing: number[] = [];
+    const unchecked: string[] = [];
     const ids = Array.from({ length: MAX_SPRITE_ID }, (_, i) => i + 1);
     for (let i = 0; i < ids.length; i += CONCURRENCY) {
         await Promise.all(
             ids.slice(i, i + CONCURRENCY).map(async id => {
-                if (await isMissing(id, deps)) missing.push(id);
+                const padded = String(id).padStart(4, '0');
+                const answer = await cdn.request(`${deps.base}/sprites/${padded}/manifest.json`);
+                // Only a 4xx that repeated is missing; a 429 or no answer says nothing about the sprite.
+                if (answer.kind === 'absent') missing.push(id);
+                else if (isUnchecked(answer)) unchecked.push(`${padded}: ${describeAnswer(answer)}`);
             }),
+        );
+    }
+    // Nothing is written from a sweep with holes in it.
+    if (unchecked.length) {
+        throw new Error(
+            `${unchecked.length} sprite manifest(s) could not be checked, so sprite-coverage.ts was left as it is:\n` +
+                unchecked.sort().map(line => `  - ${line}`).join('\n') +
+                '\nRun it again once the CDN answers.',
         );
     }
     return missing.sort((a, b) => a - b);
@@ -138,6 +141,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
         write: (path, text) => writeFileSync(path, text),
         log: line => console.log(line),
         sleep: ms => new Promise(r => setTimeout(r, ms)),
+        now: () => Date.now(),
         today: () => new Date().toISOString().slice(0, 10),
     }).catch((error: unknown) => {
         console.error(error instanceof Error ? error.message : error);

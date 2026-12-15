@@ -4,13 +4,14 @@ import {
     WORLD_ACTIONS,
     WORLD_MAX_FRAME_BYTES,
     WORLD_PROTOCOL_VERSION,
+    WORLD_REGION_ROOMS,
     WORLD_TICK_MS,
+    WORLD_TOWN_ROOMS,
     WorldAwaySchema,
     WorldCafeClientFrameSchema,
     WorldPayloadSchema,
     WorldPeerIdSchema,
     WorldReportFrameSchema,
-    WorldRoomKeySchema,
     parseWorldServerFrame,
     utf8,
     type WorldActionSpec,
@@ -188,12 +189,23 @@ export interface WorldRoomOptions {
 }
 
 /**
- * The relay room a presence location maps to, or `null` for one that is in
- * no room (`dungeon`, `plot`, anything the contract does not list).
+ * The relay room a presence location and `zoneId` map to (doc 50 §5.1), or
+ * `null` for a place that is in no room:
+ *
+ *  - a town location is its own room (`WORLD_TOWN_ROOMS`), whatever `zoneId`;
+ *  - `zone` is a room only when `zoneId` is a region map's
+ *    (`region:<id>`, `WORLD_REGION_ROOMS`, doc 68 §5); every other zone
+ *    (the guild hall, a friend area) is in none;
+ *  - `dungeon`, `plot` and anything the contract does not list are in none.
  */
-export function worldRoomKeyFor(location: string): WorldRoomKey | null {
-    const parsed = WorldRoomKeySchema.safeParse(location);
-    return parsed.success ? parsed.data : null;
+export function worldRoomKeyFor(location: string, zoneId: string | undefined): WorldRoomKey | null {
+    if (location === 'zone') return isRegionRoom(zoneId) ? zoneId : null;
+    return (WORLD_TOWN_ROOMS as readonly string[]).includes(location) ? (location as WorldRoomKey) : null;
+}
+
+/** A region map's room key (`region:<id>`), as the contract lists them. */
+function isRegionRoom(zoneId: string | undefined): zoneId is WorldRoomKey {
+    return zoneId !== undefined && (WORLD_REGION_ROOMS as readonly string[]).includes(zoneId);
 }
 
 /** `WebSocket.OPEN` / `CONNECTING`, as numbers so a fake needs no WebSocket global. */

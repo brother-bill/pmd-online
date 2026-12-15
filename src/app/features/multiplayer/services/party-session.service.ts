@@ -366,7 +366,11 @@ export interface PeerPresence {
     /** Rank tier 1..10; absent on older peers (see `badge`). */
     rankTier?: number;
     location?: PresenceLocation;
-    /** Party-only painting identity; absent on older peers and outside zones. */
+    /**
+     * Which zone map this peer stands on; absent on older peers and outside
+     * zones. Party only, except a region map's (`region:<id>`, doc 68 §5),
+     * which is that region's Zosma room and so reaches the world too.
+     */
     zoneId?: string;
     /**
      * Which dungeon this peer is in (doc 69 §8.1, R1): a registry id, or the
@@ -378,8 +382,10 @@ export interface PeerPresence {
     dungeonId?: string;
     /**
      * Which named place this peer stands in (doc 69 §8.1): a region map's
-     * region id once region maps exist (doc 68 §5). '' or absent elsewhere,
-     * where `location` already says which district. Party only, as above.
+     * region id (doc 68 §5), or a town place such as the guild hall. '' or
+     * absent elsewhere, where `location` already says which district. Party
+     * only, as above, except a region map's, which strangers in that
+     * region's room see too (the world projection sends '' anywhere else).
      */
     placeKey?: string;
     /**
@@ -869,6 +875,21 @@ function fromWorldPresence(raw: unknown): Record<string, unknown> | null {
         if (Object.prototype.hasOwnProperty.call(record, key)) out[key] = record[key];
     }
     return out;
+}
+
+/** The prefix of a region map's room key (`region:<id>`). */
+const REGION_ROOM_PREFIX = 'region:';
+
+/**
+ * Where we stand, as the world may see it (doc 68 §5): a region map's room
+ * key and region id when presence stands on one, else null. Read through
+ * `worldRoomKeyFor`, so the projection and the room the relay puts us in
+ * never disagree.
+ */
+function worldRegionPlace(status: PresencePayload): { zoneId: string; placeKey: string } | null {
+    const room = worldRoomKeyFor(status.location, status.zoneId);
+    if (room === null || !room.startsWith(REGION_ROOM_PREFIX)) return null;
+    return { zoneId: room, placeKey: room.slice(REGION_ROOM_PREFIX.length) };
 }
 
 /**
@@ -3163,18 +3184,20 @@ export class PartySessionService {
     }
 
     /**
-     * Standing in one of the world's public rooms (town), not away in a
+     * Standing in one of the world's public rooms (town, or a region map),
+     * not away in a
      * dungeon nor at home. A snapshot: a caller that must hear it change
      * reads `localPresence()` too (`PartyWorldOfferService`).
      */
     inTownRoom(): boolean {
-        return this.worldAwayPin === null && worldRoomKeyFor(this.localStatus.location) !== null;
+        return this.worldAwayPin === null && worldRoomKeyFor(this.localStatus.location, this.localStatus.zoneId) !== null;
     }
 
     /**
      * Point the world room at our presence location (§5.1): a public room by
-     * name; `dungeon` is no room and away in the run's dungeon; `plot` is no
-     * room and no away ("at home").
+     * name, or a region map's room by its `zoneId` (`region:<id>`); `dungeon`
+     * is no room and away in the run's dungeon; `plot` and any other zone are
+     * no room and no away ("at home").
      */
     private syncWorldRoom(): void {
         // The scene has caught up with a rejoin's pinned away: the run governs now.
@@ -3192,7 +3215,7 @@ export class PartySessionService {
         } else if (this.worldAwayPin) {
             room.setRoom(null, this.worldAwayPin.dungeonId);
         } else {
-            room.setRoom(worldRoomKeyFor(location));
+            room.setRoom(worldRoomKeyFor(location, this.localStatus.zoneId));
         }
     }
 
@@ -3216,6 +3239,13 @@ export class PartySessionService {
             const value = this.localStatus[key];
             if (value !== undefined) out[key] = value;
         }
+        // A region map's room and region (doc 68 §5) are public there and
+        // nowhere else: a friend area's or the guild hall's `zoneId`, and a
+        // town place's `placeKey`, stay with the party. Always sent, as ''
+        // outside a region, because the relay merges and never deletes.
+        const region = worldRegionPlace(this.localStatus);
+        out['zoneId'] = region?.zoneId ?? '';
+        out['placeKey'] = region?.placeKey ?? '';
         const tag = this.partyTag();
         if (tag !== null) out['pt'] = tag;
         return out;

@@ -10366,6 +10366,7 @@
             "materials": "🪵 Materiales:",
             "money-lost": "💸 Perdiste {{amount}} Poké que llevabas",
             "items-lost": "📦 Perdiste {{count}} objeto(s) que llevabas",
+            "egg-lost": "🥚 Perdiste tu Huevo",
             "stolen": "🦎 Te fuiste con {{amount}} Poké en mercancía de Kecleon",
             "stolen-docked": "🦎 Te fuiste con {{amount}} Poké en mercancía de Kecleon: el gremio te quitó {{rp}} puntos de rescate",
             "brought-home": "🎒 Traído a casa:",
