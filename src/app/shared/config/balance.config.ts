@@ -2281,6 +2281,12 @@ export const BALANCE = {
     playerStories: {
         /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
         packStoreBytes: 16 * 1024 * 1024,
+        /**
+         * The problems a refused import lists under its reason (doc 90 §7,
+         * PS-10); past this it says how many more. A hostile file can hold
+         * thousands, and a list that long reads as nothing at all.
+         */
+        importProblemsShown: 20,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
         /**

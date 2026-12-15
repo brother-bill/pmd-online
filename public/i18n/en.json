@@ -18091,7 +18091,9 @@
                     "use-named": "Start a story from {{title}}",
                     "lines": "Lines from the story ({{n}})",
                     "missing": "That template cannot be used on this save."
-                }
+                },
+                "import": "Import a story",
+                "imported": "Imported “{{title}}”."
             },
             "lines": {
                 "open": "Lines",
@@ -18993,7 +18995,19 @@
                     "yes": "Leave",
                     "no": "Keep editing"
                 },
-                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again."
+                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again.",
+                "export": {
+                    "heading": "Export",
+                    "file": "Export to a file",
+                    "copy": "Copy as text",
+                    "hint": "A file you can keep as a backup, or give a friend to import. Your own pictures stay on this device.",
+                    "checking": "Checking the story…",
+                    "fixFirst": "Fix the {{n}} things Check found first, so the file can be imported.",
+                    "done": "Downloaded {{name}}.",
+                    "copied": "Copied the story to the clipboard.",
+                    "copyRefused": "The browser would not copy. Use Export to a file instead.",
+                    "refused": "This story cannot be written to a file yet. Look on the Check tab."
+                }
             },
             "premise": {
                 "happened": "Already happened",
@@ -19105,6 +19119,48 @@
                     "nib": "Nib",
                     "peachShadow": "A peach-shaped shadow",
                     "erased": "▯▯▯"
+                }
+            },
+            "import": {
+                "title": "Import a story",
+                "hint": "Pick a story file (.pmdstory.json), or paste a story's text. It is checked first: nothing is kept unless all of it can be read.",
+                "pick": "Choose a file",
+                "paste": {
+                    "label": "Or paste the story's text here",
+                    "read": "Import the pasted text"
+                },
+                "reading": "Reading the story…",
+                "problem": "{{where}}: {{what}}",
+                "where": {
+                    "story": "The story",
+                    "cast": "Cast member {{n}}",
+                    "act": "Act {{act}}",
+                    "scene": "Act {{act}}, scene {{scene}}",
+                    "row": "Act {{act}}, scene {{scene}}, row {{row}}"
+                },
+                "refused": {
+                    "tooLarge": "This file is too large to be a story. Nothing was kept.",
+                    "notJson": "This is not a story file: the game could not read it as one. Nothing was kept.",
+                    "notAPack": "This is not a story file. Nothing was kept.",
+                    "newer": "This story was made by a newer version of the game. Update the game, then import it again. Nothing was kept.",
+                    "invalid": "This story is not written the way a story can hold. Nothing was kept. What is wrong:",
+                    "hashMismatch": "This file was changed after it was exported, so it cannot be trusted. Export it again. Nothing was kept.",
+                    "unknownName": "This story names things this version of the game does not have. Nothing was kept. What is missing:",
+                    "brokenReference": "Parts of this story point to things that are not in it. Nothing was kept. What is wrong:",
+                    "unsafeText": "This story holds text a story may not show. Nothing was kept. Where it is:",
+                    "unreadable": "The file could not be read. Try picking it again. Nothing was kept.",
+                    "noWords": "The game's own words have not loaded yet, so the story cannot be checked. Try again once you are online. Nothing was kept.",
+                    "more": "…and {{n}} more."
+                },
+                "same": "“{{title}}” is already on this device, exactly as in the file. Nothing was changed.",
+                "differs": "You already have a different version of “{{title}}” on this device. Keep both, or replace yours with the one from the file?",
+                "keepBoth": "Keep both",
+                "replace": "Replace mine",
+                "saved": {
+                    "conflict": "Another tab kept this story just now. Try again.",
+                    "full": "There is no room left for stories on this device. Delete one, then try again.",
+                    "unavailable": "This device cannot keep stories: its browser storage is turned off.",
+                    "invalid": "This story could not be kept. Nothing was changed."
                 }
             }
         }

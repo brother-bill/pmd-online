@@ -5,6 +5,7 @@ import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
 import {
     SceneLedgerService,
+    type PlayerStoryImportOutcome,
     type PlayerStoryPlayOutcome,
     type PlayerStoryShelf,
     type PlayerStoryShelfListing,
@@ -15,6 +16,7 @@ import { mintPackId } from '../lib/pack-editing';
 import { gameScenePackRegistries } from '../lib/pack-registries';
 import { offeredTemplates, templateCopy } from '../lib/templates';
 import { validateScenePack } from '../lib/validate-pack';
+import { StoryImportDialogComponent, type StoryImportResult } from '../ui/dialog/story-import-dialog/story-import-dialog.component';
 import { loadedEnglishPack } from './english-pack';
 import { PlayerStoryStore } from './player-story.store';
 import { ScenePackPlayerService } from './scene-pack-player.service';
@@ -38,6 +40,10 @@ import { ScenePackPlayerService } from './scene-pack-player.service';
  * is neither listed nor opened. Picking one opens the editor on a copy
  * under a fresh id, a new story that is kept once the player changes it,
  * as New story is.
+ *
+ * **Import** (doc 90 §7, PS-10) opens `StoryImportDialogComponent`, which
+ * reads a story file or a pasted story against this build and keeps it in
+ * the store; Export is the editor's (the Story row).
  *
  * Its own chunk: the app provides `LazyPlayerStoryShelf`
  * (`player-story-shelf.lazy.ts`), which fetches this file on first use, so
@@ -97,5 +103,11 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
         const ref = this.dialogs.openDialog(SCENE_EDITOR_DIALOG, { data: { startFrom: templateCopy(template, mintPackId()) } });
         await firstValueFrom(ref.closed, { defaultValue: undefined });
         return 'opened';
+    }
+
+    async importStory(): Promise<PlayerStoryImportOutcome> {
+        const ref = this.dialogs.open<StoryImportDialogComponent, never, StoryImportResult>(StoryImportDialogComponent);
+        const result = await firstValueFrom(ref.closed, { defaultValue: undefined });
+        return result ? { imported: result.title } : null;
     }
 }

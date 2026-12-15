@@ -11739,7 +11739,9 @@
                     "use-named": "Empezar una historia con {{title}}",
                     "lines": "Diálogos de la historia ({{n}})",
                     "missing": "Esa plantilla no se puede usar en esta partida."
-                }
+                },
+                "import": "Importar una historia",
+                "imported": "Se importó «{{title}}»."
             },
             "lines": {
                 "open": "Líneas",
@@ -17686,7 +17688,19 @@
                     "yes": "Salir",
                     "no": "Seguir editando"
                 },
-                "loadFailed": "No se pudo cargar el editor de escenas. Revisa tu conexión, cierra esto y vuelve a abrirlo."
+                "loadFailed": "No se pudo cargar el editor de escenas. Revisa tu conexión, cierra esto y vuelve a abrirlo.",
+                "export": {
+                    "heading": "Exportar",
+                    "file": "Exportar a un archivo",
+                    "copy": "Copiar como texto",
+                    "hint": "Un archivo que puedes guardar como copia o dar a un amigo para que lo importe. Tus propias imágenes se quedan en este dispositivo.",
+                    "checking": "Revisando la historia…",
+                    "fixFirst": "Primero arregla las {{n}} cosas que encontró Revisar, para que el archivo se pueda importar.",
+                    "done": "Descargado {{name}}.",
+                    "copied": "La historia se copió al portapapeles.",
+                    "copyRefused": "El navegador no quiso copiar. Usa Exportar a un archivo.",
+                    "refused": "Esta historia aún no se puede escribir en un archivo. Mira la pestaña Revisar."
+                }
             },
             "premise": {
                 "happened": "Ya pasó",
@@ -17798,6 +17812,48 @@
                     "nib": "Nib",
                     "peachShadow": "Una sombra con forma de melocotón",
                     "erased": "▯▯▯"
+                }
+            },
+            "import": {
+                "title": "Importar una historia",
+                "hint": "Elige un archivo de historia (.pmdstory.json) o pega el texto de una historia. Primero se revisa: no se guarda nada a menos que se pueda leer entera.",
+                "pick": "Elegir un archivo",
+                "paste": {
+                    "label": "O pega aquí el texto de la historia",
+                    "read": "Importar el texto pegado"
+                },
+                "reading": "Leyendo la historia…",
+                "problem": "{{where}}: {{what}}",
+                "where": {
+                    "story": "La historia",
+                    "cast": "Reparto, n.º {{n}}",
+                    "act": "Acto {{act}}",
+                    "scene": "Acto {{act}}, escena {{scene}}",
+                    "row": "Acto {{act}}, escena {{scene}}, fila {{row}}"
+                },
+                "refused": {
+                    "tooLarge": "Este archivo es demasiado grande para ser una historia. No se guardó nada.",
+                    "notJson": "Esto no es un archivo de historia: el juego no pudo leerlo como tal. No se guardó nada.",
+                    "notAPack": "Esto no es un archivo de historia. No se guardó nada.",
+                    "newer": "Esta historia se hizo con una versión más nueva del juego. Actualiza el juego e impórtala otra vez. No se guardó nada.",
+                    "invalid": "Esta historia no está escrita como una historia puede guardarse. No se guardó nada. Lo que está mal:",
+                    "hashMismatch": "Este archivo cambió después de exportarse, así que no es de fiar. Expórtalo otra vez. No se guardó nada.",
+                    "unknownName": "Esta historia nombra cosas que esta versión del juego no tiene. No se guardó nada. Lo que falta:",
+                    "brokenReference": "Partes de esta historia apuntan a cosas que no están en ella. No se guardó nada. Lo que está mal:",
+                    "unsafeText": "Esta historia tiene texto que una historia no puede mostrar. No se guardó nada. Dónde está:",
+                    "unreadable": "No se pudo leer el archivo. Prueba a elegirlo otra vez. No se guardó nada.",
+                    "noWords": "Los textos del juego aún no se han cargado, así que la historia no se puede revisar. Inténtalo otra vez con conexión. No se guardó nada.",
+                    "more": "…y {{n}} más."
+                },
+                "same": "«{{title}}» ya está en este dispositivo, igual que en el archivo. No se cambió nada.",
+                "differs": "Ya tienes en este dispositivo otra versión de «{{title}}». ¿Conservar las dos, o reemplazar la tuya por la del archivo?",
+                "keepBoth": "Conservar las dos",
+                "replace": "Reemplazar la mía",
+                "saved": {
+                    "conflict": "Otra pestaña acaba de guardar esta historia. Inténtalo otra vez.",
+                    "full": "No queda espacio para historias en este dispositivo. Borra una e inténtalo otra vez.",
+                    "unavailable": "Este dispositivo no puede guardar historias: su almacenamiento del navegador está desactivado.",
+                    "invalid": "Esta historia no se pudo guardar. No se cambió nada."
                 }
             }
         }
