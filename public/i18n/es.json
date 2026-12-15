@@ -11544,6 +11544,15 @@
             "lastlight": {
                 "title": "Tablón de Lastlight",
                 "empty-accepted": "No has aceptado nada de este tablón."
+            },
+            "egg": {
+                "mystery": "+ 🎁 ???",
+                "mystery-name": "Recompensa misteriosa",
+                "one-only": "Solo puedes llevar un Huevo.",
+                "received": "¡Has recibido un Huevo! Llévalo por una mazmorra para ayudarlo a eclosionar.",
+                "received-storage": "¡Has recibido un Huevo! Tu bolsa está llena, así que te espera en la pestaña Huevos del almacén de Kangaskhan. Llévalo por una mazmorra para ayudarlo a eclosionar.",
+                "not-received": "Solo puedes llevar un Huevo, así que este trabajo no te ha dado ninguno.",
+                "unreadable": "Ahora mismo no se ha podido revisar el Huevo de este trabajo. Comprueba tu conexión y vuelve a entregarlo."
             }
         },
         "ledger": {

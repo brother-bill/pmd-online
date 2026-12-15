@@ -4,6 +4,8 @@ import { TranslationService } from '@singularity/ngx-utils';
 import { vi } from 'vitest';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
+import { EggService } from '../../../services/egg.service';
+import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import { SyncService } from '../../../../../core/services/sync/sync.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
@@ -82,6 +84,11 @@ describe('BulletinBoardDialogComponent — claiming into the reward scene', () =
             imports: [BulletinBoardDialogComponent],
             providers: [
                 { provide: DialogRef, useValue: { close } },
+                // The board's Egg reads (doc 91 §3), held still: no waiting
+                // Egg, and empty spawn tables, so a board never starts the
+                // tables' lazy chunk here (its own spec drives both).
+                { provide: EggService, useValue: { waiting: async () => null, receive: async () => 'bag' } },
+                { provide: DungeonSpawnTablesService, useValue: { tables: () => null, load: async () => ({}) } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 {
                     provide: SaveService,
