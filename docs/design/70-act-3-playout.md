@@ -1919,7 +1919,6 @@ shipped `en.json` lines that are NOT in the doc, by key, for review.
 - `act3.climb.ask-opt.later`: Not yet.
 - `act3.climb.go.1`: Then we go up. Both of us.
 - `act3.climb.later.1`: …Okay. It isn't going anywhere. Neither is the bell.
-- `act3.climb.company.1`: This one's just us two. Chime counts heads.
 
 **A3-3d, under the waystation bell**
 

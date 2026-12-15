@@ -659,9 +659,8 @@
             "label": "Regions"
         },
         "story_run": {
-            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
             "floors": "Floors: {{floors}}",
-            "solo": "A story run is your team alone: no party, and no rescue requests."
+            "solo": "A story run takes no rescue requests."
         },
         "carried_money": {
             "title": "Take {{money}} Poké into {{place}}?",
@@ -3099,9 +3098,6 @@
                     "later": {
                         "1": "Okay. Soon, though. Latias needs that back.",
                         "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
-                    },
-                    "company": {
-                        "1": "Team Rascal can wait until it's just us. That chase is ours."
                     }
                 },
                 "chase": {
@@ -8470,6 +8466,12 @@
             },
             "smeargle-studio": {
                 "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Eighty.",
+                "2": "Seventy-five.",
+                "3": "…Eighty, then.",
+                "4": "Fine."
             }
         },
         "grant": {
@@ -15778,9 +15780,6 @@
                 "later": {
                     "1": "…Okay. It isn't going anywhere. Neither is the bell.",
                     "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
-                },
-                "company": {
-                    "1": "This one's just us two. Chime counts heads."
                 }
             },
             "soul-dew": {
@@ -17573,6 +17572,11 @@
                         "4": "Bottom's yours.",
                         "5": "Then we'll bring him up to you."
                     }
+                }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "Vast Ice Mountain sings at night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have a scarf. Unrelated. From Cubchoo"
                 }
             }
         },

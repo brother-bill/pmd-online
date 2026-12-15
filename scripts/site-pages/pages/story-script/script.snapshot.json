@@ -2114,19 +2114,15 @@
         ]},
         {"id": "act2-rascal-chase-offer", "title": "After Team Rascal", "where": "The square, beside the walker, any entry after a \"later\", until the chase is won (playRascalChaseOffer, act2-square-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The Partner steps up beside the hero, and the two turn to each other."},
-            {"kind":"condition","depth":0,"text":"In a party"},
-            {"kind":"line","depth":1,"speaker":"partner","key":"story.act2.rascal.offer.company.1"},
-            {"kind":"direction","depth":1,"text":"Nothing is asked: the chase is for two."},
-            {"kind":"condition","depth":0,"text":"Otherwise"},
-            {"kind":"prompt","depth":1,"speaker":"partner","key":"story.act2.rascal.offer.ask"},
-            {"kind":"option","depth":2,"key":"story.act2.rascal.offer.ask-opt.go"},
-            {"kind":"direction","depth":3,"text":"Both turn to the gate. The Partner takes a step toward it: \"!\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.go.1"},
-            {"kind":"direction","depth":3,"text":"Into the back lanes (the story run)."},
-            {"kind":"option","depth":2,"key":"story.act2.rascal.offer.ask-opt.later"},
-            {"kind":"direction","depth":3,"text":"The Partner: \"…\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.later.1"},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act2.rascal.offer.later.2"},
+            {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act2.rascal.offer.ask"},
+            {"kind":"option","depth":1,"key":"story.act2.rascal.offer.ask-opt.go"},
+            {"kind":"direction","depth":2,"text":"Both turn to the gate. The Partner takes a step toward it: \"!\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.go.1"},
+            {"kind":"direction","depth":2,"text":"Into the back lanes (the story run; in a party, the whole party)."},
+            {"kind":"option","depth":1,"key":"story.act2.rascal.offer.ask-opt.later"},
+            {"kind":"direction","depth":2,"text":"The Partner: \"…\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.later.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act2.rascal.offer.later.2"},
             {"kind":"direction","depth":0,"text":"The Partner goes."}
         ]},
         {"id": "act2-rascal-chase", "title": "The back-lanes chase", "where": "The Back Lanes, a three-floor story run in the rain, its boss floor (story-runs.config.ts). Winning it plays act2.rascal-chase.", "rows": [
@@ -3252,21 +3248,17 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.soul-dew.partner.1"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act3.soul-dew.partner.2"}
         ]},
-        {"id": "act3-chime-climb", "title": "Up to the waystation", "where": "The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.", "rows": [
+        {"id": "act3-chime-climb", "title": "Up to the waystation", "where": "The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The Partner steps up beside the hero, and the two turn to each other."},
-            {"kind":"condition","depth":0,"text":"In a party"},
-            {"kind":"line","depth":1,"speaker":"partner","key":"story.act3.climb.company.1"},
-            {"kind":"direction","depth":1,"text":"Nothing is asked: the climb is for two."},
-            {"kind":"condition","depth":0,"text":"Otherwise"},
-            {"kind":"prompt","depth":1,"speaker":"partner","key":"story.act3.climb.ask"},
-            {"kind":"option","depth":2,"key":"story.act3.climb.ask-opt.go"},
-            {"kind":"direction","depth":3,"text":"Both turn to the north road. The Partner takes a step toward it: \"!\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.go.1"},
-            {"kind":"direction","depth":3,"text":"Into the Skyreach story run."},
-            {"kind":"option","depth":2,"key":"story.act3.climb.ask-opt.later"},
-            {"kind":"direction","depth":3,"text":"The Partner: \"…\"."},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.later.1"},
-            {"kind":"line","depth":3,"speaker":"partner","key":"story.act3.climb.later.2"},
+            {"kind":"prompt","depth":0,"speaker":"partner","key":"story.act3.climb.ask"},
+            {"kind":"option","depth":1,"key":"story.act3.climb.ask-opt.go"},
+            {"kind":"direction","depth":2,"text":"Both turn to the north road. The Partner takes a step toward it: \"!\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.go.1"},
+            {"kind":"direction","depth":2,"text":"Into the Skyreach story run (in a party, the whole party)."},
+            {"kind":"option","depth":1,"key":"story.act3.climb.ask-opt.later"},
+            {"kind":"direction","depth":2,"text":"The Partner: \"…\"."},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.later.1"},
+            {"kind":"line","depth":2,"speaker":"partner","key":"story.act3.climb.later.2"},
             {"kind":"direction","depth":0,"text":"The Partner goes."}
         ]},
         {"id": "act3-chime", "title": "Under the waystation bell", "where": "Skyreach Steps at night, a one-floor story run, its boss floor (A3-3d, key scene; story-runs.config.ts). Chime falling plays act3.chime.", "rows": [
@@ -4980,14 +4972,21 @@
             {"kind":"direction","depth":0,"text":"The board, once."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.road-home.notice"}
         ]},
-        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts): what the town says and shows over the following days.", "rows": [
+        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.", "rows": [
             {"kind":"direction","depth":0,"text":"A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"},
             {"kind":"direction","depth":0,"text":"Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn."},
             {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.1"},
             {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.2"},
-            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.3"}
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.3"},
+            {"kind":"direction","depth":0,"text":"The job board, once: a notice from Cubchoo."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.epilogue.cubchoo.notice"},
+            {"kind":"direction","depth":0,"text":"Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.1","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.2","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.3","bubble":true},
+            {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.chatter.act4-kecleon-bargain.4","bubble":true}
         ]},
         {"id": "revisit-calyrex", "title": "Calyrex, again", "where": "Apple Woods boss floor, every visit after Act 4's scene.", "rows": [
             {"kind":"direction","depth":0,"text":"Calyrex arrives (calm)."},

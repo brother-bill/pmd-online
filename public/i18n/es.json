@@ -6675,6 +6675,12 @@
             "bidoof-savings-taken": {
                 "1": "Se llevaron los ahorros de toda la vida de un Bidoof. …Sensato. Yo se lo habría aconsejado.",
                 "2": "¡Todos sus ahorros! Todos. Y ni un Poké gastado en mi puesto."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Ochenta.",
+                "2": "Setenta y cinco.",
+                "3": "…Ochenta, entonces.",
+                "4": "Vale."
             }
         },
         "grant": {
@@ -11852,9 +11858,6 @@
                         "go": "Vamos.",
                         "later": "Todavía no."
                     },
-                    "company": {
-                        "1": "El Equipo Granuja puede esperar a que estemos solos. Esa persecución es nuestra."
-                    },
                     "go": {
                         "1": "Bien. A los callejones."
                     }
@@ -12393,9 +12396,6 @@
                 "ask-opt": {
                     "go": "Subir los Escalones.",
                     "later": "Todavía no."
-                },
-                "company": {
-                    "1": "Esto es cosa de nosotros dos. Chime cuenta cabezas."
                 },
                 "go": {
                     "1": "Entonces subimos. Los dos."
@@ -16642,6 +16642,11 @@
                     "1": "La campana agrietada de Ho-Oh cuelga junto al viejo pozo.",
                     "2": "Es de Ho-Oh, de la torre que ardió. {{partner}} la colgó allí la mañana en que bajasteis al Barranco."
                 }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "El Monte Glacial Gigante ahora canta de noche. Su Estribillo volvió a casa. El señor Ala-snf-kazam ha vuelto. Tengo una bufanda. No tiene nada que ver. De: Cubchoo"
+                }
             }
         },
         "expeditions": {
@@ -20840,9 +20845,8 @@
             }
         },
         "story_run": {
-            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
             "floors": "Pisos: {{floors}}",
-            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
+            "solo": "Una expedición de historia no admite peticiones de rescate."
         },
         "dialog_label": "Salir a explorar: elige un lugar",
         "event": {

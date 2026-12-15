@@ -1262,7 +1262,7 @@ heard again only as itself coming home (A4-6c).
 | `chime-verdict` | doc 70 A3-3d | A4-7b |
 | `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
 | `alakazam-charter` | doc 70 §10.1 | A4-6b |
-| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns |
 | `latias-home` | A2-2b | A4-4a lanterns |
 | `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
 | `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
@@ -1563,9 +1563,19 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       before. There is no lantern wall, so it stands by the Old Well
       (§21 item 18), on the grass between the well and the plaza's
       lantern post on v5, and cycles three lines with the lantern it
-      holds wrong told in each. It is not recruitable. No chatter or
-      board lines yet for Cubchoo or the Kecleon bargain. Post-game slot 2
-      and campaign beacons are doc 68 §3.10 and §4's.
+      holds wrong told in each. It is not recruitable. Cubchoo's board
+      notice and the Kecleon bargain are built too (2026-12-15, §20):
+      from `act4.epilogue.complete` on, the board pins Cubchoo's note once
+      (`act4-cubchoo`, `board-notices.ts`), and the square's chatter can
+      draw the brothers' four-line haggle (`act4-kecleon-bargain`,
+      `hub-chatter.ts`, the green brother at `shop` first). The bargain
+      pays off the walk's "Eighty. When you're back. Eighty." (A4-4b),
+      which every save hears, so it is not gated on the Kecleon dinner
+      (`kecleon-messages`, §13.1). Corsola already minds her shell stall
+      at Saltlight (`region-maps.ts`). Still missing: the Loyal Three at
+      Lastlight (Okidogi guarding Kirlia's door), since Lastlight stands
+      only Kirlia and Spiritomb. Post-game slot 2 and campaign beacons are
+      doc 68 §3.10 and §4's.
 
 ---
 
@@ -1986,6 +1996,20 @@ upside down) Is it mine?"), `.2` ("(turning the lantern over, the wrong way
 again) It's mine if I let it go? That's stupid.") and `.3` ("(not letting go
 of it) …Okay."). The story browser lists them under "The days after"
 (`act4-ambient`), after the chalk star.
+
+**Cubchoo's notice and the Kecleon bargain** (A4-7e, #6497, 2026-12-15;
+the notice is written by the builder from §10, and the owner may rewrite
+it): `story.act4.epilogue.cubchoo.notice` ("Vast Ice Mountain sings at
+night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have
+a scarf. Unrelated. From Cubchoo"), pinned once on the board. A notice is
+plain text, so the sniffle is spelled into the word, as Cubchoo says it at
+the observatory (`story.region.observatory.cubchoo.1`). The bargain is
+§10's four words verbatim, as ambient chatter that alternates the brothers,
+the green one at the Kecleon shop first:
+`story.chatter.act4-kecleon-bargain.1` ("Eighty.", `shop`), `.2`
+("Seventy-five.", `tmshop`), `.3` ("…Eighty, then.", `shop`) and `.4`
+("Fine.", `tmshop`). The story browser lists both under "The days after"
+(`act4-ambient`), after Pecharunt.
 
 ## §21 Decisions taken by the builder (the owner may revisit)
 
@@ -2626,10 +2650,11 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   The credits roll is built (2026-12-14, §9), item 3's dotted road on the
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
-- #6497 **The ambient epilogue** (A4-7e, §10): chatter and board lines
-  for Cubchoo and the Kecleon bargain. The chalk star, Mewtwo's revisit
-  line and Pecharunt in the square (by the Old Well, §21 item 18) are
-  built (2026-12-15, §15 item 20 and §20).
+- #6497 **The ambient epilogue** (A4-7e, §10): the Loyal Three at
+  Lastlight (Okidogi guarding Kirlia's door). The chalk star, Mewtwo's
+  revisit line, Pecharunt in the square (by the Old Well, §21 item 18),
+  Cubchoo's board notice and the Kecleon bargain are built (2026-12-15,
+  §15 item 20 and §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left

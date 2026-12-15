@@ -1365,11 +1365,6 @@ export class SetOutDialogComponent {
     private readonly storyRuns = signal<readonly WaitingStoryRun[]>([]);
     /** The Team Log's Story page, as the director reads it: what the marker points at. */
     private readonly storyJournal = signal<readonly StoryJournalRow[]>([]);
-    /**
-     * In a party, as the square reads it (`launchRascalChase`): story runs
-     * are solo, so a story-run row says so and Enter stays off.
-     */
-    protected readonly inParty = computed(() => this.session.isActive() && this.session.hasCompany());
     /** Dungeon id → the story descent's floors, while one applies (doc 69 D16). */
     private readonly storyDescents = signal<ReadonlyMap<string, StoryDescentDef>>(new Map());
     protected readonly bagSummary = signal('');
@@ -1508,7 +1503,6 @@ export class SetOutDialogComponent {
         actStates: this.actStates(),
         storyDungeons: this.storyDungeons(),
         storyRuns: this.storyRuns(),
-        inParty: this.inParty(),
         requestCounts: this.counts(),
         noticesOnly: this.noticesOnly(),
         events: this.events(),
@@ -1804,7 +1798,7 @@ export class SetOutDialogComponent {
      */
     protected isInert(row: SetOutRow): boolean {
         if (this.layout() === 'narrow') return false;
-        return (row.kind === 'dungeon' && !row.unlocked) || (row.kind === 'story-run' && row.blocked);
+        return row.kind === 'dungeon' && !row.unlocked;
     }
 
     /**
@@ -2215,10 +2209,10 @@ export class SetOutDialogComponent {
         );
     });
 
-    /** The selected story run while it can be started (solo only), else null (R74). */
+    /** The selected story run, solo or in a party, else null (R74). */
     private readonly storyRunEntry = computed(() => {
         const row = this.selectedItem()?.row;
-        return row?.kind === 'story-run' && !row.blocked ? row : null;
+        return row?.kind === 'story-run' ? row : null;
     });
 
     /** The selected place's name while it can be entered, else ''. */
