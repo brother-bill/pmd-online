@@ -871,6 +871,18 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.shopTheftValue()).toBe(0);
     });
 
+    it('never buys an Egg: no offer, no money, and it stays in the bag (doc 91 §8)', async () => {
+        const { store, sell, offers } = sellHarness();
+        store.addToInventory('egg', 1);
+
+        await sell('egg');
+
+        expect(offers).toEqual([]);
+        expect(store.runMoney()).toBe(0);
+        expect(store.looseCount('egg')).toBe(1);
+        expect(store.messages).toContain('dungeon.log.shop.wont-buy');
+    });
+
     it('clears that ware only: another held one is still owed', async () => {
         const { store, sell, step } = sellHarness();
         step(2, 2);

@@ -281,6 +281,38 @@ has both. A species with one gender, or none, keeps its own.
   of its own.
 - Eggs from raids, the Colosseum, story scenes or the market.
 
+### 3.6 As built (EG-4, #6570, 2026-12-15)
+
+- **The rule** is `features/town/lib/eggs/board-egg.ts`. `eggCandidates`
+  reads the spawn table of the notice's `dungeonId`, keeps the entries
+  whose floor band holds `targetFloor`, walks each back with
+  `eggMoveBaseSpecies` and keeps it when `canHatchFromEgg` (no legendary or
+  mythical, no Kecleon, a species past Dex 493 or a regional forme only with
+  `eggMovesFor` nonempty), deduplicated and sorted by name, so a reordered
+  table draws the same Egg. `eggSpeciesFor` picks from them by
+  `hash32(hashString('egg-species:' + id))`, `eggGenderFor` is the floor's
+  parity, and `noticeEgg` is `boardEgg` and a species together: the
+  `NewEgg` that `EggService.receive` takes, under `eggGrantId`
+  (`mission:<id>:egg`).
+- **The board** reads the tables (`DungeonSpawnTablesService`, a lazy
+  chunk) and whether an Egg is waiting only when a notice `boardEgg` picks is
+  on it. Such a row shows "???" (`aria-hidden`) with "Mystery reward" for a
+  screen reader, and "You can carry only one Egg." while one is held.
+- **The turn-in** names the Egg before the server is told or anything is
+  paid. A table that cannot be loaded stops it there with a line asking for
+  a retry, so the Egg is never dropped. `MissionPayoutService.pay` hands it
+  over with `receive` before the pay-once status flip, beside the keyed
+  reward items. The receipt adds one sentence: in the bag, in the Eggs tab
+  because the bag was full, or none because one is already held. A
+  duplicate (a reload between the two writes) says nothing more.
+- **`BALANCE.eggs`** gains `boardChance` (a mirror of `EGG_BOARD_CHANCE`,
+  held equal by `board-egg.spec.ts`; the contract's number decides),
+  `hatchLevel` (1) and `itemChance` (0.5) for EG-6.
+- **Rescue gifts.** `shared/lib/items/rescue-gift.ts`'s `isRescueGiftItem`
+  is the contract's list without the Egg, and every app caller uses it
+  (`rescue-gift.spec.ts` fails one that reads the contract's list
+  directly). The contract's list itself still names `egg` (§13).
+
 ## §4 What hatches
 
 - **The species and gender fixed at turn-in** (§3.2, §3.3).
@@ -450,6 +482,29 @@ EG-3 writes it.
   (§2.1; `hatchSteps` is the app's), and `egg` in `RegisterOriginSchema`. api-time's register then needs the new origin
   (EG-2).
 
+**As built (EG-3, #6569, 2026-12-14).** The item is `EGG_ITEM_ID` in
+`item-registry.ts`, category `egg` (its own, so every category table had to
+decide it: trade `never`, bag sort last) and effect `egg` (using it says it
+is walked). `sellPrice: 0` keeps it off the green counter; Kecleon's carpet
+and Swalot refuse it by `isEggItem`. The record is `{ v: 1, eggs }`, schema
+v10, read by `eggRecordOf(raw, eggCarried)` in
+`shared/lib/records/egg-records.ts`, where "carried" is an `egg` row in the
+bag or in a parked run's bag, the bag a run took with it. The reader never
+writes; a lost Egg leaves the save at the next egg write. `EggService`
+(`features/town/services/egg.service.ts`) orders each pair of writes so a
+write cut off halfway reads as the Egg where it really is: `receive`,
+`stampArrival`, `takeAlong` and `leaveHere` for EG-4 and EG-5. The dungeon
+reaches it through `CARRIED_EGG` (`core/services/town-ledger/carried-egg.ts`:
+`walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. Three
+doors still treat the Egg as any item, and #6571 (EG-5) closes them with the
+Eggs tab: Kangaskhan's deposits and the run-end banking can put an `egg` row
+in storage's item list, and an Egg dropped on a dungeon floor reads as lost. A fourth
+was #6570's (EG-4), before its grant gives anyone an Egg: pmd-contracts'
+generated `RESCUE_GIFT_ITEM_IDS` lists every registry item but Poké, so
+`isRescueGiftItemId('egg')` is true and a rescue thank-you could hand an Egg
+over. EG-4 closed it in the app (§3.6): every rescue gift check goes through
+`isRescueGiftItem` and leaves the Egg out.
+
 ## §9 What the player sees
 
 - **The bag row:** "Egg", with its state in words: "Walked 120 of 250
@@ -523,8 +578,16 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6567 done EG-1, the egg-move data and the pmd-contracts egg rules (§5.1,
   §2.1, §3.1, §8).
 - #6568 EG-2, the register's `egg` mint in api-time.
-- #6569 EG-3, the save: the `egg` item and the `eggs` record.
-- #6570 EG-4, where an Egg comes from: the board's "???" and the turn-in.
+- #6569 done EG-3, the save: the `egg` item and the `eggs` record (§8,
+  "As built").
+- #6570 done EG-4, where an Egg comes from: the board's "???" and the
+  turn-in (§3.6).
+- none (proposed as a fleet ticket by job 9985) pmd-contracts'
+  `RESCUE_GIFT_ITEM_IDS` still names `egg`, so api-time would accept an Egg
+  as a rescue gift from a crafted request. The app never offers one (§3.6),
+  and a received Egg with no record is inert (§8). The fix is the generator
+  leaving the Egg out, as it leaves Poké, regenerated against the canonical
+  origin/main.
 - #6571 EG-5, the walk, the bag row and the Eggs tab.
 - #6572 EG-6, the hatch.
 - #6573 EG-7, the 15 egg items.

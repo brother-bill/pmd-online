@@ -1,8 +1,9 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { RescueJobSchema, RescueJobsListResponseSchema, isRescueGiftItemId, pmdRescue } from '@singularity/pmd-contracts';
+import { RescueJobSchema, RescueJobsListResponseSchema, pmdRescue } from '@singularity/pmd-contracts';
 import type { RescueJob, PostRescueRequest, Mission } from '@singularity/pmd-contracts';
 import { PmdAuthService } from '../../../core/services/auth/pmd-auth.service';
+import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import { pmdCall, type PmdCallSend } from '../../../shared/lib/http/pmd-call';
 import { pmdRouteSend } from '../../../shared/lib/http/pmd-route';
 import type { PmdRequestResult, PmdResponseSchema } from '../../../shared/lib/http/pmd-request';
@@ -36,7 +37,7 @@ export const RESCUE_OFFER_CHANGES = false;
  */
 export function rescueOfferPaid(job: Pick<RescueJob, 'rewardItemId'> | null | undefined): string | null {
     const item = job?.rewardItemId ?? null;
-    return item && isRescueGiftItemId(item) ? item : null;
+    return item && isRescueGiftItem(item) ? item : null;
 }
 
 /**
@@ -310,7 +311,7 @@ export class RescueService {
      */
     async post(input: PostRescueInput): Promise<RescuePostResult> {
         const { dungeonId, dungeonIndex, floor, seed, teamName, leaderSpecies, rewardItemId, friendsOnly } = input;
-        const offer = rewardItemId && isRescueGiftItemId(rewardItemId) ? { rewardItemId } : {};
+        const offer = rewardItemId && isRescueGiftItem(rewardItemId) ? { rewardItemId } : {};
         // Sent only when on (#5810): absent is the contract's "anyone may answer".
         const audience = friendsOnly === true ? { friendsOnly: true } : {};
         const answer = await this.call(

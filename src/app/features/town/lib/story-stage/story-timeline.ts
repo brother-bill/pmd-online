@@ -33,7 +33,8 @@
  *
  * A beat a board quest records when claimed (`questBeats`: a story quest's
  * `setsBeat`, `quest.kecleon-messages`) is no campaign's, so no step plays
- * it. The natural player takes such a quest as soon as it is offered and
+ * it; one that IS a campaign's (A3-4b, `act3.return-to-sender`) has no scene
+ * either, and is claimed the same way before it could be a step. The natural player takes such a quest as soon as it is offered and
  * claims it on the way, so the beat joins the adds of the step after which
  * its quest chain's gate first passes. "Jump to" a later step therefore
  * writes it, as a player who carried the quest would hold it; the quest

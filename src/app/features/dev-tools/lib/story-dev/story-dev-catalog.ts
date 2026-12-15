@@ -354,7 +354,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.return-to-sender': {
         chapter: 'A3-4b',
         title: 'Return to sender',
-        scene: 'Square entry after A3-4a, a montage over the pond; the M shell to Whiscash.',
+        scene: "Four board jobs from A3-4a, a keepsake each; the claim of the last, Whiscash's M shell, records it.",
     },
     'act3.worst-oath': {
         chapter: 'A3-4c',
@@ -803,14 +803,17 @@ export function countStoryLines(storyTree: unknown): number {
 /** The slice of `StoryQuestDef` the chain needs. */
 export interface QuestLike {
     id: string;
-    requires: { dungeonCleared?: string; rankTier?: number; quest?: string; beat?: string };
+    requires: { dungeonCleared?: string; rankTier?: number; quest?: string | readonly string[]; beat?: string };
     mission: { dungeonId: string };
     setsFlags: readonly string[];
     setsBeat?: string;
 }
 
 export interface QuestChain {
-    /** Prerequisite quests, oldest first (the quest itself excluded). */
+    /**
+     * Prerequisite quests, oldest first (the quest itself excluded): every
+     * quest it waits on, theirs too, each once (A3-4b's shell waits on three).
+     */
     quests: readonly string[];
     /** Flags those prerequisites leave behind when claimed. */
     flags: readonly string[];
@@ -838,24 +841,29 @@ export function questChain(questId: string, quests: readonly QuestLike[]): Quest
     const beats = new Set<string>();
     let rankTier = 1;
     const seen = new Set<string>();
-    let current = byId.get(questId);
-    if (!current) return { quests: [], flags: [], beats: [], clears: [], opens: [], rankTier: 1, missing: [questId] };
-    while (current && !seen.has(current.id)) {
+    const root = byId.get(questId);
+    if (!root) return { quests: [], flags: [], beats: [], clears: [], opens: [], rankTier: 1, missing: [questId] };
+    // Depth first, each prerequisite after everything it waits on, so the
+    // list reads oldest first whether a quest waits on one or several.
+    const visit = (current: QuestLike): void => {
+        if (seen.has(current.id)) return;
         seen.add(current.id);
         if (current.requires.dungeonCleared) clears.add(current.requires.dungeonCleared);
         if (current.requires.rankTier) rankTier = Math.max(rankTier, current.requires.rankTier);
         if (current.requires.beat) beats.add(current.requires.beat);
         opens.add(current.mission.dungeonId);
         const prior = current.requires.quest;
-        if (!prior) break;
-        const next = byId.get(prior);
-        if (!next) {
-            missing.push(prior);
-            break;
+        for (const id of prior === undefined ? [] : typeof prior === 'string' ? [prior] : prior) {
+            const next = byId.get(id);
+            if (!next) {
+                missing.push(id);
+                continue;
+            }
+            visit(next);
         }
-        chain.unshift(next.id);
-        current = next;
-    }
+        if (current !== root) chain.push(current.id);
+    };
+    visit(root);
     const flags = chain.flatMap(id => byId.get(id)?.setsFlags ?? []);
     for (const id of chain) {
         const left = byId.get(id)?.setsBeat;
