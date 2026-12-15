@@ -23,8 +23,10 @@
  *   and the Pelipper Post Office (doc 87 §2.4 and §1.4, the owner's Rescue
  *   Team painting; its scene, G-5, is what will load it).
  * - **other** — every other map: the town (square and both roads), the
- *   region maps (doc 68), and two imports nothing plays (the hut, and the
- *   PMDO `peak` camp, which has no collision layer).
+ *   region maps (doc 68), the story sets (`set-*`, doc 70 §14.1: Team
+ *   Rascal's hideout and the Temporal Tower summit, staged in
+ *   `docs/reference/story-sets/`), and two imports nothing plays (the hut,
+ *   and the PMDO `peak` camp, which has no collision layer).
  *
  * `map-kinds.spec.ts` holds this table to the files on disk, to `CAMPS` and
  * to the priced friend areas, so a new map cannot land without a kind.
@@ -57,10 +59,11 @@ export const MAP_KINDS = {
     'zone-serene-sea': 'friend-area', 'zone-deep-sea-current': 'friend-area', 'zone-stratos-lookout': 'friend-area',
     // Interiors: rooms behind a town door.
     'guild-hall': 'interior', postoffice: 'interior',
-    // Other: the town, the region maps, and imports nothing plays.
+    // Other: the town, the region maps, the story sets, and imports nothing plays.
     square: 'other', north: 'other', south: 'other',
     'region-saltlight': 'other', 'region-skyreach': 'other', 'region-halfturn': 'other',
     'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other',
+    'set-hideout': 'other', 'set-temporal-summit': 'other',
     hut: 'other', peak: 'other',
 } as const satisfies Readonly<Record<string, MapKind>>;
 
