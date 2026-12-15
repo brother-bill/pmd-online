@@ -9913,7 +9913,8 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
+                "klutz": "Does nothing: its {{ability}} keeps it from working."
             },
             "reveal": {
                 "items": "items",
@@ -19217,7 +19218,10 @@
                 "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!",
                 "avoided-teammate": "{{name}}'s {{ability}} read its teammate's move. It wasn't hurt!",
                 "cured-teammate": "{{source}}'s {{ability}} cured {{name}}'s condition!",
-                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!"
+                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!",
+                "unnerved": "{{source}}'s {{ability}} has {{name}} too nervous to eat the {{item}}!",
+                "ripen": "{{name}}'s {{ability}} ripened the {{item}}!",
+                "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

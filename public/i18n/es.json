@@ -8115,7 +8115,8 @@
                 "zoom": "Se puede hacer zoom con la cámara de la mazmorra.",
                 "pierce": "Todo lo que lanza recorre la línea entera.",
                 "none": "Sin efecto pasivo mientras se lleva equipado.",
-                "sticky": "Bien pegado: solo un Orbe Limpieza lo despega."
+                "sticky": "Bien pegado: solo un Orbe Limpieza lo despega.",
+                "klutz": "No hace nada: su {{ability}} impide que funcione."
             },
             "reveal": {
                 "items": "los objetos",
@@ -18741,7 +18742,10 @@
                 "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!",
                 "avoided-teammate": "¡{{ability}} de {{name}} anticipó el movimiento de su compañero y no sufrió daño!",
                 "cured-teammate": "¡{{ability}} de {{source}} curó el estado de {{name}}!",
-                "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!"
+                "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!",
+                "unnerved": "¡{{ability}} de {{source}} pone tan nervioso a {{name}} que no puede comerse {{item}}!",
+                "ripen": "¡{{ability}} de {{name}} hizo madurar {{item}}!",
+                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

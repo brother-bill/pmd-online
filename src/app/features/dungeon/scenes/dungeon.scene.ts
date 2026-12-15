@@ -200,6 +200,7 @@ import {
     type CappedRosterEntry,
 } from '../lib/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
@@ -5684,7 +5685,7 @@ export class DungeonScene extends BaseScene {
      * answer would also be wrong for the first frames of every floor.
      */
     private zoomUnlocked(): boolean {
-        return canZoomDungeon(this.playerAdapter?.heldItem);
+        return canZoomDungeon(this.playerAdapter ? workingHeldItem(this.playerAdapter) : null);
     }
 
     /**
@@ -9928,9 +9929,9 @@ export class DungeonScene extends BaseScene {
         return forme ? reformStats(stats, forme.megaSpecies, entry.species) : stats;
     }
 
-    /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
+    /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5), never a Klutz holder's. */
     private applyHeldBonuses(entity: { heldItem?: string | null; stats: EntityStats }): void {
-        const held = getItemDef(entity.heldItem ?? '')?.held;
+        const held = heldBonuses(entity);
         if (!held) return;
         entity.stats.atk += held.atk ?? 0;
         entity.stats.def += held.def ?? 0;
@@ -15391,7 +15392,7 @@ export class DungeonScene extends BaseScene {
             entity: { speciesName: string; nickname?: string; stats: EntityStats; heldItem?: string | null },
             statBoosts?: Partial<Record<string, number>>,
         ) => {
-            const held = getItemDef(entity.heldItem ?? '')?.held;
+            const held = heldBonuses(entity);
             const boosted = new Set<string>();
             for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
                 if ((statBoosts?.[key] ?? 0) > 0) boosted.add(key);
