@@ -445,7 +445,8 @@ import {
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
-import { layBonusWonderTile, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { LOOKALIKE_LOG } from '../../../shared/config/lookalike-log.config';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
     KecleonCheckoutDialogComponent,
@@ -2249,6 +2250,12 @@ export class DungeonScene extends BaseScene {
             for (const line of item.log) this.dungeonTurnStore.addMessage(line);
         }
         const def = getItemDef(item.itemKey);
+        // A teammate ate a Dough Seed (#6643): our copy of the next floor
+        // lays the same extra Poké piles as theirs. Our own was armed as we
+        // ate it.
+        if (!own && def?.effect.kind === 'lookalike' && def.effect.variant === 'dough') {
+            this.run.armDoughSeed(this.dungeonTurnStore.floorNumber());
+        }
         const ghost = this.partyPresence.ghosts.get(item.peerId);
         if (!own && ghost && def) {
             ghost.driver.playNamed(['food', 'berry', 'seed', 'drink'].includes(def.category) ? 'Eat' : 'Special0', ghost.direction);
@@ -4349,6 +4356,9 @@ export class DungeonScene extends BaseScene {
         // Keep-4 move learning (doc 03 §5): ask which move to forget
         this.turnEngine.onMoveReplacePrompt = (entity, newMove) =>
             this.promptMoveReplace(entity, newMove, entity.moves);
+
+        // A Dough Seed eaten on our side arms the next floor's extra Poké
+        this.turnEngine.onDoughSeedEaten = () => this.run.armDoughSeed(this.dungeonTurnStore.floorNumber());
 
         // A TM's move is the roster's the moment the disc is spent
         this.turnEngine.onMoveTaught = entity => {
@@ -8469,6 +8479,13 @@ export class DungeonScene extends BaseScene {
         // items have already taken.
         if (!tutorial) this.placeSealedStairs(floorNumber);
 
+        // A Dough Seed eaten on an earlier floor (#6643): extra Poké piles,
+        // last, on tiles nothing above has taken, so the rest of the floor
+        // is laid exactly as it would be without one.
+        if (!tutorial) this.layDoughSeedPiles(floorNumber, lastStep.dungeon_data.list_tiles, {
+            x: hiddenAt.player_spawn_x, y: hiddenAt.player_spawn_y,
+        });
+
         if (this.itemManager) {
             await this.itemManager.ensureItemTexturesLoaded(this.dungeonState.getItemLocations().map(loc => loc.itemKey));
             this.itemManager.clear();
@@ -8559,6 +8576,23 @@ export class DungeonScene extends BaseScene {
         if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
         const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
         layBonusWonderTile(listTiles, this.dungeonState, seed, spawn);
+    }
+
+    /**
+     * A Dough Seed's extra Poké piles (#6643), when one was eaten on an
+     * earlier floor of this run (`DungeonRunService.takeDoughSeed`), by us
+     * or a teammate. Never on a boss floor, a dojo mat or a detour floor:
+     * those leave the seed armed for the next ordinary floor. The seed is
+     * spent here, so the piles land once. Every peer builds the floor from
+     * the same seed and so lays the same piles.
+     */
+    private layDoughSeedPiles(floorNumber: number, listTiles: Tile[][], spawn: GridPosition): void {
+        if (this.secretRoom || this.dojoArena || this.run.onBossFloor() || this.run.isDojo()) return;
+        if (!this.run.takeDoughSeed(floorNumber)) return;
+        const seed = this.run.isActive() ? this.run.floorSeed(floorNumber) : floorNumber;
+        if (layDoughSeedPiles(listTiles, this.dungeonState, seed, spawn).length > 0) {
+            this.dungeonTurnStore.addMessage(LOOKALIKE_LOG.dough.nextFloor);
+        }
     }
 
     /**

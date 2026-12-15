@@ -1,9 +1,10 @@
 /**
- * The three things a regular floor build lays down after the generator and
+ * The things a regular floor build lays down after the generator and
  * `DungeonStateManager.processGenerationResult` have run, as functions of
  * the floor's tile state and seed: the bonus Wonder Tile
- * (`BALANCE.wonderTileFloorChance`), the Kecleon stall's wares and the
- * sealed staircase's tile (doc 30 §1.3, §1.3.3).
+ * (`BALANCE.wonderTileFloorChance`), the Kecleon stall's wares, the
+ * sealed staircase's tile (doc 30 §1.3, §1.3.3) and a Dough Seed's extra
+ * Poké piles (#6643).
  *
  * They live here rather than inside `DungeonScene` so that the floor the
  * scene builds and the floor `src/testing/treasure-sim` builds are the same
@@ -24,7 +25,9 @@ import type { StallBand } from '../../../shared/config/shops/evolution-stall.con
 import { sealedStairsIndex } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TrapType } from '../../../shared/config/trap-table';
-import { hash32, unitHash } from '../../../shared/lib/util/rng';
+import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { hash32, mixSeed, unitHash } from '../../../shared/lib/util/rng';
+import { mulberry32 } from '@singularity/pmd-contracts';
 import type { DungeonStateManager } from './dungeon-state';
 import { isGroundTile, stairsGroundRegion } from './dungeon-generator/floor-reachability';
 
@@ -185,4 +188,99 @@ export function layBonusWonderTile(
     if (!at) return null;
     state.setTrapAt(at.x, at.y, TrapType.WonderTile, true);
     return at;
+}
+
+/**
+ * The dungeons a Dough Seed does nothing in: the Aegis Cave, as in
+ * Explorers of Sky, which is three registry dungeons here (one per
+ * legendary). Keyed by registry id.
+ */
+export const DOUGH_SEED_DEAD_DUNGEONS: ReadonlySet<string> = new Set([
+    'aegis-cave-rock',
+    'aegis-cave-ice',
+    'aegis-cave-steel',
+]);
+
+/** Does a Dough Seed eaten in this dungeon do anything? A run with no registry dungeon counts as anywhere else. */
+export function doughSeedWorksIn(dungeonId: string | null | undefined): boolean {
+    return !dungeonId || !DOUGH_SEED_DEAD_DUNGEONS.has(dungeonId);
+}
+
+/**
+ * The Dough Seed piles' own stream (`mixSeed(floorSeed, salt)`), never the
+ * gameplay stream: the floor a seed (or a rescue code) promises stays the
+ * same floor whether anybody ate one, every roll after it is spent as
+ * before, and no generator bump is needed.
+ */
+export const DOUGH_SEED_STREAM_SALT = 0x0d0e5eed;
+
+/**
+ * Which tiles a Dough Seed's extra piles go on: up to `count` of them, in
+ * the order they were drawn, or fewer when the floor has too few free tiles.
+ *
+ * The candidates are plain room ground that holds nothing once the rest of
+ * the floor is laid (call it after the stall and the seal): no item, trap
+ * or staircase, no shop carpet and no Monster House, not the leader's
+ * spawn, and only ground a walker can reach the stairs from
+ * (`stairsGroundRegion`, the seal's rule; a floor with no staircase to
+ * flood from keeps every room tile). Scanned x-then-y, then drawn without
+ * repeats on the Dough Seed's own stream, so the same seed picks the same
+ * tiles on every peer.
+ */
+export function doughSeedPileSites(
+    listTiles: Tile[][],
+    state: DungeonStateManager,
+    floorSeed: number,
+    spawn: GridPosition,
+    count: number,
+    rng: () => number = mulberry32(mixSeed(floorSeed, DOUGH_SEED_STREAM_SALT)),
+): GridPosition[] {
+    const reachable = stairsGroundRegion(
+        listTiles.length,
+        (x, y) => isGroundTile(listTiles, x, y),
+        state.getStairLocations(),
+    );
+    const candidates: GridPosition[] = [];
+    for (let x = 0; x < listTiles.length; x++) {
+        for (let y = 0; y < listTiles[x].length; y++) {
+            const tile = listTiles[x][y];
+            if (tile.terrain_flags.terrain_type !== 1) continue;
+            if (tile.room_index === 0xff) continue;
+            if (tile.terrain_flags.f_in_kecleon_shop || tile.terrain_flags.f_in_monster_house) continue;
+            if (x === spawn.x && y === spawn.y) continue;
+            if (reachable && !reachable.has(x, y)) continue;
+            const at = state.getTileStateAt(x, y);
+            if (at?.hasItem || at?.hasTrap || at?.hasStairs) continue;
+            if (state.isShopTileAt(x, y) || state.isMonsterHouseAt(x, y)) continue;
+            candidates.push({ x, y });
+        }
+    }
+    const picks = Math.min(Math.max(0, Math.floor(count)), candidates.length);
+    for (let i = 0; i < picks; i++) {
+        const j = i + Math.floor(rng() * (candidates.length - i));
+        [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+    }
+    return candidates.slice(0, picks);
+}
+
+/**
+ * Lay a Dough Seed's extra Poké piles on this floor and say where (#6643).
+ * Each is an ordinary pile of the floor (`rollMoneyPile`, after
+ * `setMoneyLevel`), rolled on the same stream that picked the tiles, after
+ * the picks. Pure in (tile state, floor seed, spawn), so two peers building
+ * the floor from one seed lay the same piles, worth the same.
+ */
+export function layDoughSeedPiles(
+    listTiles: Tile[][],
+    state: DungeonStateManager,
+    floorSeed: number,
+    spawn: GridPosition,
+    count: number = BALANCE.doughSeedPiles,
+): GridPosition[] {
+    const rng = mulberry32(mixSeed(floorSeed, DOUGH_SEED_STREAM_SALT));
+    const sites = doughSeedPileSites(listTiles, state, floorSeed, spawn, count, rng);
+    for (const at of sites) {
+        state.setItemAt(at.x, at.y, POKE_MONEY_ITEM_ID, state.rollMoneyPile(rng));
+    }
+    return sites;
 }

@@ -46,8 +46,7 @@ export const GRAVELYROCK_BELLY = 11;
 /**
  * Run a lookalike's effect on `target`. `user` is who used or threw it: the
  * same body for a bag use (the bag's eater, `useItem`), the thrower for a
- * hit. True when the item is spent. The Dough Seed's block has not landed,
- * so it is refused with the line every unusable item says, and kept.
+ * hit. True when the item is spent.
  */
 export function runLookalikeEffect(
     effect: LookalikeEffect,
@@ -136,8 +135,24 @@ export function runLookalikeEffect(
             say('dungeon.log.item.ate', { name: who(target), item });
             return true;
 
-        case 'dough':
-            say('dungeon.log.item.unusable', { item });
-            return false;
+        case 'dough': {
+            // Dough Seed: eaten on the player's side, the NEXT floor has
+            // extra Poké piles (`layDoughSeedPiles`, floor-dressing.ts). The
+            // run holds the flag (`DungeonRunService.armDoughSeed`), and in
+            // a party every teammate arms it off this use's `itemUsed`. A
+            // foe it is thrown at eats it for nothing; in an Aegis Cave it
+            // does nothing for anyone (`context.eatDoughSeed` says false).
+            const ours = (target.isPlayer || target.isAlly) && !target.isRemotePeer;
+            if (!ours) {
+                say(LOOKALIKE_LOG.nothingFor, { name: who(target), item });
+                return true;
+            }
+            if (context.eatDoughSeed?.() ?? false) {
+                say(LOOKALIKE_LOG.dough.eaten, { name: who(target), item });
+            } else {
+                say(LOOKALIKE_LOG.dough.aegis, { item });
+            }
+            return true;
+        }
     }
 }
