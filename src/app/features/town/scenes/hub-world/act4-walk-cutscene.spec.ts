@@ -10,6 +10,7 @@ import {
     ACT4_WALK_REACTIONS,
     ACT4_WALK_ROADSIDE,
     ACT4_WALK_STATIONS,
+    ACT4_WALK_TYRANITAR_BEHIND,
     act4WalkAnimations,
     act4WalkRoadside,
     playWalk,
@@ -20,7 +21,8 @@ import { gateTriggerHolds } from './square-layout';
 
 /**
  * A4-4b "The walk to the gate", staged: the hero and the Partner walk from
- * where the walker stood to the gate, past the Old Well; the keepers react
+ * where the walker stood to the gate, past the Old Well, Tyranitar a step
+ * behind them (A4-0a's "Yes. Come."); the keepers react
  * at their stations, the rest of the town lines the road, and the camera is
  * on the well for Whiscash's line and the well's.
  *
@@ -176,6 +178,19 @@ describe('A4-4b "The walk to the gate", staged', () => {
         const stop = end.legs.at(-1) ?? end.from;
         expect(gateTriggerHolds(trigger, { left: stop.x - 8, right: stop.x + 8, top: stop.y, bottom: stop.y + 16 }), `ended at (${stop.x},${stop.y})`).toBe(true);
         expect(hero.walks[0].from).toEqual(LIVE.layout.descriptor.spawnDefault);
+    });
+
+    it('walks Tyranitar with the team, a step behind the pair to every stop and into the gate (doc 71 §3, §15 item 20)', async () => {
+        for (const tookEmber of [true, false]) {
+            const run = await recordedRun(LIVE, { tookEmber });
+            const hero = run.cast.find(actor => actor.species === 'Pikachu')!;
+            const tyranitar = run.cast.find(actor => actor.species === 'Tyranitar')!;
+            expect(tyranitar.footing).toBe('ground');
+            expect(run.order.indexOf('spawn Tyranitar')).toBeGreaterThan(run.order.indexOf('spawn Eevee'));
+            const behind = (at: StagePoint) => ({ x: at.x + ACT4_WALK_TYRANITAR_BEHIND.x, y: at.y + ACT4_WALK_TYRANITAR_BEHIND.y });
+            expect(tyranitar.walks.map(walk => walk.asked)).toEqual(hero.walks.map(walk => behind(walk.asked)));
+            expect(tyranitar.walks.at(-1)!.asked).toEqual(behind(LIVE.layout.stageGate!));
+        }
     });
 
     it('stands in for each keeper on its post, turned and reacting as its line plays, and gives the station back', async () => {

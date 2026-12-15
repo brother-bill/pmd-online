@@ -1,6 +1,7 @@
 import { DUNGEON_ACTOR_ANIMATIONS, animationsForMoves } from '../../../shared/config/sprite-animation-sets';
 import type { KeeperActorId, KeeperStagingDirection } from './floor-staging';
 import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes.act2';
+import { TYRANITAR_CHASM_FLAG, TYRANITAR_PATH_FLAGS, type TyranitarPath } from './keeper-scenes.act4';
 
 /**
  * Story guests (doc 68 §1.1): a townsfolk who walks a dungeon WITH the
@@ -24,7 +25,10 @@ import { CHIME_NORTHERN_RANGE_FLAG, CHIME_SKY_TOWER_FLAG } from './keeper-scenes
  * Northern Range after Latios, or a save outside Act 2, never sees it.
  * Sky Tower (doc 68 §2.5) is Chime's second guest expedition, and Wish Cave
  * on day 7 of the Week is Jirachi's walk home: a sleepy guest that wakes
- * once a floor to heal the team (doc 68 §2.6 A2-4c).
+ * once a floor to heal the team (doc 68 §2.6 A2-4c). Tyranitar is Act 4's
+ * (doc 71 §3, §8): A4-0a's "Yes. Come." He walks each of the three Paths
+ * while its Loyal Three is due, and the Silent Chasm's descent while
+ * Pecharunt is, and stays above its last floor.
  *
  * Its lines are staged (the cutscene staging audit's rows 13, 14 and 17):
  * between them run the runner's staging directions, with `guest` as an
@@ -91,9 +95,13 @@ export interface StoryGuestDef {
      * - `is-the-keeper`: the room is where it was going, and it is waiting
      *   there as the floor's Keeper, so the ally does not come down too (a
      *   second body of the same Pokémon): Jirachi's walk home ends as Wish
-     *   Cave's Keeper.
+     *   Cave's Keeper;
+     * - `stays-above`: it walks every floor but the last, and the Keeper's
+     *   room is the pair's own: Tyranitar in the Silent Chasm, so Pecharunt's
+     *   per-client scene and the farewell (doc 71 §16.1) have nobody in them
+     *   who is not on every client's screen.
      */
-    keeperRoom: 'walks-in' | 'is-the-keeper';
+    keeperRoom: 'walks-in' | 'is-the-keeper' | 'stays-above';
 }
 
 export const CHIME_GUEST: StoryGuestDef = {
@@ -183,11 +191,95 @@ export const JIRACHI_GUEST: StoryGuestDef = {
     },
 };
 
-export const STORY_GUESTS: readonly StoryGuestDef[] = [CHIME_GUEST, CHIME_SKY_TOWER_GUEST, JIRACHI_GUEST];
+/**
+ * Tyranitar (doc 71 §3, §15 item 5): the two-word voice of A4-0a ("Map?",
+ * "Good. Read.", "Bird stays."). One id for all four runs, as Chime's two
+ * share one. He fights, and a 600-stat Pokémon a level under the floor
+ * would walk the Paths for the team, so he comes two under, as an escort.
+ */
+const TYRANITAR = { id: 'story-guest-tyranitar', species: 'Tyranitar', dexNo: 248, name: 'Tyranitar', levelsUnder: 2 } as const;
+
+/**
+ * A Path's join, the same words on all three (any order, doc 71 §5): he
+ * says so in two, the Partner asks after Starly, and he turns to the hero
+ * for what they came for.
+ */
+const TYRANITAR_PATH_JOIN: readonly StoryGuestBeat[] = [
+    { pan: 'guest' },
+    { emote: 'guest', glyph: '…' },
+    { who: 'guest', key: 'story.act4.tyranitar.paths.join.1' },
+    { face: 'partner', to: 'guest' },
+    { emote: 'partner', glyph: '♪' },
+    { who: 'partner', key: 'story.act4.tyranitar.paths.join.2', emotion: 'Happy' },
+    { who: 'guest', key: 'story.act4.tyranitar.paths.join.3' },
+    { face: 'guest', to: 'hero' },
+    { who: 'guest', key: 'story.act4.tyranitar.paths.join.4', emotion: 'Determined' },
+    { who: 'partner', key: 'story.act4.tyranitar.paths.join.5', emotion: 'Determined' },
+];
+
+/** Tyranitar on one Path, while its Loyal Three is due; he walks into the Keeper's room. */
+function tyranitarPathGuest(path: TyranitarPath, beat: string): StoryGuestDef {
+    return { ...TYRANITAR, dungeonId: path, beat, flag: TYRANITAR_PATH_FLAGS[path], keeperRoom: 'walks-in', joinLines: TYRANITAR_PATH_JOIN };
+}
+
+export const TYRANITAR_ROCK_PATH_GUEST = tyranitarPathGuest('rock-path', 'act4.okidogi');
+export const TYRANITAR_SIDE_PATH_GUEST = tyranitarPathGuest('side-path', 'act4.munkidori');
+export const TYRANITAR_FOREST_PATH_GUEST = tyranitarPathGuest('forest-path', 'act4.fezandipiti');
+
+/**
+ * Tyranitar down the Silent Chasm (doc 71 §8), while Pecharunt is due: the
+ * spoon still in his claw, a '…' over it, and the Partner's fear answered
+ * in two words. He stays above B40F (`stays-above`).
+ */
+export const TYRANITAR_CHASM_GUEST: StoryGuestDef = {
+    ...TYRANITAR,
+    dungeonId: 'silent-chasm',
+    beat: 'act4.pecharunt',
+    flag: TYRANITAR_CHASM_FLAG,
+    keeperRoom: 'stays-above',
+    joinLines: [
+        { pan: 'guest' },
+        { who: 'guest', key: 'story.act4.tyranitar.chasm.join.1' },
+        { face: 'partner', to: 'guest' },
+        { who: 'partner', key: 'story.act4.tyranitar.chasm.join.2', emotion: 'Worried' },
+        { emote: 'guest', glyph: '…' },
+        { who: 'guest', key: 'story.act4.tyranitar.chasm.join.3' },
+        { face: 'guest', to: 'hero' },
+        { who: 'guest', key: 'story.act4.tyranitar.chasm.join.4', emotion: 'Determined' },
+        { face: 'hero', to: 'guest' },
+        { who: 'hero', key: 'story.act4.tyranitar.chasm.join.5', emotion: 'Determined' },
+    ],
+};
+
+export const STORY_GUESTS: readonly StoryGuestDef[] = [
+    CHIME_GUEST,
+    CHIME_SKY_TOWER_GUEST,
+    JIRACHI_GUEST,
+    TYRANITAR_ROCK_PATH_GUEST,
+    TYRANITAR_SIDE_PATH_GUEST,
+    TYRANITAR_FOREST_PATH_GUEST,
+    TYRANITAR_CHASM_GUEST,
+];
 
 /** Is this entity id a story guest's (never the Partner a scene names, even when it is the first ally left)? */
 export function isStoryGuestId(entityId: string): boolean {
     return STORY_GUESTS.some(guest => guest.id === entityId);
+}
+
+/**
+ * The story guest that set `flag` on joining, standing with the team on
+ * this floor: one of `allies` with its id, on its feet, and only when it is
+ * this dungeon's guest. What a Keeper or floor-encounter condition
+ * `{ guest: flag }` reads (`boss-floor.ts`, `dungeon.scene.ts`).
+ */
+export function storyGuestOnFloor<T extends { id: string; stats: { hp: number } }>(
+    flag: string,
+    dungeonId: string | null | undefined,
+    allies: readonly T[],
+): T | null {
+    const guest = STORY_GUESTS.find(candidate => candidate.flag === flag && candidate.dungeonId === dungeonId);
+    if (!guest) return null;
+    return allies.find(entity => entity.id === guest.id && entity.stats.hp > 0) ?? null;
 }
 
 /**
@@ -196,8 +288,9 @@ export function isStoryGuestId(entityId: string): boolean {
  * - `join`: floor 1, no carry yet: spawn it fresh and play its join lines.
  * - `carry`: a later floor, and the guest came through the stairs alive.
  * - null: no guest here (another dungeon, a party, its beat not due, it
- *   fainted on the way, or this is the Keeper's room and the guest is the
- *   Keeper itself, `keeperRoom: 'is-the-keeper'`).
+ *   fainted on the way, or this is the Keeper's room and the guest does not
+ *   walk in: it is the Keeper itself, `is-the-keeper`, or it stays above,
+ *   `stays-above`).
  */
 export function storyGuestFor(input: {
     dungeonId: string | null | undefined;

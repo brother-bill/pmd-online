@@ -38,12 +38,13 @@ import { HILL_SET, raiseHillSet, type HillSet } from './hill-set';
  * Act 4's square scenes, Movements 0 to 2 (doc 71 §3 to §5):
  *
  * - A4-0a "Two seats": Tyranitar on the crossroads stone, Starly, the map's
- *   margin note. Staged on the square: Tyranitar on the stone, the pair
- *   below it, Starly flying in to perch and off again, the map passing to
- *   the Partner, and the camera on the gate for the road (`playTwoSeats`).
- *   The guest ally (doc 71 §15 item 5) is not built, so the scene ends as
- *   doc 71 §3 trims it (Tyranitar stays on the stone) after the map,
- *   without "Come with us".
+ *   margin note, and "Come with us." to "Yes. Come.": Tyranitar walks the
+ *   Paths and the Chasm as a guest ally from here (`story-guests.ts`, doc
+ *   71 §15 item 5). Staged on the square: Tyranitar on the stone, the pair
+ *   below it, Starly flying in to perch on his head for the rest of the
+ *   scene, the map held up by the hero, Tyranitar looking up at the bird
+ *   on "Bird stays.", and the camera on the gate for the road
+ *   (`playTwoSeats`).
  * - A4-1a "Harrowfield": since R85 the square hands it to Harrowfield's own
  *   map (`harrowfield-region-cutscene.ts`, with these lines), which tells it
  *   and sends the player back; `playHarrowfield` is the telling over the
@@ -67,8 +68,9 @@ import { HILL_SET, raiseHillSet, type HillSet } from './hill-set';
  * - A4-4b "The walk to the gate": the town, a line each, on the game day
  *   after the festival; Ho-Oh's cracked bell on the well (`faraway-ember`).
  *   Staged on the square: the pair walks from the walker to the gate past
- *   the Old Well, the keepers turn at their stations and the rest of the
- *   town lines the road (`playWalk`).
+ *   the Old Well, Tyranitar a step behind them (doc 71 §3: he comes), the
+ *   keepers turn at their stations and the rest of the town lines the road
+ *   (`playWalk`).
  * - A4-6b "Three seats": the hill at dusk, on the square's own hill as A1-6
  *   set it (`hill-set.ts`, doc 71 §15 item 13): Tyranitar and Starly in the
  *   first place and Alakazam walking up to the middle one
@@ -221,6 +223,13 @@ export const ACT4_SQUARE_LINES = {
             tyranitar('story.act4.two-seats.8'),
         ],
         margin: [narrator('story.act4.two-seats.9'), partner('story.act4.two-seats.10', 'Sad'), tyranitar('story.act4.two-seats.11')],
+        // Doc 71 §3, verbatim: he comes, and the bird stays.
+        come: [
+            partner('story.act4.two-seats.come.1'),
+            tyranitar('story.act4.two-seats.come.2'),
+            starly('story.act4.two-seats.come.3', 'Happy'),
+            tyranitar('story.act4.two-seats.come.4'),
+        ],
         // R30, R60: a wordless beat, then the act's job said out loud: where everything went, and that they go to fetch it.
         plain: [
             narrator('story.act4.two-seats.plain.0'),
@@ -654,15 +663,14 @@ function declareAnimations(needs: readonly { species: string; animations: readon
 /**
  * A4-0a's marks, from Jirachi's spot on the stone (`ctx.stone()`, map px).
  * The pair stand on the stone's south side where Jirachi's Week puts them
- * (`JIRACHI_STAGE`); Starly comes in high from the east, lands on
- * Tyranitar's head and lifts off to the west.
+ * (`JIRACHI_STAGE`); Starly comes in high from the east and lands on
+ * Tyranitar's head, where it stays.
  */
 export const TWO_SEATS_MARKS = {
     hero: { x: -18, y: 32 },
     partner: { x: 16, y: 32 },
     starlyFrom: { x: 150, y: -120 },
     perch: { x: 0, y: -22 },
-    starlyTo: { x: -170, y: -130 },
     camera: { x: 0, y: 14 },
 } as const satisfies Record<string, StagePoint>;
 
@@ -681,14 +689,16 @@ export function act4TwoSeatsAnimations(script: StoryScript): CutsceneAnimationDe
 }
 
 /**
- * A4-0a: Tyranitar on the stone, the map, the margin note, the road on the
- * Gate. Tyranitar sits on the stone (a post: it is no ground anyone walks),
- * facing down; the walker hides and the hero and the Partner stand below
- * it, facing up, the camera on the stone. Starly flies in for its line,
- * perches on Tyranitar's head, and lifts off again. On "Good. Read." the
- * map passes from Tyranitar to the Partner (a sparkle on each), the margin
- * note puts a "…" over the Partner, and the road's line is said with the
- * camera on the gate. A keeper on the stone's rim steps out while it plays
+ * A4-0a: Tyranitar on the stone, the map, the margin note, "Come with
+ * us.", the road on the Gate. Tyranitar sits on the stone (a post: it is no
+ * ground anyone walks), facing down; the walker hides and the hero and the
+ * Partner stand below it, facing up, the camera on the stone. Starly flies
+ * in for its line and perches on Tyranitar's head for the rest of the scene
+ * (the narration says he does not move). On "Good. Read." the hero holds up
+ * the map (a sparkle), and the margin note puts a "…" over the Partner. On
+ * "…Bird stays." Tyranitar turns up to the bird on his head, Starly answers
+ * with a "♪", and he turns back down for "Yes. Come." The road's line is
+ * said with the camera on the gate. A keeper on the stone's rim steps out while it plays
  * (`jirachiStageClears`: Ampharos, on a square that still stands him on the
  * crossroads). Reduced motion: the camera cuts, no easing.
  */
@@ -733,10 +743,6 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
             starly.face('down');
         }
         await ctx.say(say(L.starly));
-        if (starly) {
-            await starly.walkTo(mark('starlyTo'));
-            stage.remove(starly);
-        }
 
         // The map, held up by the hero on "Good. Read.": the hero picked it up
         // out of the snow at A3-7e and says "We've got it." here, so it never
@@ -768,6 +774,15 @@ export async function playTwoSeats(ctx: Act3SquareContext): Promise<void> {
             },
             always,
         ]);
+
+        // "Come with us." He looks up at the bird on his head, it chirps, and he comes.
+        await ctx.say(
+            cueLines(say(L.come), {
+                1: () => tyranitar?.face('up'),
+                2: () => void (starly && director.emote(starly.sprite, '♪', 700)),
+                3: () => tyranitar?.face('down'),
+            }),
+        );
 
         // R30, R60: Tyranitar with the spoon (a '…' over him), then the act's job, said out loud.
         await ctx.say(cueLines(say(L.plain), { 1: () => void (tyranitar && director.emote(tyranitar.sprite, '…', 900)) }));
@@ -1125,6 +1140,9 @@ export const ACT4_WALK_ROADSIDE_OFFSET = 30;
 /** The Partner walks this far beside the hero, px. */
 const PAIR_GAP = 20;
 
+/** Where Tyranitar walks at A4-4b, px from the hero's stop: a step behind the pair, between them. */
+export const ACT4_WALK_TYRANITAR_BEHIND = { x: -PAIR_GAP / 2, y: 22 } as const satisfies StagePoint;
+
 const wellMark = (key: keyof typeof ACT4_WALK_WELL_MARKS): StagePoint => ({
     x: OLD_WELL_POINT.x + ACT4_WALK_WELL_MARKS[key].x,
     y: OLD_WELL_POINT.y + ACT4_WALK_WELL_MARKS[key].y,
@@ -1132,13 +1150,14 @@ const wellMark = (key: keyof typeof ACT4_WALK_WELL_MARKS): StagePoint => ({
 
 /**
  * What the walk asks of its cast (`CutsceneStage.ensureLoaded`): Idle and
- * Walk for the pair, Whiscash, the roadside townsfolk and the keepers'
- * stand-ins. The scene declares it itself, before its first spawn.
+ * Walk for the pair, Tyranitar, Whiscash, the roadside townsfolk and the
+ * keepers' stand-ins. The scene declares it itself, before its first spawn.
  */
 export function act4WalkAnimations(script: StoryScript): CutsceneAnimationDecl {
     const species = new Set<string>([
         script.cast.hero.species,
         script.cast.partner.species,
+        ACT4_SQUARE_CAST.tyranitar.species,
         ACT4_SQUARE_CAST.whiscash.species,
         ...Object.keys(ACT4_WALK_STATIONS).map(id => ACT4_SQUARE_CAST[id as WalkStationId].species),
         ...ACT4_WALK_ROADSIDE.map(id => ACT4_SQUARE_CAST[id].species),
@@ -1236,14 +1255,15 @@ export function act4WalkRoadside(
 /**
  * A4-4b: the town walks the team to the gate, past the Old Well
  * (`faraway-ember`). The walker hides and the hero and the Partner walk it,
- * the camera on them: to the well, where Whiscash touches the rim (the
+ * Tyranitar a step behind them all the way (A4-0a's "Yes. Come."), the
+ * camera on them: to the well, where Whiscash touches the rim (the
  * camera on `OLD_WELL_POINT` for his line and the well's), and the Partner
  * hangs Ho-Oh's cracked bell on the rope post when the team took it. The
  * bell itself is the well's own prop (`mountCrackedBell`), drawn by the
  * square from the beat on, so the scene draws no second one. Then the road
  * to the gate: each keeper turns to the pair from their station and reacts
  * as their line plays, and the rest of the town stands along the road, each
- * turning to the pair as they pass. The pair steps into the gate and the
+ * turning to the pair as they pass. The three step into the gate and the
  * screen fades. Reduced motion: the camera cuts and holds, no easing.
  */
 export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolean }): Promise<void> {
@@ -1275,13 +1295,20 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
             { x: start.x + PAIR_GAP, y: start.y },
             { facing: 'down', depth: 40, variant: spriteVariantFor(script.cast.partner) },
         );
+        // Tyranitar walks with the team (doc 71 §3, §15 item 20), a step behind the pair.
+        const behind = (at: StagePoint): StagePoint => ({ x: at.x + ACT4_WALK_TYRANITAR_BEHIND.x, y: at.y + ACT4_WALK_TYRANITAR_BEHIND.y });
+        const tyranitar = await stage.spawn(ACT4_SQUARE_CAST.tyranitar.species, behind(start), { facing: 'down', depth: 40 });
         if (hero) ctx.setPlayerVisible(false);
         follow(hero);
         const pair = [hero, partner];
         const pairAt = (): StagePoint => hero?.position ?? partner?.position ?? start;
-        /** The pair to a stop: the hero on it, the Partner a step behind and beside. */
+        /** The pair to a stop: the hero on it, the Partner a step behind and beside, Tyranitar behind them. */
         const walkPair = (to: StagePoint, beside: StagePoint = { x: to.x - PAIR_GAP, y: to.y + 4 }): Promise<unknown> =>
-            Promise.all([hero?.walkTo(to) ?? Promise.resolve(), partner?.walkTo(beside) ?? Promise.resolve()]);
+            Promise.all([
+                hero?.walkTo(to) ?? Promise.resolve(),
+                partner?.walkTo(beside) ?? Promise.resolve(),
+                tyranitar?.walkTo(behind(to)) ?? Promise.resolve(),
+            ]);
 
         // The keepers turn from their stations: a stand-in on each post while it acts.
         const keepers = new Map<WalkStationId, StageActor>();
@@ -1310,7 +1337,7 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
         await walkPair(wellMark('hero'), wellMark('partner'));
         whiscash?.faceToward(pairAt());
         await look(OLD_WELL_POINT, 700);
-        const [touch, behind] = say(L.well);
+        const [touch, touchedToo] = say(L.well);
         await ctx.say([
             {
                 ...touch,
@@ -1322,9 +1349,9 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
                 },
             },
             {
-                ...behind,
+                ...touchedToo,
                 onShow: () => {
-                    for (const actor of pair) actor?.face('right');
+                    for (const actor of [...pair, tyranitar]) actor?.face('right');
                 },
             },
         ]);
@@ -1379,7 +1406,7 @@ export async function playWalk(ctx: Act3SquareContext, opts: { tookEmber: boolea
         await walkPair(gate, { x: gate.x - PAIR_GAP, y: gate.y });
         for (const actor of [...folk.values(), ...keepers.values(), whiscash]) actor?.faceToward(pairAt());
         await ctx.say(say(L.gate));
-        await Promise.all(pair.map(actor => actor?.fadeTo(0, still ? 0 : 500) ?? Promise.resolve()));
+        await Promise.all([...pair, tyranitar].map(actor => actor?.fadeTo(0, still ? 0 : 500) ?? Promise.resolve()));
         await fadeCameraOut(camera, 700, CAMERA_FADE_EVENTS);
         faded = true;
     } finally {
