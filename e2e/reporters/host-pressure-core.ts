@@ -14,9 +14,11 @@
  *     `/proc/pressure/memory`): the share of wall time some (or every)
  *     runnable task waited for a CPU, or for memory;
  *   - `/proc/loadavg` and `/proc/stat`'s busy share of every CPU;
- *   - its own cgroup and the top-level slice above it (`cpu.stat`: CPU used,
- *     periods throttled by the slice's `cpu.max`; `cpu.pressure`: the job's
- *     own tasks waiting);
+ *   - its own cgroup and the job's slice: the nearest cgroup carrying a CPU
+ *     quota (the top-level one when none does), its own or an ancestor
+ *     (`cpu.stat`: CPU used, periods throttled by the slice's `cpu.max`;
+ *     `cpu.pressure`: the job's own tasks waiting). The top-level cgroup's
+ *     weight is reported beside it when that is a different cgroup;
  *   - which other cgroups used the CPU in that interval (the top-level ones
  *     and their children: Minecraft's service, each Docker scope, the other
  *     runners' units).
@@ -43,7 +45,7 @@ export interface CgroupCpu {
     throttledUs: number;
 }
 
-/** A cgroup the job runs in: its own unit, or the top-level slice above it. */
+/** A cgroup the job runs in: its own unit, or the slice that carries its quota. */
 export interface CgroupReading {
     cpu?: CgroupCpu;
     pressure?: Psi;
@@ -60,12 +62,16 @@ export interface HostSample {
     host?: { busy: number; total: number };
     /** The reporter's own cgroup (the runner's unit, which holds every worker and browser). */
     own?: CgroupReading;
-    /** The top-level slice above it, the cgroup that competes at the root and carries the quota. */
+    /**
+     * The job's slice: the nearest cgroup carrying a CPU quota, its own or an
+     * ancestor (the top-level one when none does), whose counters say how
+     * often that quota throttled it.
+     */
     slice?: CgroupReading;
     /**
      * CPUs each other cgroup used over the interval that ends here, the
-     * busiest `TOP_CONSUMERS_KEPT` only, rounded to 0.01. The job's own slice
-     * is left out. Absent on the first sample, which has nothing to compare.
+     * busiest `TOP_CONSUMERS_KEPT` only, rounded to 0.01. The job's own slice,
+     * what is under it and its ancestors are left out. Absent on the first sample, which has nothing to compare.
      */
     consumers?: Record<string, number>;
 }
@@ -76,11 +82,15 @@ export interface HostMeta {
     cpus: number;
     /** The reporter's cgroup v2 path, `/` outside any unit. */
     cgroup?: string;
-    /** The top-level slice above it. */
+    /** The nearest cgroup carrying a CPU quota, its own or an ancestor (the top-level one when none does). */
     slice?: string;
     /** The slice's `cpu.max` as CPUs; absent when it has no quota. */
     sliceQuotaCpus?: number;
     sliceWeight?: number;
+    /** The top-level cgroup above the job, set only when it is not the slice. */
+    top?: string;
+    /** The top-level cgroup's `cpu.weight`, the share it competes for at the root; only with `top`. */
+    topWeight?: number;
     ownWeight?: number;
     /** The reporter's nice value. */
     nice?: number;
@@ -194,6 +204,26 @@ export function topLevelCgroup(cgroupPath: string | undefined): string | undefin
     return first ? `/${first}` : undefined;
 }
 
+/**
+ * The cgroup whose CPU quota throttles the job: its own cgroup, then each
+ * ancestor, nearest first, the first whose `cpu.max` is a number of CPUs.
+ * `max …` does not count (every cgroup with the cpu controller has the file).
+ * The nearest, not the tightest, because the throttle counters belong to the
+ * cgroup whose quota throttles. With no quota anywhere it is the top level,
+ * which is what competes at the root; undefined at the root itself.
+ */
+export function quotaCgroup(
+    cgroupPath: string | undefined,
+    readCpuMax: (cgroup: string) => string | undefined,
+): string | undefined {
+    const segments = cgroupPath?.split('/').filter(Boolean) ?? [];
+    for (let depth = segments.length; depth > 0; depth--) {
+        const cgroup = `/${segments.slice(0, depth).join('/')}`;
+        if (parseCpuMax(readCpuMax(cgroup)) !== undefined) return cgroup;
+    }
+    return topLevelCgroup(cgroupPath);
+}
+
 /** A consumer's label: its path under the root, a Docker scope's id cut to 12. */
 export function consumerName(relativePath: string): string {
     return relativePath.replace(/^\//, '').replace(/docker-([0-9a-f]{12})[0-9a-f]*\.scope$/, 'docker-$1.scope');
@@ -201,8 +231,11 @@ export function consumerName(relativePath: string): string {
 
 /**
  * CPUs each cgroup used between two readings of every cgroup's
- * `usage_usec`, busiest first, the job's own slice and anything under
- * `MIN_CONSUMER_CPUS` left out, `TOP_CONSUMERS_KEPT` at most.
+ * `usage_usec`, busiest first, `TOP_CONSUMERS_KEPT` at most. Left out: the
+ * job's own slice, everything under it and every ancestor of it (a top-level
+ * `gh.slice` above a `gh.slice/gh-e2e.slice` holds the job's own CPU), and
+ * anything under `MIN_CONSUMER_CPUS`. The slice's siblings are other jobs and
+ * are listed.
  */
 export function topConsumers(
     before: ReadonlyMap<string, number>,
@@ -215,7 +248,8 @@ export function topConsumers(
     const rows: [string, number][] = [];
     for (const [name, usage] of after) {
         const previous = before.get(name);
-        if (previous === undefined || name === own || name.startsWith(`${own}/`)) continue;
+        const mine = own !== undefined && (name === own || name.startsWith(`${own}/`) || own.startsWith(`${name}/`));
+        if (previous === undefined || mine) continue;
         const cpus = (usage - previous) / (elapsedMs * 1000);
         if (cpus >= MIN_CONSUMER_CPUS) rows.push([name, round2(cpus)]);
     }
@@ -418,6 +452,9 @@ export function hostMetaLine(meta: HostMeta, intervalMs: number): string {
             ...(meta.sliceWeight === undefined ? [] : [`CPUWeight ${meta.sliceWeight}`]),
         ];
         parts.push(`slice \`${meta.slice}\` (${limits.join(', ')})`);
+        if (meta.top) {
+            parts.push(`top-level \`${meta.top}\`${meta.topWeight === undefined ? '' : ` (CPUWeight ${meta.topWeight})`}`);
+        }
     } else {
         parts.push('no cgroup of its own');
     }
