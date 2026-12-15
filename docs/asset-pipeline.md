@@ -250,6 +250,10 @@ Notes:
   names (exact, then prefix, then the generator's `ALIASES`). A new forme
   name that matches neither is drawn as its base form; the run prints how
   many did, and `pmd-portrait.spec.ts` spot-checks the table.
+  The matching lives in `scripts/lib/spritecollab-tracker.ts`, which
+  `scripts/scan-sprite-variants.ts` shares: that scan lists every form
+  SpriteCollab draws beside whether a player can get it
+  ([variant-scan-2026-12.md](variant-scan-2026-12.md)).
 - A 429 from the CDN's per-IP rate limit is never read as "missing"
   (`scripts/assets/cdn-retry.ts`, shared by the sync and the CDN
   validators): it waits out `Retry-After`, 10 s at least, and a sweep that

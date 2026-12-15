@@ -394,10 +394,20 @@ describe('Collector — a KO may leave a tier-1 deposit box', () => {
         setGameplayRng(() => 0);
         const holder = withSkill(body('player', { x: 1, y: 1 }, { isPlayer: true }), 'Collector');
         const w = engine(holder);
-        w.roll(holder, { x: 3, y: 3 });
+        const drops: EventMap[typeof AppEvents.ITEM_DROPPED][] = [];
+        const onDrop = (d: EventMap[typeof AppEvents.ITEM_DROPPED]) => void drops.push(d);
+        EventBus.on(AppEvents.ITEM_DROPPED, onDrop);
+        try {
+            w.roll(holder, { x: 3, y: 3 });
+        } finally {
+            EventBus.off(AppEvents.ITEM_DROPPED, onDrop);
+        }
         expect(w.placed).toHaveLength(1);
         expect(w.placed[0]).toMatchObject({ x: 3, y: 3 });
         expect(COLLECTOR_BOXES).toContain(w.placed[0].itemKey);
+        // The box was never in our bag: no co-op refund pays it back (#6482)
+        expect(drops).toHaveLength(1);
+        expect(drops[0]).not.toHaveProperty('fromBag');
     });
 
     it('an unlucky roll, a killer without the skill and a teammate’s mirror drop nothing', () => {
