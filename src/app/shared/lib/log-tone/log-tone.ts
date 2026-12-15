@@ -61,6 +61,12 @@ export const LOG_TONES: Readonly<Record<string, LogTone>> = {
     rest: 'info',
     cafeMeal: 'info',
     unstuck: 'info',
+    // The lookalike items' lines (doc 06 §3.12): a joke on the player, told
+    // as plainly as any item line; the overrides below are the ones that hurt,
+    // heal or pay.
+    lookalike: 'info',
+    // The Egg's walk lines (doc 91, #6571): it moved, or it stays in the bag.
+    egg: 'info',
 };
 
 /** Single keys whose tone differs from their family's (key without the prefix). */
@@ -75,6 +81,10 @@ export const LOG_TONE_OVERRIDES: Readonly<Record<string, LogTone>> = {
     'combat.mega-evolved': 'levelUp',
     'exp.level-up': 'levelUp',
     'exp.level-up-banked': 'levelUp',
+    'lookalike.hurt': 'hurt',
+    'lookalike.reviser.revived': 'heal',
+    'lookalike.reviser.laughing': 'danger',
+    'lookalike.dough.next-floor': 'reward',
     'item.heal-hp': 'heal',
     'item.heal-belly': 'heal',
     'item.belly-side': 'heal',
