@@ -20,6 +20,7 @@ import { ACT4_SQUARE_CAST, ACT4_SQUARE_LINES } from './act4-square-cutscenes';
 import { SQUARE_STATIONS } from './square-stations';
 import { ACT2_SHORE_CAST } from './act2-shore-cutscenes';
 import { KECLEON, KECLEON_STATION } from './jirachi-week-cutscene';
+import { getStoryQuest, storyQuestClientVariant, storyQuestToMission } from '../../../story/config/story-quests';
 
 /**
  * Each Kecleon brother speaks with his own face (owner, #5072 R36: "kecleon
@@ -121,6 +122,18 @@ describe('the Kecleon brothers each wear their own coat (#5072 R36)', () => {
         const day2 = script().as({ ...KECLEON, name: KECLEON_SPECIES })('day2');
         expect(day2.speaker && 'variant' in day2.speaker).toBe(false);
         expect(ACT2_SHORE_CAST.kecleon).toEqual({ species: KECLEON_SPECIES, dexNo: 352 });
+    });
+
+    it('the board quest (kecleon-messages) meets the purple brother in his coat, the green one in his', () => {
+        // The message goes out to the purple brother on his buying trip; the
+        // reply comes back to the green one, foraging. Each client is the
+        // brother the lines name, so each wears that brother's coat.
+        const out = getStoryQuest('kecleon-messages-out')!;
+        const back = getStoryQuest('kecleon-messages-back')!;
+        expect(out.mission.client).toBe(KECLEON_SPECIES);
+        expect(back.mission.client).toBe(KECLEON_SPECIES);
+        expect(storyQuestClientVariant(storyQuestToMission(out))).toBe(TM_KECLEON_COAT);
+        expect(storyQuestClientVariant(storyQuestToMission(back))).toBeUndefined();
     });
 
     it('passes a cast member coat to the box, and keeps a shiny on top of it', () => {

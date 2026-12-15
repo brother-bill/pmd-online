@@ -8,7 +8,7 @@ import { SOUTH_STATIONS } from '../../../town/scenes/district/landing-stations';
 import { STORY_QUESTS } from '../../../story/config/story-quests';
 import { MAP_PREVIEW_ENTRIES } from '../../../../shared/config/maps/map-preview-registry';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { buildDialogCatalog, storyBeatEffects, storyPointRows } from '../../lib/story-dev/story-dev-catalog';
+import { buildDialogCatalog, storyBeatEffects, storyPointRows, storyQuestBeats } from '../../lib/story-dev/story-dev-catalog';
 import { buildStoryTimeline } from '../../../town/lib/story-stage/story-timeline';
 import { GAME_MODES, MINIGAME_STATIONS, allGates, buildGameOverview, everythingSnapshot } from './game-overview';
 import type { OverviewSection } from './game-overview';
@@ -29,6 +29,7 @@ function overview(): OverviewSection[] {
         unlocked: snapshot => evaluateUnlocks(snapshot).dungeons,
         storyBossDungeons: new Set(['tiny-woods', 'frosty-forest', 'mt-blaze', 'western-cave', 'buried-relic', 'surrounded-sea']),
         effects: storyBeatEffects(),
+        questBeats: storyQuestBeats(),
     });
     return buildGameOverview({
         campaigns,
