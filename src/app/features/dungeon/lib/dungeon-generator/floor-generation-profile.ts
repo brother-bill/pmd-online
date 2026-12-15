@@ -127,7 +127,13 @@ function defaultFloorProperties(): FloorProperties {
         // secret room on a floor whose seed rolled one (`floorHasHiddenStairs`).
         hidden_stairs_type: HiddenStairsType.HIDDEN_STAIRS_NONE,
         floor_number: 0,
-        fixed_room_id: 1,
+        // 0 is "no fixed room": an ordinary floor. dungeon-mystery's
+        // `GetFloorType` reads 1 to 0x6E as a fixed floor, and
+        // `GenerateMonsterHouse` returns at once on a floor that is not
+        // normal, so the 1 this carried until generator 18 built no
+        // Monster House on any floor, whatever `monster_house_chance` said
+        // (Discord 2026-12-11; `floor-generation-profile.spec.ts`).
+        fixed_room_id: 0,
         // Free-roam/debug default: the mid-game full-size figure. A
         // registry run's profile overrides it per DL (floorGenerationProps).
         secondary_terrain_density: getSecondaryTerrainDensity(BALANCE.secondaryTerrainDefaultDL),
