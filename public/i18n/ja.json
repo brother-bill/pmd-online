@@ -8115,7 +8115,8 @@
                 "zoom": "ダンジョンの カメラを ズーム できる。",
                 "pierce": "なげた ものが まっすぐ さいごまで とんでいく。",
                 "none": "もっていても とくに こうかは ない。",
-                "sticky": "くっついている。キレイだまでしか はがせない。"
+                "sticky": "くっついている。キレイだまでしか はがせない。",
+                "klutz": "こうかなし：{{ability}}の せいで はたらかない。"
             },
             "reveal": {
                 "items": "どうぐ",
@@ -18770,7 +18771,10 @@
                 "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！",
                 "avoided-teammate": "{{name}}の {{ability}}で なかまの わざを よみきった！ ダメージを うけない！",
                 "cured-teammate": "{{source}}の {{ability}}で {{name}}の じょうたいいじょうが なおった！",
-                "healed-teammate": "{{source}}の {{ability}}で {{name}}の HPが {{amount}} かいふくした！"
+                "healed-teammate": "{{source}}の {{ability}}で {{name}}の HPが {{amount}} かいふくした！",
+                "unnerved": "{{source}}の {{ability}}で {{name}}は きんちょうして {{item}}を たべられない！",
+                "ripen": "{{name}}の {{ability}}で {{item}}が じゅくした！",
+                "cud-chew": "{{name}}の {{ability}}で {{item}}を はんすうした！ もういちど たべた！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

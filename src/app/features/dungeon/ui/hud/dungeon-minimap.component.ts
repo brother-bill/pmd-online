@@ -25,6 +25,7 @@ import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-s
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
 import { minimapRevealsFor } from '../../../../shared/config/item-registry';
+import { workingHeldItem } from '../../lib/turn-system/held-item-gate';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 import type { MinimapSize } from '../../../../core/services/ui-settings/dungeon-hud-prefs';
@@ -456,9 +457,10 @@ export class DungeonMinimapComponent implements OnDestroy {
      * only carries `heldItem` for the player entity anyway. Recomputed from
      * the entity snapshot, so a mid-floor give/take is live.
      */
-    private readonly reveals = computed<readonly MinimapReveal[]>(() =>
-        minimapRevealsFor(this.store.entities().find(e => e.isPlayer)?.heldItem),
-    );
+    private readonly reveals = computed<readonly MinimapReveal[]>(() => {
+        const leader = this.store.entities().find(e => e.isPlayer);
+        return minimapRevealsFor(leader ? workingHeldItem(leader) : null);
+    });
 
     /**
      * Blinker (doc 30 §1.1, G4d): the leader cannot see, so there is no map.

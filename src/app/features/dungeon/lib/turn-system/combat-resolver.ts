@@ -52,7 +52,7 @@ import {
     type StrikeUse,
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { heldBonuses } from './held-item-gate';
 import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
@@ -3092,9 +3092,8 @@ export class CombatResolver {
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
-        const xpPerDamage = context.isXpDisabled?.()
-            ? 0
-            : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
+        // (never a Klutz holder's, `heldBonuses`)
+        const xpPerDamage = context.isXpDisabled?.() ? 0 : (heldBonuses(target)?.xpFromDamage ?? 0);
         const joyXp = finalDamage * xpPerDamage;
         if (joyXp > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + joyXp;
