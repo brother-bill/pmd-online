@@ -1155,6 +1155,14 @@ export class TurnEngine implements TurnEngineContext {
     ): Promise<void> {
         const itemName = getItemDef(itemKey)?.name ?? itemKey;
         const index = (await this.onFullBagPrompt?.(itemKey)) ?? null;
+        // The Egg is never the stack left on the tile (doc 91 §8): an Egg
+        // not carried out of the dungeon is lost.
+        const offered = index === null ? undefined : this.store.inventory()[index];
+        if (offered && isEggItem(offered.itemKey)) {
+            this.addMessage('dungeon.log.egg.kept', { item: getItemDef(offered.itemKey)?.name ?? offered.itemKey });
+            this.addMessage('dungeon.log.bag.full-stepped-over', { item: itemName, ...this.bagFill() });
+            return;
+        }
         // removeInventorySlot refuses a sticky slot, which is also the
         // enforcement point for "a sticky item can't be dropped"
         const slot = index === null ? null : this.store.removeInventorySlot(index);
@@ -2295,6 +2303,11 @@ export class TurnEngine implements TurnEngineContext {
         const target = this.partyMember(targetId);
         const def = getItemDef(itemKey);
         if (!target || !def) return;
+        // The Egg is walked in the bag, never held (doc 91 §2.2, §8).
+        if (isEggItem(itemKey)) {
+            this.addMessage('dungeon.log.egg.kept', { item: def.name });
+            return;
+        }
         // A sticky pile can't be handed over either (doc 30 §1.4) — only a
         // loose copy counts, and being stuck is worth saying out loud.
         if (!this.store.inventory().some(i => i.itemKey === itemKey && i.count > 0 && !i.sticky)) {

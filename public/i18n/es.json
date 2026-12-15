@@ -6904,6 +6904,25 @@
                 "emptyKind": "{{kind}}: nada coincide con «{{query}}».",
                 "count": "Coincidencias: {{count}}",
                 "done": "Listo"
+            },
+            "eggs": {
+                "tab": "Huevos",
+                "note": "Los pasos solo cuentan en tu bolsa.",
+                "empty": "No hay ningún Huevo esperando aquí.",
+                "inBag": "Tu Huevo está en tu bolsa.",
+                "takeAlong": "Llevar",
+                "takeAlongAria": "Llevar el Huevo en tu bolsa",
+                "leaveHere": "Dejar aquí",
+                "leaveHereAria": "Dejar el Huevo aquí con Kangaskhan",
+                "left": "Kangaskhan: “Cuidaré bien de tu Huevo.”",
+                "stayed": "El Huevo sigue en tu bolsa.",
+                "took": "El Huevo ya está en tu bolsa.",
+                "state": {
+                    "steps": "Ha caminado {{steps}} de {{goal}} pasos",
+                    "due": "Puede eclosionar a partir del {{when}}",
+                    "time": "Esperando a saber la hora",
+                    "ready": "¡Listo para eclosionar!"
+                }
             }
         },
         "bag": {
@@ -19544,6 +19563,10 @@
             },
             "seeded": {
                 "reached-end": "Las escaleras del último piso llevan a la salida. ¡Descenso completado!"
+            },
+            "egg": {
+                "moved": "¡Tu Huevo se movió!",
+                "kept": "No sueltas {{item}}."
             }
         },
         "hud": {
