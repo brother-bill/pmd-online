@@ -18738,7 +18738,10 @@
                 "pickup": "¡{{name}} recogió {{item}}!",
                 "bad-dreams": "¡{{name}} sufre por {{ability}} de {{source}}!",
                 "liquid-ooze": "¡{{name}} absorbió {{ability}} de {{source}}!",
-                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!"
+                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!",
+                "avoided-teammate": "¡{{ability}} de {{name}} anticipó el movimiento de su compañero y no sufrió daño!",
+                "cured-teammate": "¡{{ability}} de {{source}} curó el estado de {{name}}!",
+                "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

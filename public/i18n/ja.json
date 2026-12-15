@@ -18738,7 +18738,10 @@
                 "pickup": "{{name}}は {{item}}を ひろった！",
                 "bad-dreams": "{{name}}は {{source}}の {{ability}}に うなされている！",
                 "liquid-ooze": "{{name}}は {{source}}の {{ability}}を すいとってしまった！",
-                "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！"
+                "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！",
+                "avoided-teammate": "{{name}}の {{ability}}で なかまの わざを よみきった！ ダメージを うけない！",
+                "cured-teammate": "{{source}}の {{ability}}で {{name}}の じょうたいいじょうが なおった！",
+                "healed-teammate": "{{source}}の {{ability}}で {{name}}の HPが {{amount}} かいふくした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

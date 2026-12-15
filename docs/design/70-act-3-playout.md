@@ -1275,10 +1275,18 @@ pass:
   2.3.1); under reduced motion Palkia is cut onto its mark with no flash.
   Every other painting entrance still fades in. The evening song cue ("Goodnight") is wired since R20
   (`story-score.config.ts`), and stops mid-phrase as the door opens.
+  The set itself is painted and collision-mapped since 2026-12-15
+  (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
+  with the door, Dialga, Palkia and the pair as points;
+  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set. The labels are narrated lines and,
+  `hideout` painting; no walkable set in a scene. The set is painted and
+  collision-mapped since 2026-12-15 (`feature/set/hideout.png`,
+  `public/maps/set-hideout.json`: the shelf labels, the door, the cushion and
+  Nib's perch as points; `docs/reference/story-sets/`), staged for upload.
+  The labels are narrated lines and,
   since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
   `stash-labels.ts`): four paper tags, a face and the label each (Latias,
   Whiscash, none for the old dear on Canal Street, the Partner in their own

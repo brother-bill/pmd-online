@@ -76,7 +76,7 @@ function rollAccuracy(
         draws++;
         return roll;
     });
-    const hit = CombatResolver['checkAccuracy'](moveAccuracy, attacker, target, weather);
+    const hit = CombatResolver['checkAccuracy'](moveAccuracy, attacker, target, weather, undefined, harness([attacker, target]));
     return { hit, draws };
 }
 

@@ -1,0 +1,16 @@
+[
+    {
+        "key": "feature/set/hideout.png",
+        "bytes": 132052,
+        "sha256": "76b8b809b4c3d371c200c5f6a80505d9ce99fc7f1a829e1b5c046ea693f0d80a",
+        "width": 688,
+        "height": 384
+    },
+    {
+        "key": "feature/set/temporal-summit.png",
+        "bytes": 102875,
+        "sha256": "c3dac9b5d4317638feb90de2a4221a62b45d88264037dd0c54466ba26c0173a4",
+        "width": 688,
+        "height": 384
+    }
+]
