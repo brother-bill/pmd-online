@@ -78,7 +78,8 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
 |---|---|---|
 | Hash- or date-named: `feature/hub-world/square-v5/atlas/square-v5-atlas-<hash>.png`, `video/title-intro-<date>.*`, `video/title-screen-<date>.*` | 1 year | `public, max-age=31536000, immutable` |
 | Everything else, overwritten in place (`sprites/`, `portraits/`, `tilesets/`, `sound/`, `feature/` including the square-v5 `square-v5-atlas.json` index, `video/`'s fixed-name keys, `meta/`, …) | 30 days | `public, max-age=3600, stale-while-revalidate=86400, stale-if-error=86400` |
-| Any 4xx | not kept, revalidated on every request | none |
+| A `404` | about 60 s | none |
+| Any other 4xx | not kept, revalidated on every request | none |
 
 - **Replacing an existing key needs a purge** of the replaced URLs: the
   tahatime.com zone → Caching → Purge → Custom Purge by URL. Without one the
@@ -88,7 +89,10 @@ README section "assets.tahatime.com: the edge cache" in singularity-infra's
   says the same. After a purge a
   browser keeps the old copy for up to an hour, then shows it once more
   while it revalidates.
-- **A new key needs no purge**, because a miss is never cached.
+- **A new key needs no purge**, but one requested before it was uploaded
+  can answer `404` for up to about a minute, while the edge keeps that miss.
+  Purge its URL (as above) to show it at once. A HEAD request (`curl -I`)
+  skips the cache, so it never sees a kept `404`.
 - **Never overwrite a hash- or date-named key.** No purge reaches a
   browser's year-long `immutable` copy. A prefix goes on the immutable list
   (`local.assets_cdn.immutable_paths`) only when every key under it gets a
