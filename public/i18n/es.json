@@ -2177,6 +2177,11 @@
                     "1": "El agua clara corre bajo el puente camino del sur. En el lecho brillan guijarros lisos.",
                     "2": "Por un momento, el rumor del agua tapa el bullicio de la plaza.",
                     "name": "Río"
+                },
+                "chalk-star": {
+                    "1": "Alguien ha dibujado con tiza una pequeña estrella en la piedra donde dormía Jirachi.",
+                    "2": "Nadie dice quién la dibujó.",
+                    "name": "Estrella de tiza"
                 }
             },
             "sleeper": {
