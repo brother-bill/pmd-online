@@ -9927,6 +9927,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "party-world": {
+                "title": "Tu equipo está en {{world}}",
+                "body": "¿Vas a {{world}} con ellos? Sigues en tu equipo y dejas atrás el chat de {{here}}.",
+                "move": "Ir",
+                "stay": "Quedarse",
+                "dismiss": "Vale"
+            },
             "restart_notice": {
                 "line": {
                     "one": "{{world}} se reinicia en 1 segundo; te volverás a conectar.",

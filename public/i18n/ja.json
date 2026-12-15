@@ -9927,6 +9927,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "party-world": {
+                "title": "パーティは {{world}}に います",
+                "body": "{{world}}に いどうする？ パーティは そのまま。{{here}}の チャットからは はなれます。",
+                "move": "いどうする",
+                "stay": "のこる",
+                "dismiss": "OK"
+            },
             "restart_notice": {
                 "line": {
                     "one": "{{world}}は1秒後に再起動します。自動で再接続されます。",

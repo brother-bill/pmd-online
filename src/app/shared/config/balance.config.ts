@@ -1089,6 +1089,15 @@ export const BALANCE = {
      */
     partyInviteTimeoutMs: 30_000,
     /**
+     * How long the party's world (`PartySessionService.partyWorld()`) must
+     * stay the same before the town asks "Your party is in Chertan" (doc 50
+     * §7a.2, `PartyWorldOfferService`). Two presence beats
+     * (`partyPresenceIntervalMs`): a party just joined hears its mates one
+     * presence at a time, and a count taken after the first can name a world
+     * the next one outvotes.
+     */
+    partyWorldOfferSettleMs: 6_000,
+    /**
      * The floor host's desync fingerprint cadence (doc 10 §4): every this
      * many ms the host broadcasts `stateHash` and a follower that disagrees
      * pulls a snapshot.
