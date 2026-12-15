@@ -26,7 +26,7 @@ import type { StoryStep, TimelineDungeon } from '../../../town/lib/story-stage/s
 import { plainStoryText } from '../../../story/ui/dialog/story-text-dialog/story-markup';
 
 /** The beat triggers, sittings and effects moved to the shared stage's catalog; the browser still reads them from here. */
-export { STORY_BEAT_EFFECTS, STORY_BEAT_TRIGGERS, storyBeatEffects, storySittings } from '../../../town/lib/story-stage/story-stage-catalog';
+export { STORY_BEAT_EFFECTS, STORY_BEAT_TRIGGERS, storyBeatEffects, storyQuestBeats, storySittings } from '../../../town/lib/story-stage/story-stage-catalog';
 export type { StoryBeatTrigger } from '../../../town/lib/story-stage/story-stage-catalog';
 
 export interface StoryBeatDevInfo {
@@ -269,7 +269,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.epilogue.kecleon-dinner': {
         chapter: 'A2-5e',
         title: "The Kecleon brothers' dinner",
-        scene: 'Square entry at dusk, the first after the act card, for a save that has opened the trade post (the epilogue campaign).',
+        scene: 'Square entry at dusk, the first after the act card, for a save that carried both Kecleon messages (the board quest kecleon-messages-out, then kecleon-messages-back, which records quest.kecleon-messages; the epilogue campaign).',
     },
     'act2.epilogue.saltlight': {
         chapter: 'A2-5e',
