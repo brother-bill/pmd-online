@@ -1,20 +1,19 @@
-# Region paintings: staged for upload
+# Region paintings: made by fleet agents
 
-The walkable paintings of the region maps (`src/app/features/town/scenes/region/`)
-that are made but not yet on the asset CDN. The six published ones
+The record of the region maps' walkable paintings
+(`src/app/features/town/scenes/region/`) that fleet agents painted, with the
+mask each map's collision was authored from. The six from art pass 2
 (`feature/region/halfturn.png` … `skyreach.png`) were staged on the owner's
-machine and uploaded on 2026-11-28, so they are not here. A painting in this
-folder is one the owner has not uploaded yet: once it answers 200, take its
-key off `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`), run
-`pnpm run audit:asset-refs -- --write` to put it on `cdn-keys.json`, and
-delete its PNG from `staging/` (its row in the allowlist stays as the record
-of what was published).
+machine and uploaded on 2026-11-28; they are not recorded here. A new painting
+waits in `cdn-upload/` under its CDN key, on `PENDING_UPLOAD`
+(`scripts/assets/asset-refs.ts`), until the owner uploads it; then it comes
+off that list, the staged PNG is deleted, and its row stays in the allowlist
+as the record of what was published. The key goes onto `cdn-keys.json`
+(`pnpm run audit:asset-refs -- --write`) once the client's source names it,
+which for a region painting is its row in `region-paintings.ts`.
 
-- [`upload-allowlist.json`](upload-allowlist.json): one row per file, with
-  its CDN key, bytes, sha256 and native size.
-- [`staging/feature/region/`](staging/feature/region/): the PNGs, byte for
-  byte as they are to be served. Upload each under the key its path names
-  (`image/png`).
+- [`upload-allowlist.json`](upload-allowlist.json): one row per published
+  file, with its CDN key, bytes, sha256 and native size.
 - [`review/`](review/): the collision mask each map was authored from, and an
   overlay of the emitted collision on the painting.
 
@@ -34,12 +33,17 @@ candidates it is the one that carries every place A4-7c names:
 - the hill road above the town, climbing off the top edge (where Darkrai watches);
 - the river along the bottom, with a bench on its bank (Whiscash's spot).
 
+**Published** by the owner on 2026-12-15. The CDN serves it byte for byte as
+the allowlist records it (200, `image/png`, `access-control-allow-origin: *`).
+
 **Collision.** `review/evensong-mask.png` is the hand mask (white is
-walkable), and `public/maps/region-evensong.json` was emitted from it with:
+walkable), and `public/maps/region-evensong.json` was emitted from it with
+(the painting downloaded from the CDN first):
 
 ```bash
+curl -sSo /tmp/evensong.png https://assets.tahatime.com/feature/region/evensong.png
 pnpm run author:zone-collision evensong \
-  --painting docs/reference/region-paintings/staging/feature/region/evensong.png \
+  --painting /tmp/evensong.png \
   --mask docs/reference/region-paintings/review/evensong-mask.png \
   --image feature/region/evensong.png \
   --output public/maps/region-evensong.json

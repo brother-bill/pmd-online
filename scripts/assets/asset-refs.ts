@@ -80,10 +80,7 @@ export const CDN_ROOTS: readonly string[] = [
  * this for convenience: a new key is uploaded first. Remove a key once it
  * answers 200 (the audit says which) and `--write` records it.
  */
-export const PENDING_UPLOAD: Readonly<Record<string, string>> = {
-    'feature/region/evensong.png':
-        "Evensong's walkable painting (#6491 item 14), staged in docs/reference/region-paintings/ with its sha256; waiting on the owner's CDN upload",
-};
+export const PENDING_UPLOAD: Readonly<Record<string, string>> = {};
 
 /**
  * Files whose keys are written relative to a CDN folder the code joins on
