@@ -3456,7 +3456,7 @@ export class DungeonScene extends BaseScene {
             this.tutorialReturn = undefined;
             // A new run walks its Egg from what the record says; whatever the
             // last one still held is written first.
-            void this.flushEggWalk();
+            void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
             this.eggWalk = this.newEggWalk();
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
@@ -5208,7 +5208,7 @@ export class DungeonScene extends BaseScene {
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
         // The Egg's steps are written as the floor changes (doc 91 §2.2).
-        void this.flushEggWalk();
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         if (this.run.isTutorial?.()) {
             await this.advanceFloor();
             return;
@@ -6712,16 +6712,22 @@ export class DungeonScene extends BaseScene {
             await this.finishDojoBout(dojoBout);
             return;
         }
-        // The Egg's steps are written as the run ends (doc 91 §2.2), and
-        // before the settlement moves the bag that carried it.
-        await this.flushEggWalk();
         // A seeded run settles nothing for the same reason (doc 87 §4.1).
+        // Its Egg still walked (doc 91 §2.2: every dungeon counts).
         if (this.run.isSeeded?.()) {
+            await this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
             await this.finishSeededRun();
             return;
         }
         const rescueVisit = this.rescueVisit;
         const rescueSeed = this.run.runSeed();
+        // The Egg's steps are written as the run ends (doc 91 §2.2), and
+        // before the settlement moves the bag that carried it. The visit is
+        // taken first: one replaced during the write is not this return's.
+        if (this.eggWalk) {
+            await this.eggWalk.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+            if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
+        }
         while (this.pendingRescueCompletions?.size) {
             await Promise.all(this.pendingRescueCompletions.values());
             if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
@@ -15555,11 +15561,6 @@ export class DungeonScene extends BaseScene {
         });
     }
 
-    /** Write the Egg's counted steps. Never rejects: a failure is reported and the steps wait for the next write. */
-    private flushEggWalk(): Promise<void> {
-        return this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk')) ?? Promise.resolve();
-    }
-
     protected override onShutdown(): void {
         this.sceneVisit = {};
         // The party session outlives this scene; a teammate's stair vote
@@ -15572,7 +15573,7 @@ export class DungeonScene extends BaseScene {
         this.dungeonActionService.setStairsOffer(null);
         // A run left another way (a Rest, a reload's teardown) keeps the
         // Egg's steps too.
-        void this.flushEggWalk();
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
         this.bufferCancel?.dispose();
