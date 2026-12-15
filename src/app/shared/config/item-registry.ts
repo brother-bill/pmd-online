@@ -134,6 +134,12 @@ export type ItemEffect =
      * Spent only when it broke something.
      */
     | { kind: 'tunnel' }
+    /**
+     * An Egg (doc 91 §6, §8). It is walked, never used: carried through a
+     * dungeon in the bag it counts steps toward hatching, and using it from
+     * the bag says so instead of doing nothing (the `sealed-key` treatment).
+     */
+    | { kind: 'egg' }
     | { kind: 'none' };
 
 export type ItemCategoryId =
@@ -180,7 +186,16 @@ export type ItemCategoryId =
      * verb and is never consumed: the Watering Can at a flower, the Saw and
      * Hammer a recipe names.
      */
-    | 'tool';
+    | 'tool'
+    /**
+     * An Egg (doc 91 §3.4, §8): one bag slot, one copy, never sold, traded,
+     * sent by Post Vault or listed. Its details (species, steps, arrival)
+     * are not the item's: they live in the `eggs` record on
+     * `pmdTownRecords`, which the bag's `egg` row must agree with
+     * (`eggRecordOf`). A category of its own so every `Record` over
+     * categories (trade, bag sort, the shop's kind label) has to decide it.
+     */
+    | 'egg';
 
 /**
  * A family of minimap markers a held item can show on UNEXPLORED ground
@@ -1191,6 +1206,44 @@ export const SEALED_KEY_ITEM_ID = 'key';
  */
 export const LINK_BOX_ITEM_ID = 'link_box';
 
+/**
+ * The keepsakes of A3-4b's return jobs (doc 70 §7, #6490): Team Rascal's
+ * stash going home, one per board job (`story-quests.ts`, the `return-*`
+ * quests). Why a bag row at all: a `deliver-item` job finds its target in
+ * the leader's bag (`looseInBag` in the tile handler), so the thing carried
+ * down to the client has to be an item. The job hands its keepsake over at
+ * acceptance (`StoryQuestDef.handsOver`).
+ *
+ * Filed under `key`, beside the Key and the Link Box: a thing spent on
+ * something other than the bag (here, a client), never traded. Nothing
+ * sells it (`sellPrice: 0` keeps it off Kecleon's sell list), no shelf or
+ * floor carries it, and it never reaches the Post Vault. The art is a
+ * CDN-verified icon another row already uses, as the Watering Can's is.
+ */
+export const KEEPSAKE_ITEMS = {
+    ribbon: 'keepsake_ribbon',
+    kiteString: 'keepsake_kite_string',
+    teacup: 'keepsake_teacup',
+    shell: 'keepsake_m_shell',
+} as const;
+
+const KEEPSAKE_ROWS: readonly { id: string; name: string; texture: string; article?: IndefiniteArticle }[] = [
+    { id: KEEPSAKE_ITEMS.ribbon, name: 'Ribbon', texture: 'Bow_Pink.None' },
+    { id: KEEPSAKE_ITEMS.kiteString, name: 'Kite String', texture: 'Mat_String.None' },
+    { id: KEEPSAKE_ITEMS.teacup, name: 'Teacup', texture: 'Mat_Clay.None' },
+    // Said "em": "an M Shell", which the first letter would get wrong.
+    { id: KEEPSAKE_ITEMS.shell, name: 'M Shell', texture: 'Mat_Shell.None', article: 'an' },
+];
+
+const KEEPSAKE_TEXT =
+    'A keepsake from Team Rascal\'s stash, its label still on it. A job on the board says whose it is and where they are waiting. It cannot be used, sold or traded.';
+
+/**
+ * The Egg (doc 91 §8) — one id, because the egg service keeps the bag's row
+ * and the `eggs` record in step, and the sale and trade doors refuse it.
+ */
+export const EGG_ITEM_ID = 'egg';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -1589,6 +1642,48 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 stackable: false,
             }),
         ),
+        // ─── A3-4b's keepsakes (see `KEEPSAKE_ITEMS`) ───
+        ...KEEPSAKE_ROWS.map(row =>
+            def({
+                id: row.id,
+                name: row.name,
+                ...(row.article && { article: row.article }),
+                category: 'key',
+                texture: row.texture,
+                // Never bought; the buy price only has to stay above the sell.
+                buyPrice: 1,
+                sellPrice: 0,
+                effect: { kind: 'none' },
+                shopWeight: 0,
+                stallWeight: 0,
+                vaultEligible: false,
+                stackable: false,
+            }),
+        ),
+        // ─── the Egg (doc 91 §6, §8) ───
+        // One copy in one bag slot, given only by a board notice's "???"
+        // (EG-4) and kept in step with its `eggs` record by `EggService`.
+        // Never on a shelf, a stall or a floor (`shopWeight`/`stallWeight`
+        // 0, no `floorLoot`), never vault-eligible (so never sent by Post
+        // Vault or listed), `never` in `TRADE_CATEGORY_RULES`, and worth
+        // nothing to a counter: `sellPrice: 0` keeps it off the green
+        // counter's buy-back list, and the dungeon's carpet and Swalot refuse
+        // it by `isEggItem`. `buyPrice` is nominal, above the sell price like
+        // every row's (`item-registry.spec.ts`). The icon is PMDO's own Egg
+        // sprite on the CDN until EG-8's art.
+        def({
+            id: EGG_ITEM_ID,
+            name: 'Egg',
+            category: 'egg',
+            texture: 'Egg.None',
+            buyPrice: 1,
+            sellPrice: 0,
+            effect: { kind: 'egg' },
+            shopWeight: 0,
+            stallWeight: 0,
+            stackable: false,
+            vaultEligible: false,
+        }),
 
         // ─── throwables ───
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Rock_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
@@ -1737,6 +1832,14 @@ export const FLOOR_LOOT_POOL: readonly string[] = Object.freeze(
 
 export function getItemDef(id: string): ItemDef | undefined {
     return ITEM_REGISTRY[id];
+}
+
+/**
+ * Whether `itemId` is the Egg (doc 91 §8). What the sale doors ask before
+ * they offer Poké or a swap for a bag row: an Egg is never sold.
+ */
+export function isEggItem(itemId: string): boolean {
+    return itemId === EGG_ITEM_ID;
 }
 
 // ─── The Specs: two rules, two predicates, read nowhere else (doc 06 §3.7–§3.8) ───
@@ -1960,6 +2063,8 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Links one pair of moves together in the Moves menu, then it is gone. Breaking a link costs nothing.';
         case 'tunnel':
             return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
+        case 'egg':
+            return 'An Egg. It cannot be used: carry it in your bag through dungeons to help it hatch.';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }
@@ -2009,6 +2114,7 @@ export function describeItem(itemId: string): string {
     // eaten" left players guessing which evolutions the Ribbon covers
     // (player reports 2026-12-04: it would not take a Skitty or a Gligar).
     if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
+    if (KEEPSAKE_ROWS.some(row => row.id === def.id)) return KEEPSAKE_TEXT;
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).

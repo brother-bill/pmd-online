@@ -17,7 +17,7 @@ import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { StoryCampaign } from '../../../story/lib/campaign';
 import { DUNGEON_REGISTRY } from '../../../../shared/config/dungeon-registry';
-import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { STORY_QUESTS, prerequisiteQuests } from '../../../story/config/story-quests';
 import { REGIONS, THREADS, allPlacements } from '../../../../shared/config/regions/regions.config';
 import { ZONE_ACCESS } from '../../../../shared/config/town/zone-access.config';
 import { TOWNSFOLK_BY_SPECIES, TOWNSFOLK_ROWS } from '../../../../shared/config/town/townsfolk.config';
@@ -196,10 +196,13 @@ export function buildGameOverview(input: OverviewInput): OverviewSection[] {
         id: `quest:${quest.id}`,
         name: t(quest.titleKey),
         detail: `${quest.mission.type} in ${quest.mission.dungeonId}` +
-            (quest.requires.quest ? `, after "${priorQuestTitle(quest.requires.quest, t)}"` : '') +
+            (prerequisiteQuests(quest.requires).length > 0
+                ? `, after ${prerequisiteQuests(quest.requires).map(id => `"${priorQuestTitle(id, t)}"`).join(', ')}`
+                : '') +
             (quest.requires.rankTier ? `, rank ${quest.requires.rankTier}+` : '') +
             (quest.requires.dungeonCleared ? `, after clearing ${quest.requires.dungeonCleared}` : '') +
             (quest.requires.beat ? `, after beat ${quest.requires.beat}` : '') +
+            (quest.requires.notBeat ? `, never after beat ${quest.requires.notBeat}` : '') +
             (quest.setsBeat ? `; claiming records beat ${quest.setsBeat}` : ''),
         action: { kind: 'quest', questId: quest.id },
         actionLabel: 'Start now',

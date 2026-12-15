@@ -176,7 +176,7 @@ import {
     type RegularOnlyMark,
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
-import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps } from '../../../../shared/config/item-registry';
+import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
 import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
@@ -1291,6 +1291,12 @@ export class TurnEngine implements TurnEngineContext {
         }
         if (this.store.shopHostile()) {
             this.addMessage('dungeon.log.shop.no-deal');
+            return;
+        }
+        // An Egg is never sold (doc 91 §8): it stays in the bag, asked about
+        // before the offer so no price is ever named for it.
+        if (isEggItem(itemKey)) {
+            this.addMessage('dungeon.log.shop.wont-buy', { item: name });
             return;
         }
         // Sticky items can't be got out of the bag at all (doc 30 §1.2 / G5).

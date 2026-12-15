@@ -122,6 +122,10 @@ const SAMPLES: Record<string, Doc> = {
         wardrobe: { owned: ['toque'] },
         crafting: { v: 1, known: ['plank-shelf'] },
         playtime: { devices: { 'device-a': 3600 } },
+        eggs: {
+            v: 1,
+            eggs: [{ id: 'mission:d1:egg', species: 'Pichu', gender: 'M', floor: 3, receivedAt: null, place: 'bag', steps: 12, state: 'waiting', rosterId: null, itemId: null, hatchedAt: null }],
+        },
         pendingRegistrations: [],
         pendingReleases: [],
         pendingRunReports: [],

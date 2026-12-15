@@ -101,6 +101,25 @@ describe('questChain', () => {
         expect(chain.missing).toEqual([]);
     });
 
+    it("walks every prerequisite of a quest that waits on several (A3-4b's shell)", () => {
+        const chain = questChain('return-shell', STORY_QUESTS);
+        expect(chain.quests).toEqual(['return-ribbon', 'return-kite-string', 'return-teacup']);
+        expect(chain.flags).toEqual(['act3_returned_ribbon', 'act3_returned_kite_string', 'act3_returned_teacup']);
+        expect(chain.beats).toEqual(['act3.nib']);
+        expect(chain.opens).toEqual(expect.arrayContaining(['wish-cave', 'tiny-woods', 'sky-tower', 'foggy-forest']));
+        expect(chain.missing).toEqual([]);
+    });
+
+    it('lists a prerequisite two quests share once, before both', () => {
+        const chain = questChain('d', [
+            { id: 'a', requires: {}, mission: { dungeonId: 'd' }, setsFlags: ['a_done'] },
+            { id: 'b', requires: { quest: 'a' }, mission: { dungeonId: 'd' }, setsFlags: ['b_done'] },
+            { id: 'c', requires: { quest: 'a' }, mission: { dungeonId: 'd' }, setsFlags: ['c_done'] },
+            { id: 'd', requires: { quest: ['b', 'c'] }, mission: { dungeonId: 'd' }, setsFlags: [] },
+        ]);
+        expect(chain.quests).toEqual(['a', 'b', 'c']);
+    });
+
     it('names a prerequisite that does not exist', () => {
         const chain = questChain('b', [
             { id: 'b', requires: { quest: 'ghost' }, mission: { dungeonId: 'd' }, setsFlags: [] },

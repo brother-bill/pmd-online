@@ -2,7 +2,8 @@
  * `/wiki/items/<category>/` (#5123): one page per item category of
  * `ITEM_REGISTRY`, under the `items` wiki section's page (`/wiki/items/`,
  * written by `pages/wiki-sections/`). Furniture is left out: its pages
- * belong to the home wiki (`wiki-home`).
+ * belong to the home wiki (`wiki-home`). So is the Egg: it gets an Eggs
+ * entry with the hatch (doc 91 §9, EG-6), not an item table.
  *
  * Each item is one table row, anchored by its id (`/wiki/items/seed/#warp_seed`):
  * - its icon, the first link of `itemIconChain` on the asset CDN. A static
@@ -32,8 +33,8 @@ import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
 /** The `items` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/items/';
 
-/** The categories with a page here. Furniture's are the home wiki's. */
-export type PageCategory = Exclude<ItemCategoryId, 'furniture'>;
+/** The categories with a page here. Furniture's are the home wiki's; the Egg's is EG-6's Eggs entry. */
+export type PageCategory = Exclude<ItemCategoryId, 'furniture' | 'egg'>;
 
 /** The asset CDN the production build reads (`environment.prod.ts`), no trailing slash. */
 export const ASSET_BASE = environment.assetBaseUrl.replace(/\/+$/, '');

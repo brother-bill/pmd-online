@@ -1,4 +1,5 @@
 import {
+    EGG_ITEM_ID,
     FLOOR_LOOT_POOL,
     GARDEN_CAN_IDS,
     ITEM_REGISTRY,
@@ -8,8 +9,11 @@ import {
     describeItem,
     floorLootEntries,
     getItemDef,
+    isEggItem,
     minimapRevealsFor,
 } from './item-registry';
+import { isVaultEligible } from '@singularity/pmd-contracts';
+import { isTradeable } from '../lib/items/item-trade';
 import { NEUTRAL_LOOT_KEY, floorLootPool } from '../lib/items/floor-loot-pool';
 import { BALANCE } from './balance.config';
 import {
@@ -471,5 +475,35 @@ describe('crafting v2 items (doc 53 §15)', () => {
             expect(def.floorLoot, id).toBeUndefined();
             if (def.category === 'throwable') expect(def.throwable?.damage, id).toBe((effect as { amount: number }).amount);
         }
+    });
+});
+
+describe('the Egg (doc 91 §6, §8)', () => {
+    const egg = ITEM_REGISTRY[EGG_ITEM_ID];
+
+    it('is one copy in one bag slot, in a category of its own', () => {
+        expect(egg).toMatchObject({ id: 'egg', name: 'Egg', category: 'egg', effect: { kind: 'egg' }, stackable: false });
+        expect(Object.values(ITEM_REGISTRY).filter(item => item.category === 'egg').map(item => item.id)).toEqual([EGG_ITEM_ID]);
+        expect(isEggItem(EGG_ITEM_ID)).toBe(true);
+        expect(isEggItem('oran_berry')).toBe(false);
+    });
+
+    it('is never sold, traded, sent by Post Vault or listed', () => {
+        expect(egg.sellPrice).toBe(0);
+        expect(egg.vaultEligible).toBe(false);
+        expect(isVaultEligible(EGG_ITEM_ID)).toBe(false);
+        expect(isTradeable(EGG_ITEM_ID)).toBe(false);
+    });
+
+    it('is never on a shelf, a stall or a floor: it comes from a notice alone', () => {
+        expect(egg.shopWeight).toBe(0);
+        expect(egg.stallWeight).toBe(0);
+        expect(egg.floorLoot).toBeUndefined();
+        expect(FLOOR_LOOT_POOL).not.toContain(EGG_ITEM_ID);
+        expect(floorLootPool(NEUTRAL_LOOT_KEY)).not.toContain(EGG_ITEM_ID);
+    });
+
+    it('says what it is for, not that it does nothing', () => {
+        expect(describeItem(EGG_ITEM_ID)).toMatch(/hatch/);
     });
 });

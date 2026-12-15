@@ -11,7 +11,7 @@ import { ACT4_KEEPER_SCENES } from '../../../dungeon/scenes/keeper-scenes.act4';
 import { decodePng, type RgbaImage } from '../../../../shared/lib/wardrobe/wardrobe-art';
 import { CLASH_STAGING } from './act2-shore-cutscenes';
 import { HALFTURN_STAGING, HOUR_BEFORE_STAGING, HOUR_BEFORE_VISIT_STAGING, NIB_STAGING, STASH_BELL, STASH_STAGING } from './act3-square-cutscenes';
-import { CHARIZARD_GOES_STAGING, OBSERVATORY_STAGING, RETURNS_STAGING } from './act3-north-cutscenes';
+import { CHARIZARD_GOES_STAGING, OBSERVATORY_STAGING } from './act3-north-cutscenes';
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import {
     EVENSONG_LAMPS,
@@ -254,7 +254,6 @@ const PAINTING_CAST_ANCHORS: Anchor[] = [
     ...stagingAnchors('A3-2a The Hour Before', 'door-of-dusk', HOUR_BEFORE_STAGING, {}, ['stairs']),
     ...stagingAnchors('A3-2a The Hour Before, the visit', 'partner-town-dusk', HOUR_BEFORE_VISIT_STAGING),
     ...stagingAnchors('A3-4a Nib', 'hideout', NIB_STAGING, { shadow: 'air', nameless: 'air', sableye: 'front', zangoose: 'front', hero: 'front', partner: 'front', sit: 'front' }),
-    ...stagingAnchors('A3-4b Return to sender', 'pond-morning', RETURNS_STAGING, { whiscash: 'water', nib: 'air', toWhiscash: 'air' }),
     ...stagingAnchors('A3-7a The Observatory', 'observatory', OBSERVATORY_STAGING),
     ...stagingAnchors('A4-1a Harrowfield', 'harrowfield', HARROWFIELD_STAGING),
     ...stagingAnchors('A4-2a Lastlight', 'lastlight', LASTLIGHT_STAGING, { lampent: 'air' }),

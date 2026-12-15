@@ -123,7 +123,6 @@ import {
     playGriefTalk,
     playMap,
     playObservatory,
-    playReturnToSender,
     playWorstOath,
     WORST_OATH_ANIMATIONS,
     WORST_OATH_DEX_NOS,
@@ -3778,14 +3777,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     // ─── Act 3 (doc 70), Movements 4 to 7 and the epilogue ───
-                    case 'act3.return-to-sender': {
-                        // A3-4b: the stash goes home; Whiscash's M shell.
-                        const { nib } = await this.storyState.storyParams();
-                        if (!alive()) return null;
-                        await this.playAct2Square(null, ctx => playReturnToSender(ctx, { nibName: nib }), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
-                        return beat;
-                    }
+                    // A3-4b is not here: it is four board jobs, and the last
+                    // one's claim records it (`story-quests.ts`, #6490).
                     case 'act3.grief-talk': {
                         // A3-4e: that night; the lead-in reads `yveltal-question`.
                         const question = await this.storyState.getChoice(YVELTAL_QUESTION_CHOICE_ID);

@@ -1124,7 +1124,7 @@ export const pmdRunStateSchema = {
  * `*RecordOf` reader.
  */
 export const pmdTownRecordsSchema = {
-    version: 9,
+    version: 10,
     primaryKey: 'id',
     type: 'object',
     properties: {
@@ -1240,6 +1240,15 @@ export const pmdTownRecordsSchema = {
          * max) is how two devices' copies meet. Added in v9.
          */
         playtime: {
+            type: 'object',
+        },
+        /**
+         * Eggs (doc 91 §8): `{ v: 1, eggs }`, the waiting Egg and the hatched
+         * ones that bind an egg item to their Pokémon. Opaque like `crafting`
+         * — `eggRecordOf` sanitizes it and settles it against the bag's `egg`
+         * row. Added in v10.
+         */
+        eggs: {
             type: 'object',
         },
         /** Mints that have not reached the server yet. */
