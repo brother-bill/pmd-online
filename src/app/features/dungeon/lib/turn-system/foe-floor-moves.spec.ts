@@ -412,10 +412,14 @@ describe('the floor conditions (dungeon moves 2/2)', () => {
 
 describe('the move callers (dungeon moves 2/2)', () => {
     it('never calls another caller, a charge move or a weather setter', () => {
-        for (const move of ['Metronome', 'Assist', 'Solar Beam', 'Sunny Day', 'Gravity', 'Double Team']) {
+        for (const move of ['Metronome', 'Assist', 'Solar Beam', 'Sunny Day', 'Gravity']) {
             expect(isCallableMove(move), move).toBe(false);
         }
         expect(metronomeMoves()).toContain('Tackle');
+        // Evasion only since 2026-12-14: nothing of it is left for the
+        // engine to finish by the caster's name, so a caller may call it.
+        expect(isCallableMove('Double Team')).toBe(true);
+        expect(metronomeMoves()).toContain('Double Team');
         expect(metronomeMoves()).toEqual([...metronomeMoves()].sort());
     });
 
