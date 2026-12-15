@@ -160,6 +160,25 @@ describe('expedition loot comes home to the bag', () => {
         expect(await save.getStoryFlag(bossRewardPaidFlag(dungeon.id))).toBe(false);
     });
 
+    it("writes the Egg's steps before the bag goes home (doc 91 §2.2)", async () => {
+        await carryIn();
+        store.setEndReason('escape');
+        const order: string[] = [];
+        const returnLoot = save.returnLootToBag.bind(save);
+        vi.spyOn(save, 'returnLootToBag').mockImplementation(async (...args) => {
+            order.push('bag home');
+            return returnLoot(...args);
+        });
+        const eggWalk = {
+            flush: vi.fn(async () => {
+                order.push('egg steps');
+            }),
+        };
+        await exitRun({ eggWalk });
+        expect(eggWalk.flush).toHaveBeenCalledTimes(1);
+        expect(order).toEqual(['egg steps', 'bag home']);
+    });
+
     it('items carried in are back in the bag after a live exit', async () => {
         await carryIn();
 

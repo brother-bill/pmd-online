@@ -246,6 +246,13 @@ export class DungeonPlayer {
      * owns that one. Warps, displacements and cinematic walks are not steps.
      */
     public onStepLanded?: (pos: GridPosition) => void;
+    /**
+     * The same landing as `onStepLanded`, fired right after it, for the
+     * scene's own count of the leader's steps: the Egg's walk (doc 91 §2.2).
+     * A hook of its own because `onStepLanded` is the click walk's, which
+     * sets and clears it with the leader it binds.
+     */
+    public onStepCounted?: () => void;
     private debugText?: Phaser.GameObjects.Text;
     private currentActionName: string | null = null;
 
@@ -907,6 +914,7 @@ export class DungeonPlayer {
                 targetPosition: { ...landed },
             });
             this.onStepLanded?.(landed);
+            this.onStepCounted?.();
             if (heading) {
                 this.drawOvershoot(Math.max(0, moveDistance - distance), heading.dx, heading.dy, targetWorldX, targetWorldY);
             }
