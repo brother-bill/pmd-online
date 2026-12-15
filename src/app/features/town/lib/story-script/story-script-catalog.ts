@@ -1868,20 +1868,14 @@ const ACT2: ScriptSection = {
             beatId: 'act2.rascal-chase',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...table(L_OFFER.company, ACT2_SQUARE_CAST), stage('Nothing is asked: the chase is for two.')],
-                    [
-                        choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
-                            go: [
-                                stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
-                                ...table(L_OFFER.go, ACT2_SQUARE_CAST),
-                                stage('Into the back lanes (the story run).'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
-                        }, 'partner'),
+                choice(RASCAL_CHASE_CHOICE.id, RASCAL_CHASE_CHOICE.offerPrompt, {
+                    go: [
+                        stage('Both turn to the gate. The Partner takes a step toward it: "!".'),
+                        ...table(L_OFFER.go, ACT2_SQUARE_CAST),
+                        stage('Into the back lanes (the story run; in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...table(L_OFFER.later, ACT2_SQUARE_CAST)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },
@@ -2366,24 +2360,18 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-chime-climb',
             title: 'Up to the waystation',
-            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts). A party is told the climb is for two.',
+            where: 'The square, beside the walker, every entry after the stash until the climb (the way into A3-3d; playChimeClimbOffer, act3-square-cutscenes.ts).',
             beatId: 'act3.chime',
             entries: [
                 stage('The Partner steps up beside the hero, and the two turn to each other.'),
-                when(
-                    'in a party',
-                    [...t3(A3.climb.company), stage('Nothing is asked: the climb is for two.')],
-                    [
-                        choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
-                            go: [
-                                stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
-                                ...t3(A3.climb.go),
-                                stage('Into the Skyreach story run.'),
-                            ],
-                            later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
-                        }, 'partner'),
+                choice(CHIME_CLIMB_CHOICE.id, CHIME_CLIMB_CHOICE.prompt, {
+                    go: [
+                        stage('Both turn to the north road. The Partner takes a step toward it: "!".'),
+                        ...t3(A3.climb.go),
+                        stage('Into the Skyreach story run (in a party, the whole party).'),
                     ],
-                ),
+                    later: [stage('The Partner: "…".'), ...t3(A3.climb.later)],
+                }, 'partner'),
                 stage('The Partner goes.'),
             ],
         },

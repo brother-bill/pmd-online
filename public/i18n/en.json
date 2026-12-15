@@ -659,9 +659,8 @@
             "label": "Regions"
         },
         "story_run": {
-            "party": "Story runs are for your team alone. Leave the party to set out on this one.",
             "floors": "Floors: {{floors}}",
-            "solo": "A story run is your team alone: no party, and no rescue requests."
+            "solo": "A story run takes no rescue requests."
         },
         "carried_money": {
             "title": "Take {{money}} Poké into {{place}}?",
@@ -3099,9 +3098,6 @@
                     "later": {
                         "1": "Okay. Soon, though. Latias needs that back.",
                         "2": "The back lanes are on the Story tab at the Dungeon Gate. Whenever we're ready."
-                    },
-                    "company": {
-                        "1": "Team Rascal can wait until it's just us. That chase is ours."
                     }
                 },
                 "chase": {
@@ -15782,9 +15778,6 @@
                 "later": {
                     "1": "…Okay. It isn't going anywhere. Neither is the bell.",
                     "2": "When we're ready, the Steps are on the Story tab at the Dungeon Gate."
-                },
-                "company": {
-                    "1": "This one's just us two. Chime counts heads."
                 }
             },
             "soul-dew": {

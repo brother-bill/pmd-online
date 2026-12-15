@@ -16,6 +16,8 @@ import { PMD_INFO } from '../../../../shared/config/ui-colours.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { GhostLabelView } from './town-peers';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
+import { ghostInView } from '../../lib/ghost-motion/ghost-view';
+import type { GhostViewRect } from '../../lib/ghost-motion/ghost-view';
 
 /**
  * A peer's body, drawn in the room you are BOTH standing in (doc 10 §2) — a
@@ -64,6 +66,12 @@ export interface GhostSprite {
     getBounds?(): { x: number; y: number; width: number; height: number };
     /** Phaser's emitter; a spec double may leave it out (`onGhostDestroyed`). */
     once?(event: string, fn: () => void): unknown;
+    /**
+     * Phaser's own. Called only by a layer that culls (`viewRect`), so a
+     * room that does not cull may hand in a double without them.
+     */
+    setVisible?(visible: boolean): unknown;
+    setActive?(active: boolean): unknown;
 }
 
 /**
@@ -183,6 +191,10 @@ interface GhostShadow {
     setScale(scale: number): unknown;
     setDepth(depth: number): unknown;
     destroy(): unknown;
+    /** Phaser's own; read and called only by a layer that culls (`viewRect`). */
+    visible?: boolean;
+    setVisible?(visible: boolean): unknown;
+    setActive?(active: boolean): unknown;
 }
 
 /**
@@ -197,6 +209,8 @@ export interface GhostLabel {
     /** Phaser's own (a text hung from its bottom edge); a spec double may leave them out. */
     y?: number;
     displayHeight?: number;
+    /** Phaser's own; called only by a layer that culls (`viewRect`). */
+    setVisible?(visible: boolean): unknown;
 }
 
 interface PeerGhost {
@@ -223,6 +237,14 @@ interface PeerGhost {
     labelAt: number;
     /** The record the label was last derived from (a session hands the same object until it changes). */
     labelRecord: PeerPresence;
+    /**
+     * Near enough the camera's view to be drawn (`ghostInView`, #5460 step
+     * 2). Always true in a room without `viewRect`. False: hidden and
+     * inactive, and `step` only moves it.
+     */
+    inView: boolean;
+    /** Whether the driver had the shadow up when the ghost was culled (it is put back as it was). */
+    shadowShown: boolean;
 }
 
 /** What a room says about its own ghosts. */
@@ -247,6 +269,17 @@ export interface PeerGhostOptions {
     labelFor?(peer: PeerPresence): GhostLabelView;
     /** Put this body on its row — the room's own y-sort. */
     sort(sprite: GhostSprite, shadow: GhostShadow): void;
+    /**
+     * The camera's view in world px (Phaser's `worldView`), asked once a
+     * frame. With it, a ghost whose feet are off it by more than
+     * `BALANCE.townGhostCullMarginPx` (`ghostInView`, the square's rule) is
+     * hidden and inactive, body, shadow, label and what it wears: it still
+     * follows presence, but is not re-labeled, sorted or animated until it
+     * comes back (#5460 step 2, Zosma's crowded districts). Left out, every
+     * ghost is drawn: the club, the Stadium and the plot, whose 3D views
+     * read the bodies (`drawn`) under a camera that is not this one.
+     */
+    viewRect?(): GhostViewRect | undefined;
     /** Animation set to load a ghost with; the hub NPC set by default. */
     animations?: readonly string[];
     /** Omit to retain fallback art; intended-only waits for the peer's own frame. */
@@ -269,6 +302,12 @@ export interface PeerGhostOptions {
     /** That body is gone — drop anything `onSpawn` hung off it. */
     onDespawn?(peerId: string): void;
 }
+
+/** How far past the view a ghost is still drawn: the square's margins (`ghost-view.ts`). */
+const CULL_MARGINS = {
+    marginPx: BALANCE.townGhostCullMarginPx,
+    hysteresisPx: BALANCE.townGhostCullHysteresisPx,
+};
 
 /** Ghost body alpha — present, but clearly not the thing you control. */
 const GHOST_ALPHA = 0.85;
@@ -345,6 +384,11 @@ export class PeerGhostLayer {
         accessories: string[];
         /** The label as drawn — the name, and any party tag (doc 50 §7a.3). */
         label: string;
+        /**
+         * Drawn (true), or held and moved but culled off the camera's view
+         * (`viewRect`, #5460 step 2): the square's field of the same name.
+         */
+        inView: boolean;
     }[] {
         return [...this.ghosts.entries()].map(([peerId, ghost]) => ({
             peerId,
@@ -356,6 +400,7 @@ export class PeerGhostLayer {
             species: ghost.species,
             accessories: [...ghost.accessories],
             label: ghost.labelView.text,
+            inView: ghost.inView,
         }));
     }
 
@@ -388,6 +433,8 @@ export class PeerGhostLayer {
             if (present.has(peerId)) continue;
             this.destroyGhost(peerId, ghost);
         }
+        // Last frame's view, which the margin more than covers (the square's too).
+        const view = this.ghosts.size > 0 ? this.opts.viewRect?.() : undefined;
 
         for (const peer of peers) {
             let ghost = this.ghosts.get(peer.peerId);
@@ -409,7 +456,7 @@ export class PeerGhostLayer {
                 void this.spawn(peer);
                 continue;
             }
-            this.step(ghost, peer, deltaMs);
+            this.step(ghost, peer, deltaMs, view);
         }
     }
 
@@ -422,8 +469,11 @@ export class PeerGhostLayer {
      * when their string changes, and the label re-derived only for a new
      * record object or every `townGhostLabelRefreshMs` (what it shows that
      * the record does not carry): 30+ ghosts did all of it every frame.
+     *
+     * With a `view` (`viewRect`), a body off it is still moved, but its
+     * label, row and animation wait until it is back (`cull`, `show`).
      */
-    private step(ghost: PeerGhost, peer: PeerPresence, deltaMs: number): void {
+    private step(ghost: PeerGhost, peer: PeerPresence, deltaMs: number, view: GhostViewRect | undefined): void {
         const accessories = peer.accessories ?? '';
         if (accessories !== ghost.accessoriesWire) {
             ghost.accessoriesWire = accessories;
@@ -447,6 +497,24 @@ export class PeerGhostLayer {
         ghost.shadow.x = at.x;
         ghost.shadow.y = at.y;
         ghost.label.setPosition(at.x, at.y - this.opts.labelDy);
+        const dir = at.dir ?? ghost.direction;
+        const moving = at.moving;
+        // Moved wherever it is: where it stands decides whether it is drawn.
+        const inView = !view || ghostInView(at, view, CULL_MARGINS, ghost.inView);
+        if (!inView) {
+            if (ghost.inView) this.cull(ghost);
+            else if (ghost.shadow.visible) {
+                // The driver put its shadow up while it was out of view (its
+                // sheet went live): kept for when it comes back.
+                ghost.shadowShown = true;
+                ghost.shadow.setVisible?.(false);
+            }
+            return;
+        }
+        if (!ghost.inView) {
+            this.show(ghost, peer, moving, dir);
+            return;
+        }
         if (peer !== ghost.labelRecord || this.clock - ghost.labelAt >= BALANCE.townGhostLabelRefreshMs) {
             ghost.labelAt = this.clock;
             ghost.labelRecord = peer;
@@ -456,8 +524,6 @@ export class PeerGhostLayer {
         // front, the same as you do past them (W8).
         this.opts.sort(ghost.sprite, ghost.shadow);
 
-        const dir = at.dir ?? ghost.direction;
-        const moving = at.moving;
         if (moving && (!ghost.walking || dir !== ghost.direction)) {
             ghost.driver.playWalk(dir);
             ghost.walking = true;
@@ -465,6 +531,51 @@ export class PeerGhostLayer {
             ghost.driver.setIdle(dir);
             ghost.walking = false;
         }
+        ghost.direction = dir;
+    }
+
+    /**
+     * A ghost that left the camera's view: hidden (body, shadow, label and
+     * what it wears) and its body and shadow set inactive, so Phaser stops
+     * stepping their animations. It stays in `ghosts`, held and moved: only
+     * drawing stops. Off the map it also drops out of everything that reads
+     * a drawn body (`visible` / `active`): the player card's hit test and
+     * the walk-up list (`bodyAt`, `standing`).
+     */
+    private cull(ghost: PeerGhost): void {
+        ghost.inView = false;
+        // The shadow is the driver's to show (it waits for a live frame), so
+        // it is put back as the driver left it, not simply shown.
+        ghost.shadowShown = ghost.shadow.visible === true;
+        ghost.sprite.setVisible?.(false);
+        ghost.sprite.setActive?.(false);
+        ghost.shadow.setVisible?.(false);
+        ghost.shadow.setActive?.(false);
+        ghost.label.setVisible?.(false);
+        for (const image of ghost.driver.accessoryImages()) image.setVisible(false);
+    }
+
+    /**
+     * A culled ghost back in view, drawn this frame as it is now: its current
+     * walk or idle in its current facing (never the frame it was hidden on),
+     * a label derived from the newest record, and its row. What it wears
+     * follows the body in the same frame (the accessory rig reads `visible`
+     * on postupdate).
+     */
+    private show(ghost: PeerGhost, peer: PeerPresence, moving: boolean, dir: Direction8): void {
+        ghost.inView = true;
+        ghost.sprite.setActive?.(true);
+        ghost.sprite.setVisible?.(true);
+        ghost.shadow.setActive?.(true);
+        ghost.shadow.setVisible?.(ghost.shadowShown);
+        ghost.label.setVisible?.(true);
+        ghost.labelAt = this.clock;
+        ghost.labelRecord = peer;
+        this.relabel(ghost, peer);
+        this.opts.sort(ghost.sprite, ghost.shadow);
+        if (moving) ghost.driver.playWalk(dir);
+        else ghost.driver.setIdle(dir);
+        ghost.walking = moving;
         ghost.direction = dir;
     }
 
@@ -572,6 +683,9 @@ export class PeerGhostLayer {
                 report: { lastSeen: latest.lastSeen, x: latest.x, y: latest.y, mv: latest.mv, dir: peerFacing(latest) },
                 labelAt: this.clock,
                 labelRecord: latest,
+                // Culled on the first frame it is out of view, like any other.
+                inView: true,
+                shadowShown: false,
             };
             this.ghosts.set(peerId, ghost);
             // Destroyed by someone else (the scene's display list), it still
