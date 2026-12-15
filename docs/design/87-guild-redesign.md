@@ -15,14 +15,16 @@ and this revision (fleet job 8986, the same day) folds those answers in. The
 owner's words are marked **Owner**. The job's choices are marked **Behavior
 (decided)**: those are the recommendations the owner's answer did not
 change, and each build ticket in §9 says which ones it carries. One part,
-the guild entrance (§3), **waits for a second owner gate on its designs**
+the guild entrance (§3), **passed a second owner gate on its designs**
 before it is built: fleet job 9648 (2026-12-14, ticket G-2) found the hole
 and drew three concepts with a recommendation in §3.5; at the owner's word
 they were redrawn in 2D the same day, then painted by PixelLab into the
 square (fleet job 9896), and, when the owner turned that down on
 2026-12-15, built from real tiles (fleet job 9908), then moved east of
 Ampharos's shop at the owner's word the same day (fleet job 9926), and its
-stairwell redone after the owner's next look (fleet job 9931, #6763)._
+stairwell redone after the owner's next looks (fleet jobs 9931, 9934 and
+9938, #6763). **The owner approved it on 2026-12-15: H2, natural earth**
+(§3.5), recorded by fleet job 9940; its build is ticket #6236._
 
 ## §0 In one screen
 
@@ -43,8 +45,10 @@ stairwell redone after the owner's next look (fleet job 9931, #6763)._
   which his desk blocks. Next to Ampharos, in the square, there is a hole
   going underground: the guild's way in. It becomes a large, lit staircase
   down into **today's guild hall, unchanged inside**. The story names the
-  hole and makes sense of it. **The entrance's look waits for an owner gate
-  on concepts drawn in the square's own 2D style** (§3.4, ticket G-2).
+  hole and makes sense of it. **The entrance's look is the owner's pick
+  (2026-12-15): H2, a natural-earth stairwell on the open grass east of
+  Ampharos's shop, its two lanterns over the opening** (§3.5, ticket G-2;
+  the build is #6236).
 - **Story and camera (§4), Owner:** every line and camera move that names
   where the guild or the post is changes with it: the guild tour, its Skip,
   the hall's greetings, the post intro, the campaign's home for that beat,
@@ -263,7 +267,7 @@ with its own `zoneId` and a place label (`location-label.ts`). **Behavior
 (decided):** the music is the Grounds' track, so walking in changes nothing,
 unless the catalog has Rescue Team's post office theme.
 
-## §3 The guild entrance under the square (Owner, design gated)
+## §3 The guild entrance under the square (Owner, design approved 2026-12-15)
 
 ### 3.1 What the owner decided
 
@@ -356,7 +360,30 @@ Docs and captures only:
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
-### 3.5 Entrance concepts (G-2, H2 picked, waiting for the owner's final word)
+### 3.5 Entrance concepts (G-2, approved: H2, natural earth)
+
+**Approved (owner, 2026-12-15): "H2 with natural earth, east of Ampharos's
+shop, lamps over the opening, is the final guild entrance."** It is the
+eighth round below, as built by `scripts/guild-entrance/tile_concepts.py`
+at commit `1e790accf` and captured in `records/review/guild-entrance-h2-earth/`:
+
+- **Where**: the open grass east of Ampharos's shop, the hole x 836 to 900,
+  y 440 to 504 (§3.5.1). Xatu, his booth and his dome are untouched.
+- **The rim**: the square's own grass blades hanging over the earth (H2).
+- **The walls**: CanyonCamp's strata in organic shapes, three tones a face,
+  the dark smudges lifted.
+- **The steps**: five of Explorers of Sky's earth steps (`p01p03a`), each
+  narrower and a rung darker toward the opening, back corners worn round,
+  the west wall's shadow on them.
+- **The opening**: a black arch, with the square's two lanterns over its
+  corners (station lights, §3.5.5), and the Lampkeepers' banner at the
+  north-east corner.
+- **The night**: nothing painted lit; the lanterns and their spill only.
+- **The fallback**: 5327 gets the entrance's prompt at its own point, no
+  art (§3.5.6).
+
+The build is ticket #6236 (G-3), from the [art order](../art/orders/2026-12-14-guild-entrance.md)'s
+H2 rows. What follows is the record of how the design got here.
 
 **H2, natural earth (the eighth round, fleet job 9938, 2026-12-15, #6763).**
 The seventh round (below) made the dirt and the stairs worse: flat
@@ -635,8 +662,8 @@ The street lamp `e-guild-s` stays as it is.
 
 #### 3.5.7 Recommendation
 
-**Picked: H2** (owner, 2026-12-15), cleaned up in the seventh round (top of
-§3.5); it waits for the owner's final word. What the sixth round said:
+**Approved: H2 with natural earth** (owner, 2026-12-15), as the eighth
+round built it (top of §3.5). H1 was not taken. What the sixth round said:
 
 **H2, the grass lip.** The stairwell is the same in both, so this is a
 choice of rim, and H2's is the one the owner's own words point to: a
@@ -836,9 +863,9 @@ are decided after phase 1 has players.
 
 ## §8 Questions for the owner
 
-All answered on 2026-12-09 (§0.1). One gate is left, and it is on the
-designs, not on this doc: **the guild entrance's concepts (G-2)**. Nothing
-in §3's look is built before the owner picks one.
+All answered on 2026-12-09 (§0.1). The one gate left, on the guild
+entrance's designs (G-2), was passed on 2026-12-15: the owner approved H2
+with natural earth (§3.5).
 
 ## §9 Tickets
 
@@ -850,8 +877,8 @@ time.
 | # | Ticket | App | Depends on |
 |---|---|---|---|
 | G-1 | The post office map: the owner's painting cropped, `public/maps/postoffice.json` rebuilt on it, its obstacle fixture, `map-kinds.ts` and the preview registry | pmd-online | the operator making the owner's file readable |
-| G-2 | **The guild entrance design**: find the hole, concepts built from real tiles with in-game captures, a recommendation, **owner gate** | pmd-online (docs) | — |
-| G-3 | The guild entrance build: the station at the hole, the stairs art and lights, the hall's way out, the tour, the Skip, Team Alakazam's ending, the dark-hole line | pmd-online | G-2's approval |
+| G-2 | **The guild entrance design**: find the hole, concepts built from real tiles with in-game captures, a recommendation, **owner gate**. Done: H2 with natural earth approved 2026-12-15 (§3.5) | pmd-online (docs) | — |
+| G-3 (#6236) | The guild entrance build, H2 as approved: the station at the hole, the stairs art and lights, the hall's way out, the tour, the Skip, Team Alakazam's ending, the dark-hole line | pmd-online | G-2's approval (given 2026-12-15) |
 | G-4 | Sentry Duty in the hall: Sentret on the floor with new greetings, the dialog, the reward | pmd-online | G-6 |
 | G-5 | The Pelipper Post Office: the scene, the Grounds' door, both Pelippers in their voice, the Trade Post's opening tab, the Landing's Wingull, the post intro and every §4 row it owns | pmd-online | G-1, G-3 |
 | G-6 | The Sentry Duty engine | pmd-online | — |
@@ -866,9 +893,10 @@ before G-3 the hall would have no way in.
 
 ## Open items
 
-- #6144 G-3, the entrance's build: waits for the owner's pick of a
-  §3.5 concept (#6763), then the art order's rows for that concept, the
-  station on both squares (each its own point, §3.5.6), the hall's foot
-  and the night's rows (§3.5.5).
+- #6763 done: the entrance's design, approved 2026-12-15 (H2, natural
+  earth, §3.5).
+- #6236 G-3, the entrance's build, ready to start: the art order's
+  "both variants" and H2 rows, the station on both squares (each its own
+  point, §3.5.6), the hall's foot (§3.5.4) and the night's rows (§3.5.5).
 - none (wiring the Sentry Duty footprint cards is filed once G-7's art is
   uploaded; the art order says the wiring ticket's shape) §5.3.

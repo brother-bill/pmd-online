@@ -2,12 +2,13 @@
 
 _For [doc 87](../../design/87-guild-redesign.md) §3.5, the Lampkeepers'
 Guild's way in, a stairwell to the right of Ampharos's shop on the open
-grass east of it (owner, 2026-12-15). **The owner picked H2 (2026-12-15); nothing
-here is finished before the owner's final word on it** (doc 87 §3.5.7, ticket G-2's gate, #6763). Then the build
-ticket (G-3) orders the picked variant's rows only. Every piece already
+grass east of it (owner, 2026-12-15). **Approved (owner, 2026-12-15): H2
+with natural earth** (doc 87 §3.5, ticket G-2's gate, #6763). The build
+ticket (G-3, #6236) orders the "both variants" and H2 rows only; H1 was not
+taken. Every piece already
 exists, built from real tiles by `scripts/guild-entrance/tile_concepts.py`
 and seen in the game on the pull request's captures: the square's own art,
-PMDO's TownBase and CanyonCamp tiles and Explorers of Sky's guild stair, at
+PMDO's CanyonCamp tiles and Explorers of Sky's earth stairs, at
 1:1, held to square v5's palette and cleaned by hand in pixelart_workbench.
 The order is to ship the picked variant's pieces at the same size and place,
 with the colliders below; nothing is redrawn and nothing is painted lit
@@ -70,6 +71,6 @@ with walls and a tunnel mouth, drawn in G-3 for the picked variant (doc 87
    `square-v5-station-lights.ts` (doc 87 §3.5.5).
 3. The 5327 fallback takes none of it (doc 87 §3.5.6).
 
-Credit, in `docs/asset-attribution.md` when it lands: PMDO's TownBase and
-CanyonCamp (PMDCollab/RawAsset) and Explorers of Sky's guild stair, beside
+Credit, in `docs/asset-attribution.md` when it lands: PMDO's CanyonCamp
+(PMDCollab/RawAsset) and Explorers of Sky's earth stairs (`p01p03a`), beside
 the square's own records.
