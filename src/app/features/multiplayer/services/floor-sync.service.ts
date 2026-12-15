@@ -190,6 +190,17 @@ export interface ReplicatedTrap {
 export type FloorAdoption = 'cold-join' | 'handover' | 'resync';
 
 /**
+ * An item that left our bag on an intent the host never received (doc 39
+ * §3.1 step 11): `FloorSyncService.takeUnsentItems`. `at` is the tile a
+ * dropped item was meant for; a thrown or handed-on item has none.
+ */
+export interface OwedItem {
+    itemKey: string;
+    count: number;
+    at?: GridPos;
+}
+
+/**
  * Runtime orchestration of the floor-host protocol (design doc 10 §2–§4):
  * hosts validate intents through the pure FloorHost, everyone applies the
  * ordered events through the pure reducer, and this service owns the
@@ -279,6 +290,7 @@ export class FloorSyncService {
         this.outbox = box;
         this._outboxPending.set(box.entries.length > 0);
         this.settleRetiredRevives();
+        this.settleDeliveredItems();
     }
     private readonly _outboxPending = signal(false);
     /**
@@ -1146,6 +1158,16 @@ export class FloorSyncService {
      */
     private readonly ownRevives = new Map<FloorIntent, string>();
     /**
+     * Items that left our bag on an intent still in the outbox (doc 39 §3.1
+     * step 11): an `owed` drop, a hit report, a host-resolved throw. Keyed
+     * by PAYLOAD for the reason `ownRevives` is. An entry leaves silently
+     * once its payload leaves the outbox (the host's watermark or a snapshot
+     * covered it, so it arrived); what is left when the floor ends is
+     * `takeUnsentItems`'s. The floor host never registers one: its own
+     * intents are handled inline and cannot go astray.
+     */
+    private readonly owedItems = new Map<FloorIntent, OwedItem>();
+    /**
      * FLOOR HOST: the decoys standing on our board (doc 55 §4.12), read when
      * an event that carries the list is broadcast. Set by the scene that owns
      * the engine, cleared with the floor.
@@ -1937,6 +1959,9 @@ export class FloorSyncService {
         // The floor's outbox goes with it below; a revive still in it is the
         // scene's to refund on the next floor build (its own ledger).
         this.ownRevives.clear();
+        // Unsent items are read by `takeUnsentItems` before this; nothing
+        // owed crosses a floor.
+        this.owedItems.clear();
         this.onReviveUnanswered = undefined;
         this.hostDecoys = undefined;
         this.onDecoysSynced = undefined;
@@ -2101,6 +2126,7 @@ export class FloorSyncService {
         this.submitNumbered(intent, seq => {
             seqs.push(seq);
             this.ownThrows.add(seq);
+            this.oweItem(intent, { itemKey: intent.itemKey, count: 1 });
             numbered?.(seq);
         });
         return seqs[0] ?? null;
@@ -2307,9 +2333,17 @@ export class FloorSyncService {
         }
     }
 
-    /** My thrown supportive item struck a teammate — route to their owner. */
-    reportItemHitPeer(targetPeerId: string, itemKey: string): void {
-        this.submitIntent({ kind: 'itemHitPeer', targetPeerId, itemKey });
+    /**
+     * My thrown supportive item struck a teammate — route to their owner.
+     * False when it could not be queued (no floor, or a desync), the
+     * contract of `reviveTeammate`; once queued, the item is in the ledger
+     * `takeUnsentItems` reads until the host has it.
+     */
+    reportItemHitPeer(targetPeerId: string, itemKey: string): boolean {
+        if (!this.state || this._desync()) return false;
+        const intent: FloorIntent = { kind: 'itemHitPeer', targetPeerId, itemKey };
+        this.submitNumbered(intent, () => this.oweItem(intent, { itemKey, count: 1 }));
+        return true;
     }
 
     /** My attack struck another player — a teammate (confusion / room-wide
@@ -2741,6 +2775,44 @@ export class FloorSyncService {
         }
     }
 
+    /**
+     * Track an item that left our bag on `intent` until the host has it
+     * (`owedItems`). Called from the `numbered` callback, so only for an
+     * intent that really joined the outbox; never on the floor host.
+     */
+    private oweItem(intent: FloorIntent, item: OwedItem): void {
+        if (this.host) return;
+        this.owedItems.set(intent, item);
+    }
+
+    /**
+     * Owed items whose intent left the outbox reached the host (its
+     * watermark or a snapshot covered them): they are owed nothing. A
+     * given-up intent stays in the outbox and is resent, so it stays here.
+     */
+    private settleDeliveredItems(): void {
+        if (this.owedItems.size === 0) return;
+        const live = new Set(this.outbox.entries.map(entry => entry.payload));
+        for (const intent of [...this.owedItems.keys()]) {
+            if (!live.has(intent)) this.owedItems.delete(intent);
+        }
+    }
+
+    /**
+     * The items whose intents never reached the host (doc 39 §3.1 step 11):
+     * thrown, dropped `owed` or handed on, still in the outbox. Returned
+     * once and cleared, so the scene calls it just before `stopFloor` and
+     * refunds them. Empty on the floor host, whose own intents are inline.
+     */
+    takeUnsentItems(): OwedItem[] {
+        const live = new Set(this.outbox.entries.map(entry => entry.payload));
+        const unsent = [...this.owedItems]
+            .filter(([intent]) => live.has(intent))
+            .map(([, item]) => ({ ...item, ...(item.at ? { at: { ...item.at } } : {}) }));
+        this.owedItems.clear();
+        return unsent;
+    }
+
     /** Our sim resolved an enemy KO — the host orders it for everyone. */
     reportEnemyDefeated(enemyId: string, byPlayer = true): void {
         this.submitIntent({ kind: 'defeatEnemy', enemyId, byPlayer });
@@ -2808,15 +2880,23 @@ export class FloorSyncService {
     /**
      * An item left our bag onto the floor — everyone else materializes it.
      * `catcher` is the teammate a thrown item was handed to, who picks it up.
+     * `owed` puts it in the ledger `takeUnsentItems` reads until the host
+     * has it: an item that is gone from our bag the moment we send this.
+     * False when it could not be queued (no floor, or a desync), the
+     * contract of `reviveTeammate`; a report held behind a strike
+     * (`holdStrikeReports`) counts as queued.
      */
-    reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string): void {
-        this.submitIntent({
+    reportItemDropped(at: GridPos, itemKey: string, count = 1, catcher?: string, owed = false): boolean {
+        if (!this.state || this._desync()) return false;
+        const intent: FloorIntent = {
             kind: 'dropItem',
             at: { ...at },
             itemKey,
             count,
             ...(catcher !== undefined ? { catcher } : {}),
-        });
+        };
+        this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count, at: { ...at } }) : undefined);
+        return true;
     }
 
     /** Walked off with unpaid wares, or struck the keeper; the host validates either cause. */
