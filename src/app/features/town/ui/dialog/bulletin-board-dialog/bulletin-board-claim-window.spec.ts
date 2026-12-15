@@ -1,8 +1,9 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { vi } from 'vitest';
-import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { BulletinBoardDialogComponent } from './bulletin-board-dialog.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
@@ -22,6 +23,11 @@ import { CrashReportService } from '../../../../../core/services/crash-report/cr
 import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
 import { getItemDef } from '../../../../../shared/config/item-registry';
+import { DungeonSpawnTablesService, type DungeonSpawnTables } from '../../../../dungeon/services/dungeon-spawn-tables.service';
+import { DUNGEON_SPAWN_TABLES } from '../../../../dungeon/config/dungeon-spawn-tables.generated';
+import { EggService, type EggReceipt } from '../../../services/egg.service';
+import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
+import { noticeEgg } from '../../../lib/eggs/board-egg';
 
 // The board's EventBus extends Phaser's emitter (see the board's own spec)
 vi.mock('phaser', async () =>
@@ -74,16 +80,29 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
     const abandonMission = vi.fn();
     const setMissionStatus = vi.fn();
     const expireBoardMissions = vi.fn();
+    /** The spawn tables, as `DungeonSpawnTablesService` holds them once loaded. */
+    const spawnTables = signal<DungeonSpawnTables | null>(null);
+    let loadTables: () => Promise<DungeonSpawnTables>;
+    /** The Egg the player already holds, and what handing one over answers. */
+    let heldEgg: PmdEgg | null;
+    const receiveEgg = vi.fn();
 
     beforeEach(async () => {
         completion = { kind: 'recorded', credited: true };
         expiring = [];
-        for (const spy of [completeBoardMission, earnMoney, awardRp, grant, abandonMission, setMissionStatus, expireBoardMissions]) {
+        spawnTables.set(null);
+        loadTables = async () => {
+            spawnTables.set(DUNGEON_SPAWN_TABLES);
+            return DUNGEON_SPAWN_TABLES;
+        };
+        heldEgg = null;
+        for (const spy of [completeBoardMission, earnMoney, awardRp, grant, abandonMission, setMissionStatus, expireBoardMissions, receiveEgg]) {
             spy.mockReset();
         }
         completeBoardMission.mockImplementation(async () => completion);
         awardRp.mockResolvedValue({ crossed: [] });
         setMissionStatus.mockResolvedValue(true);
+        receiveEgg.mockResolvedValue('bag' satisfies EggReceipt);
         expireBoardMissions.mockImplementation(async () => {
             const gone = expiring;
             expiring = [];
@@ -137,6 +156,8 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
                     provide: ServerClock,
                     useValue: { gameDay: () => TODAY, now: () => new Date(`${TODAY}T16:00:00Z`) },
                 },
+                { provide: DungeonSpawnTablesService, useValue: { tables: spawnTables.asReadonly(), load: () => loadTables() } },
+                { provide: EggService, useValue: { waiting: async () => heldEgg, receive: receiveEgg } },
             ],
         }).compileComponents();
     });
@@ -405,6 +426,107 @@ describe('BulletinBoardDialogComponent — turning in against the claim window',
             expect(grant.mock.calls.map(([request]) => (request as { id: string }).id)).not.toContain(
                 `mission:${target.id}:treasure`,
             );
+        });
+    });
+    describe('a daily notice\'s "???" Egg (doc 91 §3)', () => {
+        /** Today's first notice, under the first id `boardEgg` says `wanted` for. */
+        function eggJob(wanted: boolean): PmdMissionDoc {
+            const base = job(TODAY);
+            const mission = base.missionJson as unknown as Mission;
+            for (let i = 0; ; i++) {
+                const id = `daily-${TODAY}-e${i}`;
+                if (boardEgg({ ...mission, id }) === wanted) {
+                    return { ...base, id, missionJson: { ...mission, id } } as unknown as PmdMissionDoc;
+                }
+            }
+        }
+
+        const missionOf = (doc: PmdMissionDoc) => doc.missionJson as unknown as Mission;
+
+        it('is handed over under its fixed grant id, before the pay-once flip, and the receipt says so', async () => {
+            const target = eggJob(true);
+            const notice = await turnIn(target);
+
+            const egg = noticeEgg(missionOf(target), DUNGEON_SPAWN_TABLES)!;
+            expect(egg.id).toBe(`mission:${target.id}:egg`);
+            expect(receiveEgg).toHaveBeenCalledExactlyOnceWith(egg);
+            expect(receiveEgg.mock.invocationCallOrder[0]).toBeLessThan(setMissionStatus.mock.invocationCallOrder[0]);
+            expect(earnMoney).toHaveBeenCalledTimes(1);
+            expect(notice).toContain('story.board.egg.received');
+            expect(notice).not.toContain('received-storage');
+        });
+
+        it('says where it went when the bag was full, and why none came when one is held', async () => {
+            receiveEgg.mockResolvedValue('storage' satisfies EggReceipt);
+            expect(await turnIn(eggJob(true))).toContain('story.board.egg.received-storage');
+
+            receiveEgg.mockResolvedValue('holding' satisfies EggReceipt);
+            const notice = await turnIn(eggJob(true));
+            expect(notice).toContain('story.board.egg.not-received');
+            // The job still pays its money and rank points.
+            expect(earnMoney).toHaveBeenCalledTimes(2);
+        });
+
+        it('hands over nothing on a notice without one, and loads no table for it', async () => {
+            const load = vi.fn(loadTables);
+            loadTables = load;
+            const notice = await turnIn(eggJob(false));
+
+            expect(receiveEgg).not.toHaveBeenCalled();
+            expect(notice).not.toContain('story.board.egg');
+        });
+
+        it('stops before the server or the ledger when the floor table cannot be read, so a retry still pays it', async () => {
+            loadTables = () => Promise.reject(new Error('chunk failed'));
+            const notice = await turnIn(eggJob(true));
+
+            expect(notice).toBe('story.board.egg.unreadable');
+            expect(completeBoardMission).not.toHaveBeenCalled();
+            expect(setMissionStatus).not.toHaveBeenCalled();
+            expect(earnMoney).not.toHaveBeenCalled();
+            expect(receiveEgg).not.toHaveBeenCalled();
+        });
+
+        it('shows "???" on the row with the spoken name "Mystery reward", and the one-Egg note while one is held', async () => {
+            const target = eggJob(true);
+            const plain = eggJob(false);
+            const fixture = TestBed.createComponent(BulletinBoardDialogComponent);
+            const instance = fixture.componentInstance;
+            await new Promise(resolve => setTimeout(resolve, 0));
+            instance['missions'].set([missionOf(target), missionOf(plain)]);
+            await instance['readEggs']();
+            fixture.detectChanges();
+
+            const rows = instance['rows']();
+            const eggRow = rows.find(row => row.id === target.id)!;
+            expect(eggRow.mystery).toEqual({ text: 'story.board.egg.mystery', name: 'story.board.egg.mystery-name' });
+            expect(eggRow.rewardNote).toBeUndefined();
+            expect(rows.find(row => row.id === plain.id)!.mystery).toBeUndefined();
+
+            const li = (fixture.nativeElement as HTMLElement).querySelectorAll('li.mission')[0];
+            expect(li.querySelector('[aria-hidden="true"]')?.textContent).toBe('story.board.egg.mystery');
+            expect(li.querySelector('.sr-only')?.textContent).toBe('story.board.egg.mystery-name');
+
+            heldEgg = { id: 'mission:old:egg' } as PmdEgg;
+            await instance['readEggs']();
+            expect(instance['rows']().find(row => row.id === target.id)!.rewardNote).toBe('story.board.egg.one-only');
+            expect(instance['rows']().find(row => row.id === plain.id)!.rewardNote).toBeUndefined();
+        });
+
+        it('shows no "???" until the floor tables are in, and fetches none for a board without an Egg', async () => {
+            const load = vi.fn(loadTables);
+            loadTables = load;
+            const instance = await board();
+            instance['missions'].set([missionOf(eggJob(false))]);
+            await instance['readEggs']();
+            expect(load).not.toHaveBeenCalled();
+
+            const target = eggJob(true);
+            instance['missions'].set([missionOf(target)]);
+            expect(instance['rows']()[0].mystery).toBeUndefined();
+            await instance['readEggs']();
+            expect(load).toHaveBeenCalled();
+            expect(instance['rows']()[0].mystery).toBeDefined();
         });
     });
 });

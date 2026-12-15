@@ -17801,6 +17801,15 @@
             "lastlight": {
                 "title": "Lastlight Notice Board",
                 "empty-accepted": "You haven't accepted anything from this board."
+            },
+            "egg": {
+                "mystery": "+ 🎁 ???",
+                "mystery-name": "Mystery reward",
+                "one-only": "You can carry only one Egg.",
+                "received": "You received an Egg! Carry it through a dungeon to help it hatch.",
+                "received-storage": "You received an Egg! Your bag is full, so it is waiting in the Eggs tab of Kangaskhan Storage. Carry it through a dungeon to help it hatch.",
+                "not-received": "You can carry only one Egg, so this job paid no Egg.",
+                "unreadable": "The Egg on this job couldn't be looked at just now. Check your connection, then turn the job in again."
             }
         },
         "player-card": {
