@@ -24,7 +24,8 @@ import {
 import type { DownedTeammate, MinimapStair, MinimapTrap } from '../../lib/turn-system';
 import { DungeonTurnStore } from '../../lib/turn-system';
 import type { MinimapReveal } from '../../../../shared/config/item-registry';
-import { minimapRevealsFor } from '../../../../shared/config/item-registry';
+import { minimapHidesFor, minimapRevealsFor } from '../../../../shared/config/item-registry';
+import { Y_RAY_MAP_NOTICE } from '../../../../shared/config/lookalike-log.config';
 import { workingHeldItem } from '../../lib/turn-system/held-item-gate';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { chebyshev } from '../../../../shared/lib/grid/grid-util';
@@ -115,6 +116,17 @@ export const MARKER_COLOURS = {
 type ShowsMarker = (kind: MinimapReveal, x: number, y: number) => boolean;
 
 /**
+ * What the leader's held item does to the map, per marker family: X-Ray
+ * Specs' `reveals` (`minimapRevealsFor`) and Y-Ray Specs' `hides`
+ * (`minimapHidesFor`, doc 06 §3.12). One item is held at a time, so at most
+ * one of the two is ever non-empty.
+ */
+export interface MapSight {
+    readonly reveals: readonly MinimapReveal[];
+    readonly hides: readonly MinimapReveal[];
+}
+
+/**
  * THE visibility rule for every marker on this map, and for what the
  * cursor says is under it (the spoken line can never name a marker the map
  * does not draw).
@@ -124,18 +136,22 @@ type ShowsMarker = (kind: MinimapReveal, x: number, y: number) => boolean;
  * leader (null = the whole floor, which is what ships). The one family
  * walked-to ground does NOT show is `buried`: walking past a wall does
  * not show what is inside it, so a buried item is on the map only while
- * the leader's reveals include it, explored or not. Walls are
+ * the leader's reveals include it, explored or not. A family the leader's
+ * held item HIDES (Y-Ray Specs) is never on the map, explored ground or
+ * not, and that goes first. Walls are
  * NOT routed through here on purpose — the drawn shape of the floor
  * is the map itself, and revealing that is a Luminous Orb, not a
  * pair of Specs.
  */
 function markerShows(
     explored: ExploredGrid,
-    reveals: readonly MinimapReveal[],
+    sight: MapSight,
     leader: { x: number; y: number } | undefined,
 ): ShowsMarker {
     const radius = BALANCE.xrayRevealRadiusTiles;
+    const { reveals, hides } = sight;
     return (kind, x, y) => {
+        if (hides.includes(kind)) return false;
         if (kind !== 'buried' && explored.has(x, y)) return true;
         if (!reveals.includes(kind)) return false;
         if (radius === null) return true;
@@ -348,9 +364,12 @@ interface WallLayer {
         <!-- The Specs, said in words. A canvas has no accessible content and
              extra dots are not a perceivable state change, so the ONLY
              non-visual and non-colour signal that the map is showing more
-             than you have walked is this line. role="status": it appears
+             than you have walked (X-Ray Specs), or less (Y-Ray Specs), is
+             this line. role="status": it appears
              when the item is equipped, which is never mid-emergency. -->
         @if (blinderNotice(); as notice) {
+        <p class="xray-tag" role="status">{{ notice }}</p>
+        } @else if (yRayNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
         } @else if (xrayNotice(); as notice) {
         <p class="xray-tag" role="status">{{ notice }}</p>
@@ -452,21 +471,23 @@ export class DungeonMinimapComponent implements OnDestroy {
     private readonly trans = inject(TranslationService);
 
     /**
-     * What the LEADER's held item reveals (doc 06 §3.7). The leader, not the
+     * What the LEADER's held item reveals (X-Ray Specs, doc 06 §3.7) and
+     * hides (Y-Ray Specs, §3.12). The leader, not the
      * party: PMD's Specs are worn by whoever is being driven, and the snapshot
      * only carries `heldItem` for the player entity anyway. Recomputed from
      * the entity snapshot, so a mid-floor give/take is live.
      */
-    private readonly reveals = computed<readonly MinimapReveal[]>(() => {
+    private readonly sight = computed<MapSight>(() => {
         const leader = this.store.entities().find(e => e.isPlayer);
-        return minimapRevealsFor(leader ? workingHeldItem(leader) : null);
+        const held = leader ? workingHeldItem(leader) : null;
+        return { reveals: minimapRevealsFor(held), hides: minimapHidesFor(held) };
     });
 
     /**
      * Blinker (doc 30 §1.1, G4d): the leader cannot see, so there is no map.
      *
      * Read off the LEADER's snapshot and nobody else's, the same rule
-     * `reveals` above follows and the same rule `visibleTiles` follows — the
+     * `sight` above follows and the same rule `visibleTiles` follows — the
      * party sees what the leader sees, so a blinded partner hides nothing.
      *
      * Blanking the canvas is only half of it: the map is a canvas and a
@@ -487,9 +508,20 @@ export class DungeonMinimapComponent implements OnDestroy {
         return typeof value === 'string' ? value : 'story.dungeon.status.blinker-map';
     });
 
+    /**
+     * Y-Ray Specs on the leader (doc 06 §3.12): the markers they hide are
+     * gone from the canvas, so the reason is said in TEXT too, the way the
+     * Blinder's is (WCAG 1.1.1). Null while nothing is hidden.
+     */
+    protected readonly yRayNotice = computed(() => {
+        if (this.sight().hides.length === 0) return null;
+        const value = this.trans.instant(Y_RAY_MAP_NOTICE);
+        return typeof value === 'string' ? value : Y_RAY_MAP_NOTICE;
+    });
+
     /** The line beside the map when the Specs are on; null when they are not. */
     protected readonly xrayNotice = computed(() => {
-        if (this.reveals().length === 0) return null;
+        if (this.sight().reveals.length === 0) return null;
         const value = this.trans.instant('story.dungeon.specs.xray-active');
         return typeof value === 'string' ? value : 'story.dungeon.specs.xray-active';
     });
@@ -567,7 +599,7 @@ export class DungeonMinimapComponent implements OnDestroy {
             const traps = this.store.minimapTraps();
             const downed = this.store.downedTeammates();
             const blink = this.blinkOn();
-            const reveals = this.reveals();
+            const sight = this.sight();
             const blinded = this.blinded();
             const cursor = this.cursor();
             const kind = this.secondaryTerrain();
@@ -577,7 +609,7 @@ export class DungeonMinimapComponent implements OnDestroy {
 
             this.render(
                 canvas, entities, explored, terrainData, stairs, items, buried, traps, downed,
-                blink, reveals, blinded, cursor, kind,
+                blink, sight, blinded, cursor, kind,
             );
         });
         // Blinded, the map is gone, and so is its cursor.
@@ -641,7 +673,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         const { x, y } = tile;
         if (leader && leader.x === x && leader.y === y) return 'leader';
         const explored = this.explored();
-        const shows = markerShows(explored, this.reveals(), leader);
+        const shows = markerShows(explored, this.sight(), leader);
         const body = this.store.entities().find(e => !e.isPlayer && e.position.x === x && e.position.y === y);
         if (body?.isAlly) return 'ally';
         if (body && shows('foes', x, y)) return body.isShiny ? 'shinyFoe' : 'foe';
@@ -675,7 +707,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
-        reveals: readonly MinimapReveal[],
+        sight: MapSight,
         blinded: boolean,
         cursor: GridPosition | null = null,
         kind: SecondaryTerrainKind = 'water',
@@ -709,7 +741,7 @@ export class DungeonMinimapComponent implements OnDestroy {
         if (layer) ctx.drawImage(layer.canvas, 0, 0);
 
         this.paintMarkers(
-            ctx, entities, explored, stairs, items, buried, traps, downed, blink, reveals,
+            ctx, entities, explored, stairs, items, buried, traps, downed, blink, sight,
             tilesWide, tilesHigh,
         );
         if (cursor) paintCursor(ctx, cursor);
@@ -810,12 +842,12 @@ export class DungeonMinimapComponent implements OnDestroy {
         traps: MinimapTrap[],
         downed: readonly DownedTeammate[],
         blink: boolean,
-        reveals: readonly MinimapReveal[],
+        sight: MapSight,
         tilesWide: number,
         tilesHigh: number,
     ): void {
         // THE visibility rule for every marker (`markerShows`).
-        const shows = markerShows(explored, reveals, entities.find(e => e.isPlayer)?.position);
+        const shows = markerShows(explored, sight, entities.find(e => e.isPlayer)?.position);
 
         const dot = (tx: number, ty: number, color: string, radius = PIXELS_PER_TILE * 0.45) => {
             ctx.fillStyle = color;
