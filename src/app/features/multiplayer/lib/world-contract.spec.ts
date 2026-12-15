@@ -17,6 +17,9 @@ import {
     WORLD_PRESENCE_KEYS,
     WORLD_PROTOCOL_VERSION,
     WORLD_PUBLIC_ROOMS,
+    WORLD_REGION_IDS,
+    WORLD_REGION_ROOMS,
+    WORLD_TOWN_ROOMS,
     WORLD_CHAT_TEXT_MAX_CHARS,
     WORLD_CARD_TOKEN_MAX_CHARS,
     WorldCafeClientFrameSchema,
@@ -46,7 +49,9 @@ import type { ChatKind } from './chat/chat-protocol';
 import { worldChatKinds } from './chat/chat-protocol';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { FakeWorldSocket, fakeCafeState } from '../../../../testing/fake-world-socket';
-import { WorldRoom } from './world-room';
+import { WorldRoom, worldRoomKeyFor } from './world-room';
+import { REGION_MAPS, regionZoneId } from '../../town/scenes/region/region-maps';
+import { REGIONS } from '../../../shared/config/regions/regions.config';
 import { RHYTHM_ACTIONS } from './rhythm-protocol';
 
 /**
@@ -106,10 +111,48 @@ const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
 const QUICK_CHAT = { k: 'q', p: 'greet.hello', t: '', ts: 1_727_600_000_000, seq: 3 };
 
+/**
+ * Region rooms the contract lists ahead of their map (doc 68 §5): each a
+ * `REGIONS` id with no `REGION_MAPS` entry yet, or Evensong, a story place
+ * that is not a `REGIONS` row. A map that ships for one takes it off this
+ * list (the spec below fails until it does).
+ */
+const REGION_ROOMS_AHEAD_OF_THEIR_MAP: readonly string[] = [
+    'the-hometown-wilds',
+    'the-lantern-marches',
+    'the-riftfall-isles',
+    'the-sunless-span',
+    'evensong',
+];
+
 describe('world contract (doc 50 §13, shared with apps/pmd-world)', () => {
     describe('rooms', () => {
-        it('are all presence locations the client can broadcast', () => {
-            for (const room of WORLD_PUBLIC_ROOMS) expect(PRESENCE_LOCATIONS).toContain(room);
+        it('are the town rooms, each a presence location the client can broadcast, then the region rooms', () => {
+            for (const room of WORLD_TOWN_ROOMS) expect(PRESENCE_LOCATIONS).toContain(room);
+            expect(WORLD_PUBLIC_ROOMS).toEqual([...WORLD_TOWN_ROOMS, ...WORLD_REGION_ROOMS]);
+        });
+
+        it('spell every region room region: plus a region map\'s id or a listed one (doc 68 §5)', () => {
+            const mapped = new Set(REGION_MAPS.map(region => region.regionId));
+            for (const room of WORLD_REGION_ROOMS) {
+                expect(room.startsWith('region:'), room).toBe(true);
+                const id = room.slice('region:'.length);
+                expect(mapped.has(id) || REGION_ROOMS_AHEAD_OF_THEIR_MAP.includes(id), room).toBe(true);
+            }
+            const regionIds = new Set(REGIONS.map(region => region.id));
+            for (const id of REGION_ROOMS_AHEAD_OF_THEIR_MAP) {
+                expect(mapped.has(id), `${id} has a map now: take it off the list`).toBe(false);
+                expect(regionIds.has(id) || id === 'evensong', id).toBe(true);
+                expect(WORLD_REGION_IDS, id).toContain(id);
+            }
+        });
+
+        it('give every region map a room, so a new one cannot ship without its relay deploy', () => {
+            const ids: readonly string[] = WORLD_REGION_IDS;
+            for (const region of REGION_MAPS) {
+                expect(ids, region.regionId).toContain(region.regionId);
+                expect(worldRoomKeyFor('zone', regionZoneId(region.regionId)), region.regionId).toBe(regionZoneId(region.regionId));
+            }
         });
 
         it('leave out dungeon and plot, which map to no room (§5.1)', () => {

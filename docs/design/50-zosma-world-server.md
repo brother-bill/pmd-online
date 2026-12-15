@@ -251,10 +251,37 @@ listed under Open items.
 The server keys fan-out on a **room key** that the client sets with a
 `room` frame whenever its presence location changes:
 
-- Phase 1 rooms: `hub`, `north`, `south`, `club`, `restaurant`
-  (`WORLD_PUBLIC_ROOMS` in the contract, and a spec pins it as a subset of
-  `PresenceLocation`).
-- `dungeon` and `plot` map to **no room**. The socket stays connected, sends
+- Town rooms: `hub`, `north`, `south`, `club`, `restaurant`
+  (`WORLD_TOWN_ROOMS` in the contract, and `world-contract.spec.ts` pins
+  each as a `PresenceLocation`).
+- Region rooms (#6491, [doc 68 §5](68-four-act-spine.md)): one per region
+  map, `region:<id>` (`WORLD_REGION_ROOMS`, from the closed
+  `WORLD_REGION_IDS`). A region map's presence is `location: 'zone'` with
+  `zoneId: 'region:<id>'`, and that `zoneId` is the room key.
+  `WORLD_PUBLIC_ROOMS` is the town rooms, then the region rooms.
+- **The rule** (`worldRoomKeyFor(location, zoneId)`): a town location is its
+  own room; `zone` is a room only when its `zoneId` is a region room; every
+  other zone (the guild hall, a friend area), `dungeon` and `plot` are in
+  **no room**. Walking between the square and a region map sends exactly one
+  `room` frame each way. `world-contract.spec.ts` fails when a
+  `REGION_MAPS` entry has no id in `WORLD_REGION_IDS`, so a new region map
+  cannot ship before its room is in the contract and a relay deploy.
+- In a region room the world projection (§6) carries `zoneId` and
+  `placeKey` (the region id), so a stranger's ghost lands on that region's
+  map (`RegionScene.peersHere` filters on `zoneId`) and their location line
+  names the region. Anywhere else both go out as `''`: a friend area's or
+  the guild hall's ids stay with the party, and the `''` clears what the
+  relay's merge would otherwise keep.
+- A region room is **town chat** ([doc 84](84-chat-channels.md)), the
+  same as a town room: `chat` and `emote` fan out to it, and it has its own
+  `recent` replay.
+- **A tab built before region rooms** parses `room` in `peers`, `roster`
+  and `recent` with its older `WorldRoomKeySchema`, so it drops a whole
+  frame that names a region room until it reloads. It never enters one
+  itself, so it loses only the roster rows of peers in regions, and only
+  until that reload.
+- `dungeon`, `plot` and every zone that is not a region map are in **no
+  room**. The socket stays connected, sends
   nothing and receives nothing, so walking back out of a solo dungeon or your
   own plot drops you straight into the town again.
   - **Away (#1114).** Entering a dungeon sends `room { key: null, away:
