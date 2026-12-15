@@ -214,7 +214,7 @@ describe('co-op recovery: decoys, revive verdicts and held actions', () => {
         it('a snapshot that covers an owed drop and a hit report leaves nothing owed', () => {
             followFloor();
             sync.reportItemDropped({ x: 5, y: 6 }, 'apple_red', 1, undefined, true);
-            sync.reportItemHitPeer(PEER, 'oran_berry');
+            sync.reportItemHitPeer(PEER, 'oran_berry', true);
 
             session.onSnapshot!(snapshot(2), HOST);
             vi.advanceTimersByTime(0);
@@ -226,7 +226,7 @@ describe('co-op recovery: decoys, revive verdicts and held actions', () => {
         it('a snapshot that has seen only the first leaves the second owed', () => {
             followFloor();
             sync.reportItemDropped({ x: 5, y: 6 }, 'apple_red', 1, undefined, true);
-            sync.reportItemHitPeer(PEER, 'oran_berry');
+            sync.reportItemHitPeer(PEER, 'oran_berry', true);
 
             session.onSnapshot!(snapshot(1), HOST);
             vi.advanceTimersByTime(0);

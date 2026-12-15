@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { parseAccessoryIds } from '../../../../shared/config/accessories.config';
 import { GhostTrack } from '../../lib/ghost-motion/ghost-track';
+import { ghostInView } from '../../lib/ghost-motion/ghost-view';
 import { inject, isDevMode } from '@angular/core';
 import { DistrictScene, GHOST_LABEL_DY_PX } from '../district/district.scene';
 import { drawnGhostBox, ghostAtPoint, onGhostDestroyed } from '../district/peer-ghosts';
@@ -217,7 +218,7 @@ import {
 import { weatherSkyTexture } from './summit-blizzard';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { HubGalleryStage } from './hub-gallery-stage';
-import { playHubGhostMove, updateHubGhostAnimation } from './hub-ghost-animation';
+import { playHubGhostMove, showHubGhostNow, updateHubGhostAnimation } from './hub-ghost-animation';
 import {
     animatedPropHandle,
     ensureAnimatedProp,
@@ -461,6 +462,40 @@ const JIRACHI_SLEEPER: SleeperIdentity = {
     lineKey: JIRACHI_ASLEEP_LINE_KEY,
 };
 
+/** One peer mirrored in the square (`HubWorldScene.hubGhosts`). */
+interface HubGhost {
+    species: string;
+    /** Species + coat the body was built in (`peerSpriteIdentity`). */
+    identity: string;
+    sprite: Phaser.GameObjects.Sprite;
+    shadow: Phaser.GameObjects.Sprite;
+    label: Phaser.GameObjects.Text;
+    /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
+    labelColour: string;
+    driver: PMDAnimationDriver;
+    /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
+    track: GhostTrack;
+    /** lastSeen of the newest snapshot, to dedupe presence reports. */
+    lastSeen: number;
+    /** The accessories string last put on the body (re-parsed only on a change). */
+    accessories: string;
+    /** When the label was last re-derived (a new report, or `townGhostLabelRefreshMs`). */
+    labelAt: number;
+    walking: boolean;
+    flourishUntil: number;
+    direction: Direction8;
+    /** Last fishing pose seen (presence fs) — splash fires on edges. */
+    fs: number;
+    /**
+     * Near enough the camera's view to be drawn (`ghostInView`, #5460
+     * step 2). False: hidden and inactive, so Phaser does not animate
+     * it, and the frame loop only moves it.
+     */
+    inView: boolean;
+    /** Whether the driver had the shadow up when the ghost was culled (it is put back as it was). */
+    shadowShown: boolean;
+}
+
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
     private readonly rejoin = inject(PartyRejoinService);
@@ -545,33 +580,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly townsfolkRows: readonly SquareTownsfolk[] = SQUARE_TOWNSFOLK;
 
     /** Everyone mirrored in the square (doc 10 §2 presence; strangers too in a world, doc 50 §7.1), by peer id. */
-    private hubGhosts = new Map<
-        string,
-        {
-            species: string;
-            /** Species + coat the body was built in (`peerSpriteIdentity`). */
-            identity: string;
-            sprite: Phaser.GameObjects.Sprite;
-            shadow: Phaser.GameObjects.Sprite;
-            label: Phaser.GameObjects.Text;
-            /** The label's colour now — a party tag's, or `PMD_INFO` (set only on a change). */
-            labelColour: string;
-            driver: PMDAnimationDriver;
-            /** Timestamped position+facing reports, drawn an adaptive delay in the past (`GhostTrack`). */
-            track: GhostTrack;
-            /** lastSeen of the newest snapshot, to dedupe presence reports. */
-            lastSeen: number;
-            /** The accessories string last put on the body (re-parsed only on a change). */
-            accessories: string;
-            /** When the label was last re-derived (a new report, or `townGhostLabelRefreshMs`). */
-            labelAt: number;
-            walking: boolean;
-            flourishUntil: number;
-            direction: Direction8;
-            /** Last fishing pose seen (presence fs) — splash fires on edges. */
-            fs: number;
-        }
-    >();
+    private hubGhosts = new Map<string, HubGhost>();
     private hubGhostsLoading = new Map<string, string>();
     /** Latest row per peer, so a late pre-evolution atlas cannot mount. */
     private hubGhostsWanted = new Map<string, PeerPresence>();
@@ -2682,6 +2691,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             accessories: ghost.driver.getAccessories(),
             accessoriesDrawn: ghost.driver.accessoryImages().filter(image => image.visible).length,
             label: ghost.label.text,
+            // Held but not drawn while false (#5460 step 2): the crowd probe
+            // counts ghosts held (the list) and ghosts drawn (these).
+            inView: ghost.inView,
         }));
     }
 
@@ -2724,19 +2736,40 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.reconcileHubGhosts();
 
         const now = Date.now();
-        for (const ghost of this.hubGhosts.values()) {
+        // Only the ghosts near the camera's view are drawn and animated
+        // (#5460 step 2: at 199 ghosts the client was what gave first). The
+        // view is last frame's, which the margin more than covers.
+        const view = this.hubGhosts.size > 0 ? this.cameras.main.worldView : undefined;
+        const margins = { marginPx: BALANCE.townGhostCullMarginPx, hysteresisPx: BALANCE.townGhostCullHysteresisPx };
+        for (const [peerId, ghost] of this.hubGhosts) {
+            // Every ghost is sampled and moved, drawn or not: where it is
+            // decides whether it is in view.
             const { x, y, moving, dir, dx, dy } = ghost.track.sample(now);
             ghost.sprite.setPosition(x, y);
             ghost.shadow.setPosition(x, y);
             ghost.label.setPosition(x, y - GHOST_LABEL_DY_PX);
-            // Re-sorted wherever it is re-positioned (W8): a teammate walking
-            // past you passes behind you and then in front, as you do them.
-            sortMonByFeet(ghost.sprite, ghost.shadow);
-
+            const inView = !view || ghostInView({ x, y }, view, margins, ghost.inView);
+            if (!inView) {
+                if (ghost.inView) this.cullHubGhost(ghost);
+                else if (ghost.shadow.visible) {
+                    // The driver put its shadow up while it was out of view
+                    // (an emote it was already playing ended): kept for later.
+                    ghost.shadowShown = true;
+                    ghost.shadow.setVisible(false);
+                }
+                continue;
+            }
             // Face what the segment we're rendering reported; fall back to
             // inferring from the segment delta for peers without dir
             const segDir = dir ?? this.hubDirectionFrom(dx, dy, ghost.direction);
-            updateHubGhostAnimation(ghost, moving, segDir, now);
+            if (!ghost.inView) {
+                this.showHubGhost(peerId, ghost, moving, segDir, now);
+            } else {
+                updateHubGhostAnimation(ghost, moving, segDir, now);
+            }
+            // Re-sorted wherever it is re-positioned (W8): a teammate walking
+            // past you passes behind you and then in front, as you do them.
+            sortMonByFeet(ghost.sprite, ghost.shadow);
         }
 
         if (now - this.lastHubPresenceSync < HubWorldScene.SQUARE_PRESENCE_SEND_MS) return;
@@ -2818,20 +2851,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 // The party tag follows presence too (doc 50 §7a.3). Re-derived
                 // on a new report, and now and then for what is not in the
                 // record (joining their party, a language switch).
-                if (fresh || now - existing.labelAt >= BALANCE.townGhostLabelRefreshMs) {
-                    existing.labelAt = now;
-                    const label = this.hubGhostLabel(peer);
-                    if (label.text !== existing.label.text) existing.label.setText(label.text);
-                    if (label.colour !== existing.labelColour) {
-                        existing.labelColour = label.colour;
-                        existing.label.setColor(label.colour);
-                    }
+                // A ghost out of view is re-labeled when it comes back (`showHubGhost`).
+                if (existing.inView && (fresh || now - existing.labelAt >= BALANCE.townGhostLabelRefreshMs)) {
+                    this.refreshHubGhostLabel(existing, peer, now);
                 }
                 // Splash edge (fs 2 = bite/landing): same '!' the owner sees
                 const fs = peer.fs ?? 0;
                 if (fs !== existing.fs) {
                     existing.fs = fs;
-                    if (fs === 2) void new CutsceneDirector(this).emote(existing.sprite, '!');
+                    if (fs === 2 && existing.inView) void new CutsceneDirector(this).emote(existing.sprite, '!');
                 }
                 continue;
             }
@@ -2839,6 +2867,58 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.hubGhostsLoading.set(peer.peerId, identity);
             void this.spawnHubGhost(peer);
         }
+    }
+
+    /** Reword and recolor a ghost's label from its peer's row (set only on a change). */
+    private refreshHubGhostLabel(
+        ghost: { label: Phaser.GameObjects.Text; labelColour: string; labelAt: number },
+        peer: PeerPresence,
+        now: number,
+    ): void {
+        ghost.labelAt = now;
+        const label = this.hubGhostLabel(peer);
+        if (label.text !== ghost.label.text) ghost.label.setText(label.text);
+        if (label.colour !== ghost.labelColour) {
+            ghost.labelColour = label.colour;
+            ghost.label.setColor(label.colour);
+        }
+    }
+
+    /**
+     * A ghost that left the camera's view: hidden (body, shadow, label and
+     * what it wears) and its body and shadow set inactive, so Phaser stops
+     * stepping their animations. It stays in `hubGhosts`, held and moved:
+     * only drawing stops. Off the map it also drops out of everything that
+     * reads a drawn body (`visible` / `active`): the bushes' rustle, the
+     * player card's hit test and the walk-up list.
+     */
+    private cullHubGhost(ghost: HubGhost): void {
+        ghost.inView = false;
+        // The shadow is the driver's to show (it waits for a live frame), so
+        // it is put back as the driver left it, not simply shown.
+        ghost.shadowShown = ghost.shadow.visible;
+        // A move flourish has nobody to watch it; coming back shows the walk or idle.
+        ghost.flourishUntil = 0;
+        ghost.sprite.setVisible(false).setActive(false);
+        ghost.shadow.setVisible(false).setActive(false);
+        ghost.label.setVisible(false);
+        for (const image of ghost.driver.accessoryImages()) image.setVisible(false);
+    }
+
+    /**
+     * A culled ghost back in view, drawn this frame as it is now: its current
+     * walk or idle in its current facing (never the frame it was hidden on)
+     * and a freshly derived label. What it wears follows the body in the
+     * same frame (the accessory rig reads `visible` on postupdate).
+     */
+    private showHubGhost(peerId: string, ghost: HubGhost, moving: boolean, direction: Direction8, now: number): void {
+        ghost.inView = true;
+        ghost.sprite.setActive(true).setVisible(true);
+        ghost.shadow.setActive(true).setVisible(ghost.shadowShown);
+        ghost.label.setVisible(true);
+        showHubGhostNow(ghost, moving, direction);
+        const peer = this.hubGhostsWanted.get(peerId);
+        if (peer) this.refreshHubGhostLabel(ghost, peer, now);
     }
 
     /**
@@ -2933,6 +3013,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 flourishUntil: 0,
                 direction: dir,
                 fs: 0,
+                // Culled on the first frame it is out of view, like any other.
+                inView: true,
+                shadowShown: false,
             };
             this.hubGhosts.set(peerId, ghost);
             // However the body dies (a peer leaving, a rebuild, the display
@@ -2966,7 +3049,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     /** A teammate flourished a move (doc 08) — their ghost plays it, then idles. */
     private playGhostEmote(peerId: string, moveName: string): void {
         const ghost = this.hubGhosts.get(peerId);
-        if (!ghost) return;
+        // Out of view nobody sees it, and its body is not animating.
+        if (!ghost?.inView) return;
         // A flourish can arrive before the delayed stop-walking presence.
         // Play it now and protect it from that stale motion/idle stream.
         playHubGhostMove(ghost, moveName, Date.now());

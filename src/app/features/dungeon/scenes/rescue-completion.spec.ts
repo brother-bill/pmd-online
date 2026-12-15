@@ -234,7 +234,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp, unstickAll: async () => 0 },
             db: { clearRunState }, syncService: { pushSnapshot: vi.fn() },
-            cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });
         invoke(h.scene, 'settleMissionCompletion', mission.id);
         const returning = invoke(h.scene, 'returnToHub') as Promise<void>;
@@ -271,7 +271,7 @@ describe('real rescue marker acknowledgment boundary', () => {
             saveService: { completeMission: h.completeMission, abandonMission: h.abandonMission,
                 getMissions: async () => [h.entry.doc], returnLootToBag, earnMoney, awardRp: vi.fn(), unstickAll: async () => 0 },
             db: { clearRunState: vi.fn() }, syncService: { pushSnapshot: vi.fn() },
-            cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), dialogService: { open },
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(), dialogService: { open },
         });
         const http = TestBed.inject(HttpTestingController);
         vi.useFakeTimers();

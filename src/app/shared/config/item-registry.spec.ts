@@ -10,7 +10,13 @@ import {
     floorLootEntries,
     getItemDef,
     isEggItem,
+    isLookalike,
+    isThrowOnlyItem,
+    lookalikeCounterpart,
+    lookalikeLooksLike,
+    minimapHidesFor,
     minimapRevealsFor,
+    PLAIN_SEED_ITEM_ID,
 } from './item-registry';
 import { isVaultEligible } from '@singularity/pmd-contracts';
 import { isTradeable } from '../lib/items/item-trade';
@@ -44,6 +50,18 @@ describe('item registry (doc 06)', () => {
     it('keeps ids consistent and prices sane', () => {
         for (const [key, item] of Object.entries(ITEM_REGISTRY)) {
             expect(item.id).toBe(key);
+            // The one exemption: a lookalike Explorers of Sky never sells
+            // (doc 06 §3.12) has no buy price, written 0, so buy > sell
+            // cannot hold. Nothing sells one (`shopWeight: 0`, `stallWeight:
+            // 0`, `lookalike-sources.spec.ts`), so the counter cannot print
+            // money with it: it buys the item back at `sellPrice` and never
+            // sells it at all. Any lookalike Sky does sell (Oren Berry,
+            // Gravelyrock, Mix Elixir) keeps the rule.
+            if (item.lookalike && item.buyPrice === 0) {
+                expect(item.sellPrice, key).toBeGreaterThan(0);
+                expect(item.shopWeight, key).toBe(0);
+                continue;
+            }
             expect(item.buyPrice).toBeGreaterThan(item.sellPrice);
             expect(item.texture.endsWith('.None')).toBe(true);
         }
@@ -507,3 +525,95 @@ describe('the Egg (doc 91 §6, §8)', () => {
         expect(describeItem(EGG_ITEM_ID)).toMatch(/hatch/);
     });
 });
+
+describe('the lookalikes (doc 06 §3.12, #6643)', () => {
+    const LOOKALIKES = Object.values(ITEM_REGISTRY).filter(item => isLookalike(item));
+    const byId = (id: string) => ITEM_REGISTRY[id];
+
+    it('carries Explorers of Sky’s sell prices, and a buy price only where Sky sells it', () => {
+        const prices = Object.fromEntries(LOOKALIKES.map(item => [item.id, [item.buyPrice, item.sellPrice]]));
+        expect(prices).toEqual({
+            dough_seed: [0, 20], gaggle_specs: [0, 350], gone_pebble: [0, 2], gravelyrock: [50, 5],
+            mix_elixir: [250, 25], no_slip_cap: [0, 550], oren_berry: [50, 5], reviser_seed: [0, 80],
+            via_seed: [0, 50], wander_gummi: [0, 60], yray_specs: [0, 900],
+        });
+        expect([byId(PLAIN_SEED_ITEM_ID).buyPrice, byId(PLAIN_SEED_ITEM_ID).sellPrice]).toEqual([6, 1]);
+    });
+
+    it('imitates the items Sky pairs them with, wearing the counterpart’s icon', () => {
+        const pairs = Object.fromEntries(LOOKALIKES.map(item => [item.id, lookalikeLooksLike(item)]));
+        expect(pairs).toEqual({
+            dough_seed: 'Doom Seed', gaggle_specs: 'Goggle Specs', gone_pebble: 'Geo Pebble',
+            gravelyrock: 'Gravelerock', mix_elixir: 'Max Elixir', no_slip_cap: 'No-Stick Cap',
+            oren_berry: 'Oran Berry', reviser_seed: 'Reviver Seed', via_seed: 'Vile Seed',
+            wander_gummi: 'Wonder Gummi', yray_specs: 'X-Ray Specs',
+        });
+        for (const item of LOOKALIKES) {
+            const counterpart = lookalikeCounterpart(item);
+            if (counterpart) expect(item.texture, item.id).toBe(counterpart.texture);
+        }
+        // The two whose counterpart is not in this game wear a Specs or
+        // headwear icon no other row wears.
+        for (const id of ['gaggle_specs', 'no_slip_cap']) {
+            expect(lookalikeCounterpart(byId(id)), id).toBeUndefined();
+            const others = Object.values(ITEM_REGISTRY).filter(item => item.id !== id && item.texture === byId(id).texture);
+            expect(others, id).toEqual([]);
+        }
+    });
+
+    it('shows the pun name, and the counterpart’s Info text followed by "...?", never the truth', () => {
+        for (const item of LOOKALIKES) {
+            const text = describeItem(item.id);
+            expect(text.endsWith('...?'), item.id).toBe(true);
+            expect(text, item.id).not.toContain(item.lookalike!.truth);
+            const counterpart = lookalikeCounterpart(item);
+            if (counterpart) {
+                expect(text, item.id).toBe(`${describeItem(counterpart.id).replace(/[.!]$/, '')}...?`);
+            }
+        }
+        expect(describeItem('oren_berry')).toMatch(/^Restores 100 HP\./);
+        expect(describeItem('gaggle_specs')).toBe('Held: shows the traps on a floor on the map, even where you have not been...?');
+        expect(describeItem('no_slip_cap')).toBe('Held: keeps items from turning sticky...?');
+        expect(describeItem(PLAIN_SEED_ITEM_ID)).toContain('no special effect');
+    });
+
+    it('gives each novel effect its own lookalike kind, and the Wander Gummi its Blinker', () => {
+        const variants = Object.fromEntries(
+            LOOKALIKES.filter(item => item.effect.kind === 'lookalike').map(item => [item.id, (item.effect as { variant: string }).variant]),
+        );
+        expect(variants).toEqual({
+            dough_seed: 'dough', gone_pebble: 'sob-endure', gravelyrock: 'species-iq', mix_elixir: 'species-pp',
+            oren_berry: 'hurt-eater', reviser_seed: 'reviser', via_seed: 'see-ya-warp',
+        });
+        expect(byId('wander_gummi').effect).toEqual({ kind: 'apply-status', status: 'blinker' });
+        expect(byId('oren_berry').effect).toMatchObject({ damage: 10 });
+        expect(byId('mix_elixir').effect).toMatchObject({ species: ['Linoone'] });
+        expect(byId('gravelyrock').effect).toMatchObject({ species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 10, maxBellyRaise: 5 });
+    });
+
+    it('files each in Sky’s category, the Gone Pebble and the Gravelyrock usable from the bag', () => {
+        const categories = Object.fromEntries(LOOKALIKES.map(item => [item.id, item.category]));
+        expect(categories).toEqual({
+            dough_seed: 'seed', gaggle_specs: 'held', gone_pebble: 'throwable', gravelyrock: 'food',
+            mix_elixir: 'drink', no_slip_cap: 'held', oren_berry: 'berry', reviser_seed: 'seed',
+            via_seed: 'seed', wander_gummi: 'food', yray_specs: 'held',
+        });
+        expect(isThrowOnlyItem(byId('gone_pebble'))).toBe(false);
+        expect(isThrowOnlyItem(byId('gravelyrock'))).toBe(false);
+        expect(byId('gone_pebble').throwable).toEqual({ damage: 10, range: 5, arc: true });
+        // Its counterpart is still ammunition only.
+        expect(isThrowOnlyItem(byId('geo_pebble'))).toBe(true);
+    });
+
+    it('declares the held lookalikes’ flags, and the Y-Ray Specs hide what the X-Ray Specs show', () => {
+        expect(byId('gaggle_specs').held).toEqual({ foesTargetFirst: true });
+        expect(byId('no_slip_cap').held).toEqual({ bagTurnsSticky: true });
+        expect(byId('yray_specs').held).toEqual({ hidesOnMap: ['items', 'foes'], blindsNonLeader: true });
+        expect(minimapHidesFor('yray_specs')).toEqual(['items', 'foes']);
+        expect(minimapRevealsFor('yray_specs')).toEqual([]);
+        expect(minimapHidesFor('xray_specs')).toEqual([]);
+        expect(minimapHidesFor(null)).toEqual([]);
+        expect(minimapHidesFor('no_such_item')).toEqual([]);
+    });
+});
+

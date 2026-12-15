@@ -1191,6 +1191,20 @@ export const BALANCE = {
      */
     townGhostLabelRefreshMs: 500,
     /**
+     * How far past the camera's view (world px, each side) a square ghost
+     * still counts as in view and is drawn and animated (`ghost-view.ts`,
+     * #5460 step 2). About a long floating label's width: the label hangs
+     * centered over the feet, which are the point tested, so a body whose
+     * feet are just off screen can still have half its name on it.
+     */
+    townGhostCullMarginPx: 80,
+    /**
+     * The band (world px) past `townGhostCullMarginPx` that a ghost already
+     * in view must also cross before it is culled. A ghost standing or
+     * pacing on the edge stays drawn rather than flickering in and out.
+     */
+    townGhostCullHysteresisPx: 24,
+    /**
      * How far in the past a peer's ghost is drawn (`GhostTrack`,
      * `features/town/lib/ghost-motion`): the square's and every district's,
      * the plot's and the Stadium's. Entity interpolation needs the next
@@ -2283,6 +2297,20 @@ export const BALANCE = {
         packStoreBytes: 16 * 1024 * 1024,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
+        /**
+         * A picked picture file's largest size (doc 90 §6 step 1): anything
+         * bigger is refused from `File.size`, before a byte is read.
+         */
+        pictureFileBytes: 4 * 1024 * 1024,
+        /**
+         * The most pixels a picked picture may claim in its own header before
+         * it is decoded (PS-11). A 4 MiB PNG of one color can claim a
+         * 30,000 by 30,000 canvas, which a phone's tab dies decoding; a 48
+         * megapixel phone photo (8064 by 6048) is the largest real one.
+         */
+        pictureDecodePixels: 50_000_000,
+        /** How long one picture's decode and re-encode may take before it is called undecodable (PS-11). */
+        pictureReencodeMs: 15_000,
         /**
          * The silence a converted Keeper scene holds where its fight was,
          * before the flash that cuts to "after the battle" (doc 90 §1.6,

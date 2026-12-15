@@ -22,7 +22,7 @@ import { PackSpeech } from '../lib/pack-speech';
 import { SceneLedgerStageService, type MapStageRefusal, type MapStageVisit } from '../../town/services/story-stage/scene-ledger-stage.service';
 import { isMapStageHost } from '../../town/scenes/district/map-stage-host';
 import { MapPackStage } from '../scenes/map-pack-stage';
-import { PaintedPackStage } from '../scenes/painted-pack-stage';
+import { PaintedPackStage, type StagePicture } from '../scenes/painted-pack-stage';
 import { ScenePackPlayer, type PackPlayOptions, type PackPlayResult, type PackStage } from '../scenes/scene-pack-player';
 import { SwitchingPackStage, type StandingStage } from '../scenes/switching-pack-stage';
 import { PlayerImageStore } from './player-image.store';
@@ -60,8 +60,8 @@ export interface PackStageInput {
     readonly pack: ScenePack;
     readonly leads: StoryCastPair;
     currentSpeaker(): StorySpeaker | null;
-    /** The player's picture for a slot as a texture on the scene stood in now, or null when this device lacks it. */
-    picture(slot: ScenePackImageSlot): Promise<string | null>;
+    /** The picture this device shows for a slot, as a texture on the scene stood in now, or null when it lacks one. */
+    picture(slot: ScenePackImageSlot): Promise<StagePicture | null>;
     /** The map stages, held for this sitting; null for a pack that stands no scene on a map. */
     readonly maps: PackMapTravel | null;
 }
@@ -183,7 +183,7 @@ export class ScenePackPlayerService {
             pack,
             leads: cast.current,
             currentSpeaker: () => session.currentSpeaker(),
-            picture: slot => this.picture(currentScene() ?? scene, slot, speech.text(slot.alt).text),
+            picture: slot => this.picture(currentScene() ?? scene, pack.id, slot, speech.text(slot.alt).text),
             maps: visit ? { goTo: entryId => visit.goTo(entryId) } : null,
         });
         const player = new ScenePackPlayer({
@@ -237,20 +237,23 @@ export class ScenePackPlayerService {
     }
 
     /**
-     * The player's own picture for `slot` as a texture on `scene`, read from
-     * this device's picture store by its hash (doc 90 §6), or null when the
-     * device does not hold it. A picture shown is announced by its words,
-     * since the canvas says nothing to a screen reader (WCAG 1.1.1).
+     * The picture for `slot` as a texture on `scene` (doc 90 §6): the slot's
+     * own picture when this device holds it, or the one this device's player
+     * bound to the slot of this pack (`PlayerImageStore.forSlot`), or null,
+     * which the stage draws as the empty frame with the slot's words. A
+     * picture shown is announced by its words, since the canvas says nothing
+     * to a screen reader (WCAG 1.1.1).
      */
-    private async picture(scene: Phaser.Scene, slot: ScenePackImageSlot, alt: string): Promise<string | null> {
-        const key = `player-story-picture-${slot.hash}`;
-        const shown = (): string => {
+    private async picture(scene: Phaser.Scene, packId: string, slot: ScenePackImageSlot, alt: string): Promise<StagePicture | null> {
+        const read = await this.images.forSlot(packId, slot);
+        if (!read.ok || !scene.textures) return null;
+        const key = `player-story-picture-${read.image.hash}`;
+        const shown = (): StagePicture => {
             void this.announcer?.announce(alt);
-            return key;
+            return { key, width: read.image.width, height: read.image.height };
         };
-        if (scene.textures?.exists(key)) return shown();
-        const read = await this.images.get(slot.hash);
-        if (!read.ok || typeof URL.createObjectURL !== 'function' || !scene.textures) return null;
+        if (scene.textures.exists(key)) return shown();
+        if (typeof URL.createObjectURL !== 'function') return null;
         const url = URL.createObjectURL(read.image.blob);
         try {
             const image = await bounded(

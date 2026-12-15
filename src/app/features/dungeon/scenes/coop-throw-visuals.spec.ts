@@ -273,7 +273,8 @@ function throwItem(thrower: Screen, itemKey: string): Promise<boolean> {
     const tween = (thrower.scene as unknown as { playThrowTween: (data: ItemThrowVisual) => Promise<void> }).playThrowTween;
     EventBus.on(AppEvents.ITEM_THROWN, data => data.animate?.(tween(data)));
     EventBus.on(AppEvents.ITEM_DROPPED, data => {
-        if (!data.replicated) thrower.sync.reportItemDropped({ x: data.x, y: data.y }, data.itemKey, data.count ?? 1);
+        if (data.replicated) return;
+        thrower.sync.reportItemDropped({ x: data.x, y: data.y }, data.itemKey, data.count ?? 1, undefined, data.fromBag === true);
     });
     const body = new RemotePeerEntity(thrower.id, 'Groudon', 5, { ...THROWER_AT });
     body.direction = 'right';

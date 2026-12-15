@@ -33,6 +33,12 @@ import { itemIconChain } from '../lib/items/item-icon';
  * icons were made with PixelLab in the style of `Berry_Oran` and published on
  * 2026-12-07, so every berry is `own` now.
  *
+ * The lookalikes (doc 06 §3.12) are the one exception, on purpose:
+ *
+ *   - **disguise**: a lookalike wearing its counterpart's sprite, because
+ *     looking like that item is its whole point (the Oren Berry is an Oran
+ *     Berry in the bag). It is never ordered art of its own.
+ *
  * The bag, the shops and the dungeon floor all draw this one sprite: none of
  * these rows has `objects/` art ahead of it in `itemIconChain`, and the
  * floor reads the same chain (`floor-item-art.ts`), which the first test
@@ -42,7 +48,7 @@ import { itemIconChain } from '../lib/items/item-icon';
  * spec fails on that row, and the fix is the new texture here with
  * `verdict: 'own'` and no `order`.
  */
-type Verdict = 'own' | 'shared';
+type Verdict = 'own' | 'shared' | 'disguise';
 
 interface IconAuditRow {
     texture: string;
@@ -79,6 +85,12 @@ const AUDIT: Record<string, IconAuditRow> = {
     vile_seed: { texture: 'Seed_DarkBlue.None', verdict: 'shared', order: 13 },
     quick_seed: { texture: 'Seed_Green.None', verdict: 'shared', order: 14 },
     life_seed: { texture: 'Seed_Blue.None', verdict: 'shared', order: 15 },
+    plain_seed: { texture: 'Seed_Brown.None', verdict: 'shared', order: 16 },
+
+    oren_berry: { texture: 'Berry_Oran.None', verdict: 'disguise' },
+    dough_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
+    reviser_seed: { texture: 'Seed_Yellow.None', verdict: 'disguise' },
+    via_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
 };
 
 const shelf = Object.values(ITEM_REGISTRY).filter(def => def.category === 'berry' || def.category === 'seed');
@@ -116,6 +128,10 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
             if (row.verdict === 'shared') {
                 expect({ ...facts, ok: def.category === 'seed' && ownTextures.has(row.texture) }).toEqual({ ...facts, ok: true });
             }
+            if (row.verdict === 'disguise') {
+                const of = def.lookalike && 'of' in def.lookalike ? def.lookalike.of : undefined;
+                expect({ ...facts, ok: of !== undefined && ITEM_REGISTRY[of].texture === row.texture }).toEqual({ ...facts, ok: true });
+            }
         }
     });
 
@@ -129,8 +145,8 @@ describe('berry and seed icons (the audit, docs/art/orders/2026-12-04-berry-seed
     });
 
     it('numbers every bad row once in the art order, and no own row', () => {
-        const bad = rows.filter(([, r]) => r.verdict !== 'own');
-        expect(rows.filter(([, r]) => r.verdict === 'own' && r.order !== undefined)).toEqual([]);
+        const bad = rows.filter(([, r]) => r.verdict === 'shared');
+        expect(rows.filter(([, r]) => r.verdict !== 'shared' && r.order !== undefined)).toEqual([]);
         // A row keeps the order file's number after the rows ahead of it land
         // (Pecha to Aspear, 1 to 5, on 2026-12-07), so the numbers left have
         // gaps; each is still a row of its own.

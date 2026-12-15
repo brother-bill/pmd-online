@@ -21,6 +21,8 @@
  *     vaultEligible = !megaStone && !evolutionItem && id !== POKE_MONEY_ITEM_ID
  *                     && sellPrice > 0   (unsellable one-time buys, 2026-09-15)
  *                     && !retired        (sold and found nowhere, 2026-12-12)
+ *                     && !lookalike      (doc 06 §3.12: the lookalikes and the
+ *                                         Plain Seed, #6643)
  *
  * `ItemDef.vaultEligible` is a leftover from a second, dropped market design
  * whose flag means very nearly the OPPOSITE (it is true for exactly the mega
@@ -68,7 +70,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../src/app/shared/config/item-registry.ts';
+import { ITEM_REGISTRY, POKE_MONEY_ITEM_ID, isLookalikeFamily } from '../src/app/shared/config/item-registry.ts';
 import type { ItemDef } from '../src/app/shared/config/item-registry.ts';
 import { getFurnitureDef } from '../src/app/shared/config/furniture-registry.ts';
 import { FURNITURE_SETS } from '../src/app/features/home/config/furniture-sets.config.ts';
@@ -111,7 +113,10 @@ const isVaultEligible = (item: ItemDef): boolean =>
     // A retired item (Heat Wave's TM, owner 2026-12-12) is sold and found
     // nowhere, so the server must not mint one as a Vault or board reward.
     // Its row stays, so a copy a player already holds keeps its prices.
-    item.retired !== true;
+    item.retired !== true &&
+    // A lookalike, or the Plain Seed only a Reviser Seed leaves behind
+    // (doc 06 §3.12, #6643): never minted, never a board reward.
+    !isLookalikeFamily(item);
 
 /** doc 24 §4.1 price bands, keyed off the reference buy price. */
 const bandFor = (refBuy: number): string =>
@@ -142,8 +147,15 @@ const OFF_MARKET_CATEGORIES: ReadonlySet<ItemDef['category']> = new Set(['materi
  */
 const isCraftedOnly = (item: ItemDef): boolean => getFurnitureDef(item.id)?.source === 'craft';
 
+/**
+ * The lookalikes and the Plain Seed (doc 06 §3.12, #6643) are omitted too,
+ * not emitted ineligible, for the materials' reason: an absent row keeps
+ * `TRADE_RULES`, the Import stall and `BOARD_REWARD_POOLS` byte-identical,
+ * so their arrival moves nothing in pmd-contracts. `isVaultEligible` refuses
+ * them as well, for the day this filter is deleted.
+ */
 const rows = Object.values(ITEM_REGISTRY)
-    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category) && !isCraftedOnly(item))
+    .filter(item => !OFF_MARKET_CATEGORIES.has(item.category) && !isCraftedOnly(item) && !isLookalikeFamily(item))
     .sort((a, b) => a.id.localeCompare(b.id));
 
 if (rows.length < MIN_ROWS) {

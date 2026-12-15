@@ -37,9 +37,11 @@ import type { RelayBots, WorldRelay } from '../helpers/world-relay';
  *    page (the browser's frame interval, so what a player sees);
  *  - `__pmdTestApi.frameStats()` at the end of the window (Phaser's fps and
  *    `simSecondsPerSecond`);
- *  - the ghosts drawn, `__pmdTestApi.worldGhosts().length`. At N = 200 that
+ *  - the ghosts held, `__pmdTestApi.worldGhosts().length`. At N = 200 that
  *    is 199 at most: the world's 200 seats are the client's and 199 bots',
  *    and the 200th bot opens the next world;
+ *  - the ghosts drawn, those of them `inView` (#5460 step 2: a ghost out of
+ *    the camera's view is held and moved, but neither drawn nor animated);
  *  - the JS heap in use (CDP `Runtime.getHeapUsage`) and the long tasks
  *    (`PerformanceObserver`, 50 ms and over) in the window.
  * The N = 0 row is the same window before any bot has dialled: the empty
@@ -76,7 +78,8 @@ const PLAYER = { sub: '9101', alias: 'Calm Pikachu #9101', starter: { nature: 'D
 
 interface Row {
     n: number;
-    ghosts: number;
+    held: number;
+    drawn: number;
     p50: number;
     p95: number;
     p99: number;
@@ -152,8 +155,12 @@ async function installSampler(page: Page): Promise<void> {
     });
 }
 
-const ghostsDrawn = (page: Page) =>
-    page.evaluate(() => ((window as any).__pmdTestApi.worldGhosts() as unknown[]).length);
+/** Everyone the Square holds, and those of them it draws (in the camera's view). */
+const ghostCounts = (page: Page) =>
+    page.evaluate(() => {
+        const ghosts = (window as any).__pmdTestApi.worldGhosts() as { inView?: boolean }[];
+        return { held: ghosts.length, drawn: ghosts.filter(ghost => ghost.inView !== false).length };
+    });
 
 /** One row: the window, then the readouts at its end. */
 async function measure(page: Page, heap: () => Promise<number>, n: number): Promise<Row> {
@@ -164,7 +171,7 @@ async function measure(page: Page, heap: () => Promise<number>, n: number): Prom
     const stats = await page.evaluate(() => (window as any).__pmdTestApi.frameStats() as FrameStats | null);
     return {
         n,
-        ghosts: await ghostsDrawn(page),
+        ...(await ghostCounts(page)),
         p50: pct(deltas, 50),
         p95: pct(deltas, 95),
         p99: pct(deltas, 99),
@@ -176,10 +183,10 @@ async function measure(page: Page, heap: () => Promise<number>, n: number): Prom
     };
 }
 
-/** The first moment the client draws at least `want` ghosts, or `until`, whichever is first. */
+/** The first moment the client holds at least `want` ghosts, or `until`, whichever is first. */
 async function crowdDrawn(page: Page, want: number, until: number): Promise<void> {
     while (Date.now() < until) {
-        if ((await ghostsDrawn(page)) >= want) return;
+        if ((await ghostCounts(page)).held >= want) return;
         await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
     }
 }
@@ -195,11 +202,11 @@ function report(rows: readonly Row[], renderer: string, harness: string): string
             `${(totalmem() / 2 ** 30).toFixed(1)} GiB. Viewport ${VIEWPORT.width}×${VIEWPORT.height}. ` +
             `Bots: \`load-sweep.mjs --url\`, all in \`hub\`. Software GL makes these relative to the N = 0 row, not absolute.`,
         '',
-        '| N bots | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | frames | Phaser fps | sim s/s | JS heap MiB | long tasks |',
-        '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+        '| N bots | ghosts held | ghosts drawn | frame p50 ms | p95 ms | p99 ms | p99 ÷ empty | frames | Phaser fps | sim s/s | JS heap MiB | long tasks |',
+        '|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
         ...rows.map(
             row =>
-                `| ${row.n} | ${row.ghosts} | ${ms(row.p50)} | ${ms(row.p95)} | ${ms(row.p99)} | ` +
+                `| ${row.n} | ${row.held} | ${row.drawn} | ${ms(row.p50)} | ${ms(row.p95)} | ${ms(row.p99)} | ` +
                 `${(row.p99 / empty.p99).toFixed(2)}× | ${row.frames} | ${row.fps ?? '—'} | ` +
                 `${row.simSecondsPerSecond ?? '—'} | ${row.heapMb.toFixed(1)} | ${row.longTasks} |`,
         ),

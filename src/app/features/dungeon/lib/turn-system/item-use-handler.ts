@@ -163,6 +163,8 @@ export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
  * is their decision (owner report 2026-09-25) — see `isCatchableThrow`.
  */
 export function isSupportiveEffect(kind: string): boolean {
+    // Never a `lookalike` (doc 06 §3.12): an Oren Berry looks like help and
+    // hurts, so a teammate's client is never handed one to apply as help.
     return kind === 'heal-hp' || kind === 'cure-status' || kind === 'restore-pp';
 }
 
@@ -207,7 +209,12 @@ export function thrownItemDamage(def: ItemDef, thrower: DungeonEntity): number {
 const usedItem = (user: DungeonEntity, item: string): LogLine =>
     logLine('dungeon.log.item.used', { name: who(user), item });
 
-/** Effects representable by itemUsed without owner-only bag/PP/save state. */
+/**
+ * Effects representable by itemUsed without owner-only bag/PP/save state.
+ * Never a `lookalike` (doc 06 §3.12): each variant's effect block decides
+ * where it resolves. The Wander Gummi is the one lookalike on an ordinary
+ * kind (`apply-status`), and the host resolves it as it would a Blinker Seed.
+ */
 export function hostResolvesItem(def: ItemDef): boolean {
     return def.effect.kind === 'heal-hp' || def.effect.kind === 'apply-status' ||
         (def.effect.kind === 'room-effect' && def.effect.effect in ROOM_STATUS);
@@ -763,21 +770,33 @@ export class ItemUseHandler {
             // Nothing in the flight path: the item lands on the last open
             // tile — for a straight throw that's the tile hugging the wall
             // it smacked into (doc 06 §3.6), not thin air.
-            if (rest) {
-                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
-            }
+            //
+            // Out of the bag and narrated BEFORE the drop is announced: in a
+            // party a drop the floor host can never receive is refunded by
+            // the ITEM_DROPPED listener (#6482), which needs the bag to have
+            // let go of it already and its line to follow the landing's.
+            this.store.removeFromInventory(itemKey);
             context.addMessage(
                 rest
                     ? logLine('dungeon.log.item.throw-landed', { item: itemName })
                     : logLine('dungeon.log.item.throw-vanished'),
             );
-            this.store.removeFromInventory(itemKey);
+            if (rest) {
+                this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
+            }
             return true;
         }
 
         if (catcher) return this.catchThrow(itemKey, itemName, catcher, path, context);
 
+        // The first teammate a supportive item reaches carries it (#6482):
+        // that hit's intent is the one a co-op refund pays it back on. A
+        // second teammate down a piercing line is reached by the same item.
+        // Out of the bag first, so such a refund (the scene's PEER_ITEM_HIT
+        // listener) finds the bag without it.
+        this.store.removeFromInventory(itemKey);
+        let carried = false;
         for (const target of targets) {
             // A remote teammate mirror is cosmetic — presence re-clamps it
             // within a tick, so local effects are lies. Supportive throws
@@ -785,7 +804,7 @@ export class ItemUseHandler {
             // effect (doc 10 §2 owner authority). Thrown damage at peers
             // stays out (friendly-fire policy undecided).
             if (target.isRemotePeer) {
-                this.throwAtTeammate(def, itemKey, target, context);
+                carried = this.throwAtTeammate(def, itemKey, target, context, !carried) || carried;
                 continue;
             }
             // Orbs activate through Use, not Throw. A hit used to consume the
@@ -812,8 +831,6 @@ export class ItemUseHandler {
                 }
             }
         }
-
-        this.store.removeFromInventory(itemKey);
         return true;
     }
 
@@ -827,22 +844,28 @@ export class ItemUseHandler {
         itemKey: string,
         target: DungeonEntity,
         context: TurnEngineContext,
-    ): void {
+        carries: boolean,
+    ): boolean {
         if (def.throwable?.applyEffectOnHit && isSupportiveEffect(def.effect.kind)) {
-            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
-                peerEntityId: target.id,
-                itemKey,
-            });
+            // Narrated before the hit is announced: a hit the floor host can
+            // never receive is refunded by the scene's PEER_ITEM_HIT
+            // listener (#6482), and its line follows this one.
             context.addMessage('dungeon.log.item.throw-hit', {
                 item: def.name,
                 name: who(target),
             });
-        } else {
-            context.addMessage('dungeon.log.item.throw-bounced', {
-                item: def.name,
-                name: who(target),
+            EventBus.emit(AppEvents.PEER_ITEM_HIT, {
+                peerEntityId: target.id,
+                itemKey,
+                ...(carries ? { fromBag: true as const } : {}),
             });
+            return true;
         }
+        context.addMessage('dungeon.log.item.throw-bounced', {
+            item: def.name,
+            name: who(target),
+        });
+        return false;
     }
 
     /**
@@ -867,14 +890,23 @@ export class ItemUseHandler {
         send: NonNullable<ItemUseHandler['sendThrow']>,
     ): Promise<boolean> {
         this.store.removeFromInventory(itemKey);
+        // The throw's own intent carries the item, so no teammate hit does.
         for (const target of targets) {
-            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context);
+            if (target.isRemotePeer) this.throwAtTeammate(def, itemKey, target, context, false);
         }
         const ticket = send({ itemKey, thrower: entity, direction: entity.direction, hitDelayMs: ITEM_THROW_LAUNCH_MS });
         const settled: HostThrowSettlement = ticket ? await ticket.settled : 'refused';
-        if (settled === 'refused') this.store.addToInventory(itemKey);
         if (settled !== 'drawn') {
             context.addMessage('dungeon.log.party.throw-lost', { name: who(entity), item: def.name });
+        }
+        // Refused (or never sent): the item comes back, and says so (#6482).
+        // A full bag cannot take it, and that is said too. Lost (no answer in
+        // time, or the floor ended) is not refunded here: a late outcome
+        // still lands, and the floor's end refunds what never reached the
+        // host (the scene's `refundUnsentItems`).
+        if (settled === 'refused') {
+            const back = this.store.addToInventory(itemKey);
+            context.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item: def.name });
         }
         return true;
     }
@@ -993,16 +1025,18 @@ export class ItemUseHandler {
             context.addMessage('dungeon.log.item.throw-vanished');
             return true;
         }
+        // Narrated before the drop is announced, whose refund line (a drop
+        // the floor host can never receive, #6482) follows it.
+        context.addMessage('dungeon.log.item.throw-passed', {
+            name: who(catcher),
+            item: itemName,
+        });
         this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
         EventBus.emit(AppEvents.ITEM_DROPPED, {
             ...rest,
             itemKey,
             catcherEntityId: catcher.id,
             fromBag: true,
-        });
-        context.addMessage('dungeon.log.item.throw-passed', {
-            name: who(catcher),
-            item: itemName,
         });
         return true;
     }
@@ -1699,6 +1733,8 @@ export class ItemUseHandler {
                 return true;
             }
 
+            // A `lookalike` (doc 06 §3.12) lands here too until its variant's
+            // effect block gives it a case: none can be found before then.
             case 'none':
             default:
                 context.addMessage('dungeon.log.item.unusable', { item: name });

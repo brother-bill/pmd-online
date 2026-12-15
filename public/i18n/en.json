@@ -8981,7 +8981,8 @@
         "dungeon": {
             "status": {
                 "unaffected": "{{name}} is unaffected!",
-                "blinker-map": "You can't see the map: you've been blinded."
+                "blinker-map": "You can't see the map: you've been blinded.",
+                "y-ray-map": "The map is hard to read: items and Pokémon don't show up on it."
             },
             "item": {
                 "orb-no-effect": "The orb was used up, but it had no effect!",
@@ -10007,7 +10008,7 @@
                 "disable": "{{move}} is sealed.",
                 "napping": "Asleep, and wakes at full HP with every status healed.",
                 "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
-                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
+                "blinker": "Sees {{tiles}} tile around itself, and no map at all. A foe or partner walks straight ahead and attacks whatever blocks its way.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
                 "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",
@@ -11737,6 +11738,10 @@
             },
             "travel": "Travel",
             "travel_here": "You are here",
+            "travel_population": {
+                "one": "{{count}} here",
+                "other": "{{count}} here"
+            },
             "travel_hint": "Choose a place to go there at once.",
             "travel_stop": {
                 "square": {
@@ -18649,7 +18654,8 @@
                 "tab": {
                     "script": "Script",
                     "cast": "Cast",
-                    "check": "Check"
+                    "check": "Check",
+                    "pictures": "Pictures"
                 },
                 "loading": "Opening your story…",
                 "open": {
@@ -18683,7 +18689,8 @@
                 },
                 "stage": {
                     "blank": "the blank stage",
-                    "image": "your picture"
+                    "image": "your picture",
+                    "imageWords": "your picture, {{words}}"
                 },
                 "new": {
                     "pack": "My story",
@@ -18961,7 +18968,8 @@
                         "unknownSilhouette": "It names a silhouette, {{name}}, that is not on stage. Delete this row.",
                         "splitsParty": "A choice that goes to another scene cannot be played by a party. Move the \"Go to\" out of the choice.",
                         "unsafeText": "This text holds characters a story may not show. Write it again."
-                    }
+                    },
+                    "picturePlace": "Pictures, picture {{n}}"
                 },
                 "preview": {
                     "line": "Read it in the story box",
@@ -18995,7 +19003,58 @@
                     "yes": "Leave",
                     "no": "Keep editing"
                 },
-                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again."
+                "loadFailed": "The scene editor could not be loaded. Check your connection, then close this and open it again.",
+                "pictures": {
+                    "hint": "Your pictures stay on this device. A story you export, or show to your party, carries each picture's words, never the picture.",
+                    "types": "A PNG, JPEG, WebP or GIF picture, up to 4 MB. It is resized to fit the stage, and what a file hides (like where a photo was taken) is left out.",
+                    "add": "Add a picture",
+                    "full": "This story holds {{n}} pictures, the most it can.",
+                    "working": "Reading the picture…",
+                    "slot": "Picture {{n}}",
+                    "size": "{{width}} by {{height}} pixels",
+                    "uses": "Used by {{n}} stages or paintings.",
+                    "unusedInStory": "No scene uses it yet. Pick it as a scene's stage on the Script tab.",
+                    "alt": "The picture's words (read aloud, and shown wherever the picture is not)",
+                    "source": {
+                        "loading": "Looking for the picture…",
+                        "own": "On this device.",
+                        "bound": "Your own picture fills this slot on this device. The story keeps the one its maker chose.",
+                        "missing": "Picture missing: pick one for this slot."
+                    },
+                    "replace": "Replace",
+                    "pick": "Pick one",
+                    "pickAnother": "Pick another",
+                    "unbind": "Show no picture",
+                    "remove": "Remove from the story",
+                    "empty": "No pictures yet.",
+                    "added": "Picture added. Write its words below it.",
+                    "replaced": "Picture replaced.",
+                    "bound": "Your picture fills this slot on this device. The story itself is not changed.",
+                    "unbound": "This slot shows its words again.",
+                    "removed": "Picture removed from the story. It stays on this device until you delete it.",
+                    "deleted": "Picture deleted from this device.",
+                    "refused": {
+                        "tooLarge": "That file is over 4 MB. Pick a smaller one.",
+                        "empty": "That file is empty.",
+                        "svg": "An SVG drawing cannot be used. Save it as a PNG and pick that.",
+                        "notAPicture": "That file is not a PNG, JPEG, WebP or GIF picture.",
+                        "damaged": "That picture is damaged and cannot be read.",
+                        "polyglot": "That file holds something besides a picture, so it cannot be used. Save the picture again as a plain PNG or JPEG.",
+                        "tooManyPixels": "That picture is too big to open. Make it smaller first.",
+                        "undecodable": "That picture could not be opened on this device."
+                    },
+                    "store": {
+                        "quota": "There is no room for more pictures on this device. Delete some that no story uses.",
+                        "deviceFull": "This device is out of space.",
+                        "unavailable": "This device cannot keep pictures."
+                    },
+                    "unusedTitle": "Pictures no story uses",
+                    "unusedRow": "Unused picture {{n}}, {{width}} by {{height}}",
+                    "unusedNone": "Every picture on this device is in a story.",
+                    "usage": "Pictures on this device: {{used}} MB of {{limit}} MB.",
+                    "delete": "Delete",
+                    "unreadableStories": "A story on this device cannot be read by this version of the game, so a picture it uses may be listed here. Update the game before you delete one you are not sure of."
+                }
             },
             "premise": {
                 "happened": "Already happened",
@@ -20038,6 +20097,8 @@
                 "resynced": "Multiplayer floor resynced from the host. Resuming.",
                 "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
                 "reconnecting": "Your actions haven't reached the host yet. Reconnecting…",
+                "refunded": "Your {{item}} never reached the host. It's back in your bag.",
+                "refund-full": "Your {{item}} never reached the host, but your bag is too full to take it back! It's lost.",
                 "desync-reason": {
                     "scene-replay": "a floor event failed to play back",
                     "own-gap": "the host lost track of its own floor events",
@@ -20124,6 +20185,27 @@
             "egg": {
                 "moved": "Your Egg moved!",
                 "kept": "You hold on to the {{item}}."
+            },
+            "lookalike": {
+                "hurt": "{{name}} ate the {{item}}! Ouch! {{name}} took {{amount}} damage!",
+                "see-ya": "{{name}}: “See-ya!”",
+                "sob": {
+                    "look": "{{name}} stared at the {{item}}...",
+                    "tears": "Something about it moved {{name}} to tears!",
+                    "resolve": "{{name}} cried it all out, and found new resolve!"
+                },
+                "nothing-for": "The {{item}} did nothing for {{name}}...",
+                "reviser": {
+                    "revived": "{{name}} was revived by the {{item}}!",
+                    "laughing": "...but {{name}} burst out laughing and fainted again!",
+                    "plain": "The {{item}} turned into a {{result}}."
+                },
+                "dough": {
+                    "eaten": "{{name}} ate the {{item}}! It smelled like money...",
+                    "next-floor": "There is more Poké on this floor than usual!",
+                    "aegis": "The {{item}} had no effect in this dungeon..."
+                },
+                "sticky": "Huh? The {{item}} in the bag turned sticky!"
             }
         },
         "hud": {
