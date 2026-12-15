@@ -1,13 +1,19 @@
 import {
+    KECLEON_MESSAGES_OPENS,
     STORY_QUESTS,
     availableStoryQuests,
     getStoryQuest,
     storyBeatIds,
     storyQuestBoard,
+    storyQuestClientVariant,
     storyQuestToMission,
     tutorialSettled,
     type StoryQuestDef,
 } from './story-quests';
+import { ACT2_CAMPAIGN } from '../lib/campaigns/act2.campaign';
+import { KECLEON_CUSTOMER_GATE, KECLEON_MESSAGES_BEAT } from '../lib/campaigns/act2-epilogue.campaign';
+import { jirachiDayBeat } from '../lib/jirachi-week';
+import { TM_KECLEON_COAT } from '../../../shared/config/shops/kecleon-shop.config';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { ITEM_REGISTRY } from '../../../shared/config/item-registry';
 import { MissionSchema } from '@singularity/pmd-contracts';
@@ -255,6 +261,69 @@ describe('story quests (doc 05 §3)', () => {
 
         it('takes a quest off its own board once accepted', () => {
             expect(ids({ board: 'lastlight', acceptedQuestIds: ['loyal-three-rumor'] })).toEqual([]);
+        });
+    });
+
+    // Doc 68 §1 and §2.7 A2-5e: the Kecleon board quest (`kecleon-messages`),
+    // a message carried out and the reply carried back. The second claim is
+    // what the brothers' dinner waits on.
+    describe('the Kecleon board quest (kecleon-messages)', () => {
+        const LEGS = ['kecleon-messages-out', 'kecleon-messages-back'];
+        const input = {
+            tutorialSettled: true,
+            clearedIds: [] as string[],
+            unlockedIds: ['mt-thunder', 'tiny-woods'],
+            rankTier: 1,
+            storyFlags: {},
+            beats: new Set<string>(),
+            claimedQuestIds: [] as string[],
+            acceptedQuestIds: [] as string[],
+        };
+        const legs = (over: Partial<typeof input>) =>
+            availableStoryQuests({ ...input, ...over }).map(q => q.id).filter(id => LEGS.includes(id));
+
+        it('is two deliver-item legs to a Kecleon, on the square, the second after the first', () => {
+            const [out, back] = LEGS.map(id => getStoryQuest(id)!);
+            for (const leg of [out, back]) {
+                expect(leg.mission.type).toBe('deliver-item');
+                expect(leg.mission.client).toBe('Kecleon');
+                expect(storyQuestBoard(leg)).toBe('square');
+            }
+            expect(back.requires).toEqual({ quest: 'kecleon-messages-out' });
+            expect(out.setsBeat).toBeUndefined();
+            expect(back.setsBeat).toBe(KECLEON_MESSAGES_BEAT);
+            expect(KECLEON_CUSTOMER_GATE).toEqual({ kind: 'beat', beat: back.setsBeat });
+        });
+
+        it("opens on Jirachi's day 2, a key Act 2 beat that always plays before the act card", () => {
+            expect(KECLEON_MESSAGES_OPENS).toBe(jirachiDayBeat(2));
+            expect(getStoryQuest('kecleon-messages-out')!.requires).toEqual({ beat: KECLEON_MESSAGES_OPENS });
+            const day2 = ACT2_CAMPAIGN.beats.find(beat => beat.id === KECLEON_MESSAGES_OPENS)!;
+            expect(day2.key).toBe(true);
+            expect(day2.required).not.toBe(false);
+            // After the trade post, before the act card: Act 2 opens only once
+            // Act 1 is complete, which is long after the square's first doors.
+            expect(ACT2_CAMPAIGN.gate).toEqual({ kind: 'beat', beat: 'act1.complete' });
+        });
+
+        it('offers the message from day 2, the reply once the message is claimed', () => {
+            expect(legs({})).toEqual([]);
+            expect(legs({ beats: new Set(['square.post-intro', jirachiDayBeat(1)]) })).toEqual([]);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]) })).toEqual(['kecleon-messages-out']);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]), acceptedQuestIds: ['kecleon-messages-out'] })).toEqual([]);
+            expect(legs({ beats: new Set([KECLEON_MESSAGES_OPENS]), claimedQuestIds: ['kecleon-messages-out'] })).toEqual([
+                'kecleon-messages-back',
+            ]);
+            expect(legs({ claimedQuestIds: LEGS })).toEqual([]);
+        });
+
+        it('dresses the purple brother in his own coat on his floor, and no other client', () => {
+            const out = storyQuestToMission(getStoryQuest('kecleon-messages-out')!);
+            const back = storyQuestToMission(getStoryQuest('kecleon-messages-back')!);
+            expect(storyQuestClientVariant(out)).toEqual(TM_KECLEON_COAT);
+            expect(storyQuestClientVariant(back)).toBeUndefined();
+            expect(storyQuestClientVariant({ ...out, kind: 'daily' })).toBeUndefined();
+            expect(STORY_QUESTS.filter(q => q.clientVariant).map(q => q.id)).toEqual(['kecleon-messages-out']);
         });
     });
 });

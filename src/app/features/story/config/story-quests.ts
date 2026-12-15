@@ -2,6 +2,10 @@ import type { Mission } from '@singularity/pmd-contracts';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { migrateStoryRecord } from '../lib/story-record';
 import type { QuestBoardId } from '../../../core/dialogs/bulletin-board.dialog';
+import type { SpriteVariant } from '../../../shared/lib/sprites/sprite-variant';
+import { TM_KECLEON_COAT } from '../../../shared/config/shops/kecleon-shop.config';
+import { jirachiDayBeat } from '../lib/jirachi-week';
+import { KECLEON_MESSAGES_BEAT } from '../lib/campaigns/act2-epilogue.campaign';
 
 /**
  * Hand-authored story questlines (design doc 05 §3), themed on the boss
@@ -57,6 +61,13 @@ export interface StoryQuestDef {
      * the quest is offered; once accepted it lists as any accepted job does.
      */
     board?: QuestBoardId;
+    /**
+     * The coat the mission's client wears on its floor, when the client is
+     * one particular Pokémon with a coat of its own (the purple Kecleon
+     * brother, `TM_KECLEON_COAT`). Absent: the species' base coat. Read by
+     * `storyQuestClientVariant`, which the dungeon's client spawn calls.
+     */
+    clientVariant?: SpriteVariant;
 }
 
 /** The board a quest is posted on (`StoryQuestDef.board`, absent: the square's). */
@@ -75,6 +86,16 @@ export function storyQuestTitle(
 function quest(def: StoryQuestDef): StoryQuestDef {
     return def;
 }
+
+/**
+ * The Kecleon board quest opens on Jirachi's day 2, "Kecleon's wish" (doc
+ * 68 §2.6), the scene where the green brother wishes his brother would come
+ * for dinner and Jirachi tells him to open that door himself. It is a key
+ * beat of Movement 4, so every save plays it, in the square, days before
+ * Movement 5 can open, which leaves the whole of the act to carry both
+ * messages before the act card (`act2.complete`) and the dinner after it.
+ */
+export const KECLEON_MESSAGES_OPENS = jirachiDayBeat(2);
 
 export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 1: the Whismur siblings arc (Tiny Woods → Mt. Blaze) ───
@@ -210,6 +231,49 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         mission: { type: 'escort', dungeonId: 'sky-peak-summit', targetFloor: 4, client: 'Cosmog' },
         reward: { money: 2000, rp: 80 },
         setsFlags: ['cosmog_found'],
+    }),
+
+    // ─── Act 2: the Kecleon brothers (doc 68 §1, §2.7 A2-5e) ───
+    // `kecleon-messages`: neither brother will speak first, so the team
+    // carries a message both ways. The green brother (provisions) sends
+    // first, to the purple one (TMs) on a buying trip; the reply goes back
+    // to the green one, who has gone foraging so as not to be at the stall
+    // when his brother came home. The second claim records
+    // `KECLEON_MESSAGES_BEAT`, and the dinner after the act card waits on it.
+    quest({
+        id: 'kecleon-messages-out',
+        titleKey: 'story.quest-title.kecleon-messages-out',
+        requires: { beat: KECLEON_MESSAGES_OPENS },
+        intro: [
+            'story.quest.kecleon-messages-out.intro.1',
+            'story.quest.kecleon-messages-out.intro.2',
+        ],
+        outro: [
+            'story.quest.kecleon-messages-out.outro.1',
+            'story.quest.kecleon-messages-out.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'mt-thunder', targetFloor: 4, client: 'Kecleon', target: 'apple_red' },
+        reward: { money: 600, rp: 30 },
+        setsFlags: ['kecleon_message_carried'],
+        // The client is the purple brother: his coat, not the green one's.
+        clientVariant: TM_KECLEON_COAT,
+    }),
+    quest({
+        id: 'kecleon-messages-back',
+        titleKey: 'story.quest-title.kecleon-messages-back',
+        requires: { quest: 'kecleon-messages-out' },
+        intro: [
+            'story.quest.kecleon-messages-back.intro.1',
+            'story.quest.kecleon-messages-back.intro.2',
+        ],
+        outro: [
+            'story.quest.kecleon-messages-back.outro.1',
+            'story.quest.kecleon-messages-back.outro.2',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'tiny-woods', targetFloor: 2, client: 'Kecleon', target: 'oran_berry' },
+        reward: { money: 800, rp: 40 },
+        setsFlags: ['kecleon_reply_carried'],
+        setsBeat: KECLEON_MESSAGES_BEAT,
     }),
 
     // ─── Act 4: the Loyal Three ambush arc (Path dungeons) ───
@@ -619,4 +683,17 @@ export function storyQuestToMission(questDef: StoryQuestDef): Mission {
 
 export function getStoryQuest(id: string): StoryQuestDef | undefined {
     return STORY_QUESTS.find(q => q.id === id);
+}
+
+/**
+ * The coat a mission's client wears on its floor: the story quest's
+ * `clientVariant` for a story mission (`story-<quest id>`), else none.
+ */
+export function storyQuestClientVariant(
+    mission: Pick<Mission, 'id' | 'kind'>,
+    quests: readonly StoryQuestDef[] = STORY_QUESTS,
+): SpriteVariant | undefined {
+    if (mission.kind !== 'story' || !mission.id.startsWith('story-')) return undefined;
+    const id = mission.id.slice('story-'.length);
+    return quests.find(q => q.id === id)?.clientVariant;
 }

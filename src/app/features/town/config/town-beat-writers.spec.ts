@@ -6,6 +6,7 @@ import { gateBeats, writtenBeatIds } from '../lib/story-stage/story-timeline';
 import { allGates } from '../../dev-tools/services/story-dev/game-overview';
 import { BOARD_NOTICES } from './board-notices';
 import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
+import { STORY_QUESTS } from '../../story/config/story-quests';
 
 /**
  * Every beat a door or a notice READS has a WRITER (2026-10-26).
@@ -22,6 +23,9 @@ import { TOWN_FEATURES } from '../../../shared/config/town/town-features';
  *   a campaign's completion beat; or
  * - a named scene or service writes it, listed in `SCENE_WRITERS` with the
  *   expression it marks, which this spec finds in that file's code; or
+ * - a story quest records it when claimed (`StoryQuestDef.setsBeat`, written
+ *   by `StoryQuestService.recordClaim`: the Kecleon board quest's
+ *   `quest.kecleon-messages`, which the brothers' dinner reads); or
  * - it belongs to an act not written yet, listed in `FUTURE_ACT_BEATS`, and
  *   NOTHING writes it (so the list cannot go stale once the act ships).
  */
@@ -73,10 +77,11 @@ function beatReads(): Map<string, string[]> {
 
 describe('every beat a gate or notice reads is written', () => {
     const campaignWritten = writtenBeatIds(BUILT_IN_STORY_CAMPAIGNS);
+    const questWritten = new Set(STORY_QUESTS.flatMap(quest => (quest.setsBeat ? [quest.setsBeat] : [])));
 
     it('has a writer for each read beat, or names it as a future act', () => {
         const orphans = [...beatReads()]
-            .filter(([beat]) => !campaignWritten.has(beat) && !SCENE_WRITERS[beat] && !FUTURE_ACT_BEATS.includes(beat))
+            .filter(([beat]) => !campaignWritten.has(beat) && !questWritten.has(beat) && !SCENE_WRITERS[beat] && !FUTURE_ACT_BEATS.includes(beat))
             .map(([beat, readers]) => `${beat} <- ${[...new Set(readers)].join(', ')}`);
         expect(orphans).toEqual([]);
     });
@@ -94,7 +99,7 @@ describe('every beat a gate or notice reads is written', () => {
         const reads = beatReads();
         for (const beat of FUTURE_ACT_BEATS) {
             expect(reads.has(beat), `${beat} is read by no gate; drop it`).toBe(true);
-            expect(campaignWritten.has(beat), `${beat} is written now; drop it from FUTURE_ACT_BEATS`).toBe(false);
+            expect(campaignWritten.has(beat) || questWritten.has(beat), `${beat} is written now; drop it from FUTURE_ACT_BEATS`).toBe(false);
         }
     });
 
