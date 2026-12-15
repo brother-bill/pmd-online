@@ -94,7 +94,7 @@ function settlingScene(dungeonId: string, h: ReturnType<typeof stage>, endReason
         dialogService: { open: vi.fn(() => ({ closed })) },
         changeScene: vi.fn(),
         // What `cleanupTurnSystem` reaches on a floor with nothing else left on it.
-        closeSparResult: vi.fn(), clearStairsVote: vi.fn(), floorSync: { stopFloor: vi.fn() },
+        closeSparResult: vi.fn(), clearStairsVote: vi.fn(), floorSync: { stopFloor: vi.fn(), takeUnsentItems: () => [] },
         destroyGhosts: vi.fn(), enemies: [], clearShopCarpet: vi.fn(), clearBazaarStallSprites: vi.fn(),
         clearFloorMissionStaging: vi.fn(),
         testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader },

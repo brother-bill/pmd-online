@@ -82,7 +82,7 @@ describe('sticky items come unstuck on the way out of a dungeon', () => {
             missionClientSprites: new Map(),
             db: { clearRunState: vi.fn() },
             syncService: { pushSnapshot: async () => {}, pushSuspendedRun: async () => true },
-            cleanupTurnSystem: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             dialogService: { open },
             changeScene: vi.fn(),
             applyCollapsePenalty: async () => 0,

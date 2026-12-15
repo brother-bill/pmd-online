@@ -2336,13 +2336,16 @@ export class FloorSyncService {
     /**
      * My thrown supportive item struck a teammate — route to their owner.
      * False when it could not be queued (no floor, or a desync), the
-     * contract of `reviveTeammate`; once queued, the item is in the ledger
-     * `takeUnsentItems` reads until the host has it.
+     * contract of `reviveTeammate`. `owed` puts the item in the ledger
+     * `takeUnsentItems` reads until the host has it: set on the ONE hit a
+     * thrown item rides (`PEER_ITEM_HIT`'s `fromBag`), never on a second
+     * teammate down a piercing line or a hit beside a host-resolved throw,
+     * whose own intent carries the item, so one item is owed back once.
      */
-    reportItemHitPeer(targetPeerId: string, itemKey: string): boolean {
+    reportItemHitPeer(targetPeerId: string, itemKey: string, owed = false): boolean {
         if (!this.state || this._desync()) return false;
         const intent: FloorIntent = { kind: 'itemHitPeer', targetPeerId, itemKey };
-        this.submitNumbered(intent, () => this.oweItem(intent, { itemKey, count: 1 }));
+        this.submitNumbered(intent, owed ? () => this.oweItem(intent, { itemKey, count: 1 }) : undefined);
         return true;
     }
 

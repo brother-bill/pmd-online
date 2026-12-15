@@ -20090,6 +20090,8 @@
                 "resynced": "Multiplayer floor resynced from the host. Resuming.",
                 "rejoin-hint": "This floor is still out of sync. Reload the page to rejoin your party.",
                 "reconnecting": "Your actions haven't reached the host yet. Reconnecting…",
+                "refunded": "Your {{item}} never reached the host. It's back in your bag.",
+                "refund-full": "Your {{item}} never reached the host, but your bag is too full to take it back! It's lost.",
                 "desync-reason": {
                     "scene-replay": "a floor event failed to play back",
                     "own-gap": "the host lost track of its own floor events",

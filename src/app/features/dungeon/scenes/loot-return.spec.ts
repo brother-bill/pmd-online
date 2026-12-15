@@ -89,7 +89,7 @@ describe('expedition loot comes home to the bag', () => {
             missionClientSprites: new Map(),
             db: { clearRunState },
             syncService: { pushSnapshot: async () => {} },
-            cleanupTurnSystem: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             dialogService: { open },
             changeScene,
             ...extra,
@@ -179,6 +179,22 @@ describe('expedition loot comes home to the bag', () => {
         expect(order).toEqual(['egg steps', 'bag home']);
     });
 
+    it('a co-op item that never reached the floor host is refunded before the bag goes home (#6482)', async () => {
+        await carryIn();
+        store.setEndReason('escape');
+        const takeUnsentItems = vi.fn(() => [{ itemKey: 'gravelerock', count: 3 }]);
+        await exitRun({
+            floorSync: { takeUnsentItems },
+            // The real refund; the teardown after the settlement stays a double.
+            refundUnsentItems: DungeonScene.prototype['refundUnsentItems'],
+            refundOwedItem: DungeonScene.prototype['refundOwedItem'],
+        });
+        expect(takeUnsentItems).toHaveBeenCalledOnce();
+        const byId = Object.fromEntries((await save.getBag()).map(e => [e.itemId, e.qty]));
+        expect(byId['gravelerock']).toBe(3);
+        expect(byId['oran_berry']).toBe(3);
+    });
+
     it('items carried in are back in the bag after a live exit', async () => {
         await carryIn();
 
@@ -232,7 +248,7 @@ describe('expedition loot comes home to the bag', () => {
             entityGrid: { getAllAllies: () => [{ id: 'partner', stats: { level: 7, xp: 400 }, moves: ['ThunderShock'] }] },
             allyRoster: new Map([['partner', {}]]),
             tutorialCoachAbort: new AbortController(),
-            persistLeader: vi.fn(async () => {}), cleanupTurnSystem: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => {}),
+            persistLeader: vi.fn(async () => {}), cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(), transitionTo: vi.fn(async () => {}),
             ensureScene: vi.fn(async () => Scenes.Plot), transitionToKey: vi.fn(),
         });
         DungeonScene.prototype['registerTutorialSkip'].call(scene);

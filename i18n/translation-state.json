@@ -994,6 +994,8 @@
         "dungeon.log.mp.reconnecting": ["7b6722a3a10f22e6","7b6722a3a10f22e6"],
         "dungeon.log.mp.recovered": ["a73e1ce4b89d6f3a","a73e1ce4b89d6f3a"],
         "dungeon.log.mp.recovering": ["6973d52c5c46f372","6973d52c5c46f372"],
+        "dungeon.log.mp.refund-full": ["7e9d02d204f9b476","7e9d02d204f9b476"],
+        "dungeon.log.mp.refunded": ["706e8940ef3282de","706e8940ef3282de"],
         "dungeon.log.mp.rejoin-hint": ["2e6a04b43093aa79","2e6a04b43093aa79"],
         "dungeon.log.mp.resynced": ["15b84d0d98c865ac","15b84d0d98c865ac"],
         "dungeon.log.party.a-teammate": ["89271b7400a2d432","89271b7400a2d432"],
