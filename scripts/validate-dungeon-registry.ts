@@ -20,6 +20,7 @@ import { DUNGEON_SPAWN_TABLES } from '../src/app/features/dungeon/config/dungeon
 import { hasSprite } from '../src/app/shared/config/sprite-coverage.ts';
 import { DEFAULT_BOARD_DUNGEONS } from '@singularity/pmd-contracts';
 import { assetBase } from './assets/asset-base.ts';
+import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
 
 const ASSET_BASE = assetBase();
 const SKIP_CDN = process.env['SKIP_CDN'] === '1';
@@ -98,22 +99,13 @@ for (const d of DUNGEON_REGISTRY) {
 // ─── CDN checks ───
 
 /**
- * HEAD with retries: a single CDN/network blip must not fail CI (2026-07-22:
- * PitfallValley1 — on the CDN since April — 404'd one run). Any !ok result
- * retries with backoff; only a result that repeats 3× counts as missing.
+ * HEAD through `scripts/assets/cdn-retry.ts`: a single CDN/network blip must
+ * not fail CI (2026-07-22: PitfallValley1, on the CDN since April, 404'd one
+ * run), so only a miss that repeats counts, and a 429 from the CDN's rate
+ * limit is waited out. A file that never got an answer fails as "not
+ * checked", never as missing.
  */
-async function headOk(url: string): Promise<boolean> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
-        try {
-            const res = await fetch(url, { method: 'HEAD' });
-            if (res.ok) return true;
-        } catch {
-            // network throw → retry
-        }
-    }
-    return false;
-}
+const cdn = defaultCdnClient();
 
 async function runBatched(checks: Array<() => Promise<void>>): Promise<void> {
     for (let i = 0; i < checks.length; i += CONCURRENCY) {
@@ -128,7 +120,9 @@ if (!SKIP_CDN) {
         checks.push(async () => {
             for (const ext of ['png', 'json']) {
                 const url = `${ASSET_BASE}/tilesets/${d.tileset}/dungeon-atlas.${ext}`;
-                if (!(await headOk(url))) fail(`${d.id}: tileset missing on CDN: ${url}`);
+                const answer = await cdn.request(url);
+                if (answer.kind === 'absent') fail(`${d.id}: tileset missing on CDN: ${url}`);
+                else if (isUnchecked(answer)) fail(`${d.id}: tileset ${describeAnswer(answer)}: ${url}`);
             }
         });
     }
@@ -138,7 +132,10 @@ if (!SKIP_CDN) {
         const padded = String(dexNo).padStart(4, '0');
         checks.push(async () => {
             const url = `${ASSET_BASE}/sprites/${padded}/manifest.json`;
-            if (!(await headOk(url))) {
+            const answer = await cdn.request(url);
+            // A missing boss sprite only warns (below), so one that could not be checked does too.
+            if (isUnchecked(answer)) warn(`boss sprite dex ${padded} ${describeAnswer(answer)}: ${url}`);
+            else if (answer.kind === 'absent') {
                 // Accepted fallback (content decision 2026-07-04): sprite-less
                 // bosses render as the Substitute "?" Pokémon with real stats
                 warn(`boss sprite missing: dex ${padded} — will render as Substitute (0000)`);

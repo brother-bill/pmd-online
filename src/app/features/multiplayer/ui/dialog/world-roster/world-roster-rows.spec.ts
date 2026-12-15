@@ -1,6 +1,7 @@
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { partyTag } from '../../../lib/party-tag';
 import { partyTagMark } from '../../../config/party-tag.config';
+import { REGION_MAPS, regionZoneId } from '../../../../town/scenes/region/region-maps';
 import { buildWorldRosterRows, ROOM_FALLBACK_KEY, worldRoomLabelKey, type WorldRosterInput } from './world-roster-rows';
 import en from '../../../../../../../public/i18n/en.json';
 import es from '../../../../../../../public/i18n/es.json';
@@ -150,6 +151,16 @@ describe('worldRoomLabelKey', () => {
         expect(lookup(es, key)).not.toBe(lookup(en, key));
         expect(lookup(ja, key)).not.toBe(lookup(en, key));
     });
+
+    // Every region map is its region's room (doc 68 §5): the roster names each one.
+    it.each(REGION_MAPS.map(region => [region.regionId, regionZoneId(region.regionId)]))(
+        'names the %s map\'s room by its region',
+        (regionId, room) => {
+            const key = worldRoomLabelKey(room);
+            expect(key).toBe(`dungeon_select.region.${regionId}.name`);
+            for (const pack of [en, es, ja]) expect(typeof lookup(pack, key), key).toBe('string');
+        },
+    );
 
     it('falls back to a real label, never the raw key, for a room or region it cannot name', () => {
         expect(worldRoomLabelKey('region:nowhere')).toBe(ROOM_FALLBACK_KEY);

@@ -97,8 +97,15 @@ describe('eggRecordOf (doc 91 §8)', () => {
     });
 
     describe('settled against the bag', () => {
-        it('a waiting Egg in the bag with no egg item carried is lost (today\'s collapse cut, §2.4)', () => {
+        it('a waiting Egg in the bag with no egg item carried is lost (the collapse cut took it, §2.4 Q1 B)', () => {
             expect(eggRecordOf(stored(WAITING, HATCHED), false).eggs).toEqual([HATCHED]);
+            // ...and its place is free for the next Egg a notice brings.
+            const next = withNewEgg(eggRecordOf(stored(WAITING, HATCHED), false), { ...WAITING, id: 'mission:d2:egg' }, 'bag', null);
+            expect(next).not.toBe('holding');
+        });
+
+        it('a waiting Egg in a frozen run\'s bag is kept whole for the rescue: steps and arrival (§2.4)', () => {
+            expect(eggRecordOf(stored(WAITING, HATCHED), true).eggs).toEqual([WAITING, HATCHED]);
         });
 
         it('a waiting Egg in storage needs no item', () => {

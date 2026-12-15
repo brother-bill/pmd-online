@@ -2191,9 +2191,13 @@ plus reuse, 160 plan generations, $0 of credits):**
     cut by hand (`region-halfturn.json`); Hoothoot, Slowpoke, Lapras at the
     dock, the sundial and the ferry bell.
   - Presence is `zone` with `zoneId: region:<id>` and `placeKey: <id>`, so
-    party cards name the region and ghosts stay on their map. **Not a Zosma
-    world room yet**: that needs the region in `WORLD_PUBLIC_ROOMS`
-    (`libs/pmd-shared/pmd-contracts/src/world.ts`) and the relay.
+    party cards name the region and ghosts stay on their map. **Each map is
+    its region's Zosma world room** (#6491, doc 50 §5.1): `zoneId` is the
+    room key (`WORLD_REGION_ROOMS` in
+    `libs/pmd-shared/pmd-contracts/src/world.ts`), so strangers on the same
+    map are drawn and named there, and its chat is town chat (doc 84). A new
+    region map needs its id in `WORLD_REGION_IDS` and a relay deploy first;
+    `world-contract.spec.ts` fails until it is there.
   - **Since R85 (2026-11-28)** A2-1a and the epilogue are told on
     `SaltlightScene`: the Landing hands them over (`region-story-handoff.ts`),
     and tells them over the Saltlight backdrop only while the region's
@@ -2835,7 +2839,8 @@ question.
 - #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
   with the dinner gated on it instead of `square.post-intro` (2026-12-14,
   §3.2's built list).
-- #6491 **Region maps, the rest** (§5): each region a Zosma world room
-  (`WORLD_PUBLIC_ROOMS` and the relay). The notice board and the trailhead
-  on each map are built (2026-12-14, §5); doors for the spine dungeons where
-  a map has room are a later add-on, if the owner asks for them.
+- #6491 **Region maps, the rest** (§5): each region map is a Zosma world
+  room since 2026-12-15 (`region:<id>`, doc 50 §5.1), and the notice board
+  and the trailhead on each map are built (2026-12-14, §5); doors for the
+  spine dungeons where a map has room are a later add-on, if the owner asks
+  for them.
