@@ -11740,6 +11740,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "party-world": {
+                "title": "Your party is in {{world}}",
+                "body": "Move to {{world}} to be with them? You stay in your party, and leave {{here}}'s chat behind.",
+                "move": "Move",
+                "stay": "Stay",
+                "dismiss": "OK"
+            },
             "restart_notice": {
                 "line": {
                     "one": "{{world}} restarts in 1 second; you will be reconnected.",
