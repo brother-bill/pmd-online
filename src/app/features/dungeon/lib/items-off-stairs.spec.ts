@@ -73,7 +73,11 @@ describe('the floor state builds no item on the stairs', () => {
 });
 
 describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatterItem)', () => {
-    function dropFrom(state: DungeonStateManager): { landed: GridPosition[]; ok: boolean } {
+    function dropFrom(state: DungeonStateManager): {
+        landed: GridPosition[];
+        fromBag: (true | undefined)[];
+        ok: boolean;
+    } {
         const store = {
             floorNumber: () => 3,
             looseCount: () => 1,
@@ -109,11 +113,15 @@ describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatt
             state,
         );
         const landed: GridPosition[] = [];
-        const onDrop = (at: { x: number; y: number }) => landed.push({ x: at.x, y: at.y });
+        const fromBag: (true | undefined)[] = [];
+        const onDrop = (at: { x: number; y: number; fromBag?: true }) => {
+            landed.push({ x: at.x, y: at.y });
+            fromBag.push(at.fromBag);
+        };
         EventBus.on(AppEvents.ITEM_DROPPED, onDrop);
         try {
             const ok = engine.debugDropFloorItem('oran_berry');
-            return { landed, ok };
+            return { landed, fromBag, ok };
         } finally {
             EventBus.off(AppEvents.ITEM_DROPPED, onDrop);
         }
@@ -122,9 +130,11 @@ describe('a drop on or beside the stairs lands on another tile (TurnEngine.scatt
     it('a drop by a leader standing ON the stairs goes next door', () => {
         const state = new DungeonStateManager();
         state.processGenerationResult(roomTiles(LEADER), NEUTRAL_LOOT_KEY);
-        const { landed, ok } = dropFrom(state);
+        const { landed, fromBag, ok } = dropFrom(state);
         expect(ok).toBe(true);
         expect(landed).toHaveLength(1);
+        // The debug drop took it out of the bag: marked for a co-op refund (#6482)
+        expect(fromBag).toEqual([true]);
         expect(landed[0]).not.toEqual(LEADER);
         expect(state.getTileStateAt(LEADER.x, LEADER.y)?.hasItem).toBeUndefined();
         const item = state.getTileStateAt(landed[0].x, landed[0].y)?.hasItem;
