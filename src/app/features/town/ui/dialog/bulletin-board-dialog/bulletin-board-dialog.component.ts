@@ -2155,9 +2155,11 @@ export class BulletinBoardDialogComponent {
         // quest's outro is read inside it. Everything is already paid, so
         // the scene grants nothing. The board closes first, because the
         // scene is staged on the map behind it.
+        // `{{nib}}` and the cast's names, which A3-4b's outros say.
+        const outro = quest && this.storyQuestService.lines(quest.outro, await this.storyQuestService.lineParams());
         const scene = claimRewardScene(
             { ...paidMission, reward: { ...paidMission.reward, bonusItem: bonusItem ?? undefined } },
-            quest && this.storyQuestService.lines(quest.outro),
+            outro,
             itemId => this.itemLabel(itemId),
             { pointsOnly, rpWithheld },
         );

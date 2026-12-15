@@ -45,10 +45,11 @@
  *
  * **Built** (part 2, 2026-11-03): Movements 4 to 7. The Keepers Giratina,
  * Regigigas, Cresselia, Darkrai, Arceus, Shaymin, Reshiram, Zekrom and
- * Kyurem (`keeper-scenes.act3.ts`); the square plays the return of the
- * stash, the grief talk, the Observatory, Charizard going and the map, then
- * the act card (`act3-north-cutscenes.ts`); the guild desk the worst oath.
- * Released. Since R85 the square hands Halfturn, the Observatory and
+ * Kyurem (`keeper-scenes.act3.ts`); the square plays the grief talk, the
+ * Observatory, Charizard going and the map, then the act card
+ * (`act3-north-cutscenes.ts`); the guild desk the worst oath. Released.
+ * The return of the stash (A3-4b) was a square montage until 2026-12-15 and
+ * is four board jobs now, the last job's claim recording it (#6490). Since R85 the square hands Halfturn, the Observatory and
  * Charizard going to their region maps, which tell them; the paintings are
  * the fallback while a map's painting will not load.
  *
@@ -432,12 +433,17 @@ export const ACT3_CAMPAIGN = defineCampaign({
 
         // ─── Movement 4: Where Forgotten Things Go ───
         {
-            // A3-4b (Q, trimmable): the stash returned. The return jobs are
-            // not board missions yet (doc 70 §14.1): a square montage, the
-            // entry after A3-4a, with Whiscash's M shell the one that matters.
+            // A3-4b (Q, trimmable): the stash returned, as four board jobs
+            // from A3-4a (`story-quests.ts`, the `return-*` quests, #6490).
+            // No scene plays it: the claim of the last job, Whiscash's M
+            // shell, records it (`setsBeat`). Its home is the board and it
+            // is never pushed, so the square says nothing and the Team Log
+            // names the board. Not required and excludes nothing, so an
+            // untaken job holds up no other beat and not the act.
             id: 'act3.return-to-sender',
             requires: beat(B.nib),
-            home: { kind: 'hub' },
+            home: { kind: 'board' },
+            pushAt: [],
             patience: 0,
             priority: 40,
             required: false,

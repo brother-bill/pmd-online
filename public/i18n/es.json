@@ -10638,6 +10638,46 @@
                     "1": "Absol toma el libro y se adentra en la niebla.",
                     "2": "No leísteis la última página. Estáis casi completamente seguros de que no leísteis la última página."
                 }
+            },
+            "return-ribbon": {
+                "intro": {
+                    "1": "Una etiqueta con la letra redonda de {{nib}}: “AZURILL. LA DE LA FUENTE. SU LAZO. (lloró una semana.)”",
+                    "2": "Azurill fue a buscarlo al Bosque Diminuto y sigue allí. El lazo va a tu bolsa."
+                },
+                "outro": {
+                    "1": "Azurill: “¡Mi lazo! ¡Todavía huele a la fuente!”"
+                }
+            },
+            "return-kite-string": {
+                "intro": {
+                    "1": "Una etiqueta con la letra redonda de {{nib}}: “UN HILO DE COMETA. DE NADIE, AL PARECER. (de alguien.)”",
+                    "2": "Un Wingull de la Torre Celeste es el alguien más probable. El hilo de cometa va a tu bolsa."
+                },
+                "outro": {
+                    "1": "Wingull: “No es mío. No lo había visto nunca. …¿Me lo puedo quedar de todas formas?”"
+                }
+            },
+            "return-teacup": {
+                "intro": {
+                    "1": "Una etiqueta con la letra redonda de {{nib}}: “CAFÉ DE SPINDA. UNA TAZA DE TÉ. LA BUENA. (lavarla antes.)”",
+                    "2": "Spinda ha salido al Bosque Brumoso a recoger hojas de té. La taza va a tu bolsa."
+                },
+                "outro": {
+                    "1": "Spinda: “¡Mi taza buena! ¡Llevo sirviendo a todo el gremio en las desportilladas!”"
+                }
+            },
+            "return-shell": {
+                "intro": {
+                    "1": "Una etiqueta con la letra redonda de {{nib}}: “WHISCASH. UNA CONCHA CON UNA M. (la querrá.)”",
+                    "2": "Whiscash ha bajado a la Cueva Deseo y no dice por qué. La concha va a tu bolsa."
+                },
+                "outro": {
+                    "1": "El último recuerdo ha vuelto a casa: una concha con una M grabada.",
+                    "2": "Whiscash: “Jo, jo. M. La grabó ella. Con un diente, creo. Pequeño, me has traído medio nombre.”",
+                    "3": "{{nib}}: “Esa fue la etiqueta más difícil. Tampoco sabía su nombre.”",
+                    "4": "{{partner}}: “Whiscash ha recuperado medio nombre. Nosotros recuperaremos el tuyo también. Entero, no la mitad.”",
+                    "5": "{{player}} se pregunta: la hora de Canto de Vísperas fue a parar a los estantes de Dialga, y su habitación, a la grieta de Palkia. Entonces, ¿adónde va un nombre cuando algo se lo lleva?"
+                }
             }
         },
         "friends": {
@@ -12855,21 +12895,6 @@
                 },
                 "report": {
                     "1": "BZZT. Servicio comunitario: cuatrocientas horas. Mantenimiento de faroles. BZZT."
-                }
-            },
-            "returns": {
-                "after": {
-                    "1": "Esa fue la etiqueta más difícil. Tampoco sabía su nombre.",
-                    "2": "Whiscash ha recuperado medio nombre. Nosotros recuperaremos el tuyo también. Entero, no la mitad.",
-                    "3": "(La hora de Canto de Vísperas fue a parar a los estantes de Dialga, y su habitación, a la grieta de Palkia. Entonces, ¿adónde va un nombre cuando algo se lo lleva?)"
-                },
-                "open": {
-                    "1": "Durante los días siguientes, el alijo vuelve a casa, un recuerdo cada vez, cada uno todavía con la etiqueta de {{nib}}.",
-                    "2": "Un lazo para el Azurill de la fuente. Un hilo de cometa para alguien que no dirá de quién es. Una taza de té para el café."
-                },
-                "shell": {
-                    "0": "El último paquete baja hasta el estanque: una concha con una M grabada.",
-                    "1": "Jo, jo. M. La grabó ella. Con un diente, creo. Pequeño, me has traído medio nombre."
                 }
             },
             "skips": {
@@ -16660,7 +16685,11 @@
             "tao-embers": "La verdad entre las cenizas",
             "tapu-offering": "El tributo al guardián",
             "moonlight-vigil": "Vigilia en el patio",
-            "ruin-treasures-warning": "Cuatro pecados, un registro"
+            "ruin-treasures-warning": "Cuatro pecados, un registro",
+            "return-ribbon": "Devolver al remitente: un lazo",
+            "return-kite-string": "Devolver al remitente: un hilo de cometa",
+            "return-teacup": "Devolver al remitente: una taza de té",
+            "return-shell": "Devolver al remitente: medio nombre"
         },
         "region": {
             "halfturn": {

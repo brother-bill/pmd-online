@@ -65,7 +65,7 @@ import type { BoundGuardianVoice, GuardianTemplateSlot, GuardianVoice } from '..
 import { TUTORIAL_LINES, TUTORIAL_TIPS } from '../../../story/config/tutorial-lines';
 import { ACT1_DESK_LEADS, ACT1_LEADS, ACT1_TINY_WOODS_LEAD } from '../../../story/config/act1-leads.config';
 import { TUTORIAL_JOURNAL_CHOICE_KEYS, tutorialCast } from '../../../story/config/tutorial.config';
-import { STORY_QUESTS } from '../../../story/config/story-quests';
+import { RETURN_TO_SENDER_QUEST_IDS, STORY_QUESTS } from '../../../story/config/story-quests';
 import { STORY_GUESTS } from '../../../dungeon/scenes/story-guests';
 import { CHIME_NAME, CHIMECHO, JIRACHI_WEEK_LINES } from '../../scenes/hub-world/jirachi-week-cutscene';
 import { ACT2_SQUARE_CAST, ACT2_SQUARE_LINES, RASCAL_CHASE_CHOICE } from '../../scenes/hub-world/act2-square-cutscenes';
@@ -2157,6 +2157,23 @@ const t3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_SQUA
 const N = ACT3_NORTH_LINES;
 const n3 = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT3_NORTH_CAST);
 
+/**
+ * A3-4b as it is played: each return job's intro when it is taken (Nib's
+ * label) and its outro in the reward scene when it is claimed (#6490).
+ */
+function returnToSenderEntries(): ScriptEntry[] {
+    return RETURN_TO_SENDER_QUEST_IDS.flatMap(id => {
+        const quest = STORY_QUESTS.find(q => q.id === id);
+        if (!quest) return [];
+        return [
+            stage(`Taken at the board: ${id}, ${quest.mission.client} on ${quest.mission.dungeonId} floor ${quest.mission.targetFloor}; the keepsake goes in the bag.`),
+            ...quest.intro.map(narrator),
+            stage('Claimed at the board: the reward scene.'),
+            ...quest.outro.map(narrator),
+        ];
+    });
+}
+
 /** The refusal, as the reader shows it: the well's option is labelled by `well-reply`. */
 const REFUSAL_SCRIPT: ScriptChoice = {
     choiceId: REFUSAL_CHOICE.id,
@@ -2409,9 +2426,9 @@ const ACT3: ScriptSection = {
         {
             id: 'act3-return-to-sender',
             title: 'Return to sender',
-            where: 'The square, the entry after A3-4a, a montage over the pond in the morning (A3-4b, trimmable). The return jobs are not board missions yet.',
+            where: "The square's board from A3-4a (A3-4b, trimmable): four story quests, one keepsake each, the job text Nib's label. Whiscash's shell is posted once the other three are claimed, and its claim records the beat.",
             beatId: 'act3.return-to-sender',
-            entries: [stage('Black.'), ...n3(N.returns.open), ...n3(N.returns.shell), ...n3(N.returns.after)],
+            entries: returnToSenderEntries(),
         },
         {
             id: 'act3-worst-oath',

@@ -12461,6 +12461,46 @@
                     "1": "Absol takes the ledger and walks into the fog.",
                     "2": "You did not read the last page. You are almost entirely sure you did not read the last page."
                 }
+            },
+            "return-ribbon": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"AZURILL. BY THE FOUNTAIN. HER RIBBON. (she cried for a week.)\"",
+                    "2": "Azurill went looking for it in Tiny Woods, and is still there. The ribbon goes in your bag."
+                },
+                "outro": {
+                    "1": "Azurill: \"My ribbon! It still smells like the fountain!\""
+                }
+            },
+            "return-kite-string": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"A KITE STRING. NOBODY'S, APPARENTLY. (somebody's.)\"",
+                    "2": "A Wingull up at Sky Tower is the likeliest somebody. The kite string goes in your bag."
+                },
+                "outro": {
+                    "1": "Wingull: \"Not mine. Never seen it before. …Can I keep it anyway?\""
+                }
+            },
+            "return-teacup": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"SPINDA'S CAFÉ. A TEACUP. THE GOOD ONE. (wash it first.)\"",
+                    "2": "Spinda is out in Foggy Forest picking tea leaves. The teacup goes in your bag."
+                },
+                "outro": {
+                    "1": "Spinda: \"My good cup! I've been pouring for the whole guild in the chipped ones!\""
+                }
+            },
+            "return-shell": {
+                "intro": {
+                    "1": "A label in {{nib}}'s round handwriting: \"WHISCASH. A SHELL WITH AN M ON IT. (he'll want it.)\"",
+                    "2": "Whiscash is down in Wish Cave, and won't say why. The shell goes in your bag."
+                },
+                "outro": {
+                    "1": "The last keepsake is home: a shell with an M scratched on it.",
+                    "2": "Whiscash: \"Ho ho. M. She scratched it. With a tooth, I think. Small one, you've brought me half a name.\"",
+                    "3": "{{nib}}: \"That one was the hardest label. I didn't know her name either.\"",
+                    "4": "{{partner}}: \"Whiscash got half a name back. We'll get yours back too. All of it, not half.\"",
+                    "5": "{{player}} wonders: Evensong's hour went to Dialga's shelves, and its room went to Palkia's rift. So where does a name go, when something takes it?"
+                }
             }
         },
         "friends": {
@@ -15794,21 +15834,6 @@
             "dragon": {
                 "outro": "Go and tell Alakazam what I said, word for word. He won't like it. His loud friend will like it even less."
             },
-            "returns": {
-                "open": {
-                    "1": "Over the next days the stash goes home, one keepsake at a time, each with {{nib}}'s label still on it.",
-                    "2": "A ribbon to the Azurill by the fountain. A kite string to nobody who will say whose. A teacup to the café."
-                },
-                "shell": {
-                    "0": "The last parcel goes down to the pond: a shell with an M scratched on it.",
-                    "1": "Ho ho. M. She scratched it. With a tooth, I think. Small one, you've brought me half a name."
-                },
-                "after": {
-                    "1": "That one was the hardest label. I didn't know her name either.",
-                    "2": "Whiscash got half a name back. We'll get yours back too. All of it, not half.",
-                    "3": "(Evensong's hour went to Dialga's shelves, and its room went to Palkia's rift. So where does a name go, when something takes it?)"
-                }
-            },
             "oath": {
                 "1": "…I'll get there. Repeat after me. \"While one lamp is lit…\"",
                 "2": "\"While one lamp is lit…\"",
@@ -18135,7 +18160,11 @@
             "tao-embers": "Truth in the Ashes",
             "tapu-offering": "The Guardian's Due",
             "moonlight-vigil": "Vigil in the Courtyard",
-            "ruin-treasures-warning": "Four Sins, One Ledger"
+            "ruin-treasures-warning": "Four Sins, One Ledger",
+            "return-ribbon": "Return to Sender: A Ribbon",
+            "return-kite-string": "Return to Sender: A Kite String",
+            "return-teacup": "Return to Sender: A Teacup",
+            "return-shell": "Return to Sender: Half a Name"
         },
         "runs": {
             "rascal-chase": {

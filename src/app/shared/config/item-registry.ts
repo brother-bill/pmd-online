@@ -1191,6 +1191,38 @@ export const SEALED_KEY_ITEM_ID = 'key';
  */
 export const LINK_BOX_ITEM_ID = 'link_box';
 
+/**
+ * The keepsakes of A3-4b's return jobs (doc 70 §7, #6490): Team Rascal's
+ * stash going home, one per board job (`story-quests.ts`, the `return-*`
+ * quests). Why a bag row at all: a `deliver-item` job finds its target in
+ * the leader's bag (`looseInBag` in the tile handler), so the thing carried
+ * down to the client has to be an item. The job hands its keepsake over at
+ * acceptance (`StoryQuestDef.handsOver`).
+ *
+ * Filed under `key`, beside the Key and the Link Box: a thing spent on
+ * something other than the bag (here, a client), never traded. Nothing
+ * sells it (`sellPrice: 0` keeps it off Kecleon's sell list), no shelf or
+ * floor carries it, and it never reaches the Post Vault. The art is a
+ * CDN-verified icon another row already uses, as the Watering Can's is.
+ */
+export const KEEPSAKE_ITEMS = {
+    ribbon: 'keepsake_ribbon',
+    kiteString: 'keepsake_kite_string',
+    teacup: 'keepsake_teacup',
+    shell: 'keepsake_m_shell',
+} as const;
+
+const KEEPSAKE_ROWS: readonly { id: string; name: string; texture: string; article?: IndefiniteArticle }[] = [
+    { id: KEEPSAKE_ITEMS.ribbon, name: 'Ribbon', texture: 'Bow_Pink.None' },
+    { id: KEEPSAKE_ITEMS.kiteString, name: 'Kite String', texture: 'Mat_String.None' },
+    { id: KEEPSAKE_ITEMS.teacup, name: 'Teacup', texture: 'Mat_Clay.None' },
+    // Said "em": "an M Shell", which the first letter would get wrong.
+    { id: KEEPSAKE_ITEMS.shell, name: 'M Shell', texture: 'Mat_Shell.None', article: 'an' },
+];
+
+const KEEPSAKE_TEXT =
+    'A keepsake from Team Rascal\'s stash, its label still on it. A job on the board says whose it is and where they are waiting. It cannot be used, sold or traded.';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -1586,6 +1618,24 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
                 // One box, one appraisal — a stacked "×3 Nifty Box" would
                 // have to be opened three times anyway, and the dialog lists
                 // boxes one row each.
+                stackable: false,
+            }),
+        ),
+        // ─── A3-4b's keepsakes (see `KEEPSAKE_ITEMS`) ───
+        ...KEEPSAKE_ROWS.map(row =>
+            def({
+                id: row.id,
+                name: row.name,
+                ...(row.article && { article: row.article }),
+                category: 'key',
+                texture: row.texture,
+                // Never bought; the buy price only has to stay above the sell.
+                buyPrice: 1,
+                sellPrice: 0,
+                effect: { kind: 'none' },
+                shopWeight: 0,
+                stallWeight: 0,
+                vaultEligible: false,
                 stackable: false,
             }),
         ),
@@ -2009,6 +2059,7 @@ export function describeItem(itemId: string): string {
     // eaten" left players guessing which evolutions the Ribbon covers
     // (player reports 2026-12-04: it would not take a Skitty or a Gligar).
     if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
+    if (KEEPSAKE_ROWS.some(row => row.id === def.id)) return KEEPSAKE_TEXT;
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).

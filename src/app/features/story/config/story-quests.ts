@@ -1,4 +1,5 @@
 import type { Mission } from '@singularity/pmd-contracts';
+import { KEEPSAKE_ITEMS } from '../../../shared/config/item-registry';
 import { isRecord } from '../../../shared/lib/util/is-record';
 import { migrateStoryRecord } from '../lib/story-record';
 import type { QuestBoardId } from '../../../core/dialogs/bulletin-board.dialog';
@@ -23,13 +24,21 @@ export interface StoryQuestDef {
     requires: {
         dungeonCleared?: string;
         rankTier?: number;
-        quest?: string;
+        /** The quest claimed before this one, or every one of several (`prerequisiteQuests`). */
+        quest?: string | readonly string[];
         /**
          * A story beat that must have played: a service-level id WITHOUT the
          * `spine.` prefix (`act1.tutorial`), the convention `availableNotices`
          * uses (`town/config/board-notices.ts`) and `StoryStateService` takes.
          */
         beat?: string;
+        /**
+         * A beat that must NOT have played, the same kind of id. The quest
+         * is never offered once it has: a save on which the story already
+         * told what the quest would tell (A3-4b's montage, before its return
+         * jobs were board jobs).
+         */
+        notBeat?: string;
     };
     /**
      * Shown when accepting (StoryTextDialog): i18n keys, one per box, named
@@ -41,6 +50,13 @@ export interface StoryQuestDef {
     /** Objective payload — same runtime as daily missions (doc 05 §1). */
     mission: Pick<Mission, 'type' | 'dungeonId' | 'targetFloor' | 'client' | 'target'>;
     reward: { money: number; rp: number; item?: string };
+    /**
+     * An item the team is handed when it accepts the quest: the thing a
+     * `deliver-item` job carries down to its client, which the story gives
+     * rather than asks for (A3-4b's keepsakes). Equal to `mission.target`.
+     * `StoryQuestService.accept` grants it, one per acceptance.
+     */
+    handsOver?: string;
     /** Profile story flags written on claim (doc 05 §3). */
     setsFlags: string[];
     /**
@@ -59,6 +75,13 @@ export interface StoryQuestDef {
     board?: QuestBoardId;
 }
 
+/** The quests a quest waits on (`requires.quest`), as a list: empty, one or several. */
+export function prerequisiteQuests(requires: StoryQuestDef['requires']): readonly string[] {
+    const quest = requires.quest;
+    if (quest === undefined) return [];
+    return typeof quest === 'string' ? [quest] : quest;
+}
+
 /** The board a quest is posted on (`StoryQuestDef.board`, absent: the square's). */
 export function storyQuestBoard(quest: Pick<StoryQuestDef, 'board'>): QuestBoardId {
     return quest.board ?? 'square';
@@ -75,6 +98,16 @@ export function storyQuestTitle(
 function quest(def: StoryQuestDef): StoryQuestDef {
     return def;
 }
+
+/**
+ * A3-4b (doc 70 §7): recorded by the claim of the last return job
+ * (`return-shell`). Written out, not imported from `act3.campaign.ts`, as
+ * the other quests' beats are; the spec holds it to the campaign.
+ */
+export const RETURN_TO_SENDER_BEAT = 'act3.return-to-sender';
+
+/** A3-4b's return jobs, in the order they are posted, the shell's last. */
+export const RETURN_TO_SENDER_QUEST_IDS = ['return-ribbon', 'return-kite-string', 'return-teacup', 'return-shell'] as const;
 
 export const STORY_QUESTS: readonly StoryQuestDef[] = [
     // ─── Band 1: the Whismur siblings arc (Tiny Woods → Mt. Blaze) ───
@@ -210,6 +243,93 @@ export const STORY_QUESTS: readonly StoryQuestDef[] = [
         mission: { type: 'escort', dungeonId: 'sky-peak-summit', targetFloor: 4, client: 'Cosmog' },
         reward: { money: 2000, rp: 80 },
         setsFlags: ['cosmog_found'],
+    }),
+
+    // ─── Act 3, A3-4b: return to sender (doc 70 §7, #6490) ───
+    // Team Rascal's stash goes home, one keepsake per job, each job's text
+    // the label Nib wrote on it (`{{nib}}`, the name A3-4a gave it). Posted
+    // from A3-4a, all four on the square's board. Each is a `deliver-item`
+    // job: the keepsake is handed over on acceptance and carried down to its
+    // owner, and the claim is the owner's one-line payoff. Whiscash's shell
+    // is last: it waits on the other three, and its claim records
+    // `act3.return-to-sender`, the beat the chatter and Act 4 read. The beat
+    // is trimmable (Q), so nothing in Act 3 waits on these jobs. A save that
+    // saw the old square montage has already sent the stash home (`notBeat`).
+    quest({
+        id: 'return-ribbon',
+        titleKey: 'story.quest-title.return-ribbon',
+        requires: { beat: 'act3.nib', notBeat: RETURN_TO_SENDER_BEAT },
+        intro: [
+            'story.quest.return-ribbon.intro.1',
+            'story.quest.return-ribbon.intro.2',
+        ],
+        outro: [
+            'story.quest.return-ribbon.outro.1',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'tiny-woods', targetFloor: 3, client: 'Azurill', target: KEEPSAKE_ITEMS.ribbon },
+        handsOver: KEEPSAKE_ITEMS.ribbon,
+        reward: { money: 600, rp: 40 },
+        setsFlags: ['act3_returned_ribbon'],
+    }),
+    quest({
+        id: 'return-kite-string',
+        titleKey: 'story.quest-title.return-kite-string',
+        requires: { beat: 'act3.nib', notBeat: RETURN_TO_SENDER_BEAT },
+        intro: [
+            'story.quest.return-kite-string.intro.1',
+            'story.quest.return-kite-string.intro.2',
+        ],
+        outro: [
+            'story.quest.return-kite-string.outro.1',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'sky-tower', targetFloor: 4, client: 'Wingull', target: KEEPSAKE_ITEMS.kiteString },
+        handsOver: KEEPSAKE_ITEMS.kiteString,
+        reward: { money: 600, rp: 40 },
+        setsFlags: ['act3_returned_kite_string'],
+    }),
+    quest({
+        id: 'return-teacup',
+        titleKey: 'story.quest-title.return-teacup',
+        requires: { beat: 'act3.nib', notBeat: RETURN_TO_SENDER_BEAT },
+        intro: [
+            'story.quest.return-teacup.intro.1',
+            'story.quest.return-teacup.intro.2',
+        ],
+        outro: [
+            'story.quest.return-teacup.outro.1',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'foggy-forest', targetFloor: 4, client: 'Spinda', target: KEEPSAKE_ITEMS.teacup },
+        handsOver: KEEPSAKE_ITEMS.teacup,
+        reward: { money: 600, rp: 40 },
+        setsFlags: ['act3_returned_teacup'],
+    }),
+    quest({
+        id: 'return-shell',
+        titleKey: 'story.quest-title.return-shell',
+        requires: {
+            beat: 'act3.nib',
+            notBeat: RETURN_TO_SENDER_BEAT,
+            quest: ['return-ribbon', 'return-kite-string', 'return-teacup'],
+        },
+        intro: [
+            'story.quest.return-shell.intro.1',
+            'story.quest.return-shell.intro.2',
+        ],
+        // The shell's lines and the pond's afterword from the montage this
+        // replaces: Whiscash's half a name, Nib's hardest label, and the
+        // question Giratina answers (A3-4d).
+        outro: [
+            'story.quest.return-shell.outro.1',
+            'story.quest.return-shell.outro.2',
+            'story.quest.return-shell.outro.3',
+            'story.quest.return-shell.outro.4',
+            'story.quest.return-shell.outro.5',
+        ],
+        mission: { type: 'deliver-item', dungeonId: 'wish-cave', targetFloor: 5, client: 'Whiscash', target: KEEPSAKE_ITEMS.shell },
+        handsOver: KEEPSAKE_ITEMS.shell,
+        reward: { money: 1000, rp: 60 },
+        setsFlags: ['act3_returned_shell'],
+        setsBeat: RETURN_TO_SENDER_BEAT,
     }),
 
     // ─── Act 4: the Loyal Three ambush arc (Path dungeons) ───
@@ -593,12 +713,12 @@ export function availableStoryQuests(input: {
         if (r.dungeonCleared && !input.clearedIds.includes(r.dungeonCleared)) return false;
         if (r.rankTier && input.rankTier < r.rankTier) return false;
         if (r.beat && !input.beats.has(r.beat)) return false;
-        if (r.quest) {
-            // A prerequisite quest counts once claimed (its first flag is set)
-            const flag = flagFor(r.quest);
-            if (!claimed.has(r.quest) && !(flag && input.storyFlags[flag])) return false;
-        }
-        return true;
+        if (r.notBeat && input.beats.has(r.notBeat)) return false;
+        // A prerequisite quest counts once claimed (its first flag is set)
+        return prerequisiteQuests(r).every(prior => {
+            const flag = flagFor(prior);
+            return claimed.has(prior) || (flag !== '' && input.storyFlags[flag] === true);
+        });
     });
 }
 
