@@ -99,8 +99,9 @@ export function buriedItemCount(props: FloorProperties): CountRange {
 }
 
 /**
- * Traps and Wonder Tiles outside a Monster House and a room feature's island:
- * half the density up to just under it, capped.
+ * The floor's own traps and Wonder Tiles: half the density up to just under
+ * it, capped. A Monster House's traps come on top (and only where the floor
+ * lays traps at all); the floor's own may also land inside the house.
  */
 export function trapCount(props: FloorProperties): CountRange {
     const density = props.trap_density;
