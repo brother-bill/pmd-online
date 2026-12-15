@@ -105,7 +105,7 @@ describe('pmd-ability coverage: the damage halves the rows promise', () => {
         expect(hit('Ice Beam', ['Telepathy'], both) / hit('Ice Beam', ['Telepathy'], ['Huge Power'])).toBeCloseTo(0.5, 1);
     });
 
-    it('gives the calc a described ability before an undescribed one (Bruxish’s Strong Jaw)', () => {
+    it('gives the calc Bruxish’s Strong Jaw, never its Dazzling, which the resolver applies', () => {
         const bite = (abilities: string[]) =>
             calculatePMDDamage('Bruxish', 'Mew', 'Crunch', {
                 attackerLevel: 50,

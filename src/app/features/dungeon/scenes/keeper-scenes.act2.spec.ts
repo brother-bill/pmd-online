@@ -30,7 +30,7 @@ import {
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import en from '../../../../../public/i18n/en.json';
 import { BOSS_ENCOUNTERS } from '../config/boss-encounters.config';
-import { CHIME_GUEST, JIRACHI_GUEST, STORY_GUESTS, storyGuestFor } from './story-guests';
+import { CHIME_GUEST, JIRACHI_GUEST, STORY_GUESTS, storyGuestFor, TYRANITAR_CHASM_GUEST, TYRANITAR_ROCK_PATH_GUEST } from './story-guests';
 
 const keysOf = (beats: readonly KeeperBeat[]) => beats.filter(entry => !isKeeperDirection(entry)).map(entry => ('key' in entry ? entry.key : ''));
 const directionsOf = (beats: readonly KeeperBeat[]) => beats.filter(isKeeperDirection);
@@ -294,8 +294,22 @@ describe('story guests (doc 68 §1.1)', () => {
         expect(storyGuestFor({ dungeonId: 'wish-cave', floor: 9, bossFloor: true, solo: true, beatDue: jirachiDue, carried })).toBeNull();
     });
 
+    it('Tyranitar walks into a Path\'s Keeper room by the carry, and stays above the Chasm\'s last floor (doc 71 §8)', () => {
+        const carried = (id: string) => id === TYRANITAR_CHASM_GUEST.id;
+        const path = (beat: string) => beat === TYRANITAR_ROCK_PATH_GUEST.beat;
+        expect(storyGuestFor({ dungeonId: 'rock-path', floor: 1, solo: true, beatDue: path, carried: none })).toEqual({ guest: TYRANITAR_ROCK_PATH_GUEST, mode: 'join' });
+        expect(storyGuestFor({ dungeonId: 'rock-path', floor: 15, bossFloor: true, solo: true, beatDue: path, carried })).toEqual({ guest: TYRANITAR_ROCK_PATH_GUEST, mode: 'carry' });
+        const chasm = (beat: string) => beat === TYRANITAR_CHASM_GUEST.beat;
+        expect(storyGuestFor({ dungeonId: 'silent-chasm', floor: 1, solo: true, beatDue: chasm, carried: none })).toEqual({ guest: TYRANITAR_CHASM_GUEST, mode: 'join' });
+        expect(storyGuestFor({ dungeonId: 'silent-chasm', floor: 39, solo: true, beatDue: chasm, carried })?.mode).toBe('carry');
+        expect(storyGuestFor({ dungeonId: 'silent-chasm', floor: 40, bossFloor: true, solo: true, beatDue: chasm, carried })).toBeNull();
+        // Never in a party, and never once Pecharunt is met.
+        expect(storyGuestFor({ dungeonId: 'silent-chasm', floor: 1, solo: false, beatDue: chasm, carried: none })).toBeNull();
+        expect(storyGuestFor({ dungeonId: 'silent-chasm', floor: 1, solo: true, beatDue: () => false, carried: none })).toBeNull();
+    });
+
     it.each(STORY_GUESTS.map(guest => ({ name: guest.name, dungeonId: guest.dungeonId, guest })))(
-        '$name at $dungeonId: a guest that walks in is its Keeper scene\'s guest cast member; one that does not is the Keeper',
+        '$name at $dungeonId: a guest that walks in is its Keeper scene\'s guest cast member; one that does not is the Keeper, or is not in the room',
         ({ guest }) => {
             const keeperSpecies = getDungeonById(guest.dungeonId)?.boss.species;
             // The scene the guest's own beat plays there (a story Keeper row).
@@ -304,6 +318,12 @@ describe('story guests (doc 68 §1.1)', () => {
             const spec = story?.first;
             if (guest.keeperRoom === 'is-the-keeper') {
                 expect(keeperSpecies).toBe(guest.species);
+                return;
+            }
+            if (guest.keeperRoom === 'stays-above') {
+                // Not in the room, so no line of the room's scene can read him.
+                expect(keeperSpecies).not.toBe(guest.species);
+                expect(JSON.stringify(spec ?? {})).not.toContain(guest.flag);
                 return;
             }
             expect(keeperSpecies).not.toBe(guest.species);
