@@ -1262,7 +1262,7 @@ heard again only as itself coming home (A4-6c).
 | `chime-verdict` | doc 70 A3-3d | A4-7b |
 | `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
 | `alakazam-charter` | doc 70 §10.1 | A4-6b |
-| `kecleon-messages` (no such choice is recorded; the beat `act2.epilogue.kecleon-dinner` stands in, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns; A4-7e |
 | `latias-home` | A2-2b | A4-4a lanterns |
 | `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
 | `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
@@ -1787,9 +1787,13 @@ the text above was corrected:
    `loyal-mercy-munkidori` and `loyal-mercy-fezandipiti`, one per friend,
    each `kind` / `silent`. "All three kind" (A4-3a, A4-5c) is an `all` of
    the three.
-4. **`kecleon-messages` is not a recorded choice.** The build reads the
-   Kecleon dinner (`act2.epilogue.kecleon-dinner`) having played instead,
-   wherever this act reads it (A4-4a, A4-7e).
+4. **`kecleon-messages` is a board quest, not a recorded choice** (doc 68
+   §2.7, built 2026-12-14). Its second claim records
+   `quest.kecleon-messages`, and the Kecleon dinner
+   (`act2.epilogue.kecleon-dinner`) is gated on that beat. This act reads
+   the dinner having played, wherever it reads the brothers (A4-4a,
+   A4-7e): the dinner is what the messages came to, and a save that played
+   it while it stood in on `square.post-intro` (2026-11-18) keeps it.
 5. **Story descents are a new mechanism** (doc 68 §3.9 named them; nothing
    built them): `story-descents.config.ts` lists the eight, with the floor
    count (the Keeper's floor included) and a level index. A run of one of

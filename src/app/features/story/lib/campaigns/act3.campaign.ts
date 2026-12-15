@@ -279,7 +279,8 @@ export const ACT3_CAMPAIGN = defineCampaign({
             // back (they share one stall, side by side). The first square
             // visit after the act card, or after the Act 2 epilogue's dinner
             // when that is due too: the dinner outranks this beat, and only
-            // a Kecleon customer gets it (`act2-epilogue.campaign.ts`). The
+            // a save that carried both Kecleon messages gets it (the board
+            // quest `kecleon-messages`, `act2-epilogue.campaign.ts`). The
             // brothers' lines read whether it played.
             id: B.squareSkips,
             home: { kind: 'hub' },

@@ -139,14 +139,26 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * reaches the team around its holder reads it too. Telepathy needs no
  * reach: a teammate's hit passes it by wherever it comes from.
  *
+ * ## Held items and berries
+ *
+ * Klutz is read through `held-item-gate.ts`, the one door every passive
+ * held-item read in the dungeon goes through; a Mega Stone is not one, so
+ * it still works. Unnerve, Cheek Pouch, Ripen and Cud Chew are read on
+ * `ItemUseHandler`'s eat path (its `EATEN_CATEGORIES`). Unnerve reaches the
+ * foes within `BALANCE.abilities.unnerveRadius` tiles, the team abilities'
+ * reading turned round, and wild Pokémon never eat, so it is a foe's
+ * ability that bites. A berry thrown at a Pokémon is eaten by it, so the
+ * berry three read it too; Unnerve does not, because nobody chose to eat it.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. Five of them are Explorers of
- * Sky's (Honey Gather, Klutz, Quick Feet, Slow Start, Stall): each needs a
- * piece this engine lacks (a timed or conditional travel speed on floor
- * entry, a held item switch, the AI's ranged-move choice, Treasure Box
- * contents). Leaf Guard made six until the status engine learned to read
- * the floor's sky where a status lands (`StatusEngine.getWeather`, #6486).
+ * lists them by name as not implemented yet. Four of them are Explorers of
+ * Sky's (Honey Gather, Quick Feet, Slow Start, Stall): each needs a piece
+ * this engine lacks (a timed or conditional travel speed on floor entry,
+ * the AI's ranged-move choice, Treasure Box contents). Leaf Guard made six
+ * until the status engine learned to read the floor's sky where a status
+ * lands (`StatusEngine.getWeather`, #6486), and Klutz made five until every
+ * passive held-item read went through one gate (`held-item-gate.ts`).
  * The rest came after Explorers of Sky. `docs/audit/ability-coverage.md`
  * (`pnpm run audit:abilities`) lists every one, most common first, with the
  * species that hold it.
@@ -403,7 +415,30 @@ export type PMDAbilityMechanic =
     /** The holder's and its nearby teammates' hit chance is multiplied by `scalar` (Victory Star). */
     | { kind: 'teamAccuracyScalar'; scalar: number }
     /** As a floor begins, every teammate near the holder gets back `fraction` of its maximum HP (Hospitality). */
-    | { kind: 'floorEntryTeamHeal'; fraction: number };
+    | { kind: 'floorEntryTeamHeal'; fraction: number }
+    /*
+     * Held items and berries (#6486, part 4). A berry is an item of the
+     * `berry` category, eaten on `ItemUseHandler`'s eat path: from the bag,
+     * from its own hand (Item Master), or thrown into its mouth.
+     */
+    /**
+     * Klutz: the holder's held item does nothing for it. Read through
+     * `held-item-gate.ts`, the one door every passive held-item read goes
+     * through. A Mega Stone still works: Mega Evolution reads the stone off
+     * the hand, not through the gate.
+     */
+    | { kind: 'heldItemInert' }
+    /**
+     * Unnerve: a body on the other side within `radius` tiles of the holder
+     * cannot eat a berry or a seed (`abilityUnnervesEater`).
+     */
+    | { kind: 'foesCannotEat'; radius: number }
+    /** Cheek Pouch: a berry the holder eats also gives back `fraction` of its maximum HP. */
+    | { kind: 'berryHeal'; fraction: number }
+    /** Ripen: the HP or PP a berry the holder eats gives is multiplied by `scalar`. */
+    | { kind: 'berryEffectScalar'; scalar: number }
+    /** Cud Chew: a berry the holder eats works again at the end of its turn `afterTurns` turns later. */
+    | { kind: 'berryRepeat'; afterTurns: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -425,6 +460,13 @@ export interface PMDAbilityEffect {
 
 /** The team abilities' reach in tiles, for the lines that print it (`teammatesNear`). */
 const TEAM_RADIUS = ABILITY_TUNING.teamAbilityRadius;
+
+/** Unnerve's reach in tiles, for its line (`abilityUnnervesEater`). */
+const UNNERVE_RADIUS = ABILITY_TUNING.unnerveRadius;
+
+/** When Cud Chew's berry comes back, in words: "its next turn" at the tuned one turn. */
+const CUD_CHEW_WHEN =
+    ABILITY_TUNING.cudChewDelayTurns === 1 ? 'its next turn' : `its turn ${ABILITY_TUNING.cudChewDelayTurns} turns later`;
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1386,6 +1428,34 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Hospitality',
         description: `When a floor begins, every teammate within ${TEAM_RADIUS} tiles of it gets back a quarter of its maximum HP. It does not heal itself, and Heal Block stops it.`,
         mechanic: { kind: 'floorEntryTeamHeal', fraction: ABILITY_TUNING.hospitalityHealFraction },
+    },
+    Klutz: {
+        name: 'Klutz',
+        description:
+            'The item it holds does nothing for it: no stat bonus, no guard against a status, no help recruiting or earning EXP, no map reveal, no zoom, no pierce and no slower belly. It will not eat a berry or seed it is holding, and Natural Gift ignores one. A Mega Stone still lets it Mega Evolve.',
+        mechanic: { kind: 'heldItemInert' },
+    },
+    Unnerve: {
+        name: 'Unnerve',
+        description: `A Pokémon on the other side within ${UNNERVE_RADIUS} tiles of it is too nervous to eat a berry or a seed, from the bag or from its own hand. The item stays in the bag and no turn is spent. Wild Pokémon never eat, so it matters when a foe has it. A berry or seed thrown at a Pokémon still works, and so does a Reviver Seed.`,
+        mechanic: { kind: 'foesCannotEat', radius: UNNERVE_RADIUS },
+    },
+    'Cheek Pouch': {
+        name: 'Cheek Pouch',
+        description:
+            'Every berry it eats also gives it back a third of its maximum HP, after the berry has done its own work. A berry thrown at it counts. Heal Block stops the extra HP.',
+        mechanic: { kind: 'berryHeal', fraction: ABILITY_TUNING.cheekPouchHealFraction },
+    },
+    Ripen: {
+        name: 'Ripen',
+        description:
+            'A berry it eats gives double: an Oran or Sitrus Berry restores double the HP, and a Leppa Berry double the PP. A berry that cures a status cures it as before.',
+        mechanic: { kind: 'berryEffectScalar', scalar: ABILITY_TUNING.ripenBerryScalar },
+    },
+    'Cud Chew': {
+        name: 'Cud Chew',
+        description: `At the end of ${CUD_CHEW_WHEN} after it eats a berry, it chews the berry again and the berry works a second time, at no cost. Only the last berry it ate comes back.`,
+        mechanic: { kind: 'berryRepeat', afterTurns: ABILITY_TUNING.cudChewDelayTurns },
     },
 };
 

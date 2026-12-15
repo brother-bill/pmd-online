@@ -1,6 +1,6 @@
 import type { DamageSource } from './defeat-report';
 import type { TypeName } from '@pkmn/data';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { heldBonuses } from './held-item-gate';
 import { gameplayRng } from '../../../../shared/lib/util/rng';
 import { REACTIVE_STATE_RULES } from '../../../../shared/lib/pokemon-data/move-rules/counter';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -1713,11 +1713,9 @@ export function wishRegenPerTurn(entity: DungeonEntity): number {
  * All randomness flows through the injected rng so tests (and later the
  * M2 seeded-RNG determinism work) can pin outcomes.
  */
-/** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5). */
+/** Held-item immunity (Pecha Scarf, Insomniscope… — doc 06 §3.5), through the Klutz gate. */
 function isItemImmune(entity: DungeonEntity, type: StatusType): boolean {
-    if (!entity.heldItem) return false;
-    const held = getItemDef(entity.heldItem)?.held;
-    return held?.immuneStatuses?.includes(type) ?? false;
+    return heldBonuses(entity)?.immuneStatuses?.includes(type) ?? false;
 }
 
 /**

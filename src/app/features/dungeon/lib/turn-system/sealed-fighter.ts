@@ -1,4 +1,5 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { heldBonuses } from './held-item-gate';
 import {
     entryFormeSpecies,
     isBattleFormeOf,
@@ -111,7 +112,7 @@ export function sealedStats(decl: SealDeclaration, cap?: number, forme = ''): En
         },
         mega?.megaSpecies ?? moveForme ?? decl.species,
     );
-    const held = getItemDef(decl.mirror.heldItem ?? '')?.held;
+    const held = heldBonuses({ heldItem: decl.mirror.heldItem, stats });
     for (const key of FLAT_BONUS_KEYS) {
         const amount = held?.[key] ?? 0;
         stats[key] += amount;
