@@ -267,5 +267,15 @@
  *     refused by name like every older one, and the `seeds` channel's posts
  *     with it. The pit, a raid, a dojo bout, a story run, the tutorial and
  *     the seeded runs still build from their seed as given.
+ * 18 — wild movesets read the modern level-up lists (#6785, owner
+ *     2026-12-14): `getWildMoveset` rolls `rollEosMoveset` over each
+ *     species' newest-generation list (`levelUpLearnset`, implemented moves
+ *     only) instead of the Explorers of Sky table, for every species, so the
+ *     generation 5+ species no longer mix every generation's rows either.
+ *     The draws, the streams and the bodies are v17's: the layout, items,
+ *     traps, buried items, spawn tiles and the roster are identical, and
+ *     `floor-purity.spec.ts`'s hashes did not move (its probe learnset is a
+ *     fixed list). A v17 code's floor promised the same Pokémon with other
+ *     moves, as a v14 code's did under v15.
  */
-export const GENERATOR_VERSION = 17;
+export const GENERATOR_VERSION = 18;

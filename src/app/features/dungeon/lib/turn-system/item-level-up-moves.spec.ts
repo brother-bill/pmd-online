@@ -25,9 +25,9 @@ import type { DungeonTurnStore } from './dungeon-turn.store';
 
 /**
  * Item level-ups learn moves (Discord report 2026-12-05: a Golden Seed gave
- * a Tentacool five levels and no moves). Tentacool's EoS table, the levels
- * this spec crosses: 12 Acid, 19 Bubble Beam, 22 Wrap (15's Toxic Spikes is
- * not implemented, so the walk never offers it).
+ * a Tentacool five levels and no moves). Tentacool's level-up list
+ * (Scarlet/Violet's, #6785), the levels this spec crosses: 4 Acid, 8 Wrap,
+ * 20 Screech, 24 Bubble Beam (12's Supersonic is a move it already knows).
  *
  * A Golden Seed is +5 levels in Explorers of Sky too ("It boosts the
  * Pokémon's level by 5 when eaten"), so the item stays as it is; what was
@@ -80,16 +80,16 @@ function deps(forget: string | null = null) {
 
 describe('learnLevelUpMoves: the one learnset walk', () => {
     it('learns every level crossed, in order: a free slot takes a move, a full set asks', async () => {
-        const body = tentacool(17);
+        const body = tentacool(19);
         const d = deps('Supersonic');
 
-        await learnLevelUpMoves(body, 17, 22, d.value);
+        await learnLevelUpMoves(body, 19, 24, d.value);
 
-        expect(body.moves).toEqual(['Poison Sting', 'Wrap', 'Constrict', 'Bubble Beam']);
-        expect(d.appended).toEqual(['Bubble Beam']);
-        expect(d.tracker.added).toEqual(['Bubble Beam']);
-        expect(d.asked).toEqual(['Wrap']);
-        expect(d.tracker.replaced).toEqual([['Supersonic', 'Wrap']]);
+        expect(body.moves).toEqual(['Poison Sting', 'Bubble Beam', 'Constrict', 'Screech']);
+        expect(d.appended).toEqual(['Screech']);
+        expect(d.tracker.added).toEqual(['Screech']);
+        expect(d.asked).toEqual(['Bubble Beam']);
+        expect(d.tracker.replaced).toEqual([['Supersonic', 'Bubble Beam']]);
         expect(d.logged.map(line => line.key)).toEqual([
             'dungeon.log.move.learned',
             'dungeon.log.move.replaced',
@@ -97,12 +97,12 @@ describe('learnLevelUpMoves: the one learnset walk', () => {
     });
 
     it('keeps the four on a declined prompt', async () => {
-        const body = tentacool(17);
+        const body = tentacool(19);
         const d = deps(null);
 
-        await learnLevelUpMoves(body, 17, 22, d.value);
+        await learnLevelUpMoves(body, 19, 24, d.value);
 
-        expect(body.moves).toEqual([...START_MOVES, 'Bubble Beam']);
+        expect(body.moves).toEqual([...START_MOVES, 'Screech']);
         expect(d.logged.map(line => line.key)).toEqual([
             'dungeon.log.move.learned',
             'dungeon.log.move.kept',
@@ -110,11 +110,11 @@ describe('learnLevelUpMoves: the one learnset walk', () => {
     });
 
     it('never learns a move it knows, and learns nothing when no level is crossed', async () => {
-        const body = tentacool(10, { moves: ['Acid', 'Poison Sting'] } as Partial<DungeonEntity>);
+        const body = tentacool(3, { moves: ['Acid', 'Poison Sting'] } as Partial<DungeonEntity>);
         const d = deps();
 
-        await learnLevelUpMoves(body, 11, 12, d.value);
-        await learnLevelUpMoves(body, 12, 12, d.value);
+        await learnLevelUpMoves(body, 3, 4, d.value);
+        await learnLevelUpMoves(body, 4, 4, d.value);
 
         expect(body.moves).toEqual(['Acid', 'Poison Sting']);
         expect(d.logged).toEqual([]);
@@ -168,53 +168,53 @@ describe('a Golden Seed through the real engine', () => {
     });
 
     it('learns the moves of all five levels, keep-4 prompt included', async () => {
-        const body = tentacool(17);
+        const body = tentacool(19);
         const { engine, store, asked } = makeEngine(body, 'Supersonic');
 
         // The engine IS the context the player's item use is given.
         await itemHandler('golden_seed').useItem('golden_seed', body, engine);
 
-        expect(body.stats.level).toBe(22);
-        expect(body.moves).toEqual(['Poison Sting', 'Wrap', 'Constrict', 'Bubble Beam']);
-        expect(asked).toEqual(['Wrap']);
+        expect(body.stats.level).toBe(24);
+        expect(body.moves).toEqual(['Poison Sting', 'Bubble Beam', 'Constrict', 'Screech']);
+        expect(asked).toEqual(['Bubble Beam']);
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.move.learned',
-            expect.objectContaining({ move: 'Bubble Beam' }),
+            expect.objectContaining({ move: 'Screech' }),
         );
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.move.replaced',
-            expect.objectContaining({ forgot: 'Supersonic', move: 'Wrap' }),
+            expect.objectContaining({ forgot: 'Supersonic', move: 'Bubble Beam' }),
         );
         // The new slot arrived unlinked, as an XP level's does.
         expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 
     it('ends with the moves the same levels earned by experience would have taught', async () => {
-        const seeded = tentacool(17);
-        const earned = tentacool(17);
+        const seeded = tentacool(19);
+        const earned = tentacool(19);
         const bySeed = makeEngine(seeded, 'Supersonic');
         const byXp = makeEngine(earned, 'Supersonic');
 
         await itemHandler('golden_seed').useItem('golden_seed', seeded, bySeed.engine);
-        for (let i = 0; i < 500 && earned.stats.level < 22; i++) {
+        for (let i = 0; i < 500 && earned.stats.level < 24; i++) {
             await byXp.engine.awardSharedExperience({ speciesName: 'Tentacruel', level: 40 }, 1);
         }
 
-        // A kill may carry it past 22; nothing is learned again before 26.
-        expect(earned.stats.level).toBeGreaterThanOrEqual(22);
-        expect(earned.stats.level).toBeLessThan(26);
+        // A kill may carry it past 24; nothing is learned again before 28 (Hex).
+        expect(earned.stats.level).toBeGreaterThanOrEqual(24);
+        expect(earned.stats.level).toBeLessThan(28);
         expect(seeded.moves).toEqual(earned.moves);
         expect(bySeed.asked).toEqual(byXp.asked);
     });
 
     it('a Joy Seed learns its one level too', async () => {
-        const body = tentacool(11);
+        const body = tentacool(7);
         const { engine } = makeEngine(body, null);
 
         await itemHandler('joy_seed').useItem('joy_seed', body, engine);
 
-        expect(body.stats.level).toBe(12);
-        expect(body.moves).toEqual([...START_MOVES, 'Acid']);
+        expect(body.stats.level).toBe(8);
+        expect(body.moves).toEqual([...START_MOVES, 'Wrap']);
         expect(engine.getMoveLinks()).toEqual([false, false, false]);
     });
 });
@@ -297,8 +297,8 @@ function cappedTentacool(real: number, cap: number): DungeonEntity {
 
 describe('a capped body learns the moves of the levels it banks', () => {
     it('a Golden Seed: five banked levels, the same moves as uncapped, the body still at the cap', async () => {
-        const capped = cappedTentacool(17, 15);
-        const free = tentacool(17);
+        const capped = cappedTentacool(19, 15);
+        const free = tentacool(19);
         const cappedRun = makeEngine(capped, 'Supersonic');
         const freeRun = makeEngine(free, 'Supersonic');
 
@@ -307,28 +307,28 @@ describe('a capped body learns the moves of the levels it banks', () => {
 
         expect(capped.stats.level).toBe(15);
         expect(capped.stats.levelCap).toBe(15);
-        expect(capped.moves).toEqual(['Poison Sting', 'Wrap', 'Constrict', 'Bubble Beam']);
+        expect(capped.moves).toEqual(['Poison Sting', 'Bubble Beam', 'Constrict', 'Screech']);
         expect(capped.moves).toEqual(free.moves);
-        expect(cappedRun.asked).toEqual(['Wrap']);
+        expect(cappedRun.asked).toEqual(['Bubble Beam']);
     });
 
     it('experience: crossing a banked level offers its move', async () => {
-        const body = cappedTentacool(18, 15);
+        const body = cappedTentacool(19, 15);
         const { engine, store } = makeEngine(body, null);
 
-        for (let i = 0; i < 500 && (body.stats.xp ?? 0) < xpForLevel(19); i++) {
+        for (let i = 0; i < 500 && (body.stats.xp ?? 0) < xpForLevel(20); i++) {
             await engine.awardSharedExperience({ speciesName: 'Tentacruel', level: 40 }, 1);
         }
 
         expect(body.stats.level).toBe(15);
-        expect(body.moves).toContain('Bubble Beam');
+        expect(body.moves).toContain('Screech');
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.exp.level-up-banked',
-            expect.objectContaining({ level: 19 }),
+            expect.objectContaining({ level: 20 }),
         );
         expect(store.addMessage).toHaveBeenCalledWith(
             'dungeon.log.move.learned',
-            expect.objectContaining({ move: 'Bubble Beam' }),
+            expect.objectContaining({ move: 'Screech' }),
         );
     });
 });

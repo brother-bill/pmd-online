@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 17;
+const PINNED_GENERATOR_VERSION = 18;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -109,6 +109,10 @@ const PINNED: Record<string, number> = {
     // seed becomes a layout seed on the server), so no floor built from a
     // layout seed moved and no hash below did. The version moved alone, for
     // what a public seed names: generator-version.layout-salt.spec.ts.
+    // v18 (#6785): wild movesets roll over each species' modern level-up
+    // list instead of the Explorers table. The fingerprint's probe moveset
+    // is a fixed list, so no hash below moved; the version moved for the
+    // real bodies, which know other moves on the same floors.
     'tiny-woods@3#123456789': 1312936078,
     'surrounded-sea@1#-42': 1963310448,
     'sky-tower@5#1592594996': 3529741435,
