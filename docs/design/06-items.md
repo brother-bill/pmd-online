@@ -998,9 +998,9 @@ language packs for lookalike text:
   picks one up (`pp-restore.ts`, the juice bar, `reviveFromHeldSeed`,
   `itemRevivesTeammate`, `isSupportiveEffect`, `hostResolvesItem`). The
   Wander Gummi keeps `apply-status: blinker`, which already does what it
-  does. `executeEffect` keeps its default branch for the kind, so a
-  lookalike does nothing until its block lands; none can be found before
-  then. `townUseKind` gives the kind no use in town.
+  does. `executeEffect`'s `lookalike` case runs `lookalike-effects.ts`
+  (below); the Dough Seed is still refused there until its block lands.
+  `townUseKind` gives the kind no use in town.
 - `HeldBonuses`: `foesTargetFirst` (Gaggle), `bagTurnsSticky` (No-Slip),
   `hidesOnMap` and `blindsNonLeader` (Y-Ray), with `minimapHidesFor()`
   beside `minimapRevealsFor()`.
@@ -1073,11 +1073,50 @@ returns, the Wares, the juice bar, the café's dishes and meals, the craft
 outputs, the buried loot table, the deposit boxes, the market and board
 tables, and every floor pool and the treasure sub-pool.
 
+### The bag-use effects (2026-12-15)
+
+`features/dungeon/lib/turn-system/lookalike-effects.ts`, from
+`executeEffect`'s `lookalike` case. Each is Explorers of Sky's, read off
+the Mystery Dungeon Wiki's item pages. The +5 a berry, seed or drink gives
+as it is eaten from the bag stays `fillBellyFromEating`'s
+(`fillsBellyWhenEaten`), so no throw fills a belly.
+
+| Item | Eaten or used | Thrown |
+|---|---|---|
+| Oren Berry | the eater takes 10 (`lookalike.hurt`); +5 | the target takes 10; a knock-out is the thrower's, and on a party floor the host counts it as the hit's damage |
+| Via Seed | "See-ya!", then the Warp Seed's warp; +5 | the target says it and warps (not a host-owned foe on a puppet's board) |
+| Mix Elixir | a Linoone (a regional forme too): all PP; anyone else: `nothing-for`; +5 either way | not thrown |
+| Gravelyrock | +11 belly for anyone (Sky's Fullness +11; the row says 10), max belly +5 eaten full (the apples' rule); a Sudowoodo or Bonsly also gets +10 IQ, anyone else `nothing-for` | not thrown |
+| Gone Pebble | the three sobbing lines, then Endure; no belly | 10 damage, lobbed |
+| Wander Gummi | Blinker; no belly (Fullness 0), no IQ | not thrown |
+| Reviser Seed | eaten: +5, nothing else | not thrown |
+| Plain Seed | +5 (`heal-belly`) | caught |
+
+- **Faints.** An eater its own Oren Berry knocks out goes down in the
+  turn's `settleFaints`, as recoil does, and a Cheek Pouch does not heal
+  it back. A thrown one runs the defeat pipeline with the thrower as
+  killer.
+- **IQ.** The Gravelyrock emits `ITEM_IQ_GAIN` for its species only, and
+  `SaveService.gummiGainFor` asks the same gate (`speciesIqGain` in
+  `pmd-gummi.ts`, over `species-gate.ts`). `feedGummi` refuses anything but
+  a Gummi, so the home bag never feeds one. A seeded run writes nothing.
+- **The Reviser Seed** never stands in for a Reviver Seed:
+  `TurnEngine.nextReviverSeed` names its seeds by id.
+- **The picker.** The Mix Elixir keeps its disguise (owner, 2026-12-15):
+  every row is the Max Elixir's PP row, a Linoone's or not, as Explorers of
+  Sky shows nothing that would tell them apart.
+- **Where it resolves.** None is host-resolved (`hostResolvesItem`): the
+  HP, PP, belly, warp and Endure of a bag use are the owner's, as the
+  other non-host items' are.
+
 ### Open items
 
-- #6643 Each variant's effect in the executor, with the log lines above:
-  Oren Berry, Mix Elixir, Gravelyrock, Gone Pebble, Via Seed, Reviser Seed
-  (eaten from the bag; held, it is done) and Dough Seed.
+- #6643 done: the bag-use effects (the Oren Berry, Via Seed, Mix Elixir,
+  Gravelyrock, Gone Pebble and Reviser Seed eaten from the bag), below.
+- #6643 The Dough Seed's effect.
+- #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
+  "nothing" for any other eater; the game fills 11 for anyone
+  (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
 - #6643 done: the held lookalikes' readers (Gaggle targeting, No-Slip
   stickiness, the Y-Ray Specs on the minimap and on a non-leader holder),
   and the Reviser Seed held by an Item Master ally.
