@@ -511,6 +511,26 @@
           "rotation": 0,
           "visible": true,
           "point": true
+        },
+        {
+          "id": 47,
+          "name": "board",
+          "type": "",
+          "x": 236,
+          "y": 174,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 48,
+          "name": "trailhead",
+          "type": "",
+          "x": 476,
+          "y": 196,
+          "point": true,
+          "rotation": 0,
+          "visible": true
         }
       ]
     },
@@ -533,6 +553,6 @@
       ]
     }
   ],
-  "nextobjectid": 47,
+  "nextobjectid": 49,
   "nextlayerid": 5
 }

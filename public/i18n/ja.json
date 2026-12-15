@@ -9961,7 +9961,13 @@
                 "retry": "もういちど",
                 "roster": "{{world}}に だれが いる？",
                 "sign-in": "サインイン",
-                "stats": "ゲーム ぜんたい"
+                "stats": "ゲーム ぜんたい",
+                "party-in": "パーティは {{world}}に います",
+                "party-full": "パーティは {{world}}に います（まんいん）",
+                "move": "{{world}}に いどう",
+                "moving": "{{world}}に いどうしています…",
+                "move-full": "つく まえに {{world}}が まんいんに なりました。いまも {{here}}に います",
+                "move-failed": "{{world}}に いけませんでした。いまも {{here}}に います"
             },
             "lobby": {
                 "heading": "ワールド いちらん",
@@ -9969,7 +9975,8 @@
                 "switch": "{{world}}に いどう",
                 "recommended": "おすすめ",
                 "full": "まんいん",
-                "closed": "しまっています"
+                "closed": "しまっています",
+                "party": "パーティ：{{count}}にん"
             },
             "roster": {
                 "title": "いま いる ひと",
@@ -16805,6 +16812,12 @@
                     "1": "もうすぐ てっぺん！ もうすぐ てっぺんで もう 1ねんに なるけど。",
                     "2": "かいだんは くもの うえまで つづいてる。あした つくよ。たぶん。"
                 }
+            },
+            "board": {
+                "name": "けいじばん"
+            },
+            "trailhead": {
+                "name": "たんけんに でかける"
             }
         },
         "regionIcon": {
@@ -18747,7 +18760,10 @@
                 "pickup": "{{name}}は {{item}}を ひろった！",
                 "bad-dreams": "{{name}}は {{source}}の {{ability}}に うなされている！",
                 "liquid-ooze": "{{name}}は {{source}}の {{ability}}を すいとってしまった！",
-                "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！"
+                "terrified": "{{name}}の {{ability}}が あだとなった！ おびえてしまった！",
+                "avoided-teammate": "{{name}}の {{ability}}で なかまの わざを よみきった！ ダメージを うけない！",
+                "cured-teammate": "{{source}}の {{ability}}で {{name}}の じょうたいいじょうが なおった！",
+                "healed-teammate": "{{source}}の {{ability}}で {{name}}の HPが {{amount}} かいふくした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",
@@ -20724,7 +20740,16 @@
                 "no_answer": "返事なし",
                 "pending": "おさそい済み",
                 "ready": "じゅんびOK",
-                "you": "きみ"
+                "you": "きみ",
+                "in_dungeon_at": "{{place}}にいるので来られない"
+            },
+            "join": {
+                "one": "{{place}}の{{name}}に合流",
+                "many": "{{place}}の{{name}}たち（+{{others}}）に合流",
+                "party": "パーティに合流",
+                "aria": "{{label}}（進行中の探検：{{members}}）",
+                "party_aria": "{{label}}（進行中の探検・{{floor}}：{{members}}）",
+                "separator": "、"
             }
         },
         "kicker": {

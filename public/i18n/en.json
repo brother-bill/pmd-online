@@ -520,7 +520,8 @@
                 "declined": "Declined",
                 "busy": "Busy",
                 "full": "Party full",
-                "no_answer": "No answer"
+                "no_answer": "No answer",
+                "in_dungeon_at": "In {{place}}, will not come"
             },
             "none": "No team yet. Take the quiz first!",
             "invite": "Invite",
@@ -529,7 +530,15 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "pad_hint": "({{button}})"
+            "pad_hint": "({{button}})",
+            "join": {
+                "one": "Join {{name}} in {{place}}",
+                "many": "Join {{name}} +{{others}} in {{place}}",
+                "party": "Join your party",
+                "aria": "{{label}}, a run in progress with {{members}}",
+                "party_aria": "{{label}}, a run in progress on {{floor}} with {{members}}",
+                "separator": ", "
+            }
         },
         "filter": {
             "label": "Filter",
@@ -11756,7 +11765,13 @@
                 "retry": "Try again",
                 "roster": "Who's in {{world}}",
                 "sign-in": "Sign in",
-                "stats": "Across the whole game"
+                "stats": "Across the whole game",
+                "party-in": "Your party is in {{world}}",
+                "party-full": "Your party is in {{world}}, which is full",
+                "move": "Move to {{world}}",
+                "moving": "Moving to {{world}}…",
+                "move-full": "{{world}} filled up before you got there; you're still in {{here}}",
+                "move-failed": "Couldn't reach {{world}}; you're still in {{here}}"
             },
             "lobby": {
                 "heading": "Worlds",
@@ -11764,7 +11779,8 @@
                 "switch": "Switch to {{world}}",
                 "recommended": "Recommended",
                 "full": "Full",
-                "closed": "Closed"
+                "closed": "Closed",
+                "party": "Your party: {{count}}"
             },
             "roster": {
                 "title": "Who's here",
@@ -17577,6 +17593,12 @@
                     "1": "We're a hundred and eight. We're fine. Nobody asks how we're fine.",
                     "2": "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult."
                 }
+            },
+            "board": {
+                "name": "Notice Board"
+            },
+            "trailhead": {
+                "name": "Set Out Exploring"
             }
         },
         "evolution": {
@@ -19214,7 +19236,10 @@
                 "pickup": "{{name}} picked up {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
                 "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
-                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!"
+                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!",
+                "avoided-teammate": "{{name}}'s {{ability}} read its teammate's move. It wasn't hurt!",
+                "cured-teammate": "{{source}}'s {{ability}} cured {{name}}'s condition!",
+                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

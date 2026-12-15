@@ -9961,7 +9961,13 @@
                 "retry": "Reintentar",
                 "roster": "Quién está en {{world}}",
                 "sign-in": "Iniciar sesión",
-                "stats": "En todo el juego"
+                "stats": "En todo el juego",
+                "party-in": "Tu equipo está en {{world}}",
+                "party-full": "Tu equipo está en {{world}}, que está lleno",
+                "move": "Ir a {{world}}",
+                "moving": "Yendo a {{world}}…",
+                "move-full": "{{world}} se llenó antes de que llegaras; sigues en {{here}}",
+                "move-failed": "No se pudo llegar a {{world}}; sigues en {{here}}"
             },
             "lobby": {
                 "heading": "Mundos",
@@ -9969,7 +9975,8 @@
                 "switch": "Cambiar a {{world}}",
                 "recommended": "Recomendado",
                 "full": "Lleno",
-                "closed": "Cerrado"
+                "closed": "Cerrado",
+                "party": "Tu equipo: {{count}}"
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -16805,6 +16812,12 @@
                     "1": "¡Ya casi estoy arriba! Llevo un año casi arriba.",
                     "2": "Los Escalones siguen más allá de las nubes. Mañana llego. Seguramente."
                 }
+            },
+            "board": {
+                "name": "Tablón de anuncios"
+            },
+            "trailhead": {
+                "name": "Salir a explorar"
             }
         },
         "regionIcon": {
@@ -18747,7 +18760,10 @@
                 "pickup": "¡{{name}} recogió {{item}}!",
                 "bad-dreams": "¡{{name}} sufre por {{ability}} de {{source}}!",
                 "liquid-ooze": "¡{{name}} absorbió {{ability}} de {{source}}!",
-                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!"
+                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!",
+                "avoided-teammate": "¡{{ability}} de {{name}} anticipó el movimiento de su compañero y no sufrió daño!",
+                "cured-teammate": "¡{{ability}} de {{source}} curó el estado de {{name}}!",
+                "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -20724,7 +20740,16 @@
                 "no_answer": "Sin respuesta",
                 "pending": "Invitación enviada",
                 "ready": "Listo",
-                "you": "Tú"
+                "you": "Tú",
+                "in_dungeon_at": "En {{place}}, no vendrá"
+            },
+            "join": {
+                "one": "Unirse a {{name}} en {{place}}",
+                "many": "Unirse a {{name}} +{{others}} en {{place}}",
+                "party": "Unirse a tu grupo",
+                "aria": "{{label}}: una expedición en curso con {{members}}",
+                "party_aria": "{{label}}: una expedición en curso en {{floor}} con {{members}}",
+                "separator": ", "
             }
         },
         "kicker": {

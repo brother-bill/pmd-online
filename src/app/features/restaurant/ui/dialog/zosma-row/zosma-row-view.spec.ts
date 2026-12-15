@@ -9,6 +9,7 @@ import {
     worldClosed,
     worldCountTone,
     worldFull,
+    worldHasRoom,
     worldList,
     worldListHome,
     zosmaRowView,
@@ -40,6 +41,7 @@ function input(overrides: Partial<ZosmaRowInput>): ZosmaRowInput {
         rosterSize: 0,
         directory: [ZOSMA],
         requested: 'auto',
+        partyWorld: null,
         ...overrides,
     };
 }
@@ -214,24 +216,24 @@ describe('the list of worlds (owner 2026-12-09: every world, one Join each)', ()
 
     it('lists one world on its own, recommended, so its entry is its one Join', () => {
         expect(list({ directory: [ZOSMA] })).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'join', recommended: true },
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'join', recommended: true, party: 0 },
         ]);
         expect(list({ directory: [ZOSMA], state: { state: 'in' }, worldId: 'zosma', rosterSize: 23 })).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'here', recommended: false },
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'here', recommended: false, party: 0 },
         ]);
     });
 
     it('keeps a full Zosma beside Chertan (the relay sends it open: false), marked Full', () => {
         expect(list({ directory: [ZOSMA_FULL, CHERTAN] })).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, state: 'full', recommended: false },
-            { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, state: 'join', recommended: true },
+            { id: 'zosma', name: 'Zosma', population: 50, capacity: 50, state: 'full', recommended: false, party: 0 },
+            { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, state: 'join', recommended: true, party: 0 },
         ]);
     });
 
     it('keeps a closed world, marked Closed and never recommended', () => {
         expect(list({ directory: [ZOSMA, CLOSED] })).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'join', recommended: true },
-            { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, state: 'closed', recommended: false },
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'join', recommended: true, party: 0 },
+            { id: 'chertan', name: 'Chertan', population: 4, capacity: 50, state: 'closed', recommended: false, party: 0 },
         ]);
     });
 
@@ -258,8 +260,8 @@ describe('the list of worlds (owner 2026-12-09: every world, one Join each)', ()
         expect(
             list({ directory: [ZOSMA, CHERTAN], state: { state: 'in' }, worldId: 'chertan', rosterSize: 6 }),
         ).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'switch', recommended: false },
-            { id: 'chertan', name: 'Chertan', population: 6, capacity: 50, state: 'here', recommended: false },
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'switch', recommended: false, party: 0 },
+            { id: 'chertan', name: 'Chertan', population: 6, capacity: 50, state: 'here', recommended: false, party: 0 },
         ]);
         expect(
             list({ directory: [ZOSMA_FULL, CHERTAN], state: { state: 'in' }, worldId: 'chertan', rosterSize: 4 })?.[0]
@@ -271,9 +273,9 @@ describe('the list of worlds (owner 2026-12-09: every world, one Join each)', ()
         expect(
             list({ directory: [ZOSMA], state: { state: 'in' }, worldId: 'regulus', rosterSize: 2 }),
         ).toEqual([
-            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'switch', recommended: false },
+            { id: 'zosma', name: 'Zosma', population: 23, capacity: 50, state: 'switch', recommended: false, party: 0 },
             // Not listed, so named from its id, as the head line names it.
-            { id: 'regulus', name: 'Regulus', population: 2, capacity: 50, state: 'here', recommended: false },
+            { id: 'regulus', name: 'Regulus', population: 2, capacity: 50, state: 'here', recommended: false, party: 0 },
         ]);
     });
 
@@ -297,6 +299,111 @@ describe('the list of worlds (owner 2026-12-09: every world, one Join each)', ()
         expect(worldListHome(list({ directory: [ZOSMA_FULL, CHERTAN] })!)).toBe(1);
         expect(worldListHome(list({ directory: [ZOSMA, CHERTAN], state: { state: 'in' }, worldId: 'chertan', rosterSize: 4 })!)).toBe(1);
         expect(worldListHome(list({ directory: [ZOSMA_FULL, { ...CHERTAN, population: 50, open: false }] })!)).toBe(0);
+    });
+});
+
+describe('the party’s world (doc 50 §7a.2, #6464)', () => {
+    const CLOSED = { ...CHERTAN, open: false };
+    const CHERTAN_FULL = { ...CHERTAN, population: 50, open: false };
+    const inZosma = { state: { state: 'in' } as const, worldId: 'zosma', rosterSize: 23 };
+    const partyIn = (worldId: string, members = 2) => ({ worldId, members });
+
+    it('recommends the party’s world outside a world when it has room, and a plain Join lands there', () => {
+        const row = { directory: [ZOSMA, CHERTAN], partyWorld: partyIn('chertan') };
+        expect(view(row)).toEqual({ kind: 'join', worldId: 'chertan', name: 'Chertan', population: 4, capacity: 50 });
+        expect(list(row)!.filter(entry => entry.recommended).map(entry => entry.id)).toEqual(['chertan']);
+    });
+
+    it('recommends auto’s pick (the fullest with room) when the party has no world', () => {
+        expect(view({ directory: [ZOSMA, CHERTAN] })).toMatchObject({ kind: 'join', worldId: 'zosma' });
+        expect(list({ directory: [ZOSMA, CHERTAN] })!.filter(entry => entry.recommended).map(entry => entry.id)).toEqual([
+            'zosma',
+        ]);
+    });
+
+    it('falls back to auto’s pick when the party’s world is full, closed or not listed', () => {
+        for (const directory of [[ZOSMA, CHERTAN_FULL], [ZOSMA, CLOSED], [ZOSMA]]) {
+            expect(view({ directory, partyWorld: partyIn('chertan') })).toMatchObject({ kind: 'join', worldId: 'zosma' });
+        }
+    });
+
+    it('asks for the party’s world by id before the directory answers', () => {
+        expect(view({ directory: undefined, partyWorld: partyIn('chertan') })).toEqual({
+            kind: 'join',
+            worldId: 'chertan',
+            name: 'Chertan',
+            population: null,
+            capacity: 50,
+        });
+        expect(view({ directory: undefined })).toMatchObject({ worldId: null, name: 'Zosma' });
+    });
+
+    it('offers the party’s world as the next after a refused join, when it has room', () => {
+        const denebola = { id: 'denebola', name: 'Denebola', population: 1, capacity: 50, open: true };
+        expect(
+            view({
+                directory: [ZOSMA_FULL, CHERTAN, denebola],
+                state: { state: 'refused', reason: 'full' },
+                requested: 'zosma',
+                partyWorld: partyIn('denebola'),
+            }),
+        ).toMatchObject({ kind: 'full', next: { id: 'denebola' } });
+    });
+
+    it('offers the move from another world when the party’s world has room', () => {
+        expect(view({ ...inZosma, directory: [ZOSMA, CHERTAN], partyWorld: partyIn('chertan') })).toEqual({
+            kind: 'in',
+            name: 'Zosma',
+            population: 23,
+            capacity: 50,
+            party: { worldId: 'chertan', name: 'Chertan', state: 'move' },
+        });
+        // A move is offered from inside a world only, never as a recommendation.
+        expect(list({ ...inZosma, directory: [ZOSMA, CHERTAN], partyWorld: partyIn('chertan') })!.some(e => e.recommended)).toBe(
+            false,
+        );
+    });
+
+    it('offers no move when the party’s world is ours, closed or unlisted, and only says so when it is full', () => {
+        expect(view({ ...inZosma, directory: [ZOSMA, CHERTAN], partyWorld: partyIn('zosma', 3) })).not.toHaveProperty('party');
+        expect(view({ ...inZosma, directory: [ZOSMA, CLOSED], partyWorld: partyIn('chertan') })).not.toHaveProperty('party');
+        expect(view({ ...inZosma, directory: [ZOSMA], partyWorld: partyIn('chertan') })).not.toHaveProperty('party');
+        expect(view({ ...inZosma, directory: undefined, partyWorld: partyIn('chertan') })).not.toHaveProperty('party');
+        expect(view({ ...inZosma, directory: [ZOSMA, CHERTAN_FULL], partyWorld: partyIn('chertan') })).toMatchObject({
+            party: { worldId: 'chertan', name: 'Chertan', state: 'full' },
+        });
+        expect(view({ ...inZosma, directory: [ZOSMA, CHERTAN] })).not.toHaveProperty('party');
+    });
+
+    it('carries a move under way in place of the offer, and a refused one beside it', () => {
+        const row = { ...inZosma, directory: [ZOSMA, CHERTAN], partyWorld: partyIn('chertan') };
+        const moving = view({ ...row, move: { to: 'chertan', state: 'moving' } });
+        expect(moving).toMatchObject({ move: { name: 'Chertan', state: 'moving' } });
+        expect(moving).not.toHaveProperty('party');
+        expect(view({ ...row, move: { to: 'chertan', state: 'full' } })).toMatchObject({
+            party: { state: 'move' },
+            move: { name: 'Chertan', state: 'full' },
+        });
+        expect(view({ ...row, move: { to: 'chertan', state: 'failed' } })).toMatchObject({ move: { state: 'failed' } });
+    });
+
+    it('counts the party on its world’s entry only, ourselves included when we are there', () => {
+        const parties = (overrides: Partial<ZosmaRowInput>) =>
+            list({ directory: [ZOSMA, CHERTAN], ...overrides })!.map(entry => [entry.id, entry.party]);
+        expect(parties({ partyWorld: partyIn('chertan') })).toEqual([['zosma', 0], ['chertan', 2]]);
+        expect(parties({ ...inZosma, partyWorld: partyIn('zosma', 3) })).toEqual([['zosma', 3], ['chertan', 0]]);
+        expect(parties({})).toEqual([['zosma', 0], ['chertan', 0]]);
+        // A world joined by name, unlisted, still carries the party there.
+        expect(
+            list({ directory: [ZOSMA], state: { state: 'in' }, worldId: 'regulus', rosterSize: 2, partyWorld: partyIn('regulus') })!
+                .map(entry => [entry.id, entry.party]),
+        ).toEqual([['zosma', 0], ['regulus', 2]]);
+    });
+
+    it('has room below the cap and not closed', () => {
+        expect(worldHasRoom(CHERTAN)).toBe(true);
+        expect(worldHasRoom(CHERTAN_FULL)).toBe(false);
+        expect(worldHasRoom(CLOSED)).toBe(false);
     });
 });
 
