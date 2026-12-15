@@ -6675,6 +6675,12 @@
             "bidoof-savings-taken": {
                 "1": "Se llevaron los ahorros de toda la vida de un Bidoof. …Sensato. Yo se lo habría aconsejado.",
                 "2": "¡Todos sus ahorros! Todos. Y ni un Poké gastado en mi puesto."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Ochenta.",
+                "2": "Setenta y cinco.",
+                "3": "…Ochenta, entonces.",
+                "4": "Vale."
             }
         },
         "grant": {
@@ -16633,6 +16639,11 @@
                 "open": {
                     "1": "La campana agrietada de Ho-Oh cuelga junto al viejo pozo.",
                     "2": "Es de Ho-Oh, de la torre que ardió. {{partner}} la colgó allí la mañana en que bajasteis al Barranco."
+                }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "El Monte Glacial Gigante ahora canta de noche. Su Estribillo volvió a casa. El señor Ala-snf-kazam ha vuelto. Tengo una bufanda. No tiene nada que ver. De: Cubchoo"
                 }
             }
         },
