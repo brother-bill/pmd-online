@@ -348,6 +348,26 @@ describe('DungeonPlayer click-walk hooks', () => {
             expect(landed).toHaveBeenCalledExactlyOnceWith({ x: 5, y: 6 });
             view.teardown();
         });
+
+        it('onStepCounted hears the same landings, right after onStepLanded (doc 91 §2.2)', () => {
+            const view = makePlayer({ walls: ['5,4'] });
+            const order: string[] = [];
+            view.player.onStepLanded = () => order.push('landed');
+            view.player.onStepCounted = () => order.push('counted');
+            view.cursors.up.isDown = true; // into the wall: no step
+            view.settle();
+            view.cursors.up.isDown = false;
+            const plan = [
+                { dx: 1, dy: 0 },
+                { dx: 0, dy: 1 },
+            ];
+            view.player.autoStep = () => plan.shift() ?? null;
+            view.settle();
+            view.settle();
+            view.settle();
+            expect(order).toEqual(['landed', 'counted', 'landed', 'counted']);
+            view.teardown();
+        });
     });
 
     describe('faceToward', () => {

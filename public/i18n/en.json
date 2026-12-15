@@ -8699,6 +8699,25 @@
                 "emptyKind": "{{kind}}: nothing matches “{{query}}”.",
                 "count": "Matches: {{count}}",
                 "done": "Done"
+            },
+            "eggs": {
+                "tab": "Eggs",
+                "note": "Steps only count in your bag.",
+                "empty": "No Egg is waiting here.",
+                "inBag": "Your Egg is in your bag.",
+                "takeAlong": "Take along",
+                "takeAlongAria": "Take the Egg along in your bag",
+                "leaveHere": "Leave here",
+                "leaveHereAria": "Leave the Egg here with Kangaskhan",
+                "left": "Kangaskhan: “I'll keep your Egg safe.”",
+                "stayed": "The Egg stayed in your bag.",
+                "took": "The Egg is in your bag now.",
+                "state": {
+                    "steps": "Walked {{steps}} of {{goal}} steps",
+                    "due": "Can hatch from {{when}}",
+                    "time": "Waiting to hear the time",
+                    "ready": "Ready to hatch!"
+                }
             }
         },
         "bag": {
@@ -20095,6 +20114,10 @@
             },
             "seeded": {
                 "reached-end": "The last floor's stairs lead out. The descent is done!"
+            },
+            "egg": {
+                "moved": "Your Egg moved!",
+                "kept": "You hold on to the {{item}}."
             }
         },
         "hud": {
