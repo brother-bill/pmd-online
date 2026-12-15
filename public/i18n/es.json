@@ -9961,7 +9961,13 @@
                 "retry": "Reintentar",
                 "roster": "Quién está en {{world}}",
                 "sign-in": "Iniciar sesión",
-                "stats": "En todo el juego"
+                "stats": "En todo el juego",
+                "party-in": "Tu equipo está en {{world}}",
+                "party-full": "Tu equipo está en {{world}}, que está lleno",
+                "move": "Ir a {{world}}",
+                "moving": "Yendo a {{world}}…",
+                "move-full": "{{world}} se llenó antes de que llegaras; sigues en {{here}}",
+                "move-failed": "No se pudo llegar a {{world}}; sigues en {{here}}"
             },
             "lobby": {
                 "heading": "Mundos",
@@ -9969,7 +9975,8 @@
                 "switch": "Cambiar a {{world}}",
                 "recommended": "Recomendado",
                 "full": "Lleno",
-                "closed": "Cerrado"
+                "closed": "Cerrado",
+                "party": "Tu equipo: {{count}}"
             },
             "roster": {
                 "title": "Quién está aquí",

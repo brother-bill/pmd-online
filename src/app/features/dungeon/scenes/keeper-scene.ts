@@ -6,7 +6,7 @@ import type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection } from './
 
 /** The runner's staging contract lives with its one executor (`floor-staging.ts`); re-exported for every spec and scene that reads it here. */
 export type { KeeperActorId, KeeperFaceTarget, KeeperStagingDirection };
-import type { StoryLine, StorySpeaker, StoryTextResult } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
+import type { StoryLine, StorySpeaker, StoryTextResult, StoryVoice } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { speakerOf, type StoryScript, type StorySpeakerInfo } from '../../story/lib/story-script';
 import { BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossOutroTrack } from '../../../shared/config/music-registry';
 import type { AmbienceId } from '../../../core/services/ambience/ambience-registry';
@@ -133,6 +133,12 @@ export interface KeeperLine {
      * no one, but the thinker is still on stage.
      */
     thought?: true;
+    /**
+     * Whose voice it is said in (`StoryLine.voice`, doc 71 §5): a Loyal
+     * Three's `bound` voice while its chain holds, its own `free` one
+     * between the snap and the re-forming.
+     */
+    voice?: StoryVoice;
 }
 
 /**
@@ -773,7 +779,8 @@ export function keeperCastMember(spec: KeeperSceneSpec, who: KeeperSpeaker): Kee
 
 function lineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {
     const said = spokenLineFor(ctx, spec, line);
-    return line.thought ? { ...said, thought: true } : said;
+    if (!line.thought && !line.voice) return said;
+    return { ...said, ...(line.thought ? { thought: true } : {}), ...(line.voice ? { voice: line.voice } : {}) };
 }
 
 function spokenLineFor(ctx: BossEncounterContext, spec: KeeperSceneSpec, line: KeeperLine): StoryLine {

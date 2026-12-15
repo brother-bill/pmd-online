@@ -216,7 +216,8 @@ listed under Open items.
   closed is `open: false` with room (`worldFull` / `worldClosed` in
   `zosma-row-view.ts`). Play Together lists every world the directory
   lists, full and closed ones disabled with their state in words, and
-  marks the one `auto` would pick as Recommended, so each world has one
+  marks the one `auto` would pick as Recommended (the party's world
+  instead when it has room, §7a.2), so each world has one
   Join (owner 2026-12-09: a full Zosma used to vanish from the list).
 - **`hello.world = 'auto'`** puts the player in the fullest world that still
   has room. Naming a world asks for that one, and gets `refuse{full}` if it
@@ -719,9 +720,10 @@ or Team Talk needs.
   sender's world. Join-by-code can join someone in Chertan while you are in
   Zosma. Then party presence still shows each of you to the other (P2P),
   and strangers see only their own world. **Decided (#1114): no automatic
-  world move in phase 1.** Moving someone between worlds unasked is the
-  kind of surprise this phase avoids, and the fallback is correct, only
-  less social.
+  world move.** Moving someone between worlds unasked is the kind of
+  surprise this design avoids. Since #6464 the Zosma row offers the move
+  and the player presses it ("Shipped (#6464)" below); nothing moves anyone
+  without a press.
 - **Shipped (1b-9).** What the build settled beyond the text above:
   - `PartyInviteService` (`features/multiplayer/services/`) owns both ends and is
     built by `PhaserGameComponent`, like `PartyRejoinService`, because an
@@ -748,6 +750,34 @@ or Team Talk needs.
     once the inviter's own presence is admitted. If neither happens within
     `partyFullRefusalWindowMs`, nothing is sent, and the inviter reads "no
     answer".
+- **Shipped (#6464): the Zosma row shows the party's world and offers the
+  move.** The row heads Play Together's Party tab and Who's here
+  (`features/restaurant/ui/dialog/zosma-row/`), and reads
+  `PartySessionService.partyWorld()` (§7.2) and `worldMove()` (§4). What the
+  build settled:
+  - "Has room" is the directory's: below the cap and not closed
+    (`worldHasRoom`). A party world the directory does not list, or lists
+    closed, offers nothing; its entry still says the party is there.
+  - The party's world's entry in the list says "Your party: 2" (the members
+    seated there, ourselves included) in words inside its button, never by
+    color alone (WCAG 1.4.1).
+  - Outside a world, the party's world is the one marked Recommended when
+    it has room, in place of `autoWorld`'s fullest (`preferredWorld`), and
+    so is the next world offered after a refused join. Before the directory
+    answers, the head's one Join asks for the party's world by id; a full
+    one is refused into the full face, which offers the next.
+  - Inside another world, a line "Your party is in Chertan" and a "Move to
+    Chertan" button in the row's actions. When the party's world is full
+    the line says so ("…, which is full") and there is no button. The world
+    we are in is never offered.
+  - Move and the list's Switch both call `moveWorld(id)` (through the
+    online-play gate, as Join does), so the seat here is kept until the new
+    world welcomes. While the move is under way the status line says
+    "Moving to Chertan…" and the offer steps aside. Refused as full, the
+    status line, a polite live region, says "Chertan filled up before you
+    got there; you're still in Zosma"; any other failure says it could not
+    reach Chertan. Either outcome asks the directory again, so the offer
+    reads today's counts.
 - **Shipped (#6461): Invite and Mute & hide on the player card.** The card on
   a stranger's ghost (`features/town/ui/player-card/`) offers the roster
   row's two actions, in the roster's words. What the build settled:
@@ -1259,7 +1289,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | Invite to someone away, busy or at a table | "is busy" in the inviter's roster | `pInviteRe{busy}` without a prompt (§7a.2) |
 | Invite accepted but the party is full | The invitee's prompt reads today's `story.party.full`; the inviter sees "party is full" | `refusedFull`, then `pInviteRe{full}` |
 | Invite from a muted player | Nothing, on either side | Silently declined (§10.3) |
-| A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them | §7a.2, no automatic world move |
+| A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them. The Zosma row says "Your party is in Chertan" and offers "Move to Chertan" when it has room, or says it is full; a move refused as full leaves the player where they were, and the row says so | §7a.2: `partyWorld()` and `moveWorld`, no automatic world move |
 | A member elsewhere in town when the run starts | "Your party is entering Tiny Woods: Follow / Stay" | §7a.5 |
 | Join finds no run (the run ended, or nobody answers in time) | After "Asking your party where their run is…", the square says "Your party could not be reached, or is no longer in a run." (`story.hub.party.join.not_found`), and the player stays in the square | The gate's Join asks `locatePartyRun`, which resolves null after `partyWhereaboutsWaitMs` or as soon as the party is left (§7a.5, #6463) |
 | Reload mid-dungeon | Back in the party's run (today's rejoin), world away. At the run's end, back in Zosma | §7a.6 |
@@ -1421,9 +1451,12 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   in progress, and the square follows the chosen run through
   `PartyRejoinService.locatePartyRun` (the §7a.5 "Shipped (#6463)" bullet).
 - #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
-  Party presence carries which world each member is in (`wld`, §7.2), and
-  `PartySessionService.partyWorld()` names the party's world, but nothing
-  offers the move yet; a player switches worlds by hand from the Zosma row.
+  Party presence carries which world each member is in (`wld`, §7.2),
+  `PartySessionService.partyWorld()` names the party's world, and the Zosma
+  row recommends it, counts the party on its entry and offers the move from
+  another world ("Shipped (#6464)" in §7a.2). What is left is the prompt in
+  town: a player standing in the square of another world is not told until
+  they open Play Together or Who's here.
 - none (an owner call that has not been made, §15 phase 4) Table games
   visible in the world: spectating a Play Yard table from the room.
 - none (not needed while one pod holds every world, §3.4) Scaling the relay
