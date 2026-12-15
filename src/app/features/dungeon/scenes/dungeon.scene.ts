@@ -200,7 +200,7 @@ import {
     teachMoveFromTm,
     type CappedRosterEntry,
 } from '../lib/progression';
-import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { canZoomDungeon, getItemDef, isEggItem, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
@@ -399,6 +399,8 @@ import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/s
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { CARRIED_EGG } from '../../../core/services/town-ledger/carried-egg';
+import { EggWalk } from '../lib/egg-walk/egg-walk';
 import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
@@ -730,6 +732,10 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
+    /** The player's Egg, walked while the run's bag holds it (doc 91 §2.2). */
+    private readonly carriedEgg = inject(CARRIED_EGG);
+    /** This run's Egg walk: built at a fresh entry, written at each floor change and the run's end. */
+    private eggWalk?: EggWalk;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
@@ -3433,6 +3439,9 @@ export class DungeonScene extends BaseScene {
         // right button held; and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         this.pointerWalk?.bind(this.player);
+        // The Egg's walk (doc 91 §2.2): the leader's own landed steps, read
+        // live so a fresh entry's new walk hears them.
+        this.player.onStepCounted = () => this.eggWalk?.step();
         // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
         this.player.talkInstead = facing => this.talkFacing(facing);
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
@@ -3445,6 +3454,10 @@ export class DungeonScene extends BaseScene {
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.tutorialReturn = undefined;
+            // A new run walks its Egg from what the record says; whatever the
+            // last one still held is written first.
+            void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+            this.eggWalk = this.newEggWalk();
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             // …nor a resume's vitals or floor clock that a failed build never
@@ -5194,6 +5207,8 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        // The Egg's steps are written as the floor changes (doc 91 §2.2).
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         if (this.run.isTutorial?.()) {
             await this.advanceFloor();
             return;
@@ -6698,12 +6713,21 @@ export class DungeonScene extends BaseScene {
             return;
         }
         // A seeded run settles nothing for the same reason (doc 87 §4.1).
+        // Its Egg still walked (doc 91 §2.2: every dungeon counts).
         if (this.run.isSeeded?.()) {
+            await this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
             await this.finishSeededRun();
             return;
         }
         const rescueVisit = this.rescueVisit;
         const rescueSeed = this.run.runSeed();
+        // The Egg's steps are written as the run ends (doc 91 §2.2), and
+        // before the settlement moves the bag that carried it. The visit is
+        // taken first: one replaced during the write is not this return's.
+        if (this.eggWalk) {
+            await this.eggWalk.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+            if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
+        }
         while (this.pendingRescueCompletions?.size) {
             await Promise.all(this.pendingRescueCompletions.values());
             if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
@@ -15525,6 +15549,18 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(spawnX, spawnY);
     }
 
+    /**
+     * A run's Egg walk (doc 91 §2.2): it counts while this run's bag holds
+     * the Egg, and its one line is the log's "Your Egg moved!" (§9).
+     */
+    private newEggWalk(): EggWalk {
+        return new EggWalk(this.carriedEgg, {
+            carrying: () => this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            moved: () => this.dungeonTurnStore.addMessage('dungeon.log.egg.moved'),
+            failed: this.crashReports.reportRejection('dungeon/egg-walk'),
+        });
+    }
+
     protected override onShutdown(): void {
         this.sceneVisit = {};
         // The party session outlives this scene; a teammate's stair vote
@@ -15535,6 +15571,9 @@ export class DungeonScene extends BaseScene {
         this.withdrawRequestLeave();
         this.dungeonActionService.setInputGate(null);
         this.dungeonActionService.setStairsOffer(null);
+        // A run left another way (a Rest, a reload's teardown) keeps the
+        // Egg's steps too.
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
         this.bufferCancel?.dispose();

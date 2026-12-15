@@ -139,4 +139,27 @@ describe('giving a held item in a dungeon (doc 06 §3.5)', () => {
             expect(keys.filter(key => key.includes('mega'))).toEqual([]);
         });
     });
+
+    /**
+     * The Egg is walked in the bag (doc 91 §2.2, §8): an Egg given to hold
+     * or thrown onto the floor would not leave the dungeon in the bag, and
+     * an Egg not carried out is lost. Both are refused in words.
+     */
+    describe('the Egg stays in the bag', () => {
+        for (const action of [
+            { type: 'giveItem', itemKey: 'egg', targetId: 'player' },
+            { type: 'throwItem', itemKey: 'egg' },
+        ] as EntityAction[]) {
+            it(`${action.type} keeps it`, async () => {
+                const { engine, store, player } = fixture([action]);
+                store.addToInventory('egg', 1);
+                await engine.run();
+                expect(player.heldItem).toBeNull();
+                expect(store.inventory().filter(slot => slot.itemKey === 'egg')).toEqual([
+                    expect.objectContaining({ itemKey: 'egg', count: 1 }),
+                ]);
+                expect(store.messages().map(line => line.key)).toContain('dungeon.log.egg.kept');
+            });
+        }
+    });
 });
