@@ -464,8 +464,8 @@ start synchronously from a receipt. So an army fighter's moves are
   is a lookup.
 - **Until then (run core).** `armyMoves` takes the moves of the species'
   latest appearance in a shipped row at or before that bout, and otherwise
-  the moves of the row it was offered from. The shipped bank holds 387
-  species, and the pools are restricted to species it holds.
+  the moves of the row it was offered from. The shipped bank holds 391
+  species (2026-12-15), and the pools are restricted to species it holds.
 - ~~**Copies.**~~ The army fields one of each species (v2.1), so there are
   no copies to give a moveset; the generator's "later copies swap a move"
   rule stays on the opponent side.
@@ -2307,6 +2307,21 @@ that a bank ships for it.
   1d763771: 117 rows, 89920 sims, 320 candidates"; exhibition cards 99.9%
   repeat-free, army cards 100%, about 62 minutes on three shards. And
   `bank.v22a6528e.json` is gone. §9.5's curve was not re-measured on it.
+  - The same file was regenerated on 2026-12-15 with modern moves (#6785
+    part 4): `fighterMovePool` reads the last eight implemented moves of a
+    species' newest level-up list (`levelUpLearnset`, `defaultMovesetFrom`)
+    where it read the Explorers of Sky table, with no fallback. The
+    fingerprint's probe plays fixed literal movesets, so `simVersion` did not
+    move. `pnpm sim:colosseum bank --shards 3`: "simVersion 1d763771: 115
+    rows, 90896 sims, 331 candidates"; exhibition cards 92.2% repeat-free
+    (never more than one repeat), army cards 100%, about 67 minutes on three
+    shards. `calibrate` was not run: §13.2 no longer checks it. The army
+    run's moves come off these rows (§1.6), so they changed too.
+  - A run in progress does not survive it. `armyCard` re-deals the card
+    from the run seed and compares row ids, and on 2,000 run seeds not one
+    dealt the same card on the new rows as on the old. So every live army
+    run is called off on its next entry (`callOffArmyRun`), which pays back
+    the purse and the entry fee. None plays on with changed rows.
 - It was `22a6528e` before that (2026-12-09). Today's dungeon combat merges moved
   it from `52ff64a9`: strike accuracy and weather rules split into their own
   files (#2529), Meloetta's Relic Song forme switch (#2535, #2595) and the
