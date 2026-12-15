@@ -356,7 +356,39 @@ Docs and captures only:
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
-### 3.5 Entrance concepts (G-2, waiting for the owner)
+### 3.5 Entrance concepts (G-2, H2 picked, waiting for the owner's final word)
+
+**H2, cleaned up (the seventh round, fleet job 9934, 2026-12-15, #6763).**
+The owner picked H2, the grass lip ("almost there"), and kept everything
+about it: the spot, the grass lip, the two lamps over the opening, the
+unlit art lit by the game's lamps. Only the dirt and the pathway were to
+be cleaned: the earth walls and the steps in clean, hard-edged bands of 2
+to 3 tones like the square's houses, with no blotchy dark smudges or
+speckle, and the steps reading clearly as going down, each a little
+darker toward the opening. So:
+
+- **The walls are clean ledges.** CanyonCamp's strata are now read a row
+  at a time (each row's mean brightness, in the cliff's own 24-row ledge
+  rhythm), so every row of a wall face is one of its three tones: hard
+  horizontal bands, like the cliffs PMDO draws, with no blotch and no lone
+  pixel. The sixth round read them a pixel at a time and merged the result
+  (a 7×7 majority), which left the blotches the owner saw.
+- **The steps are clean slabs.** Each EoS step keeps its own row layout,
+  flipped to fall away: a dark edge line, two rows of the drop's shadow,
+  then the tread, each row one flat tone. EoS's joint marks, the speckle,
+  are gone. Each step sits one rung further down the stone ramp, from
+  `#f8f8a8` at the stair head to `#906830` by the opening, so the flight
+  darkens step by step into the black; the west wall's hard shadow stays,
+  one band darker, wider the deeper the step.
+- **Nothing else changed**: the spot, the hole's shape and size, the grass
+  lip, the opening, the lanterns and the banner are the sixth round's.
+- **Checked the same way**: the audit is clean (no color outside v5's
+  palette over 5,531 changed pixels, on the grid, nothing clipped, no stray
+  seam), and the in-game captures are in the records under
+  `records/review/guild-entrance-h2/` (`H2-day-play.png`,
+  `H2-night-play.png`, their `-crop2x` crops, the shipped square at the
+  same spot, `compare-H2.png`, and the 5327 fallback). At 2x the walls and
+  steps show hard bands only.
 
 The sixth round, fleet job 9931, 2026-12-15 (#6763). Docs, captures and
 the pipeline script only: no game code changed. **Nothing here is built
@@ -416,17 +448,19 @@ gate (owner, 2026-12-15).
     (`feature/zone/eos/g01p01a-png-878/frame0.png`), cleaned in the
     workbench as before. Each is cut 6 px narrower than the one before
     (48, 42, 36, 30, 24) and flipped so it falls away from the player. Its
-    own light, mid and dark zones take three tones one rung down the
-    square's stone ramp per step (`#f8f8a8` to `#483830`), and the west
-    wall's hard shadow takes its west 2 to 6 px a band darker. Each step's
-    ends meet the walls with a dark line.
+    rows take three tones one rung down the square's stone ramp per step
+    (`#f8f8a8` to `#483830`): a dark edge line, two rows of shadow, the
+    tread (row by row since the seventh round; the sixth mapped its light,
+    mid and dark zones, which kept EoS's joint speckle). The west wall's
+    hard shadow takes its west 2 to 6 px a band darker. Each step's ends
+    meet the walls with a dark line.
   - **The walls**: PMDO's CanyonCamp cliff strata
     (`RawAsset/Tile/8x8/CanyonCamp.png`), held to three of the square's
-    browns per face and merged into large shapes (a 7×7 majority), filling
-    whatever the narrowing steps leave: the west face `#483830` to
-    `#906830`, the east face `#906830` to `#e8d088`, and the back wall
-    `#685840` to `#c89838`. The 3×3 version was blotchy beside the
-    square's houses, so it went.
+    browns per face, one tone a row in the cliff's own ledge rhythm (since
+    the seventh round; the sixth merged per-pixel bands into large shapes,
+    which stayed blotchy), filling whatever the narrowing steps leave: the
+    west face `#483830` to `#906830`, the east face `#906830` to `#e8d088`,
+    and the back wall `#685840` to `#c89838`.
   - **The opening**: flat `#202020` (the dome door's black), a 20 px arch.
   - **The drop**: a `#483830` line along the hole's west, north and east
     edges, where the ground stops.
@@ -561,6 +595,9 @@ The street lamp `e-guild-s` stays as it is.
   booth, his carpet, his dome and his station are untouched.
 
 #### 3.5.7 Recommendation
+
+**Picked: H2** (owner, 2026-12-15), cleaned up in the seventh round (top of
+§3.5); it waits for the owner's final word. What the sixth round said:
 
 **H2, the grass lip.** The stairwell is the same in both, so this is a
 choice of rim, and H2's is the one the owner's own words point to: a

@@ -217,14 +217,14 @@ BANNER_AT = (908, 400)
 
 
 def strata_bands(canyon: Image.Image) -> np.ndarray:
-    """CanyonCamp's cliff strata as three bands (0 dark, 1 mid, 2 light), merged into large shapes
-    (a 7x7 majority) the way the square shades its houses and trees, in a few clean bands."""
-    from PIL import ImageFilter
+    """CanyonCamp's cliff strata as three bands (0 dark, 1 mid, 2 light), one band a ROW: the
+    cliff's own ledge rhythm (it repeats every 24 rows), read from each row's mean, so the walls
+    are clean horizontal ledges in hard bands, the way the square shades its houses, with no
+    blotch or speckle (owner 2026-12-15). Returned as 64 x 128, every row one band."""
     rgb_ = np.array(canyon.crop((0, 96, 128, 160)).convert('RGB')).astype(float)
-    lum = rgb_[..., 0] * .299 + rgb_[..., 1] * .587 + rgb_[..., 2] * .114
-    lo, hi = np.percentile(lum, [38, 72])
-    band = np.where(lum < lo, 0, np.where(lum < hi, 1, 2)).astype(np.uint8)
-    return np.array(Image.fromarray(band * 100).filter(ImageFilter.ModeFilter(7))) // 100
+    row = (rgb_[..., 0] * .299 + rgb_[..., 1] * .587 + rgb_[..., 2] * .114).mean(1)
+    band = np.where(row < 145, 0, np.where(row < 170, 1, 2)).astype(np.uint8)
+    return np.repeat(band[:, None], 128, axis=1)
 
 
 def blades(v5base: Image.Image, box) -> Image.Image:
@@ -266,10 +266,13 @@ def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
     for k in range(n):                                    # the steps, nearest first
         w, xl = widths[k], cx - widths[k] // 2
         a = np.array(stair.crop(((64 - w) // 2, k * 8, (64 - w) // 2 + w, k * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
-        lum = a[..., 0] * .299 + a[..., 1] * .587 + a[..., 2] * .114
+        # the EoS step's own rows, flipped to fall away: its riser (rows 0 to 3 now) is the drop to
+        # the next step down, its tread the rest. Cleaned to hard bands, a row at a time, with no
+        # joint speckle (owner 2026-12-15): a dark edge line, two rows of the drop's shadow, then
+        # the tread; one rung down the stone ramp a step, so the flight darkens into the opening.
         light, mid, dark = (STEP_RAMP[min(k + d, 6)] for d in (0, 2, 3))
-        for sel, h in ((lum >= 200, light), ((lum >= 140) & (lum < 200), mid), (lum < 140, dark)):
-            a[sel & (a[..., 3] > 0), :3] = rgb(h)
+        for r, h in enumerate((dark, mid, mid, light, light, light, light, light)):
+            a[r, :, :3] = rgb(h)
         sh = 2 + k                                        # the west wall's shadow on it, wider the deeper
         lit = (a[:, :sh, :3] == rgb(light)).all(-1)
         a[:, :sh, :3] = np.where(lit[..., None], np.array(rgb(mid), np.uint8), np.array(rgb(dark), np.uint8))
