@@ -184,7 +184,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act2.rascal-chase': {
         chapter: 'A2-2c+',
         title: 'The back-lanes chase',
-        scene: "Offered on square entry after the heist: a solo three-floor story run through the back lanes; the gang's fall plays it.",
+        scene: "Offered on square entry after the heist: a three-floor story run through the back lanes, for a party too; the gang's fall plays it.",
     },
     'act2.latios': {
         chapter: 'A2-2d',

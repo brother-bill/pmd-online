@@ -78,6 +78,8 @@ import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
+import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
 import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
@@ -2750,7 +2752,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
-            ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
+            ] }, difference: 'Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
@@ -2797,6 +2799,40 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
+        ],
+    },
+    {
+        id: 'eggs', title: 'Eggs',
+        summary: 'Win an Egg from a job on the board, carry it through dungeons, and hatch it in town.',
+        sources: [
+            'src/app/features/town/lib/eggs/board-egg.ts',
+            'src/app/features/town/lib/eggs/egg-hatch.ts',
+            'src/app/features/town/services/egg-hatch.service.ts',
+            'src/app/shared/lib/records/egg-records.ts',
+        ],
+        topics: [
+            { title: 'Where Eggs come from', paragraphs: [
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
+                'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
+            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
+            { title: 'One Egg at a time', paragraphs: [
+                'You can hold one Egg. A new Egg goes into your bag, or into the Eggs tab of Kangaskhan Storage when your bag is full. While you hold one, an Egg job says “You can carry only one Egg.” and pays no Egg.',
+                'Move the Egg between your bag and the Eggs tab at Kangaskhan Storage with Take along and Leave here. It never counts against storage space.',
+                'An Egg in your bag is an item like any other when your team faints: it is lost unless you are rescued. The next Egg job gives you a new one.',
+            ] },
+            { title: 'Hatching', paragraphs: [
+                `An Egg hatches once two things are true: it has been carried ${commas(BALANCE.eggs.hatchSteps)} steps through dungeons in your bag, and a daily reset (2:00 AM New York time) has come about a day after it arrived. An Egg that arrives within ${EGG_HATCH_SLACK_MINUTES} minutes after a reset can hatch at the next one; any other Egg waits for the reset after that.`,
+                'Only steps you walk count, never a warp or being knocked back, and only while the Egg is in your bag. The day counts wherever the Egg is. The time is the server’s, so changing your device’s clock does nothing.',
+                'Eggs hatch in town, never in a dungeon. When yours is ready you get a notice back in town, and the Egg’s row at Kangaskhan Storage gets a Hatch button. With a full roster it waits until you make room.',
+            ], difference: 'Explorers of Sky hatches an Egg at Chansey’s Day Care after six to nine days, counted by dungeons left. Here the day and the steps are the owner’s rule.' },
+            { title: 'What hatches', paragraphs: [
+                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from its own list. A Pokémon that already knows four moves gets one egg move in its last slot.`,
+                'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
+            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
+            { title: 'Egg items', paragraphs: [
+                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with. These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.`,
+            ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
         ],
     },
     {

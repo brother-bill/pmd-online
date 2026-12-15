@@ -121,11 +121,19 @@ describe('lookalikes in the target picker', () => {
         expect(partyTargetRow(def('oren_berry'), full).disabled).toBe(true);
         const hurt = member();
         expect(partyTargetRow(def('oren_berry'), hurt)).toEqual(partyTargetRow(def('oran_berry'), hurt));
-        expect(partyTargetRow(def('mix_elixir'), hurt)).toEqual(partyTargetRow(def('max_elixir'), hurt));
         expect(partyTargetRow(def('dough_seed'), hurt)).toEqual(partyTargetRow(def('doom_seed'), hurt));
         // No targeted counterpart (a Gravelerock is thrown): the level.
         expect(partyTargetRow(def('gravelyrock'), hurt).fact).toEqual(partyTargetRow(def('vile_seed'), hurt).fact);
         expect(partyTargetRow(def('gravelyrock'), hurt).disabled).toBe(false);
+    });
+
+    it('keeps the Mix Elixir’s disguise: a Linoone or not, every row is the Max Elixir’s (owner, 2026-12-15)', () => {
+        for (const who of [member({ name: 'Linoone' }), member(), member({ name: 'Zigzagoon' })]) {
+            expect(partyTargetRow(def('mix_elixir'), who)).toEqual(partyTargetRow(def('max_elixir'), who));
+        }
+        const full = member({ name: 'Pikachu', moveSlots: [{ currentPp: 20, maxPp: 20 }] });
+        expect(partyTargetRow(def('mix_elixir'), full)).toEqual(partyTargetRow(def('max_elixir'), full));
+        expect(partyTargetRow(def('mix_elixir'), full).disabled).toBe(true);
     });
 });
 

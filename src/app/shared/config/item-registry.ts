@@ -325,8 +325,9 @@ export interface HeldBonuses {
     foesTargetFirst?: true;
     /**
      * No-Slip Cap (a lookalike, doc 06 §3.12): while a team member holds it,
-     * items in the bag turn sticky one at a time as the floor goes on.
-     * Implemented by the No-Slip block (#6643); nothing reads it yet.
+     * items in the bag turn sticky one at a time as the floor goes on, at
+     * `BALANCE.noSlipCapStickyChancePerTurn` a personal turn. Read in
+     * `TurnEngine.rollNoSlipCap` through `heldBonuses()`.
      */
     bagTurnsSticky?: true;
     /**
@@ -338,7 +339,8 @@ export interface HeldBonuses {
     hidesOnMap?: readonly MinimapReveal[];
     /**
      * Y-Ray Specs again: any holder that is not the leader (an ally, a foe)
-     * gets the Blinker status. Implemented by the Y-Ray block (#6643).
+     * has Blinker for as long as it holds them. Read by `isBlinded` through
+     * `yRaySpecsBlind` (status-engine.ts), so the AI's Blinker half applies.
      */
     blindsNonLeader?: true;
 }
@@ -2011,8 +2013,8 @@ export function minimapRevealsFor(
  * explored ground or not: the Y-Ray Specs' `hidesOnMap` (doc 06 §3.12), the
  * lookalike of the X-Ray Specs. Empty for every other item. The rule beside
  * `minimapRevealsFor`, read the same way: once per render, by the minimap,
- * and never by reaching into `held` at a draw site. The Y-Ray block (#6643)
- * is what makes the minimap ask it.
+ * and never by reaching into `held` at a draw site (`markerShows` in
+ * dungeon-minimap.component.ts).
  */
 export function minimapHidesFor(
     heldItemId: string | null | undefined,

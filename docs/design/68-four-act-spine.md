@@ -841,7 +841,6 @@ tell I was here?". `keeper-scenes.latias.spec.ts` holds all of it.
 - `act2.rascal.offer.ask-opt.later`: Not yet.
 - `act2.rascal.offer.go.1`: Right. Into the lanes.
 - `act2.rascal.offer.later.1`: Okay. Soon, though. Latias needs that back.
-- `act2.rascal.offer.company.1`: Team Rascal can wait until it's just us. That chase is ours.
 
 **The back lanes: Team Rascal's fight**
 
@@ -2024,9 +2023,14 @@ screen with a flare). What is still missing (each under Open items):
   a wall meets the lane, wet cobbles, a canal for the secondary terrain;
   `~/pokemon-assets/pipeline/pixellab/art2/dtef.py`). Until it is on the CDN
   the run falls back to ConcealedRuins (`StoryRunDef.fallbackTileset`).
-- **Owed (item 5b, #6488): party story runs.** The chase is solo (a party gets the
-  Partner's "that chase is ours" line). A host-driven story run in a party
-  (§3.8) is the next step.
+- **Done (item 5b, #6488, 2026-12-15): party story runs.** A party can start,
+  follow and get credit for a story run (part 1, 2026-12-14), and both doors
+  are open to it (part 2): the square's chase and climb offers ask a party
+  the same choice they ask a player alone, and the Dungeon Gate's Story tab
+  starts a waiting story run for a party. The run's starter is the story
+  host (§3.8), so its save drives the boss scene. The Partner's old "that
+  chase is ours" and "just us two" lines are gone, with their keys. The
+  gate's story-run detail says only what still holds: no rescue requests.
 - **Done (item 5b, #6489, 2026-12-13): the fight's tells.** Each crew member
   of the Back Lanes run carries a `tell` (`story-runs.config.ts`), played by
   the boss floor (`lib/boss/crew-tells.ts`): Zangoose says one of four
@@ -2503,6 +2507,18 @@ even if the order differs between players.
   bespoke boss scenes (Mewtwo, Lugia, the birds, Mew) do not read the offer.
   Specs: `keeper-scene-skip.spec.ts`, `party-story-witness.spec.ts`,
   `floor-encounter.spec.ts`.
+- *Built (2026-12-14 and 2026-12-15, #6488): story runs in a party.* The
+  Back Lanes chase and the Skyreach climb (`story-runs.config.ts`) are the
+  party's run when a member starts one: the starter's run start goes out
+  under the run's id (`startPartyRun`), carrying the boss beat its own save
+  plays, every member builds the same run (`followPartyRun`), and each
+  guest's save is credited by `guestStoryOutcome` as on any boss floor.
+  Both doors are open to a party: the square's offer (`playRascalChaseOffer`,
+  `playChimeClimbOffer`, asked the same way solo or not, since the offer is
+  a hub scene each client plays from its own save) and the Dungeon Gate's
+  Story tab (`launchStoryRunFromGate`). *Behavior (decided by the planner,
+  the owner may revisit):* the starter's save drives, whoever in the party
+  pressed "go"; the old party refusal lines were removed, not kept unused.
 - *Not built:* hub scenes (the square, the Landing, the café) still play
   per client from each client's own save, so a guest sees their own; the
   missed-objective list on the Story page (a run's floors are the only
@@ -2746,8 +2762,9 @@ owner may revisit:
 - **Saltlight's home is the Landing**, after the sea sound, which hands
   the scene to Saltlight's own map since R85 (2026-11-28, §3.2); over the
   `saltlight-dusk` painting while that map's painting does not load.
-- **The chase is a story run** with its own id: solo, no quicksave, no SOS,
-  no clear record, no first-clear reward. The heist ends on "after them?"
+- **The chase is a story run** with its own id: no SOS, no clear record,
+  no first-clear reward (solo when decided; open to a party since #6488,
+  2026-12-15, §3.8, and resumed from its own quicksave since R73). The heist ends on "after them?"
   (now, or later); each square entry after a "later" asks again until the
   gang is beaten. The beat is recorded on their fall, whichever way the
   `rascal-report` choice goes.
@@ -2834,8 +2851,10 @@ question.
   it; what each records is unchanged. The pen sound is a stand-in, the
   text crawl's blip (`vowPen`); generating the real one is #6495.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
-  party (the Back Lanes chase is solo). The skip for a key scene a guest
-  has already witnessed is built (2026-12-14, §3.8).
+  party is built (2026-12-15: the Back Lanes chase and the Skyreach climb,
+  from the square and the gate), and so is the skip for a key scene a guest
+  has already witnessed (2026-12-14, §3.8). The bullet stays open for the
+  rest of #6488.
 - #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
   with the dinner gated on it instead of `square.post-intro` (2026-12-14,
   §3.2's built list).

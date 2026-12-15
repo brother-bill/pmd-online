@@ -2140,6 +2140,11 @@
                         "no": "Buena suerte."
                     },
                     "legacy": "Dijiste a alguien que te llamabas Anthony. Me enteré. No lo repetiremos."
+                },
+                "pecharunt": {
+                    "1": "(sujetando un farol al revés) ¿Es mío?",
+                    "2": "(dándole la vuelta al farol, otra vez mal) ¿Es mío si lo suelto? Qué tontería.",
+                    "3": "(sin soltarlo) …Vale."
                 }
             },
             "poi": {
@@ -6670,6 +6675,12 @@
             "bidoof-savings-taken": {
                 "1": "Se llevaron los ahorros de toda la vida de un Bidoof. …Sensato. Yo se lo habría aconsejado.",
                 "2": "¡Todos sus ahorros! Todos. Y ni un Poké gastado en mi puesto."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Ochenta.",
+                "2": "Setenta y cinco.",
+                "3": "…Ochenta, entonces.",
+                "4": "Vale."
             }
         },
         "grant": {
@@ -6717,7 +6728,8 @@
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un",
                 "gift": "El regalo del Gremio incluye un",
-                "sentry": "Sentret te entrega un"
+                "sentry": "Sentret te entrega un",
+                "egg": "Tu cría traía un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -6922,7 +6934,9 @@
                     "due": "Puede eclosionar a partir del {{when}}",
                     "time": "Esperando a saber la hora",
                     "ready": "¡Listo para eclosionar!"
-                }
+                },
+                "hatch": "Eclosionar",
+                "hatchAria": "Hacer eclosionar el Huevo"
             }
         },
         "bag": {
@@ -11847,9 +11861,6 @@
                         "go": "Vamos.",
                         "later": "Todavía no."
                     },
-                    "company": {
-                        "1": "El Equipo Granuja puede esperar a que estemos solos. Esa persecución es nuestra."
-                    },
                     "go": {
                         "1": "Bien. A los callejones."
                     }
@@ -12388,9 +12399,6 @@
                 "ask-opt": {
                     "go": "Subir los Escalones.",
                     "later": "Todavía no."
-                },
-                "company": {
-                    "1": "Esto es cosa de nosotros dos. Chime cuenta cabezas."
                 },
                 "go": {
                     "1": "Entonces subimos. Los dos."
@@ -16637,6 +16645,11 @@
                     "1": "La campana agrietada de Ho-Oh cuelga junto al viejo pozo.",
                     "2": "Es de Ho-Oh, de la torre que ardió. {{partner}} la colgó allí la mañana en que bajasteis al Barranco."
                 }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "El Monte Glacial Gigante ahora canta de noche. Su Estribillo volvió a casa. El señor Ala-snf-kazam ha vuelto. Tengo una bufanda. No tiene nada que ver. De: Cubchoo"
+                }
             }
         },
         "expeditions": {
@@ -17860,6 +17873,31 @@
                     "peachShadow": "Una sombra con forma de melocotón",
                     "erased": "▯▯▯"
                 }
+            }
+        },
+        "eggs": {
+            "notice": {
+                "moving": "¡Tu Huevo se mueve! Está a punto de eclosionar. Hazlo eclosionar en el almacén de Kangaskhan.",
+                "dismiss": "Vale"
+            },
+            "hatch": {
+                "title": "¡El Huevo está eclosionando!",
+                "ok": "Vale",
+                "cracking": "¿Eh? El Huevo se mueve…",
+                "hatched": "¡Del Huevo ha salido {{species}}!",
+                "hatched-shiny": "¡Del Huevo ha salido un {{species}} variocolor!",
+                "gender-male": "Es macho, de nivel {{level}}.",
+                "gender-female": "Es hembra, de nivel {{level}}.",
+                "gender-none": "No tiene género. Es de nivel {{level}}.",
+                "egg-move": "Conoce el movimiento huevo {{move}}.",
+                "item": "Traía un objeto: {{item}}. Solo ayuda a este {{species}}.",
+                "item-later": "El objeto {{item}} llegará a tu bolsa cuando se pueda usar.",
+                "storage": "{{species}} te espera en el almacén. Añádelo a tu equipo desde Equipo en el menú.",
+                "roster-full": "Tu plantilla está llena ({{cap}} Pokémon), así que el Huevo aún no puede eclosionar. Esperará hasta que hagas sitio.",
+                "register-not-yet": "El Registro del Gremio dice que aún no es el momento para este Huevo. Esperará.",
+                "register-unreachable": "Ahora no se puede contactar con el Registro del Gremio, así que el Huevo aún no puede eclosionar. Esperará. Inténtalo de nuevo pronto.",
+                "not-ready": "El Huevo aún no está listo para eclosionar.",
+                "none": "Aquí no hay ningún Huevo que eclosionar."
             }
         }
     },
@@ -20825,9 +20863,8 @@
             }
         },
         "story_run": {
-            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
             "floors": "Pisos: {{floors}}",
-            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
+            "solo": "Una expedición de historia no admite peticiones de rescate."
         },
         "dialog_label": "Salir a explorar: elige un lugar",
         "event": {

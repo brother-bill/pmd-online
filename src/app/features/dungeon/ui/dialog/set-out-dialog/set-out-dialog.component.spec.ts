@@ -1306,21 +1306,21 @@ describe('SetOutDialogComponent', () => {
             expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
-        it('in a party it stays solo: the row says so, is inert, and Enter stays off', async () => {
+        it('in a party it is open too: its own waiting line, not inert, and Enter starts it for the party (#6488)', async () => {
             heistNight();
             peers = [{ peerId: 'p1', species: 'Eevee', level: 20, name: 'Ann' }];
             const { closed } = await open();
             tab('set_out.tab.story.name').click();
             await settle();
             const run = storyRunRow()!;
-            expect(run.textContent).toContain(enText('set_out.story_run.party'));
-            expect(run.getAttribute('aria-disabled')).toBe('true');
+            expect(run.textContent).toContain("Team Rascal's trail is still warm.");
+            expect(run.getAttribute('aria-disabled')).toBeNull();
             run.click();
             await settle();
-            expect(enterButton().getAttribute('aria-disabled')).toBe('true');
+            expect(enterButton().getAttribute('aria-disabled')).not.toBe('true');
             enterButton().click();
             await settle();
-            expect(closed).not.toHaveBeenCalled();
+            expect(closed).toHaveBeenCalledWith({ kind: 'story-run', runId: RASCAL_CHASE_ID });
         });
 
         it('nothing due: no story-run row', async () => {

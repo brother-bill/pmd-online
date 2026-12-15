@@ -48,6 +48,7 @@ import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-statio
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { EggHatchService } from '../../services/egg-hatch.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -88,16 +89,13 @@ import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
-    ACT2_SQUARE_CAST,
     ACT2_SQUARE_DEX_NOS,
-    ACT2_SQUARE_LINES,
     act2SquareAnimations,
     playRascalChaseOffer,
     playRascalHeist,
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
 import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
@@ -498,6 +496,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly eggHatch = inject(EggHatchService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -1552,6 +1551,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.dialogBusy = true;
         const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
         ref.closed.subscribe(() => (this.dialogBusy = false));
+    }
+
+    /** `openSimpleDialog`, resolving once the dialog closes (A3-7e's act card, held over the summit). */
+    private async openDialogUntilClosed(
+        component: Parameters<typeof this.dialogService.open>[0],
+        data?: unknown,
+    ): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
+        } finally {
+            this.dialogBusy = false;
+        }
     }
 
     // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
@@ -3364,6 +3377,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             this.crashReports.reportRejection('hub/owed-grants')(error);
         }
         if (!alive()) return;
+        // Eggs (doc 91 §2.3, §6): a hatched baby's egg item that had no
+        // registry row when it hatched is handed over once it has one, and an
+        // Egg that can hatch now gets one notice saying so. Never a dialog by
+        // itself: the Hatch is the player's, at Kangaskhan Storage.
+        try {
+            await this.eggHatch.deliverOwedItems();
+            if (alive()) await this.eggHatch.noticeIfReady();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/egg-hatch')(error);
+        }
+        if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that
         // walks past it or frames its corner (the walk to the gate, the Return,
         // Two seats at the stone beside it) finds it there (owner playtest
@@ -3732,7 +3756,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         // A2-2c (doc 68 §2.4): the heist, then "after them?".
                         const answer = await this.playAct2Square('heist', ctx => playRascalHeist(ctx), script);
                         await this.recordStoryBeat(due, beat);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return beat;
                     }
                     case 'act2.two-weathers': {
@@ -3846,9 +3870,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act3.chime': {
                         // A3-3d is the Skyreach story run (`story-runs.config.ts`);
-                        // its beat is played by Chime's fall, not here.
-                        // In a party the Partner says it is solo, and nothing is asked.
-                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
+                        // its beat is played by Chime's fall, not here. In a
+                        // party a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx), script, ACT3_SQUARE_DEX_NOS);
                         if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
                         return null;
                     }
@@ -3896,11 +3920,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     case 'act3.map': {
-                        // A3-7e: the act finale, then the act card over the walk home.
-                        await this.playAct2Square(null, ctx => playMap(ctx), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
+                        // A3-7e: the act finale, and the act card over
+                        // Tyranitar's walk home on the summit (doc 70 §14
+                        // item 14): `playMap` calls `actCard` as the walk
+                        // starts and holds the painting until it closes.
+                        // Recorded first, then the card, as before.
                         const act4 = storyCampaign('act4');
-                        if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
+                        const card = act3CompleteCard(act4 !== undefined && act4.released !== false);
+                        let carded = false;
+                        const actCard = async (): Promise<void> => {
+                            carded = true;
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) await this.openDialogUntilClosed(ActCompleteDialogComponent, card);
+                        };
+                        await this.playAct2Square(null, ctx => playMap(ctx, { actCard }), script, ACT3_NORTH_DEX_NOS);
+                        // The scene never reached the walk (`runStoryScene`
+                        // resolved without playing it): record and open
+                        // the card over the square, as before.
+                        if (!carded) {
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, card);
+                        }
                         return beat;
                     }
                     // §10.1's letter and charter are the board's notices
@@ -4036,11 +4076,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act2.rascal-chase': {
                         // The chase is a story run (`story-runs.config.ts`); its
-                        // beat is played by the gang's fall, not here. The square
-                        // still starts it solo only: in a party the Partner says
-                        // so, and nothing is asked (part 2 of #6488 opens this door).
-                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        // beat is played by the gang's fall, not here. In a party
+                        // a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx), script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return null;
                     }
                     // The `square.pond` unlock scene went south with the pond (doc
@@ -4254,25 +4293,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * Into the back lanes after Team Rascal (doc 68 §2.4): the solo story
-     * run. A party never gets here (the chase offer says so instead).
-     */
-    private async launchRascalChase(script: StoryScript): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) {
-            await this.sayStory(castLines(script, ACT2_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT2_SQUARE_LINES.offer.company));
-            return;
-        }
-        await this.launchStoryRun(RASCAL_CHASE_ID);
-    }
-
-    /**
      * A story run started from the gate's Story tab (R74): the Back Lanes
-     * after "Not tonight", the climb after "Not yet". Solo, as from the
-     * square: the gate does not offer it in a party, and a party formed
-     * while the gate closed starts nothing here either.
+     * after "Not tonight", the climb after "Not yet". As from the square, in
+     * a party it is the party's run (`launchStoryRun`).
      */
     private async launchStoryRunFromGate(id: string): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) return;
         if (await this.offerUnfinishedRunFirst(id)) return;
         await this.launchStoryRun(id);
     }
@@ -4286,9 +4311,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      *
      * With company it is the party's run (doc 68 §3.2 item 5b): the run
      * start goes out through `startPartyRun`, a resume on its parked floor,
-     * and every member follows (`followPartyRun`). The square and the gate
-     * still refuse to start one in a party (`launchRascalChase`,
-     * `launchStoryRunFromGate`) until that door is opened.
+     * and every member follows (`followPartyRun`), from the square's offer
+     * and the gate's Story tab alike.
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);

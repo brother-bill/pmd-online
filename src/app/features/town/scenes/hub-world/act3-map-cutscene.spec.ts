@@ -90,8 +90,13 @@ interface GraySnapshot {
     rows: number;
 }
 
-function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStage } = {}) {
+function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStage; holdWalk?: boolean } = {}) {
     const { still = false, painting: paintingLoaded = true } = opts;
+    /** Tyranitar's walk off the painting, held unresolved (`holdWalk`) until `finishWalk` lands it. */
+    const heldWalks: (() => void)[] = [];
+    const finishWalk = () => {
+        for (const land of heldWalks.splice(0)) land();
+    };
     // Whether the CDN answers for the summit's painting (cached) or 404s.
     const servedKey = backdropTextureKey(SUMMIT_BACKDROP);
     const cast: Cast[] = [];
@@ -140,9 +145,20 @@ function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStag
             add: vi.fn((tween: { targets: object; duration: number; onUpdate?: () => void; onComplete?: () => void; [prop: string]: unknown }) => {
                 const { targets, duration, onUpdate, onComplete, ease: _ease, ...props } = tween;
                 durations.push({ what: Object.keys(props).join(','), ms: duration });
-                Object.assign(targets, props);
-                onUpdate?.();
-                onComplete?.();
+                const land = () => {
+                    Object.assign(targets, props);
+                    onUpdate?.();
+                    onComplete?.();
+                };
+                if (opts.holdWalk && (targets as { name?: string }).name === 'Tyranitar' && duration === MAP_DRAIN.walkMs) {
+                    log.push('walk:start');
+                    heldWalks.push(() => {
+                        log.push('walk:end');
+                        land();
+                    });
+                    return;
+                }
+                land();
             }),
             killTweensOf: vi.fn(),
         },
@@ -227,7 +243,7 @@ function context(opts: { still?: boolean; painting?: boolean; map?: StoryMapStag
         restoreCamera: vi.fn(() => void log.push('restoreCamera')),
         ...(opts.map ? { map: opts.map } : {}),
     };
-    return { ctx: ctx as unknown as Act2SquareContext, scene, stage, cast, removed, log, marks, grays, grayAt, durations };
+    return { ctx: ctx as unknown as Act2SquareContext, scene, stage, cast, removed, log, marks, grays, grayAt, durations, finishWalk };
 }
 
 const S = SUMMIT_STAGING;
@@ -370,6 +386,79 @@ describe('playMap — A3-7e, the Silencing seen on the summit', () => {
         expect(marks.get(`${LINE}.walk.1`)?.['Tyranitar']).toMatchObject({ at: S.walkOff, alpha: 0, facing: 'right' });
         expect(S.walkOff.x).toBeGreaterThan(320);
         expect(log.slice(-4)).toEqual([`${LINE}.walk.1`, 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    /** An `actCard` stand-in that logs when it is called and stays open until `close`. */
+    function actCardStandIn(log: string[]) {
+        let close: () => void = () => undefined;
+        const actCard = vi.fn(() => {
+            log.push('actCard');
+            return new Promise<void>(resolve => {
+                close = () => {
+                    log.push('actCard:closed');
+                    resolve();
+                };
+            });
+        });
+        return { actCard, close: () => close() };
+    }
+    /** Lets every promise the scene has queued settle. */
+    const settle = () => new Promise<void>(resolve => setTimeout(resolve, 0));
+
+    it('opens the act card as Tyranitar starts walking home, before the walk is done, and keeps the painting up under it', async () => {
+        const { ctx, cast, log, finishWalk } = context({ holdWalk: true });
+        const card = actCardStandIn(log);
+        const done = playMap(ctx, { actCard: card.actCard });
+        await vi.waitFor(() => expect(card.actCard).toHaveBeenCalledOnce());
+        // The walk to the edge of the frame is still under way, and nothing has lifted.
+        expect(log.slice(-3)).toEqual(['walk:start', `${LINE}.walk.1`, 'actCard']);
+        expect(member(cast, 'Tyranitar').walks).toEqual(['right']);
+        expect(log).not.toContain('lift');
+        // The walk ends under the open card: the painting stays until the card closes.
+        finishWalk();
+        await settle();
+        expect(log.at(-1)).toBe('walk:end');
+        expect(log).not.toContain('lift');
+        card.close();
+        await done;
+        expect(log.slice(-5)).toEqual(['walk:end', 'actCard:closed', 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('lifts the painting only after the card closes, even when the walk ends first', async () => {
+        const { ctx, log } = context();
+        const card = actCardStandIn(log);
+        const done = playMap(ctx, { actCard: card.actCard });
+        await vi.waitFor(() => expect(card.actCard).toHaveBeenCalledOnce());
+        await settle();
+        expect(log).not.toContain('lift');
+        card.close();
+        await done;
+        expect(log.filter(entry => entry !== 'actCard:closed').slice(-5)).toEqual([`${LINE}.walk.1`, 'actCard', 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('under reduced motion opens the card over a still frame of the summit, Tyranitar gone from his mark, in the same order', async () => {
+        const { ctx, cast, log } = context({ still: true });
+        const card = actCardStandIn(log);
+        const done = playMap(ctx, { actCard: card.actCard });
+        await vi.waitFor(() => expect(card.actCard).toHaveBeenCalledOnce());
+        await settle();
+        expect(member(cast, 'Tyranitar').sprite.alpha).toBe(0);
+        expect(log).not.toContain('lift');
+        card.close();
+        await done;
+        expect(log.filter(entry => entry !== 'actCard:closed').slice(-5)).toEqual([`${LINE}.walk.1`, 'actCard', 'lift', 'restoreTheme', 'restoreCamera']);
+    });
+
+    it('on plain black opens the card at the same point, before the black lifts', async () => {
+        const { ctx, log } = context({ painting: false });
+        const card = actCardStandIn(log);
+        const done = playMap(ctx, { actCard: card.actCard });
+        await vi.waitFor(() => expect(card.actCard).toHaveBeenCalledOnce());
+        expect(log.at(-1)).toBe('actCard');
+        expect(log.at(-2)).toBe(`${LINE}.walk.1`);
+        card.close();
+        await done;
+        expect(log.slice(-4)).toEqual(['actCard', 'actCard:closed', 'restoreTheme', 'restoreCamera']);
     });
 
     it('lets the faces carry it: the Partner pleads in tears, and Tyranitar is in tears after', () => {
