@@ -96,6 +96,7 @@ import {
     withAbilitiesSuppressed,
 } from './ability-engine';
 import { explosionFizzles } from './explosion-blast';
+import { heldBonuses } from './held-item-gate';
 
 /**
  * PMD-faithful enemy AI.
@@ -2036,8 +2037,9 @@ export class EnemyAI {
     /**
      * Find this turn's hostile target. There is no sticky aggro or damage/
      * threat table: every decision recomputes from the live board. A decoy
-     * overrides real bodies; ally IQ may instead prefer low HP or high level;
-     * otherwise the nearest visible, living hostile wins by Chebyshev distance.
+     * overrides real bodies, then a Gaggle Specs holder overrides the rest;
+     * ally IQ may instead prefer low HP or high level; otherwise the nearest
+     * visible, living hostile wins by Chebyshev distance.
      * Equal distances keep the first x-then-y scan result, making the choice
      * deterministic without consuming RNG.
      *
@@ -2079,6 +2081,17 @@ export class EnemyAI {
         let decoy: DungeonEntity | undefined;
         let decoyDist = Infinity;
         /**
+         * Gaggle Specs (a lookalike, doc 06 §3.12; EoS: "makes the Pokémon
+         * stand out, making it easier to be hit by enemies"): the nearest
+         * holder in sight outranks every plain target and the IQ priorities,
+         * and ranks below a decoy. An Invisible holder is still walked past
+         * by the checks below: standing out is no use to one nobody can see.
+         * Read through `heldBonuses`, so Klutz turns it off. A party peer's
+         * mirror holds the item its last `CombatSheet` named.
+         */
+        let gaggle: DungeonEntity | undefined;
+        let gaggleDist = Infinity;
+        /**
          * Ties among equally near targets. A dungeon keeps the first the
          * scan meets, which is the WESTMOST: harmless there, but in the
          * Colosseum two mirrored armies are not mirrored by it (the east
@@ -2106,9 +2119,11 @@ export class EnemyAI {
         const consider = (dx: number, dy: number): void => {
             const dist = Math.max(Math.abs(dx), Math.abs(dy));
             if (dist > sightRange) return;
-            // The prune can't skip a tile that might hold a decoy, so it
-            // only applies once one has been found (or never will be).
-            if (!priority && dist >= bestDist && dist >= decoyDist && !(symmetricTies && dist === bestDist)) return;
+            // Nothing at or past a decoy already found can beat it. Short of
+            // one, the prune can't skip a tile that might hold a decoy or a
+            // Gaggle holder, so it only applies once each has been found.
+            if (dist >= decoyDist) return;
+            if (!priority && dist >= bestDist && dist >= gaggleDist && !(symmetricTies && dist === bestDist)) return;
             const pos = { x: entity.position.x + dx, y: entity.position.y + dy };
             const target = context.getEntityAt(pos);
             if (
@@ -2140,6 +2155,13 @@ export class EnemyAI {
                 if (dist < decoyDist) {
                     decoy = target;
                     decoyDist = dist;
+                }
+                return;
+            }
+            if (heldBonuses(target)?.foesTargetFirst) {
+                if (dist < gaggleDist) {
+                    gaggle = target;
+                    gaggleDist = dist;
                 }
                 return;
             }
@@ -2175,7 +2197,7 @@ export class EnemyAI {
                 for (let dy = -sightRange; dy <= sightRange; dy++) consider(dx, dy);
             }
         }
-        return decoy ?? best;
+        return decoy ?? gaggle ?? best;
     }
 
     // ─── Attacking ───
