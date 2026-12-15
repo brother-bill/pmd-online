@@ -903,8 +903,8 @@ or Team Talk needs.
     dungeon names the place and floor too. So a member who chose Stay gets
     back in from the gate, not only through the rejoin after a reload
     (§7a.6).
-    Enter itself asks first while any Join is offered (#6463's open
-    question 2): a run started then has a new seed, and the members already
+    Enter itself asks first while any Join is offered (#6691, the #6463
+    plan's open question 2): a run started then has a new seed, and the members already
     underground ignore its start, so the party split without a word. The
     question names where the party is ("Your party is in Tiny Woods (B3F)",
     `set_out.alone.*`), answers "Set out alone" or "Back", opens on Back,
