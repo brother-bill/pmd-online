@@ -6,6 +6,7 @@ import type { PortraitSubject } from '../../../../../../shared/lib/portraits/spe
 import type { PartyInviteOutcome } from '../../../../../multiplayer/services/party-invite.service';
 import type { PresenceLocation } from '../../../../../../shared/config/scene-registry';
 import type { GateTranslate } from '../../dungeon-select-dialog/gate-rows';
+import { dungeonNameFor, locationLabelFor } from '../../../../../multiplayer/lib/location-label';
 
 /**
  * The Set Out Exploring footer's party strip (doc 69 §4 [Q] as amended by
@@ -66,6 +67,10 @@ export interface SettingOutPeer {
     readonly shiny?: number;
     readonly location?: PresenceLocation;
     readonly inCutscene?: number;
+    /** Which dungeon, in a dungeon ('' or absent on an older peer): the in-dungeon card names it. */
+    readonly dungeonId?: string;
+    /** The floor, in a dungeon: the in-dungeon card names it beside the place. */
+    readonly floor?: number;
     /** The peer's Zosma world id, which is how an invite becomes this card. */
     readonly wid?: string;
 }
@@ -125,13 +130,26 @@ export function peerState(peer: SettingOutPeer): 'ready' | 'in-dungeon' | 'in-sc
     return 'ready';
 }
 
+/**
+ * A peer card's state in words. In a dungeon it names the place and floor
+ * when presence carries a dungeon this build knows ("In Tiny Woods B3F,
+ * will not come"); an older peer, or an unknown id, keeps the plain line.
+ */
+function peerStateText(t: GateTranslate, peer: SettingOutPeer, state: SettingOutState): string {
+    if (state === 'in-dungeon' && dungeonNameFor(peer.dungeonId, t) !== null) {
+        const place = locationLabelFor({ location: 'dungeon', dungeonId: peer.dungeonId, floor: peer.floor ?? 0 }, t);
+        return t('set_out.footer.state.in_dungeon_at', { place });
+    }
+    return settingOutStateText(t, state);
+}
+
 function card(
     t: GateTranslate,
     base: Omit<SettingOutMember, 'stateText' | 'ariaLabel' | 'levelText' | 'portrait'>,
     cap: number | null,
     pokemon: Parameters<typeof portraitOf>[0] | null,
+    stateText = settingOutStateText(t, base.state),
 ): SettingOutMember {
-    const stateText = settingOutStateText(t, base.state);
     const lvl = levelText(t, base.level, cap);
     const who = base.name && base.species ? `${base.species} (${base.name})` : base.species ?? base.name;
     return {
@@ -193,6 +211,7 @@ export function settingOutMembers(input: SettingOutInput): SettingOutMember[] {
                     },
                     levelCap,
                     peer,
+                    peerStateText(t, peer, state),
                 ),
             );
         }

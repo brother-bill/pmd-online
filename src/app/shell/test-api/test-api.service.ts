@@ -4518,9 +4518,11 @@ export class TestApiService implements TestApiHookSink {
              * The party rail's card reads the rest: `hp`/`maxHp` fill its HP
              * bar, `floor` its "B3F" with `location: 'dungeon'`, and
              * `rankTier` (or a bare `badge` glyph, an older build's) its rank
-             * badge. Each defaults to what a standing ghost needs and no
-             * more (1/1, floor 0, no rank), so a caller that only wants the
-             * ghost passes none of them (the dungeon HUD captures, #3114).
+             * badge, and `dungeonId` the dungeon a card and the gate's Join
+             * name (#6463). Each defaults to what a standing ghost needs and
+             * no more (1/1, floor 0, no rank, no dungeon), so a caller that
+             * only wants the ghost passes none of them (the dungeon HUD
+             * captures, #3114).
              */
             stagePeer: (peer: {
                 name: string;
@@ -4533,6 +4535,8 @@ export class TestApiService implements TestApiHookSink {
                 hp?: number;
                 maxHp?: number;
                 floor?: number;
+                /** Which dungeon, with `location: 'dungeon'`: the gate's Join names it (#6463). */
+                dungeonId?: string;
                 rankTier?: number;
                 badge?: string;
             }) =>
@@ -4544,6 +4548,7 @@ export class TestApiService implements TestApiHookSink {
                     ...(peer.rankTier === undefined ? {} : { rankTier: peer.rankTier }),
                     location: peer.location ?? 'hub',
                     floor: peer.floor ?? 0,
+                    ...(peer.dungeonId === undefined ? {} : { dungeonId: peer.dungeonId }),
                     hp: peer.hp ?? 1,
                     maxHp: peer.maxHp ?? 1,
                     x: peer.x,
