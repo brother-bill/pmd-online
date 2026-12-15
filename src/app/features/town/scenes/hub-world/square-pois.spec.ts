@@ -5,6 +5,7 @@ import OBSTACLES from '../../../../../testing/fixtures/hub-obstacles.json';
 import NORTH from '../../../../../../public/maps/north.json';
 import SOUTH from '../../../../../../public/maps/south.json';
 import SQUARE from '../../../../../../public/maps/square.json';
+import LIVE from '../../../../../testing/fixtures/square-v5.json';
 import { mapReach } from '../../../../../testing/station-reach';
 import type { MapReach, ObstacleFixture, PromptTarget } from '../../../../../testing/station-reach';
 import { DAILY_VISITOR_PERSONAS } from '../../../../shared/config/town/daily-visitor';
@@ -30,6 +31,9 @@ import {
 } from './square-pois';
 import type { SquareTownsfolk } from './square-pois';
 import { HUB_DESCRIPTOR, SQUARE_STATIONS, VISITOR_POINT } from './square-stations';
+import { OLD_WELL_ART, OLD_WELL_POINT } from './square-old-well';
+import { squareV5Layout } from './square-layout';
+import { parseSquareV5Contract } from './square-v5-contract';
 
 /**
  * The square's townsfolk and landmarks (#1887): each one can be walked up
@@ -49,9 +53,13 @@ const STATIONS: PromptTarget[] = [
     { key: 'visitor', ...VISITOR_POINT },
 ];
 
+/**
+ * Every row as it stands on a late save, when the whole cast is there: the
+ * cultivator's students arrive with Act 1, Pecharunt with Act 4's epilogue.
+ */
 const ROWS: DistrictInteractable[] = [
     ...SQUARE_TOWNSFOLK.map(row => townsfolkInteractable(row, townsfolkLineSet(row,
-        conditions({ beats: new Set(['act1.guild-induction', 'act1.complete']) })))),
+        conditions({ beats: new Set(['act1.guild-induction', 'act1.complete', 'act4.epilogue.complete']) })))),
     ...SQUARE_POIS.map(poiInteractable),
 ];
 
@@ -249,14 +257,22 @@ describe('square townsfolk and points of interest (#1887)', () => {
         });
 
         it('ends every talk on its fallback set: a set after one could never play', () => {
+            // The neighbours who arrive later in the story, and the beat they arrive with.
+            const arriveLater: Record<string, string> = {
+                'cultivator-student-a': 'act1.complete',
+                'cultivator-student-b': 'act1.complete',
+                'cultivator-student-shiny': 'act1.complete',
+                pecharunt: 'act4.epilogue.complete',
+            };
             for (const row of SQUARE_TOWNSFOLK) {
                 if (row.response.kind !== 'talk') continue;
                 const sets = row.response.sets;
                 const fallback = sets.findIndex(set => !set.requires);
-                if (['cultivator-student-a', 'cultivator-student-b', 'cultivator-student-shiny'].includes(row.id)) {
+                const arrives = arriveLater[row.id];
+                if (arrives) {
                     expect(fallback, row.id).toBe(-1);
                     expect(townsfolkPresent(row, conditions()), row.id).toBe(false);
-                    expect(townsfolkPresent(row, conditions({ beats: new Set(['act1.complete']) })), row.id).toBe(true);
+                    expect(townsfolkPresent(row, conditions({ beats: new Set([arrives]) })), row.id).toBe(true);
                 } else expect(fallback, row.id).toBe(sets.length - 1);
             }
         });
@@ -618,4 +634,45 @@ it('keeps the requested yes/no replies distinct and the new neighbour reachable'
     expect(lookup(pack, 'story.square.townsfolk.anthony-hater.reply.yes')).toBe('AKHTOOP.');
     expect(lookup(pack, 'story.square.townsfolk.anthony-hater.reply.no')).toBe('Best of luck.');
     expect(lookup(pack, 'story.act1.awakening')).toBeUndefined();
+});
+
+// Doc 71 §10, A4-7e: after the epilogue Pecharunt stays in the square, small
+// and sulky, holding a lantern wrong. There is no lantern wall (doc 71 §21),
+// so it stands by the Old Well, and the lantern is in its lines.
+describe('Pecharunt after the epilogue (A4-7e)', () => {
+    const row = SQUARE_TOWNSFOLK.find(candidate => candidate.id === 'pecharunt')!;
+
+    it('is not in the square before the epilogue is complete, and is after', () => {
+        expect(row).toMatchObject({ species: 'Pecharunt', dexNo: 1025 });
+        expect(townsfolkPresent(row, null)).toBe(false);
+        expect(townsfolkPresent(row, conditions())).toBe(false);
+        // Act 4 played, its epilogue not yet: still not there.
+        expect(townsfolkPresent(row, conditions({ beats: new Set(['act4.pecharunt', 'act4.farewell', 'act4.return']) }))).toBe(false);
+        expect(townsfolkPresent(row, conditions({ beats: new Set(['act4.epilogue.complete']) }))).toBe(true);
+    });
+
+    it('cycles its lines, every one about the lantern it holds', () => {
+        const set = townsfolkLineSet(row, conditions({ beats: new Set(['act4.epilogue.complete']) }));
+        expect(set?.pick).toBe('cycle');
+        expect(set?.lines).toEqual([1, 2, 3].map(n => `story.square.townsfolk.pecharunt.${n}`));
+        const pack = readPack('en');
+        // Every line opens on what Pecharunt does with it, so any one talk
+        // shows the lantern held wrong, not only the first.
+        for (const key of set!.lines) expect(lookup(pack, key), key).toMatch(/^\((?:.*lantern|not letting go of it)/);
+        expect(townsfolkInteractable(row, set).response).toMatchObject({ speaker: { species: 'Pecharunt', dexNo: 1025 } });
+    });
+
+    it('stands on the verge near the Old Well', () => {
+        expect(REACH.standable(row)).toBe(false);
+        expect(Math.hypot(row.x - OLD_WELL_POINT.x, row.y - OLD_WELL_POINT.y)).toBeLessThanOrEqual(40);
+    });
+
+    it('stands beside the Old Well on the live square, clear of its art', () => {
+        // v5 carries the row across (`rosterTownsfolk`); the well is drawn there.
+        const v5 = squareV5Layout(parseSquareV5Contract(LIVE).contract!, path => path);
+        const there = v5.townsfolk(SQUARE_TOWNSFOLK).find(candidate => candidate.id === 'pecharunt')!;
+        expect(Math.hypot(there.x - OLD_WELL_POINT.x, there.y - OLD_WELL_POINT.y)).toBeLessThanOrEqual(40);
+        // East of the art's box (42 wide, centred on the point), feet on the grass.
+        expect(there.x).toBeGreaterThan(OLD_WELL_POINT.x + OLD_WELL_ART.w / 2);
+    });
 });

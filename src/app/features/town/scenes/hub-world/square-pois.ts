@@ -18,7 +18,7 @@ import { HUB_DESCRIPTOR } from './square-stations';
  * The owner's report was that the square, the map every session starts on,
  * reads as a dozen counters on an empty lawn: walk anywhere that is not a
  * station and `[E]` has nothing to say. These are the things in between —
- * eight neighbours who stand beside the roads and talk, and seven landmarks
+ * neighbours who stand beside the roads and talk, and seven landmarks
  * the painting already draws (the crossroads stone, the walled grove, the
  * mailbox, the river…) that now answer when you walk up to them. Apart from
  * the explicitly story-gated cultivator group, each neighbour is unique to
@@ -369,6 +369,37 @@ export const SQUARE_TOWNSFOLK: readonly SquareTownsfolk[] = [
                         'story.square.townsfolk.shroomish.1',
                         'story.square.townsfolk.shroomish.2',
                         'story.square.townsfolk.shroomish.3',
+                    ],
+                },
+            ],
+        },
+    },
+    // Pecharunt, after Act 4's epilogue (doc 71 §10, A4-7e): small and
+    // sulky, staying, not recruitable (§11, §17 Q5). The playout puts it "by
+    // the lantern wall", which was never built (doc 20 §6; its vocabulary is
+    // #6496), so it stands by the Old Well instead (doc 71 §21), with the
+    // lantern it holds told in its lines. On v5, the live square, this spot
+    // is carried to the grass between the well's east side and the plaza's
+    // lantern post (`rosterTownsfolk`); on the shipped square it is the
+    // path's edge against the bushes east of the crossroads. No fallback
+    // set, so before the epilogue it is not there at all.
+    {
+        id: 'pecharunt',
+        species: 'Pecharunt',
+        dexNo: 1025,
+        x: 580,
+        y: 358,
+        facing: 'left',
+        response: {
+            kind: 'talk',
+            sets: [
+                {
+                    requires: { beats: ['act4.epilogue.complete'] },
+                    pick: 'cycle',
+                    lines: [
+                        'story.square.townsfolk.pecharunt.1',
+                        'story.square.townsfolk.pecharunt.2',
+                        'story.square.townsfolk.pecharunt.3',
                     ],
                 },
             ],
