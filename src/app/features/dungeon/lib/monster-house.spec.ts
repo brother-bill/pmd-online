@@ -21,6 +21,7 @@ const { playMonsterHouseDropIn, monsterHouseDropDurationMs } = await import(
     './monster-house-drop'
 );
 const { BALANCE } = await import('../../../shared/config/balance.config');
+const { DungeonGenerator } = await import('./dungeon-generator/dungeon-generator');
 import type { DropInSprite, DropInTweenConfig } from './monster-house-drop';
 import type { DungeonEntity, TurnEngineContext } from './turn-system/entity-types';
 import type { DungeonTurnStore } from './turn-system/dungeon-turn.store';
@@ -138,6 +139,48 @@ describe('monster house — step trigger', () => {
         handler.checkTile(ally, { x: 2, y: 1 }, context);
 
         expect(state.monsterHouseArmed()).toBe(true);
+    });
+});
+
+/**
+ * A house the GENERATOR built, through the same state and trigger as above.
+ * Every other test here marks the tiles by hand, and that is how it went
+ * unseen that no generated floor had ever held one: the profile carried
+ * `fixed_room_id: 1`, and the generator builds no Monster House on a fixed
+ * floor (generator 18, Discord 2026-12-11).
+ */
+describe('monster house — a generated floor', () => {
+    /** The first DL 20 floor, by seed, that rolled a house (about one in six do). */
+    function generatedHouseFloor() {
+        for (let seed = 1; seed <= 200; seed++) {
+            const generated = DungeonGenerator.generateReachableFloor({ storeAllSteps: false, seed, dungeonLevel: 20 });
+            const step = generated.result.generationSteps[generated.result.generationSteps.length - 1];
+            if (step.floor_generation_status.has_monster_house) return step;
+        }
+        throw new Error('no Monster House in 200 DL 20 floors');
+    }
+
+    it('arms the room, baits it with items, and springs when the leader steps in', () => {
+        const step = generatedHouseFloor();
+        const tiles = step.dungeon_data.list_tiles;
+        const state = new DungeonStateManager();
+        state.processGenerationResult(tiles, NEUTRAL_LOOT_KEY);
+
+        expect(state.monsterHouseArmed()).toBe(true);
+        const house = state.getMonsterHouseTiles();
+        expect(house.length).toBeGreaterThan(0);
+        for (const tile of house) expect(tiles[tile.x][tile.y].terrain_flags.f_in_monster_house).toBe(true);
+        // The bait: the room's own items, which the generator lays on top
+        // of the floor's count.
+        expect(state.getItemLocations().filter(item => state.isMonsterHouseAt(item.x, item.y)).length).toBeGreaterThan(0);
+
+        const handler = new TileInteractionHandler(state, {} as DungeonTurnStore);
+        const messages: string[] = [];
+        const emit = vi.spyOn(EventBus, 'emit');
+        handler.checkTile({ isPlayer: true } as DungeonEntity, house[0], { addMessage: pushLog(messages) } as TurnEngineContext);
+        expect(state.monsterHouseArmed()).toBe(false);
+        expect(emit).toHaveBeenCalledWith(AppEvents.MONSTER_HOUSE_TRIGGERED, house[0]);
+        emit.mockRestore();
     });
 });
 

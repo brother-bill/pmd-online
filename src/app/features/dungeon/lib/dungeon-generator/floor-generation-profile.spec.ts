@@ -91,6 +91,31 @@ describe('the dungeon-level curve', () => {
         expect(seeds.some(seed => trapTiles({ seed, dungeonLevel: 20 }) > 0)).toBe(true);
     });
 
+    it('is what the generator builds: no Monster House below DL 6, about one floor in six from DL 15 (Discord 2026-12-11)', () => {
+        // Every profile is an ordinary floor. The generator's GetFloorType
+        // reads a fixed_room_id of 1 to 0x6E as a fixed floor and builds no
+        // Monster House on one, which is how a 1 here hid them all until
+        // generator 18, while the curve above read as if they existed.
+        for (let dl = 1; dl <= MAX_LEVEL; dl++) expect(floorGenerationProfile(dl).floor.fixed_room_id, `DL ${dl}`).toBe(0);
+        for (const id of [PIT_ID, RAID_ID]) expect(floorGenerationProfile(40, id).floor.fixed_room_id, id).toBe(0);
+        expect(floorGenerationProfile().floor.fixed_room_id).toBe(0);
+
+        const houses = (dl: number, floors: number): number => {
+            let count = 0;
+            for (let i = 0; i < floors; i++) {
+                const steps = DungeonGenerator.generateDungeonSync({ storeAllSteps: false, seed: 5000 + i * 7919, dungeonLevel: dl }).generationSteps;
+                if (steps[steps.length - 1].floor_generation_status.has_monster_house) count++;
+            }
+            return count;
+        };
+        expect(houses(3, 100)).toBe(0);
+        // The setting is rolled only on a floor without a Kecleon Shop, so
+        // the share is about 20% x (1 - 20%) = 16%: 48 of 300, give or take.
+        const deep = houses(20, 300);
+        expect(deep).toBeGreaterThan(24);
+        expect(deep).toBeLessThan(75);
+    });
+
     it('is the same table the bare props carry (the treasure sim and the e2e seed checks read those)', () => {
         for (const dl of [1, 6, 9, 12, 15, 60]) {
             const props = floorGenerationProps(dl);
