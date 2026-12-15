@@ -9,7 +9,7 @@ import {
     type KeeperCondition,
     type KeeperSceneSpec,
 } from './keeper-scene';
-import { MEWTWO_PAYOFF, MEWTWO_REVISIT } from './keeper-scenes.act1';
+import { MEWTWO_HEARD, MEWTWO_PAYOFF, MEWTWO_REVISIT } from './keeper-scenes.act1';
 import { GIRATINA_REVISIT } from './keeper-scenes.act3';
 import { PECHARUNT_FIRST } from './keeper-scenes.act4';
 
@@ -45,6 +45,16 @@ describe('Keeper lines that pay off a setup (R34)', () => {
         ]);
     });
 
+    it("Mewtwo's thread ends at A4-7e: after the epilogue, the visit after the pay-off says it did not predict the hero's return", async () => {
+        const before = keysOf(resolveKeeperBlock(MEWTWO_HEARD.intro, await holdsFor(MEWTWO_HEARD, ['act2.epilogue.mewtwo', 'act4.pecharunt'])));
+        expect(before).toEqual(['story.keeper.mewtwo.revisit.intro.1', 'story.keeper.mewtwo.heard.intro.1']);
+        const after = keysOf(resolveKeeperBlock(MEWTWO_HEARD.intro, await holdsFor(MEWTWO_HEARD, ['act2.epilogue.mewtwo', 'act4.epilogue.complete'])));
+        expect(after).toEqual(['story.keeper.mewtwo.revisit.intro.1', 'story.keeper.mewtwo.returned.intro.1']);
+        // The challenge and the outro are the same either way.
+        expect(keysOf(resolveKeeperBlock(MEWTWO_HEARD.challenge, () => false))).toEqual(['story.keeper.mewtwo.revisit.challenge.1']);
+        expect(keysOf(resolveKeeperBlock(MEWTWO_HEARD.outro, () => false))).toEqual(['story.keeper.mewtwo.heard.outro.1']);
+    });
+
     it("Giratina's door has gone home once Pecharunt has opened its hands", async () => {
         const before = keysOf(resolveKeeperBlock(GIRATINA_REVISIT.outro, await holdsFor(GIRATINA_REVISIT, ['act3.giratina'])));
         expect(before).toEqual(['story.keeper.giratina.revisit.outro.1']);
@@ -65,6 +75,7 @@ describe('Keeper lines that pay off a setup (R34)', () => {
             'story.keeper.mewtwo.revisit.called.1',
             'story.keeper.mewtwo.revisit.called.2',
             'story.keeper.mewtwo.revisit.called.3',
+            'story.keeper.mewtwo.returned.intro.1',
             'story.keeper.giratina.revisit.door-home.1',
             'story.keeper.ho-oh.first.suicune.1',
             'story.act4.pecharunt.first.unbind.4b',

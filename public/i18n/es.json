@@ -14521,6 +14521,11 @@
                     "outro": {
                         "1": "Mejor. Vuelve a casa. Ahora tienes una."
                     }
+                },
+                "returned": {
+                    "intro": {
+                        "1": "Has vuelto. Eso no lo había previsto. …Interesante."
+                    }
                 }
             },
             "moltres": {
