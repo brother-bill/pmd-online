@@ -236,7 +236,7 @@ describe('the expedition board offers a parked story run first (R73)', () => {
  * A story run left for later is started from the gate's Story tab (R74):
  * the gate closes with `{ kind: 'story-run' }`, and the square launches it
  * through `launchStoryRun` (which resumes a parked one), never `launchRun`.
- * Solo, as from the square.
+ * Solo or in a party, as from the square (#6488).
  */
 describe("the gate's Story tab starts a story run left for later (R74)", () => {
     function gateHub(options: { company: boolean }) {
@@ -285,10 +285,10 @@ describe("the gate's Story tab starts a story run left for later (R74)", () => {
         expect(hub.seededAttempts.prepareToday).toHaveBeenCalledOnce();
     });
 
-    it('in a party nothing starts: story runs stay solo', async () => {
+    it('in a party the chase launches the same way, as the party\'s story run (#6488)', async () => {
         const { hub, open } = gateHub({ company: true });
         await open();
-        expect(hub.launchStoryRun).not.toHaveBeenCalled();
+        expect(hub.launchStoryRun).toHaveBeenCalledExactlyOnceWith(RASCAL_CHASE_ID);
         expect(hub.launchRun).not.toHaveBeenCalled();
     });
 });

@@ -88,16 +88,13 @@ import { parkedDescentBeat } from './parked-descent';
 import { MissionPlanAnswerService } from '../../../multiplayer/services/mission-plan-answer';
 import { STORY_BGM } from '../../../../shared/config/music-registry';
 import {
-    ACT2_SQUARE_CAST,
     ACT2_SQUARE_DEX_NOS,
-    ACT2_SQUARE_LINES,
     act2SquareAnimations,
     playRascalChaseOffer,
     playRascalHeist,
     playTeamAlakazamAgain,
     CHIME_POST_STATION,
 } from './act2-square-cutscenes';
-import { castLines } from '../../../story/scenes/story-staging';
 import { mountSquareWeather, type SquareWeatherLook } from './square-weather-look';
 import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weather-gate';
 import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
@@ -3732,7 +3729,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         // A2-2c (doc 68 §2.4): the heist, then "after them?".
                         const answer = await this.playAct2Square('heist', ctx => playRascalHeist(ctx), script);
                         await this.recordStoryBeat(due, beat);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return beat;
                     }
                     case 'act2.two-weathers': {
@@ -3846,9 +3843,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act3.chime': {
                         // A3-3d is the Skyreach story run (`story-runs.config.ts`);
-                        // its beat is played by Chime's fall, not here.
-                        // In a party the Partner says it is solo, and nothing is asked.
-                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx, { company }), script, ACT3_SQUARE_DEX_NOS);
+                        // its beat is played by Chime's fall, not here. In a
+                        // party a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playChimeClimbOffer(ctx), script, ACT3_SQUARE_DEX_NOS);
                         if (answer === 'go' && alive()) await this.launchStoryRun(SKYREACH_BELL_ID);
                         return null;
                     }
@@ -4036,11 +4033,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act2.rascal-chase': {
                         // The chase is a story run (`story-runs.config.ts`); its
-                        // beat is played by the gang's fall, not here. The square
-                        // still starts it solo only: in a party the Partner says
-                        // so, and nothing is asked (part 2 of #6488 opens this door).
-                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
-                        if (answer === 'go' && alive()) await this.launchRascalChase(script);
+                        // beat is played by the gang's fall, not here. In a party
+                        // a "go" starts it for the whole party (doc 68 §3.8).
+                        const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx), script);
+                        if (answer === 'go' && alive()) await this.launchStoryRun(RASCAL_CHASE_ID);
                         return null;
                     }
                     // The `square.pond` unlock scene went south with the pond (doc
@@ -4254,25 +4250,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * Into the back lanes after Team Rascal (doc 68 §2.4): the solo story
-     * run. A party never gets here (the chase offer says so instead).
-     */
-    private async launchRascalChase(script: StoryScript): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) {
-            await this.sayStory(castLines(script, ACT2_SQUARE_CAST, s => this.storyState.speciesName(s))(ACT2_SQUARE_LINES.offer.company));
-            return;
-        }
-        await this.launchStoryRun(RASCAL_CHASE_ID);
-    }
-
-    /**
      * A story run started from the gate's Story tab (R74): the Back Lanes
-     * after "Not tonight", the climb after "Not yet". Solo, as from the
-     * square: the gate does not offer it in a party, and a party formed
-     * while the gate closed starts nothing here either.
+     * after "Not tonight", the climb after "Not yet". As from the square, in
+     * a party it is the party's run (`launchStoryRun`).
      */
     private async launchStoryRunFromGate(id: string): Promise<void> {
-        if (this.session.isActive() && this.session.hasCompany()) return;
         if (await this.offerUnfinishedRunFirst(id)) return;
         await this.launchStoryRun(id);
     }
@@ -4286,9 +4268,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
      *
      * With company it is the party's run (doc 68 §3.2 item 5b): the run
      * start goes out through `startPartyRun`, a resume on its parked floor,
-     * and every member follows (`followPartyRun`). The square and the gate
-     * still refuse to start one in a party (`launchRascalChase`,
-     * `launchStoryRunFromGate`) until that door is opened.
+     * and every member follows (`followPartyRun`), from the square's offer
+     * and the gate's Story tab alike.
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);

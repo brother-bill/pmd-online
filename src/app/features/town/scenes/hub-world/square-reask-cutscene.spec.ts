@@ -18,8 +18,8 @@ import { ACT3_SQUARE_LINES, CHIME_CLIMB_CHOICE, playChimeClimbOffer } from './ac
  * and `act3.chime` (the climb offer), staged by `playSquareReask`: the
  * Partner spawned beside the walker and turned to the hero; on "go" both
  * face the way out (the gate, the north road) with a '!', the Partner a step
- * along it unless motion is reduced; on "later" a '…'; in a party the
- * company line, asked nothing. Played on a real stage over the square's
+ * along it unless motion is reduced; on "later" a '…'. A party is asked
+ * the same way (#6488). Played on a real stage over the square's
  * ground (`square-stage-cases.ts`), which is also this file's
  * `// stage-audit` registration in both scene files.
  */
@@ -29,9 +29,9 @@ type Offer = 'chase' | 'climb';
 const OFFERS: Record<
     Offer,
     {
-        play: (ctx: Act2SquareContext, opts?: { company?: boolean }) => Promise<string>;
+        play: (ctx: Act2SquareContext) => Promise<string>;
         choiceId: string;
-        lines: { go: readonly { key: string }[]; later: readonly { key: string }[]; company: readonly { key: string }[] };
+        lines: { go: readonly { key: string }[]; later: readonly { key: string }[] };
         /** Where a "go" leaves by, on this square. */
         out: (square: SquareCase) => StagePoint;
     }
@@ -71,7 +71,7 @@ function answering(answer: string | null) {
 /** One run on `square`, with the player at its default spawn. */
 async function run(
     offer: Offer,
-    opts: { answer?: string | null; company?: boolean; still?: boolean; square?: SquareCase; failSay?: boolean } = {},
+    opts: { answer?: string | null; still?: boolean; square?: SquareCase; failSay?: boolean } = {},
 ) {
     const square = opts.square ?? SQUARE_CASES[0];
     const said: Said[] = [];
@@ -119,7 +119,6 @@ async function run(
         try {
             result = await OFFERS[offer].play(
                 { ...ctx, director, say, facePlayer, reducedMotion: () => opts.still ?? false } as unknown as Act2SquareContext,
-                { company: opts.company },
             );
         } catch (thrown) {
             error = thrown;
@@ -138,7 +137,6 @@ describe('the square re-asks — act2.rascal-chase and act3.chime, staged with t
                 // A "go" with motion on: the spawn and the step toward the way out.
                 const walking = { reducedMotion: () => false, say: answering('go') };
                 expect(await squareSceneFaults(square, ctx => play(ctx as unknown as Act2SquareContext), walking)).toEqual([]);
-                expect(await squareSceneFaults(square, ctx => play(ctx as unknown as Act2SquareContext, { company: true }), walking)).toEqual([]);
                 const { cast } = await playOnSquare(square, square.layout.descriptor.spawnDefault, ctx => play(ctx as unknown as Act2SquareContext), walking);
                 expect(cast.map(member => member.species)).toEqual(['Eevee']);
                 expect(cast[0].walks).toHaveLength(1);
@@ -199,19 +197,8 @@ describe('the square re-asks — act2.rascal-chase and act3.chime, staged with t
                 }
             });
 
-            it('in a party: the Partner says the company line, turned to the hero, and nothing is asked', async () => {
-                const { result, said, emotes, cast, square } = await run(offer, { company: true });
-                const walker = square.layout.descriptor.spawnDefault;
-                expect(result).toBe('later');
-                expect(said.some(line => line.choice)).toBe(false);
-                expect(keys(said)).toEqual(OFFERS[offer].lines.company.map(line => line.key));
-                expect(said[0].partner).toBe(stageDirection(walker.x - cast[0].spawn.x, walker.y - cast[0].spawn.y));
-                expect(emotes).toEqual([]);
-                expect(cast[0].walks).toEqual([]);
-            });
-
             it('loads the Partner\'s walk first, and strikes the Partner however the scene ends', async () => {
-                for (const opts of [{ answer: 'go' }, { answer: 'later' }, { company: true }]) {
+                for (const opts of [{ answer: 'go' }, { answer: 'later' }]) {
                     const { removed, ensured } = await run(offer, opts);
                     expect(removed).toEqual(['Eevee']);
                     expect(ensured[0]).toEqual([{ species: 'Eevee', animations: CUTSCENE_WALK_ANIMATIONS }]);

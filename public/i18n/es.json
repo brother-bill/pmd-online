@@ -11845,9 +11845,6 @@
                         "go": "Vamos.",
                         "later": "Todavía no."
                     },
-                    "company": {
-                        "1": "El Equipo Granuja puede esperar a que estemos solos. Esa persecución es nuestra."
-                    },
                     "go": {
                         "1": "Bien. A los callejones."
                     }
@@ -12386,9 +12383,6 @@
                 "ask-opt": {
                     "go": "Subir los Escalones.",
                     "later": "Todavía no."
-                },
-                "company": {
-                    "1": "Esto es cosa de nosotros dos. Chime cuenta cabezas."
                 },
                 "go": {
                     "1": "Entonces subimos. Los dos."
@@ -20823,9 +20817,8 @@
             }
         },
         "story_run": {
-            "party": "Las expediciones de historia son solo para tu equipo. Deja el grupo para emprender esta.",
             "floors": "Pisos: {{floors}}",
-            "solo": "Una expedición de historia es solo para tu equipo: sin grupo y sin peticiones de rescate."
+            "solo": "Una expedición de historia no admite peticiones de rescate."
         },
         "dialog_label": "Salir a explorar: elige un lugar",
         "event": {
