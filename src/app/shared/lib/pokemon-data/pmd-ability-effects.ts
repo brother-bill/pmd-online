@@ -79,10 +79,12 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * IMPORTANT — damage-path abilities (`kind: 'smogonDamage'`) are handled in
  * pmd-damage.ts, via one of two routes:
  *   - State-FREE modifiers (Filter, Solid Rock, Tinted Lens, Hustle,
- *     Flower Gift, Solar Power, Download, and the coverage audit's Strong
- *     Jaw and its kin) flow straight through @smogon/calc from the ability
- *     name. Thick Fat is an explicit one (the calc's rule, by hand), so the
- *     calc's single ability slot stays free for a partner ability.
+ *     Flower Gift, Solar Power, and the coverage audit's Strong Jaw and its
+ *     kin) flow straight through @smogon/calc from the ability name. Thick
+ *     Fat, Heatproof and Download are explicit ones (the calc's rule, by
+ *     hand), so the calc's single ability slot stays free for a partner
+ *     ability: Azumarill's Huge Power, Bronzong's Levitate, Porygon-Z's
+ *     Adaptability.
  *   - State-DEPENDENT ones are EXPLICIT PMD modifiers in pmd-damage.ts,
  *     because the calc never sees live HP/status (the Torrent-never-fired
  *     bug): pinch quartet (Blaze/Torrent/Overgrow/Swarm ×2 under 25% HP),
@@ -644,7 +646,10 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Download: {
         name: 'Download',
-        description: "Each time it attacks, it checks the target: if the target's Special Defense is no higher than its Defense, its Special Attack counts as one stage higher for that hit, and otherwise its Attack does.",
+        description: "Each time it attacks, it checks the target: if the target's Special Defense is no higher than its Defense, its special moves deal 1.5 times their damage to it, and otherwise its physical moves do.",
+        // An explicit modifier in pmd-damage.ts (the calc's rule and its
+        // ×1.5, by hand), so the calc's one slot holds Porygon-Z's
+        // Adaptability beside it (#6486).
         mechanic: { kind: 'smogonDamage' },
     },
     Drizzle: {
@@ -1153,6 +1158,9 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     Heatproof: {
         name: 'Heatproof',
         description: 'Fire-type moves deal it half damage, and a burn takes half as much HP from it.',
+        // The Fire half is an explicit modifier in pmd-damage.ts (the calc's
+        // own half, by hand), so the calc's one slot holds Bronzong's
+        // Levitate beside it (#6486).
         mechanic: { kind: 'smogonDamage' },
         also: [{ kind: 'statusBleed', statuses: ['burn'], scalar: 0.5 }],
     },

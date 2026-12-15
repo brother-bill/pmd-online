@@ -211,10 +211,11 @@ own name for it.
 The Abilities page's "When boosts stack" says two things the calculator's
 inputs cannot show: Aggressor and Defender change the body's stats, which
 damage reads (since 2026-12-07; before, it never did), and a Pokémon with two abilities that change damage on
-the same side of a hit gets only the first there (`calcAbilityOf` holds one
-for the attacker and one for the Pokémon hit), so a Bronzong's Heatproof
-does nothing yet. Azumarill's Thick Fat and Huge Power act on different
-sides, so both count. `damage-calculator/damage-calculator.engine.spec.ts` strikes for real to hold
+the same side of a hit would get only the first there (`calcAbilityOf` holds
+one for the attacker and one for the Pokémon hit). None is left: Huge Power,
+Thick Fat, Download and Heatproof are applied by hand beside the one the
+calculator holds, so Azumarill, Porygon-Z and Bronzong keep both of theirs
+(#6486), and the page drops the list while it is empty. `damage-calculator/damage-calculator.engine.spec.ts` strikes for real to hold
 both, and `wiki.content.spec.ts` recomputes `DAMAGE_ABILITY_UNREAD` (a
 named list, so the page never loads the damage code) from `calcAbilityOf`.
 
