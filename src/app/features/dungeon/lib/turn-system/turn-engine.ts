@@ -1200,6 +1200,7 @@ export class TurnEngine implements TurnEngineContext {
             y: pos.y,
             itemKey: slot.itemKey,
             count: slot.count,
+            fromBag: true,
         });
     }
 
@@ -1381,9 +1382,11 @@ export class TurnEngine implements TurnEngineContext {
      * and never lands on the stairs (#5850: a drop there could only be
      * taken by stepping onto the way down). Emits ITEM_DROPPED, which the
      * scene both re-renders and replicates to the party. False when every
-     * tile around was taken.
+     * tile around was taken. `fromBag` marks a drop that left OUR bag (the
+     * leader's Trip-trap fall, the debug drop) for a co-op refund (#6482);
+     * the Collector's box and an ally's or a foe's fall leave it off.
      */
-    private scatterItem(itemKey: string, from: GridPosition): boolean {
+    private scatterItem(itemKey: string, from: GridPosition, fromBag = false): boolean {
         const candidates: GridPosition[] = [from, ...ALL_OFFSETS.map(o => ({
             x: from.x + o.x,
             y: from.y + o.y,
@@ -1392,7 +1395,12 @@ export class TurnEngine implements TurnEngineContext {
             if (pos !== from && !this.isWalkable(pos)) continue;
             if (tileRefusesFloorItem(this.dungeonState.getTileStateAt(pos.x, pos.y))) continue;
             this.dungeonState.setItemAt(pos.x, pos.y, itemKey, 1);
-            EventBus.emit(AppEvents.ITEM_DROPPED, { x: pos.x, y: pos.y, itemKey });
+            EventBus.emit(AppEvents.ITEM_DROPPED, {
+                x: pos.x,
+                y: pos.y,
+                itemKey,
+                ...(fromBag ? { fromBag: true as const } : {}),
+            });
             return true;
         }
         return false;
@@ -5427,8 +5435,12 @@ export class TurnEngine implements TurnEngineContext {
 
         // Trip trap: the knocked-out stack lands on the floor. Nothing
         // consumed `droppedItemKey` before 2026-07-27, so the item was
-        // announced and then deleted outright.
-        if (result.droppedItemKey) this.scatterItem(result.droppedItemKey, entity.position);
+        // announced and then deleted outright. The leader's stack came out
+        // of the bag (`TrapEffectHandler.trip`); an ally's or a foe's out of
+        // a hand, which no co-op refund pays back (#6482).
+        if (result.droppedItemKey) {
+            this.scatterItem(result.droppedItemKey, entity.position, entity.isPlayer);
+        }
         if (result.warp) this.warpEntity(entity);
         if (result.damage) {
             if (await this.applyTrapDamage(entity, result.damage, trapDisplayName(trapType))) return true;
@@ -7946,7 +7958,7 @@ export class TurnEngine implements TurnEngineContext {
     debugDropFloorItem(itemKey: string): boolean {
         if (this.store.looseCount(itemKey) < 1) return false;
         this.store.removeFromInventory(itemKey, 1);
-        this.scatterItem(itemKey, this.playerAdapter.position);
+        this.scatterItem(itemKey, this.playerAdapter.position, true);
         return true;
     }
 

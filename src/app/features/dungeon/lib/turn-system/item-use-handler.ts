@@ -765,7 +765,7 @@ export class ItemUseHandler {
             // it smacked into (doc 06 §3.6), not thin air.
             if (rest) {
                 this.dungeonState!.setItemAt(rest.x, rest.y, itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey });
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...rest, itemKey, fromBag: true });
             }
             context.addMessage(
                 rest
@@ -998,6 +998,7 @@ export class ItemUseHandler {
             ...rest,
             itemKey,
             catcherEntityId: catcher.id,
+            fromBag: true,
         });
         context.addMessage('dungeon.log.item.throw-passed', {
             name: who(catcher),
