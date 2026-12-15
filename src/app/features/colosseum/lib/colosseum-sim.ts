@@ -363,6 +363,9 @@ export class ColosseumSim {
         this.seed = options.seed | 0;
         this.stream = mulberry32(this.seed);
         this.status = new StatusEngine(() => this.stream());
+        // The team veils look for a holder's teammates among the fighters
+        // standing in the pit (`teammatesNear`), as a dungeon floor's bodies.
+        this.status.getFloorBodies = () => this.living();
         this.record = options.record ?? false;
         const bodies = matchup.red.length + matchup.blue.length;
         this.turnLimit = options.turnLimit ?? colosseumTurnLimit(bodies);
@@ -708,6 +711,8 @@ export class ColosseumSim {
             const { damage } = this.status.tick(entity, NO_MESSAGE, {
                 getEntitiesById: id => this.byId.get(id)?.entity,
                 getRoomIndex: () => 0,
+                // Healer: a teammate in reach may cure the ticking fighter.
+                getFloorBodies: () => this.living(),
             });
             let healed = 0;
             if (fighter.regenPct > 0 && entity.stats.hp > damage) {
@@ -906,7 +911,9 @@ export class ColosseumSim {
 
     private itemEngine(): { stream: () => number; status: StatusEngine } {
         const stream = mulberry32(mixSeed(this.seed, ITEM_STREAM));
-        return { stream, status: new StatusEngine(() => stream()) };
+        const status = new StatusEngine(() => stream());
+        status.getFloorBodies = () => this.living();
+        return { stream, status };
     }
 
     private resolveUse(side: ColosseumSide, use: ConsumableUse, engine: StatusEngine): void {
@@ -1109,6 +1116,7 @@ export class ColosseumSim {
             getAllEnemies: () => this.living('blue'),
             getAllAllies: () => this.living('red'),
             getAllCombatants: () => this.living(),
+            getFloorBodies: () => this.living(),
             getTeamLeader: () => undefined,
             isXpDisabled: () => true,
             // Run Away's pinch (the only source of `terrified`) sends a hurt

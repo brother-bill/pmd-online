@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **100** abilities, held by 956 bodies (885 in game).
+- Works: **107** abilities, held by 979 bodies (906 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **22** abilities, held by 34 bodies (21 in game).
-- Does nothing: **90** abilities, held by 211 bodies (140 in game).
+- Does nothing: **83** abilities, held by 188 bodies (119 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **138** species and formes (76 in game) have no ability that does anything.
+- **120** species and formes (59 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,29 +40,24 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Healer | 5 | 8 | 8 | 7 | **Audino**, **Audino-Mega**, **Alomomola**, **Spritzee**, **Aromatisse**, **Hatenna**, **Hattrem**, **Hatterene** | 30% chance this Pokemon's ally has its status cured at the end of each turn. |
 | Klutz | 4 | 8 | 8 | 0 | **Buneary**, **Lopunny**, **Woobat**, **Swoobat**, **Golett**, **Golurk**, **Stufful**, **Bewear** | This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used. |
 | Prankster | 5 | 7 | 9 | 7 | **Banette-Mega**, **Cottonee**, **Whimsicott**, Tornadus, Thundurus, **Klefki**, **Impidimp**, **Morgrem**, **Grimmsnarl** | This Pokemon's Status moves have priority raised by 1, but Dark types are immune. |
 | Unnerve | 5 | 7 | 8 | 1 | **Joltik**, **Galvantula**, **Litleo**, **Pyroar**, **Rookidee**, **Corvisquire**, **Corviknight**, Calyrex | While this Pokemon is active, it prevents opposing Pokemon from using their Berries. |
 | Cheek Pouch | 6 | 6 | 6 | 3 | **Bunnelby**, **Diggersby**, **Dedenne**, **Skwovet**, **Greedent**, **Maushold** | If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect. |
-| Regenerator | 5 | 6 | 6 | 4 | **Audino**, **Mienfoo**, **Mienshao**, **Gossifleur**, **Eldegoss**, **Hydrapple** | This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out. |
+| Regenerator | 5 | 6 | 6 | 3 | **Audino**, **Mienfoo**, **Mienshao**, **Gossifleur**, **Eldegoss**, **Hydrapple** | This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out. |
 | Moxie | 5 | 5 | 5 | 0 | **Sandile**, **Krokorok**, **Krookodile**, **Scraggy**, **Scrafty** | This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Quick Feet | 4 | 5 | 5 | 0 | **Granbull**, **Teddiursa**, **Ursaring**, **Poochyena**, **Mightyena** | If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis. |
-| Flower Veil | 6 | 4 | 4 | 4 | **Flabébé**, **Floette**, **Florges**, **Comfey** | This side's Grass types can't have stats lowered or status inflicted by other Pokemon. |
 | Poison Touch | 5 | 4 | 4 | 0 | **Seismitoad**, **Skrelp**, **Dragalge**, **Grafaiai** | This Pokemon's contact moves have a 30% chance of poisoning. |
 | Rattled | 5 | 4 | 4 | 3 | **Toxel**, **Wiglett**, **Wugtrio**, **Gimmighoul** | Speed is raised 1 stage if hit by a Bug-, Dark-, or Ghost-type attack, or Intimidated. |
-| Sweet Veil | 6 | 4 | 4 | 4 | **Swirlix**, **Slurpuff**, **Milcery**, **Alcremie** | This Pokemon and its allies cannot fall asleep; those already asleep do not wake up. |
 | Defiant | 5 | 3 | 4 | 2 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
 | Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
 | Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
 | Ripen | 8 | 3 | 3 | 0 | **Applin**, **Flapple**, **Appletun** | When this Pokemon eats certain Berries, the effects are doubled. |
 | Thermal Exchange | 9 | 3 | 3 | 3 | **Frigibax**, **Arctibax**, **Baxcalibur** | This Pokemon's Attack is raised by 1 when damaged by Fire moves; can't be burned. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
-| Telepathy | 5 | 2 | 3 | 0 | **Elgyem**, **Beheeyem**, Oranguru | This Pokemon does not take damage from attacks made by its allies. |
 | Corrosion | 7 | 2 | 2 | 2 | **Salandit**, **Salazzle** | This Pokemon can poison or badly poison a Pokemon regardless of its typing. |
 | Cotton Down | 8 | 2 | 2 | 2 | **Gossifleur**, **Eldegoss** | If this Pokemon is hit, it lowers the Speed of all other Pokemon on the field 1 stage. |
 | Gooey | 6 | 2 | 2 | 2 | **Wiglett**, **Wugtrio** | Pokemon making contact with this Pokemon have their Speed lowered by 1 stage. |
-| Hospitality | 9 | 2 | 2 | 2 | **Poltchageist**, **Sinistcha** | On switch-in, this Pokemon restores 1/4 of its ally's maximum HP, rounded down. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
@@ -72,7 +67,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
 | Cursed Body | 5 | 1 | 2 | 0 | Frillish, **Jellicent** | If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled. |
 | Mycelium Might | 9 | 1 | 2 | 2 | **Toedscool**, Toedscruel | This Pokemon's Status moves go last in their priority bracket and ignore Abilities. |
-| Aroma Veil | 6 | 1 | 1 | 0 | **Lechonk** | Protects user/allies from Attract, Disable, Encore, Heal Block, Taunt, and Torment. |
 | Ball Fetch | 8 | 1 | 1 | 1 | **Yamper** | No competitive use. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
 | Berserk | 7 | 1 | 1 | 0 | **Drampa** | This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP. |
@@ -97,7 +91,7 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Stall | 4 | 1 | 1 | 0 | **Sableye** | This Pokemon moves last among Pokemon using the same or greater priority moves. |
 | Stance Change | 6 | 1 | 1 | 1 | **Aegislash** | If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield. |
 | Supreme Overlord | 9 | 1 | 1 | 1 | **Kingambit** | This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies. |
-| Triage | 7 | 1 | 1 | 1 | **Comfey** | This Pokemon's healing moves have their priority increased by 3. |
+| Triage | 7 | 1 | 1 | 0 | **Comfey** | This Pokemon's healing moves have their priority increased by 3. |
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Wimp Out | 7 | 1 | 1 | 1 | **Wimpod** | This Pokemon switches out when it reaches 1/2 or less of its maximum HP. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
@@ -129,7 +123,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
 | Teravolt | 5 | 0 | 1 | 1 | Zekrom | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 | Turboblaze | 5 | 0 | 1 | 1 | Reshiram | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
-| Victory Star | 5 | 0 | 1 | 1 | Victini | This Pokemon and its allies' moves have their accuracy multiplied by 1.1. |
 
 ## Abilities with only their damage half
 
@@ -165,7 +158,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
 | Frisk | 18 | 19 | 8 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
-| Anticipation | 9 | 9 | 5 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
+| Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Trace | 6 | 6 | 1 | An ability is partly baked in when a Pokémon is built, and is not replicated to other players, so swapping one mid-floor would work differently on every screen. |
@@ -186,29 +179,24 @@ Both of these bodies' abilities change damage through @smogon/calc, whose Pokém
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Healer**: does nothing; held by 8 species met in game (8 in the dex, 7 of them with no other ability that works). Main series: "30% chance this Pokemon's ally has its status cured at the end of each turn."
 - **Klutz**: does nothing; held by 8 species met in game (8 in the dex). Main series: "This Pokemon's held item has no effect, except Macho Brace. Fling cannot be used."
 - **Prankster**: does nothing; held by 7 species met in game (9 in the dex, 7 of them with no other ability that works). Main series: "This Pokemon's Status moves have priority raised by 1, but Dark types are immune."
 - **Unnerve**: does nothing; held by 7 species met in game (8 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, it prevents opposing Pokemon from using their Berries."
 - **Cheek Pouch**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "If this Pokemon eats a Berry, it restores 1/3 of its max HP after the Berry's effect."
-- **Regenerator**: does nothing; held by 6 species met in game (6 in the dex, 4 of them with no other ability that works). Main series: "This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."
+- **Regenerator**: does nothing; held by 6 species met in game (6 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon restores 1/3 of its maximum HP, rounded down, when it switches out."
 - **Moxie**: does nothing; held by 5 species met in game (5 in the dex). Main series: "This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Quick Feet**: does nothing; held by 5 species met in game (5 in the dex). Main series: "If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis."
-- **Flower Veil**: does nothing; held by 4 species met in game (4 in the dex, 4 of them with no other ability that works). Main series: "This side's Grass types can't have stats lowered or status inflicted by other Pokemon."
 - **Poison Touch**: does nothing; held by 4 species met in game (4 in the dex). Main series: "This Pokemon's contact moves have a 30% chance of poisoning."
 - **Rattled**: does nothing; held by 4 species met in game (4 in the dex, 3 of them with no other ability that works). Main series: "Speed is raised 1 stage if hit by a Bug-, Dark-, or Ghost-type attack, or Intimidated."
-- **Sweet Veil**: does nothing; held by 4 species met in game (4 in the dex, 4 of them with no other ability that works). Main series: "This Pokemon and its allies cannot fall asleep; those already asleep do not wake up."
 - **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
 - **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
 - **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Ripen**: does nothing; held by 3 species met in game (3 in the dex). Main series: "When this Pokemon eats certain Berries, the effects are doubled."
 - **Thermal Exchange**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 1 when damaged by Fire moves; can't be burned."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
-- **Telepathy**: does nothing; held by 2 species met in game (3 in the dex). Main series: "This Pokemon does not take damage from attacks made by its allies."
 - **Corrosion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon can poison or badly poison a Pokemon regardless of its typing."
 - **Cotton Down**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "If this Pokemon is hit, it lowers the Speed of all other Pokemon on the field 1 stage."
 - **Gooey**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Speed lowered by 1 stage."
-- **Hospitality**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "On switch-in, this Pokemon restores 1/4 of its ally's maximum HP, rounded down."
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
@@ -218,7 +206,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
 - **Cursed Body**: does nothing; held by 1 species met in game (2 in the dex). Main series: "If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled."
 - **Mycelium Might**: does nothing; held by 1 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Status moves go last in their priority bracket and ignore Abilities."
-- **Aroma Veil**: does nothing; held by 1 species met in game (1 in the dex). Main series: "Protects user/allies from Attract, Disable, Encore, Heal Block, Taunt, and Torment."
 - **Ball Fetch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
 - **Berserk**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's Sp. Atk is raised by 1 when it reaches 1/2 or less of its max HP."
@@ -243,7 +230,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Stall**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon moves last among Pokemon using the same or greater priority moves."
 - **Stance Change**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield."
 - **Supreme Overlord**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies."
-- **Triage**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's healing moves have their priority increased by 3."
+- **Triage**: does nothing; held by 1 species met in game (1 in the dex). Main series: "This Pokemon's healing moves have their priority increased by 3."
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Wimp Out**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon switches out when it reaches 1/2 or less of its maximum HP."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
@@ -275,7 +262,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
-- **Victory Star**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon and its allies' moves have their accuracy multiplied by 1.1."
 - **Weak Armor**: only its damage half works (into it: Bullet Seed ×1.41), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 6 species met in game (6 in the dex). Main series: "If a physical attack hits this Pokemon, Defense is lowered by 1, Speed is raised by 2."
 - **Refrigerate**: only its damage half works (its Tackle ×1.21), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 3 species met in game (3 in the dex). Main series: "This Pokemon's Normal-type moves become Ice type and have 1.2x power."
 - **Stamina**: only its damage half works (into it: Bullet Seed ×0.72), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 3 species met in game (3 in the dex). Main series: "This Pokemon's Defense is raised by 1 stage after it is damaged by a move."
@@ -303,7 +289,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 90 abilities that do nothing, most common first: Healer, Klutz, Prankster, Unnerve, Cheek Pouch, Regenerator, Moxie, Quick Feet, Flower Veil, Poison Touch, Rattled, Sweet Veil, Defiant, Competitive, Honey Gather, Ripen, Thermal Exchange, Protosynthesis, Telepathy, Corrosion, Cotton Down, Gooey, Hospitality, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Aroma Veil, Ball Fetch, Battery, Berserk, Commander, Cud Chew, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze, Victory Star.
+- #6486 Build the 83 abilities that do nothing, most common first: Klutz, Prankster, Unnerve, Cheek Pouch, Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Ripen, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Mycelium Might, Ball Fetch, Battery, Berserk, Commander, Cud Chew, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stall, Stance Change, Supreme Overlord, Triage, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 22 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Armor Tail, Dazzling, Parental Bond, Queenly Majesty, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 - #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download), Bruxish (Dazzling).
 
@@ -322,9 +308,6 @@ Every ability they hold does nothing or is declined.
 | **Combee** | Honey Gather |
 | Regigigas | Slow Start |
 | Arceus | Multitype |
-| Victini | Victory Star |
-| **Audino** | Healer, Regenerator |
-| **Audino-Mega** | Healer |
 | **Yamask** | Mummy |
 | **Cofagrigus** | Mummy |
 | **Zorua** | Illusion |
@@ -340,14 +323,7 @@ Every ability they hold does nothing or is declined.
 | Reshiram | Turboblaze |
 | Zekrom | Teravolt |
 | Keldeo | Justified |
-| **Flabébé** | Flower Veil |
-| **Floette** | Flower Veil |
-| **Florges** | Flower Veil |
 | **Aegislash** | Stance Change |
-| **Spritzee** | Healer |
-| **Aromatisse** | Healer |
-| **Swirlix** | Sweet Veil |
-| **Slurpuff** | Sweet Veil |
 | **Klefki** | Prankster |
 | Zygarde | Aura Break |
 | Hoopa | Magician |
@@ -356,7 +332,6 @@ Every ability they hold does nothing or is declined.
 | **Wishiwashi** | Schooling |
 | **Salandit** | Corrosion |
 | **Salazzle** | Corrosion |
-| **Comfey** | Flower Veil, Triage |
 | **Passimian** | Receiver |
 | **Wimpod** | Wimp Out |
 | **Golisopod** | Emergency Exit |
@@ -389,15 +364,10 @@ Every ability they hold does nothing or is declined.
 | **Eldegoss** | Cotton Down, Regenerator |
 | **Yamper** | Ball Fetch |
 | **Cramorant** | Gulp Missile |
-| **Hatenna** | Healer, Anticipation |
-| **Hattrem** | Healer, Anticipation |
-| **Hatterene** | Healer, Anticipation |
 | **Impidimp** | Prankster, Frisk |
 | **Morgrem** | Prankster, Frisk |
 | **Grimmsnarl** | Prankster, Frisk |
 | **Runerigus** | Wandering Spirit |
-| **Milcery** | Sweet Veil |
-| **Alcremie** | Sweet Veil |
 | **Stonjourner** | Power Spot |
 | **Eiscue** | Ice Face |
 | **Morpeko** | Hunger Switch |
@@ -438,8 +408,6 @@ Every ability they hold does nothing or is declined.
 | Miraidon | Hadron Engine |
 | Walking Wake | Protosynthesis |
 | Iron Leaves | Quark Drive |
-| **Poltchageist** | Hospitality |
-| **Sinistcha** | Hospitality |
 | Okidogi | Toxic Chain |
 | Munkidori | Toxic Chain |
 | Fezandipiti | Toxic Chain |
@@ -514,6 +482,7 @@ Every ability they hold does nothing or is declined.
 | Battle Armor | Works | 8 | 9 |
 | Sap Sipper | Works | 8 | 9 |
 | Damp | Works | 8 | 8 |
+| Healer | Works | 8 | 8 |
 | Sticky Hold | Works | 8 | 8 |
 | Big Pecks | Works | 7 | 9 |
 | Iron Fist | Works (damage roll) | 7 | 8 |
@@ -540,6 +509,7 @@ Every ability they hold does nothing or is declined.
 | Sand Force | Works (damage roll) | 4 | 5 |
 | Aftermath | Works | 4 | 4 |
 | Bulletproof | Works | 4 | 4 |
+| Flower Veil | Works | 4 | 4 |
 | Fluffy | Works (damage roll) | 4 | 4 |
 | Huge Power | Works (damage roll) | 4 | 4 |
 | Liquid Ooze | Works | 4 | 4 |
@@ -548,6 +518,7 @@ Every ability they hold does nothing or is declined.
 | Solar Power | Works (damage roll) | 4 | 4 |
 | Speed Boost | Works | 4 | 4 |
 | Storm Drain | Works | 4 | 4 |
+| Sweet Veil | Works | 4 | 4 |
 | Tinted Lens | Works (damage roll) | 4 | 4 |
 | Download | Works (damage roll) | 3 | 4 |
 | Reckless | Works (damage roll) | 3 | 4 |
@@ -569,10 +540,12 @@ Every ability they hold does nothing or is declined.
 | Solid Rock | Works (damage roll) | 2 | 4 |
 | Heatproof | Works (damage roll) | 2 | 3 |
 | Magic Bounce | Works | 2 | 3 |
+| Telepathy | Works | 2 | 3 |
 | Cloud Nine | Works | 2 | 2 |
 | Contrary | Works | 2 | 2 |
 | Defeatist | Works (damage roll) | 2 | 2 |
 | Drought | Works | 2 | 2 |
+| Hospitality | Works | 2 | 2 |
 | Immunity | Works | 2 | 2 |
 | Merciless | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
@@ -580,6 +553,7 @@ Every ability they hold does nothing or is declined.
 | Truant | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Motor Drive | Works | 1 | 3 |
+| Aroma Veil | Works | 1 | 1 |
 | Bad Dreams | Works | 1 | 1 |
 | Comatose | Works | 1 | 1 |
 | Earth Eater | Works | 1 | 1 |
@@ -598,3 +572,4 @@ Every ability they hold does nothing or is declined.
 | Screen Cleaner | Works | 0 | 1 |
 | Transistor | Works (damage roll) | 0 | 1 |
 | Unseen Fist | Works | 0 | 1 |
+| Victory Star | Works | 0 | 1 |
