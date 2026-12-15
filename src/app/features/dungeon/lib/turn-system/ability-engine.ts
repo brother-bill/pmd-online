@@ -3,7 +3,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { getPMDAbilityMechanics, moveIgnoresAbilities } from '../../../../shared/lib/pokemon-data';
+import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
@@ -56,7 +56,8 @@ function suppressed(entity: DungeonEntity): boolean {
  * Breaker (EoS's `DefenderAbilityIsActive`: every ability of the defender is
  * off while a Mold Breaker attacks it), or when the move itself ignores
  * abilities (`moveIgnoresAbilities`: Moongeist Beam, Sunsteel Strike, Photon
- * Geyser), which takes the same path. The attacker's own abilities, and
+ * Geyser), which takes the same path, and so does a Mycelium Might
+ * holder's status move. The attacker's own abilities, and
  * every other body's, are untouched. `resolve` must be synchronous: the
  * suppression ends when it returns.
  */
@@ -67,7 +68,9 @@ export function withAbilitiesSuppressed<T>(
     /** The move being resolved; absent for the typeless regular attack. */
     moveName?: string,
 ): T {
-    const breaks = held(attacker, 'moldBreaker') || (moveName !== undefined && moveIgnoresAbilities(moveName));
+    const breaks =
+        held(attacker, 'moldBreaker') ||
+        (moveName !== undefined && (moveIgnoresAbilities(moveName) || breaksMoldWith(attacker, moveName)));
     if (attacker === target || moldBroken.has(target) || !breaks) return resolve();
     moldBroken.add(target);
     try {
@@ -825,6 +828,113 @@ export function abilityTeamHost(
         if (host) return { holder, ability: host.name, fraction: host.mechanic.fraction };
     }
     return undefined;
+}
+
+/*
+ * Priority (#6486, part 5): Prankster, Triage, Armor Tail, Dazzling,
+ * Queenly Majesty, Stall and Mycelium Might. A dungeon has no priority
+ * bracket, so a "quick" move is read through speed levels and guards
+ * (pmd-ability-effects.ts, "Priority").
+ */
+
+/** The dex fields the priority abilities read off a move. */
+interface QuickMoveShape {
+    category: string;
+    priority: number;
+    flags: Partial<Record<'heal', unknown>>;
+}
+
+function dexMove(moveName: string | undefined): QuickMoveShape | undefined {
+    return moveName ? pmdGenerations.get(9).moves.get(moveName) : undefined;
+}
+
+/** Does a `quickMoves` row quicken this move? */
+function quickens(mechanic: MechanicOf<'quickMoves'>, move: QuickMoveShape): boolean {
+    return mechanic.moves === 'status' ? move.category === 'Status' : !!move.flags.heal;
+}
+
+/**
+ * Prankster / Triage: the ability that makes `user`'s move `moveName` quick,
+ * or undefined. The regular attack (no move) is never quick. Reads no RNG.
+ */
+export function abilityQuickensMove(
+    user: DungeonEntity,
+    moveName: string | undefined,
+): (HeldMechanic & { mechanic: MechanicOf<'quickMoves'> }) | undefined {
+    const move = dexMove(moveName);
+    if (!move) return undefined;
+    return mechanicsOf(user).find(
+        (h): h is HeldMechanic & { mechanic: MechanicOf<'quickMoves'> } =>
+            h.mechanic.kind === 'quickMoves' && quickens(h.mechanic, move),
+    );
+}
+
+/**
+ * Is `user`'s move quick: a dex priority above 0, or quickened by its
+ * Prankster or Triage? What Armor Tail, Dazzling and Queenly Majesty turn
+ * away. Reads no RNG.
+ */
+export function isQuickMove(user: DungeonEntity, moveName: string | undefined): boolean {
+    const move = dexMove(moveName);
+    return !!move && (move.priority > 0 || !!abilityQuickensMove(user, moveName));
+}
+
+/** Why a quick move did nothing to its target (`abilityTurnsQuickMove`). */
+export interface QuickMoveTurn extends TeamAbility {
+    /** `guard`: a team ability turned it away. `dark`: the Dark-type target is immune to the user's quickened status move. */
+    kind: 'guard' | 'dark';
+}
+
+/**
+ * Does `user`'s move `moveName` do nothing to `target` for being quick?
+ * Prankster's quickened status move aimed at a Dark-type foe (`kind:
+ * 'dark'`, the user's ability named); otherwise a quick move a foe aims at
+ * `target` that Armor Tail, Dazzling or Queenly Majesty turns away, held
+ * by the target or a teammate near it (`kind: 'guard'`). Only a foe's
+ * move: a teammate's Heal Pulse is never turned. The caller runs this
+ * inside `withAbilitiesSuppressed`, so a Mold Breaker walks past the
+ * target's own guard, and past a teammate's here (`passesTeamVeils`).
+ * Reads no RNG.
+ */
+export function abilityTurnsQuickMove(
+    user: DungeonEntity,
+    target: DungeonEntity,
+    moveName: string | undefined,
+    bodies: readonly DungeonEntity[],
+): QuickMoveTurn | undefined {
+    if (user.id === target.id || isEnemy(user) === isEnemy(target)) return undefined;
+    const move = dexMove(moveName);
+    if (!move) return undefined;
+    const quickened = abilityQuickensMove(user, moveName);
+    if (quickened?.mechanic.darkImmune && move.category === 'Status' && target.stats.types.includes('Dark')) {
+        return { kind: 'dark', holder: user, ability: quickened.name };
+    }
+    if (move.priority <= 0 && !quickened) return undefined;
+    const moldBreaker = passesTeamVeils(user, target);
+    for (const holder of teamAround(target, bodies)) {
+        if (moldBreaker && holder.id !== target.id) continue;
+        const guard = held(holder, 'teamQuickMoveGuard');
+        if (guard) return { kind: 'guard', holder, ability: guard.name };
+    }
+    return undefined;
+}
+
+/**
+ * Stall, Mycelium Might: does `entity`'s swing with `moveName` (undefined:
+ * the regular attack) wait until every other swing of its round has
+ * landed? Stall puts off every swing, Mycelium Might its status moves. The
+ * turn engine never asks it of the leader, who acts when its player does.
+ * Reads no RNG.
+ */
+export function abilityActsLast(entity: DungeonEntity, moveName: string | undefined): boolean {
+    const late = mechanicOf(entity, 'actsLast');
+    if (!late) return false;
+    return late.moves !== 'status' || dexMove(moveName)?.category === 'Status';
+}
+
+/** Mycelium Might: do the target's abilities do nothing against `attacker`'s move `moveName`? */
+function breaksMoldWith(attacker: DungeonEntity, moveName: string | undefined): boolean {
+    return !!mechanicOf(attacker, 'statusMoldBreaker') && dexMove(moveName)?.category === 'Status';
 }
 
 /*

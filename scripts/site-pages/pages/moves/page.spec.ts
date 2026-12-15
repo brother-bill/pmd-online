@@ -9,8 +9,7 @@ import { getPMDMove, moveDetails, pmdGenerations } from '../../../../src/app/sha
 import { PMD_MOVE_DATA } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-data.generated.ts';
 import { PMD_MOVE_DESCRIPTIONS } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-descriptions.ts';
 import { PMD_MOVE_OVERRIDES } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-overrides.ts';
-import { PMD_LEARNSET } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.generated.ts';
-import { getPMDSpecies } from '../../../../src/app/shared/lib/pokemon-data/pmd-species-adapter.ts';
+import { levelUpLearnset } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.ts';
 import { buildSite } from '../../core/build.ts';
 import { parseHtml, releaseHtml } from '../../core/check.ts';
 import { createSiteContext, renderPage } from '../../core/layout.ts';
@@ -27,6 +26,7 @@ import {
     inGameText,
     learnedMoves,
     MOVE_TYPES,
+    moveByName,
     moveFacts,
     moveAnchor,
     moveHref,
@@ -201,24 +201,29 @@ test('the ItemList carries every row, in order, with its anchor', () => {
     }
 });
 
-test('a species from Explorers of Sky learns its table’s moves, in its order', async () => {
-    for (const name of ['Bulbasaur', 'Charmeleon', 'Cascoon']) {
-        const table = PMD_LEARNSET[getPMDSpecies(name)!.id];
+test('a species learns its newest generation’s level-up list, in its order', async () => {
+    for (const name of ['Bulbasaur', 'Venusaur', 'Charmeleon', 'Cascoon', 'Snivy', 'Lopunny', 'Rotom-Wash']) {
+        const list = await levelUpLearnset(name);
+        assert.ok(list.length > 0, name);
         const learnset = await learnedMoves(name);
-        assert.equal(learnset.source, 'explorers', name);
-        const unique = table.filter(([level, move], i) => table.findIndex(([l, m]) => l === level && m === move) === i);
-        assert.deepEqual(learnset.moves.map(entry => [entry.level, entry.move.name]), unique, name);
+        const known = list.filter(([, move]) => moveByName(move) !== undefined);
+        assert.deepEqual(learnset.moves.map(entry => [entry.level, entry.move.name]), known, name);
     }
 });
 
-test('a species the table lacks learns the mainline level-up moves, each at its first level', async () => {
-    const learnset = await learnedMoves('Snivy');
-    assert.equal(learnset.source, 'mainline');
-    const levels = learnset.moves.map(entry => entry.level);
+test('the list is one generation’s, not the earliest level any generation teaches', async () => {
+    const snivy = await learnedMoves('Snivy');
+    const levels = snivy.moves.map(entry => entry.level);
     assert.deepEqual(levels, [...levels].sort((a, b) => a - b));
-    assert.equal(learnset.moves.find(entry => entry.move.name === 'Vine Whip')?.level, 7);
-    assert.equal(learnset.moves.find(entry => entry.move.name === 'Leaf Storm')?.level, 40, 'the earliest of 9L40 and 7L43');
-    assert.equal(new Set(learnset.moves.map(entry => entry.move.id)).size, learnset.moves.length, 'each move once');
+    assert.equal(snivy.moves.find(entry => entry.move.name === 'Vine Whip')?.level, 7);
+    assert.deepEqual(
+        snivy.moves.filter(entry => entry.move.name === 'Leaf Storm').map(entry => entry.level),
+        [40],
+        'Scarlet/Violet’s 9L40, not 7L43 beside it',
+    );
+    const venusaur = await learnedMoves('Venusaur');
+    assert.equal(venusaur.moves[0].level, 0, 'the move learned on evolving stays at level 0');
+    assert.equal(venusaur.moves[0].move.name, 'Petal Blizzard');
 });
 
 test('every species page lists its moves, and every learnset link resolves to a move row', () => {

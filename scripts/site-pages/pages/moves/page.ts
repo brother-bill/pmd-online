@@ -33,7 +33,7 @@ import { isMoveImplemented } from '../../../../src/app/features/dungeon/lib/turn
 import { MOVE_SUPPORT } from '../../../../src/app/features/wiki/wiki.content.ts';
 import { getPMDMove, moveDetails, pmdGenerations } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-adapter.ts';
 import { moveDamageRule } from '../../../../src/app/shared/lib/pokemon-data/pmd-move-power.ts';
-import { pmdLevelUpMoves } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.ts';
+import { levelUpLearnset } from '../../../../src/app/shared/lib/pokemon-data/pmd-learnset.ts';
 import type { PMDMoveRange } from '../../../../src/app/shared/lib/pokemon-data/pmd-types.ts';
 import { itemListNode } from '../../core/head.ts';
 import { html, type Html } from '../../core/html.ts';
@@ -226,56 +226,30 @@ export const NO_DESCRIPTION = 'No description yet.';
 
 // ─── Learnsets ───
 
-/** Where a species' level-up list comes from. */
-export type LearnsetSource = 'explorers' | 'mainline';
-
-/** One row of a species' level-up list. Level 0 is the mainline games' move learned on evolving. */
+/** One row of a species' level-up list. Level 0 is the move learned on evolving. */
 export interface LearnedMove {
     level: number;
     move: MoveFacts;
 }
 
 export interface Learnset {
-    source: LearnsetSource;
     moves: LearnedMove[];
 }
 
 /**
- * A species' level-up moves, in the engine's source order (`move-learn.ts`):
- * the Explorers of Sky table (`pmd-learnset.generated.ts`) where it has the
- * species, as listed, with a level and move repeated in the table shown
- * once; @pkmn's level-up sources otherwise, each move at the earliest level
- * any generation teaches it (the move relearner's rule, `relearnableMoves`),
- * by level then name. A move the dex has no generation-9 entry for is left
- * out, as the engine leaves it out. Withheld moves stay in the list: the row
- * says the game skips them.
+ * A species' level-up moves: `levelUpLearnset`, the list of the newest
+ * main-series generation that teaches the species anything by level (#6785),
+ * in its order, a move listed at two levels shown at both. A move the dex
+ * has no generation-9 entry for is left out, as the engine leaves it out.
+ * Withheld moves stay in the list: the row says the game skips them.
  */
 export async function learnedMoves(speciesName: string): Promise<Learnset> {
-    const eos = pmdLevelUpMoves(speciesName);
-    if (eos) {
-        const seen = new Set<string>();
-        const moves: LearnedMove[] = [];
-        for (const [level, name] of eos) {
-            const key = `${level}|${name}`;
-            const move = moveByName(name);
-            if (seen.has(key) || !move) continue;
-            seen.add(key);
-            moves.push({ level, move });
-        }
-        return { source: 'explorers', moves };
-    }
-    const gen = pmdGenerations.get(GEN);
-    const learnset = await gen.learnsets.get(speciesName);
     const moves: LearnedMove[] = [];
-    for (const [id, sources] of Object.entries(learnset?.learnset ?? {})) {
-        const levels = sources.map(source => /^\d+L(\d+)$/.exec(source)).filter(match => match !== null).map(match => Number(match[1]));
-        if (levels.length === 0) continue;
-        const name = gen.moves.get(id)?.name;
-        const move = name ? moveByName(name) : undefined;
-        if (move) moves.push({ level: Math.min(...levels), move });
+    for (const [level, name] of await levelUpLearnset(speciesName, GEN)) {
+        const move = moveByName(name);
+        if (move) moves.push({ level, move });
     }
-    moves.sort((a, b) => a.level - b.level || a.move.name.localeCompare(b.move.name, 'en'));
-    return { source: 'mainline', moves };
+    return { moves };
 }
 
 // ─── Pages ───

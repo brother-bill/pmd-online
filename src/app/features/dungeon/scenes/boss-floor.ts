@@ -11,7 +11,7 @@ import { endStaging, floorStagingHost, layFloorProp, liveEntityBody, newStagingS
 import type { FloorProp, FloorStage } from './floor-staging';
 import { hidingFloorFor, type HidingFloorRow } from '../config/hiding-floor.config';
 import { clampHidingStep, hidingFloorOver, hidingFloorPlays, hidingStepAfter } from '../lib/boss/hiding-floor';
-import { STORY_GUESTS, isStoryGuestId } from './story-guests';
+import { isStoryGuestId, storyGuestOnFloor } from './story-guests';
 import { isKeeperDirection, keeperVowWatcher } from './keeper-scene';
 import type { KeeperBlock, KeeperLine } from './keeper-scene';
 import type { DungeonEntity } from '../lib/turn-system/entity-types';
@@ -2177,11 +2177,8 @@ export class BossFloor {
      * dungeon's guest, it never came, or it fainted on the way.
      */
     private storyGuestAlly(flag: string): EnemyEntity | null {
-        const dungeonId = this.host.run.dungeon()?.id;
-        const guest = STORY_GUESTS.find(candidate => candidate.flag === flag && candidate.dungeonId === dungeonId);
-        if (!guest) return null;
-        const ally = (this.host.entityGrid?.getAllAllies() ?? []).find(entity => entity.id === guest.id && entity.stats.hp > 0);
-        return (ally as EnemyEntity | undefined) ?? null;
+        const ally = storyGuestOnFloor(flag, this.host.run.dungeon()?.id, this.host.entityGrid?.getAllAllies() ?? []);
+        return ally as EnemyEntity | null;
     }
 
     /** The run's first ally that is not a story guest: the Partner a scene names (null with none on the floor). */
