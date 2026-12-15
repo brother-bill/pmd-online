@@ -87,6 +87,7 @@ import {
     abilitySurvivesOHKO,
     abilityBlocksMoveFlag,
     abilityTurnsStatusMove,
+    abilityTurnsQuickMove,
     abilityBlocksSecondaries,
     abilityCritBonus,
     abilityCritsPoisoned,
@@ -2571,6 +2572,41 @@ export class CombatResolver {
                 particleKey: move?.particleKey,
                 animationType: move?.animationType,
                 vfxAnchor: move?.vfxAnchor,
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
+        // Armor Tail, Dazzling, Queenly Majesty: a quick move a foe aims at
+        // the holder or a teammate near it is turned away, beside the guards
+        // and for their reasons (before the accuracy roll, never a miss to
+        // profit from, nothing drawn). Prankster's quickened status move does
+        // nothing to a Dark-type foe here too.
+        const quickTurned = typeless
+            ? undefined
+            : abilityTurnsQuickMove(attacker, target, moveName, context.getFloorBodies?.() ?? []);
+        if (quickTurned) {
+            const blocked = quickTurned.kind === 'dark'
+                ? logLine('dungeon.log.ability.quick-move-dark', {
+                      name: who(target),
+                      source: who(attacker),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  })
+                : logLine('dungeon.log.ability.quick-move-turned', {
+                      name: who(target),
+                      source: who(quickTurned.holder),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  });
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
             };

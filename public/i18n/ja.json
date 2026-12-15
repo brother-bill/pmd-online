@@ -2177,6 +2177,11 @@
                     "1": "すんだ みずが はしの したを みなみへ ながれていく。かわぞこで まるい こいしが ひかっている。",
                     "2": "しばらく、みずの おとが ひろばの ざわめきを かきけした。",
                     "name": "かわ"
+                },
+                "chalk-star": {
+                    "1": "ジラーチが ねむっていた いしに だれかが チョークで ちいさな ほしを かいている。",
+                    "2": "だれが かいたのかは だれも いわない。",
+                    "name": "チョークの ほし"
                 }
             },
             "sleeper": {
@@ -18776,7 +18781,10 @@
                 "healed-teammate": "{{source}}の {{ability}}で {{name}}の HPが {{amount}} かいふくした！",
                 "unnerved": "{{source}}の {{ability}}で {{name}}は きんちょうして {{item}}を たべられない！",
                 "ripen": "{{name}}の {{ability}}で {{item}}が じゅくした！",
-                "cud-chew": "{{name}}の {{ability}}で {{item}}を はんすうした！ もういちど たべた！"
+                "cud-chew": "{{name}}の {{ability}}で {{item}}を はんすうした！ もういちど たべた！",
+                "quick-move-turned": "{{source}}の {{ability}}が はやい {{move}}を {{name}}から はねのけた！",
+                "quick-move-dark": "{{name}}は あくタイプなので {{source}}の {{ability}}の {{move}}は きかなかった！",
+                "quick-move": "{{name}}の {{ability}}で {{move}}が すばやく でた！ もういちど うごける！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

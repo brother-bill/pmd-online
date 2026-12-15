@@ -3922,15 +3922,14 @@
         ]}
     ]},
     {"id": "act4", "title": "Act 4 · The Silent Chasm", "scenes": [
-        {"id": "act4-two-seats", "title": "Two seats", "where": "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Staged at the crossroads stone; no guest ally yet.", "rows": [
+        {"id": "act4-two-seats", "title": "Two seats", "where": "The square, the entry after Charizard's letter and the charter (A4-0a, key scene; act4-square-cutscenes.ts). Staged at the crossroads stone. From here Tyranitar walks the three Paths and the Chasm as a guest ally (story-guests.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"Tyranitar sits on the crossroads stone, facing down. The walker hides; the hero and the Partner stand below the stone, facing up. The camera is on the stone."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.two-seats.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.two-seats.open.2"},
-            {"kind":"direction","depth":0,"text":"Starly flies in and lands on Tyranitar's head."},
+            {"kind":"direction","depth":0,"text":"Starly flies in and lands on Tyranitar's head, and stays there for the rest of the scene."},
             {"kind":"line","depth":0,"speaker":"Starly","key":"story.act4.two-seats.1"},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.2"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.two-seats.3"},
-            {"kind":"direction","depth":0,"text":"Starly lifts off and flies away."},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.two-seats.4"},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.5"},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.6"},
@@ -3943,6 +3942,13 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.two-seats.10"},
             {"kind":"direction","depth":0,"text":"The map goes."},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.11"},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.two-seats.come.1"},
+            {"kind":"direction","depth":0,"text":"Tyranitar turns up, to the bird on his head."},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.come.2"},
+            {"kind":"direction","depth":0,"text":"Starly: ♪"},
+            {"kind":"line","depth":0,"speaker":"Starly","key":"story.act4.two-seats.come.3"},
+            {"kind":"direction","depth":0,"text":"Tyranitar turns back down."},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.come.4"},
             {"kind":"direction","depth":0,"text":"A \"…\" over Tyranitar on his wordless line."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.two-seats.plain.0"},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.plain.1"},
@@ -3951,7 +3957,6 @@
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.two-seats.plain.4"},
             {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.two-seats.plain.5"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act4.two-seats.plain.6"},
-            {"kind":"direction","depth":0,"text":"Trimmed as doc 71 §3 allows: Tyranitar stays on the stone (\"Come with us\" waits for the guest ally)."},
             {"kind":"direction","depth":0,"text":"The camera pans to the Dungeon Gate."},
             {"kind":"direction","depth":0,"text":"The map on screen (The Dungeon Gate): the Hollow Crown, the World's Edge ringed in gold; a dotted road drawn from the Northern Reach to the World's Edge. The lines go on over it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.two-seats.road.1"},
@@ -4206,8 +4211,21 @@
             {"kind":"line","depth":0,"speaker":"Kirlia","key":"story.act4.lastlight.12"},
             {"kind":"direction","depth":0,"text":"The screen fades, and the player is back in the square."}
         ]},
+        {"id": "act4-tyranitar-paths", "title": "Tyranitar comes along", "where": "Rock Path, Side Path and Forest Path, floor 1 of each, solo, while that Path's Loyal Three is due: Tyranitar joins as a guest ally, the same words on all three (story-guests.ts). He walks into the Keeper's room with the team.", "rows": [
+            {"kind":"direction","depth":0,"text":"The camera pans to Tyranitar."},
+            {"kind":"direction","depth":0,"text":"Tyranitar: …"},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.paths.join.1"},
+            {"kind":"direction","depth":0,"text":"The Partner turns to Tyranitar."},
+            {"kind":"direction","depth":0,"text":"The Partner: ♪"},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.tyranitar.paths.join.2"},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.paths.join.3"},
+            {"kind":"direction","depth":0,"text":"Tyranitar turns to The hero."},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.paths.join.4"},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.tyranitar.paths.join.5"}
+        ]},
         {"id": "act4-okidogi", "title": "Okidogi", "where": "Rock Path boss floor (A4-2b, key scene). The chain snap is narrated: no overlay yet.", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 15 of 75 floors. The stairs below the Keeper are roped off."},
+            {"kind":"direction","depth":0,"text":"Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here."},
             {"kind":"direction","depth":0,"text":"Okidogi arrives (loud)."},
             {"kind":"direction","depth":0,"text":"Chains of purple light from out of sight (up) to Okidogi's neck, already there."},
             {"kind":"line","depth":0,"speaker":"Okidogi","key":"story.act4.okidogi.first.intro.1"},
@@ -4249,6 +4267,7 @@
         ]},
         {"id": "act4-munkidori", "title": "Munkidori", "where": "Side Path boss floor (A4-2c, key scene).", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 15 of 77 floors. The stairs below the Keeper are roped off."},
+            {"kind":"direction","depth":0,"text":"Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here."},
             {"kind":"direction","depth":0,"text":"Munkidori arrives (swift)."},
             {"kind":"direction","depth":0,"text":"Chains of purple light from out of sight (up) to Munkidori's neck, already there."},
             {"kind":"line","depth":0,"speaker":"Munkidori","key":"story.act4.munkidori.first.intro.1"},
@@ -4288,6 +4307,7 @@
         ]},
         {"id": "act4-fezandipiti", "title": "Fezandipiti", "where": "Forest Path boss floor (A4-2d, key scene).", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 15 of 81 floors. The stairs below the Keeper are roped off."},
+            {"kind":"direction","depth":0,"text":"Tyranitar walks into the room with the team when he came and is still on his feet; he says nothing here."},
             {"kind":"direction","depth":0,"text":"Fezandipiti arrives (playful)."},
             {"kind":"direction","depth":0,"text":"Chains of purple light from out of sight (up) to Fezandipiti's neck, already there."},
             {"kind":"line","depth":0,"speaker":"Fezandipiti","key":"story.act4.fezandipiti.first.intro.1"},
@@ -4451,14 +4471,14 @@
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.festival.close.3"}
         ]},
         {"id": "act4-walk", "title": "The walk to the gate", "where": "The square, the game day after the festival (A4-4b, trimmable; the real-time wait). Opens the Chasm on the map road.", "rows": [
-            {"kind":"direction","depth":0,"text":"The walker hides; the hero and the Partner stand where they stood. The keepers stand in at their stations, Whiscash waits by the Old Well."},
+            {"kind":"direction","depth":0,"text":"The walker hides; the hero and the Partner stand where they stood, Tyranitar a step behind them. The keepers stand in at their stations, Whiscash waits by the Old Well."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.walk.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.walk.open.2"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.walk.open.3"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.walk.open.4"},
             {"kind":"line","depth":0,"speaker":"hero","key":"story.act4.walk.open.5"},
             {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.walk.open.6"},
-            {"kind":"direction","depth":0,"text":"The pair walks across the square to the well, the camera with them, then on the well."},
+            {"kind":"direction","depth":0,"text":"The pair walks across the square to the well, Tyranitar behind them, the camera with them, then on the well."},
             {"kind":"line","depth":0,"speaker":"Whiscash","key":"story.act4.walk.whiscash.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.walk.well.1"},
             {"kind":"condition","depth":0,"text":"Faraway-ember = take"},
@@ -4478,9 +4498,21 @@
             {"kind":"line","depth":0,"speaker":"Wobbuffet","key":"story.act4.walk.wobbuffet.1"},
             {"kind":"line","depth":0,"speaker":"Sentret","key":"story.act4.walk.sentret.1"},
             {"kind":"line","depth":0,"speaker":"Smeargle","key":"story.act4.walk.smeargle.1"},
-            {"kind":"direction","depth":0,"text":"The pair steps into the gate."},
+            {"kind":"direction","depth":0,"text":"The pair steps into the gate, Tyranitar with them."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.walk.gate.1"},
-            {"kind":"direction","depth":0,"text":"They fade, and the screen fades to black."}
+            {"kind":"direction","depth":0,"text":"The three fade, and the screen fades to black."}
+        ]},
+        {"id": "act4-tyranitar-chasm", "title": "Tyranitar comes down", "where": "Silent Chasm, floor 1, solo, while Pecharunt is due: Tyranitar joins as a guest ally (story-guests.ts). He walks every floor but the last: B40F, Pecharunt's room, is the pair's own.", "rows": [
+            {"kind":"direction","depth":0,"text":"The camera pans to Tyranitar."},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.chasm.join.1"},
+            {"kind":"direction","depth":0,"text":"The Partner turns to Tyranitar."},
+            {"kind":"line","depth":0,"speaker":"partner","key":"story.act4.tyranitar.chasm.join.2"},
+            {"kind":"direction","depth":0,"text":"Tyranitar: …"},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.chasm.join.3"},
+            {"kind":"direction","depth":0,"text":"Tyranitar turns to The hero."},
+            {"kind":"line","depth":0,"speaker":"Tyranitar","key":"story.act4.tyranitar.chasm.join.4"},
+            {"kind":"direction","depth":0,"text":"The hero turns to Tyranitar."},
+            {"kind":"line","depth":0,"speaker":"hero","key":"story.act4.tyranitar.chasm.join.5"}
         ]},
         {"id": "act4-mouth", "title": "The mouth", "where": "Silent Chasm B1F, a story floor encounter (A4-5a, key scene).", "rows": [
             {"kind":"direction","depth":0,"text":"A story descent: 40 of 99 floors. The stairs below the Keeper are roped off."},
@@ -4517,15 +4549,22 @@
             {"kind":"line","depth":1,"speaker":"partner","key":"story.act4.mouth.down"},
             {"kind":"direction","depth":0,"text":"The fight."}
         ]},
-        {"id": "act4-lost-and-found", "title": "The Lost and Found", "where": "Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable). No guest ally: Chime counts two.", "rows": [
+        {"id": "act4-lost-and-found", "title": "The Lost and Found", "where": "Silent Chasm B20F, the descent's halfway floor, a story floor encounter (A4-5b, trimmable). Chime counts three with Tyranitar on his feet beside the team, two without.", "rows": [
             {"kind":"direction","depth":0,"text":"Chime arrives (calm)."},
             {"kind":"direction","depth":0,"text":"Chime turns up."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.lost-and-found.0"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.lost-and-found.1"},
-            {"kind":"direction","depth":0,"text":"Chime: …"},
-            {"kind":"direction","depth":0,"text":"Chime: …"},
-            {"kind":"direction","depth":0,"text":"Chime plays Nod (or Idle)."},
-            {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.lost-and-found.2"},
+            {"kind":"condition","depth":0,"text":"If Tyranitar came with you (Silent Chasm) and is still on its feet here (act4.tyranitar-guest.silent-chasm)"},
+            {"kind":"direction","depth":1,"text":"Chime: …"},
+            {"kind":"direction","depth":1,"text":"Chime: …"},
+            {"kind":"direction","depth":1,"text":"Chime: …"},
+            {"kind":"direction","depth":1,"text":"Chime plays Nod (or Idle)."},
+            {"kind":"line","depth":1,"speaker":"Chime","key":"story.act4.lost-and-found.three"},
+            {"kind":"condition","depth":0,"text":"Otherwise"},
+            {"kind":"direction","depth":1,"text":"Chime: …"},
+            {"kind":"direction","depth":1,"text":"Chime: …"},
+            {"kind":"direction","depth":1,"text":"Chime plays Nod (or Idle)."},
+            {"kind":"line","depth":1,"speaker":"Chime","key":"story.act4.lost-and-found.2"},
             {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.lost-and-found.3"},
             {"kind":"direction","depth":0,"text":"The Partner turns to Chime."},
             {"kind":"direction","depth":0,"text":"The Partner: !"},
@@ -4921,6 +4960,11 @@
         {"id": "act4-road-home", "title": "D's road comes home", "where": "The job board, once, after the Return, for a save that read the canceled escort (A1-8; board-notices.ts).", "rows": [
             {"kind":"direction","depth":0,"text":"The board, once."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.road-home.notice"}
+        ]},
+        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.", "rows": [
+            {"kind":"direction","depth":0,"text":"A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it."},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.1"},
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"}
         ]},
         {"id": "revisit-calyrex", "title": "Calyrex, again", "where": "Apple Woods boss floor, every visit after Act 4's scene.", "rows": [
             {"kind":"direction","depth":0,"text":"Calyrex arrives (calm)."},

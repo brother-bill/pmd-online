@@ -289,6 +289,30 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'berryRepeat':
             out.push(mechanic.afterTurns === 1 ? 'its next turn' : `${mechanic.afterTurns} turns later`, /works a second time/);
             break;
+        case 'quickMoves':
+            out.push(
+                /Once a turn, using a quick move does not use up its turn/,
+                /one speed level faster/,
+                /At the top speed level it gains nothing/,
+                /On a party floor a player's own leader does not get the extra action/,
+                /Armor Tail, Dazzling and Queenly Majesty turn them away/,
+                mechanic.moves === 'status' ? /^Its status moves are quick/ : /^Its moves that restore HP are quick/,
+            );
+            if (mechanic.moves === 'heal') out.push(/draining moves/);
+            if (mechanic.darkImmune) out.push(/A Dark-type foe is unaffected/);
+            break;
+        case 'teamQuickMoveGuard':
+            out.push(/^A quick move a foe aims at it/, TEAM_REACH, /turned away/, /Prankster or Triage/, /Mold Breaker gets through/);
+            break;
+        case 'actsLast':
+            out.push(
+                mechanic.moves === 'status' ? /^Its status moves land after every other Pokémon's in the turn/ : /^Its moves and its regular attack land after every other Pokémon's in the turn/,
+                /A team leader is never held back/,
+            );
+            break;
+        case 'statusMoldBreaker':
+            out.push(/the target's abilities do nothing against them/, /damaging moves are not changed/);
+            break;
         default:
             break;
     }
