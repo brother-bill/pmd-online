@@ -7,6 +7,7 @@ import { DungeonRunService } from '../services/dungeon-run.service';
 import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
 import type { DueStoryBeat } from '../../story/lib/story-director';
+import { RASCAL_CHASE_ID, SKYREACH_BELL_ID } from '../../story/config/story-runs.config';
 
 /**
  * Story in a party (doc 68 §3.8), on the boss floor: the starter's save
@@ -181,12 +182,12 @@ describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', (
     const FESTIVAL = ['act4.festival'];
     let run: DungeonRunService;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         run.startRun(CHASM, 91);
         run.setRunInstanceId('chasm-run');
-        run.setPartyStory({ beat: 'act4.pecharunt', starter: false });
+        await run.setPartyStory({ beat: 'act4.pecharunt', starter: false });
         for (let floor = 1; floor <= CHASM_BOSS; floor++) run.notePresentOnFloor(floor);
     });
 
@@ -252,7 +253,7 @@ describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', (
     });
 
     it('the starter is never asked: its own beat plays', async () => {
-        run.setPartyStory({ beat: 'act4.pecharunt', starter: true });
+        await run.setPartyStory({ beat: 'act4.pecharunt', starter: true });
         const { scene, director } = chasmScene('act4.pecharunt', []);
         bossFloorOf(scene).askStoryBeat();
 
@@ -274,12 +275,12 @@ describe('Pecharunt in a party: a member before the festival (doc 71 §16.1)', (
 describe('the boss floor offers the skip for a witnessed scene (doc 68 §3.8)', () => {
     let run: DungeonRunService;
 
-    beforeEach(() => {
+    beforeEach(async () => {
         TestBed.configureTestingModule({});
         run = TestBed.inject(DungeonRunService);
         run.startRun(FOGGY, 77);
         run.setRunInstanceId('solo-run');
-        run.setPartyStory(null);
+        await run.setPartyStory(null);
     });
 
     afterEach(() => TestBed.resetTestingModule());
@@ -312,7 +313,7 @@ describe('the boss floor offers the skip for a witnessed scene (doc 68 §3.8)', 
 
     it('never in a party: the scene plays in full on every client, so the votes stay in step', async () => {
         expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'], party: true }).scene)).toBeNull();
-        run.setPartyStory({ beat: 'act2.uxie', starter: true });
+        await run.setPartyStory({ beat: 'act2.uxie', starter: true });
         expect(await offerOf(skipScene({ due: 'act2.uxie', witnessed: ['act2.uxie'] }).scene)).toBeNull();
     });
 
@@ -332,5 +333,87 @@ describe('the boss floor offers the skip for a witnessed scene (doc 68 §3.8)', 
         await callBoss(scene, 'recordBossStoryBeat');
         expect(director.played.mock.calls.map(([due]) => due.beat.id)).toEqual(['act2.uxie']);
         expect(director.witnessed).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * A story run in a party (doc 68 §3.2 item 5b): the scene is the run's own,
+ * so a FOLLOWER is judged against the run's beat, with its own save's answer
+ * (the director's `dueBeat`) and its share of the run's floors. The starter,
+ * and a solo player, play the beat as today.
+ */
+describe('a story run’s follower: witnessing and the 75% credit (doc 68 §3.2 item 5b)', () => {
+    let run: DungeonRunService;
+
+    beforeEach(() => {
+        TestBed.configureTestingModule({});
+        run = TestBed.inject(DungeonRunService);
+        run.notePartyPresence(true);
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    /** Follow (or start) `id` with the party, walk `floors`, stand on its boss floor. */
+    function storyRunScene(id: string, opts: { follower: boolean; ownDue: boolean; floors: number[] }) {
+        run.startStoryRun(id, 77);
+        run.setRunInstanceId('shared-story-run');
+        if (opts.follower) run.markFollowingParty();
+        for (const floor of opts.floors) run.notePresentOnFloor(floor);
+        const bossFloor = run.totalFloors() + 1;
+        const made = makeScene(run, null);
+        const director = Object.assign(made.director, {
+            dueBeat: vi.fn(async (beat: string) => (opts.ownDue ? beatDue(beat) : null)),
+        });
+        (made.scene as unknown as { dungeonTurnStore: { floorNumber: () => number } }).dungeonTurnStore = { floorNumber: () => bossFloor };
+        return { scene: made.scene, director };
+    }
+
+    it('a follower behind the starter witnesses act3.chime and is not credited', async () => {
+        // Skyreach Steps: one floor, then the bell (floor 2). The whole run walked.
+        const { scene, director } = storyRunScene(SKYREACH_BELL_ID, { follower: true, ownDue: false, floors: [1, 2] });
+
+        await clearBoss(scene);
+
+        expect(director.dueBeat).toHaveBeenCalledWith('act3.chime');
+        expect(director.witnessed).toHaveBeenCalledWith('act3.chime');
+        expect(director.playedBeat).not.toHaveBeenCalled();
+        expect(director.played).not.toHaveBeenCalled();
+    });
+
+    it('a follower at 75% of the run with the beat due plays it', async () => {
+        // The Back Lanes: floors 1–3 and the gang on 4; floors 2–4 are 3 of 4.
+        const { scene, director } = storyRunScene(RASCAL_CHASE_ID, { follower: true, ownDue: true, floors: [2, 3, 4] });
+
+        await clearBoss(scene);
+
+        expect(director.playedBeat).toHaveBeenCalledExactlyOnceWith('act2.rascal-chase');
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('below 75% the follower is not credited, and the chase (not a key scene) leaves nothing', async () => {
+        const { scene, director } = storyRunScene(RASCAL_CHASE_ID, { follower: true, ownDue: true, floors: [3, 4] });
+
+        await clearBoss(scene);
+
+        expect(director.playedBeat).not.toHaveBeenCalled();
+        // The director records a witness only for a key scene; the chase is not one.
+        expect(director.witnessed.mock.calls).toEqual([['act2.rascal-chase']]);
+    });
+
+    it('the starter plays the run’s beat whatever its tally, and nobody asks its save', async () => {
+        const { scene, director } = storyRunScene(SKYREACH_BELL_ID, { follower: false, ownDue: false, floors: [] });
+
+        await clearBoss(scene);
+
+        expect(director.playedBeat).toHaveBeenCalledExactlyOnceWith('act3.chime');
+        expect(director.dueBeat).not.toHaveBeenCalled();
+        expect(director.witnessed).not.toHaveBeenCalled();
+    });
+
+    it('a follower who only witnesses keeps no choice from the scene', async () => {
+        const { scene } = storyRunScene(SKYREACH_BELL_ID, { follower: true, ownDue: false, floors: [1, 2] });
+        bossFloorOf(scene).askStoryBeat();
+
+        expect(await (callBoss(scene, 'guestOutcome') as Promise<string | null>)).toBe('witnessed');
     });
 });

@@ -47,6 +47,7 @@ import type { AcquisitionRunGrant, AcquisitionSlotGrant, RunLoadout } from '@sin
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
+import { storyQuestClientVariant } from '../../story/config/story-quests';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
@@ -200,6 +201,7 @@ import {
     type CappedRosterEntry,
 } from '../lib/progression';
 import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
 import { CarriedBag, type CarryOutcome, carryCustodyFor, restoredRunBag, stockDojoBag, stockSeededKit } from './carry-bag';
@@ -342,7 +344,7 @@ import {
 import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
-import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
+import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, storyGuestOnFloor, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
 import { playStoryGuestBeats, type StoryGuestStage } from './story-guest-staging';
 import type { DueStoryBeat } from '../../story/lib/story-director';
 import type { StoryMomentKind } from '../../story/lib/campaign';
@@ -1269,7 +1271,13 @@ export class DungeonScene extends BaseScene {
             readConditions: spec =>
                 readKeeperConditions(
                     spec,
-                    { getChoice: id => scene.storyState.getChoice(id), hasBeat: beat => scene.storyState.hasBeat(beat) },
+                    {
+                        getChoice: id => scene.storyState.getChoice(id),
+                        hasBeat: beat => scene.storyState.hasBeat(beat),
+                        // Tyranitar beside the team at the Lost and Found (`{ guest }`).
+                        guestWithTeam: flag =>
+                            storyGuestOnFloor(flag, scene.run.dungeon()?.id, scene.entityGrid?.getAllAllies() ?? []) !== null,
+                    },
                     id => scene.progress.isCleared(id),
                 ),
             witnessed: beat => scene.storyDirector.witnessed(beat),
@@ -5700,7 +5708,7 @@ export class DungeonScene extends BaseScene {
      * answer would also be wrong for the first frames of every floor.
      */
     private zoomUnlocked(): boolean {
-        return canZoomDungeon(this.playerAdapter?.heldItem);
+        return canZoomDungeon(this.playerAdapter ? workingHeldItem(this.playerAdapter) : null);
     }
 
     /**
@@ -9944,9 +9952,9 @@ export class DungeonScene extends BaseScene {
         return forme ? reformStats(stats, forme.megaSpecies, entry.species) : stats;
     }
 
-    /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5). */
+    /** Flat held-item stat bonuses (Power Band etc., doc 06 §3.5), never a Klutz holder's. */
     private applyHeldBonuses(entity: { heldItem?: string | null; stats: EntityStats }): void {
-        const held = getItemDef(entity.heldItem ?? '')?.held;
+        const held = heldBonuses(entity);
         if (!held) return;
         entity.stats.atk += held.atk ?? 0;
         entity.stats.def += held.def ?? 0;
@@ -13445,7 +13453,10 @@ export class DungeonScene extends BaseScene {
         this.missionClientTiles.set(mission.id, placed);
         try {
             const sprite = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
+            // A deliver client who is one particular Pokémon wears its own
+            // coat (the purple Kecleon brother, `StoryQuestDef.clientVariant`).
+            const coat = kind === 'deliver' ? storyQuestClientVariant(mission) : undefined;
+            const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species, coat);
             // The floor went (or the client was rescued) while the sprite
             // loaded: drawing it now would stand it on whatever floor is
             // here instead — the very ghost `clearFloorMissionStaging` ends.
@@ -13632,7 +13643,7 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A story guest (`story-guests.ts`): Chime on Northern Range while
-     * Latios is due. The escort path without a mission: fresh on floor 1
+     * Latios is due, Tyranitar on the Paths and down the Chasm. The escort path without a mission: fresh on floor 1
      * with its join lines, then carried by the solo ally carry; one that
      * fainted is not respawned.
      */
@@ -15428,7 +15439,7 @@ export class DungeonScene extends BaseScene {
             entity: { speciesName: string; nickname?: string; stats: EntityStats; heldItem?: string | null },
             statBoosts?: Partial<Record<string, number>>,
         ) => {
-            const held = getItemDef(entity.heldItem ?? '')?.held;
+            const held = heldBonuses(entity);
             const boosted = new Set<string>();
             for (const key of ['atk', 'def', 'spAtk', 'spDef', 'speed'] as const) {
                 if ((statBoosts?.[key] ?? 0) > 0) boosted.add(key);

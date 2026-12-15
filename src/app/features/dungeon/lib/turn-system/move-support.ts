@@ -571,8 +571,10 @@ export const TOGGLED_CONDITIONS: ReadonlySet<FloorConditionType> = new Set<Floor
  *
  * Never called (CALLED_MOVE_EXCLUDED): another caller, a two-turn charge,
  * and the moves the turn engine finishes by the CASTER's name — the
- * weather and floor-condition setters, Double Team — because on a shared
- * floor every other screen only learns the caller's name.
+ * weather and floor-condition setters — because on a shared floor every
+ * other screen only learns the caller's name. (Double Team was one until
+ * 2026-12-14: its timed speed-up was the engine's. It is evasion only now,
+ * which the resolver applies, so a caller may call it.)
  */
 export type MoveCaller = 'metronome' | 'assist' | 'copycat' | 'meFirst';
 export const MOVE_CALLERS: Readonly<Record<string, MoveCaller>> = {
@@ -694,12 +696,12 @@ const FOE_AND_FLOOR_MOVES: ReadonlySet<string> = new Set([
 /**
  * May a move caller call this move? Not another caller, not a two-turn
  * charge, not a move the turn engine finishes by the caster's name (the
- * weather and floor-condition setters, Double Team), and only a move this
- * game offers at all.
+ * weather and floor-condition setters), and only a move this game offers
+ * at all.
  */
 export function isCallableMove(moveName: string): boolean {
     if (MOVE_CALLERS[moveName] || WEATHER_SETTING_MOVES[moveName] || FLOOR_CONDITION_MOVES[moveName]) return false;
-    if (moveName === 'Double Team' || moveName === 'Struggle' || isStoringMove(moveName)) return false;
+    if (moveName === 'Struggle' || isStoringMove(moveName)) return false;
     const move = pmdGenerations.get(9).moves.get(moveName);
     if (!move || getMoveMechanics(moveName).charge) return false;
     return isMoveImplemented(moveName);

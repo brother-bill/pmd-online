@@ -3,12 +3,14 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { getPMDAbilityMechanics, moveIgnoresAbilities } from '../../../../shared/lib/pokemon-data';
+import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { raiseTravelSpeedBase } from './travel-speed';
 import type { TypeName } from '@pkmn/data';
 import { who } from './log-ref';
+import { isEnemy } from './entity-queries';
+import { chebyshev } from '../../../../shared/lib/grid/grid-util';
 
 /**
  * Runtime for PMD ability MECHANICS. The data (per-ability `mechanic` specs)
@@ -54,7 +56,8 @@ function suppressed(entity: DungeonEntity): boolean {
  * Breaker (EoS's `DefenderAbilityIsActive`: every ability of the defender is
  * off while a Mold Breaker attacks it), or when the move itself ignores
  * abilities (`moveIgnoresAbilities`: Moongeist Beam, Sunsteel Strike, Photon
- * Geyser), which takes the same path. The attacker's own abilities, and
+ * Geyser), which takes the same path, and so does a Mycelium Might
+ * holder's status move. The attacker's own abilities, and
  * every other body's, are untouched. `resolve` must be synchronous: the
  * suppression ends when it returns.
  */
@@ -65,7 +68,9 @@ export function withAbilitiesSuppressed<T>(
     /** The move being resolved; absent for the typeless regular attack. */
     moveName?: string,
 ): T {
-    const breaks = held(attacker, 'moldBreaker') || (moveName !== undefined && moveIgnoresAbilities(moveName));
+    const breaks =
+        held(attacker, 'moldBreaker') ||
+        (moveName !== undefined && (moveIgnoresAbilities(moveName) || breaksMoldWith(attacker, moveName)));
     if (attacker === target || moldBroken.has(target) || !breaks) return resolve();
     moldBroken.add(target);
     try {
@@ -666,6 +671,341 @@ export function abilityPairSpecialScalar(
         c => c.id !== attacker.id && c.stats.hp > 0 && activeAbilities(c).some(a => partners.includes(a)),
     );
     return paired ? BALANCE.abilities.plusMinusSpecialScalar : 1;
+}
+
+/**
+ * The holder's teammates within `radius` tiles: every living body in
+ * `bodies` on the holder's side, never the holder itself and never a decoy.
+ * Plus/Minus's live-ally read (`abilityPairSpecialScalar`) with Bad Dreams'
+ * measure of reach (Chebyshev tiles). The side is the faction test
+ * `isEnemy` spells, so a spar's opposing mirror is nobody's teammate.
+ *
+ * The ONE helper for "teammates near the holder" (#6486): the team
+ * abilities below read it, and so does anything later that reaches the
+ * team around a holder (the damage auras: Friend Guard, Battery, Power
+ * Spot). `bodies` is whoever stands on the floor, both sides, a party
+ * member's mirror included (`TurnEngineContext.getFloorBodies`); reading a
+ * mirror's ability writes nothing to it.
+ */
+export function teammatesNear(
+    holder: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+    radius: number = BALANCE.abilities.teamAbilityRadius,
+): DungeonEntity[] {
+    return bodies.filter(
+        body =>
+            body.id !== holder.id &&
+            !body.isDecoy &&
+            (body.stats?.hp ?? 0) > 0 &&
+            isEnemy(body) === isEnemy(holder) &&
+            chebyshev(body.position, holder.position) <= radius,
+    );
+}
+
+/** `target` and the teammates in reach of it: every body whose team ability could cover it. */
+function teamAround(target: DungeonEntity, bodies: readonly DungeonEntity[]): DungeonEntity[] {
+    return [target, ...teammatesNear(target, bodies)];
+}
+
+/** The team ability that answered, and whose it is, for the log line. */
+export interface TeamAbility {
+    holder: DungeonEntity;
+    ability: string;
+}
+
+/**
+ * A Mold Breaker inflicting something walks past every veil a TEAMMATE of
+ * its target holds, as it walks past the target's own
+ * (`withAbilitiesSuppressed`). Never for the target's own doing.
+ */
+function passesTeamVeils(source: DungeonEntity | undefined, target: DungeonEntity): boolean {
+    return !!source && source.id !== target.id && held(source, 'moldBreaker') !== undefined;
+}
+
+/**
+ * Sweet Veil, Aroma Veil, Flower Veil: the team ability that keeps `status`
+ * off `target`, held by the target itself or a teammate near it, or
+ * undefined. `source` is whoever would inflict it, as `statusRefused`
+ * takes it: Flower Veil (`fromOthers`) lets the target's own doing
+ * through, and its `onlyType` guards only a Grass-type target. Reads no RNG.
+ */
+export function abilityTeamVeilAgainstStatus(
+    target: DungeonEntity,
+    status: StatusType,
+    source: DungeonEntity | undefined,
+    bodies: readonly DungeonEntity[],
+): TeamAbility | undefined {
+    const ownDoing = source?.id === target.id;
+    const moldBreaker = passesTeamVeils(source, target);
+    for (const holder of teamAround(target, bodies)) {
+        if (moldBreaker && holder.id !== target.id) continue;
+        for (const { name, mechanic } of mechanicsOf(holder)) {
+            if (mechanic.kind !== 'teamStatusImmunity' || !mechanic.statuses.includes(status)) continue;
+            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            if (mechanic.fromOthers && ownDoing) continue;
+            return { holder, ability: name };
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Flower Veil: the team ability that keeps another Pokémon (`source`, which
+ * the caller has checked is not `target`) from lowering `target`'s stats,
+ * or undefined. Its `onlyType` guards only a Grass-type target. Reads no RNG.
+ */
+export function abilityTeamVeilAgainstStatDrop(
+    target: DungeonEntity,
+    source: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): TeamAbility | undefined {
+    const moldBreaker = passesTeamVeils(source, target);
+    for (const holder of teamAround(target, bodies)) {
+        if (moldBreaker && holder.id !== target.id) continue;
+        for (const { name, mechanic } of mechanicsOf(holder)) {
+            if (mechanic.kind !== 'teamStatDropImmunity') continue;
+            if (mechanic.onlyType && !target.stats.types.includes(mechanic.onlyType)) continue;
+            return { holder, ability: name };
+        }
+    }
+    return undefined;
+}
+
+/**
+ * Healer: the teammate near `patient` whose ability may cure it this turn,
+ * with the chance, or undefined. Never the patient's own: Healer cures the
+ * team around its holder. Reads no RNG; the caller draws once, and only
+ * when this answers and the patient has something to cure.
+ */
+export function abilityTeamCurer(
+    patient: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): (TeamAbility & { chance: number }) | undefined {
+    for (const holder of teammatesNear(patient, bodies)) {
+        const cure = held(holder, 'teamStatusCure');
+        if (cure) return { holder, ability: cure.name, chance: cure.mechanic.chance };
+    }
+    return undefined;
+}
+
+/**
+ * Telepathy: does `target` let `attacker`'s damaging move or regular attack
+ * pass it by? Only a teammate's, never its own (Explosion's price, a
+ * recoil). Reads no RNG.
+ */
+export function abilityAvoidsTeammate(attacker: DungeonEntity, target: DungeonEntity): boolean {
+    return (
+        attacker.id !== target.id &&
+        isEnemy(attacker) === isEnemy(target) &&
+        !!mechanicOf(target, 'teammateDamageImmunity')
+    );
+}
+
+/**
+ * Victory Star: the scale on `attacker`'s hit chance, from its own ability
+ * or a teammate's near it (1 when none). Several holders do not stack. The
+ * caller moves the threshold of its one accuracy draw, never the draws.
+ */
+export function abilityTeamAccuracyScalar(attacker: DungeonEntity, bodies: readonly DungeonEntity[]): number {
+    for (const holder of teamAround(attacker, bodies)) {
+        const star = mechanicOf(holder, 'teamAccuracyScalar');
+        if (star) return star.scalar;
+    }
+    return 1;
+}
+
+/**
+ * Hospitality: the teammate near `guest` that heals it as a floor begins,
+ * with the share of max HP, or undefined. Never the guest's own, and two
+ * hosts do not heal it twice. Reads no RNG.
+ */
+export function abilityTeamHost(
+    guest: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): (TeamAbility & { fraction: number }) | undefined {
+    for (const holder of teammatesNear(guest, bodies)) {
+        const host = held(holder, 'floorEntryTeamHeal');
+        if (host) return { holder, ability: host.name, fraction: host.mechanic.fraction };
+    }
+    return undefined;
+}
+
+/*
+ * Priority (#6486, part 5): Prankster, Triage, Armor Tail, Dazzling,
+ * Queenly Majesty, Stall and Mycelium Might. A dungeon has no priority
+ * bracket, so a "quick" move is read through speed levels and guards
+ * (pmd-ability-effects.ts, "Priority").
+ */
+
+/** The dex fields the priority abilities read off a move. */
+interface QuickMoveShape {
+    category: string;
+    priority: number;
+    flags: Partial<Record<'heal', unknown>>;
+}
+
+function dexMove(moveName: string | undefined): QuickMoveShape | undefined {
+    return moveName ? pmdGenerations.get(9).moves.get(moveName) : undefined;
+}
+
+/** Does a `quickMoves` row quicken this move? */
+function quickens(mechanic: MechanicOf<'quickMoves'>, move: QuickMoveShape): boolean {
+    return mechanic.moves === 'status' ? move.category === 'Status' : !!move.flags.heal;
+}
+
+/**
+ * Prankster / Triage: the ability that makes `user`'s move `moveName` quick,
+ * or undefined. The regular attack (no move) is never quick. Reads no RNG.
+ */
+export function abilityQuickensMove(
+    user: DungeonEntity,
+    moveName: string | undefined,
+): (HeldMechanic & { mechanic: MechanicOf<'quickMoves'> }) | undefined {
+    const move = dexMove(moveName);
+    if (!move) return undefined;
+    return mechanicsOf(user).find(
+        (h): h is HeldMechanic & { mechanic: MechanicOf<'quickMoves'> } =>
+            h.mechanic.kind === 'quickMoves' && quickens(h.mechanic, move),
+    );
+}
+
+/**
+ * Is `user`'s move quick: a dex priority above 0, or quickened by its
+ * Prankster or Triage? What Armor Tail, Dazzling and Queenly Majesty turn
+ * away. Reads no RNG.
+ */
+export function isQuickMove(user: DungeonEntity, moveName: string | undefined): boolean {
+    const move = dexMove(moveName);
+    return !!move && (move.priority > 0 || !!abilityQuickensMove(user, moveName));
+}
+
+/** Why a quick move did nothing to its target (`abilityTurnsQuickMove`). */
+export interface QuickMoveTurn extends TeamAbility {
+    /** `guard`: a team ability turned it away. `dark`: the Dark-type target is immune to the user's quickened status move. */
+    kind: 'guard' | 'dark';
+}
+
+/**
+ * Does `user`'s move `moveName` do nothing to `target` for being quick?
+ * Prankster's quickened status move aimed at a Dark-type foe (`kind:
+ * 'dark'`, the user's ability named); otherwise a quick move a foe aims at
+ * `target` that Armor Tail, Dazzling or Queenly Majesty turns away, held
+ * by the target or a teammate near it (`kind: 'guard'`). Only a foe's
+ * move: a teammate's Heal Pulse is never turned. The caller runs this
+ * inside `withAbilitiesSuppressed`, so a Mold Breaker walks past the
+ * target's own guard, and past a teammate's here (`passesTeamVeils`).
+ * Reads no RNG.
+ */
+export function abilityTurnsQuickMove(
+    user: DungeonEntity,
+    target: DungeonEntity,
+    moveName: string | undefined,
+    bodies: readonly DungeonEntity[],
+): QuickMoveTurn | undefined {
+    if (user.id === target.id || isEnemy(user) === isEnemy(target)) return undefined;
+    const move = dexMove(moveName);
+    if (!move) return undefined;
+    const quickened = abilityQuickensMove(user, moveName);
+    if (quickened?.mechanic.darkImmune && move.category === 'Status' && target.stats.types.includes('Dark')) {
+        return { kind: 'dark', holder: user, ability: quickened.name };
+    }
+    if (move.priority <= 0 && !quickened) return undefined;
+    const moldBreaker = passesTeamVeils(user, target);
+    for (const holder of teamAround(target, bodies)) {
+        if (moldBreaker && holder.id !== target.id) continue;
+        const guard = held(holder, 'teamQuickMoveGuard');
+        if (guard) return { kind: 'guard', holder, ability: guard.name };
+    }
+    return undefined;
+}
+
+/**
+ * Stall, Mycelium Might: does `entity`'s swing with `moveName` (undefined:
+ * the regular attack) wait until every other swing of its round has
+ * landed? Stall puts off every swing, Mycelium Might its status moves. The
+ * turn engine never asks it of the leader, who acts when its player does.
+ * Reads no RNG.
+ */
+export function abilityActsLast(entity: DungeonEntity, moveName: string | undefined): boolean {
+    const late = mechanicOf(entity, 'actsLast');
+    if (!late) return false;
+    return late.moves !== 'status' || dexMove(moveName)?.category === 'Status';
+}
+
+/** Mycelium Might: do the target's abilities do nothing against `attacker`'s move `moveName`? */
+function breaksMoldWith(attacker: DungeonEntity, moveName: string | undefined): boolean {
+    return !!mechanicOf(attacker, 'statusMoldBreaker') && dexMove(moveName)?.category === 'Status';
+}
+
+/*
+ * Held items and berries (#6486, part 4): Klutz, Unnerve, Cheek Pouch,
+ * Ripen and Cud Chew. Klutz is read through `held-item-gate.ts`, the one
+ * door every passive held-item read goes through; the berry four are read
+ * on `ItemUseHandler`'s eat path.
+ */
+
+/** The two ability slots a body's stats carry, which is all Klutz needs. */
+export interface AbilitySlots {
+    ability?: string;
+    secondAbility?: string;
+}
+
+/**
+ * Klutz: the ability that keeps a body with these abilities from getting
+ * anything out of the item it holds, or undefined. Read off the abilities
+ * the body HAS, not `activeAbilities`, so Gastro Acid and a Mold Breaker
+ * leave it standing: a held item's stat bonus is counted into the stats
+ * when the body is built or the item is given, and a Klutz that came and
+ * went with Gastro Acid would take away a bonus it never added. Takes the
+ * stats alone because the gate's callers include a roster build, a sealed
+ * fighter and the town's status panel, which are not bodies. Reads no RNG.
+ */
+export function abilityDisablingHeldItem(stats: AbilitySlots | null | undefined): string | undefined {
+    if (!stats) return undefined;
+    return [stats.ability, stats.secondAbility].find(name =>
+        getPMDAbilityMechanics(name).some(mechanic => mechanic.kind === 'heldItemInert'),
+    );
+}
+
+/** `abilityDisablingHeldItem` as a yes or no. */
+export function abilityDisablesHeldItem(stats: AbilitySlots | null | undefined): boolean {
+    return abilityDisablingHeldItem(stats) !== undefined;
+}
+
+/**
+ * Unnerve: the foe of `eater` within its reach whose ability keeps it from
+ * eating a berry or a seed, or undefined. A foe here is a body on the other
+ * side of the floor (`isEnemy`), as `teammatesNear` reads "teammate". Reads
+ * no RNG.
+ */
+export function abilityUnnervesEater(
+    eater: DungeonEntity,
+    bodies: readonly DungeonEntity[],
+): TeamAbility | undefined {
+    for (const holder of bodies) {
+        if (holder.id === eater.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(eater)) continue;
+        const nerve = held(holder, 'foesCannotEat');
+        if (nerve && chebyshev(holder.position, eater.position) <= nerve.mechanic.radius) {
+            return { holder, ability: nerve.name };
+        }
+    }
+    return undefined;
+}
+
+/** Cheek Pouch: the share of max HP a berry the holder eats also gives back (0 when not held). */
+export function abilityBerryHealFraction(eater: DungeonEntity): number {
+    return mechanicOf(eater, 'berryHeal')?.fraction ?? 0;
+}
+
+/** Ripen: what a berry's HP or PP is multiplied by when the holder eats it (1 when not held). */
+export function abilityBerryScalar(eater: DungeonEntity): number {
+    return mechanicOf(eater, 'berryEffectScalar')?.scalar ?? 1;
+}
+
+/** Cud Chew: how many turns after the one it ate in a berry works again, or undefined when not held. */
+export function abilityBerryRepeatTurns(eater: DungeonEntity): number | undefined {
+    return mechanicOf(eater, 'berryRepeat')?.afterTurns;
 }
 
 /** Damp — no explosion may resolve while any of these entities holds it. */

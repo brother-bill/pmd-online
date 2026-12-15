@@ -23,6 +23,7 @@ import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
 import { hasAfflictingStatus, isEmbargoed, isHealBlocked, isMuzzled, statusBeamKey } from './status-engine';
 import { magicRoomActive } from './floor-conditions';
+import { heldBonuses, heldItemSilenced } from './held-item-gate';
 import { raiseTimedTravelSpeedTo } from './travel-speed';
 import {
     iqHealMultiplier,
@@ -45,7 +46,15 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { RangeResolver } from './range-resolver';
 import { reachFor } from './movement-corners';
 import { CombatResolver } from './combat-resolver';
-import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { logLine, type AddMessage, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import {
+    abilityBerryHealFraction,
+    abilityBerryRepeatTurns,
+    abilityBerryScalar,
+    abilityNamed,
+    abilityUnnervesEater,
+    type TeamAbility,
+} from './ability-engine';
 import { statLabel } from '../../../../shared/lib/log-line/stat-label';
 import type { PeerItemFlight, ReplicatedHit } from '../../../multiplayer/lib/protocol';
 import { markSupport } from './replicated-hits';
@@ -98,13 +107,53 @@ const GRIMY_STATUSES: readonly StatusType[] = ['poison', 'sleep', 'muzzled'];
 const EATEN_CATEGORIES: readonly ItemCategoryId[] = ['food', 'berry', 'seed', 'drink'];
 
 /**
+ * How an item's effect reached a body, for the berry abilities (#6486):
+ * `eaten` from the bag, from its own hand or thrown into its mouth;
+ * `shared`, a share of the leader's berry (Nature Gifter), which is not a
+ * berry this body ate; `again`, Cud Chew's second helping.
+ */
+type EatenAs = 'eaten' | 'shared' | 'again';
+
+/**
+ * Unnerve: the foe whose nerve keeps `eater` from eating this item, or
+ * undefined. Berries and seeds only, as the main series' Berries; a food,
+ * a drink or a Gummi is eaten in spite of it.
+ */
+function unnervedBy(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext): TeamAbility | undefined {
+    if (def.category !== 'berry' && def.category !== 'seed') return undefined;
+    return abilityUnnervesEater(eater, context.getFloorBodies?.() ?? []);
+}
+
+/**
+ * Cheek Pouch: the extra HP this berry gives `eater`, before the cap at its
+ * maximum: a share of its max HP, rounded down and at least 1. 0 for any
+ * other item, without the ability, and under Heal Block.
+ */
+function cheekPouchHeal(def: ItemDef, eater: DungeonEntity): number {
+    if (def.category !== 'berry' || isHealBlocked(eater)) return 0;
+    const fraction = abilityBerryHealFraction(eater);
+    return fraction > 0 ? Math.max(1, Math.floor(eater.stats.maxHp * fraction)) : 0;
+}
+
+/**
+ * Cud Chew: book the berry `eater` just ate to work again. Counted down at
+ * the end of each of its own turns, this one's included, so the tuned one
+ * turn lands at the end of the next. A later berry replaces the booking.
+ */
+function scheduleCudChew(def: ItemDef, eater: DungeonEntity): void {
+    if (def.category !== 'berry') return;
+    const afterTurns = abilityBerryRepeatTurns(eater);
+    if (afterTurns === undefined) return;
+    eater.cudChew = { itemKey: def.id, turnsLeft: afterTurns + 1 };
+}
+
+/**
  * Does this Pokémon's held item make everything it throws pierce?
  * (Pierce Band, doc 06 §2.) A lookup and never a stored flag, so the answer
- * changes the instant the item does.
+ * changes the instant the item does. Never for a Klutz holder (`heldBonuses`).
  */
 export function thrownPierceFromHeldItem(entity: DungeonEntity): boolean {
-    if (!entity.heldItem) return false;
-    return getItemDef(entity.heldItem)?.held?.thrownPierce === true;
+    return heldBonuses(entity)?.thrownPierce === true;
 }
 
 /**
@@ -300,9 +349,21 @@ export class ItemUseHandler {
             result.log.push(typeof key === 'string' ? logLine(key, params) : key);
         const effect = def.effect;
         if (resolve && effect.kind === 'heal-hp') {
-            const amount = Math.min(Math.round(effect.amount * iqHealMultiplier(user)), user.stats.maxHp - user.stats.hp);
-            result.self.heal = Math.max(0, amount);
+            // Ripen and Cheek Pouch, read off the eater's sheet as the
+            // owner's own board reads them (`executeSync`, `afterBerry`).
+            const ripen = this.berryScalar(def, user, 'eaten', say);
+            const missing = user.stats.maxHp - user.stats.hp;
+            const amount = Math.max(0, Math.min(Math.round(effect.amount * iqHealMultiplier(user) * ripen), missing));
             say('dungeon.log.item.heal-hp', { name: who(user), item: def.name, amount });
+            const pouch = Math.min(cheekPouchHeal(def, user), missing - amount);
+            if (pouch > 0) {
+                say('dungeon.log.ability.healed-by', {
+                    name: who(user),
+                    ability: abilityNamed(user, 'berryHeal'),
+                    amount: pouch,
+                });
+            }
+            result.self.heal = amount + Math.max(0, pouch);
         } else if (resolve && effect.kind === 'apply-status') {
             // The actor is a detached mirror, including for the host's own use.
             if (this.statusEngine?.apply(user, effect.status, say)) result.self.status = [effect.status];
@@ -400,6 +461,19 @@ export class ItemUseHandler {
             return false;
         }
 
+        // Unnerve (#6486): a foe's nerve is on the same mouth, and refused the
+        // same way, nothing spent.
+        const nerve = unnervedBy(def, target, context);
+        if (nerve) {
+            context.addMessage('dungeon.log.ability.unnerved', {
+                name: who(target),
+                item: def.name,
+                source: who(nerve.holder),
+                ability: nerve.ability,
+            });
+            return false;
+        }
+
         const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
         if (sendUse && target === entity && hostResolvesItem(def)) {
             this.store.removeFromInventory(itemKey);
@@ -407,6 +481,8 @@ export class ItemUseHandler {
             // seed's status, never this team's belly, so it fills here.
             this.fillBellyFromEating(def, context);
             sendUse(itemKey, entity, true);
+            // The host resolved the berry; when it comes back is this body's.
+            scheduleCudChew(def, entity);
             await this.shareNatureGift(def, entity, entity, context);
             return true;
         }
@@ -469,7 +545,8 @@ export class ItemUseHandler {
         for (const ally of context.getAllAllies?.() ?? []) {
             if (ally === eater || ally.isRemotePeer || ally.stats.hp <= 0) continue;
             if (!this.itemNeeded(def.effect, ally, false)) continue;
-            await this.execute(def.effect, def, ally, ally, context);
+            // A share of the leader's berry, not a berry this ally ate.
+            await this.execute(def.effect, def, ally, ally, context, undefined, 'shared');
         }
     }
 
@@ -490,6 +567,9 @@ export class ItemUseHandler {
         if (!def || !EATEN_CATEGORIES.includes(def.category) || !isSupportiveEffect(def.effect.kind)) return false;
         if (!this.itemNeeded(def.effect, entity, true)) return false;
         if (isEmbargoed(entity) || isMuzzled(entity)) return false;
+        // Klutz will not eat what it holds, and a foe's Unnerve keeps it from
+        // eating at all (#6486); either way the berry stays in its hand.
+        if (heldItemSilenced(entity) || unnervedBy(def, entity, context)) return false;
         if (magicRoomActive(context.getFloorConditions?.() ?? [])) return false;
         // The heal and PP lines already say who ate what; a cure's lines
         // name only the condition, so the berry is named first.
@@ -1026,6 +1106,8 @@ export class ItemUseHandler {
         context: TurnEngineContext,
         /** The move the player chose for a single-move PP item, if they did. */
         chosenMove?: string,
+        /** How the effect reached `target` (`EatenAs`); an eat unless said. */
+        how: EatenAs = 'eaten',
     ): Promise<boolean> {
         const name = def.name;
         if (effect.kind === 'damage') {
@@ -1061,14 +1143,14 @@ export class ItemUseHandler {
             // first-clear cap a seed raises the banked level and leaves the
             // body at the cap, and those levels teach their moves too.
             const before = bankedLevel(target.stats);
-            const used = this.executeSync(effect, def, user, target, context, chosenMove);
+            const used = this.executeSync(effect, def, user, target, context, chosenMove, how);
             const after = bankedLevel(target.stats);
             if (after > before && (target.isPlayer || target.isAlly) && !target.isRemotePeer) {
                 await context.learnLevelUpMoves?.(target, before, after);
             }
             return used;
         }
-        return this.executeSync(effect, def, user, target, context, chosenMove);
+        return this.executeSync(effect, def, user, target, context, chosenMove, how);
     }
 
     /**
@@ -1085,8 +1167,97 @@ export class ItemUseHandler {
         target: DungeonEntity,
         context: TurnEngineContext,
         chosenMove?: string,
+        how: EatenAs = 'eaten',
+    ): boolean {
+        const used = this.executeEffect(effect, def, user, target, context, chosenMove, how);
+        if (used) this.afterBerry(def, target, context, how);
+        return used;
+    }
+
+    /**
+     * The berry abilities' after-effects, once a berry's own effect has
+     * landed on `eater` (#6486): Cheek Pouch's extra HP, then Cud Chew's
+     * second helping booked. Nothing for any other item, for a share of
+     * someone else's berry (Nature Gifter), and no second booking for the
+     * second helping itself. Reads no RNG.
+     */
+    private afterBerry(def: ItemDef, eater: DungeonEntity, context: TurnEngineContext, how: EatenAs): void {
+        if (def.category !== 'berry' || how === 'shared') return;
+        const pouch = Math.min(cheekPouchHeal(def, eater), eater.stats.maxHp - eater.stats.hp);
+        if (pouch > 0) {
+            eater.stats.hp += pouch;
+            context.addMessage('dungeon.log.ability.healed-by', {
+                name: who(eater),
+                ability: abilityNamed(eater, 'berryHeal'),
+                amount: pouch,
+            });
+        }
+        if (how === 'eaten') scheduleCudChew(def, eater);
+    }
+
+    /**
+     * Ripen: what this berry's HP or PP is multiplied by for `eater`, with
+     * the line that says so when it is more than 1. 1 for any other item,
+     * and for a share of someone else's berry.
+     */
+    private berryScalar(def: ItemDef, eater: DungeonEntity, how: EatenAs, say: AddMessage): number {
+        if (def.category !== 'berry' || how === 'shared') return 1;
+        const scalar = abilityBerryScalar(eater);
+        if (scalar !== 1) {
+            say('dungeon.log.ability.ripen', {
+                name: who(eater),
+                ability: abilityNamed(eater, 'berryEffectScalar'),
+                item: def.name,
+            });
+        }
+        return scalar;
+    }
+
+    /**
+     * Cud Chew's second helping (#6486), at the end of each of the holder's
+     * own turns (`TurnEngine`'s status ticks): counts down the berry it
+     * booked, and when it is due the berry works again, read as eaten again
+     * (Ripen and Cheek Pouch apply) but never booked a third time. On a
+     * host-combat floor the leader's heal is the host's, so it goes there
+     * as the first helping did. True when a berry came back. Synchronous,
+     * and reads no RNG.
+     */
+    chewCud(entity: DungeonEntity, context: TurnEngineContext): boolean {
+        const pending = entity.cudChew;
+        if (!pending) return false;
+        pending.turnsLeft -= 1;
+        if (pending.turnsLeft > 0) return false;
+        delete entity.cudChew;
+        const def = getItemDef(pending.itemKey);
+        if (!def || entity.stats.hp <= 0) return false;
+        const effect = def.effect;
+        if (effect.kind === 'damage' || effect.kind === 'teach-move') return false;
+        context.addMessage('dungeon.log.ability.cud-chew', {
+            name: who(entity),
+            ability: abilityNamed(entity, 'berryRepeat'),
+            item: def.name,
+        });
+        const sendUse = this.partyItemsEnabled?.() ? this.sendUse : undefined;
+        if (sendUse && entity.isPlayer && hostResolvesItem(def)) {
+            sendUse(def.id, entity, true);
+            return true;
+        }
+        this.executeSync(effect, def, entity, entity, context, undefined, 'again');
+        return true;
+    }
+
+    /** `executeSync`'s effects, one executor per kind (doc 06 §4). */
+    private executeEffect(
+        effect: Exclude<ItemEffect, { kind: 'damage' | 'teach-move' }>,
+        def: ItemDef,
+        user: DungeonEntity,
+        target: DungeonEntity,
+        context: TurnEngineContext,
+        chosenMove: string | undefined,
+        how: EatenAs,
     ): boolean {
         const name = def.name;
+        const say: AddMessage = (key, params) => context.addMessage(key, params);
         switch (effect.kind) {
             case 'heal-hp': {
                 // Heal Block (EoS, dungeon moves 2/2): the berry is eaten and
@@ -1095,8 +1266,10 @@ export class ItemUseHandler {
                     context.addMessage('dungeon.log.status.healBlock.blocked', { name: who(target) });
                     return true;
                 }
-                // Wise Healer IQ skill boosts healing by 15%.
-                const amount = Math.round(effect.amount * iqHealMultiplier(target));
+                // Wise Healer IQ skill boosts healing by 15%, and Ripen
+                // doubles a berry's.
+                const ripen = this.berryScalar(def, target, how, say);
+                const amount = Math.round(effect.amount * iqHealMultiplier(target) * ripen);
                 const healed = Math.min(amount, target.stats.maxHp - target.stats.hp);
                 target.stats.hp += healed;
                 context.addMessage('dungeon.log.item.heal-hp', {
@@ -1194,7 +1367,11 @@ export class ItemUseHandler {
                     context.addMessage('dungeon.log.item.pp-full');
                     return false;
                 }
-                this.ppTracker.restorePP(target.id, slot.name, effect.amount);
+                this.ppTracker.restorePP(
+                    target.id,
+                    slot.name,
+                    Math.round(effect.amount * this.berryScalar(def, target, how, say)),
+                );
                 context.addMessage('dungeon.log.item.pp-one', {
                     name: who(target),
                     item: name,
@@ -1488,6 +1665,12 @@ export class ItemUseHandler {
 
             case 'link-box':
                 context.addMessage('dungeon.log.item.link-box', { item: name });
+                return false;
+
+            // An Egg is walked, not used (doc 91 §2.2): carried in the bag
+            // it counts steps. Refused like the Key, item and turn kept.
+            case 'egg':
+                context.addMessage('dungeon.log.item.egg', { item: name });
                 return false;
 
             case 'tunnel': {

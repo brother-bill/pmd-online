@@ -3162,8 +3162,12 @@ export class PartySessionService {
         this.sendPresenceAction?.(this.localStatus);
     }
 
-    /** Standing in one of the world's public rooms (town), not away in a dungeon nor at home. */
-    private inTownRoom(): boolean {
+    /**
+     * Standing in one of the world's public rooms (town), not away in a
+     * dungeon nor at home. A snapshot: a caller that must hear it change
+     * reads `localPresence()` too (`PartyWorldOfferService`).
+     */
+    inTownRoom(): boolean {
         return this.worldAwayPin === null && worldRoomKeyFor(this.localStatus.location) !== null;
     }
 

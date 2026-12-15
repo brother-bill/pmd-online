@@ -518,6 +518,14 @@ export interface DungeonEntity {
      */
     heldItemSticky?: boolean;
     /**
+     * Cud Chew (#6486): the berry this body ate, waiting to work again, and
+     * how many of its own turn ends are left until it does, the current one
+     * included. Booked and spent by `ItemUseHandler` (`chewCud`, ticked by
+     * the turn engine beside the status tick); absent when nothing waits.
+     * Owner-local, like the statuses it ticks beside: never on the wire.
+     */
+    cudChew?: { itemKey: string; turnsLeft: number };
+    /**
      * Stands where it is and takes no turn (doc 30 §1.3): the Kecleon
      * shopkeeper minding his carpet. Still solid (the grid holds it), still
      * targetable by the player, but ignored by AI until provoked. Hitting
@@ -842,6 +850,15 @@ export interface TurnEngineContext {
     getAllCombatants?(): DungeonEntity[];
     /** Living local allies, remote-peer mirrors excluded (team orb effects). */
     getAllAllies?(): DungeonEntity[];
+    /**
+     * Everyone standing on the floor, both sides, a party member's mirror
+     * included and decoys out: what the team abilities read to find the
+     * teammates near a holder (`teammatesNear`: Healer, the three veils,
+     * Victory Star, Hospitality). Unlike `getAllCombatants` it keeps the
+     * mirrors, because a peer's Sweet Veil guards the host's leader, and
+     * reading its ability writes nothing to it.
+     */
+    getFloorBodies?(): DungeonEntity[];
     /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"

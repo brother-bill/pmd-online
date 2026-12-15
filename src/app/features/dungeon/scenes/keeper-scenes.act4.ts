@@ -1,4 +1,15 @@
-import type { KeeperBeat, KeeperCameo, KeeperChainsDirection, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
+import type {
+    KeeperBeat,
+    KeeperCameo,
+    KeeperCastMember,
+    KeeperChainsDirection,
+    KeeperChoice,
+    KeeperCondition,
+    KeeperLine,
+    KeeperSceneSpec,
+    KeeperSilhouette,
+} from './keeper-scene';
+import type { StoryVoice } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { BackdropPoint } from '../../story/scenes/story-staging';
 import { AZELF_FIRST, CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
@@ -50,6 +61,36 @@ const firstScene = (keeper: string): string => `story.act4.${keeper}.first`;
 
 /** Harrowfield's shrine carrot (A4-1a): the beat having played is the carrot in the bag. */
 export const SHRINE_CARROT_BEAT = 'act4.harrowfield';
+
+// ─── Tyranitar, the guest ally (doc 71 §3, §8, §15 item 5) ───
+
+/**
+ * Written when Tyranitar joins a Path run as a guest (`story-guests.ts`),
+ * one flag per Path: A4-0a's "Yes. Come." The Keeper scene there reads it
+ * as `{ guest }` for his body (`TYRANITAR_ON_THE_PATH`).
+ */
+export const TYRANITAR_PATH_FLAGS = {
+    'rock-path': 'act4.tyranitar-guest.rock-path',
+    'side-path': 'act4.tyranitar-guest.side-path',
+    'forest-path': 'act4.tyranitar-guest.forest-path',
+} as const;
+export type TyranitarPath = keyof typeof TYRANITAR_PATH_FLAGS;
+
+/** Written when Tyranitar joins the Silent Chasm's descent (doc 71 §8): the Lost and Found counts him. */
+export const TYRANITAR_CHASM_FLAG = 'act4.tyranitar-guest.silent-chasm';
+
+/**
+ * Tyranitar as a Loyal Three's cast: the story guest walking with the team,
+ * his body the live ally beside the hero, by that Path's join flag. He says
+ * nothing there; he is on stage while he is on his feet with the team.
+ */
+const tyranitarGuest = (path: TyranitarPath): KeeperCastMember => ({
+    id: 'tyranitar',
+    species: 'Tyranitar',
+    dexNo: 248,
+    offset: { x: -2, y: 2 },
+    guest: TYRANITAR_PATH_FLAGS[path],
+});
 
 // ─── Calyrex, Apple Woods (A4-1b, key scene, personal) ───
 
@@ -297,8 +338,8 @@ function loyalMercy(who: LoyalOne): KeeperChoice {
         asker: 'hero',
         options: LOYAL_MERCY_OPTIONS,
         replies: {
-            // On `kind`, one more line as the chain takes them; then it bites, and draws them off.
-            kind: [k(`${base}.kind.1`, 'Sad'), ...pulledAway(base)],
+            // On `kind`, one more line as the chain takes them (bound again); then it bites, and draws them off.
+            kind: [{ ...k(`${base}.kind.1`, 'Sad'), voice: 'bound' }, ...pulledAway(base)],
             silent: pulledAway(base),
         },
     };
@@ -321,15 +362,35 @@ const PULLED_AWAY = { x: 0, y: -1 } as const;
 /** Each friend's mask (doc 71 §5): stone-grey, blue, red. */
 const LOYAL_MASK = { okidogi: 'maskCornerstone', munkidori: 'maskWellspring', fezandipiti: 'maskHearthflame' } as const satisfies Record<LoyalOne, StoryProp>;
 
+/** The Keeper's own lines among `beats`, said in `voice` (`KeeperLine.voice`); the rest as they are. */
+function inVoice(voice: StoryVoice, beats: readonly KeeperBeat[]): KeeperBeat[] {
+    // A line is the one beat with a speaker (no direction has a `who`).
+    return beats.map(beat => ('who' in beat && beat.who === 'keeper' ? { ...beat, voice } : beat));
+}
+
+/**
+ * The snap's lines in their voices (doc 71 §5, §15 item 6): the Keeper's
+ * own `free` voice from the break to the chain re-forming, `bound` again
+ * after it.
+ */
+function snapVoices(snap: readonly KeeperBeat[]): KeeperBeat[] {
+    const reforms = snap.indexOf(NECK_CHAIN_REFORMS);
+    if (reforms < 0) throw new Error('a Loyal Three snap re-forms its chain (NECK_CHAIN_REFORMS)');
+    return [...inVoice('free', snap.slice(0, reforms)), ...inVoice('bound', snap.slice(reforms))];
+}
+
 /**
  * The shared staging (doc 71 §5): chained at the neck from the start; the
  * fight; the chain glows and breaks; three lines as itself; the chain
  * re-forms (`snap` places `NECK_CHAIN_REFORMS` at the line that says so);
  * the choice; the chain pulls it away toward the Chasm; the mask on the
- * ground.
+ * ground. The voice changes with the chain (`KeeperLine.voice`): the
+ * Keeper speaks `bound` while it holds and `free` (its face warm again,
+ * slower) from the snap until it re-forms.
  */
 function loyalOne(
     who: LoyalOne,
+    path: TyranitarPath,
     mood: KeeperSceneSpec['mood'],
     intro: KeeperBeat[],
     snap: KeeperBeat[],
@@ -337,12 +398,14 @@ function loyalOne(
     const base = `story.act4.${who}.first`;
     return {
         mood,
+        // Tyranitar walks in with the team when he came (A4-0a's "Yes. Come.").
+        cast: [tyranitarGuest(path)],
         // Doc 71 §12: chain links, a toll gate's creak.
         ambience: 'loyal-chains',
-        intro: [NECK_CHAIN_HELD, ...intro],
-        challenge: [k(`${base}.challenge.1`, 'Angry')],
+        intro: [NECK_CHAIN_HELD, ...inVoice('bound', intro)],
+        challenge: inVoice('bound', [k(`${base}.challenge.1`, 'Angry')]),
         // Chained again as the room comes back; the snap's first line is the break.
-        outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snap],
+        outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snapVoices(snap)],
         outroChoice: loyalMercy(who),
         reward: { key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.
@@ -354,6 +417,7 @@ function loyalOne(
 const OK = firstScene('okidogi');
 export const OKIDOGI_FIRST: KeeperSceneSpec = loyalOne(
     'okidogi',
+    'rock-path',
     'loud',
     [
         k(`${OK}.intro.1`, 'Angry'),
@@ -379,6 +443,7 @@ export const OKIDOGI_FIRST: KeeperSceneSpec = loyalOne(
 const MU = firstScene('munkidori');
 export const MUNKIDORI_FIRST: KeeperSceneSpec = loyalOne(
     'munkidori',
+    'side-path',
     'swift',
     [
         k(`${MU}.intro.1`, 'Happy'),
@@ -402,6 +467,7 @@ export const MUNKIDORI_FIRST: KeeperSceneSpec = loyalOne(
 const FE = firstScene('fezandipiti');
 export const FEZANDIPITI_FIRST: KeeperSceneSpec = loyalOne(
     'fezandipiti',
+    'forest-path',
     'playful',
     // The chain recognized (doc 71 §23): Corsola's light, and Chime's.
     [k(`${FE}.intro.1`, 'Happy'), hero(`${FE}.intro.2`), k(`${FE}.intro.3`, 'Joyous'), partner(`${FE}.intro.3b`, 'Worried')],
@@ -953,10 +1019,14 @@ export const DARKRAI_MOUTH: KeeperSceneSpec = {
  * A4-5b, the Lost and Found, B20F: the hoard's outer room, and Chime, bound,
  * counting. Chime stands with its back to the team (facing up, at the
  * shelves the narration tells) and counts, a '…' per count and a Nod (Idle
- * where its sprite has none) on "Good". The Partner turns to it with a '!'
+ * where its sprite has none) on "Good": three with Tyranitar on his feet
+ * beside the team (`{ guest: TYRANITAR_CHASM_FLAG }`), two without. The Partner turns to it with a '!'
  * to ask, and Chime turns to the Partner for its last lines: its counting,
  * then the empty hook and its apology, which the Partner counts with a '…'.
  */
+const countGlyphs = (n: number): KeeperBeat[] => Array.from({ length: n }, (): KeeperBeat => ({ emote: 'keeper', glyph: '…' }));
+const LOST_AND_FOUND_NOD: KeeperBeat = { anim: 'keeper', name: 'Nod', fallback: 'Idle' };
+
 export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
     mood: 'calm',
     keeperName: 'Chime',
@@ -964,11 +1034,13 @@ export const CHIME_LOST_AND_FOUND: KeeperSceneSpec = {
         { face: 'keeper', to: 'up' },
         narrator('story.act4.lost-and-found.0'),
         narrator('story.act4.lost-and-found.1'),
-        // Without Tyranitar (the guest ally is not built): "One, two."
-        { emote: 'keeper', glyph: '…' },
-        { emote: 'keeper', glyph: '…' },
-        { anim: 'keeper', name: 'Nod', fallback: 'Idle' },
-        k('story.act4.lost-and-found.2', 'Sad'),
+        // With Tyranitar on his feet beside the team, "One, two, three."
+        // and a '…' each; without him, "One, two." (doc 71 A4-5b).
+        {
+            when: { guest: TYRANITAR_CHASM_FLAG },
+            lines: [...countGlyphs(3), LOST_AND_FOUND_NOD, k('story.act4.lost-and-found.three', 'Sad')],
+            otherwise: [...countGlyphs(2), LOST_AND_FOUND_NOD, k('story.act4.lost-and-found.2', 'Sad')],
+        },
         k('story.act4.lost-and-found.3', 'Sad'),
         { face: 'partner', to: 'keeper' },
         { emote: 'partner', glyph: '!' },

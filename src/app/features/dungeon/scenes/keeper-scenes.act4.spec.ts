@@ -14,7 +14,19 @@ import {
 } from './keeper-scene';
 import { AZELF_FIRST } from './keeper-scenes.act2';
 import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID } from './keeper-scenes.act3';
-import { ACT4_KEEPER_SCENES, CHIME_LOST_AND_FOUND, CREDITS_VOWS, DARKRAI_MOUTH, PECHARUNT_FIRST, THIRD_VOW_CHOICE_ID } from './keeper-scenes.act4';
+import {
+    ACT4_KEEPER_SCENES,
+    CHIME_LOST_AND_FOUND,
+    CREDITS_VOWS,
+    DARKRAI_MOUTH,
+    FEZANDIPITI_FIRST,
+    MUNKIDORI_FIRST,
+    OKIDOGI_FIRST,
+    PECHARUNT_FIRST,
+    THIRD_VOW_CHOICE_ID,
+    TYRANITAR_CHASM_FLAG,
+    TYRANITAR_PATH_FLAGS,
+} from './keeper-scenes.act4';
 import { BOSS_ENDING_BGM } from '../../../shared/config/music-registry';
 import { storySfxCue } from '../../story/config/story-sound.config';
 import { keeperSceneAnimations } from './cutscene-assets';
@@ -48,6 +60,10 @@ function named(entry: KeeperStagingDirection): string | null {
     if ('anim' in entry) return entry.anim;
     return null;
 }
+
+/** The Lost and Found as heard with Tyranitar on his feet beside the team, or without him. */
+const lostAndFound = (tyranitar: boolean): KeeperBeat[] =>
+    resolveKeeperBlock(CHIME_LOST_AND_FOUND.intro, condition => tyranitar && 'guest' in condition && condition.guest === TYRANITAR_CHASM_FLAG);
 
 const mouth = (verdict: 'concede' | 'condemn') =>
     resolveKeeperBlock(DARKRAI_MOUTH.intro, condition => 'choice' in condition && condition.choice === DARKRAI_VERDICT_CHOICE_ID && condition.is === verdict);
@@ -109,24 +125,29 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
         }
     });
 
-    it('has Chime count with its back turned, the Partner turn to it with a "!", and Chime turn back for its last line', () => {
-        const beats = CHIME_LOST_AND_FOUND.intro as KeeperBeat[];
+    it.each([
+        { tyranitar: true, count: 3, line: 'three' },
+        { tyranitar: false, count: 2, line: '2' },
+    ])('has Chime count with its back turned (Tyranitar there: $tyranitar), the Partner turn to it with a "!", and Chime turn back for its last line', ({ tyranitar, count, line }) => {
+        const beats = lostAndFound(tyranitar);
         const at = (key: string) => beats.findIndex(entry => !isKeeperDirection(entry) && entry.key === `story.act4.lost-and-found.${key}`);
         const where = (match: (entry: KeeperBeat) => boolean) => beats.findIndex(match);
 
         // Its back to the team before a word is said.
         expect(beats[0]).toEqual({ face: 'keeper', to: 'up' });
-        // A '…' per count ("One, two."), and its nod, before the line that counts.
+        // A '…' per count ("One, two, three." with Tyranitar, "One, two." without), and its nod, before the line that counts.
         const counts = beats.flatMap((entry, i) => ('emote' in entry && entry.emote === 'keeper' && entry.glyph === '…' ? [i] : []));
-        expect(counts).toHaveLength(2);
+        expect(counts).toHaveLength(count);
         const nod = where(entry => 'anim' in entry && entry.anim === 'keeper');
         expect(beats[nod]).toEqual({ anim: 'keeper', name: 'Nod', fallback: 'Idle' });
-        expect(Math.max(...counts, nod)).toBeLessThan(at('2'));
+        expect(Math.max(...counts, nod)).toBeLessThan(at(line));
+        expect(at(line)).toBe(nod + 1);
         expect(Math.min(...counts)).toBeGreaterThan(at('1'));
         // The Partner turns to it, with a '!', to ask.
         const partnerTurns = where(entry => 'face' in entry && entry.face === 'partner' && entry.to === 'keeper');
         const partnerStarts = where(entry => 'emote' in entry && entry.emote === 'partner' && entry.glyph === '!');
         expect(partnerTurns).toBeGreaterThan(at('3'));
+        expect(at('3')).toBeGreaterThan(at(line));
         expect(partnerTurns).toBeLessThan(partnerStarts);
         expect(partnerStarts).toBeLessThan(at('4'));
         // Chime turns to the Partner for its last line, and not before.
@@ -145,9 +166,15 @@ describe("Act 4's Chasm floor scenes, staged (the mouth, the Lost and Found)", (
         expect(keys(mouth('condemn'))).toEqual([`${M}.condemn.0`, `${M}.seen`, `${M}.guess`, ...[1, 'evensong'].map(n => `${M}.condemn.${n}`), `${M}.fear`, `${M}.down`]);
         // #5072 R63: the empty hook's apology (6), and the Partner counting it (7); R31: the shelves named (8), and the rest below (9);
         // owner playtest 2026-11-29: Pecharunt's giggle from below, and the Partner placing it.
-        expect(keys(CHIME_LOST_AND_FOUND.intro as KeeperBeat[])).toEqual(
+        // Doc 71 A4-5b: "One, two, three." with Tyranitar, "One, two." without; the rest the same.
+        expect(keys(lostAndFound(false))).toEqual(
             [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 'voice.0', 'voice.1'].map(n => `story.act4.lost-and-found.${n}`),
         );
+        expect(keys(lostAndFound(true))).toEqual(
+            [0, 1, 'three', 3, 4, 5, 6, 7, 8, 9, 'voice.0', 'voice.1'].map(n => `story.act4.lost-and-found.${n}`),
+        );
+        expect(enNode('story.act4.lost-and-found.three')).toBe('(no chime at all) One, two, three. Good.');
+        expect(enNode('story.act4.lost-and-found.2')).toBe('(no chime at all) One, two. Good.');
     });
 
     it('declares every { anim } through keeperSceneAnimations, on the body that plays it', () => {
@@ -327,5 +354,63 @@ describe("Pecharunt's credits (doc 71 A4-6a): the roll, not narrated boxes", () 
             expect(enNode(`${P}.${gone}`)).toBeUndefined();
         }
         for (const kept of ['1', '3', '5', '7', '8', '9']) expect(spoken).toContain(`${P}.${kept}`);
+    });
+});
+
+describe("The Loyal Three's voices (doc 71 §5, §15 item 6): bound while the chain holds, free from the snap until it re-forms", () => {
+    const LOYAL = { OKIDOGI_FIRST, MUNKIDORI_FIRST, FEZANDIPITI_FIRST } as const;
+    const lines = (beats: readonly KeeperBeat[]): KeeperLine[] => beats.filter((entry): entry is KeeperLine => !isKeeperDirection(entry));
+    const keeperVoices = (beats: readonly KeeperBeat[]) => lines(beats).filter(line => line.who === 'keeper').map(line => line.voice);
+    /** The outro split at its chain directions: held, glows taut, breaks, re-forms. */
+    const outroAt = (spec: KeeperSceneSpec) => {
+        const outro = spec.outro as KeeperBeat[];
+        const chains = outro.flatMap((entry, at) => (isKeeperDirection(entry) && 'chains' in entry ? [at] : []));
+        // NECK_CHAIN_HELD, taut, release, then NECK_CHAIN_REFORMS (the one that reaches back down).
+        const reforms = outro.findIndex(entry => isKeeperDirection(entry) && 'chains' in entry && 'from' in entry && !('reach' in entry));
+        return { outro, release: chains[2]!, reforms };
+    };
+
+    it('each Path stages Tyranitar as its guest by that Path\'s join flag: never spawned, never a line (doc 71 §15 item 5)', () => {
+        const paths = { OKIDOGI_FIRST: 'rock-path', MUNKIDORI_FIRST: 'side-path', FEZANDIPITI_FIRST: 'forest-path' } as const;
+        for (const [name, spec] of Object.entries(LOYAL)) {
+            expect(spec.cast, name).toEqual([
+                { id: 'tyranitar', species: 'Tyranitar', dexNo: 248, offset: { x: -2, y: 2 }, guest: TYRANITAR_PATH_FLAGS[paths[name as keyof typeof paths]] },
+            ]);
+            expect(keeperSceneBeats(spec).some(entry => !isKeeperDirection(entry) && entry.who === 'cast:tyranitar'), name).toBe(false);
+        }
+    });
+
+    for (const [name, spec] of Object.entries(LOYAL)) {
+        it(`${name}: bound before the fight and through it`, () => {
+            const before = [...(spec.intro as KeeperBeat[]), ...(spec.challenge as KeeperBeat[])];
+            expect(keeperVoices(before).length).toBeGreaterThan(0);
+            expect(new Set(keeperVoices(before))).toEqual(new Set(['bound']));
+        });
+
+        it(`${name}: free from the break to the re-forming, bound again after it and in the parting reply`, () => {
+            const { outro, release, reforms } = outroAt(spec);
+            expect(outro[release]).toEqual({ chains: 'keeper', state: 'release' });
+            expect(reforms).toBeGreaterThan(release);
+            const free = keeperVoices(outro.slice(release, reforms));
+            expect(free.length).toBeGreaterThan(0);
+            expect(new Set(free)).toEqual(new Set(['free']));
+            const after = keeperVoices(outro.slice(reforms));
+            expect(after.length).toBeGreaterThan(0);
+            expect(new Set(after)).toEqual(new Set(['bound']));
+            expect(keeperVoices(spec.outroChoice?.replies['kind'] ?? [])).toEqual(['bound']);
+        });
+
+        it(`${name}: only the Keeper's own lines carry a voice`, () => {
+            const others = lines(keeperSceneBeats(spec)).filter(line => line.who !== 'keeper');
+            expect(others.length).toBeGreaterThan(0);
+            for (const line of others) expect(line.voice, line.key).toBeUndefined();
+        });
+    }
+
+    it('no other Act 4 scene speaks in a voice', () => {
+        const voiced = Object.entries(ACT4_KEEPER_SCENES)
+            .filter(([, spec]) => lines(keeperSceneBeats(spec)).some(line => line.voice !== undefined))
+            .map(([name]) => name);
+        expect(voiced.sort()).toEqual(Object.keys(LOYAL).sort());
     });
 });

@@ -290,10 +290,10 @@ handwriting across the Hollow Crown to the World's Edge, with the eight
 doors of this act along it. Tyranitar joins as a guest ally (the doc 05
 path) for the Paths and the descent; Starly stays in the square and perches
 on the stone instead. If this is trimmed, Tyranitar stays on the stone and
-the scene ends on "Good. Read." As built (part 1), the guest ally is not
-built yet (§15 item 5), so the scene plays to the margin note ("Always
-does."), then the road line, and leaves out "Come with us" to "Yes. Come."
-(§21).
+the scene ends on "Good. Read." As built (part 1) the guest ally was not
+there and the scene left out "Come with us" to "Yes. Come." (§21 item 1);
+since §26 (2026-12-15) it plays them, after "Always does.", and Starly
+stays on his head for the whole scene.
 
 ---
 
@@ -1262,7 +1262,7 @@ heard again only as itself coming home (A4-6c).
 | `chime-verdict` | doc 70 A3-3d | A4-7b |
 | `faraway-ember` | A2-1b | A4-4b and A4-7d: the cracked bell at the Old Well |
 | `alakazam-charter` | doc 70 §10.1 | A4-6b |
-| `kecleon-messages` (no such choice is recorded; the beat `act2.epilogue.kecleon-dinner` stands in, §19) | Act 2 | A4-4a lanterns; A4-7e |
+| `kecleon-messages` (a board quest, not a choice; read as the dinner beat `act2.epilogue.kecleon-dinner`, which the quest's beat gates, §19) | Act 2 | A4-4a lanterns; A4-7e |
 | `latias-home` | A2-2b | A4-4a lanterns |
 | `raikou-wait` | Act 1 | A4-6c: Raikou's voice at the well |
 | `rascal-report` | A2-2c | not read again (its payoffs were Act 3's) |
@@ -1400,12 +1400,37 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       stages Tyranitar on the crossroads stone since 2026-11-20, Starly
       perched on him.
     - **Tyranitar as a guest ally** (item 5), and with it A4-0a's "Come
-      with us" to "Yes. Come."
-    - **The palette swap** (item 6): the voice change is in the words. The
-      chain itself is drawn since 2026-11-30 ("The chains", §23): it glows
-      taut, breaks, re-forms link by link and pulls the friend away.
-    - **Ogerpon's Hiding floor** (item 7): narrated (`hide.0`, `hide.1`)
-      before the fight on an ordinary Keeper floor.
+      with us" to "Yes. Come.": built 2026-12-15 (§26).
+    - **The palette swap** (item 6): built 2026-12-14 (#6494). The chain
+      itself is drawn since 2026-11-30 ("The chains", §23): it glows
+      taut, breaks, re-forms link by link and pulls the friend away. Now
+      the face and the pace change with it (`StoryLine.voice`, set per line
+      as `KeeperLine.voice` in `keeper-scenes.act4.ts`). While the chain
+      holds, each of the Loyal Three speaks `bound`: its own portrait drawn
+      cold and dimmed by a filter (most of the color out, the rest turned
+      blue). From the snap until the chain re-forms it speaks `free`: the
+      face warms back to its own colors over 800 ms (at once under reduced
+      motion), and the line types at half speed (`FREE_CHAR_MS`, 50 ms a
+      character against 25). From `NECK_CHAIN_REFORMS` on, and on a `kind`
+      answer's last line, it is `bound` again, at once. It is never another
+      portrait, and never color alone (WCAG 1.4.1): the pace and the words
+      carry it too. A scene pack line has no voice, so a player story keeps
+      the words only.
+    - **Ogerpon's Hiding floor** (item 7): built 2026-12-14 (#6494). On the
+      first visit's Keeper floor (`hiding-floor.config.ts`) Uproar Forest's
+      arena builds with nobody on it, and the party walks it for real. A
+      mask bush pops up at a peek tile (west, then east, then the north
+      edge) and its block is said there (`KeeperSceneSpec.peeks`: the
+      mask's clack and `hide.0`, `hide.1`, `hide.2`, the camera on the
+      bush). A walker within a tile of it moves the walk on to the next
+      peek (`BALANCE.hidingFloor`). At the third, Ogerpon jumps out of the
+      bush onto the boss's own tile and the intro plays on the live floor.
+      Peeks go in order, one at a time, so every line is said. In a party
+      the host judges the peeks on its board and orders the step through
+      a new scene phase, `hiding` (`scene-sync.ts`). The floor plays only
+      when every member's build advertises it (presence `hsv`); otherwise
+      the party plays the ordinary floor and the intro says the peeks first.
+      A revisit, the wild pair and free play keep the ordinary floor.
     - **The three masks, the Stellar Lamp and Enamorus's ribbon as key
       items**: still each is the beat having played (§21 item 6), and since
       2026-12-14 that is what the Team Log lists: `STORY_KEY_ITEMS`
@@ -1465,10 +1490,20 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       (`StoryLine.chorus`).
     - **The Return's rising subtitles** (item 13): the voices are story
       boxes, one after another, not several drifting on screen at once.
-    - **Phase 1 as three waves** (item 11): one fight with Pecharunt and the
-      re-bound three as its crew; each friend's break line is said after it.
-      `loyal-mercy` lowers that friend's HP (`BALANCE.loyalMercyHpScale`),
-      solo only (a party's HP must match on every client).
+    - **Phase 1 as three waves** (item 11): built 2026-12-14 (#6494).
+      `CHASM_CREW`'s Loyal Three carry `wave: 1` to `3`
+      (`story-descents.config.ts`, `boss-waves.ts`). Pecharunt opens beside
+      Okidogi; when the wave the fight is on leaves the board, by any path,
+      its break line (`waveBreaks`, `waves.*`) is said on the live floor
+      and the next wave stands on its tile at full HP, under the id
+      `boss-<slot>-wave-<n>`. The fight ends when Pecharunt and the last
+      wave have fallen. `loyal-mercy` lowers that friend's HP
+      (`BALANCE.loyalMercyHpScale`), solo only (a party's HP must match on
+      every client). In a party nothing goes on the wire for a wave:
+      every client stands the next one from its own copy of the same
+      replicated defeat, with the same id and HP. A same-floor rebuild
+      keeps the wave the fight was on. The outro shows the three broken
+      friends back on the stage, still on Pecharunt's chains.
     - **The Stellar Lamp lit floors** are not staged as a set: the Chasm's
       floors play at the descent's band. The darkness itself is real since
       2026-12-14: without the Lamp (`act4.terapagos` played, read from each
@@ -1482,8 +1517,19 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       silence. B40F, the Keeper's floor, and free play are untouched.
     - **The hero's bright fade** is a sprite effect since 2026-11-29 (the
       Keeper engine's `ascend: 'hero'`, §23), and the Return's kitchen is a
-      silhouette under a lamp's glow (§24); the lifting of the hoard is
-      still narrated.
+      silhouette under a lamp's glow (§24). The hoard is staged since
+      2026-12-14 (#6494, `keeper-hoard.ts`, `BALANCE.keeperHoard`).
+      Pecharunt's scene directs `{ hoard: 'hang' }` in its intro and
+      again as the outro's stage comes up: the front door (the `doorDusk`
+      prop), the festival's paper lanterns, and the spoon-shaped light and
+      the music box as soft glows hang in the dark above the room on
+      threads of the chains' purple, swaying, nothing ringing. With the
+      unbinding's release, `{ hoard: 'lift' }` lets the threads go and
+      lifts each thing in turn up and out of sight while a sweep of motes
+      rises through the room, and the lines go on meanwhile. Under reduced
+      motion nothing sways, no motes rise, and each thing fades where it
+      hangs. Only what has art hangs: the mountain's song, a little one's
+      name and the town stay in the lines, and a scene pack has no hoard.
     - **The credits** are a roll since 2026-12-14 (#6496): Pecharunt's
       scene opens it with a `{ credits }` Keeper direction over the guild
       hall painting (`CreditsRollDialogComponent`), and §9's A4-6a says
@@ -1495,13 +1541,20 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       (`BELL_RING_SFX`, `STORY_SFX.bell`) until the sourced ring lands.
       The "name returned" stinger at A4-7a is its own row since 2026-12-13
       (`STORY_SFX.nameReturned`), on a stand-in until it is made.
-    - **Tyranitar as a guest ally**, still: the Lost and Found's Chime
-      counts "One, two." (the without-Tyranitar line), and the walk's
-      "Tyranitar walks with the team" is not staged.
-    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
-      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-      bargain, the chalk star). Post-game slot 2 and campaign beacons are
-      doc 68 §3.10 and §4's.
+    - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
+      Found's Chime counts "One, two, three." with him beside the team and
+      "One, two." without, and the walk stages him a step behind the pair.
+    - **The ambient epilogue** (A4-7e): the chalk star is built since
+      2026-12-15 (#6497, `square-chalk-star.ts`). From
+      `act4.epilogue.complete` on, a small five-point star in chalk white
+      is drawn in code (Phaser Graphics, no art asset, no animation) on
+      the ground where Jirachi slept (`SquareLayout.jirachiStone`, on every
+      square), under every body, and hidden while a story scene holds the
+      square. Its walk-up prompt ("Chalk Star") narrates two lines with no
+      face, so what the mark means is in words too (WCAG 1.1.1). Nothing
+      wakes Jirachi. No chatter, board or revisit lines yet (Cubchoo,
+      Mewtwo, Pecharunt at the lantern wall, the Kecleon bargain).
+      Post-game slot 2 and campaign beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1741,9 +1794,13 @@ the text above was corrected:
    `loyal-mercy-munkidori` and `loyal-mercy-fezandipiti`, one per friend,
    each `kind` / `silent`. "All three kind" (A4-3a, A4-5c) is an `all` of
    the three.
-4. **`kecleon-messages` is not a recorded choice.** The build reads the
-   Kecleon dinner (`act2.epilogue.kecleon-dinner`) having played instead,
-   wherever this act reads it (A4-4a, A4-7e).
+4. **`kecleon-messages` is a board quest, not a recorded choice** (doc 68
+   §2.7, built 2026-12-14). Its second claim records
+   `quest.kecleon-messages`, and the Kecleon dinner
+   (`act2.epilogue.kecleon-dinner`) is gated on that beat. This act reads
+   the dinner having played, wherever it reads the brothers (A4-4a,
+   A4-7e): the dinner is what the messages came to, and a save that played
+   it while it stood in on `square.post-intro` (2026-11-18) keeps it.
 5. **Story descents are a new mechanism** (doc 68 §3.9 named them; nothing
    built them): `story-descents.config.ts` lists the eight, with the floor
    count (the Keeper's floor included) and a level index. A run of one of
@@ -1783,7 +1840,8 @@ the text above was corrected:
     spec's intro said on arrival, with its variants, no fight. A guest in
     someone's party who sees a key floor scene is credited as a witness.
 14. **Pecharunt's Phase 1 is one fight** with a crew (`StoryDescentDef.crew`,
-    `CHASM_CREW`): Pecharunt and the re-bound Loyal Three on one floor.
+    `CHASM_CREW`): Pecharunt and the re-bound Loyal Three on one floor,
+    the three standing one wave at a time since 2026-12-14 (§15 item 20).
 15. **The unbinding and the farewell are recorded by the boss floor**, after
     Pecharunt's own beat (`BossEncounter.story.alsoPlays`), each with
     `playedBeat`, which is a no-op unless the beat is due on this save:
@@ -1841,7 +1899,8 @@ of them):
 - The Loyal Three, each: `.challenge.1`, the narrated snap (`.snap.0`, and
   the re-binding, `.snap.4` or Fezandipiti's `.snap.3`), `.pulled`,
   `.reward`, `.mask`, and the revisit; Okidogi's `intro.6`.
-- Ogerpon: `ogerpon.first.hide.0`, `.hide.1` (the hiding, narrated),
+- Ogerpon: `ogerpon.first.hide.0`, `.hide.1`, `.hide.2` (the three peeks,
+  said on the Hiding floor since 2026-12-14),
   `.challenge.1`, `.reward`, the revisit.
 - Terapagos: `terapagos.first.challenge.1`, `outro.0` to `outro.2` (the
   shell cracks, the Stellar Lamp), `.reward`, the revisit.
@@ -1890,11 +1949,19 @@ subtree. The act card is `story.campaign.act4.card.*`.
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
   is recorded, so it is still the nickname there.
 
+**The ambient epilogue** (A4-7e, written by the builder; the owner may
+rewrite any of them): the chalk star's walk-up, `story.square.poi.chalk-star.name`
+("Chalk Star"), `.1` ("Someone has drawn a small star in chalk on the stone
+where Jirachi slept.") and `.2` ("Nobody says who drew it."), from §10's
+"Nobody says who drew it". The story browser lists them under "The days
+after" (`act4-ambient`).
+
 ## §21 Decisions taken by the builder (the owner may revisit)
 
-1. **A4-0a is trimmed** to the map, the margin note and the road: there is
-   no guest-ally support, so "Come with us" to "Yes. Come." waits for it.
-   Tyranitar and Starly speak in portraits; nobody is staged on the stone.
+1. **A4-0a was trimmed** to the map, the margin note and the road: there
+   was no guest-ally support, so "Come with us" to "Yes. Come." waited for
+   it. Superseded by §26 (2026-12-15): the guest ally is built and the
+   lines are back; the scene is staged on the stone since 2026-11-20.
 2. **Harrowfield, Lastlight and the masks are told from the square** (no
    region maps then): over black when decided, over the `harrowfield` and
    `lastlight` paintings since the art passes (all on the CDN since
@@ -1909,9 +1976,11 @@ subtree. The act card is `story.campaign.act4.card.*`.
    black and back (the camera, so the scene's sprites survive it), a held
    pause, and a one-option prompt ("Show me."). Its music crossfades at
    the prompt to its own track (`{ music }`, ticket #5223).
-5. **The chain snap and Ogerpon's hiding are narrated** (§15 item 20). Each
-   friend's `loyal-mercy` is asked after its snap; a `kind` answer adds the
-   friend's one reply line, then the chain pulls it away.
+5. **The chain snap and Ogerpon's hiding were narrated** (§15 item 20).
+   Both are staged since 2026-12-14: the snap with the bound and free
+   voices, the hiding as a floor. Each friend's `loyal-mercy` is asked
+   after its snap; a `kind` answer adds the friend's one reply line, back
+   in the bound voice, then the chain pulls it away.
 6. **The masks, the Stellar Lamp and the ribbon are beats, not items.**
    The Team Log's Key items page (2026-12-14) lists them, and the two
    bells, from the beats a save played (`heldKeyItems`), never stored and
@@ -2403,6 +2472,74 @@ es and ja do not carry these scenes yet, so no key moved there.
   replay shows the three answers ("The answers: …"), and a stage replay
   asks it on the throwaway save.
 
+## §25 The Keeper staging, built (#6494, 2026-12-14)
+
+The palette swap, Ogerpon's Hiding floor, Phase 1's three waves and the
+hoard are built; §15 item 20 says what each does.
+
+### Behavior (decided)
+
+- **The voice is a filter, not a portrait.** A bound Loyal Three keeps its
+  own face, drawn cold; free is that face's own colors and a slower crawl.
+  Only a single speaker's face takes it, never a chorus's. The change to
+  free eases in, and the change back to bound is at once: the chain
+  re-forms, it does not fade in.
+- **The Hiding floor needs the whole party.** A new scene phase (`hiding`)
+  would be dropped by an older build's parser, so the floor plays only
+  when every member advertises it (presence `hsv: 1`), and every client
+  reads the same presence, so the party makes one call. Without it the
+  intro says the three peeks, as before. The host judges which peek is
+  reached, on its own board; a guest follows the host's step and never
+  steps back.
+- **Peeks go one at a time.** A walker already standing at a later peek
+  does not skip the one before it, so all three lines are said, in order.
+- **A wave is local to each client.** Nothing new goes on the wire: each
+  client stands the next wave from its own copy of the replicated defeat,
+  and the wave ids (`boss-<slot>-wave-<n>`) keep the `boss-` prefix, so a
+  wave is still a replicated enemy and a fallen wave's id is never reused.
+  Every wave is built on one HP base taken at the start of the fight, so a
+  member leaving mid-fight cannot leave two clients with two max HPs.
+- **The hoard hangs only what has art** (the door, the paper lanterns, two
+  glows). It is each client's own drawing, a pure function of the time, so
+  a party sees the same hoard without sending it.
+
+## §26 Tyranitar, the guest ally, built (2026-12-15)
+
+Item 5. Tyranitar walks with the team on the story guest path
+(`story-guests.ts`, the path Chime and Jirachi walk in Act 2): he joins on
+floor 1, solo only, carries between floors and sits out the rest of a run
+once he faints. One guest each on `rock-path`, `side-path` and
+`forest-path` while that Path's Loyal Three is due, and one on
+`silent-chasm` while `act4.pecharunt` is, all with one id
+(`story-guest-tyranitar`) and a join flag per run.
+
+- A4-0a plays "Come with us." to "Yes. Come." after "Always does.", verbatim
+  from §3 (`story.act4.two-seats.come.*`): Tyranitar turns up to the bird on
+  "…Bird stays.", Starly answers with a "♪", and he turns back down.
+- A4-4b stages him a step behind the pair, to every stop and into the gate.
+- A4-5b reads `{ guest }` for him: three '…' and "One, two, three." with him
+  on his feet beside the team (`story.act4.lost-and-found.three`), two and
+  "One, two." without.
+- His join lines are new, in A4-0a's two-word voice:
+  `story.act4.tyranitar.paths.join.*` (the same five on all three Paths) and
+  `story.act4.tyranitar.chasm.join.*`. English only, as the rest of this act.
+
+### Behavior (decided)
+
+- **The Keeper's room.** On the Paths he walks in with the team and stands
+  in the Loyal Three's scene as a guest cast member with no lines
+  (`keeper-scenes.act4.ts`). In the Chasm he stays above the last floor
+  (`keeperRoom: 'stays-above'`): B40F is the pair's own, so Pecharunt's
+  per-client scene and the farewell (§16.1) hold nobody another client
+  cannot see. His Chasm join says so ("Bottom's yours.").
+- **Starly stays on his head** for the whole of A4-0a, rather than flying
+  off before the map: the narration already says he does not move, and
+  "…Bird stays." needs the bird there.
+- **Two levels under the floor**, as an escort, not one as Chime: a
+  600-stat Pokémon one level under would walk the Paths for the team.
+- **Solo only**, as every story guest: a party run fields no local allies,
+  so in a party Chime counts two.
+
 ## Open items
 
 Checked against the code on 2026-12-12. Act 4 is built and released;
@@ -2426,9 +2563,10 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Stellar-Lamp-lit floors (the graypatch floors, B25F to B39F, are built:
   `descent-silence.ts`). The hill is A1-6's set and the guild hall is the
   walkable hall (both 2026-12-14).
-- #6494 **Keeper staging** (items 6, 7, 10): the palette swap to "free",
-  Ogerpon's Hiding floor (three peeks, the boss on the third), Phase 1 as
-  three waves, and the hoard visibly lifting.
+- #6494 done **Keeper staging** (items 6, 7, 10): the palette swap to
+  "free", Ogerpon's Hiding floor (three peeks, the boss on the third),
+  Phase 1 as three waves, and the hoard visibly lifting, all built
+  2026-12-14 (§15 item 20).
 - #6495 **Sound** (items 10, 18): wired since 2026-12-13, not generated.
   The loops are `shipped: false` rows in `ambience-registry.ts` (Harrowfield,
   Lastlight, the walk, the Return and Evensong through their score rows;
@@ -2441,9 +2579,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   `_UNK_DUN_Twinkle` at A4-7a, and the rest are silent. What is left is
   generating (the bell sourced) and uploading the files, and flipping each
   row.
-- #6496 **Act 4's pieces left** (items 5, 6, 8, 9, 11, 13 and 15):
-  Tyranitar as a guest ally (A4-0a's "Come with us", the Lost and Found's
-  count); the bells ringing when their holder emotes (item 15; the masks,
+- #6496 **Act 4's pieces left** (items 6, 8, 9, 11, 13 and 15): the
+  bells ringing when their holder emotes (item 15; the masks,
   the lamp, the ribbon and the bells are listed as key items since
   2026-12-14); the little dance as a hero emote; the lantern wall's
   closed vocabulary (designed in doc 92); the Return's rising subtitles.
@@ -2451,8 +2588,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-  bargain and the chalk star.
+  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall and the Kecleon
+  bargain. The chalk star is built (2026-12-15, §15 item 20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left

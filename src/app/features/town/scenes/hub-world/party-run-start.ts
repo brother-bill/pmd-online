@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/lib/mission-ledger/run-missions';
 import type { RunStartPayload } from '../../../multiplayer/lib/protocol';
 import type { StoryDirectorService } from '../../../story/services/story-director.service';
+import { storyRun } from '../../../story/config/story-runs.config';
 
 export interface PartyRunStartDeps {
     session: Pick<PartySessionService, 'collectMissionOffers' | 'broadcastRunStart' | 'supportsPartyVotes'>;
@@ -20,7 +21,7 @@ export interface PartyRunStartDeps {
      * plays the same scene. Absent (a spec, a build without a director): the
      * run start says nothing and each save decides, as before.
      */
-    story?: Pick<StoryDirectorService, 'bossBeatAt'> & Partial<Pick<StoryDirectorService, 'floorBeatsAt'>>;
+    story?: Pick<StoryDirectorService, 'bossBeatAt'> & Partial<Pick<StoryDirectorService, 'floorBeatsAt' | 'dueBeat'>>;
     /**
      * Distinct story quests cannot both advance: the starter picks one (the
      * scene's inline choice). Resolves with the chosen mission id, `''` for
@@ -63,6 +64,11 @@ export async function startPartyRun(
     dungeonId: string,
     resume?: PartyRunResume,
 ): Promise<void> {
+    const story = storyRun(dungeonId);
+    if (story) {
+        await startPartyStoryRun(deps, dungeonId, story.beat, resume);
+        return;
+    }
     const mine = await deps.answer.acceptedMissions(dungeonId);
     const { offers, membersCleared } = await deps.session.collectMissionOffers(dungeonId, mine);
     const stories = conflictingStoryMissions(offers);
@@ -100,4 +106,42 @@ export async function startPartyRun(
         extras.storyFloors = floors;
     }
     deps.session.broadcastRunStart(dungeonId, deps.run.runSeed(), extras);
+}
+
+/**
+ * Start — or resume — a story run (`STORY_RUNS`, doc 68 §3.2 item 5b) for
+ * the whole party. The same run start as an expedition's, less what a story
+ * run never has: no registry missions (the plan is empty, and no member is
+ * asked for theirs), and no first-clear cap. `storyBeat` is the run's own
+ * beat when it is due on this save, `''` otherwise; each follower's credit
+ * is decided on its own save at the boss floor (`BossFloor.guestOutcome`).
+ *
+ * The id is no registry dungeon, so a member on a build from before party
+ * story runs cannot build it and sits the run out as `unknown-dungeon`.
+ */
+async function startPartyStoryRun(
+    deps: PartyRunStartDeps,
+    runId: string,
+    beat: string,
+    resume?: PartyRunResume,
+): Promise<void> {
+    const missionPlan = buildDungeonMissionPlan(runId, []);
+    deps.run.setMissionPlan(missionPlan);
+    deps.run.setHostFirstClear(false);
+    const partyVotesEnabled = deps.session.supportsPartyVotes();
+    deps.run.setPartyVotesEnabled(partyVotesEnabled);
+    const extras: Omit<RunStartPayload, 'dungeonId' | 'runSeed'> = { missionPlan, runId: deps.run.runInstanceId() };
+    if (partyVotesEnabled) extras.partyVoteVersion = 1;
+    if (resume) extras.floor = resume.floor;
+    const contentsSalt = deps.run.contentsSalt?.() ?? null;
+    if (contentsSalt !== null) extras.contentsSalt = contentsSalt;
+    // No director (a spec): the run start says nothing of the story, as an
+    // expedition's does not.
+    if (deps.story?.dueBeat) {
+        const due = (await deps.story.dueBeat(beat)) !== null;
+        await deps.run.setPartyStory?.({ beat: due ? beat : null, starter: true, floors: [] });
+        extras.storyBeat = due ? beat : '';
+        extras.storyFloors = [];
+    }
+    deps.session.broadcastRunStart(runId, deps.run.runSeed(), extras);
 }

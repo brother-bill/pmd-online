@@ -91,7 +91,7 @@ export function addTimedTravelSpeed(
 
 /**
  * Raise to `level` for a while, if below it (the Quick Seed, the All-Mach
- * Orb, Double Team). One counter for the whole climb, so it ends in one go.
+ * Orb). One counter for the whole climb, so it ends in one go.
  * Returns whether anything landed.
  */
 export function raiseTimedTravelSpeedTo(stats: EntityStats, level: number): boolean {

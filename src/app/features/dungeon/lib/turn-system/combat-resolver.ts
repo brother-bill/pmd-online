@@ -52,7 +52,7 @@ import {
     type StrikeUse,
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
-import { getItemDef } from '../../../../shared/config/item-registry';
+import { heldBonuses } from './held-item-gate';
 import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
@@ -87,6 +87,7 @@ import {
     abilitySurvivesOHKO,
     abilityBlocksMoveFlag,
     abilityTurnsStatusMove,
+    abilityTurnsQuickMove,
     abilityBlocksSecondaries,
     abilityCritBonus,
     abilityCritsPoisoned,
@@ -103,6 +104,9 @@ import {
     abilityDropsSecondaries,
     abilityStatChangeScalar,
     abilityWondersGuard,
+    abilityAvoidsTeammate,
+    abilityTeamAccuracyScalar,
+    abilityTeamVeilAgainstStatDrop,
     abilityNamed,
     abilityMaxesHits,
     activeAbilities,
@@ -2573,6 +2577,41 @@ export class CombatResolver {
             };
         }
 
+        // Armor Tail, Dazzling, Queenly Majesty: a quick move a foe aims at
+        // the holder or a teammate near it is turned away, beside the guards
+        // and for their reasons (before the accuracy roll, never a miss to
+        // profit from, nothing drawn). Prankster's quickened status move does
+        // nothing to a Dark-type foe here too.
+        const quickTurned = typeless
+            ? undefined
+            : abilityTurnsQuickMove(attacker, target, moveName, context.getFloorBodies?.() ?? []);
+        if (quickTurned) {
+            const blocked = quickTurned.kind === 'dark'
+                ? logLine('dungeon.log.ability.quick-move-dark', {
+                      name: who(target),
+                      source: who(attacker),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  })
+                : logLine('dungeon.log.ability.quick-move-turned', {
+                      name: who(target),
+                      source: who(quickTurned.holder),
+                      ability: quickTurned.ability,
+                      move: moveName,
+                  });
+            context.addMessage(blocked);
+            return {
+                hit: false,
+                damage: 0,
+                messages: [blocked],
+                targetDefeated: false,
+                targetId: target.id,
+                ...moveVfx(move),
+                attackerPosition: { ...attacker.position },
+                targetPosition: { ...target.position },
+            };
+        }
+
         // Soundproof: a sound move simply does not reach the holder. Placed
         // beside Protect rather than at the damage step, and for the same
         // reason — it has to hold against a status move (Sing, Growl,
@@ -2654,6 +2693,15 @@ export class CombatResolver {
             return this.resolveGiftHeal(attacker, target, move, context, allyHeal);
         }
 
+        // Telepathy: a teammate's damaging move or regular attack passes the
+        // holder by (an Earthquake beside it, an Explosion, a confused
+        // swing). Before the accuracy roll, beside the guards, so it is
+        // never a miss and draws nothing; a Mold Breaker teammate still
+        // lands (`withAbilitiesSuppressed` has the holder's ability off).
+        if ((typeless || move?.category !== 'Status') && abilityAvoidsTeammate(attacker, target)) {
+            return this.avoidedByTelepathy(attacker, target, move, context);
+        }
+
         // A one-hit KO has no effect on a boss or on a higher level (doc 83
         // §4.5): said before the accuracy roll, so the refusal draws nothing
         // and reads as what it is, not as a miss.
@@ -2681,7 +2729,7 @@ export class CombatResolver {
         // accuracy keeps a PMD sure-hit (accuracy 0) sure — see
         // `EntityAction.accuracyScale`.
         const moveAccuracy = ownAccuracy * accuracyScale;
-        if (!this.checkAccuracy(moveAccuracy, attacker, target, weather, typeless ? undefined : move?.id)) {
+        if (!this.checkAccuracy(moveAccuracy, attacker, target, weather, typeless ? undefined : move?.id, context)) {
             const missMsg = typeless
                 ? logLine('dungeon.log.combat.missed-attack', {
                       name: who(attacker),
@@ -3080,9 +3128,8 @@ export class CombatResolver {
         });
 
         // Joy Ribbon (doc 06 §2): the holder turns damage taken into XP
-        const xpPerDamage = context.isXpDisabled?.()
-            ? 0
-            : (getItemDef(target.heldItem ?? '')?.held?.xpFromDamage ?? 0);
+        // (never a Klutz holder's, `heldBonuses`)
+        const xpPerDamage = context.isXpDisabled?.() ? 0 : (heldBonuses(target)?.xpFromDamage ?? 0);
         const joyXp = finalDamage * xpPerDamage;
         if (joyXp > 0 && target.stats.hp > 0 && (target.isPlayer || target.isAlly)) {
             target.stats.xp = (target.stats.xp ?? 0) + joyXp;
@@ -4239,6 +4286,21 @@ export class CombatResolver {
                 );
                 continue;
             }
+            // Flower Veil: the same refusal, from the target or a teammate
+            // near it, for a Grass-type target. The line names the holder.
+            const veil =
+                change < 0 && source && source.id !== target.id
+                    ? abilityTeamVeilAgainstStatDrop(target, source, context.getFloorBodies?.() ?? [])
+                    : undefined;
+            if (veil) {
+                messages.push(
+                    logLine('dungeon.log.ability.prevents-stat-loss', {
+                        name: who(veil.holder),
+                        ability: veil.ability,
+                    }),
+                );
+                continue;
+            }
 
             // Speed is NOT a 0–20 damage stage in PMD — it's the movement
             // LEVEL the turn engine reads (0.5 = slowed, acts every other
@@ -4298,6 +4360,30 @@ export class CombatResolver {
         return applied;
     }
 
+    /** Telepathy's answer: the holder takes nothing from its teammate, and says so. */
+    private static avoidedByTelepathy(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        move: PMDMove | null,
+        context: TurnEngineContext,
+    ): CombatResult {
+        const avoided = logLine('dungeon.log.ability.avoided-teammate', {
+            name: who(target),
+            ability: abilityNamed(target, 'teammateDamageImmunity'),
+        });
+        context.addMessage(avoided);
+        return {
+            hit: false,
+            damage: 0,
+            messages: [avoided],
+            targetDefeated: false,
+            targetId: target.id,
+            ...moveVfx(move),
+            attackerPosition: { ...attacker.position },
+            targetPosition: { ...target.position },
+        };
+    }
+
     /**
      * Land a fixed number on one body with no roll at all — the payback
      * moves (Comeuppance, Bide's release) and both halves of a Fling. The
@@ -4312,6 +4398,11 @@ export class CombatResolver {
         moveData: PMDMove | null,
         context: TurnEngineContext,
     ): CombatResult {
+        // Telepathy holds against a teammate's flat hit as well (a Fling's
+        // second half that strikes a teammate behind the target).
+        if (abilityAvoidsTeammate(attacker, target)) {
+            return this.avoidedByTelepathy(attacker, target, moveData, context);
+        }
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage });
         target.stats.hp -= damage;
         noteDamageTaken(target, moveData?.category, damage);
@@ -4735,10 +4826,13 @@ export class CombatResolver {
         moveAccuracy: number,
         attacker: DungeonEntity,
         target: DungeonEntity,
-        weather?: string | null,
-        moveId?: string,
+        weather: string | null | undefined,
+        moveId: string | undefined,
+        context: TurnEngineContext,
     ): boolean {
         if (strikeIsSureHit(moveAccuracy, attacker)) return true;
-        return chance(strikeHitChance(moveAccuracy, attacker, target, weather, moveId));
+        // Victory Star moves the threshold of the one draw, never the draws.
+        const star = abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []);
+        return chance(strikeHitChance(moveAccuracy, attacker, target, weather, moveId, star));
     }
 }

@@ -450,6 +450,29 @@ EG-3 writes it.
   (§2.1; `hatchSteps` is the app's), and `egg` in `RegisterOriginSchema`. api-time's register then needs the new origin
   (EG-2).
 
+**As built (EG-3, #6569, 2026-12-14).** The item is `EGG_ITEM_ID` in
+`item-registry.ts`, category `egg` (its own, so every category table had to
+decide it: trade `never`, bag sort last) and effect `egg` (using it says it
+is walked). `sellPrice: 0` keeps it off the green counter; Kecleon's carpet
+and Swalot refuse it by `isEggItem`. The record is `{ v: 1, eggs }`, schema
+v10, read by `eggRecordOf(raw, eggCarried)` in
+`shared/lib/records/egg-records.ts`, where "carried" is an `egg` row in the
+bag or in a parked run's bag, the bag a run took with it. The reader never
+writes; a lost Egg leaves the save at the next egg write. `EggService`
+(`features/town/services/egg.service.ts`) orders each pair of writes so a
+write cut off halfway reads as the Egg where it really is: `receive`,
+`stampArrival`, `takeAlong` and `leaveHere` for EG-4 and EG-5. The dungeon
+reaches it through `CARRIED_EGG` (`core/services/town-ledger/carried-egg.ts`:
+`walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. Three
+doors still treat the Egg as any item, and #6571 (EG-5) closes them with the
+Eggs tab: Kangaskhan's deposits and the run-end banking can put an `egg` row
+in storage's item list, and an Egg dropped on a dungeon floor reads as lost. A fourth
+is #6570's (EG-4), before its grant gives anyone an Egg: pmd-contracts'
+generated `RESCUE_GIFT_ITEM_IDS` lists every registry item but Poké, so
+`isRescueGiftItemId('egg')` is true and a rescue thank-you could hand an Egg
+over. EG-4 has its generator (`generate-rescue-gift-items.ts`) leave the
+Egg out, as it leaves Poké.
+
 ## §9 What the player sees
 
 - **The bag row:** "Egg", with its state in words: "Walked 120 of 250
@@ -523,7 +546,8 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6567 done EG-1, the egg-move data and the pmd-contracts egg rules (§5.1,
   §2.1, §3.1, §8).
 - #6568 EG-2, the register's `egg` mint in api-time.
-- #6569 EG-3, the save: the `egg` item and the `eggs` record.
+- #6569 done EG-3, the save: the `egg` item and the `eggs` record (§8,
+  "As built").
 - #6570 EG-4, where an Egg comes from: the board's "???" and the turn-in.
 - #6571 EG-5, the walk, the bag row and the Eggs tab.
 - #6572 EG-6, the hatch.

@@ -414,6 +414,14 @@
             "go": "Enter anyway",
             "back": "Not yet"
         },
+        "alone": {
+            "title": "Set out alone?",
+            "body": "Your party is in {{where}}. Setting out here starts a run of your own. To go with them, choose Back, then Join.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "a dungeon ({{floor}})",
+            "go": "Set out alone",
+            "back": "Back"
+        },
         "rail_label": "Places to go",
         "list_label": "{{tab}}: {{total}} entries",
         "tab": {
@@ -520,7 +528,8 @@
                 "declined": "Declined",
                 "busy": "Busy",
                 "full": "Party full",
-                "no_answer": "No answer"
+                "no_answer": "No answer",
+                "in_dungeon_at": "In {{place}}, will not come"
             },
             "none": "No team yet. Take the quiz first!",
             "invite": "Invite",
@@ -529,7 +538,15 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "pad_hint": "({{button}})"
+            "pad_hint": "({{button}})",
+            "join": {
+                "one": "Join {{name}} in {{place}}",
+                "many": "Join {{name}} +{{others}} in {{place}}",
+                "party": "Join your party",
+                "aria": "{{label}}, a run in progress with {{members}}",
+                "party_aria": "{{label}}, a run in progress on {{floor}} with {{members}}",
+                "separator": ", "
+            }
         },
         "filter": {
             "label": "Filter",
@@ -3954,6 +3971,11 @@
                     "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
                     "2": "The sound of the water drowns out the square's chatter for a moment.",
                     "name": "River"
+                },
+                "chalk-star": {
+                    "1": "Someone has drawn a small star in chalk on the stone where Jirachi slept.",
+                    "2": "Nobody says who drew it.",
+                    "name": "Chalk Star"
                 }
             },
             "sleeper": {
@@ -8867,7 +8889,8 @@
                 "throwable": "Throwing item",
                 "key": "Key item",
                 "box": "Box",
-                "item": "Item"
+                "item": "Item",
+                "egg": "Egg"
             },
             "emote": {
                 "who": "your {{species}}",
@@ -9904,7 +9927,8 @@
                 "zoom": "The dungeon camera can be zoomed.",
                 "pierce": "Everything it throws travels the whole line.",
                 "none": "No passive effect while held.",
-                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off."
+                "sticky": "Stuck fast: a Cleanse Orb or leaving the dungeon gets it off.",
+                "klutz": "Does nothing: its {{ability}} keeps it from working."
             },
             "reveal": {
                 "items": "items",
@@ -11722,6 +11746,13 @@
         },
         "zosma": {
             "menu": "Zosma",
+            "party-world": {
+                "title": "Your party is in {{world}}",
+                "body": "Move to {{world}} to be with them? You stay in your party, and leave {{here}}'s chat behind.",
+                "move": "Move",
+                "stay": "Stay",
+                "dismiss": "OK"
+            },
             "restart_notice": {
                 "line": {
                     "one": "{{world}} restarts in 1 second; you will be reconnected.",
@@ -11756,7 +11787,13 @@
                 "retry": "Try again",
                 "roster": "Who's in {{world}}",
                 "sign-in": "Sign in",
-                "stats": "Across the whole game"
+                "stats": "Across the whole game",
+                "party-in": "Your party is in {{world}}",
+                "party-full": "Your party is in {{world}}, which is full",
+                "move": "Move to {{world}}",
+                "moving": "Moving to {{world}}…",
+                "move-full": "{{world}} filled up before you got there; you're still in {{here}}",
+                "move-failed": "Couldn't reach {{world}}; you're still in {{here}}"
             },
             "lobby": {
                 "heading": "Worlds",
@@ -11764,7 +11801,8 @@
                 "switch": "Switch to {{world}}",
                 "recommended": "Recommended",
                 "full": "Full",
-                "closed": "Closed"
+                "closed": "Closed",
+                "party": "Your party: {{count}}"
             },
             "roster": {
                 "title": "Who's here",
@@ -12316,6 +12354,26 @@
                 "outro": {
                     "1": "The vial comes back crystal clear, and smells faintly of rain.",
                     "2": "Arcanine: \"So the legends live. Guard that knowledge, young team.\""
+                }
+            },
+            "kecleon-messages-out": {
+                "intro": {
+                    "1": "Green Kecleon: \"My brother has gone up Mt. Thunder to buy TMs. He went round by the bank, so as not to pass my counter.\"",
+                    "2": "Green Kecleon: \"Take him an Apple. Tell him… Thursday. Dinner. Free. …Free. (Don't say it was my idea. Say it was the stall's.)\""
+                },
+                "outro": {
+                    "1": "On the mountain, the purple Kecleon turns the Apple over twice, then wraps it the way he wraps a TM.",
+                    "2": "Purple Kecleon: \"Thursday. He has never once named a day. A day is a decision. …I'll think about it at my counter. That's where I think.\""
+                }
+            },
+            "kecleon-messages-back": {
+                "intro": {
+                    "1": "Purple Kecleon: \"I came home and my brother went out. Tiny Woods, picking Oran Berries. He picks berries when he's nervous.\"",
+                    "2": "Purple Kecleon: \"Take him an Oran Berry. Tell him yes. Tell him I'll bring the spicy apples. …No. Just the yes.\""
+                },
+                "outro": {
+                    "1": "In Tiny Woods, the green Kecleon holds the Oran Berry up to the light, says it is bruised, and keeps it anyway.",
+                    "2": "Green Kecleon: \"Yes. He said yes. …Yes. I'll need a second chair. And a table. Do I own a table?\""
                 }
             },
             "regi-cipher-rock": {
@@ -16107,6 +16165,12 @@
                     "4": "This road goes where they all went: the Silent Chasm, at the edge of the world. We follow it down, and we bring them back up.",
                     "5": "Bring him back.",
                     "6": "We will."
+                },
+                "come": {
+                    "1": "Come with us.",
+                    "2": "(a long pause; he looks up, at the bird on his head) …Bird stays.",
+                    "3": "Chirp!",
+                    "4": "Yes. Come."
                 }
             },
             "harrowfield": {
@@ -16962,7 +17026,8 @@
                 "voice": {
                     "0": "From far below, up the stairs, comes a giggle: \"Ehehe~. Twenty more. I can hear you remembering, all the way down here. It's SO loud.\"",
                     "1": "That's the giggle from the hill. The night of the bell. It's been listening the whole time."
-                }
+                },
+                "three": "(no chime at all) One, two, three. Good."
             },
             "pecharunt": {
                 "first": {
@@ -17427,6 +17492,26 @@
                     "name": "Chime's Bell",
                     "desc": "Chime's own small bell, given to {{partner}} with an apology. It rings. Chime says that's a selling point."
                 }
+            },
+            "tyranitar": {
+                "paths": {
+                    "join": {
+                        "1": "Walking. Together.",
+                        "2": "You came! Is Starly minding the stone?",
+                        "3": "Bird counts.",
+                        "4": "Chains. Break.",
+                        "5": "Then let's go and break one."
+                    }
+                },
+                "chasm": {
+                    "join": {
+                        "1": "Down. Far.",
+                        "2": "It's forty floors to the bottom. …Are you sure?",
+                        "3": "(holding up the spoon) For Alakazam.",
+                        "4": "Bottom's yours.",
+                        "5": "Then we'll bring him up to you."
+                    }
+                }
             }
         },
         "region": {
@@ -17557,6 +17642,12 @@
                     "1": "We're a hundred and eight. We're fine. Nobody asks how we're fine.",
                     "2": "We'd like a holiday. Forty of us would like a holiday. The rest are being difficult."
                 }
+            },
+            "board": {
+                "name": "Notice Board"
+            },
+            "trailhead": {
+                "name": "Set Out Exploring"
             }
         },
         "evolution": {
@@ -18101,6 +18192,8 @@
             "beasts-thunder-relic": "What the Storm Left Behind",
             "beasts-crater-rescue": "Smoke over the Crater",
             "beasts-north-wind": "The Water That Purifies",
+            "kecleon-messages-out": "A Message for My Brother",
+            "kecleon-messages-back": "The Reply",
             "regi-cipher-rock": "The Braille on the Wall",
             "regi-cipher-ice": "A Scholar on Thin Ice",
             "regi-cipher-steel": "The Vault Robber",
@@ -19150,7 +19243,8 @@
                 "kept": "You kept the {{item}}.",
                 "sold": "Sold the {{item}} for {{amount}} Poké.",
                 "reclaimed": "Kecleon: “I’ll be taking those back, friend.”",
-                "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”"
+                "still-owed": "Kecleon: “Not so fast! The {{item}} isn’t all here. You’ll have to pay for it.”",
+                "wont-buy": "Kecleon won't buy the {{item}}."
             },
             "iq": {
                 "counter-basher": "{{name}} countered with full force!",
@@ -19192,7 +19286,16 @@
                 "pickup": "{{name}} picked up {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
                 "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
-                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!"
+                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!",
+                "avoided-teammate": "{{name}}'s {{ability}} read its teammate's move. It wasn't hurt!",
+                "cured-teammate": "{{source}}'s {{ability}} cured {{name}}'s condition!",
+                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!",
+                "unnerved": "{{source}}'s {{ability}} has {{name}} too nervous to eat the {{item}}!",
+                "ripen": "{{name}}'s {{ability}} ripened the {{item}}!",
+                "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!",
+                "quick-move-turned": "{{source}}'s {{ability}} turned the quick {{move}} away from {{name}}!",
+                "quick-move-dark": "{{name}} is Dark-type, so the {{move}} that {{source}}'s {{ability}} quickened had no effect!",
+                "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -19314,7 +19417,6 @@
                 "took-damage-plain": "{{name}} took {{damage}} damage!",
                 "unleashed": "{{name}} unleashed {{move}}!",
                 "destroyed": "{{name}} was destroyed!",
-                "speed-rose": "{{name}}'s movement speed rose!",
                 "speed-normal": "{{name}}'s movement speed returned to normal!",
                 "speed-boost-faded": "{{name}}'s extra speed wore off!",
                 "speed-slow-faded": "{{name}} is no longer slowed down!",
@@ -19429,7 +19531,8 @@
                 "tunnel-one": "A tunnel opened through 1 wall!",
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
-                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}."
+                "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
+                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch."
             },
             "status": {
                 "poison": {

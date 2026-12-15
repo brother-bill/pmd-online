@@ -45,6 +45,9 @@ class FakeSession {
     readonly worldState = signal({ state: 'off' as const });
     readonly worldId = signal<string | null>(null);
     readonly worldRoster = signal<unknown[]>([]);
+    /** The Zosma row's reads (doc 50 §7a.2): no party world, no move. */
+    readonly partyWorld = signal<{ worldId: string; members: number } | null>(null);
+    readonly worldMove = signal<{ to: string; state: 'moving' | 'full' | 'failed' } | null>(null);
     readonly connectionAttemptsRecorded = signal(0);
     /** A teammate's link is live — the transport fact, not presence. */
     readonly live = signal(false);

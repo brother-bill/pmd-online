@@ -1301,6 +1301,7 @@ const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
     tool: 'tools',
     key: 'Keys and Link Boxes',
     box: 'deposit boxes',
+    egg: 'Eggs',
 };
 
 export const TRADE_YES = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])

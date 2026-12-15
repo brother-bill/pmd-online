@@ -24,6 +24,7 @@ import {
 import type { PMDBattleStats, PMDDamageContext, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { TypeName } from '@pkmn/data';
 import { getItemDef } from '../../../../shared/config/item-registry';
+import { workingHeldItem } from './held-item-gate';
 import { clamp01 } from '../../../../shared/lib/util/clamp';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { FloorConditionType } from './floor-condition-type';
@@ -146,6 +147,10 @@ export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): 
  *
  * `moveId` names the move for the weather's accuracy stages (Thunder in
  * sun: `weatherAccuracyStages`); without it the weather moves no stage.
+ * `accuracyScalar` is a team ability's scale on the chance (Victory Star,
+ * `abilityTeamAccuracyScalar`), read by the caller because who stands near
+ * the attacker is the board's question; it is applied with or without No
+ * Guard, since it is no stage.
  *
  * Held to 1 at the top. The roll is `rng() < p` with `rng()` in [0, 1), so a
  * chance above 1 and a chance of exactly 1 always hit alike.
@@ -156,6 +161,7 @@ export function strikeHitChance(
     target: DungeonEntity,
     weather?: string | null,
     moveId?: string,
+    accuracyScalar = 1,
 ): number {
     if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
 
@@ -167,6 +173,7 @@ export function strikeHitChance(
     if (attackerNoGuard || targetNoGuard) {
         return clamp01(
             (moveAccuracy / 100) *
+                accuracyScalar *
                 (attackerNoGuard ? 1 : iqAccuracyMultiplier(attacker)) *
                 (targetNoGuard ? 1 : iqAccuracyPenalty(target)),
         );
@@ -205,6 +212,7 @@ export function strikeHitChance(
     // skills (Quick Dodger / Clutch Performer / Concentrator) adjust it.
     return clamp01(
         ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
+            accuracyScalar *
             iqAccuracyMultiplier(attacker) *
             iqAccuracyPenalty(target),
     );
@@ -241,7 +249,10 @@ export function strikeMoveType(
     typeless = false,
 ): StrikeMoveType {
     const dungeonId = context.getDungeonId?.();
-    const naturalGiftItem = attacker.heldItem ? (getItemDef(attacker.heldItem)?.name ?? null) : null;
+    // Natural Gift reads the held berry through the Klutz gate: a Klutz
+    // holder's berry gives it nothing, as if it held none.
+    const giftItem = workingHeldItem(attacker);
+    const naturalGiftItem = giftItem ? (getItemDef(giftItem)?.name ?? null) : null;
     // Weather Ball's type is the floor's sky (EoS's `GetMoveTypeForMonster`),
     // so every type-keyed reaction (Flash Fire, Volt Absorb) reads that too.
     const weather = context.getWeather?.() ?? undefined;

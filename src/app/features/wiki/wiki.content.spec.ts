@@ -426,9 +426,22 @@ describe('player wiki derived tables', () => {
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Healer', 'Prankster', 'Klutz']) expect(row(name), name).toBeDefined();
+        for (const name of ['Regenerator', 'Moxie', 'Quick Feet']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
-        for (const name of ['Leaf Guard', 'Infiltrator']) expect(row(name), name).toBeUndefined();
+        for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
+        // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
+        for (const name of ['Flower Veil', 'Sweet Veil', 'Aroma Veil', 'Telepathy', 'Victory Star', 'Hospitality']) {
+            expect(row(name), name).toBeUndefined();
+        }
+        // And the held-item and berry abilities, Klutz first (#6486, part 4).
+        for (const name of ['Klutz', 'Unnerve', 'Cheek Pouch', 'Ripen', 'Cud Chew']) {
+            expect(row(name), name).toBeUndefined();
+        }
+        // And the priority abilities, Prankster first (#6486, part 5), with
+        // the three whose damage half alone worked before.
+        for (const name of ['Prankster', 'Triage', 'Stall', 'Mycelium Might', 'Armor Tail', 'Dazzling', 'Queenly Majesty']) {
+            expect(row(name), name).toBeUndefined();
+        }
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper (built since) and
@@ -502,7 +515,7 @@ describe('player wiki derived tables', () => {
         expect(covered).toBe(100);
     });
 
-    it('builds the item catalogue from the registry and covers everything but furniture and retired items', () => {
+    it('builds the item catalogue from the registry and covers everything but furniture, retired items and the Egg', () => {
         const catalogue = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
             KEY_BOX_TABLE, MATERIAL_TABLE, TOOL_TABLE];
         const listed = catalogue.flatMap(table => table.rows.map(row => row[0]));
@@ -510,7 +523,9 @@ describe('player wiki derived tables', () => {
         for (const name of listed) expect(names.has(name), name).toBe(true);
         expect(new Set(listed).size).toBe(listed.length);
         expect(listed).toHaveLength(
-            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && !i.retired).length,
+            // The Egg gets its own Eggs entry with the hatch (doc 91 §9, EG-6),
+            // not a row in an item table.
+            Object.values(ITEM_REGISTRY).filter(i => i.category !== 'furniture' && i.category !== 'egg' && !i.retired).length,
         );
         // Heat Wave's disc was the first retired item, and is sold again.
         expect(listed).toContain('TM Heat Wave');

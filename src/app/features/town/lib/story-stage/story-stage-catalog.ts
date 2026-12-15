@@ -16,7 +16,9 @@
 import { BOSS_ENCOUNTERS } from '../../../dungeon/config/boss-encounters.config';
 import { PLOT_GRANT_BEAT } from '../../../../shared/config/home.config';
 import { HOME_ARRIVAL_BEAT } from '../../../story/lib/home-arrival';
-import type { StoryBeatEffects } from './story-timeline';
+import { STORY_QUESTS, type StoryQuestDef } from '../../../story/config/story-quests';
+import type { Gate } from '../../../../shared/lib/progression-gate/gate';
+import type { StoryBeatEffects, TimelineQuestBeat } from './story-timeline';
 
 /**
  * What sets off a beat whose home is a MAP (`home.kind === 'district'`),
@@ -125,4 +127,27 @@ export function storySittings(): Record<string, readonly string[]> {
         if (story?.alsoPlays?.length) out[story.beat] = story.alsoPlays;
     }
     return out;
+}
+
+/**
+ * Every beat a story quest records when claimed (`setsBeat`), with the gate
+ * its quest chain is offered on, for `buildStoryTimeline` and `beatChain`:
+ * the quest's own `requires` and, through `requires.quest`, every earlier
+ * quest's, since a natural player claims each as soon as it is offered.
+ * The board's other conditions (the mission's dungeon open, the tutorial
+ * settled) hold long before any such quest on the line.
+ */
+export function storyQuestBeats(quests: readonly StoryQuestDef[] = STORY_QUESTS): TimelineQuestBeat[] {
+    const byId = new Map(quests.map(quest => [quest.id, quest]));
+    const gateOf = (quest: StoryQuestDef, seen: ReadonlySet<string>): Gate => {
+        const r = quest.requires;
+        const of: Gate[] = [];
+        if (r.beat) of.push({ kind: 'beat', beat: r.beat });
+        if (r.dungeonCleared) of.push({ kind: 'cleared', dungeonId: r.dungeonCleared });
+        if (r.rankTier) of.push({ kind: 'rank', tier: r.rankTier });
+        const prior = r.quest ? byId.get(r.quest) : undefined;
+        if (prior && !seen.has(prior.id)) of.push(gateOf(prior, new Set([...seen, prior.id])));
+        return { kind: 'all', of };
+    };
+    return quests.flatMap(quest => (quest.setsBeat ? [{ beat: quest.setsBeat, requires: gateOf(quest, new Set([quest.id])) }] : []));
 }

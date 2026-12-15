@@ -240,6 +240,7 @@ const ITEM_KIND_KEYS: Readonly<Record<ItemCategoryId, string>> = {
     furniture: 'story.shop.kind.furniture',
     material: 'story.shop.kind.material',
     tool: 'story.shop.kind.tool',
+    egg: 'story.shop.kind.egg',
 };
 
 const MIN_STOCK = 6;

@@ -161,7 +161,7 @@ import { BLANK_LANTERN_CHOICE } from '../district/act2-festival-cutscene';
 import { NIB_NAME_RETURNED_BEAT, NIB_NICKNAMES, NIB_NICKNAME_CHOICE_ID } from '../../../story/lib/nib-name';
 import { CHIME_VERDICT_CHOICE_ID, CHIME_VERDICT_OPTIONS, NORTH_DRAGON_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from '../../../dungeon/scenes/keeper-scenes.act3';
 import { storyCampaign } from '../../../story/lib/campaign-registry';
-import { RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
+import { isStoryRunId, RASCAL_CHASE_ID, SKYREACH_BELL_ID, storyRun } from '../../../story/config/story-runs.config';
 import {
     ACT3_SQUARE_DEX_NOS,
     NIB_NICKNAME_CHOICE,
@@ -256,6 +256,7 @@ import {
     type OldWellLook,
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
+import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
@@ -599,6 +600,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private oldWellLook?: OldWellLook;
     /** Ho-Oh's cracked bell on the well's post (`square-old-well.ts`), once hung. */
     private crackedBell?: Phaser.GameObjects.Image;
+    /** The chalk star on the crossroads stone after Act 4's epilogue (`square-chalk-star.ts`, A4-7e). */
+    private chalkStar?: Phaser.GameObjects.Graphics;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -890,6 +893,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.jirachiSleeper?.destroy();
         this.jirachiSleeper = undefined;
         this.jirachiSleeperLine = undefined;
+        this.chalkStar?.destroy();
+        this.chalkStar = undefined;
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
@@ -1826,6 +1831,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         super.setStationSittersVisible(visible);
         this.sleeper?.setVisible(visible);
         this.jirachiSleeper?.setVisible(visible);
+        this.chalkStar?.setVisible(visible);
         for (const [, body] of this.interactables.bodies()) {
             body.sprite.setVisible(visible);
             body.shadow.setVisible(visible);
@@ -3287,6 +3293,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
         if (alive()) void this.refreshJirachiSleeper();
+        // The chalk star where Jirachi slept, from the end of Act 4's
+        // epilogue on, which includes the entry whose scene ends it (A4-7e).
+        if (alive()) void this.refreshChalkStar();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
         // Movement 3's two weathers, rain or sun by game day, until the Clash
@@ -3949,9 +3958,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return tookEmber ? beat : null;
                     }
                     case 'act2.rascal-chase': {
-                        // The chase is a solo story run (`story-runs.config.ts`);
-                        // its beat is played by the gang's fall, not here.
-                        // In a party the Partner says it is solo, and nothing is asked.
+                        // The chase is a story run (`story-runs.config.ts`); its
+                        // beat is played by the gang's fall, not here. The square
+                        // still starts it solo only: in a party the Partner says
+                        // so, and nothing is asked (part 2 of #6488 opens this door).
                         const answer = await this.playAct2Square(null, ctx => playRascalChaseOffer(ctx, { company }), script);
                         if (answer === 'go' && alive()) await this.launchRascalChase(script);
                         return null;
@@ -4191,17 +4201,25 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     }
 
     /**
-     * A solo story run from the square, through the gate's own handoff
+     * A story run from the square, through the gate's own handoff
      * (Square → Dungeon). A run of it already parked (a reload, a Rest) is
      * resumed rather than started over (R73): a fresh run's first quicksave
      * would overwrite it, and the player asked for the same chase.
      * `parked` is the board's Resume, which already holds the state.
+     *
+     * With company it is the party's run (doc 68 §3.2 item 5b): the run
+     * start goes out through `startPartyRun`, a resume on its parked floor,
+     * and every member follows (`followPartyRun`). The square and the gate
+     * still refuse to start one in a party (`launchRascalChase`,
+     * `launchStoryRunFromGate`) until that door is opened.
      */
     private async launchStoryRun(id: string, parked?: PmdRunState): Promise<void> {
         const state = parked ?? (await this.db.listRunStates()).find(candidate => candidate.dungeonId === id);
         if (!this.run.startStoryRun(id, state?.runSeed)) return;
-        if (state) {
-            this.run.setResume(parkedRunResume(state, Math.min(state.floorNumber, this.run.totalFloors())));
+        const resumeFloor = state ? Math.min(state.floorNumber, this.run.totalFloors()) : null;
+        if (state && resumeFloor !== null) this.run.setResume(parkedRunResume(state, resumeFloor));
+        if (this.session.isActive() && this.session.hasCompany()) {
+            await this.startPartyRun(id, resumeFloor !== null ? { floor: resumeFloor } : undefined);
         }
         await this.changeScene();
     }
@@ -4217,11 +4235,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return point ? { x: point.x, y: point.y } : null;
     }
 
-    /**
-     * Jirachi on the crossroads stone between the Week's scenes: up while
-     * the Week runs (day 1 played, day 7 not), gone otherwise. Re-read on
-     * every square entry, after the entry's story beat.
-     */
     /** The Old Well's look on this entry (`square-old-well.ts`); redrawn only when it changes. */
     private async refreshOldWell(): Promise<void> {
         const visitId = this.hubVisitId;
@@ -4274,6 +4287,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * The chalk star on the crossroads stone (doc 71 §10, A4-7e): drawn once
+     * Act 4's epilogue is complete, on Jirachi's spot (`SquareLayout.jirachiStone`),
+     * which the Week left free. Drawn once a visit; taken down if the beat is
+     * gone (the dev tools' story reset).
+     */
+    private async refreshChalkStar(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
+        try {
+            const done = await this.storyState.hasBeat(CHALK_STAR_BEAT);
+            if (!current()) return;
+            const shown = chalkStarShown(new Set(done ? [CHALK_STAR_BEAT] : []));
+            if (!shown) {
+                if (this.chalkStar) {
+                    this.interactables.remove(CHALK_STAR_KEY);
+                    this.chalkStar.destroy();
+                    this.chalkStar = undefined;
+                }
+                return;
+            }
+            if (this.chalkStar) return;
+            const stone = this.layout.jirachiStone;
+            this.chalkStar = mountChalkStar(this, stone);
+            if (this.cutsceneActive) this.chalkStar.setVisible(false);
+            this.addInteractable(chalkStarInteractable(stone));
+        } catch (error) {
+            this.crashReports.reportRejection('hub/chalk-star')(error);
+        }
+    }
+
+    /**
+     * Jirachi on the crossroads stone between the Week's scenes: up while
+     * the Week runs (day 1 played, day 7 not), gone otherwise. Re-read on
+     * every square entry, after the entry's story beat.
+     */
     private async refreshJirachiSleeper(): Promise<void> {
         const visitId = this.hubVisitId;
         const current = () => this.scene.isActive() && visitId === this.hubVisitId;
@@ -5350,7 +5399,11 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.db.clearRunState(parked.dungeonId);
         }
 
-        const isSpecialRun = payload.dungeonId === PIT_ID || payload.dungeonId === RAID_ID;
+        // A story run (doc 68 §3.2 item 5b) goes by its own id, never a
+        // registry dungeon's. A member on a build from before party story
+        // runs does not know the id and sits out below as `unknown-dungeon`.
+        const isStoryRun = isStoryRunId(payload.dungeonId);
+        const isSpecialRun = payload.dungeonId === PIT_ID || payload.dungeonId === RAID_ID || isStoryRun;
         const def = isSpecialRun ? null : getDungeonById(payload.dungeonId);
         if (!isSpecialRun && !def) {
             console.warn('[Party] unknown dungeon in runStart payload', payload.dungeonId);
@@ -5381,6 +5434,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                 await this.sayStory([this.storyText('story.hub.party.raid_unreachable.1')]);
                 return 'raid-unreachable';
             }
+        } else if (isStoryRun) {
+            // The starter's layout seed, as an expedition's; a story run
+            // shares no public seed (it has no Share seed line).
+            if (!this.run.startStoryRun(payload.dungeonId, payload.runSeed)) return 'unknown-dungeon';
         } else {
             // `runSeed` is the starter's layout seed, so a follower never
             // asks the server; the public seed only feeds Share seed.

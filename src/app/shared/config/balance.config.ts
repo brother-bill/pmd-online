@@ -1097,6 +1097,15 @@ export const BALANCE = {
      */
     partyInviteTimeoutMs: 30_000,
     /**
+     * How long the party's world (`PartySessionService.partyWorld()`) must
+     * stay the same before the town asks "Your party is in Chertan" (doc 50
+     * §7a.2, `PartyWorldOfferService`). Two presence beats
+     * (`partyPresenceIntervalMs`): a party just joined hears its mates one
+     * presence at a time, and a count taken after the first can name a world
+     * the next one outvotes.
+     */
+    partyWorldOfferSettleMs: 6_000,
+    /**
      * The floor host's desync fingerprint cadence (doc 10 §4): every this
      * many ms the host broadcasts `stateHash` and a follower that disagrees
      * pulls a snapshot.
@@ -3352,6 +3361,37 @@ export const BALANCE = {
          * series' half; Explorers of Sky never had the ability.
          */
         wonderSkinAccuracyScalar: 0.5,
+        /**
+         * The team abilities' reach (#6486): Healer, Flower Veil, Sweet Veil,
+         * Aroma Veil, Victory Star and Hospitality reach a holder's
+         * teammates within this many tiles, Chebyshev (`teammatesNear`).
+         * A dungeon has no "ally on the field", so the reading is the team
+         * around the holder, at Bad Dreams' reach. Our pick.
+         */
+        teamAbilityRadius: 2,
+        /** Healer: a nearby teammate's chance each turn to be cured, the main series' 30%. */
+        healerCureChance: 0.3,
+        /** Victory Star: the holder's and its nearby teammates' accuracy, the main series' ×1.1. */
+        victoryStarAccuracyScalar: 1.1,
+        /** Hospitality: the share of max HP each nearby teammate gets back as a floor begins, the main series' quarter. */
+        hospitalityHealFraction: 0.25,
+        /**
+         * Unnerve's reach (#6486): a foe of the holder within this many tiles,
+         * Chebyshev, cannot eat a berry or a seed. A dungeon has no "opposing
+         * side of the field", so the reading is the foes around the holder,
+         * at the team abilities' reach. Our pick.
+         */
+        unnerveRadius: 2,
+        /** Cheek Pouch: the share of max HP a berry it eats also gives back, the main series' third. */
+        cheekPouchHealFraction: 1 / 3,
+        /** Ripen: what a berry's HP or PP is multiplied by when the holder eats it, the main series' double. */
+        ripenBerryScalar: 2,
+        /**
+         * Cud Chew: how many turns after the one it ate in the berry's effect
+         * comes again, at the end of the holder's turn. The main series' "the
+         * end of the next turn".
+         */
+        cudChewDelayTurns: 1,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───
@@ -8202,6 +8242,18 @@ export const BALANCE = {
      * Pokémon already had.
      */
     eggMoveRankTier: 3,
+    /**
+     * Eggs (doc 91). The owner's rule (2026-12-13): an Egg hatches once a
+     * daily roll has come after about a day (`eggHatchDueAt` in
+     * pmd-contracts, because api-time re-runs it) AND it has been walked
+     * `hatchSteps` dungeon steps in the bag. The steps are the client's alone
+     * (the server never sees the dungeon loop), so the number lives here.
+     * The record keeps a count up to it and no further (`eggRecordOf`).
+     */
+    eggs: {
+        /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
+        hatchSteps: 250,
+    },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter
      * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM

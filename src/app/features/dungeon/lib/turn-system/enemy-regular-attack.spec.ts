@@ -95,3 +95,38 @@ describe('a wild Pokémon regular attack', () => {
         expect(puppet.store.setWeather).not.toHaveBeenCalled();
     });
 });
+
+/**
+ * A story crew's tells in a party (doc 68 §3.2 item 5b, `crew-tells.ts`): the
+ * floor host simulates the crew and every puppet replays its strikes with
+ * the host's hits. Both report the strike through `onEnemyStruck`, once,
+ * with the same damage, so every client says the same line and nothing new
+ * goes on the wire.
+ */
+describe('a strike is told on the host and on every puppet', () => {
+    beforeEach(() => setGameplayRng(() => 0.5));
+    afterEach(() => {
+        resetGameplayRng();
+        vi.restoreAllMocks();
+    });
+
+    it('onEnemyStruck fires once on each, with the host’s damage', async () => {
+        const host = harness();
+        const hostStruck: { enemy: string; damage: number[] }[] = [];
+        const packets: ReplicatedHit[][] = [];
+        host.engine.onEnemyStruck = (e, results) =>
+            void hostStruck.push({ enemy: e.id, damage: results.map(r => r.damage) });
+        host.engine.onEnemyActed = (_e, _a, hits) => void packets.push(hits ?? []);
+        await host.internal.runEnemyAttack(host.enemy, REGULAR);
+
+        const puppet = harness();
+        const puppetStruck: { enemy: string; damage: number[] }[] = [];
+        puppet.engine.onEnemyStruck = (e, results) =>
+            void puppetStruck.push({ enemy: e.id, damage: results.map(r => r.damage) });
+        await puppet.engine.applyReplicatedEnemyAttack('enemy', 'left', undefined, packets[0]);
+
+        expect(hostStruck).toHaveLength(1);
+        expect(hostStruck[0].damage[0]).toBeGreaterThan(0);
+        expect(puppetStruck).toEqual(hostStruck);
+    });
+});

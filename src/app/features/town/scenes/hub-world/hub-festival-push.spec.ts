@@ -180,6 +180,7 @@ describe('HubWorldScene entry flow: where the push sits', () => {
             grants: { drain: vi.fn(async () => {}) },
             refreshOldWell: vi.fn(async () => {}),
             refreshJirachiSleeper: vi.fn(async () => {}),
+            refreshChalkStar: vi.fn(async () => {}),
             refreshSquareWeather: vi.fn(async () => {}),
             maybePlayStoryCutscenes: vi.fn(async () => beat),
             maybePushFestival: vi.fn(async () => festival),

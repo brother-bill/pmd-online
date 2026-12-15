@@ -11,7 +11,7 @@ import { MapBrowserDialogComponent } from '../map-browser-dialog/map-browser-dia
 import { STORY_QUESTS } from '../../../../story/config/story-quests';
 import { DUNGEON_REGISTRY } from '../../../../../shared/config/dungeon-registry';
 import { storyCampaigns } from '../../../../story/lib/campaign-registry';
-import { coverageExport, coverageMarkdown } from '../../../lib/story-dev/story-dev-catalog';
+import { coverageExport, coverageMarkdown, storyQuestBeats } from '../../../lib/story-dev/story-dev-catalog';
 import type { CoverageItem, DialogEntry, StoryPointRow } from '../../../lib/story-dev/story-dev-catalog';
 import { pointForBeat, pointForFlag } from '../../../lib/story-dev/story-dev-arrival';
 import { beatChain, writtenBeatIds } from '../../../../town/lib/story-stage/story-timeline';
@@ -170,7 +170,7 @@ export class StoryDevDialogComponent {
 
     protected chainOf(row: StoryPointRow): { beats: readonly string[]; clears: readonly string[]; unknown: readonly string[] } {
         if (!row.beatId) return { beats: [], clears: row.dungeonId ? [row.dungeonId] : [], unknown: [] };
-        const chain = beatChain(row.beatId, this.campaigns);
+        const chain = beatChain(row.beatId, this.campaigns, storyQuestBeats());
         return { beats: chain.beats, clears: chain.clears, unknown: chain.requiresUnknown };
     }
 
