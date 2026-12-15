@@ -62,6 +62,12 @@ export interface PmdEgg {
     itemId: string | null;
     /** Epoch ms of the hatch; null while waiting. */
     hatchedAt: number | null;
+    /**
+     * The egg item (`itemId`) has been handed over: its grant is in the
+     * grant ledger (EG-6). Absent until then, which is also how a binding
+     * whose item has no registry row yet (EG-7) waits for one.
+     */
+    itemGiven?: true;
 }
 
 export interface PmdEggsRecord {
@@ -127,6 +133,7 @@ function eggOf(raw: unknown): PmdEgg | null {
         rosterId: hatched ? rosterId : null,
         itemId: hatched ? boundedString(raw['itemId'], MAX_ID_LENGTH) : null,
         hatchedAt: hatched ? instant(raw['hatchedAt']) : null,
+        ...(hatched && raw['itemGiven'] === true ? { itemGiven: true as const } : {}),
     };
 }
 
@@ -229,4 +236,43 @@ export function withEggSteps(record: PmdEggsRecord, id: string, steps: number): 
         const walked = Math.min(egg.steps + Math.floor(steps), BALANCE.eggs.hatchSteps);
         return walked === egg.steps ? egg : { ...egg, steps: walked };
     });
+}
+
+/** What the hatch writes on its Egg (doc 91 §8): the Pokémon it became and the item it brought. */
+export interface EggHatch {
+    rosterId: string;
+    itemId: string | null;
+    hatchedAt: number;
+}
+
+/**
+ * The record after the waiting Egg named `id` hatched (doc 91 §8). With an
+ * egg item it stays, `hatched`, as that item's binding to its Pokémon (§6);
+ * without one it is dropped, since its roster entry has landed (the hatch
+ * writes the roster first). The same object when no such Egg waits.
+ */
+export function withEggHatched(record: PmdEggsRecord, id: string, hatch: EggHatch): PmdEggsRecord {
+    const egg = waitingEgg(record);
+    if (!egg || egg.id !== id) return record;
+    if (!hatch.itemId) return { v: 1, eggs: record.eggs.filter(held => held !== egg) };
+    const hatched: PmdEgg = {
+        ...egg,
+        state: 'hatched',
+        rosterId: hatch.rosterId,
+        itemId: hatch.itemId,
+        hatchedAt: Math.floor(hatch.hatchedAt),
+    };
+    return { v: 1, eggs: record.eggs.map(held => (held === egg ? hatched : held)) };
+}
+
+/** The hatched Eggs that bind an egg item to their Pokémon (doc 91 §6). */
+export function eggBindings(record: PmdEggsRecord): PmdEgg[] {
+    return record.eggs.filter(egg => egg.state === 'hatched' && egg.itemId !== null);
+}
+
+/** The hatched Egg `id`'s item marked handed over; the same object when it was, or there is none. */
+export function withEggItemGiven(record: PmdEggsRecord, id: string): PmdEggsRecord {
+    const egg = record.eggs.find(held => held.id === id && held.state === 'hatched' && held.itemId !== null);
+    if (!egg || egg.itemGiven) return record;
+    return { v: 1, eggs: record.eggs.map(held => (held === egg ? { ...egg, itemGiven: true as const } : held)) };
 }
