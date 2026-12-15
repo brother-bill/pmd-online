@@ -20,7 +20,8 @@ before it is built: fleet job 9648 (2026-12-14, ticket G-2) found the hole
 and drew three concepts with a recommendation in §3.5; at the owner's word
 they were redrawn in 2D the same day, then painted by PixelLab into the
 square (fleet job 9896), and, when the owner turned that down on
-2026-12-15, built from real tiles (fleet job 9908, #6763)._
+2026-12-15, built from real tiles (fleet job 9908), then moved east of
+Ampharos's shop at the owner's word the same day (fleet job 9926, #6763)._
 
 ## §0 In one screen
 
@@ -265,9 +266,12 @@ unless the catalog has Rescue Team's post office theme.
 
 ### 3.1 What the owner decided
 
-The guild's way in is **the hole next to Ampharos in the square**, not the
+The guild's way in is **a hole next to Ampharos in the square**, not the
 door of his house (his desk blocks it). It becomes **large, a staircase, lit
-up**, and it leads down into today's guild hall, unchanged inside. The story
+up**, and it leads down into today's guild hall, unchanged inside. **Where**
+(owner, 2026-12-15): **to the right of Ampharos's shop**, the Ampharos-shaped
+house with the red orb, on the open grass east of it. Not at Xatu's booth:
+Xatu, his booth and his dome stay as they are. The story
 references the hole and makes sense of it. **Its designs are approved by the
 owner before it is built**: concept captures in the square's own 2D style,
 built from real tiles (the square's own, PMDO's TownBase and Explorers of
@@ -277,8 +281,8 @@ Sky's), cleaned by hand, unlit, and previewed in the game (owner,
 
 ### 3.2 What the build needs, whatever the design
 
-- **A station at the hole** on both squares (v5 and 5327), at least 64 px
-  from Ampharos's desk, proved by `hub-station-reach.spec.ts` and
+- **A station at the hole** on both squares (v5 and 5327; each places its
+  own point, §3.5.6), at least 64 px from Ampharos's desk, proved by `hub-station-reach.spec.ts` and
   `square-v5-reach.spec.ts`. Its walk-up prompt is readable text
   ("The Lampkeepers' Guild"), and walking into the stairs (a walk-into
   intent, like a road) goes down. The square has no interior entrance
@@ -289,9 +293,11 @@ Sky's), cleaned by hand, unlit, and previewed in the game (owner,
   (decided):** the hall's `spawn` stays where it is, and the exit stays the
   front of the room, now leading up. Whether the painted ladder alcove is
   the stairs' foot is the design's call.
-- **Light.** Lit at night through the v5 square's station lanterns
-  (`square-v5-station-lights.ts`), the Lampkeepers' torches. The 5327
-  fallback gets the entrance and its prompt, and no new art.
+- **Light.** Lit at night only by the square's own lamp system: its lamp
+  posts (contract `lamps`) and its station lanterns
+  (`square-v5-station-lights.ts`), the Lampkeepers' torches. Nothing is
+  painted lit (owner, 2026-12-15). The 5327 fallback gets the entrance and
+  its prompt, and no new art.
 - **The Grounds' door** stops leading to the hall when the post office
   lands (§2). Until then both ways in work, and the hall's exit takes the
   player to the square.
@@ -338,247 +344,207 @@ Docs and captures only:
    the lit parts looked odd, the art rough and AI-like, the previews poor.
    The fourth round is built from real tiles, cleaned by hand in the
    square's palette, unlit (the night from the lamp system only), audited
-   by script and previewed in the game beside the shipped square (§3.5).
+   by script and previewed in the game beside the shipped square. Its
+   approach stood, but its place did not (owner, 2026-12-15): the entrance
+   goes east of Ampharos's shop, Xatu's booth stays, and the stairwell had
+   to read at once as going DOWN, with no block row along it. The fifth
+   round does that (§3.5).
 3. **A short section in this doc** with the three concepts, the art each
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
 ### 3.5 Entrance concepts (G-2, waiting for the owner)
 
-The fourth round, fleet job 9908, 2026-12-15 (#6763). Docs, captures and
+The fifth round, fleet job 9926, 2026-12-15 (#6763). Docs, captures and
 the pipeline script only: no game code changed. **Nothing here is built
-before the owner picks a concept.** The first round's 3D blockouts are
-§3.5.8's appendix. The second round (drawn by a script) and the third
-(painted by PixelLab into the square) were both turned down; they are in
-git history, not here. The owner's words on the third, 2026-12-15: the
-lit sections "look very odd and don't light the art naturally"; they
-"look rough, low quality and AI-like"; and the previews were not good
-enough. So this round:
+before the owner picks.** The first round's 3D blockouts are §3.5.8's
+appendix; the rounds between are in git history.
 
-- **Real tiles first.** The entrance is built from the square's own art,
-  PMDO's TownBase tiles and Explorers of Sky's stone stair, at 1:1, then
-  cleaned by hand in PixelLab's pixelart_workbench and held to the square's
-  own palette. PixelLab generated nothing this round.
-- **Unlit art.** No glow is painted into any sprite. The night comes only
-  from the square's lamp system, the station lights of
-  `square-v5-station-lights.ts`, as it does for every other lamp there.
-- **Real previews.** In-game captures at the square's real camera and
-  zoom, day and night, with the player at the stairs, a 2x crop of the
-  entrance, and the shipped square at the same spot beside each.
-- **An audit before asking.** Each concept was checked by script for
-  clipped sprites, stray dark seams, misalignment to the tile grid and
-  colors outside the square's palette, and the crops were reviewed three
-  times. Two concepts survived; a third was not made (§3.5.3).
+What the owner said of the fourth round (2026-12-15): the approach is
+right (real tiles, hand-cleaned, unlit, lit only by the game's lamps,
+audited) but the place was wrong. Not Xatu's booth and not the dome: Xatu
+stays where he is, and the entrance goes **to the right of Ampharos's
+shop, on the open grass there**. And two things in its stairwell had to
+change: the dark row of brick blocks along its foot read like a wall of
+crates, and it was not instantly clear the steps go down into the ground.
+So this round:
 
-#### 3.5.1 Where the hole is
+- **Built the same way**: the square's own art, PMDO's TownBase tiles and
+  Explorers of Sky's guild stair at 1:1, cleaned by hand in PixelLab's
+  pixelart_workbench, every pixel in the square's palette. PixelLab
+  generated nothing.
+- **Unlit.** No glow in any sprite. The night comes only from the square's
+  lamp system: its lamp posts (contract `lamps`) and its station lanterns
+  (`square-v5-station-lights.ts`).
+- **The descent made obvious.** The steps go down away from the player,
+  each a flat shade darker, into a black opening in the stairwell's back
+  wall; the rim is flat paving, flush with the grass, with no raised
+  block row anywhere.
+- **The same previews**: in-game captures at the square's real camera and
+  zoom, day and night, the player at the top of the stairs, a 2x crop of
+  the entrance, and the shipped square at the same spot beside each.
+- **The same audit and three reviews** before asking.
 
-**The hole is the dark arch of the red dome directly west of Ampharos's
-desk**, Xatu's appraisal dome. It is the only opening into the ground next
-to him, on both squares:
+#### 3.5.1 Where the entrance goes
+
+**East of Ampharos's shop**, on the open grass between it and the east
+gate (owner, 2026-12-15).
 
 | | v5 (every player's square) | 5327 (the fallback) |
 |---|---|---|
-| The dome | `dome-body`, x 597 to 690, foot line y 472 | the same dome, painted at the same place |
-| The hole | its door, x 632 to 667, y 442 to 470: painted black inside, behind a gold grille; the contract lights it like a window at night (`dome-body-door`) | the same black arch |
-| In front of it | Xatu's stall: his counter and brick columns (one sheet, `dome-counter`) and his carpet, x 600 to 698, y 472 to 530; Xatu stands on the carpet at (653, 476) | the same, painted into the ground |
-| Ampharos | his desk 107 px east, `stations.guild` (760, 479) | (752, 474) |
-
-East of Ampharos there are only lamps, flowers and grass; south of the
-dome's sand pad the trees begin at y 560. So **Xatu's counter stands in the
-hole's mouth**, the same way Ampharos's desk blocks his own door, and both
-concepts move Xatu (§3.5.6).
-
-How it was found: the captures read the camera's world view
-(`__pmdTestApi.cameraFrame`), so a screen point's world position is the
-view's corner plus its offset over the zoom, the sum the click logger
-prints. The click logger itself (Dev tools → Maps → Collider markers) could
-not be used: with it on, the square never finished loading in headless
-Chromium with software GL (fleet job 9648).
+| Ampharos's shop | `guild-ampharos`, x 715 to 805, foot line y 472; his desk `counter-lampkeepers` on its sand pad, which ends at x 812 | the thatched house at the same place |
+| The site | open grass, x 812 to the east gate, y 392 to the trees at y 560. Sudowoodo's stall stood here until it left for the player's base (2026-11-21); the game drops its objects where it reads the contract (`SQUARE_V5_RETIRED`), so the painting under them is plain grass | hedges, a tree and then forest: no open ground |
+| Around it | the street lamp `e-guild-s` north-west (x 812, foot 388), the east gate's post north-east (x 907, foot 388), three flower beds | — |
+| The stairwell | x 836 to 900, y 424 to 512 (the rim), on the native 8 px tile grid | no art (§3.5.6) |
+| Xatu | unchanged: his booth, his dome and his spot (653, 476) stay as they are | unchanged |
 
 #### 3.5.2 How the concepts were made
 
-- **The sources, all at 1:1.**
-  - Square v5's own art: its lamp post and lantern, Xatu's carpet and brick
-    columns, the cream strip before the dome.
-  - PMDO's TownBase (`RawAsset/Tile/8x8/TownBase.png` in PMDCollab/RawAsset,
-    the PMDODump submodule): its brick column and brick block tiles, the
-    ones the square's own columns are drawn from, on their 8 px grid.
-  - Explorers of Sky's guild stair (the stone stair down the guild's cliff
-    in `feature/zone/eos/g01p01a-png-878/frame0.png`), 64 px wide on an
-    8 px step. Its 13 colors are mapped onto the square's stone ramp (the
-    colors of Xatu's counter and columns) by brightness.
-  - The local `~/pokemon-assets` checkout (PMDODump, SpriteCollab) is not
-    mounted on a fleet box; PMDCollab/RawAsset on GitHub is the same
-    tileset the pipeline pins.
-- **Hand cleanup in pixelart_workbench.** The stair's treads lost EoS's
-  speckle (one flat stone each); its three lowest steps each went one flat
-  shade darker than the step above, so it reads as going down without a
-  gradient, and the darkest two risers were flattened to a lip and a body
-  shade, keeping EoS's block joints. The banner's pennant lost the grass
-  its carpet corners brought along and got a `#483830` outline on its free
-  edges. The workbench's lint found 402 single-pixel clusters on the raw
-  stair; after the cleanup the stair holds 9 colors.
+- **The pieces, all real tiles at 1:1.**
+  - **The rim**: TownBase's brick-block top (`RawAsset/Tile/8x8/TownBase.png`,
+    the slab the square's brick columns are drawn from) on its own, with no
+    face under it, so it lies flat. Its joints take the plaza paving's
+    mortar and its face the plaza's cream and sage, alternating, so it reads
+    as the square's own flat paving. Only its inner edge along the two
+    sides keeps a dark line: the drop into the hole.
+  - **The back wall**: TownBase's cream brick (the column body), with the
+    opening in it as flat `#202020`, the black of the dome's own door.
+  - **The steps**: six of the EoS guild's stone steps
+    (`feature/zone/eos/g01p01a-png-878/frame0.png`, 48 px of their width),
+    on the square's stone ramp, cleaned in the workbench as before (flat
+    treads, flat dark risers). Each is flipped so it falls away from the
+    player, and the two nearest the opening take one and two more flat
+    shades, so the flight darkens step by step into the black.
+  - **The lamp posts** (E): the square's own post
+    (`objects/lamp-e-guild-s-824-393.png`), mirrored on the east.
+  - **The banner**: the square's lamp post with a pennant cut from Xatu's
+    carpet and the square's lantern on the cloth, as in the fourth round.
 - **Into the game.**
   [`scripts/guild-entrance/tile_concepts.py`](../../scripts/guild-entrance/tile_concepts.py)
-  cuts, places and maps colors, and replays those workbench edits as
-  recorded operations (the same `map_colors` and `patch_pixels`); it draws
-  nothing. It writes each concept as a whole v5 export with a
-  `pieces.json` (what was placed where, from what). It reproduces the
-  exports the captures were made from byte for byte.
+  `build` cuts, places and maps colors, and replays the workbench edits as
+  recorded operations; it draws nothing. It writes each concept as a whole
+  v5 export with a `pieces.json` (what was placed where, from what).
   [`scripts/capture-guild-entrance-2d.cjs`](../../scripts/capture-guild-entrance-2d.cjs)
   loads each export into the e2e build through `__pmdTestApi.useSquare`,
-  places the player at the stairs and lets the square's own camera follow
-  them at its play zoom (3).
-- **The night.** The concepts' station lights are G-3's code (§3.5.5), so
-  for the captures they were applied to a local build only and never
-  committed (the patch is in the records beside the captures).
+  places the player at the top of the stairs (868, 512) and lets the
+  square's own camera follow them at its play zoom (3).
+- **The night.** E's lamp posts are contract lamps, which need no code. E2's
+  lanterns are station-light rows, G-3's code (§3.5.5): for the captures
+  they were applied to a local build only and never committed (the patch is
+  in the records beside the captures).
 
 **The audit** (`tile_concepts.py audit`, its output beside the captures):
 
-| Check | S, the stair | D, the open door |
+| Check | E | E2 |
 |---|---|---|
-| Colors outside v5's palette (138 colors in its ground and sheets) | none, over 8,520 changed pixels | none, over 2,804 changed pixels |
-| Ground pieces off the native 8 px grid (x = 4, y = 0, mod 8: 5327 is a crop at (52, 32) of the map) | none: landing, stair, tunnel, both walls and the foot wall on it | none placed (D changes sheets and fills between Xatu's columns, which stay where they are) |
-| Clipped sprites (a new sheet with art, not outline, on its top, left or right edge) | none | none |
-| Stray dark seams (3+ near-black pixels along a join, light either side) | none | none |
+| Colors outside v5's palette (138 colors in its ground and sheets) | none, over 7,606 changed pixels | none, over 6,468 changed pixels |
+| Ground pieces off the native 8 px grid (x = 4, y = 0, mod 8) | none: the four rim runs, the back wall and the steps | none |
+| Clipped sprites | none | none |
+| Stray dark seams (3+ near-black pixels along a join, light either side) | none; the 16 runs on the side rims' inner edge are the drop into the hole, declared as such and listed apart | the same |
 
-The audit caught two things on the way, both fixed: the landing first sat
-4 px off the grid (copied at v5's own strip position), and a dark seam ran
-where the stair walls met the foot wall, because the walls' last tile was a
-brick and not TownBase's dark front.
+**The three reviews**, on the composed exports and then on the 2x crops
+by day and at 22:00, the last side by side with the shipped square:
 
-**The three reviews**, each on the 2x crops by day and at 22:00: the first
-found S's two lowest risers noisy (four browns alternating pixel by
-pixel), D's doorway steps lost behind the gold grille and the sand under
-the old counter striped with the pad's dithered edge; the second found
-v5's lit-door window, the grille's own glow, still painting a
-grille-shaped orange blob over D's open doorway at night (D drops that
-window, so the lamps light the doorway); the third, side by side with the
-shipped square, found nothing more to fix.
+1. The first composition was too pale where it mattered: the rim's slabs
+   kept TownBase's dark joints and read as a fence of planks, and the steps
+   nearest the opening were not dark enough to read as going down. The rim
+   took the plaza's colors and the last two steps two more shades.
+2. New lamp posts at the stairwell's north corners stood under the street
+   lamp `e-guild-s` and the gate's post, which already frame that end, so
+   they moved to the stair head; a grass tuft left on the rim went.
+3. Nothing more: the crops are crisp, the descent reads at a glance by day,
+   and at night the light falls where the lamps hang.
 
 **The previews are on the pull request** and in the maintainers' records
-(`records/review/guild-entrance-tiles/`). They show the v5 square's
-layout, Explorers of Sky's stair and SpriteCollab sprites, none of it this
-game's own art, so they are not in `docs/`:
+(`records/review/guild-entrance-east/`). They show the v5 square's layout,
+Explorers of Sky's stair and SpriteCollab sprites, none of it this game's
+own art, so they are not in `docs/`:
 
-- `S-day-play.png`, `S-night-play.png`, `D-day-play.png`,
-  `D-night-play.png`: the 1920×1080 view at the square's camera, the
-  player at the stairs, 13:00 and 22:00;
-- `S-*-crop2x.png`, `D-*-crop2x.png`: the entrance cut from that view,
+- `E-day-play.png`, `E-night-play.png`, `E2-day-play.png`,
+  `E2-night-play.png`: the 1920×1080 view at the square's camera, the
+  player at the top of the stairs, 13:00 and 22:00;
+- `E-*-crop2x.png`, `E2-*-crop2x.png`: the entrance cut from that view,
   2x nearest-neighbor;
-- `today-at-S-*`, `today-at-D-*`: the shipped square at the same spot,
+- `today-at-E-*`, `today-at-E2-*`: the shipped square at the same spot,
   the same way;
-- `compare-S.png`, `compare-D.png`: the crops side by side, today on the
+- `compare-E.png`, `compare-E2.png`: the crops side by side, today on the
   left, day above, night below;
 - `fallback-5327-day-play.png`, `fallback-5327-night-play.png`: the shipped
-  5327 square with the entrance's prompt.
+  5327 square with the entrance's prompt at its own point.
 
-#### 3.5.3 The two concepts
+#### 3.5.3 The concepts
 
-**S, the stair.** Xatu's stall becomes an open stairwell, 96 px wide over
-all. The cream strip before the dome's door is its landing (v5's own,
-widened to 64 px), and six of the EoS guild's stone steps go down to the
-south, toward the player, each lower one a shade darker, until they run
-into the black under a low wall of TownBase's brick blocks across the
-foot. TownBase's brick columns line both sides, the same bricks as Xatu's
-columns. Four lanterns hang over the steps from the columns, two each
-side, on the brackets the square already hangs on Xatu's and the Kecleon
-stall's fences. The Lampkeepers' banner stands west of the stairwell. At
-night the four lanterns light the steps and the landing, and the foot stays
-dark. The dome is unchanged and still Xatu's; its door is no longer the
-hole, the stairwell is.
+**E, the stairwell.** A hole in the grass east of Ampharos's shop, its rim
+the square's own flat paving (64 × 88 px over all). From the rim's south
+edge, where the player stands, six of the EoS guild's stone steps go down
+away from them, northward, each one a flat shade darker than the last,
+into a black opening in the brick wall at the back. Two of the square's
+lamp posts flank the stair head; the street lamp `e-guild-s` already
+stands at the far end. The Lampkeepers' banner stands at the north-east
+corner, below the gate's post. At night the two posts light the stair head
+and the upper steps, and the opening stays dark.
 
-**D, the open door.** The smallest change, and the hole stays the hole.
-Xatu's counter goes; his brick columns and his red carpet stay and now
-lead to the dome's door, which stands open: its gold grille is gone, and
-inside the arch three of the EoS steps, each flipped so it falls away and
-each a shade darker, go down into the dark. The banner stands west of the
-columns. At night the two lanterns already hanging on Xatu's columns light
-the carpet, two sconces on the dome either side of the door light the
-doorway, and the dome's own painted lantern stays lit.
+**E2, the lit portal.** The same stairwell and banner, no new posts. Two
+of the square's lanterns hang on the back wall over the opening's corners.
+At night they light the opening and the steps going down to it, and the
+stair head stays in the dusk the rest of the grass is in: the light is
+where the stairs lead.
 
-| | S, the stair | D, the open door |
+| | E | E2 |
 |---|---|---|
-| "Large" | yes: 96 × 80 px, the stall's whole footprint | the stall's footprint, but the stair is the dome's door |
-| "A staircase going down" | seen, six steps into the dark under the foot wall | seen through the open door, three steps into the dark |
-| "Lit up" | four lanterns on the walls, a spill on the landing | Xatu's two lanterns, two sconces at the door, the dome's own lantern |
-| The mark | the Lampkeepers' banner | the same banner |
-| What it keeps | the dome as it is | the dome, Xatu's columns and carpet |
-| New pieces | the stair (EoS), two walls and the foot wall (TownBase), the banner (v5) | the open doorway (EoS steps in the dome's sheet), the banner (v5) |
+| "Large" | 64 × 88 px: four cells wide, about two-thirds the width of Ampharos's house | the same |
+| "A staircase going down" | six steps falling away from the player, darker each step, into a black opening | the same |
+| "Lit up" | two lamp posts at the stair head (and `e-guild-s` beyond) | two lanterns at the opening |
+| The mark | the Lampkeepers' banner | the same |
+| What it moves | nothing: Xatu, the dome and the shop stay; a few flowers and tufts that stood on the new paving go | the same |
+| New pieces | the rim, the back wall and the steps (in `base.png`), two lamp posts, the banner | the same, without the posts |
 | Art the build orders (the [art order](../art/orders/2026-12-14-guild-entrance.md)) | none drawn new: the pieces above, as built | none drawn new |
-
-**The banner** is the same in both and is the square's own art only: its
-lamp post, the lantern swapped for a pennant cut from Xatu's carpet (its
-corner and border, mirrored), with the lantern itself as the emblem on the
-cloth. It is not a light; the lantern on the cloth is the square's lantern
-art as it is everywhere else.
-
-**What was not made.** A third concept would have been PMDO's own version of
-this spot: TownBase has a rock-domed cave mouth where the square has Xatu's
-dome. It would replace the dome, a landmark of the square, and its rocks
-need more than a color map to sit in v5's palette, so it was left out
-rather than shown weak.
 
 #### 3.5.4 The hall's end
 
-Both concepts still take the hall's ladder alcove (x 306 to 360 on the
-hall's painting) as the stairs' foot (§3.2): the flight rises north out of
-the alcove and the ladder goes. The hall is Explorers of Sky's painting, so
-the EoS guild stair is its own style there. A first try this round laid
-the stair strip straight into the alcove: it sat on the painting as a flat
-rectangle cut off square against the void, with no walls or tunnel mouth,
-so it was not shown. The foot is drawn in G-3 from the picked concept's
-stair, as an overlay the hall's scene draws.
+Both concepts take the hall's ladder alcove (x 306 to 360 on the hall's
+painting) as the stairs' foot (§3.2): the flight rises north out of the
+alcove and the ladder goes. The hall is Explorers of Sky's painting, so
+the EoS guild stair is its own style there. A straight strip of the stair
+laid into the alcove looked pasted (fourth round), so the foot is drawn in
+G-3 from the picked concept's stair, as an overlay the hall's scene draws.
 
 #### 3.5.5 How each lights at night
 
-Nothing is painted lit. Each concept adds rows to the station lights in
-`square-v5-station-lights.ts`, each hung on a contract object of the
-concept's, so it drops if that object goes, exactly like the rows there
-today. The lanterns are the square's own lantern cuts (`bracket`, `sconce`)
-from its lamp post sheet. These are the rows the captures used:
+Nothing is painted lit. These are the rows the captures used:
 
-| | Lanterns (`SQUARE_V5_LANTERNS`) | Spills (`SQUARE_V5_SPILLS`) | The contract |
-|---|---|---|---|
-| S | four `bracket`s, on `guild-stair-wall-w` at (620, 476) and (620, 500), and mirrored on `guild-stair-wall-e` at (674, 476) and (674, 500), reach 44 and 40 | `stair-head` at (652, 492), reach 46 | Xatu's `xatu-w`, `xatu-e` and `xatu-front` drop with his counter |
-| D | Xatu's `xatu-w` and `xatu-e` as today (the counter sheet keeps its id and place); two `sconce`s on it beside the door, at (622, 448) and mirrored at (670, 448), reach 36 | `xatu-front` as today; `door-step` at (650, 476), reach 36 | `dome-body-door`, the window that lit the grille, is dropped with the grille |
+| | Contract `lamps` | `square-v5-station-lights.ts` |
+|---|---|---|
+| E | `guild-entrance-w` and `guild-entrance-e`, the two posts, light at (830.5, 485) and (907.5, 485), reach 54, as every street lamp | none needed |
+| E2 | none | two `sconce`s hung on the banner `guild-portal-banner` (the anchor E2 adds), at (846, 430) and mirrored at (882, 430), reach 44; a spill `portal-steps` at (868, 472), reach 44 |
 
-The dome's painted lantern (`dome-painted`) stays lit in both. In S the
-dome's own lit-door window stays, since its door and grille are unchanged.
+The street lamp `e-guild-s` stays as it is in both.
 
 #### 3.5.6 The fallback, and Xatu
 
-- **5327, the shipped square, gets the entrance and its prompt and no new
-  art.** Its black arch is already the hole. Its counter is painted into the
-  ground, so it cannot move: the entrance's station stands at the counter's
-  front, its prompt reads "The Lampkeepers' Guild" over the arch, and
-  pressing it goes down (no walk-into, since the painting's counter blocks
-  the arch). The station is one point in presence space (5327's pixels), so
-  a peer at the stairs on one square stands at them on the other. The
-  fallback captures draw that prompt over the arch, above Xatu's own; the
-  station itself is G-3's.
-- **Xatu moves off the hole on v5** (Behavior (decided), for the build
-  ticket to place): both concept exports move `stations.appraisal` to the
-  grass west of the banner, (552, 494), where the captures show him. On
-  5327 he stays behind his painted counter, so G-3 gives the two prompts
-  there an order (the entrance's above the arch, his at the counter). The
-  fiction is free: the Mystic Pokémon has been standing at the guild's
-  forgotten door the whole time, watching it.
+- **5327, the shipped square, gets the entrance's prompt and no new art.**
+  Its painting has forest where v5 has the open grass east of the shop, so
+  the entrance there is its own station point, as each square places its
+  own stations (the guild desk is (760, 479) on v5 and (752, 474) on
+  5327). **Behavior (decided):** the open grass just east of the shop's
+  fence, about (850, 440), its prompt "The Lampkeepers' Guild", pressing it
+  goes down (no walk-into: there are no stairs drawn). G-3 places it and
+  proves it standable in `hub-station-reach.spec.ts`. The fallback captures
+  draw that prompt there.
+- **Xatu stays where he is**, on both squares (owner, 2026-12-15): his
+  booth, his carpet, his dome and his station are untouched.
 
 #### 3.5.7 Recommendation
 
-**S, the stair.** It is the one that answers all three of the owner's words
-in the square's own look: large (the stall's whole footprint), a staircase
-that visibly goes down into the dark, and lit up by four of the square's
-own lanterns, with nothing painted lit. Every piece is a real tile:
-the square's bricks, the EoS guild's steps, the square's lamp and carpet.
+**E, the stairwell.** It is the one the owner described: a big hole in the
+open grass to the right of Ampharos's shop, its steps plainly going down
+into the dark, with nothing of the square moved. Its two lamp posts light
+where the player arrives, so at night it reads as an open, lit entrance
+from across the square, with the square's own street lamp beyond it.
 
-- What S costs: the dome's door stops being the hole (the dome stays,
-  Xatu's), and the stair is a new walkable piece with its colliders re-cut
-  around the walls and the foot wall.
-- **D** is the alternative if the owner wants the smallest change: the
-  dome's door becomes the way down and everything around it stays, but the
-  stair is only three steps seen through the door, so it is not "large".
+- **E2** is the alternative if the owner would rather the light come from
+  the opening itself: no new posts, lanterns at the portal, the stair head
+  left in the dusk.
 
 #### 3.5.8 Appendix: the first round's 3D blockouts
 
@@ -802,7 +768,7 @@ before G-3 the hall would have no way in.
 
 - #6144 G-3, the entrance's build: waits for the owner's pick of a
   §3.5 concept (#6763), then the art order's rows for that concept, the
-  station on both squares, Xatu's move, the hall's foot and the night's
-  rows (§3.5.5).
+  station on both squares (each its own point, §3.5.6), the hall's foot
+  and the night's rows (§3.5.5).
 - none (wiring the Sentry Duty footprint cards is filed once G-7's art is
   uploaded; the art order says the wiring ticket's shape) §5.3.

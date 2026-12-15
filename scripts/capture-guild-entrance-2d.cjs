@@ -7,7 +7,7 @@
  * next to each, for comparison").
  *
  * Each concept is a whole local v5 export (`guild-entrance/tile_concepts.py`
- * builds them from real tiles). This script serves each export to the page
+ * builds them from real tiles, east of Ampharos's shop). This script serves each export to the page
  * under `/__guild-entrance/<id>/` (a `page.route`, no server) and pins it with
  * `__pmdTestApi.useSquare('v5', base)`, so the square the game builds IS the
  * concept: its sprites sorted by their foot lines, its lamps and the station
@@ -16,8 +16,8 @@
  * it. `today` is the shipped v5 export, unchanged, captured at each concept's
  * spot for the comparison.
  *
- *   python3 -I scripts/guild-entrance/tile_concepts.py <v5-export> <sources> <concepts>
- *   python3 -I scripts/square_v5_atlas.py <concepts>/S   (and D, today)
+ *   python3 -I scripts/guild-entrance/tile_concepts.py build <v5-export> <sources> <concepts>
+ *   python3 -I scripts/square_v5_atlas.py <concepts>/E   (and E2, today)
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-guild-entrance-2d.cjs http://localhost:4201 <concepts> [outDir]
  *
@@ -27,13 +27,13 @@
  *
  * Writes, to `outDir` (default `records/review/guild-entrance-tiles`), per
  * concept id and time (`day` 13:00, `night` 22:00):
- * - `<id>-<time>-play.png`: the 1920×1080 view, the player at the stairs;
+ * - `<id>-<time>-play.png`: the 1920×1080 view, the player at the top of the stairs;
  * - `<id>-<time>-crop2x.png`: the entrance, cut from that view at the same
  *   world box for every id, then 2x nearest-neighbor;
  * - `today-at-<id>-<time>-*.png`: the shipped square at the same spot;
  * - `fallback-5327-<time>-play.png`: the shipped 5327 square, which gets the
- *   entrance's prompt and no new art (the prompt is drawn over the capture:
- *   the station is G-3's).
+ *   entrance's prompt and no new art, on the grass east of the shop's fence
+ *   (the prompt is drawn over the capture: the station is G-3's).
  * The square and its sprites are not all the game's own art, so these go on
  * the pull request and in the records, not in docs/.
  */
@@ -47,11 +47,17 @@ const BASE = process.argv[2] || 'http://localhost:4201';
 const CONCEPTS = path.resolve(process.argv[3] || 'tmp/guild-entrance');
 const OUT = path.resolve(process.argv[4] || recordsDir('review', 'guild-entrance-tiles'));
 const VIEW = { width: 1920, height: 1080 };
-/** Where the player stands for scale, per concept: at the stair head. */
-const SPOTS = { S: { x: 652, y: 480 }, D: { x: 650, y: 494 } };
-/** The entrance's world box for the 2x crops: the same for every id, so they compare. */
-const CROP = { x: 556, y: 404, w: 164, h: 160 };
+/** Where the player stands for scale, per concept: at the top of the stairs, on the south rim. */
+const SPOTS = { E: { x: 868, y: 512 }, E2: { x: 868, y: 512 } };
+/** The entrance's world box for the 2x crops (east of Ampharos's shop): the same for every id, so they compare. */
+const CROP = { x: 780, y: 372, w: 164, h: 176 };
 const HOURS = { day: 13, night: 22 };
+/**
+ * 5327 has forest where v5 has the open grass east of the shop, so its entrance is its own
+ * station point (each square places its stations): the grass east of the shop's fence
+ * (doc 87 §3.5.6). The prompt is drawn over the capture; the station is G-3's.
+ */
+const FALLBACK = { player: { x: 850, y: 452 }, prompt: { x: 850, y: 428 } };
 
 const log = (...a) => console.log(`[${new Date().toISOString().slice(11, 19)}]`, ...a);
 
@@ -130,7 +136,7 @@ async function prompt(page, frame, text, wx, wy) {
         label.textContent = t;
         Object.assign(label.style, {
             position: 'fixed', left: `${x}px`, top: `${y}px`, transform: 'translate(-50%, -100%)',
-            font: 'bold 28px sans-serif', color: '#ffd54f', textShadow: '0 0 4px #1a1208, 0 0 4px #1a1208, 2px 2px 0 #1a1208', zIndex: 99999,
+            font: 'bold 28px sans-serif', whiteSpace: 'nowrap', color: '#ffd54f', textShadow: '0 0 4px #1a1208, 0 0 4px #1a1208, 2px 2px 0 #1a1208', zIndex: 99999,
         });
         label.style.setProperty('visibility', 'visible', 'important');
         document.body.appendChild(label);
@@ -156,9 +162,9 @@ async function prompt(page, frame, text, wx, wy) {
     const { page, context } = await enter(browser, 'shipped');
     for (const [time, hour] of Object.entries(HOURS)) {
         await page.evaluate(h => window.__pmdLighting.setHour(h), hour);
-        const frame = await stand(page, { x: 650, y: 494 });
+        const frame = await stand(page, FALLBACK.player);
         await frames(page, 30);
-        await prompt(page, frame, "The Lampkeepers' Guild", 649, 440);
+        await prompt(page, frame, "The Lampkeepers' Guild", FALLBACK.prompt.x, FALLBACK.prompt.y);
         await shoot(page, frame, `fallback-5327-${time}`);
         await page.evaluate(() => document.getElementById('guild-entrance-prompt')?.remove());
     }

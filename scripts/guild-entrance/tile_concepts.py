@@ -5,11 +5,11 @@ the entrance from those real tiles first ... then clean every pixel by hand
 with pixelart_workbench and reduce colours to the square's own palette. No
 soft gradients, no airbrushed glow, no blurry edges, no noise"):
 
-- **Square v5's own art**: its lamp post, its lantern, Xatu's carpet, his
-  brick columns, the cream strip before the dome.
+- **Square v5's own art**: its lamp post, its lantern, Xatu's carpet (the
+  banner's pennant is cut from it), the plaza paving's colors.
 - **PMDO's TownBase** (`RawAsset/Tile/8x8/TownBase.png`, PMDCollab/RawAsset):
-  the brick column and brick block tiles the square's columns are drawn from,
-  at 1:1, on their 8 px grid.
+  the brick and brick-block tiles the square's columns are drawn from, at
+  1:1, on their 8 px grid.
 - **Explorers of Sky's guild stair** (`feature/zone/eos/g01p01a-png-878/frame0.png`
   on the CDN): the stone stair down the guild's cliff, 64 px wide on an 8 px
   step, its 13 colors mapped onto v5's stone ramp by brightness.
@@ -22,10 +22,11 @@ painted into anything: it comes from the square's lamp system, the station
 lights of `square-v5-station-lights.ts` (doc 87 §3.5.5).
 
     python3 -I scripts/guild-entrance/tile_concepts.py build <v5-export> <sources> <out>
-        <sources> holds TownBase.png and g01p01a.png. Writes <out>/S and
-        <out>/D, each a whole v5 export with `pieces.json` (what was placed
-        where, from what). Cut each atlas after:
-        python3 -I scripts/square_v5_atlas.py <out>/S   (and D)
+        <sources> holds TownBase.png and g01p01a.png. Writes <out>/E and
+        <out>/E2 (doc 87 §3.5.3: the stairwell east of Ampharos's shop, lit
+        by lamp posts or by lanterns at its opening), each a whole v5 export
+        with `pieces.json` (what was placed where, from what). Cut each atlas
+        after: python3 -I scripts/square_v5_atlas.py <out>/E   (and E2)
     python3 -I scripts/guild-entrance/tile_concepts.py audit <v5-export> <concept>
         The owner's four checks, as JSON: clipped sprites (a new sheet with
         art, not outline, on its top, left or right edge), stray dark seams
@@ -49,12 +50,9 @@ import sys
 import numpy as np
 from PIL import Image
 
-#: Xatu's stall: the counter sheet (his columns are in it) and his two fence ids.
-XATU = ('dome-counter', 'dome-fence-l', 'dome-fence-r')
-#: Xatu's spot off the hole, on the grass west of the banner (doc 87 §3.5.6).
-XATU_SPOT = {'x': 552, 'y': 494}
+#: Sudowoodo's stall: still in the export, dropped where the game reads the contract (`SQUARE_V5_RETIRED`).
+RETIRED = ('stall-back', 'stall-counter')
 GRASS = (0xb0, 0xf0, 0x78, 255)
-SAND = (0xf8, 0xf8, 0x90, 255)
 BLACK = (0x20, 0x20, 0x20, 255)
 #: The square's lamp post the banner is made from (the station lights' lantern sheet).
 LAMP_SHEET = 'objects/lamp-w-hedge-s-208-393.png'
@@ -114,7 +112,8 @@ def compose(folder: str) -> Image.Image:
     with open(os.path.join(folder, 'square-v5.json'), encoding='utf-8') as f:
         d = json.load(f)
     img = load(os.path.join(folder, 'base.png'))
-    items = [(o['footY'], 0, i, o) for i, o in enumerate(d['objects'])] + [(p['footY'], 1, i, p) for i, p in enumerate(d['plants'])]
+    objects = [o for o in d['objects'] if o['id'] not in RETIRED]
+    items = [(o['footY'], 0, i, o) for i, o in enumerate(objects)] + [(p['footY'], 1, i, p) for i, p in enumerate(d['plants'])]
     for *_, o in sorted(items, key=lambda t: t[:3]):
         img.alpha_composite(load(os.path.join(folder, o['sheet'])), (o['x'], o['y']))
     return img
@@ -130,8 +129,10 @@ class Concept:
         self.base = load(os.path.join(out, 'base.png'))
         self.pieces: list[dict] = []
 
-    def record(self, kind: str, name: str, rect, source: str) -> None:
-        self.pieces.append({'kind': kind, 'name': name, 'rect': list(rect), 'source': source})
+    def record(self, kind: str, name: str, rect, source: str, edges=()) -> None:
+        """A placed piece. `edges` are rects of a dark line drawn on purpose (a drop into the hole),
+        which the audit lists apart from stray seams."""
+        self.pieces.append({'kind': kind, 'name': name, 'rect': list(rect), 'source': source, 'edges': [list(e) for e in edges]})
 
     def sheet(self, path: str) -> Image.Image:
         return load(os.path.join(self.out, path))
@@ -144,10 +145,14 @@ class Concept:
         self.save_sheet(path, img)
         self.d['objects'].append({'id': oid, 'kind': 'building', 'sheet': path, 'x': x, 'y': y, 'footY': foot})
 
-    def finish(self) -> None:
+    def finish(self, region) -> None:
+        """Save; a plant standing on the concept's ground goes (its sheet would draw over it)."""
         self.base.save(os.path.join(self.out, 'base.png'))
-        self.d['plants'] = [p for p in self.d['plants'] if not (560 <= p['x'] <= 706 and 460 <= p['y'] <= 560)]
-        self.d['stations']['appraisal'] = dict(XATU_SPOT)
+        x0, y0, x1, y1 = region
+        def on_it(p):
+            w, h = load(os.path.join(self.out, p['sheet'])).size
+            return p['x'] < x1 and p['x'] + w > x0 and p['y'] < y1 and p['y'] + h > y0
+        self.d['plants'] = [p for p in self.d['plants'] if not on_it(p)]
         with open(os.path.join(self.out, 'square-v5.json'), 'w', encoding='utf-8') as f:
             json.dump(self.d, f, indent=1)
             f.write('\n')
@@ -195,74 +200,82 @@ def banner_sheet(v5: str) -> Image.Image:
     return Image.fromarray(a)
 
 
-def concept_stair(v5: str, src: str, out: str) -> None:
-    """S, the stair: an open stairwell in Xatu's enclosure."""
+#: Concept E's stairwell, east of Ampharos's shop on the open grass (owner 2026-12-15:
+#: "to the RIGHT of Ampharos's shop ... on the open grass there"), on the 8 px grid.
+EAST = {'x': 836, 'y': 424, 'inner': 48}
+#: The curb: TownBase's brick-block top alone (no face: flush with the grass), its joints in
+#: the plaza's mortar and its face in the plaza's cream and sage, the square's own flat paving.
+PLAZA_MORTAR = {'#202020': '#b89870', '#483830': '#c0b098'}
+PLAZA_FACES = ({'#f8c888': '#f0f0c8'}, {'#f8c888': '#d0e0b0'})
+#: One more shade down, for the two steps nearest the portal (workbench, 2026-12-15).
+SHADOW = {'#f8f8a8': '#c89838', '#f0e888': '#c89838', '#e8d088': '#906830', '#f8c888': '#906830',
+          '#c89838': '#685840', '#906830': '#685840', '#886840': '#483830', '#685840': '#483830'}
+
+
+def curb_tile(tb: Image.Image, k: int, drop: str | None = None) -> Image.Image:
+    """One curb slab; `drop` ('w' or 'e') is the side that stays dark, the edge into the hole."""
+    img = map_colors(tb.crop((232, 472, 240, 480)), (0, 0, 7, 7), PLAZA_FACES[k % 2])
+    if drop is None:
+        return map_colors(img, (0, 0, 7, 7), PLAZA_MORTAR)
+    img = map_colors(img, (1, 0, 7, 7) if drop == 'w' else (0, 0, 6, 7), PLAZA_MORTAR)
+    return map_colors(img, (0, 0, 7, 0), PLAZA_MORTAR)
+
+
+def concept_east(v5: str, src: str, out: str, variant: str = 'E') -> None:
+    """E, the stairwell east of Ampharos's shop: a hole in the grass with a flush paved rim, six
+    EoS steps going down AWAY from the player (north), each darker, into a black portal in the
+    back wall's bricks. The player stands at the top, on the south rim. Lit by two of the square's
+    own lamp posts at the stair head, where the player stands (the street lamp `e-guild-s` already
+    stands at the portal end, north-west); the Lampkeepers' banner at the north-east corner."""
     c = Concept(v5, out)
     tb = load(os.path.join(src, 'TownBase.png'))
     eos = load(os.path.join(src, 'g01p01a.png'))
-    c.base.paste(GRASS, (596, 468, 706, 560))                         # his carpet, strip and pad
-    dome = np.array(c.sheet('objects/dome-body.png'))
-    for x0 in (605 - 597, 685 - 597):                                  # his column caps, on the dome's sheet
-        dome[464 - 362:472 - 362, x0 - 1:x0 + 10] = 0
-    c.save_sheet('objects/dome-body.png', Image.fromarray(dome))
-    strip = load(os.path.join(v5, 'base.png')).crop((636, 472, 668, 480))
-    c.base.alpha_composite(strip, (620, 472))
-    c.base.alpha_composite(strip, (652, 472))
-    c.record('ground', 'landing', (620, 472, 684, 480), 'v5 base.png (636,472)-(668,480), twice')
-    c.base.alpha_composite(stair_piece(eos), (620, 480))
-    c.record('ground', 'stair', (620, 480, 684, 528), 'EoS g01p01a (208,328)-(272,376) on v5 colors, cleaned in pixelart_workbench')
-    c.base.paste(BLACK, (620, 528, 684, 536))
-    c.record('ground', 'tunnel', (620, 528, 684, 536), 'flat #202020, the dome door black')
-    body, front = tb.crop((232, 440, 240, 448)), tb.crop((232, 456, 240, 464))
-    column = Image.new('RGBA', (16, 64), (0, 0, 0, 0))
-    for cx in (0, 8):
-        for y in range(0, 56, 8):
-            column.alpha_composite(body, (cx, y))
-        column.alpha_composite(front, (cx, 56))
-    for side, x in (('w', 604), ('e', 684)):
-        c.add_object(f'guild-stair-wall-{side}', column, x, 472, 536)
-        c.record('ground', f'wall-{side}', (x, 472, x + 16, 536), 'TownBase column: (232,440)-(240,448) bricks, (232,456)-(240,464) front')
-    wall = Image.new('RGBA', (96, 16), (0, 0, 0, 0))
-    for i in range(12):
-        wall.alpha_composite(tb.crop((232, 472, 240, 488)), (i * 8, 0))
-    c.add_object('guild-stair-foot', wall, 604, 536, 552)
-    c.record('ground', 'foot-wall', (604, 536, 700, 552), 'TownBase (232,472)-(240,488) brick block, x12')
-    c.d['objects'] = [o for o in c.d['objects'] if o['id'] not in XATU]
-    c.add_object('guild-banner', banner_sheet(v5).transpose(Image.Transpose.FLIP_LEFT_RIGHT), 574, 470, 519)
-    c.record('object', 'banner', (574, 470, 601, 520), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
-    c.finish()
-
-
-def concept_door(v5: str, src: str, out: str) -> None:
-    """D, the open door: the counter goes, Xatu's columns and carpet lead to the dome's door,
-    open now, with steps going down inside."""
-    c = Concept(v5, out)
-    eos = load(os.path.join(src, 'g01p01a.png'))
-    counter = np.array(c.sheet('objects/dome-counter.png'))
-    counter[32:, 17:73] = 0                   # the counter leaves; the sheet keeps its id, so the station lights hang on
-    c.save_sheet('objects/dome-counter.png', Image.fromarray(counter))
-    c.base.paste(SAND, (621, 504, 676, 528))
-    c.record('fill', 'stall-floor', (621, 504, 676, 528), "flat v5 sand #f8f890 where the counter stood")
+    x0, y0, w = EAST['x'], EAST['y'], EAST['inner']
+    ix0, ix1 = x0 + 8, x0 + 8 + w
+    wall0, wall1 = y0 + 8, y0 + 32
+    steps1 = wall1 + 48
+    for k, x in enumerate(range(x0, ix1 + 8, 8)):
+        c.base.alpha_composite(curb_tile(tb, k), (x, y0))
+        c.base.alpha_composite(curb_tile(tb, k + 1), (x, steps1))
+    for k, y in enumerate(range(y0 + 8, steps1, 8)):
+        c.base.alpha_composite(curb_tile(tb, k + 1, 'e'), (x0, y))
+        c.base.alpha_composite(curb_tile(tb, k, 'w'), (ix1, y))
+    src_curb = "TownBase (232,472)-(240,480) brick-block top, in the plaza's colors"
+    c.record('ground', 'curb-n', (x0, y0, ix1 + 8, y0 + 8), src_curb)
+    c.record('ground', 'curb-s', (x0, steps1, ix1 + 8, steps1 + 8), src_curb)
+    c.record('ground', 'curb-w', (x0, y0 + 8, x0 + 8, steps1), src_curb, edges=[(x0 + 7, y0 + 8, x0 + 8, steps1)])
+    c.record('ground', 'curb-e', (ix1, y0 + 8, ix1 + 8, steps1), src_curb, edges=[(ix1, y0 + 8, ix1 + 1, steps1)])
+    brick = tb.crop((232, 440, 240, 448))
+    for x in range(ix0, ix1, 8):
+        for y in range(wall0, wall1, 8):
+            c.base.alpha_composite(brick, (x, y))
+    c.base.paste(BLACK, (ix0 + 4, wall0 + 8, ix1 - 4, wall1))
+    c.record('ground', 'back-wall', (ix0, wall0, ix1, wall1), 'TownBase (232,440)-(240,448) brick; the portal flat #202020, the dome door black')
     stair = stair_piece(eos)
-    step = lambda i: np.array(stair.crop((0, i * 8, 64, i * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
-    bands = {**{y: (step(3), 460) for y in range(460, 468)}, **{y: (step(4), 452) for y in range(452, 460)},
-             **{y: (step(5), 444) for y in range(444, 452)}}
-    dome = np.array(c.sheet('objects/dome-body.png'))
-    ox, oy = 597, 362
-    for y in range(441, 468):                 # inside the arch (each row's span of black): grille out, steps in
-        xs = [x for x in range(633, 666) if dome[y - oy, x - ox, 3] and tuple(dome[y - oy, x - ox, :3]) == BLACK[:3]]
-        for x in range(min(xs), max(xs) + 1) if xs else ():
-            if y in bands:
-                s, y0 = bands[y]
-                dome[y - oy, x - ox] = s[y - y0, (x - 620) % 64]
-            else:
-                dome[y - oy, x - ox] = BLACK
-    c.save_sheet('objects/dome-body.png', Image.fromarray(dome))
-    c.record('object', 'doorway', (633, 441, 666, 468), 'dome-body: grille out, three EoS steps (cleaned) each flipped, v5 black')
-    c.d['windows'] = [w for w in c.d['windows'] if w['id'] != 'dome-body-door']   # the grille's glow, with the grille
-    c.add_object('guild-banner', banner_sheet(v5).transpose(Image.Transpose.FLIP_LEFT_RIGHT), 574, 470, 519)
-    c.record('object', 'banner', (574, 470, 601, 520), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
-    c.finish()
+    for k, i in enumerate((5, 4, 3, 2, 1, 0)):
+        step = stair.crop((8, i * 8, 8 + w, i * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
+        for _ in range({5: 2, 4: 1}.get(i, 0)):
+            step = map_colors(step, (0, 0, w - 1, 7), SHADOW)
+        c.base.alpha_composite(step, (ix0, wall1 + 8 * k))
+    c.record('ground', 'steps', (ix0, wall1, ix1, steps1), 'EoS g01p01a stair, cleaned, six steps each flipped to fall away, darkest at the portal')
+    lamp = load(os.path.join(v5, 'objects/lamp-e-guild-s-824-393.png'))     # the square's own post, lantern east
+    ly = steps1 - 41
+    if variant == 'E2':
+        # E2: no posts. Its light is two of the square's lantern cuts (`sconce`) hung on the back
+        # wall either side of the portal, rows in `square-v5-station-lights.ts` (doc 87 §3.5.5),
+        # anchored on the banner; nothing more to place here.
+        lamp_rows = ()
+    else:
+        lamp_rows = (('w', lamp, 809, 21.5), ('e', lamp.transpose(Image.Transpose.FLIP_LEFT_RIGHT), 902, 5.5))                         # foot on the south rim's row: they flank the stair head
+    for side, img, lx, flame in lamp_rows:
+        c.add_object(f'lamp-guild-entrance-{side}', img, lx, ly, ly + 49)
+        c.d['objects'][-1]['kind'] = 'lamp'
+        c.d['lamps'].append({'id': f'guild-entrance-{side}', 'x': lx + 13.5, 'y': ly + 54, 'light': [lx + flame, ly + 22], 'radius': 54, 'color': '#ffc070'})
+        c.record('object', f'lamp-{side}', (lx, ly, lx + 27, ly + 51), 'v5 lamp post, as it is (mirrored on the east)')
+    # E2's banner carries the portal's lanterns (station-light rows need an object to hang on)
+    c.add_object('guild-banner' if variant == 'E' else 'guild-portal-banner', banner_sheet(v5), 902, 400, 449)
+    c.record('object', 'banner', (902, 400, 929, 450), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
+    c.finish(region=(x0, y0, ix1 + 8, steps1 + 8))
 
 
 DARK = {(0x20, 0x20, 0x20), (0, 0, 0), (0x40, 0x30, 0x20), (0x48, 0x38, 0x30)}
@@ -315,7 +328,10 @@ def audit(v5: str, folder: str) -> dict:
         rep['problems'].append(f'{len(clips)} sheet edge(s) with art on them')
     light = lambda c: c[0] * .299 + c[1] * .587 + c[2] * .114 > 150
     inside = lambda r, x, y: r[0] <= x < r[2] and r[1] <= y < r[3]
-    seams = []
+    seams, deliberate = [], []
+    edge_rects = [e for p in pieces for e in p.get('edges', [])]
+    def note(found, x, y):
+        (deliberate if any(inside(e, x, y) for e in edge_rects) else seams).append(found)
     for p in pieces:
         x0, y0, x1, y1 = p['rect']
         for q in pieces:
@@ -328,7 +344,7 @@ def audit(v5: str, folder: str) -> dict:
                     for x in xs_:
                         run = run + 1 if tuple(new[yy, x]) in DARK and light(new[yy - 1, x]) and light(new[yy + 1, x]) else 0
                         if run == 3:
-                            seams.append({'join': f"{p['name']}/{q['name']}", 'at': f'y={yy}', 'from_x': x - 2})
+                            note({'join': f"{p['name']}/{q['name']}", 'at': f'y={yy}', 'from_x': x - 2}, x, yy)
             for x in (x0, x1):
                 ys_ = [y for y in range(y0, y1) if inside(q['rect'], x if x == x1 else x - 1, y)]
                 for xx in (x - 1, x):
@@ -336,8 +352,9 @@ def audit(v5: str, folder: str) -> dict:
                     for y in ys_:
                         run = run + 1 if tuple(new[y, xx]) in DARK and light(new[y, xx - 1]) and light(new[y, xx + 1]) else 0
                         if run == 3:
-                            seams.append({'join': f"{p['name']}/{q['name']}", 'at': f'x={xx}', 'from_y': y - 2})
+                            note({'join': f"{p['name']}/{q['name']}", 'at': f'x={xx}', 'from_y': y - 2}, xx, y)
     rep['seams'] = seams
+    rep['drop_edges'] = deliberate
     if seams:
         rep['problems'].append(f'{len(seams)} dark seam run(s) on joins')
     return rep
@@ -345,9 +362,9 @@ def audit(v5: str, folder: str) -> dict:
 
 def main(argv: list[str]) -> int:
     if len(argv) == 5 and argv[1] == 'build':
-        concept_stair(argv[2], argv[3], os.path.join(argv[4], 'S'))
-        concept_door(argv[2], argv[3], os.path.join(argv[4], 'D'))
-        print('built', os.path.join(argv[4], 'S'), os.path.join(argv[4], 'D'))
+        for variant in ('E', 'E2'):
+            concept_east(argv[2], argv[3], os.path.join(argv[4], variant), variant)
+        print('built', os.path.join(argv[4], 'E'), os.path.join(argv[4], 'E2'))
         return 0
     if len(argv) == 4 and argv[1] == 'audit':
         rep = audit(argv[2], argv[3])
