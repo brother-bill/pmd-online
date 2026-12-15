@@ -1,5 +1,5 @@
 import type { RescueJob } from '@singularity/pmd-contracts';
-import { isRescueGiftItemId } from '@singularity/pmd-contracts';
+import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { rescueClaimTime } from './rescue-claim-time';
 
@@ -42,7 +42,7 @@ export function rescuersOnTheWay(job: Pick<RescueJob, 'rescuersOnTheWay'>): numb
 
 /** Whether a rescuer would be paid an offered item for this SOS. */
 export function rescueOffersItem(job: Pick<RescueJob, 'rewardItemId' | 'rewardClaimed'>): boolean {
-    return !rescueRewardClaimed(job) && !!job.rewardItemId && isRescueGiftItemId(job.rewardItemId);
+    return !rescueRewardClaimed(job) && !!job.rewardItemId && isRescueGiftItem(job.rewardItemId);
 }
 
 /**
