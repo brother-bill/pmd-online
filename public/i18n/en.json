@@ -8470,6 +8470,12 @@
             },
             "smeargle-studio": {
                 "1": "New look? Come to the counter. I paint for free. Signed, Smeargle."
+            },
+            "act4-kecleon-bargain": {
+                "1": "Eighty.",
+                "2": "Seventy-five.",
+                "3": "…Eighty, then.",
+                "4": "Fine."
             }
         },
         "grant": {
@@ -17571,6 +17577,11 @@
                         "4": "Bottom's yours.",
                         "5": "Then we'll bring him up to you."
                     }
+                }
+            },
+            "epilogue": {
+                "cubchoo": {
+                    "notice": "Vast Ice Mountain sings at night now. Its Refrain came home. Mister Ala-snf-kazam came back. I have a scarf. Unrelated. From Cubchoo"
                 }
             }
         },

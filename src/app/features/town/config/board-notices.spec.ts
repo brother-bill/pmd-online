@@ -49,6 +49,22 @@ describe('board notices', () => {
         expect(visible(['act1.wrongness-1', 'act4.return'], ['act4-road-home'])).toBe(false);
     });
 
+    it("Cubchoo's notice is pinned once, after Act 4's epilogue (A4-7e)", () => {
+        const visible = (beats: string[], seen: string[] = []) =>
+            availableNotices(state({ beats, seen })).some(n => n.id === 'act4-cubchoo');
+        const notice = BOARD_NOTICES.find(n => n.id === 'act4-cubchoo')!;
+        expect(notice.keyBase).toBe('story.act4.epilogue.cubchoo');
+        expect(visible([])).toBe(false);
+        expect(visible(['act4.return', 'epilogue.evensong'])).toBe(false);
+        expect(visible(['act4.epilogue.complete'])).toBe(true);
+        expect(visible(['act4.epilogue.complete'], ['act4-cubchoo'])).toBe(false);
+        // Plain text on the card: the sniffle is spelled, never markup.
+        for (const pack of [en, es, ja]) {
+            const text = (pack as { story: { act4: { epilogue: { cubchoo: { notice: string } } } } }).story.act4.epilogue.cubchoo.notice;
+            expect(text).not.toMatch(/[*_[\]]/);
+        }
+    });
+
     it('a once notice retires after being seen', () => {
         const beats = ['square.pond'];
         expect(availableNotices(state({ beats })).map(n => n.id)).toEqual(['pond-open']);

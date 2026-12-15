@@ -185,6 +185,16 @@ export const BOARD_NOTICES: readonly NoticeDef[] = [
         requires: { beats: ['act4.return', 'act1.wrongness-1'] },
         once: true,
     },
+    {
+        // A4-7e (doc 71 §10, #6497): Kyurem's Refrain is home, so Vast Ice
+        // Mountain sings at night, and Cubchoo pins it up, once, after
+        // Act 4's epilogue. A notice is plain text: Cubchoo's sniffle is
+        // spelled into the word ("Ala-snf-kazam"), as at the observatory.
+        id: 'act4-cubchoo',
+        keyBase: 'story.act4.epilogue.cubchoo',
+        requires: { beats: ['act4.epilogue.complete'] },
+        once: true,
+    },
 ];
 
 /**

@@ -665,6 +665,17 @@ export const HUB_CHATTER: readonly ChatterDef[] = [
         lines: 1,
         requires: { beats: ['act4.two-seats'] },
     },
+    // A4-7e (doc 71 §10, #6497): after the epilogue the brothers settle
+    // the walk's "Eighty. When you're back. Eighty." (`act4.walk.kecleon`,
+    // the green brother at `shop`). Every save hears that line, so the
+    // bargain waits on nothing else (no Kecleon dinner gate).
+    {
+        id: 'act4-kecleon-bargain',
+        speakers: ['shop', 'tmshop'],
+        keyBase: 'story.chatter.act4-kecleon-bargain',
+        lines: 4,
+        requires: { beats: ['act4.epilogue.complete'] },
+    },
     {
         id: 'manaphy-approach',
         speakers: ['spring'],

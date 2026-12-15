@@ -2617,6 +2617,13 @@ const t4 = (lines: readonly SceneLine[]): ScriptLine[] =>
               }
             : line,
     );
+/** A4-7e's Kecleon bargain (`act4-kecleon-bargain` in hub-chatter.ts): the green brother at `shop` first, then the TM shop's, in turn. */
+const KECLEON_BARGAIN: readonly SceneLine[] = [
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.1' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.2' },
+    { who: 'kecleon', key: 'story.chatter.act4-kecleon-bargain.3' },
+    { who: 'tmshop', key: 'story.chatter.act4-kecleon-bargain.4' },
+];
 const F4 = ACT4_FESTIVAL_LINES;
 const t4f = (lines: readonly SceneLine[]): ScriptLine[] => table(lines, ACT4_FESTIVAL_SPEAKERS);
 const DESCENT = (floors: number, full: number) => stage(`A story descent: ${floors} of ${full} floors. The stairs below the Keeper are roped off.`);
@@ -3032,7 +3039,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ambient',
             title: 'The days after',
-            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts): what the town says and shows over the following days.",
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts, board-notices.ts, hub-chatter.ts): what the town says and shows over the following days.",
             entries: [
                 stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
                 ...CHALK_STAR_LINES.map(narrator),
@@ -3040,6 +3047,10 @@ const ACT4: ScriptSection = {
                 as('Pecharunt')('story.square.townsfolk.pecharunt.1'),
                 as('Pecharunt')('story.square.townsfolk.pecharunt.2'),
                 as('Pecharunt')('story.square.townsfolk.pecharunt.3'),
+                stage('The job board, once: a notice from Cubchoo.'),
+                narrator('story.act4.epilogue.cubchoo.notice'),
+                stage("Overheard in the square, between the Kecleon shop and the TM shop: ambient chatter, over the speakers' heads."),
+                ...t4(KECLEON_BARGAIN).map(line => ({ ...line, bubble: true as const })),
             ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
