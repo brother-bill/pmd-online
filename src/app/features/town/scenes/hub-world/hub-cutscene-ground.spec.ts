@@ -275,6 +275,8 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
         'features/town/scenes/hub-world/festival-push-cutscene.ts',
+        // The pair at the Kecleon dinner's table (A2-5e), seated: `SCENES` above plays it.
+        'features/town/scenes/hub-world/act2-kecleon-dinner.ts',
         // A1-6's evening hill (`playVignetteBell`), the set A4-6b and the Return's hill sit on too.
         'features/town/scenes/hub-world/hill-set.ts',
         'features/story/lib/reward-scene.ts',
