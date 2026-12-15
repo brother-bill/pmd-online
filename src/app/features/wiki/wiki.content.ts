@@ -12,6 +12,7 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-regi
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
+import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
@@ -1323,8 +1324,43 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
     potter: 'Potter’s Wheel',
 };
 
+/** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
+export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
+    'bloom-crown': 'Bloom crown',
+    'knit-beanie': 'Knit bobble hat',
+    'feather-headband': 'Feather headband',
+    'shell-necklace': 'Shell necklace',
+    'cloth-scarf': 'Woven scarf',
+    'scarf-red': 'Red scarf',
+    'scarf-striped': 'Striped scarf',
+    beanie: 'Beanie',
+    'flower-lei': 'Flower lei',
+    'neck-bandana': 'Neck bandana',
+    'bandana-head': 'Head bandana',
+    'leaf-hat': 'Leaf hat',
+    'pith-helmet': 'Pith helmet',
+    'feather-pin': 'Feather pin',
+    'flower-crown': 'Flower crown',
+    'bell-collar': 'Bell collar',
+    'clover-pin': 'Clover pin',
+    goggles: 'Goggles',
+    'round-glasses': 'Round glasses',
+    'pecha-scarf-look': 'Pecha Scarf look',
+    'defense-scarf-look': 'Defense Scarf look',
+    'power-band-look': 'Power Band look',
+    'special-band-look': 'Special Band look',
+    'zinc-band-look': 'Zinc Band look',
+    'xray-specs-look': 'X-Ray Specs look',
+    'insomniscope-look': 'Insomniscope look',
+    'guild-badge': 'Guild badge',
+    'explorer-hat': 'Explorer hat',
+    'ribbon-bow': 'Ribbon bow',
+};
+
 const recipeOutputName = (recipe: (typeof CRAFT_RECIPES)[number]): string =>
-    recipe.output.kind === 'accessory' ? recipe.output.id : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
+    recipe.output.kind === 'accessory'
+        ? CRAFT_WEARABLE_NAMES[recipe.output.id] ?? recipe.output.id
+        : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
 
 export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
@@ -1364,6 +1400,45 @@ export const HAUL_TABLE: WikiTable = {
         materialNames(bands.uncommon),
         materialNames(bands.rare),
     ]),
+};
+
+/**
+ * Every dungeon whose clears can teach a recipe, with each recipe its scrolls
+ * can teach (Discord, 2026-12: "which recipes can drop in which dungeon
+ * specifically"). Read from the pick itself (`scrollRecipesFor`, what
+ * `haulFor` draws from with nothing known yet), so the table cannot list a
+ * recipe the dungeon never teaches. It lists what CAN drop, never the odds of
+ * one. The Pit is no registry dungeon and pays no haul, so it has no row; nor
+ * does a dungeon that could teach nothing.
+ */
+const SCROLL_RECIPES = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+
+/**
+ * A scroll recipe as the table names it: what it makes, and when two scroll
+ * recipes make the same thing (String from wool, String from plant fiber),
+ * what this one is made from.
+ */
+export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string {
+    const name = recipeOutputName(recipe);
+    const twins = SCROLL_RECIPES.filter(other => recipeOutputName(other) === name);
+    return twins.length < 2
+        ? name
+        : `${name} (from ${recipe.inputs.map(input => getItemDef(input.itemId)?.name ?? input.itemId).join(' and ')})`;
+}
+
+export const RECIPE_SCROLL_TABLE: WikiTable = {
+    caption: 'The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet.',
+    headings: ['Dungeon', 'Kind of place', 'Recipes', 'Which recipes'],
+    rows: DUNGEON_REGISTRY
+        .map(def => ({ def, recipes: scrollRecipesFor(def.themeTags).map(scrollRecipeName) }))
+        .filter(({ recipes }) => recipes.length > 0)
+        .map(({ def, recipes }) => [
+            dungeonName(def.id),
+            def.themeTags.map(sentenceCase).join(', '),
+            String(recipes.length),
+            [...recipes].sort((a, b) => a.localeCompare(b)).join(', '),
+        ]),
+    wholeWords: true,
 };
 
 // ─── Marowak's Colosseum ───
@@ -2949,7 +3024,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'crafting', title: 'Crafting',
         summary: 'Bring home materials, learn recipes, and make tools, furniture and clothes.',
-        sources: ['src/app/shared/config/craft-recipes.config.ts', 'src/app/core/services/craft-bench/crafting.service.ts'],
+        sources: [
+            'src/app/shared/config/craft-recipes.config.ts',
+            'src/app/core/services/craft-bench/crafting.service.ts',
+            'src/app/shared/lib/material-haul/material-haul.ts',
+        ],
         topics: [
             { title: 'Stations', paragraphs: [
                 'Place a station in your house or yard, walk up and choose Craft. The Crafting window has a tab for every station on your plot.',
@@ -2962,10 +3041,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [
-                `Every clear brings home materials from what that place is made of: wood from a forest, ore from a cave, sand from a desert. It also has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe. The Pit gives none.`,
+                'Every clear brings home materials from what that place is made of: wood from a forest, ore from a cave, sand from a desert. The Pit gives none.',
                 'In a party, everyone gets the same haul.',
                 'You can also buy materials on the Workshop shelf or fish them out of Whiscash Pond.',
             ], table: HAUL_TABLE },
+            { title: 'Recipe scrolls from dungeons', paragraphs: [
+                `Every clear has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet. The Pit teaches none.`,
+                'Which recipes a dungeon can teach depends on the kinds of place it is, the same kinds as its materials: a recipe turns up where the raw materials it is made from are found. A plank is made from wood, so a recipe that needs planks can come from a forest.',
+                'The table below lists every recipe each dungeon can teach, not the odds of each. A clear that teaches one picks it at random from that dungeon’s recipes you do not know yet, so the fewer you have left there, the likelier each one is. Once you know them all, its clears teach nothing more.',
+                'In a party, a clear that teaches a recipe teaches one to everyone who still has one to learn there, each picked from the recipes they do not know.',
+            ], more: { table: RECIPE_SCROLL_TABLE } },
         ],
     },
     {

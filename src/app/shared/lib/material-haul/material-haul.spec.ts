@@ -15,6 +15,7 @@ import {
     haulGrantId,
     haulPool,
     haulRolls,
+    scrollRecipesFor,
 } from './material-haul';
 
 function materialsFor(tags: readonly ThemeTag[], floors: number, seed: number) {
@@ -184,6 +185,32 @@ describe('biome recipe discovery', () => {
         seedGameplayRng(123);
         for (let seed = 0; seed < 100; seed++) roll(seed);
         expect(gameplayRng()).toBe(next);
+    });
+
+    it('names the same candidates the pick draws from, for every dungeon (the wiki table reads them)', () => {
+        for (const def of DUNGEON_REGISTRY) {
+            const expected = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll' &&
+                recipe.themeTags?.some(tag => def.themeTags.includes(tag))).map(recipe => recipe.id).sort();
+            expect(scrollRecipesFor(def.themeTags).map(recipe => recipe.id), def.id).toEqual(expected);
+            const ids = new Set(expected);
+            for (let seed = 0; seed < 200; seed++) {
+                const scroll = haulFor(def.themeTags, 5, seed, def.id, new Set()).scroll;
+                if (scroll) expect(ids.has(scroll), `${def.id} seed ${seed}: ${scroll}`).toBe(true);
+            }
+        }
+    });
+
+    it('leaves known recipes out of the candidates', () => {
+        const all = scrollRecipesFor(tags);
+        const known = new Set(all.slice(0, 3).map(recipe => recipe.id));
+        expect(scrollRecipesFor(tags, known)).toEqual(all.slice(3));
+    });
+
+    it('teaches every scroll recipe in at least one dungeon', () => {
+        const taught = new Set(DUNGEON_REGISTRY.flatMap(def => scrollRecipesFor(def.themeTags).map(recipe => recipe.id)));
+        for (const recipe of CRAFT_RECIPES) {
+            if (recipe.learn === 'scroll') expect(taught.has(recipe.id), recipe.id).toBe(true);
+        }
     });
 
     it('tags every scroll recipe and leaves starters out of discovery', () => {

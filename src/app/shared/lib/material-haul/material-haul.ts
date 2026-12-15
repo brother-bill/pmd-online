@@ -18,7 +18,7 @@
  * and every outstanding rescue code are untouched.
  */
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
-import { CRAFT_RECIPES } from '../../config/craft-recipes.config';
+import { CRAFT_RECIPES, type CraftRecipeDef } from '../../config/craft-recipes.config';
 import { BALANCE } from '../../config/balance.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
 import { mixSeed, randInt, weightedIndex } from '../util/rng';
@@ -95,10 +95,7 @@ export function haulFor(
     const scrollRng = mulberry32(hashString(`crafting:scroll:${dungeonId}:${runSeed}`));
     const chance = scrollRng();
     const pick = scrollRng();
-    const recipes = CRAFT_RECIPES.filter(recipe =>
-        recipe.learn === 'scroll' && !known.has(recipe.id) &&
-        recipe.themeTags?.some(tag => themeTags.includes(tag)),
-    ).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    const recipes = scrollRecipesFor(themeTags, known);
     const scroll = chance < BALANCE.crafting.haul.scrollChance && recipes.length > 0
         ? recipes[Math.floor(pick * recipes.length)].id
         : undefined;
@@ -106,6 +103,23 @@ export function haulFor(
         materials: [...haul].map(([itemId, qty]) => ({ itemId, qty })),
         ...(scroll ? { scroll } : {}),
     };
+}
+
+/**
+ * The recipes a clear of a dungeon with these `themeTags` can teach from a
+ * scroll: every `scroll` recipe whose themes meet the dungeon's, less the
+ * ones in `known`, sorted by id (the order `haulFor`'s pick indexes). With
+ * nothing known it is everything the dungeon can ever teach, which is what
+ * the wiki's table of recipe scrolls by dungeon lists.
+ */
+export function scrollRecipesFor(
+    themeTags: readonly ThemeTag[],
+    known: ReadonlySet<string> = new Set(),
+): CraftRecipeDef[] {
+    return CRAFT_RECIPES.filter(recipe =>
+        recipe.learn === 'scroll' && !known.has(recipe.id) &&
+        recipe.themeTags?.some(tag => themeTags.includes(tag)),
+    ).sort((a, b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 }
 
 /** The grant id one material of a haul is delivered under — once per run. */

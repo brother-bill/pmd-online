@@ -31,6 +31,7 @@ import { readFileSync } from 'node:fs';
 // No imports of its own, so it loads under strip-types (unlike item-registry).
 import { RECIPES, dishTexture } from '../src/app/shared/config/cafe/recipes.config.ts';
 import { assetBase } from './assets/asset-base.ts';
+import { defaultCdnClient, describeAnswer, isUnchecked } from './assets/cdn-retry.ts';
 
 const ASSET_BASE = assetBase();
 
@@ -140,31 +141,29 @@ if (propTextures.length < 48) {
 
 const missing: string[] = [];
 
-/** HEAD with retries — one CDN/network blip must not fail CI (see
- *  validate-dungeon-registry.ts, 2026-07-22). */
-async function headOk(url: string): Promise<boolean> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
+/** Files that never got an answer (a 429 that outlasted every wait, a 5xx, the network): not missing, and not passed either. */
+const unchecked: string[] = [];
+
+/**
+ * Requests through `scripts/assets/cdn-retry.ts`: one CDN/network blip must
+ * not fail CI (see validate-dungeon-registry.ts, 2026-07-22), so a miss counts
+ * only when it repeats, and a 429 from the CDN's rate limit is waited out.
+ */
+const cdn = defaultCdnClient();
+
+/** GET a manifest with the same retry policy. Null when it is absent or unreadable. */
+async function fetchJson<T>(url: string): Promise<T | null> {
+    const answer = await cdn.request(url, 'GET');
+    if (answer.kind === 'ok') {
         try {
-            const res = await fetch(url, { method: 'HEAD' });
-            if (res.ok) return true;
+            return (await answer.response.json()) as T;
         } catch {
-            // network throw → retry
+            return null; // unreadable: the floor check below names the manifest
         }
     }
-    return false;
-}
-
-/** GET with the same retry policy — a manifest is one request, not a HEAD. */
-async function fetchJson<T>(url: string): Promise<T | null> {
-    for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await new Promise(r => setTimeout(r, 500 * attempt));
-        try {
-            const res = await fetch(url);
-            if (res.ok) return (await res.json()) as T;
-        } catch {
-            // network throw → retry
-        }
+    if (isUnchecked(answer)) {
+        console.error(`✗ ${url}: ${describeAnswer(answer)}; run it again`);
+        process.exit(1);
     }
     return null;
 }
@@ -176,9 +175,9 @@ async function checkPaths(prefix: string, paths: string[]): Promise<void> {
     for (let i = 0; i < paths.length; i += CONCURRENCY) {
         await Promise.all(
             paths.slice(i, i + CONCURRENCY).map(async path => {
-                if (!(await headOk(`${ASSET_BASE}/${prefix}/${path}`))) {
-                    missing.push(`${prefix}/${path}`);
-                }
+                const answer = await cdn.request(`${ASSET_BASE}/${prefix}/${path}`);
+                if (answer.kind === 'absent') missing.push(`${prefix}/${path}`);
+                else if (isUnchecked(answer)) unchecked.push(`${prefix}/${path}: ${describeAnswer(answer)}`);
             }),
         );
     }
@@ -295,11 +294,15 @@ const objectSheets = await checkSheetCategory('objects');
 const bgSheets = await checkSheetCategory('bg');
 const beamCount = await checkBeams();
 
+if (unchecked.length > 0) {
+    console.error(`✗ ${unchecked.length} asset(s) could not be checked on the CDN (not missing; run it again):`);
+    for (const line of unchecked) console.error(`  - ${line}`);
+}
 if (missing.length > 0) {
     console.error(`✗ ${missing.length} asset(s) missing on the CDN:`);
     for (const path of missing) console.error(`  - ${path}`);
-    process.exit(1);
 }
+if (unchecked.length > 0 || missing.length > 0) process.exit(1);
 console.log(
     `✓ all ${itemTextures.length} item textures and ${propTextures.length} furniture props present on the CDN`,
 );
