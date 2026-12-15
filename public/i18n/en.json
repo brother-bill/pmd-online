@@ -414,6 +414,14 @@
             "go": "Enter anyway",
             "back": "Not yet"
         },
+        "alone": {
+            "title": "Set out alone?",
+            "body": "Your party is in {{where}}. Setting out here starts a run of your own. To go with them, choose Back, then Join.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "a dungeon ({{floor}})",
+            "go": "Set out alone",
+            "back": "Back"
+        },
         "rail_label": "Places to go",
         "list_label": "{{tab}}: {{total}} entries",
         "tab": {

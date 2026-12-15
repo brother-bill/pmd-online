@@ -20817,6 +20817,14 @@
             "go": "Entrar igualmente",
             "title": "¿Entrar en {{place}} con poco nivel?"
         },
+        "alone": {
+            "title": "¿Partir en solitario?",
+            "body": "Tu grupo está en {{where}}. Si partes ahora, empiezas una expedición propia. Para ir con ellos, elige Volver y luego Unirse.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "una mazmorra ({{floor}})",
+            "go": "Partir en solitario",
+            "back": "Volver"
+        },
         "view": {
             "label": "Cómo mostrar los lugares",
             "list": "Lista",
