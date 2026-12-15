@@ -2292,6 +2292,20 @@ export const BALANCE = {
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
         /**
+         * A picked picture file's largest size (doc 90 §6 step 1): anything
+         * bigger is refused from `File.size`, before a byte is read.
+         */
+        pictureFileBytes: 4 * 1024 * 1024,
+        /**
+         * The most pixels a picked picture may claim in its own header before
+         * it is decoded (PS-11). A 4 MiB PNG of one color can claim a
+         * 30,000 by 30,000 canvas, which a phone's tab dies decoding; a 48
+         * megapixel phone photo (8064 by 6048) is the largest real one.
+         */
+        pictureDecodePixels: 50_000_000,
+        /** How long one picture's decode and re-encode may take before it is called undecodable (PS-11). */
+        pictureReencodeMs: 15_000,
+        /**
          * The silence a converted Keeper scene holds where its fight was,
          * before the flash that cuts to "after the battle" (doc 90 §1.6,
          * `keeper-to-pack.ts`).
