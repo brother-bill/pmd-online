@@ -57,6 +57,12 @@ const MATE = {
     x: 100, y: 80, location: 'hub',
 };
 
+/** The index of the last item `match` accepts, or -1 (the spec project's lib is older than ES2023). */
+function lastIndexOf<T>(items: readonly T[], match: (item: T) => boolean): number {
+    for (let i = items.length - 1; i >= 0; i--) if (match(items[i])) return i;
+    return -1;
+}
+
 /** A world record, as the relay hands it over: town keys only, the pseudonym stamped. */
 const worldRecord = (name: string, location = 'hub') => ({
     name, species: 'Squirtle', badge: '⚪', location, x: 10, y: 20, dir: 'down', mv: 0,
@@ -187,7 +193,12 @@ function harness(account?: Account, ticket: () => Promise<string> = () => Promis
 
     /** Connect the world, get welcomed, and stand in `room` with `peers` there. */
     async function enterWorld(peers: { id: string; d: object }[] = [], room = 'hub') {
-        session.updateLocalStatus({ location: room as 'hub' });
+        // A region room is stood in from its map: `zone` with that `zoneId` (doc 68 §5).
+        if (room.startsWith('region:')) {
+            session.updateLocalStatus({ location: 'zone', zoneId: room, placeKey: room.slice('region:'.length) });
+        } else {
+            session.updateLocalStatus({ location: room as 'hub' });
+        }
         expect(session.joinWorld('auto')).toBe(true);
         await vi.advanceTimersByTimeAsync(0);
         socket().open();
@@ -425,11 +436,13 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             for (const frame of states) {
                 const keys = Object.keys(frame['d'] as object);
                 for (const key of keys) expect(allowed, key).toContain(key);
-                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'dungeonId', 'placeKey']) {
+                for (const partyOnly of ['floor', 'hp', 'maxHp', 'st', 'stg', 'atk', 'def', 'spa', 'spd', 'rc', 'homeOwner', 'homeRoom', 'wid', 'wld', 'mvs', 'dsv', 'ssv', 'hsv', 'dungeonId']) {
                     expect(keys).not.toContain(partyOnly);
                 }
             }
             const full = states.filter(f => f['full'] === 1).at(-1)!['d'] as Record<string, unknown>;
+            // A place key is the world's only on a region map (doc 68 §5): '' in town.
+            expect(full).toMatchObject({ zoneId: '', placeKey: '' });
             // The coat is town-public like the species (a stranger's shiny
             // shows in Zosma); the mega forme is not a town key at all.
             expect(full).toMatchObject({ location: 'north', x: 5, y: 6, name: 'Team Me', species: 'Eevee', shiny: 1 });
@@ -523,7 +536,7 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(lastFull()).toMatchObject({ hd: 315, dir: 'down-right' });
         });
 
-        it('tells the party which dungeon or place it is in, and never the world (doc 69 §8.1)', async () => {
+        it('tells the party which dungeon or place it is in, and the world neither off a region map (doc 69 §8.1, doc 68 §5)', async () => {
             const h = harness();
             await h.session.joinParty('ABCDEF');
             await h.enterWorld();
@@ -545,7 +558,8 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
                 const d = frame['d'];
                 if (d && typeof d === 'object') {
                     expect(d).not.toHaveProperty('dungeonId');
-                    expect(d).not.toHaveProperty('placeKey');
+                    // Sent, but empty: only a region map's room hears a place.
+                    if ('placeKey' in d) expect((d as Record<string, unknown>)['placeKey']).toBe('');
                 }
             }
         });
@@ -736,6 +750,59 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             ]);
         });
 
+        it('walks the square into a region map\'s room and back, one room frame each way (doc 68 §5)', async () => {
+            const h = harness();
+            await h.enterWorld();
+            const region = 'region:the-sealed-coast';
+            h.session.updateLocalStatus({ location: 'zone', zoneId: region, placeKey: 'the-sealed-coast', x: 3, y: 4 });
+            expect(h.session.inTownRoom()).toBe(true);
+            // The scene pushes every tick; standing there sends nothing more.
+            h.session.updateLocalStatus({ location: 'zone', zoneId: region, placeKey: 'the-sealed-coast', x: 5, y: 4 });
+            h.session.updateLocalStatus({ location: 'hub', placeKey: '', x: 1, y: 1 });
+            expect(h.socket().framesOf('room')).toEqual([
+                { t: 'room', key: 'hub' },
+                { t: 'room', key: region },
+                { t: 'room', key: 'hub' },
+            ]);
+            expect(h.session.inTownRoom()).toBe(true);
+        });
+
+        it('tells strangers in a region room which region, and nobody which friend area or hall (doc 68 §5)', async () => {
+            const h = harness();
+            await h.enterWorld();
+            /** Our record as the relay holds it in `key`: the room's full record, then each delta merged. */
+            const recordIn = (key: string | null): Record<string, unknown> => {
+                const frames = h.worldFrames();
+                const at = lastIndexOf(frames, f => f['t'] === 'room' && f['key'] === key);
+                const record: Record<string, unknown> = {};
+                for (const f of frames.slice(at)) if (f['t'] === 'state') Object.assign(record, f['d']);
+                return record;
+            };
+            h.session.updateLocalStatus({ location: 'zone', zoneId: 'region:the-riven-hours', placeKey: 'the-riven-hours' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(recordIn('region:the-riven-hours')).toMatchObject({
+                location: 'zone', zoneId: 'region:the-riven-hours', placeKey: 'the-riven-hours',
+            });
+
+            // The guild hall is a zone in no room. The region room hears our
+            // last step out of it (a zone with no region: off its map), and
+            // after the room frame nothing leaves; no frame ever names the hall.
+            h.session.updateLocalStatus({ location: 'zone', zoneId: 'guild-hall', placeKey: 'guild-hall' });
+            expect(h.session.inTownRoom()).toBe(false);
+            expect(h.socket().framesOf('room').at(-1)).toEqual({ t: 'room', key: null });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs * 2);
+            const frames = h.worldFrames();
+            const left = lastIndexOf(frames, f => f['t'] === 'room' && f['key'] === null);
+            expect(frames.slice(left).filter(f => f['t'] === 'state')).toEqual([]);
+            expect(recordIn('region:the-riven-hours')).toMatchObject({ location: 'zone', zoneId: '', placeKey: '' });
+            expect(JSON.stringify(frames)).not.toContain('guild-hall');
+
+            // Back on the square, the region is cleared rather than left to the relay's merge.
+            h.session.updateLocalStatus({ location: 'hub', placeKey: '' });
+            await vi.advanceTimersByTimeAsync(BALANCE.partyPresenceIntervalMs);
+            expect(recordIn('hub')).toMatchObject({ location: 'hub', zoneId: '', placeKey: '' });
+        });
+
         it('does not reconnect a socket lost while away until the player is back in town', async () => {
             const h = harness();
             await h.enterWorld();
@@ -798,6 +865,17 @@ describe('PartySessionService — world and party held at once (doc 50 §7)', ()
             expect(here.map(p => p.name)).toEqual(['Team Bolt', 'Calm Oddish #0007']);
             // Somewhere else in town, nobody.
             expect(visibleTownPeers(h.session, 'north', nobodyMuted)).toEqual([]);
+        });
+
+        it('draws a stranger on a region map, with the zone id the region scene filters on', async () => {
+            const h = harness();
+            const region = 'region:the-sealed-coast';
+            await h.enterWorld([
+                { id: 'w-eve', d: { ...worldRecord('Calm Oddish #0007', 'zone'), zoneId: region, placeKey: 'the-sealed-coast' } },
+            ], region);
+            const [eve] = visibleTownPeers(h.session, 'zone', nobodyMuted);
+            expect(eve).toMatchObject({ peerId: 'w-eve', location: 'zone', zoneId: region, placeKey: 'the-sealed-coast' });
+            expect(visibleTownPeers(h.session, 'hub', nobodyMuted)).toEqual([]);
         });
 
         it('hides a muted stranger, and never a party-mate', async () => {

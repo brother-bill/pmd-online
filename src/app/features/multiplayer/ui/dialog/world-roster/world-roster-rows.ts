@@ -7,18 +7,19 @@ import { partyTagMark, type PartyTagMark } from '../../../config/party-tag.confi
 /** Where a roster row says someone is (doc 50 §13 `roster`, §7a.5). */
 export type WorldRosterWhere =
     /**
-     * A relay room. `string`, not `WorldRoomKey`: a newer relay names rooms
-     * this build's contract may not list yet (`region:<id>`), and the label
-     * (`worldRoomLabelKey`) resolves or falls back on its own.
+     * A relay room: a town room or a region room (`region:<id>`). `string`,
+     * not `WorldRoomKey`: a newer relay may name a room this build's
+     * contract does not list yet, and the label (`worldRoomLabelKey`)
+     * resolves or falls back on its own.
      */
     | { kind: 'room'; room: string }
     /** `dungeonName` is null for an id this build's registry does not know. */
     | { kind: 'away'; dungeonName: string | null }
     /**
      * In no room and not away, but known (through our own presence or a
-     * party-mate's) to stand on a region map or in a friend area: the relay
-     * puts a `zone` in no room, so its roster entry alone reads like a plot.
-     * `placeKey` is the region id when one is known.
+     * party-mate's) to stand in a zone: the relay puts every zone but a
+     * region map (the guild hall, a friend area) in no room, so its roster
+     * entry alone reads like a plot. `placeKey` names the place when known.
      */
     | { kind: 'zone'; placeKey: string | null }
     /** In no room and not away: on their plot. */
