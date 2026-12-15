@@ -46,6 +46,8 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     [Scenes.RegionObservatory]: 'story.loading.place.zone',
     [Scenes.RegionHarrowfield]: 'story.loading.place.zone',
     [Scenes.RegionLastlight]: 'story.loading.place.zone',
+    // A story set no region names: titled by its own place.
+    [Scenes.SetHideout]: 'story.loading.place.hideout',
 };
 
 /**

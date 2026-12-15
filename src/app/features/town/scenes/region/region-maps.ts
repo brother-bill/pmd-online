@@ -1,5 +1,5 @@
 import { Scenes } from '../../../../shared/enums/scenes';
-import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
+import { CANYON_BGM, CAVESTOP_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictPoi } from '../district/district-poi';
@@ -28,6 +28,7 @@ import { REGION_PAINTINGS } from './region-paintings';
  * Phaser-free, so specs read it directly.
  */
 export interface RegionMapDef {
+    /** The region this map is (`REGIONS`), or a story set's own id, which no region has (`set-hideout`). */
     regionId: string;
     descriptor: DistrictDescriptor;
     pois: readonly DistrictPoi[];
@@ -40,17 +41,27 @@ export interface RegionMapDef {
     /**
      * This region's notice board (doc 68 §5: "a board with that region's
      * notices"): the map's `board` point and its fallback. Every region map
-     * has one.
+     * has one (`RegionPlaceMapDef`); a story set has none.
      */
-    board: RegionBoardDef;
+    board?: RegionBoardDef;
     /**
      * This region's trailhead (doc 68 §5: "that region's dungeons as doors
      * on the map"): the map's `trailhead` point, and its fallback. One per
      * map, where a path leads on out of the place; it opens Set Out Exploring
      * on this region, every dungeon of it listed there (operator, 2026-12-14:
      * one trailhead, not a door per dungeon, which these paintings have no
-     * room for).
+     * room for). Every region map has one; a story set has none.
      */
+    trailhead?: { x: number; y: number };
+}
+
+/**
+ * A region's own map, reached from the gate's **Visit**: a board and a
+ * trailhead always. A story set (`STORY_SET_MAPS`) is a `RegionMapDef`
+ * without them.
+ */
+export interface RegionPlaceMapDef extends RegionMapDef {
+    board: RegionBoardDef;
     trailhead: { x: number; y: number };
 }
 
@@ -117,11 +128,12 @@ export function regionSpringStation(region: RegionMapDef): DistrictStationDef | 
 export const REGION_BOARD_STATION = 'board';
 
 /**
- * A region's notice board as a station (`DistrictScene.districtStations`).
- * Nobody keeps it: the board is the prop (or the painting's own), and the
- * prompt stands at it.
+ * A region's notice board as a station (`DistrictScene.districtStations`),
+ * or null on a story set. Nobody keeps it: the board is the prop (or the
+ * painting's own), and the prompt stands at it.
  */
-export function regionBoardStation(region: RegionMapDef): DistrictStationDef {
+export function regionBoardStation(region: RegionMapDef): DistrictStationDef | null {
+    if (!region.board) return null;
     const { x, y, labelKey } = region.board;
     return { key: REGION_BOARD_STATION, anchor: 'board', x, y, labelKey };
 }
@@ -132,7 +144,7 @@ export function regionBoardStation(region: RegionMapDef): DistrictStationDef {
  * whole of what it posts (doc 71 §15 item 16).
  */
 export function regionBoardDialogData(region: RegionMapDef): BulletinBoardDialogData {
-    const place = region.board.place;
+    const place = region.board?.place;
     return place ? { board: place } : { regionId: region.regionId };
 }
 
@@ -146,9 +158,10 @@ export const REGION_TRAILHEAD_LABEL = 'story.region.trailhead.name';
  * A region's trailhead as a station (`DistrictScene.districtStations`): a
  * signpost nobody keeps. Pressed, it opens Set Out Exploring on the region
  * (`RegionScene.openRegionGate`), and a run chosen there is carried to the
- * square, which starts it.
+ * square, which starts it. Null on a story set.
  */
-export function regionTrailheadStation(region: RegionMapDef): DistrictStationDef {
+export function regionTrailheadStation(region: RegionMapDef): DistrictStationDef | null {
+    if (!region.trailhead) return null;
     const { x, y } = region.trailhead;
     return { key: REGION_TRAILHEAD_STATION, anchor: 'trailhead', x, y, labelKey: REGION_TRAILHEAD_LABEL };
 }
@@ -192,7 +205,7 @@ export const SALTLIGHT_LAMP_POINT = { x: 590, y: 68 } as const;
  * no props; collision from a hand-drawn mask (`author:zone-collision`), the
  * stepping stones walkable out to the lighthouse. The road home leaves west.
  */
-export const SALTLIGHT_MAP: RegionMapDef = {
+export const SALTLIGHT_MAP: RegionPlaceMapDef = {
     regionId: 'the-sealed-coast',
     descriptor: {
         key: Scenes.RegionSaltlight,
@@ -292,7 +305,7 @@ export const SALTLIGHT_MAP: RegionMapDef = {
  * 2026-11-04), `feature/region/skyreach.png`, bell and telescope painted in;
  * collision from a hand-drawn mask. The road home goes back down the stair.
  */
-export const SKYREACH_MAP: RegionMapDef = {
+export const SKYREACH_MAP: RegionPlaceMapDef = {
     regionId: 'the-spine-of-the-sky',
     descriptor: {
         key: Scenes.RegionSkyreach,
@@ -372,7 +385,7 @@ export const SKYREACH_MAP: RegionMapDef = {
  * style), `feature/region/halfturn.png`; collision authored from a colour
  * mask with the houses, trees, sundial and river cut out by hand.
  */
-export const HALFTURN_MAP: RegionMapDef = {
+export const HALFTURN_MAP: RegionPlaceMapDef = {
     regionId: 'the-riven-hours',
     descriptor: {
         key: Scenes.RegionHalfturn,
@@ -459,7 +472,7 @@ function inspectAt(id: string, anchor: string, nameKey: string, lineKey: string)
  * collision authored from a hand-drawn mask (`author:zone-collision`). The
  * road home leaves by the west path.
  */
-export const OBSERVATORY_MAP: RegionMapDef = {
+export const OBSERVATORY_MAP: RegionPlaceMapDef = {
     regionId: 'the-northern-reach',
     descriptor: {
         key: Scenes.RegionObservatory,
@@ -514,7 +527,7 @@ export const OBSERVATORY_MAP: RegionMapDef = {
  * painting (art pass 2), `feature/region/harrowfield.png`, after the A4-1a
  * backdrop; the road home leaves by the west.
  */
-export const HARROWFIELD_MAP: RegionMapDef = {
+export const HARROWFIELD_MAP: RegionPlaceMapDef = {
     regionId: 'the-hollow-crown',
     descriptor: {
         key: Scenes.RegionHarrowfield,
@@ -583,7 +596,7 @@ export const LASTLIGHT_LAMP_POINT = { x: 453, y: 177 } as const;
  * lights it in A4-2a. Its own painting (art pass 2), drawn unlit,
  * `feature/region/lastlight.png`; the road home leaves by the west.
  */
-export const LASTLIGHT_MAP: RegionMapDef = {
+export const LASTLIGHT_MAP: RegionPlaceMapDef = {
     regionId: 'the-worlds-edge',
     descriptor: {
         key: Scenes.RegionLastlight,
@@ -629,7 +642,7 @@ export const LASTLIGHT_MAP: RegionMapDef = {
     ],
 };
 
-export const REGION_MAPS: readonly RegionMapDef[] = [
+export const REGION_MAPS: readonly RegionPlaceMapDef[] = [
     SALTLIGHT_MAP,
     SKYREACH_MAP,
     HALFTURN_MAP,
@@ -637,3 +650,39 @@ export const REGION_MAPS: readonly RegionMapDef[] = [
     HARROWFIELD_MAP,
     LASTLIGHT_MAP,
 ];
+
+/**
+ * Team Rascal's hideout behind the old mill (doc 70 §14 item 7): a story
+ * set, not a region. Its own painting (PixelLab, 2026-12-15,
+ * `feature/set/hideout.png`, staged in `docs/reference/story-sets/`), the
+ * shelves along the back wall with every keepsake tagged, the cushion and
+ * its bell at the right, the door in the front wall; collision from a
+ * hand-drawn mask (`author:zone-collision`).
+ *
+ * No region names it, so the gate's **Visit** never offers it, and it has
+ * no board, no trailhead and no Spring. The square hands A3-3b and A3-4a to
+ * it (`HideoutSetScene`); the dev `enterRegion` hook reaches it too
+ * (`REGION_SCENE_KEYS`). A player left standing in it (a scene that threw)
+ * walks out by the door, south, into the square.
+ */
+export const HIDEOUT_SET_MAP: RegionMapDef = {
+    regionId: 'set-hideout',
+    descriptor: {
+        key: Scenes.SetHideout,
+        lighting: {},
+        mapJson: 'maps/set-hideout.json',
+        image: REGION_PAINTINGS[Scenes.SetHideout],
+        zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
+        bgm: CAVESTOP_BGM,
+        presence: 'zone',
+        spawnDefault: { x: 342, y: 232 },
+        stationsOnMap: true,
+        spawnFacings: { gate: 'up' },
+        exits: { mill: { ...homeExit.square, intent: 'down' } },
+    },
+    pois: [],
+};
+
+/** The story sets: maps only a story scene is handed to, never a region's own. */
+export const STORY_SET_MAPS: readonly RegionMapDef[] = [HIDEOUT_SET_MAP];

@@ -75,4 +75,11 @@ export enum Scenes {
     RegionHarrowfield = 'HarrowfieldScene',
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
+    /**
+     * Team Rascal's hideout behind the old mill (doc 70 §14 item 7): a story
+     * set, not a region. A region map's scene class with no region behind it,
+     * so the gate never offers it; the square hands A3-3b and A3-4a to it
+     * (`region-story-handoff.ts`, R85).
+     */
+    SetHideout = 'HideoutSetScene',
 }

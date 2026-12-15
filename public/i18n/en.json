@@ -13127,7 +13127,8 @@
                 "club": "The Stadium",
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "hideout": "Team Rascal's Stash"
             },
             "status": {
                 "loading": "Loading…",

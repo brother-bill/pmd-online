@@ -11304,7 +11304,8 @@
                 "club": "スタジアム",
                 "restaurant": "パッチールのカフェ",
                 "colosseum": "ガラガラのコロシアム",
-                "guildHall": "ともしびギルド"
+                "guildHall": "ともしびギルド",
+                "hideout": "チーム・ワルガキの隠し場所"
             },
             "status": {
                 "loading": "よみこみちゅう…",

@@ -40,17 +40,21 @@ import { BALANCE } from '../../../../shared/config/balance.config';
  *   lines are here; it is told at the Skyreach waystation, where it happens
  *   (`region/skyreach-long-walk-cutscene.ts`): the square hands it over.
  * - A3-3a "The empty post": Zangoose at the party post from here on.
- * - A3-3b "The stash": over the hideout painting (no walkable set, §14 item 7),
- *   with the gang, the pair and the Partner's bell on it (`STASH_STAGING`),
- *   and Nib's labels on their panel while they are read (`ctx.stash`,
- *   `stash-labels.ts`).
+ * - A3-3b "The stash": since R85 the square hands it to Team Rascal's
+ *   hideout set (`region/hideout-set-cutscenes.ts`, with these lines), which
+ *   tells it and sends the player back; `playStash` is the telling over the
+ *   hideout painting (§14 item 7) the square falls back to while the set's
+ *   painting will not load, with the gang, the pair and the Partner's bell on
+ *   it (`STASH_STAGING`), and Nib's labels on their panel while they are read
+ *   (`ctx.stash`, `stash-labels.ts`).
  * - The climb offer: the square asks whether to go up to Chime tonight; the
  *   climb is the Skyreach story run (`story-runs.config.ts`), and Chime's
  *   fall at its end plays `act3.chime` (`keeper-scenes.act3.ts`). The
  *   Partner asks it beside the walker, as Act 2's chase offer
  *   (`playSquareReask`).
- * - A3-4a "Nib": the morning after, over the hideout painting, Nib on the top
- *   shelf and the gang and the pair below it (`NIB_STAGING`); `nib-nickname`.
+ * - A3-4a "Nib": the morning after, handed to the hideout set as A3-3b is;
+ *   `playNib` is the fallback over the hideout painting, Nib on the top shelf
+ *   and the gang and the pair below it (`NIB_STAGING`); `nib-nickname`.
  *
  * Every line is a key in `ACT3_SQUARE_LINES` (the story browser's Script tab
  * imports it). Stage directions live in the play functions. The context is

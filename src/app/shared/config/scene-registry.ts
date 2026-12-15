@@ -329,6 +329,20 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         hubMenu: true,
         escOpensMenu: true,
     },
+    /**
+     * Team Rascal's hideout, a story set (doc 70 §14 item 7): a region map's
+     * class with no region behind it, so it reports itself as one does, a
+     * `zone` location whose `zoneId` is its own (`region:set-hideout`), and
+     * keeps the town menu for a player left standing in it.
+     */
+    {
+        key: Scenes.SetHideout,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

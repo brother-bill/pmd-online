@@ -21,6 +21,7 @@ import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     HALFTURN_MAP,
     HARROWFIELD_MAP,
+    HIDEOUT_SET_MAP,
     LASTLIGHT_LAMP_POINT,
     LASTLIGHT_MAP,
     OBSERVATORY_MAP,
@@ -40,7 +41,7 @@ import {
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { REGION_STORIES, readRegionStoryHandOff, standAtData, type RegionStory, type RegionStoryHandOff } from './region-story-handoff';
-import type { RegionStoryContext } from './region-story-staging';
+import type { RegionStoryContext, RegionStoryTold } from './region-story-staging';
 import { LONG_WALK_DEX_NOS, playLongWalk } from './skyreach-long-walk-cutscene';
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS } from '../district/act2-saltlight-epilogue';
 import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
@@ -52,6 +53,7 @@ import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
+import { playNibOnSet, playStashOnSet } from './hideout-set-cutscenes';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from './region-scene-keys';
@@ -68,12 +70,13 @@ const SPRING_GLOW = 0x9fe8ff;
  * How a region tells one story scene on its map (`RegionScene.regionStory`):
  * where a failure is reported, the portraits to warm (the pair are added),
  * and the scene itself, which loads its own cast's animations and resolves
- * true once told to its last line.
+ * true once told to its last line, or with the choice the player made in it
+ * (`RegionStoryTold`), which the region records with the beat.
  */
 export interface RegionStoryTelling {
     where: string;
     dexNos: readonly number[];
-    play(ctx: RegionStoryContext): Promise<boolean>;
+    play(ctx: RegionStoryContext): Promise<RegionStoryTold>;
 }
 
 /**
@@ -84,8 +87,9 @@ export interface RegionStoryTelling {
  * scenes a town map hands to a region (`region-story-handoff.ts`, R85).
  *
  * A hand-off arrival carries its story in the transition data. The region
- * plays it on that arrival (`regionStory` says how), records the beat once
- * the scene has ended (`StoryDirectorService.playedBeat`), and, for a scene
+ * plays it on that arrival (`regionStory` says how), records the choice the
+ * player made in it, if it asks one (`StoryStateService.setChoice`), and the
+ * beat once the scene has ended (`StoryDirectorService.playedBeat`), and, for a scene
  * that returns, sends the player back to where they stood at home under the
  * scene's closing fade. A scene that throws, or a visit that ends first,
  * records nothing and sends nobody anywhere: the player is left on the
@@ -112,7 +116,7 @@ export abstract class RegionScene extends DistrictScene {
     /**
      * The region's notice board (`RegionMapDef.board`), its trailhead
      * (`RegionMapDef.trailhead`), and its Luminous Spring where it has one
-     * (`RegionMapDef.spring`).
+     * (`RegionMapDef.spring`). A story set has none of the three.
      */
     protected override districtStations(): readonly DistrictStationDef[] {
         return [regionSpringStation(this.region), regionBoardStation(this.region), regionTrailheadStation(this.region)].filter(
@@ -123,11 +127,11 @@ export abstract class RegionScene extends DistrictScene {
     /**
      * The trailhead's signpost (`Sign.None`, the square's own sign sheet),
      * and the notice board's sheet for a region whose painting has no board
-     * (`notice-board-prop.ts`).
+     * (`notice-board-prop.ts`). A story set loads neither.
      */
     protected override onDistrictPreload(): void {
-        this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
-        if (this.region.board.painted) return;
+        if (this.region.trailhead) this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
+        if (!this.region.board || this.region.board.painted) return;
         preloadNoticeBoard({ load: this.load, assetUrl: path => this.assetService.getAssetUrl(path) });
     }
 
@@ -141,7 +145,7 @@ export abstract class RegionScene extends DistrictScene {
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
         if (station.key === REGION_BOARD_STATION) {
-            if (this.region.board.painted) return;
+            if (this.region.board?.painted) return;
             const board = mountNoticeBoard(this, point);
             if (board) this.registerLightingArt({ sprite: board, kind: 'actor' });
             return;
@@ -282,8 +286,11 @@ export abstract class RegionScene extends DistrictScene {
 
     /**
      * Play a handed-over story on this visit and record its beat: true once
-     * both are done. False with no cast to tell it with, when the visit
-     * ended first, or when it failed (reported). Once it has been told to its
+     * both are done. A scene that asks the player something resolves with
+     * the answer, recorded once, before the beat, as the square records its
+     * own (`hub-world.scene.ts`, A3-4a's `nib-nickname`). False with no cast
+     * to tell it with, when the visit ended first, or when it failed
+     * (reported), and then nothing is recorded. Once it has been told to its
      * end, a scene that returns sends the player home (even if the record
      * failed: the scene is over, and the home hands it off again).
      */
@@ -297,14 +304,18 @@ export abstract class RegionScene extends DistrictScene {
             const script = await this.buildStoryScript();
             if (!script || !alive()) return false;
             // Scored as its beat (`story-score.config.ts`).
-            told = (await this.playingBeat(handOff.story.beat, () =>
+            const result = await this.playingBeat(handOff.story.beat, () =>
                 this.runStoryScene(
                     script,
                     [...telling.dexNos, script.cast.hero.dexNo, script.cast.partner.dexNo],
                     () => telling.play(this.regionStoryContext(script)),
                 ),
-            )) === true;
+            );
+            const choice = typeof result === 'object' ? result.choice : null;
+            told = result === true || choice !== null;
             if (!told || !alive()) return false;
+            if (choice) await this.storyState.setChoice(choice.id, choice.value);
+            if (!alive()) return false;
             await this.storyDirector.playedBeat(handOff.story.beat, alive);
             return alive();
         } catch (error) {
@@ -353,6 +364,7 @@ export abstract class RegionScene extends DistrictScene {
             },
             restoreCamera: () => this.restoreCameraFollow(),
             map: this.storyMap,
+            stash: this.stashLabels,
         };
     }
 
@@ -553,5 +565,28 @@ export class LastlightScene extends RegionScene {
         }
         this.glow = this.core = undefined;
         super.onShutdown();
+    }
+}
+
+/**
+ * Team Rascal's hideout behind the old mill (doc 70 §14 item 7): a story
+ * set, not a region (`HIDEOUT_SET_MAP`). The gate never offers it; the
+ * square hands it A3-3b and A3-4a (R85, `hideout-set-cutscenes.ts`), then the
+ * player goes back to the square. A3-3b carries `rascal-report` for
+ * Magnemite in the doorway; A3-4a resolves with Nib's nickname
+ * (`nib-nickname`), which the region records before the beat.
+ */
+export class HideoutSetScene extends RegionScene {
+    constructor() {
+        super(HIDEOUT_SET_MAP);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat === ACT3_BEATS.stash) {
+            const { rascalReport } = story;
+            return { where: 'hideout/stash', dexNos: ACT3_SQUARE_DEX_NOS, play: ctx => playStashOnSet(ctx, { rascalReport }) };
+        }
+        if (story.beat === ACT3_BEATS.nib) return { where: 'hideout/nib', dexNos: ACT3_SQUARE_DEX_NOS, play: playNibOnSet };
+        return null;
     }
 }

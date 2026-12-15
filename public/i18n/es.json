@@ -11304,7 +11304,8 @@
                 "club": "El Estadio",
                 "restaurant": "Café de Spinda",
                 "colosseum": "Coliseo de Marowak",
-                "guildHall": "Gremio de los Fareros"
+                "guildHall": "Gremio de los Fareros",
+                "hideout": "Alijo del Equipo Granuja"
             },
             "status": {
                 "loading": "Cargando…",
