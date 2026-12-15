@@ -603,7 +603,7 @@
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/features/wiki/wiki.content.ts": {
-            "count": 1402,
+            "count": 1403,
             "reason": "data-known: the wiki is English by design (its host sets lang=\"en\")"
         },
         "src/app/shared/config/balance.config.ts": {
@@ -759,7 +759,7 @@
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-damage.ts": {
-            "count": 7,
+            "count": 9,
             "reason": "data-known: move, ability and IQ data (owner 2026-12-03: moves stay English; the rest is #5348)"
         },
         "src/app/shared/lib/pokemon-data/pmd-iq-data.generated.ts": {

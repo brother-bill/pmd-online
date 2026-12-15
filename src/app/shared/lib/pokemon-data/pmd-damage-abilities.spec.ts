@@ -94,16 +94,16 @@ describe('two abilities, one calc slot', () => {
         // Geodude's Sp. Def is under its Defense, so Download raises the
         // special side: Ice Beam (not Porygon-Z's type, so Adaptability adds
         // nothing) lands half again as hard, and Tackle does not.
-        const ice = (abilities: string[]) => hit('Porygon-Z', 'Geodude', 'Ice Beam', { attacker: abilities });
+        const ice = (abilities: readonly string[]) => hit('Porygon-Z', 'Geodude', 'Ice Beam', { attacker: abilities });
         expect(ice(eosAbilities('Porygon-Z')) / ice(['Adaptability'])).toBeCloseTo(1.5, 1);
         expect(ice(eosAbilities('Porygon-Z'))).toBe(ice(['Download']));
-        const tackle = (abilities: string[]) => hit('Porygon-Z', 'Geodude', 'Tackle', { attacker: abilities });
+        const tackle = (abilities: readonly string[]) => hit('Porygon-Z', 'Geodude', 'Tackle', { attacker: abilities });
         expect(tackle(['Download'])).toBe(tackle([]));
         // Against a body whose Defense is the lower, the physical side.
-        const scratch = (abilities: string[]) => hit('Porygon-Z', 'Chansey', 'Tackle', { attacker: abilities });
+        const scratch = (abilities: readonly string[]) => hit('Porygon-Z', 'Chansey', 'Tackle', { attacker: abilities });
         expect(scratch(['Download']) / scratch([])).toBeCloseTo(1.5, 1);
         // Adaptability still doubles its own type beside Download.
-        const own = (abilities: string[]) => hit('Porygon-Z', 'Chansey', 'Tri Attack', { attacker: abilities });
+        const own = (abilities: readonly string[]) => hit('Porygon-Z', 'Chansey', 'Tri Attack', { attacker: abilities });
         expect(own(eosAbilities('Porygon-Z')) / own(['Download'])).toBeCloseTo(4 / 3, 1);
     });
 
