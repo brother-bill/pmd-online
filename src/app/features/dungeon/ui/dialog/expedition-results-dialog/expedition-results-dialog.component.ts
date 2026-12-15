@@ -85,6 +85,12 @@ export interface ExpeditionResultsData {
     /** Total item count lost to the collapse penalty. */
     lootLostQty: number;
     /**
+     * The collapse cut took a carried Egg (doc 91 §2.4, owner's Q1 answer B):
+     * counted in `lootLostQty` like any item, and named on a line of its own,
+     * since the player walked it.
+     */
+    eggLost?: boolean;
+    /**
      * Thievery (doc 30 §1.3): Poké value walked off with from a dungeon
      * Kecleon shop, and the rank points the guild docked for it.
      */
@@ -156,6 +162,9 @@ export interface ExpeditionResultsData {
                 }
                 @if (data.lootLostQty > 0) {
                 <li class="loss">{{ t('story.results.items-lost', { count: data.lootLostQty }) }}</li>
+                }
+                @if (data.eggLost) {
+                <li class="loss">{{ t('story.results.egg-lost') }}</li>
                 }
                 @if ((data.stolenValue ?? 0) > 0) {
                 <li class="loss">
