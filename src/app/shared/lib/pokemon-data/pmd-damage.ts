@@ -848,8 +848,9 @@ function abilityList(list: readonly string[] | undefined, single: string | undef
 }
 
 /**
- * Abilities this file applies by hand, off the whole list: the calc never
- * needs to hold one of them, so the one ability it holds is another.
+ * Abilities this file applies by hand, off the whole list, or the combat
+ * resolver applies before a hit is rolled: the calc never needs to hold one
+ * of them, so the one ability it holds is another.
  */
 const APPLIED_HERE: ReadonlySet<string> = new Set([
     'blaze', 'torrent', 'overgrow', 'swarm', 'guts', 'marvelscale', 'intimidate',
@@ -866,6 +867,13 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // the wiki's calculator and the calc's one slot stays free for a
     // partner ability (ability audit, 2026-12-07).
     'thickfat',
+    // Turned away by the combat resolver (`abilityTurnsQuickMove`, #6486):
+    // a quick move a foe aims at the holder or a teammate near it does
+    // nothing at all. The calc's own rule zeroed only the damage of a
+    // priority hit into the holder, and left the rest of the move to land.
+    'armortail',
+    'dazzling',
+    'queenlymajesty',
 ]);
 
 /**

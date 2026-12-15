@@ -18774,7 +18774,10 @@
                 "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!",
                 "unnerved": "¡{{ability}} de {{source}} pone tan nervioso a {{name}} que no puede comerse {{item}}!",
                 "ripen": "¡{{ability}} de {{name}} hizo madurar {{item}}!",
-                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!"
+                "cud-chew": "¡{{ability}} de {{name}} le hizo volver a masticar {{item}}! ¡Se lo comió otra vez!",
+                "quick-move-turned": "¡{{ability}} de {{source}} apartó el rápido {{move}} de {{name}}!",
+                "quick-move-dark": "¡{{name}} es de tipo Siniestro, así que {{move}} con {{ability}} de {{source}} no le afectó!",
+                "quick-move": "¡{{ability}} de {{name}} hizo rápido {{move}}! ¡Puede actuar otra vez!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
