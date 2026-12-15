@@ -7,16 +7,17 @@
  * required for Act 2, and nothing reads these beats as a gate yet.
  *
  * - **The Kecleon brothers' dinner** (the square): the next square entry
- *   after the act card, for a Kecleon customer. Doc 68 makes it conditional
- *   on the Kecleon board quest (`kecleon-messages`), which is not built, so
- *   the gate is the nearest fact the save already records:
- *   `square.post-intro`, the first time the player opened the trade post,
- *   whose Charter keeper is Kecleon and whose reference stall is Kecleon
- *   Imports (`KECLEON_CUSTOMER_GATE`). The beat is optional, and once Act 3's
+ *   after the act card, if the team carried both messages (doc 68 §2.7).
+ *   That is the Kecleon board quest (`kecleon-messages`), two story quests
+ *   from Jirachi's day 2 on (`story-quests.ts`), whose second claim records
+ *   `KECLEON_MESSAGES_BEAT` (`KECLEON_CUSTOMER_GATE`). Until 2026-12-14 the
+ *   gate stood in with `square.post-intro`, the first time the player opened
+ *   the trade post; a save that played the dinner then keeps it, since a
+ *   played beat is never taken back. The beat is optional, and once Act 3's
  *   opener (`act3.square-skips`) has played without it, it is never due:
  *   that scene and Act 4's festival each have a "the brothers stayed apart"
  *   line for a save without the dinner. Its priority sits above that opener
- *   so a customer always sees the dinner first.
+ *   so a save that carried both messages always sees the dinner first.
  * - **Ampharos goes to Saltlight**: told from the Landing over the
  *   `saltlight-dusk` painting, the same staging A2-1a uses. Saltlight has
  *   its own map (`SaltlightScene`, `region-saltlight`), which draws the lamp
@@ -47,11 +48,19 @@ import { ACT3_BEATS } from './act3.campaign';
 export const ACT2_EPILOGUE_GATE: Gate = { kind: 'beat', beat: 'act2.complete' };
 
 /**
- * "This player has been a Kecleon customer": they have opened the trade post,
- * Kecleon's counter (`TOWN_FEATURES` row `post`, keeper Kecleon). Its one
- * writer is `LandingScene.openTradePost`.
+ * The beat the Kecleon board quest's second leg records when claimed (doc
+ * 68 §2.9's `kecleon-messages`: the team carried a message both ways). A
+ * beat no campaign owns; `kecleon-messages-back` in `story-quests.ts` names
+ * it as its `setsBeat`.
  */
-export const KECLEON_CUSTOMER_GATE: Gate = { kind: 'beat', beat: 'square.post-intro' };
+export const KECLEON_MESSAGES_BEAT = 'quest.kecleon-messages';
+
+/**
+ * "The team carried both messages": the Kecleon board quest's second leg was
+ * claimed (`kecleon-messages-back`, whose `setsBeat` is the one writer of
+ * `KECLEON_MESSAGES_BEAT`, through `StoryQuestService.recordClaim`).
+ */
+export const KECLEON_CUSTOMER_GATE: Gate = { kind: 'beat', beat: KECLEON_MESSAGES_BEAT };
 
 export const KECLEON_DINNER_BEAT = 'act2.epilogue.kecleon-dinner';
 export const SALTLIGHT_EPILOGUE_BEAT = 'act2.epilogue.saltlight';

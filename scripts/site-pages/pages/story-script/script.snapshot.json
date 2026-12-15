@@ -2809,7 +2809,7 @@
             {"kind":"line","depth":0,"speaker":"Mewtwo","key":"story.keeper.mewtwo.heard.outro.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.keeper.reward.revisit"}
         ]},
-        {"id": "act2-epilogue-kecleon-dinner", "title": "Epilogue: the Kecleon brothers' dinner", "where": "The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save that has opened the trade post (square.post-intro, standing in for the Kecleon board quest), and never once A3-0a has played.", "rows": [
+        {"id": "act2-epilogue-kecleon-dinner", "title": "Epilogue: the Kecleon brothers' dinner", "where": "The square at dusk, the first entry after the act card (A2-5e, the epilogue campaign; act2-kecleon-dinner.ts). Only for a save whose team carried both messages, the Kecleon board quest (kecleon-messages: claiming the second leg records quest.kecleon-messages), and never once A3-0a has played.", "rows": [
             {"kind":"direction","depth":0,"text":"Dusk. The camera on the green Kecleon's counter; one table in front of the brothers' stall."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act2.epilogue.dinner.open.1"},
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act2.epilogue.dinner.kecleon.1"},
@@ -2874,7 +2874,7 @@
             {"kind":"line","depth":0,"speaker":"Kecleon","key":"story.act3.skips.side.4"},
             {"kind":"direction","depth":0,"text":"Another shake, and a flicker: each brother is back behind his own counter."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act3.skips.back.1"},
-            {"kind":"condition","depth":0,"text":"After the Kecleon dinner (A2-5e; stands in for kecleon-messages)"},
+            {"kind":"condition","depth":0,"text":"After the Kecleon dinner (A2-5e, played once kecleon-messages was carried both ways)"},
             {"kind":"line","depth":1,"speaker":"Kecleon","key":"story.act3.skips.dinner.1"},
             {"kind":"line","depth":1,"speaker":"Kecleon","key":"story.act3.skips.dinner.2"},
             {"kind":"condition","depth":0,"text":"Otherwise"},

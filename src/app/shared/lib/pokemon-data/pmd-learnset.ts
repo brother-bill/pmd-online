@@ -1,4 +1,5 @@
 import { PMD_LEARNSET } from './pmd-learnset.generated';
+import { pmdGenerations } from './pmd-generations';
 import { getPMDSpecies } from './pmd-species-adapter';
 
 /**
@@ -83,6 +84,114 @@ export function pmdDefaultMoveset(speciesName: string, level: number, keep = 4):
     const moves = ls.filter(([lv]) => lv <= level).map(([, m]) => m);
     if (!moves.length) return null;
 
+    const kept: string[] = [];
+    const seen = new Set<string>();
+    for (let i = moves.length - 1; i >= 0 && kept.length < keep; i--) {
+        const id = moveId(moves[i]);
+        if (seen.has(id)) continue;
+        seen.add(id);
+        kept.push(moves[i]);
+    }
+    return kept.reverse();
+}
+
+// ── Modern level-up learnsets (#6785, owner 2026-12-14) ───────────────────
+//
+// The source that replaces the Explorers of Sky table above. Part 1 adds it
+// beside the old one and changes no caller; the EoS helpers stay until their
+// callers move over and a cleanup ticket deletes them.
+
+/** One level-up row: `[level, move name]`, level 0 being "on evolving". */
+export type LevelUpRow = readonly [number, string];
+
+/** A level-up source in @pkmn's learnset notation: `9L49` = gen 9, level 49. */
+const LEVEL_UP_SOURCE = /^(\d)L(\d+)$/;
+
+/** `${genNum}:${species id}` → the list, so each species is read once a generation. */
+const levelUpCache = new Map<string, Promise<readonly LevelUpRow[]>>();
+
+/**
+ * A species' level-up moves from the NEWEST generation (at or below
+ * `genNum`) whose games teach it anything by level: Gardevoir's
+ * Scarlet/Violet list, Lopunny's Sword/Shield one (it is not in
+ * Scarlet/Violet), Chatot's from generation 7. Only that generation's `NL`
+ * sources are read, one row per source (a move listed at two levels is two
+ * rows), sorted by level with a stable sort, so moves sharing a level keep
+ * the dex's own key order, as the gen 5+ path in `entity-stats-factory.ts`
+ * does. Level 0 (learned on evolving) stays a row at 0.
+ *
+ * A form whose own learnset teaches nothing by level (Deoxys-Attack,
+ * Rotom-Wash, Shaymin-Sky) reads its base species (`changesFrom`, else
+ * `baseSpecies`); a form with a list of its own (Wormadam-Sandy, Alolan
+ * Raichu) keeps it. A move the dex does not hold is left out, since it has
+ * no name to give. An unknown species is `[]`.
+ */
+export function levelUpLearnset(speciesName: string, genNum = 9): Promise<readonly LevelUpRow[]> {
+    const gen = pmdGenerations.get(genNum);
+    const species = gen.species.get(speciesName);
+    if (!species) return Promise.resolve([]);
+    const key = `${genNum}:${species.id}`;
+    let cached = levelUpCache.get(key);
+    if (!cached) {
+        cached = readLevelUpLearnset(gen, species.id, genNum).then(list => {
+            if (list.length > 0) return list;
+            const base = species.changesFrom ?? species.baseSpecies;
+            return base && base !== species.name ? levelUpLearnset(base, genNum) : list;
+        });
+        levelUpCache.set(key, cached);
+    }
+    return cached;
+}
+
+type PmdGeneration = ReturnType<typeof pmdGenerations.get>;
+
+/** The species' own newest level-up list, with no fallback; `[]` when it has none. */
+async function readLevelUpLearnset(
+    gen: PmdGeneration,
+    speciesId: string,
+    genNum: number,
+): Promise<readonly LevelUpRow[]> {
+    const learnset = (await gen.learnsets.get(speciesId))?.learnset;
+    if (!learnset) return [];
+
+    let newest = 0;
+    for (const sources of Object.values(learnset)) {
+        for (const source of sources) {
+            const match = LEVEL_UP_SOURCE.exec(source);
+            if (!match) continue;
+            const sourceGen = Number(match[1]);
+            if (sourceGen <= genNum && sourceGen > newest) newest = sourceGen;
+        }
+    }
+    if (newest === 0) return [];
+
+    const rows: LevelUpRow[] = [];
+    for (const [moveId, sources] of Object.entries(learnset)) {
+        const move = gen.moves.get(moveId);
+        if (!move) continue;
+        for (const source of sources) {
+            const match = LEVEL_UP_SOURCE.exec(source);
+            if (match && Number(match[1]) === newest) rows.push([Number(match[2]), move.name]);
+        }
+    }
+    // Array.prototype.sort is stable: one level keeps the dex's key order.
+    return Object.freeze(rows.sort((a, b) => a[0] - b[0]));
+}
+
+/** Moves a list teaches at EXACTLY `level`, in the list's order. */
+export function movesLearnedAt(list: readonly LevelUpRow[], level: number): string[] {
+    return list.filter(([lv]) => lv === level).map(([, move]) => move);
+}
+
+/**
+ * A starting moveset from a list: the most-recently-learned DISTINCT moves
+ * at or below `level` (up to `keep`), in ascending learn order, a repeated
+ * move sitting at its latest level. The same walk as `pmdDefaultMoveset`
+ * (see its comment), over a list instead of the EoS table. `[]` when the
+ * list teaches nothing by `level`.
+ */
+export function defaultMovesetFrom(list: readonly LevelUpRow[], level: number, keep = 4): string[] {
+    const moves = list.filter(([lv]) => lv <= level).map(([, move]) => move);
     const kept: string[] = [];
     const seen = new Set<string>();
     for (let i = moves.length - 1; i >= 0 && kept.length < keep; i--) {
