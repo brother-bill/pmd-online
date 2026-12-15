@@ -255,6 +255,7 @@ import {
     type OldWellLook,
 } from './square-old-well';
 import type { SleeperIdentity } from './square-sleeper';
+import { CHALK_STAR_BEAT, CHALK_STAR_KEY, chalkStarInteractable, chalkStarShown, mountChalkStar } from './square-chalk-star';
 import {
     JIRACHI,
     JIRACHI_ASLEEP_LINE_KEY,
@@ -598,6 +599,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private oldWellLook?: OldWellLook;
     /** Ho-Oh's cracked bell on the well's post (`square-old-well.ts`), once hung. */
     private crackedBell?: Phaser.GameObjects.Image;
+    /** The chalk star on the crossroads stone after Act 4's epilogue (`square-chalk-star.ts`, A4-7e). */
+    private chalkStar?: Phaser.GameObjects.Graphics;
     /** The line the mounted Jirachi mumbles (it is remounted when the Week moves on). */
     private jirachiSleeperLine?: string;
     /** The square visit (`hubVisitId`) that last pushed the Lantern Festival (`maybePushFestival`). */
@@ -889,6 +892,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         this.jirachiSleeper?.destroy();
         this.jirachiSleeper = undefined;
         this.jirachiSleeperLine = undefined;
+        this.chalkStar?.destroy();
+        this.chalkStar = undefined;
         this.oldWell?.destroy();
         this.oldWell = undefined;
         this.oldWellLook = undefined;
@@ -1825,6 +1830,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         super.setStationSittersVisible(visible);
         this.sleeper?.setVisible(visible);
         this.jirachiSleeper?.setVisible(visible);
+        this.chalkStar?.setVisible(visible);
         for (const [, body] of this.interactables.bodies()) {
             body.sprite.setVisible(visible);
             body.shadow.setVisible(visible);
@@ -3286,6 +3292,9 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         // Jirachi sleeps on the crossroads stone while the Week runs, which
         // includes the entry whose day-scene just put it there.
         if (alive()) void this.refreshJirachiSleeper();
+        // The chalk star where Jirachi slept, from the end of Act 4's
+        // epilogue on, which includes the entry whose scene ends it (A4-7e).
+        if (alive()) void this.refreshChalkStar();
         // The Old Well in the plaza's corner: gray from Team Alakazam's map, its colour back on day 7.
         if (alive()) void this.refreshOldWell();
         // Movement 3's two weathers, rain or sun by game day, until the Clash
@@ -4219,11 +4228,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return point ? { x: point.x, y: point.y } : null;
     }
 
-    /**
-     * Jirachi on the crossroads stone between the Week's scenes: up while
-     * the Week runs (day 1 played, day 7 not), gone otherwise. Re-read on
-     * every square entry, after the entry's story beat.
-     */
     /** The Old Well's look on this entry (`square-old-well.ts`); redrawn only when it changes. */
     private async refreshOldWell(): Promise<void> {
         const visitId = this.hubVisitId;
@@ -4276,6 +4280,42 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         }
     }
 
+    /**
+     * The chalk star on the crossroads stone (doc 71 §10, A4-7e): drawn once
+     * Act 4's epilogue is complete, on Jirachi's spot (`SquareLayout.jirachiStone`),
+     * which the Week left free. Drawn once a visit; taken down if the beat is
+     * gone (the dev tools' story reset).
+     */
+    private async refreshChalkStar(): Promise<void> {
+        const visitId = this.hubVisitId;
+        const current = () => this.scene.isActive() && visitId === this.hubVisitId;
+        try {
+            const done = await this.storyState.hasBeat(CHALK_STAR_BEAT);
+            if (!current()) return;
+            const shown = chalkStarShown(new Set(done ? [CHALK_STAR_BEAT] : []));
+            if (!shown) {
+                if (this.chalkStar) {
+                    this.interactables.remove(CHALK_STAR_KEY);
+                    this.chalkStar.destroy();
+                    this.chalkStar = undefined;
+                }
+                return;
+            }
+            if (this.chalkStar) return;
+            const stone = this.layout.jirachiStone;
+            this.chalkStar = mountChalkStar(this, stone);
+            if (this.cutsceneActive) this.chalkStar.setVisible(false);
+            this.addInteractable(chalkStarInteractable(stone));
+        } catch (error) {
+            this.crashReports.reportRejection('hub/chalk-star')(error);
+        }
+    }
+
+    /**
+     * Jirachi on the crossroads stone between the Week's scenes: up while
+     * the Week runs (day 1 played, day 7 not), gone otherwise. Re-read on
+     * every square entry, after the entry's story beat.
+     */
     private async refreshJirachiSleeper(): Promise<void> {
         const visitId = this.hubVisitId;
         const current = () => this.scene.isActive() && visitId === this.hubVisitId;

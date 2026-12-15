@@ -3971,6 +3971,11 @@
                     "1": "Clear water rushes under the bridge on its way south. Smooth pebbles shine on the riverbed.",
                     "2": "The sound of the water drowns out the square's chatter for a moment.",
                     "name": "River"
+                },
+                "chalk-star": {
+                    "1": "Someone has drawn a small star in chalk on the stone where Jirachi slept.",
+                    "2": "Nobody says who drew it.",
+                    "name": "Chalk Star"
                 }
             },
             "sleeper": {
