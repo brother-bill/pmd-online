@@ -10518,6 +10518,26 @@
                     "2": "Arcanine: “Así que las leyendas viven. Guardad bien ese saber, joven equipo.”"
                 }
             },
+            "kecleon-messages-out": {
+                "intro": {
+                    "1": "Kecleon verde: “Mi hermano ha subido al Monte Trueno a comprar MT. Ha dado la vuelta por el banco para no pasar por delante de mi mostrador.”",
+                    "2": "Kecleon verde: “Llevadle una Manzana. Decidle… el jueves. Cena. Gratis. …Gratis. (No le digáis que fue idea mía. Decid que fue idea del puesto.)”"
+                },
+                "outro": {
+                    "1": "En la montaña, el Kecleon morado le da dos vueltas a la Manzana y luego la envuelve como envuelve una MT.",
+                    "2": "Kecleon morado: “El jueves. Nunca en la vida ha puesto un día. Un día es una decisión. …Lo pensaré en mi mostrador. Es donde pienso.”"
+                }
+            },
+            "kecleon-messages-back": {
+                "intro": {
+                    "1": "Kecleon morado: “Yo vuelvo a casa y mi hermano se va. Al Bosque Diminuto, a coger Bayas Aranja. Cuando está nervioso, coge bayas.”",
+                    "2": "Kecleon morado: “Llevadle una Baya Aranja. Decidle que sí. Decidle que llevaré las manzanas picantes. …No. Solo el sí.”"
+                },
+                "outro": {
+                    "1": "En el Bosque Diminuto, el Kecleon verde mira la Baya Aranja a contraluz, dice que está magullada y se la queda de todos modos.",
+                    "2": "Kecleon verde: “Sí. Ha dicho que sí. …Sí. Me hará falta otra silla. Y una mesa. ¿Tengo yo una mesa?”"
+                }
+            },
             "regi-cipher-rock": {
                 "intro": {
                     "1": "Baltoy: “La cámara del gólem de roca está cubierta de una escritura de puntos que nadie sabe leer…”",
@@ -16655,6 +16675,8 @@
             "beasts-thunder-relic": "Lo que dejó la tormenta",
             "beasts-crater-rescue": "Humo sobre el cráter",
             "beasts-north-wind": "El agua que purifica",
+            "kecleon-messages-out": "Un recado para mi hermano",
+            "kecleon-messages-back": "La respuesta",
             "regi-cipher-rock": "El braille del muro",
             "regi-cipher-ice": "Un erudito sobre hielo fino",
             "regi-cipher-steel": "El ladrón de la cámara",
@@ -18745,7 +18767,10 @@
                 "pickup": "¡{{name}} recogió {{item}}!",
                 "bad-dreams": "¡{{name}} sufre por {{ability}} de {{source}}!",
                 "liquid-ooze": "¡{{name}} absorbió {{ability}} de {{source}}!",
-                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!"
+                "terrified": "¡{{ability}} de {{name}} le jugó una mala pasada! ¡Está aterrorizado!",
+                "avoided-teammate": "¡{{ability}} de {{name}} anticipó el movimiento de su compañero y no sufrió daño!",
+                "cured-teammate": "¡{{ability}} de {{source}} curó el estado de {{name}}!",
+                "healed-teammate": "¡{{ability}} de {{source}} devolvió {{amount}} PS a {{name}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -20798,6 +20823,14 @@
             "back": "Todavía no",
             "go": "Entrar igualmente",
             "title": "¿Entrar en {{place}} con poco nivel?"
+        },
+        "alone": {
+            "title": "¿Partir en solitario?",
+            "body": "Tu grupo está en {{where}}. Si partes ahora, empiezas una expedición propia. Para ir con ellos, elige Volver y luego Unirse.",
+            "place": "{{place}} ({{floor}})",
+            "somewhere": "una mazmorra ({{floor}})",
+            "go": "Partir en solitario",
+            "back": "Volver"
         },
         "view": {
             "label": "Cómo mostrar los lugares",

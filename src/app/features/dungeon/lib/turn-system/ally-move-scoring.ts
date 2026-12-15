@@ -68,7 +68,13 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import type { MoveDamageRule, PMDMove } from '../../../../shared/lib/pokemon-data';
 import { PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
-import { abilityAbsorbs, abilityBlocksMoveFlag, abilityIgnoresRecoil, hasActiveAbility } from './ability-engine';
+import {
+    abilityAbsorbs,
+    abilityBlocksMoveFlag,
+    abilityIgnoresRecoil,
+    abilityTeamAccuracyScalar,
+    hasActiveAbility,
+} from './ability-engine';
 import { REGULAR_ATTACK_MOVE } from './regular-attack-move';
 import { areHostile } from './entity-queries';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
@@ -227,7 +233,14 @@ export function estimateStrike(
     }
     const perStrike = weights > 0 ? total / weights : 0;
     const landed = perStrike * expectedStrikes(moveName);
-    const hitChance = strikeHitChance(ownAccuracy, attacker, target, weather, typeless ? undefined : move.id);
+    const hitChance = strikeHitChance(
+        ownAccuracy,
+        attacker,
+        target,
+        weather,
+        typeless ? undefined : move.id,
+        abilityTeamAccuracyScalar(attacker, context.getFloorBodies?.() ?? []),
+    );
     return { landed, hitChance, expected: landed * hitChance, effectiveness };
 }
 

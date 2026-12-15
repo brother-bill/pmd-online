@@ -146,6 +146,10 @@ export function strikeIsSureHit(moveAccuracy: number, attacker: DungeonEntity): 
  *
  * `moveId` names the move for the weather's accuracy stages (Thunder in
  * sun: `weatherAccuracyStages`); without it the weather moves no stage.
+ * `accuracyScalar` is a team ability's scale on the chance (Victory Star,
+ * `abilityTeamAccuracyScalar`), read by the caller because who stands near
+ * the attacker is the board's question; it is applied with or without No
+ * Guard, since it is no stage.
  *
  * Held to 1 at the top. The roll is `rng() < p` with `rng()` in [0, 1), so a
  * chance above 1 and a chance of exactly 1 always hit alike.
@@ -156,6 +160,7 @@ export function strikeHitChance(
     target: DungeonEntity,
     weather?: string | null,
     moveId?: string,
+    accuracyScalar = 1,
 ): number {
     if (strikeIsSureHit(moveAccuracy, attacker)) return 1;
 
@@ -167,6 +172,7 @@ export function strikeHitChance(
     if (attackerNoGuard || targetNoGuard) {
         return clamp01(
             (moveAccuracy / 100) *
+                accuracyScalar *
                 (attackerNoGuard ? 1 : iqAccuracyMultiplier(attacker)) *
                 (targetNoGuard ? 1 : iqAccuracyPenalty(target)),
         );
@@ -205,6 +211,7 @@ export function strikeHitChance(
     // skills (Quick Dodger / Clutch Performer / Concentrator) adjust it.
     return clamp01(
         ((moveAccuracy * accMultiplier) / evaMultiplier / 100) *
+            accuracyScalar *
             iqAccuracyMultiplier(attacker) *
             iqAccuracyPenalty(target),
     );

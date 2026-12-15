@@ -15,7 +15,10 @@ import {
     abilityStatusBleed,
     abilityStatusDuration,
     abilityBypassesScreens,
+    abilityTeamCurer,
+    abilityTeamVeilAgainstStatus,
 } from './ability-engine';
+import { MAJOR_STATUSES_AND_DROWSY } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { iqBlocksStatus, iqStatusDurationBonus } from './iq-skills';
 import { isOppositeGender } from './gender';
 import type { ApplyStatusOptions, DungeonEntity, EntityStatus } from './entity-types';
@@ -88,6 +91,12 @@ export interface StatusTickEnv {
      * behaviour the sourced states already have when `env` is absent.
      */
     getWeather?(): string | null;
+    /**
+     * Everyone standing on the floor (`TurnEngineContext.getFloorBodies`),
+     * for Healer: a teammate near the ticking body may cure it. Without it
+     * Healer never fires, as Hydration never does without `getWeather`.
+     */
+    getFloorBodies?(): readonly DungeonEntity[];
 }
 
 /**
@@ -1749,13 +1758,18 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
  * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
- * and IQ immunity, Safeguard (majors only: Yawn lands, its eventual sleep
- * does not; an Infiltrator `source` passes it), the same state already up, and one major at a time.
+ * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
+ * body or a teammate near it), Safeguard (majors only: Yawn lands, its
+ * eventual sleep does not; an Infiltrator `source` passes it), the same
+ * state already up, and one major at a time.
  *
  * `source` is whoever would inflict it and `data` the state's own payload
  * (the Encore'd or Disabled move name), as `apply` takes them. `weather` is
  * the floor's sky, for an immunity that holds only under one (Leaf Guard in
- * sun); `apply` reads it off `StatusEngine.getWeather`.
+ * sun); `apply` reads it off `StatusEngine.getWeather`. `floorBodies` is
+ * everyone standing on the floor, where a veiling teammate is looked for;
+ * `apply` reads it off `StatusEngine.getFloorBodies`, and without it only
+ * the body's own veil holds.
  */
 export function statusRefused(
     entity: DungeonEntity,
@@ -1763,6 +1777,7 @@ export function statusRefused(
     source?: DungeonEntity,
     data?: EntityStatus['data'],
     weather?: string | null,
+    floorBodies: readonly DungeonEntity[] = [],
 ): boolean {
     const meta = STATUS_META[type];
     if (type === 'infatuation' && !(source && isOppositeGender(source, entity))) return true;
@@ -1787,6 +1802,7 @@ export function statusRefused(
     if (isItemImmune(entity, type)) return true;
     if (abilityBlocksStatus(entity, type, weather)) return true;
     if (iqBlocksStatus(entity, type)) return true;
+    if (abilityTeamVeilAgainstStatus(entity, type, source, floorBodies)) return true;
     // Safeguard blocks majors only: Yawn lands, its eventual sleep does not.
     // An Infiltrator source passes it.
     if (meta.major && hasStatus(entity, 'safeguard') && !abilityBypassesScreens(source, entity)) return true;
@@ -1821,6 +1837,13 @@ export class StatusEngine {
      * immunity never holds, as Hydration never fires without its `env`.
      */
     getWeather?: () => string | null | undefined;
+
+    /**
+     * Everyone standing on the floor where a status lands, for the team
+     * veils (`statusRefused`'s `floorBodies`). The turn engine sets it;
+     * unset, only a body's own veil holds.
+     */
+    getFloorBodies?: () => readonly DungeonEntity[];
 
     private redrawIndicator(entity: DungeonEntity, statuses: EntityStatus[]): void {
         if (this.showIndicator) this.showIndicator(entity, statuses);
@@ -1858,7 +1881,7 @@ export class StatusEngine {
             return false;
         };
 
-        if (statusRefused(entity, type, source, data, this.getWeather?.())) return refuse();
+        if (statusRefused(entity, type, source, data, this.getWeather?.(), this.getFloorBodies?.())) return refuse();
 
         entity.statuses ??= [];
         // Nightmare and Sleepless take the sleep they supersede OFF (see
@@ -1978,13 +2001,21 @@ export class StatusEngine {
             return { damage: 0 };
         }
 
+        // Healer: a teammate near the body may cure its harmful status. The
+        // draw is behind the ability's gate (a holder in reach and something
+        // to cure), on the same owner-local stream as Shed Skin, so whoever
+        // ticks this body rolls it: a party member's Healer cures the leader
+        // on the leader's own client. Only the harmful statuses come off,
+        // and the tick goes on with whatever is left.
+        this.healerCure(entity, statuses, addMessage, env);
+
         let damage = 0;
         const expired: StatusType[] = [];
         let lethalSource: LogLine | undefined;
         // Asked once per tick, not per status: one body, one multiplier.
         const scale = env?.tickDamageScale?.(entity) ?? 1;
 
-        for (const status of statuses) {
+        for (const status of entity.statuses ?? []) {
             const dot = DOT_TABLE[status.type];
             if (dot) {
                 status.data ??= {};
@@ -2434,6 +2465,27 @@ export class StatusEngine {
             this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
         }
+    }
+
+    /** Healer's roll for `entity` (see `tickStatuses`). True when it cured. */
+    private healerCure(
+        entity: DungeonEntity,
+        statuses: readonly EntityStatus[],
+        addMessage: AddMessage | undefined,
+        env: StatusTickEnv | undefined,
+    ): boolean {
+        const harmful = statuses.filter(s => MAJOR_STATUSES_AND_DROWSY.includes(s.type));
+        if (harmful.length === 0) return false;
+        const curer = abilityTeamCurer(entity, env?.getFloorBodies?.() ?? []);
+        if (!curer || this.rng() >= curer.chance) return false;
+        for (const s of harmful) this.remove(entity, s.type);
+        this.redrawIndicator(entity, entity.statuses ?? []);
+        addMessage?.('dungeon.log.ability.cured-teammate', {
+            name: who(entity),
+            source: who(curer.holder),
+            ability: curer.ability,
+        });
+        return true;
     }
 
     private remove(entity: DungeonEntity, type: StatusType): void {

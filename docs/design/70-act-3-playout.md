@@ -1275,10 +1275,18 @@ pass:
   2.3.1); under reduced motion Palkia is cut onto its mark with no flash.
   Every other painting entrance still fades in. The evening song cue ("Goodnight") is wired since R20
   (`story-score.config.ts`), and stops mid-phrase as the door opens.
+  The set itself is painted and collision-mapped since 2026-12-15
+  (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
+  with the door, Dialga, Palkia and the pair as points;
+  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set. The labels are narrated lines and,
+  `hideout` painting; no walkable set in a scene. The set is painted and
+  collision-mapped since 2026-12-15 (`feature/set/hideout.png`,
+  `public/maps/set-hideout.json`: the shelf labels, the door, the cushion and
+  Nib's perch as points; `docs/reference/story-sets/`), staged for upload.
+  The labels are narrated lines and,
   since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
   `stash-labels.ts`): four paper tags, a face and the label each (Latias,
   Whiscash, none for the old dear on Canal Street, the Partner in their own
@@ -1646,11 +1654,15 @@ Act 4's payoffs are in doc 71 §18.
 - **A3-0a follows the Kecleon dinner when there is one.** It plays on the
   first square entry after the act card; when A2-5e's dinner is due on that
   entry too, the dinner outranks it and plays first. Its "Same time
-  Thursday?" variant is gated on the dinner beat, because `kecleon-messages`
-  is not built (the dinner stands in for it, doc 68 §8). The dinner itself
-  is gated on `square.post-intro`, the save having opened Kecleon's trade
-  post (2026-11-18), and is never due once A3-0a has played, so a save that
-  never opened it hears the base "…That was nice." instead.
+  Thursday?" variant is gated on the dinner beat. `kecleon-messages` is a
+  board quest, not a recorded choice (doc 68 §2.7, built 2026-12-14): its
+  second claim records `quest.kecleon-messages`, and the dinner is gated on
+  that beat, so the dinner having played is the quest carried both ways.
+  The quest opens on Jirachi's day 2, well before the act card. The dinner
+  is never due once A3-0a has played, so a save that never carried both
+  messages hears the base "…That was nice." instead. A save that played the
+  dinner while it stood in on `square.post-intro` (the trade post opened,
+  2026-11-18) keeps it.
 - **A3-0b requires A3-0a.** If A3-0a is trimmed, A3-0b needs only the act's
   gate.
 - **A3-1a, A3-2a, A3-2b, A3-3b and A3-4a are square scenes** (hub beats),

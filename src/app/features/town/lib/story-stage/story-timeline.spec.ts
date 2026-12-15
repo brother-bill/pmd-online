@@ -6,7 +6,9 @@ import { evaluateUnlocks } from '../../../story/lib/progression/unlock';
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { GateSnapshot } from '../../../../shared/lib/progression-gate/gate';
 import { isCampaignActive } from '../../../story/lib/campaign';
-import { storyBeatEffects, storySittings } from './story-stage-catalog';
+import { storyBeatEffects, storyQuestBeats, storySittings } from './story-stage-catalog';
+import { KECLEON_MESSAGES_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
+import { KECLEON_MESSAGES_OPENS } from '../../../story/config/story-quests';
 import { STORY_DESCENTS } from '../../../story/config/story-descents.config';
 import {
     beatChain,
@@ -221,6 +223,37 @@ describe('buildStoryTimeline (fixture campaigns)', () => {
         expect(ids.indexOf('beat:main.room')).toBeGreaterThan(ids.indexOf('beat:main.desk'));
     });
 
+    it('records a board quest\'s beat on the step that opens its chain, so a beat gated on it comes due (questBeats)', () => {
+        // A hub beat behind a quest's claim, the way the Kecleon dinner waits
+        // on `quest.kecleon-messages`. The chain's second quest records the
+        // beat; the first opens on `main.after`.
+        const FED = defineCampaign({
+            id: 'fed',
+            order: 20,
+            nameKey: 'z',
+            gate: { kind: 'beat', beat: 'main.desk' },
+            beats: [{ id: 'fed.dinner', requires: { kind: 'beat', beat: 'quest.fixture' }, home: { kind: 'hub' }, priority: 99, required: false }],
+        });
+        const questBeats = [{ beat: 'quest.fixture', requires: { kind: 'all' as const, of: [{ kind: 'beat' as const, beat: 'main.after' }] } }];
+        const without = buildStoryTimeline({ campaigns: [MAIN, FED], dungeons: DUNGEONS, unlocked: linearUnlocks });
+        expect(without.steps.map(stepId)).not.toContain('beat:fed.dinner');
+        expect(without.unreached.map(u => u.beatId)).toEqual(['fed.dinner']);
+
+        const timeline = buildStoryTimeline({ campaigns: [MAIN, FED], dungeons: DUNGEONS, unlocked: linearUnlocks, questBeats });
+        const after = timeline.steps.find(step => stepId(step) === 'beat:main.after')!;
+        expect(after.adds.beats).toEqual(['main.after', 'quest.fixture']);
+        const ids = timeline.steps.map(stepId);
+        // The desk opens the campaign; the dinner (priority 99) plays at once.
+        expect(ids.indexOf('beat:fed.dinner')).toBe(ids.indexOf('beat:main.desk') + 1);
+        expect(stateBefore(timeline, ids.indexOf('beat:fed.dinner')).beats).toContain('quest.fixture');
+        expect(timeline.unreached).toEqual([]);
+        // The chain knows the quest's beat and walks the gate its quest is offered on.
+        expect(beatChain('fed.dinner', [MAIN, FED])).toMatchObject({ requiresUnknown: ['quest.fixture'] });
+        const chain = beatChain('fed.dinner', [MAIN, FED], questBeats);
+        expect(chain.requiresUnknown).toEqual([]);
+        expect(new Set(chain.beats)).toEqual(new Set(['main.desk', 'main.after', 'quest.fixture']));
+    });
+
     it('stops when the dungeon a beat needs never opens', () => {
         const timeline = buildStoryTimeline({ campaigns: [MAIN], dungeons: DUNGEONS, unlocked: () => new Set(['woods']) });
         expect(timeline.unreached.map(u => u.beatId)).toEqual(['main.room', 'main.final']);
@@ -283,6 +316,7 @@ describe('the shipped story line', () => {
         storyBossDungeons: new Set(['frosty-forest', 'mt-blaze', 'buried-relic']),
         effects: storyBeatEffects(),
         sittings: storySittings(),
+        questBeats: storyQuestBeats(),
     });
 
     it('reaches every shipped beat', () => {
@@ -332,7 +366,7 @@ describe('the shipped story line', () => {
         timeline.steps.forEach((step, index) => {
             if (step.kind !== 'beat') return;
             const before = stateBefore(timeline, index);
-            const chain = beatChain(step.beat.id, campaigns);
+            const chain = beatChain(step.beat.id, campaigns, storyQuestBeats());
             expect(chain.requiresUnknown, step.beat.id).toEqual([]);
             for (const beat of chain.beats) expect(before.beats, `${step.beat.id} needs ${beat}`).toContain(beat);
             for (const clear of chain.clears) expect(before.clears, `${step.beat.id} needs ${clear}`).toContain(clear);
@@ -448,6 +482,15 @@ describe('the shipped story line', () => {
                 expect.arrayContaining(['square.plot', 'home.arrival']),
             );
         }
+    });
+
+    it("carries the Kecleon messages on Jirachi's day 2, so the brothers' dinner plays before Act 3's opener", () => {
+        const day2 = timeline.steps.find(step => stepId(step) === `beat:${KECLEON_MESSAGES_OPENS}`)!;
+        expect(day2.adds.beats).toContain(KECLEON_MESSAGES_BEAT);
+        const ids = timeline.steps.map(stepId);
+        const dinner = ids.indexOf('beat:act2.epilogue.kecleon-dinner');
+        expect(dinner).toBeGreaterThan(ids.indexOf('beat:act2.old-well'));
+        expect(ids.indexOf('beat:act3.square-skips')).toBeGreaterThan(dinner);
     });
 
     it('records every beat on exactly one point', () => {
