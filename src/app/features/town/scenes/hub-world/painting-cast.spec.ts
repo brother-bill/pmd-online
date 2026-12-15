@@ -9,7 +9,7 @@ import { PAINTING_FOLD, PAINTING_GLYPH_DEPTH, PaintingCast, cueLines, paintingAn
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import type { StashLabelsStage } from '../../lib/stash-labels/stash-labels';
 import { ACT3_SQUARE_LINES, HALFTURN_STAGING, HOUR_BEFORE_STAGING, NIB_STAGING, playHalfturn, playHourBefore, playNib } from './act3-square-cutscenes';
-import { OBSERVATORY_STAGING, RETURNS_STAGING, playObservatory, playReturnToSender } from './act3-north-cutscenes';
+import { OBSERVATORY_STAGING, playObservatory } from './act3-north-cutscenes';
 import {
     HARROWFIELD_STAGING,
     LASTLIGHT_STAGING,
@@ -327,13 +327,6 @@ const SCENES: SceneRow[] = [
                 Eevee: NIB_STAGING.partner,
             },
         },
-    },
-    {
-        name: 'A3-4b Return to sender',
-        backdrop: 'pond-morning',
-        play: ctx => playReturnToSender(square(ctx), { nibName: 'Keepsake' }),
-        cast: ['Shuppet', 'Whiscash'],
-        at: { line: 'story.act3.returns.open.1', marks: { Whiscash: RETURNS_STAGING.whiscash, Shuppet: RETURNS_STAGING.nib } },
     },
     {
         name: 'A3-7a The Observatory',

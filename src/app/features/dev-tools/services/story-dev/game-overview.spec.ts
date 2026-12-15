@@ -61,8 +61,12 @@ describe('buildGameOverview', () => {
         // own: the tutorial's tent records Persian's grant (`square.plot`).
         const recordedBeside = new Set(Object.values(storyBeatEffects()).flatMap(effect => effect.beats ?? [])).size;
         expect(recordedBeside).toBe(1);
+        // A campaign beat a board quest's claim records (A3-4b, the shell's
+        // `setsBeat`, #6490) plays no scene: the line claims it on the way.
+        const claimedOnTheWay = STORY_QUESTS.filter(q => q.setsBeat && beats.some(b => b.id === q.setsBeat)).length;
+        expect(claimedOnTheWay).toBe(1);
         expect(section(sections, 'chapters').count).toBe(
-            BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs - recordedBeside,
+            BUILT_IN_STORY_CAMPAIGNS.reduce((n, c) => n + c.beats.length, 0) - rivalPairs - recordedBeside - claimedOnTheWay,
         );
         expect(section(sections, 'dungeons').count).toBe(DUNGEON_REGISTRY.length);
         expect(section(sections, 'quests').count).toBe(STORY_QUESTS.length);
