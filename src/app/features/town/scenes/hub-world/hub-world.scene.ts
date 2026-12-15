@@ -1554,6 +1554,20 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         ref.closed.subscribe(() => (this.dialogBusy = false));
     }
 
+    /** `openSimpleDialog`, resolving once the dialog closes (A3-7e's act card, held over the summit). */
+    private async openDialogUntilClosed(
+        component: Parameters<typeof this.dialogService.open>[0],
+        data?: unknown,
+    ): Promise<void> {
+        this.dialogBusy = true;
+        try {
+            const ref = this.dialogService.open(component, data === undefined ? undefined : { data });
+            await firstValueFrom(ref.closed, { defaultValue: undefined });
+        } finally {
+            this.dialogBusy = false;
+        }
+    }
+
     // ─── the daily cycle (doc 20 §8 / doc 21 §4) ───
 
     /**
@@ -3896,11 +3910,27 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     case 'act3.map': {
-                        // A3-7e: the act finale, then the act card over the walk home.
-                        await this.playAct2Square(null, ctx => playMap(ctx), script, ACT3_NORTH_DEX_NOS);
-                        await this.recordStoryBeat(due, beat);
+                        // A3-7e: the act finale, and the act card over
+                        // Tyranitar's walk home on the summit (doc 70 §14
+                        // item 14): `playMap` calls `actCard` as the walk
+                        // starts and holds the painting until it closes.
+                        // Recorded first, then the card, as before.
                         const act4 = storyCampaign('act4');
-                        if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, act3CompleteCard(act4 !== undefined && act4.released !== false));
+                        const card = act3CompleteCard(act4 !== undefined && act4.released !== false);
+                        let carded = false;
+                        const actCard = async (): Promise<void> => {
+                            carded = true;
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) await this.openDialogUntilClosed(ActCompleteDialogComponent, card);
+                        };
+                        await this.playAct2Square(null, ctx => playMap(ctx, { actCard }), script, ACT3_NORTH_DEX_NOS);
+                        // The scene never reached the walk (`runStoryScene`
+                        // resolved without playing it): record and open
+                        // the card over the square, as before.
+                        if (!carded) {
+                            await this.recordStoryBeat(due, beat);
+                            if (alive()) this.openSimpleDialog(ActCompleteDialogComponent, card);
+                        }
                         return beat;
                     }
                     // §10.1's letter and charter are the board's notices

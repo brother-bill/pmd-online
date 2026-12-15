@@ -6089,8 +6089,12 @@ export class DungeonScene extends BaseScene {
             //
             // Never written in a seeded run (doc 87 §4.1): its kit came from
             // nowhere and its team are copies, so a write would hand a real
-            // roster member an item the save never had.
-            const persist = !this.run.isSeeded?.();
+            // roster member an item the save never had. Nor in a dojo bout
+            // (doc 25 §5), whose entrants are copies too: a bout has no bag
+            // to give from, but an Item Master entrant's held Reviser Seed
+            // turns into a Plain Seed there (doc 06 §3.12), and the real
+            // roster member keeps its Reviser Seed.
+            const persist = !(this.run.isDojo() || !!this.run.isSeeded?.());
             if (data.targetId === 'player') {
                 if (this.leaderEntry) {
                     // RxDB docs are frozen — clone, never mutate in place

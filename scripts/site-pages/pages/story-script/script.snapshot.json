@@ -4980,10 +4980,14 @@
             {"kind":"direction","depth":0,"text":"The board, once."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.road-home.notice"}
         ]},
-        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.", "rows": [
+        {"id": "act4-ambient", "title": "The days after", "where": "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts): what the town says and shows over the following days.", "rows": [
             {"kind":"direction","depth":0,"text":"A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.1"},
-            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"}
+            {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.poi.chalk-star.2"},
+            {"kind":"direction","depth":0,"text":"Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn."},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.1"},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.2"},
+            {"kind":"line","depth":0,"speaker":"Pecharunt","key":"story.square.townsfolk.pecharunt.3"}
         ]},
         {"id": "revisit-calyrex", "title": "Calyrex, again", "where": "Apple Woods boss floor, every visit after Act 4's scene.", "rows": [
             {"kind":"direction","depth":0,"text":"Calyrex arrives (calm)."},
