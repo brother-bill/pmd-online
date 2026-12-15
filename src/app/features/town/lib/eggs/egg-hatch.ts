@@ -57,7 +57,7 @@ export function hatchMoves(
     levelOne: readonly string[],
     pool: readonly string[],
     seed: number,
-    enabled = BALANCE.eggMovesEnabled,
+    enabled: boolean = BALANCE.eggMovesEnabled,
 ): HatchMoves {
     const known = [...new Set(levelOne)].slice(0, MOVE_SLOTS);
     const candidates = enabled ? [...new Set(pool)].filter(move => !known.includes(move)) : [];
