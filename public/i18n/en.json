@@ -19258,7 +19258,10 @@
                 "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!",
                 "unnerved": "{{source}}'s {{ability}} has {{name}} too nervous to eat the {{item}}!",
                 "ripen": "{{name}}'s {{ability}} ripened the {{item}}!",
-                "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!"
+                "cud-chew": "{{name}}'s {{ability}} brought the {{item}} back up. It ate it again!",
+                "quick-move-turned": "{{source}}'s {{ability}} turned the quick {{move}} away from {{name}}!",
+                "quick-move-dark": "{{name}} is Dark-type, so the {{move}} that {{source}}'s {{ability}} quickened had no effect!",
+                "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
