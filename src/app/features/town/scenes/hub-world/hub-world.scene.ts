@@ -48,6 +48,7 @@ import type { RoadSignpost, SquareRoad, SquareStationKey } from './square-statio
 import { Scenes } from '../../../../shared/enums/scenes';
 import { AppEvents } from '../../../../shared/events';
 import { ItemGrantService } from '../../../../core/services/grant/item-grant.service';
+import { EggHatchService } from '../../services/egg-hatch.service';
 import { PartyRejoinService } from '../../../multiplayer/services/party-rejoin.service';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import { ProgressService } from '../../../../core/services/progress/progress.service';
@@ -495,6 +496,7 @@ interface HubGhost {
 
 export class HubWorldScene extends DistrictScene implements SquareBoardStage {
     private readonly grants = inject(ItemGrantService);
+    private readonly eggHatch = inject(EggHatchService);
     private readonly rejoin = inject(PartyRejoinService);
     private readonly progress = inject(ProgressService);
     private readonly missionPlanAnswer = inject(MissionPlanAnswerService);
@@ -3373,6 +3375,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
             await this.grants.drain({ interactive: true });
         } catch (error) {
             this.crashReports.reportRejection('hub/owed-grants')(error);
+        }
+        if (!alive()) return;
+        // Eggs (doc 91 §2.3, §6): a hatched baby's egg item that had no
+        // registry row when it hatched is handed over once it has one, and an
+        // Egg that can hatch now gets one notice saying so. Never a dialog by
+        // itself: the Hatch is the player's, at Kangaskhan Storage.
+        try {
+            await this.eggHatch.deliverOwedItems();
+            if (alive()) await this.eggHatch.noticeIfReady();
+        } catch (error) {
+            this.crashReports.reportRejection('hub/egg-hatch')(error);
         }
         if (!alive()) return;
         // The Old Well stands before the entry's scene plays, so a scene that

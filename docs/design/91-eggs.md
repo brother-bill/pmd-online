@@ -372,6 +372,49 @@ has both. A species with one gender, or none, keeps its own.
   button, `libGameBtn`, inside `PmdDialogFrameComponent`; keyboard, pad and
   touch alike; text in `public/i18n` (en, es, ja).
 
+**As built (EG-6, #6572, 2026-12-15).**
+
+- **The rules** are `features/town/lib/eggs/egg-hatch.ts`, every draw a
+  stream of its own off `eggSeed(egg id)`: `hatchMoves` (the level-1 moves
+  from `getDefaultMoveset(species, 1)`, then every empty slot a different
+  egg move from `eggMovesFor`, or one in the last slot for a Pokémon with
+  four), `hatchItem` (§6), `hatchShiny` (`BALANCE.shinySpawnChance`, the
+  recruit's coat) and `hatchRosterId`, one roster id per Egg. The due check
+  is `eggReady` (`egg-state.ts`): the steps, and a trusted instant past
+  `eggHatchDueAt`; an untrusted clock is never due.
+- **The hatch** is `EggHatchService.hatch` (`features/town/services/`). It
+  hatches only an Egg in the town bag or the Eggs tab (one in a parked
+  run's bag is with that team). It refuses at the roster cap and keeps the
+  Egg. For a signed-in player it asks `RegistryService.mintEgg` first
+  (`POST /pmd/registry/egg`). The row's uuid is the roster id and its coat is
+  the one shown. A 409 or no answer keeps the Egg ("try again soon"), never
+  queued, because the coat is the register's to roll. A 400 or 404 (a
+  guest turned the notice in) hatches it unregistered, as a guest's. It
+  writes the roster first (in storage, level 1, the Egg's gender), then the
+  record (`EggService.markHatched`: dropped without an item, kept as the
+  binding with one), then takes the `egg` item out of the bag. A cut-off
+  hatch retried lands on the same roster entry.
+- **Behavior (decided): the save's roster origin is `unfiled`.** The save
+  contract's `origin` is a closed enum with no `egg`, and api-time refuses a
+  blob with a value it has not heard of. The register's row says `egg`;
+  the save says what `rosterOriginFor` says for a register `recruit`.
+- **The egg item.** Drawn at the hatch and bound in the record. It is handed
+  over through `ItemGrantService` under `<egg id>:item` once the item has a
+  registry row (`itemGiven` marks it), at the hatch or at a later hub
+  entry (`deliverOwedItems`). No egg item has a row yet: EG-7 adds them
+  under `exclusiveItemId(name)` (`thundershard`, `fallen_star`), and until
+  then the dialog says the item will reach the bag once it can be used.
+- **Where the player meets it.** Back in the square with a ready Egg, one
+  notice a session per Egg (`noticeIfReady`, `ScreenNoticeService`) says it
+  is about to hatch, at Kangaskhan Storage. The Eggs tab's row and the bag
+  tab's Egg tile get **Hatch** (first, the tile's F / Y move) once it is
+  ready. `EggHatchDialogComponent` wobbles a drawn Egg (a still frame under
+  reduced motion) while the hatch is written, then says everything in
+  words: species, gender and level, each egg move, the item, where it went,
+  or why it waits.
+- **The wiki** has an Eggs entry, and the relearner's note no longer says
+  Explorers of Sky has no egg moves.
+
 ## §5 Egg moves
 
 ### 5.1 The list
@@ -661,7 +704,8 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6575 done A trap that scatters the bag (the Trip trap) can leave a carried
   Egg on the floor, where it is lost at the run's end like a collapsed one.
   Q1's answer B keeps it so (§2.4).
-- #6572 EG-6, the hatch.
+- #6572 done EG-6, the hatch (§4, "As built").
+- none (proposed as a fleet ticket by job 10153) The save contract's roster `origin` has no `egg`, so a hatchling is saved as `unfiled` (§4, "As built"). Adding it is a pmd-contracts change that api-time must deploy before any client sends it.
 - #6573 EG-7, the 15 egg items.
 - #6574 EG-8, the art.
 - #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner

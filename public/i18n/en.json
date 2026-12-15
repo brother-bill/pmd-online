@@ -8519,7 +8519,8 @@
                 "restaurant": "Spinda hands you a",
                 "yard": "Munchlax is handing you a",
                 "gift": "The Guild's gift includes a",
-                "sentry": "Sentret hands you a"
+                "sentry": "Sentret hands you a",
+                "egg": "Your hatchling brought a"
             },
             "aria": {
                 "throwAway": "Throw away {{item}}, {{n}} of them",
@@ -8724,7 +8725,9 @@
                     "due": "Can hatch from {{when}}",
                     "time": "Waiting to hear the time",
                     "ready": "Ready to hatch!"
-                }
+                },
+                "hatch": "Hatch",
+                "hatchAria": "Hatch the Egg"
             }
         },
         "bag": {
@@ -19176,6 +19179,31 @@
                     "peachShadow": "A peach-shaped shadow",
                     "erased": "▯▯▯"
                 }
+            }
+        },
+        "eggs": {
+            "notice": {
+                "moving": "Your Egg is moving! It's about to hatch. Hatch it at Kangaskhan Storage.",
+                "dismiss": "OK"
+            },
+            "hatch": {
+                "title": "The Egg is hatching!",
+                "ok": "OK",
+                "cracking": "Oh? The Egg is moving…",
+                "hatched": "{{species}} hatched from the Egg!",
+                "hatched-shiny": "A shiny {{species}} hatched from the Egg!",
+                "gender-male": "It's male, at level {{level}}.",
+                "gender-female": "It's female, at level {{level}}.",
+                "gender-none": "It has no gender. It's at level {{level}}.",
+                "egg-move": "It knows the egg move {{move}}.",
+                "item": "It came with a {{item}}. It helps only this {{species}}.",
+                "item-later": "The {{item}} will reach your bag once it can be used.",
+                "storage": "{{species}} is waiting in storage. Add it to your team from Team in the menu.",
+                "roster-full": "Your roster is full ({{cap}} Pokémon), so the Egg can't hatch yet. It will wait until you make room.",
+                "register-not-yet": "The Guild Register says it isn't time for this Egg yet. It will wait.",
+                "register-unreachable": "The Guild Register can't be reached right now, so the Egg can't hatch yet. It will wait. Try again soon.",
+                "not-ready": "The Egg isn't ready to hatch yet.",
+                "none": "There is no Egg here to hatch."
             }
         }
     },
