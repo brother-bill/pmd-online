@@ -1,3 +1,4 @@
+import { WORLD_PUBLIC_ROOMS } from '@singularity/pmd-contracts';
 import { describe, expect, it } from 'vitest';
 import NORTH from '../../../../../public/maps/north.json';
 import SOUTH from '../../../../../public/maps/south.json';
@@ -89,5 +90,21 @@ describe('TOWN_TRAVEL_STOPS', () => {
         expect(travelStopDetailKey('landing')).toBe('story.hub_menu.travel_stop.landing.detail');
         expect(townTravelStop('nowhere')).toBeUndefined();
         expect(SQUARE_SPAWN_DEFAULT).toEqual({ x: 300, y: 300 });
+    });
+
+    it('names the Zosma room each stop stands in, and none for the hall and the camp (#6462)', () => {
+        // The Travel page's "N here" reads that room's population.
+        for (const stop of TOWN_TRAVEL_STOPS) {
+            if (stop.room !== undefined) expect(WORLD_PUBLIC_ROOMS).toContain(stop.room);
+        }
+        expect(Object.fromEntries(TOWN_TRAVEL_STOPS.map(stop => [stop.id, stop.room]))).toEqual({
+            square: 'hub',
+            camp: undefined,
+            grounds: 'north',
+            // The Guild Hall is a `zone` presence, in no room.
+            guild: undefined,
+            cafe: 'restaurant',
+            landing: 'south',
+        });
     });
 });

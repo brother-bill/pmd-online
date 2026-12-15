@@ -1,6 +1,7 @@
 import { DEV_TOOLS } from '../../../../core/services/dev-state/dev-tools';
 import { signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
+import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { TutorialSkipState } from '../../../story/services/tutorial-skip-controls.service';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
@@ -81,6 +82,8 @@ function harness(options: {
     tutorialSkip?: { eligible: () => boolean; busy: () => boolean; request: () => Promise<void> };
     /** Only read with a world configured (the Zosma row). */
     worldState?: () => WorldSessionState;
+    /** The world roster (the Travel page's room counts); empty when absent. */
+    worldRoster?: () => readonly WorldRosterEntry[];
     /** The saved bag rows; one Oran Berry when absent. */
     bag?: { itemId: string; qty: number; stickyQty?: number }[];
     rankPoints?: number;
@@ -149,7 +152,10 @@ function harness(options: {
         { provide: LibSoundFxService, useValue: { play: vi.fn() } },
         { provide: UiSfxService, useValue: options.uiSfx ?? { play: vi.fn(() => false) } },
         { provide: TranslationService, useValue: { instant: options.instant ?? ((key: string) => key) } },
-        { provide: PartySessionService, useValue: { worldState: options.worldState ?? (() => ({ state: 'off' })) } },
+        { provide: PartySessionService, useValue: {
+            worldState: options.worldState ?? (() => ({ state: 'off' })),
+            worldRoster: options.worldRoster ?? (() => []),
+        } },
         { provide: ChatService, useValue: {
             inputCaptured: () => false, panelOpen: () => false, ...options.chat,
         } },
@@ -2352,6 +2358,76 @@ describe('hub menu — Travel', () => {
             stopRow(root, 'landing')!.click();
             expect(travel).toHaveBeenLastCalledWith('landing');
             expect(travel).toHaveBeenCalledTimes(3);
+            await fixture.whenStable();
+        } finally {
+            fixture.destroy();
+            TestBed.resetTestingModule();
+        }
+    });
+
+    /**
+     * Room population (doc 50 §15, #6462): in Zosma each stop that is a room
+     * shows "N here", the hall and the camp none; outside Zosma nothing. The
+     * count is part of the row's accessible name, and it follows the roster
+     * while the page is open.
+     */
+    it('shows each room stop\'s population in Zosma, live, and none outside it', async () => {
+        const state = signal<WorldSessionState>({ state: 'in' });
+        const roster = signal<readonly WorldRosterEntry[]>([
+            { id: 'self', alias: 'Me', room: 'north' },
+            { id: 'b', alias: 'B', room: 'hub' },
+            { id: 'c', alias: 'C', room: 'hub' },
+            { id: 'd', alias: 'D', room: 'restaurant' },
+            { id: 'e', alias: 'E', room: null, away: 'tiny-woods' },
+        ]);
+        const fixture = harness({
+            scene: sceneStream(Scenes.DistrictNorth),
+            hubMenu: { canTravel: () => true },
+            travelRows: allOpen,
+            worldState: state,
+            worldRoster: roster,
+            instant: (key, params) => (params ? `${key}:${JSON.stringify(params)}` : key),
+        });
+        const root = fixture.nativeElement as HTMLElement;
+        const population = (id: string) =>
+            root.querySelector(`[data-testid="hub-menu-travel-population-${id}"]`)?.textContent?.trim() ?? null;
+        const here = (count: number) =>
+            `story.hub_menu.travel_population.${count === 1 ? 'one' : 'other'}:${JSON.stringify({ count })}`;
+        try {
+            fixture.componentInstance.onGlobalKeydown(new KeyboardEvent('keydown', { key: 'Escape' }));
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(travelRow(root)).not.toBeNull();
+            });
+            travelRow(root)!.click();
+            await vi.waitFor(() => {
+                fixture.detectChanges();
+                expect(stopRow(root, 'square')).not.toBeNull();
+            });
+            // The mapped rows: the square (hub), the Grounds (north, ourselves
+            // counted), the café (restaurant) and the Landing (south, empty).
+            expect(population('square')).toBe(here(2));
+            expect(population('grounds')).toBe(here(1));
+            expect(population('cafe')).toBe(here(1));
+            expect(population('landing')).toBe(here(0));
+            // The hall and the camp are in no room.
+            expect(population('guild')).toBeNull();
+            expect(population('camp')).toBeNull();
+            // Inside the button, so it is part of the row's name, beside You are here.
+            expect(stopRow(root, 'grounds')?.textContent).toContain('story.hub_menu.travel_here');
+            expect(stopRow(root, 'grounds')?.textContent).toContain(here(1));
+
+            // A roster delta moves the open page.
+            roster.update(entries => [...entries, { id: 'f', alias: 'F', room: 'south' }, { id: 'g', alias: 'G', room: 'hub' }]);
+            fixture.detectChanges();
+            expect(population('landing')).toBe(here(1));
+            expect(population('square')).toBe(here(3));
+
+            // Out of Zosma: no counts anywhere.
+            state.set({ state: 'off' });
+            fixture.detectChanges();
+            expect(stopRow(root, 'square')).not.toBeNull();
+            expect(root.querySelector('[data-testid^="hub-menu-travel-population-"]')).toBeNull();
             await fixture.whenStable();
         } finally {
             fixture.destroy();

@@ -8201,7 +8201,7 @@
                 "disable": "{{move}} está sellado.",
                 "napping": "Dormido; se despertará con los PS al máximo y sin problemas de estado.",
                 "nightmare": "Dormido y perdiendo {{damage}} PS cada {{turns}} turnos.",
-                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
+                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa. Un enemigo o compañero camina en línea recta y ataca lo que le cierre el paso.",
                 "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
                 "muzzled": "No puede comer. La barriga sigue bajando.",
                 "exposed": "Descubierto: los movimientos de tipo Normal y Lucha lo alcanzan, y ya no atraviesa las paredes.",
@@ -9923,6 +9923,10 @@
             "rank": "Rango {{rank}}",
             "travel": "Viajar",
             "travel_here": "Estás aquí",
+            "travel_population": {
+                "one": "{{count}} aquí",
+                "other": "{{count}} aquí"
+            },
             "travel_hint": "Elige un lugar para ir allí al instante.",
             "travel_stop": {
                 "square": {
@@ -17342,7 +17346,8 @@
                 "tab": {
                     "script": "Guion",
                     "cast": "Reparto",
-                    "check": "Revisar"
+                    "check": "Revisar",
+                    "pictures": "Imágenes"
                 },
                 "loading": "Abriendo tu historia…",
                 "open": {
@@ -17376,7 +17381,8 @@
                 },
                 "stage": {
                     "blank": "el escenario vacío",
-                    "image": "tu imagen"
+                    "image": "tu imagen",
+                    "imageWords": "tu imagen, {{words}}"
                 },
                 "new": {
                     "pack": "Mi historia",
@@ -17654,7 +17660,8 @@
                         "unknownSilhouette": "Nombra una silueta, {{name}}, que no está en escena. Borra esta fila.",
                         "splitsParty": "Una elección que va a otra escena no se puede jugar en grupo. Saca el «Ir a» de la elección.",
                         "unsafeText": "Este texto tiene caracteres que una historia no puede mostrar. Escríbelo de nuevo."
-                    }
+                    },
+                    "picturePlace": "Imágenes, imagen {{n}}"
                 },
                 "preview": {
                     "line": "Leerla en el cuadro de historia",
@@ -17689,6 +17696,57 @@
                     "no": "Seguir editando"
                 },
                 "loadFailed": "No se pudo cargar el editor de escenas. Revisa tu conexión, cierra esto y vuelve a abrirlo.",
+                "pictures": {
+                    "hint": "Tus imágenes se quedan en este dispositivo. Una historia que exportes, o que muestres a tu equipo, lleva las palabras de cada imagen, nunca la imagen.",
+                    "types": "Una imagen PNG, JPEG, WebP o GIF, de hasta 4 MB. Se ajusta al escenario, y lo que el archivo oculta (como dónde se tomó una foto) se deja fuera.",
+                    "add": "Añadir una imagen",
+                    "full": "Esta historia tiene {{n}} imágenes, el máximo.",
+                    "working": "Leyendo la imagen…",
+                    "slot": "Imagen {{n}}",
+                    "size": "{{width}} por {{height}} píxeles",
+                    "uses": "La usan {{n}} escenarios o pinturas.",
+                    "unusedInStory": "Ninguna escena la usa todavía. Elígela como escenario de una escena en la pestaña Guion.",
+                    "alt": "Las palabras de la imagen (se leen en voz alta y se muestran donde no está la imagen)",
+                    "source": {
+                        "loading": "Buscando la imagen…",
+                        "own": "En este dispositivo.",
+                        "bound": "Tu propia imagen ocupa este hueco en este dispositivo. La historia conserva la que eligió su autor.",
+                        "missing": "Falta la imagen: elige una para este hueco."
+                    },
+                    "replace": "Cambiar",
+                    "pick": "Elegir una",
+                    "pickAnother": "Elegir otra",
+                    "unbind": "No mostrar imagen",
+                    "remove": "Quitar de la historia",
+                    "empty": "Todavía no hay imágenes.",
+                    "added": "Imagen añadida. Escribe sus palabras debajo.",
+                    "replaced": "Imagen cambiada.",
+                    "bound": "Tu imagen ocupa este hueco en este dispositivo. La historia no cambia.",
+                    "unbound": "Este hueco vuelve a mostrar sus palabras.",
+                    "removed": "Imagen quitada de la historia. Sigue en este dispositivo hasta que la borres.",
+                    "deleted": "Imagen borrada de este dispositivo.",
+                    "refused": {
+                        "tooLarge": "Ese archivo pasa de 4 MB. Elige uno más pequeño.",
+                        "empty": "Ese archivo está vacío.",
+                        "svg": "No se puede usar un dibujo SVG. Guárdalo como PNG y elige ese.",
+                        "notAPicture": "Ese archivo no es una imagen PNG, JPEG, WebP ni GIF.",
+                        "damaged": "Esa imagen está dañada y no se puede leer.",
+                        "polyglot": "Ese archivo contiene algo más que una imagen, así que no se puede usar. Guarda la imagen de nuevo como un PNG o JPEG normal.",
+                        "tooManyPixels": "Esa imagen es demasiado grande para abrirla. Hazla más pequeña antes.",
+                        "undecodable": "No se pudo abrir esa imagen en este dispositivo."
+                    },
+                    "store": {
+                        "quota": "No queda sitio para más imágenes en este dispositivo. Borra algunas que no use ninguna historia.",
+                        "deviceFull": "Este dispositivo no tiene espacio.",
+                        "unavailable": "Este dispositivo no puede guardar imágenes."
+                    },
+                    "unusedTitle": "Imágenes que ninguna historia usa",
+                    "unusedRow": "Imagen sin usar {{n}}, {{width}} por {{height}}",
+                    "unusedNone": "Todas las imágenes de este dispositivo están en alguna historia.",
+                    "usage": "Imágenes en este dispositivo: {{used}} MB de {{limit}} MB.",
+                    "delete": "Borrar",
+                    "unreadableStories": "Hay una historia en este dispositivo que esta versión del juego no puede leer, así que una imagen que use puede aparecer aquí. Actualiza el juego antes de borrar una de la que no estés seguro."
+                },
                 "export": {
                     "heading": "Exportar",
                     "file": "Exportar a un archivo",
@@ -19581,6 +19639,8 @@
                 "resynced": "Piso multijugador resincronizado desde el anfitrión. Se reanuda.",
                 "rejoin-hint": "Este piso sigue desincronizado. Recarga la página para volver con tu grupo.",
                 "reconnecting": "Tus acciones aún no han llegado al anfitrión. Reconectando…",
+                "refunded": "Tu {{item}} nunca llegó al anfitrión. Vuelve a estar en tu bolsa.",
+                "refund-full": "Tu {{item}} nunca llegó al anfitrión, ¡pero tu bolsa está demasiado llena para recuperarlo! Se ha perdido.",
                 "desync-reason": {
                     "scene-replay": "un evento del piso no se pudo reproducir",
                     "own-gap": "el anfitrión perdió la pista de sus propios eventos del piso",

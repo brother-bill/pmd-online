@@ -108,11 +108,12 @@ import {
 import { writeStoryFile, type StoryFileWrite } from '../../../lib/pack-file';
 import { SceneEditorSession, type SceneEditorSaveState } from '../../../services/scene-editor-session';
 import { ScenePackPlayerService } from '../../../services/scene-pack-player.service';
+import { ScenePicturesComponent } from './scene-pictures.component';
 
 /** The editor's keys: every one lives under this namespace in en, es and ja (doc 90 §4.6). */
 const K = 'story.playerStories.editor';
 
-type EditorTab = 'script' | 'cast' | 'check';
+type EditorTab = 'script' | 'cast' | 'pictures' | 'check';
 type PhoneColumn = 'outline' | 'entry' | 'preview';
 type Direction = Extract<ScenePackBlock, { kind: 'direction' }>;
 type LineBlock = Extract<ScenePackBlock, { kind: 'line' }>;
@@ -197,6 +198,7 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
         LibGameButtonDirective,
         LibGameSearchComponent,
         SpeciesArtNoteComponent,
+        ScenePicturesComponent,
     ],
     host: {
         '[class.phone]': 'sheet()',
@@ -286,6 +288,9 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                     }
                                 </div>
                             }
+                            @case ('pictures') {
+                                <ng-container [ngTemplateOutlet]="scrollRegion" />
+                            }
                             @case ('check') {
                                 <ng-container [ngTemplateOutlet]="scrollRegion" />
                             }
@@ -343,6 +348,10 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                                     }
                                 </ul>
                             }
+                        }
+                        @case ('pictures') {
+                            <span hidden [id]="regionLabelId">{{ t(K + '.tab.pictures') }}</span>
+                            <app-scene-pictures />
                         }
                         @case ('check') {
                             <span hidden [id]="regionLabelId">{{ t(K + '.tab.check') }}</span>
@@ -963,6 +972,7 @@ export class SceneEditorComponent {
     protected readonly tabs = computed<PmdTab<EditorTab>[]>(() => [
         { key: 'script', label: this.t(`${K}.tab.script`) },
         { key: 'cast', label: this.t(`${K}.tab.cast`), badge: this.pack()?.cast.length ?? 0 },
+        { key: 'pictures', label: this.t(`${K}.tab.pictures`), badge: this.pack()?.images.length ?? 0 },
         { key: 'check', label: this.t(`${K}.tab.check`), badge: this.findings().length },
     ]);
 
@@ -1483,7 +1493,7 @@ export class SceneEditorComponent {
         const stage = this.sceneOf(row)?.stage;
         if (!stage || 'blank' in stage) return this.t(`${K}.stage.blank`);
         if ('backdrop' in stage) return stage.backdrop;
-        if ('image' in stage) return this.t(`${K}.stage.image`);
+        if ('image' in stage) return this.pictureWords(stage.image);
         return stage.map;
     }
 
@@ -1738,16 +1748,21 @@ export class SceneEditorComponent {
         if (row.kind !== 'scene') return;
         const stage = this.sceneOf(row)?.stage;
         const blank = '\u0000blank';
+        // The pack's own pictures (PS-11) come after the blank stage, by their words; ids no painting can take.
+        const picture = (slot: string): string => `\u0000picture:${slot}`;
+        const pictures = (this.pack()?.images ?? []).map(slot => ({ id: picture(slot.id), label: this.pictureWords(slot.id) }));
+        const current = !stage || 'blank' in stage ? blank : 'backdrop' in stage ? stage.backdrop : 'image' in stage ? picture(stage.image) : null;
         this.openPicker({
             field: 'stage',
             title: this.t(`${K}.picker.stage`),
-            rows: [{ id: blank, label: this.t(`${K}.stage.blank`) }, ...this.rowsOf(BACKDROP_CHOICES, id => id)],
-            current: !stage || 'blank' in stage ? blank : 'backdrop' in stage ? stage.backdrop : null,
+            rows: [{ id: blank, label: this.t(`${K}.stage.blank`) }, ...pictures, ...this.rowsOf(BACKDROP_CHOICES, id => id)],
+            current,
             search: 'filter',
             music: false,
             choose: id => {
+                const next = id === blank ? { blank: true as const } : id.startsWith(picture('')) ? { image: id.slice(picture('').length) } : { backdrop: id };
                 this.session.seal();
-                this.session.apply(pack => updateScene(pack, row.act, row.scene, { stage: id === blank ? { blank: true } : { backdrop: id } }));
+                this.session.apply(pack => updateScene(pack, row.act, row.scene, { stage: next }));
             },
         });
     }
@@ -1869,6 +1884,7 @@ export class SceneEditorComponent {
             const member = pack.cast[place.member];
             return this.t(`${K}.check.castPlace`, { who: member ? this.bodyWords(member.id) : String(place.member + 1) });
         }
+        if (place.tab === 'pictures') return this.t(`${K}.check.picturePlace`, { n: String(place.slot + 1) });
         const row = outlineRows(pack, new Set()).find(r => r.id === place.rowId);
         return row ? rowLabel(pack, row, this.words) : this.t(`${K}.row.pack`, { title: this.textWords(pack.title) });
     }
@@ -1878,6 +1894,11 @@ export class SceneEditorComponent {
         if (place.tab === 'cast') {
             this.tab.set('cast');
             this.focusField(castSpeciesField(place.member));
+            return;
+        }
+        if (place.tab === 'pictures') {
+            this.tab.set('pictures');
+            this.focusField('pictureAlt' + String(place.slot));
             return;
         }
         const open = rowsHolding(place);
@@ -1993,6 +2014,13 @@ export class SceneEditorComponent {
 
     private textWords(text: ScenePackText): string {
         return 'key' in text ? this.t(text.key) : text.text;
+    }
+
+    /** A picture slot's words, as a stage is named by them; "your picture" when the slot is gone or has none yet. */
+    private pictureWords(slotId: string): string {
+        const slot = this.pack()?.images.find(candidate => candidate.id === slotId);
+        const words = slot ? this.textWords(slot.alt).trim() : '';
+        return words ? this.t(`${K}.stage.imageWords`, { words }) : this.t(`${K}.stage.image`);
     }
 
     private speakerWords(who: ScenePackSpeaker): string {
