@@ -1,21 +1,23 @@
 /**
- * The guild entrance's 2D concepts in the game (doc 87 §3.5, ticket G-2,
- * owner 2026-12-14: "drawn in place on the v5 square, day and night, at the
- * square's real scale and camera"). Each concept is a whole local v5 export
- * that `guild-entrance/draw_entrance.py` drew; this script serves it to the
- * page under `/__guild-entrance/<id>/` (a `page.route`, no server) and pins it
- * with `__pmdTestApi.useSquare('v5', base)`, so the square the game builds IS
- * the concept: its sprites sorted by their foot lines, its lamps on the lamp
- * schedule, its windows lit at dusk, the walker standing in it.
+ * The guild entrance's concepts in the game (doc 87 §3.5, ticket G-2, #6763:
+ * painted by PixelLab into a crop of the real square, then seen "drawn in
+ * place on the v5 square, day and night, at the square's real scale and
+ * camera"). Each concept is a whole local v5 export that
+ * `guild-entrance/pixellab_concepts.py export` wrote from PixelLab's results;
+ * this script serves it to the page under `/__guild-entrance/<id>/` (a
+ * `page.route`, no server) and pins it with `__pmdTestApi.useSquare('v5',
+ * base)`, so the square the game builds IS the concept: its sprites sorted by
+ * their foot lines, its lamps on the lamp schedule, its windows lit at dusk,
+ * the walker standing in it.
  *
- *   python3 -I scripts/guild-entrance/draw_entrance.py <v5-export> <concepts>
+ *   python3 -I scripts/guild-entrance/pixellab_concepts.py export <v5-export> <work> <concepts>
  *   python3 -I scripts/square_v5_atlas.py <concepts>/A   (and B, C)
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-guild-entrance-2d.cjs http://localhost:4201 <concepts> [outDir]
  *
- * Writes, to `outDir` (default `records/review/guild-entrance-2d`):
+ * Writes, to `outDir` (default `records/review/guild-entrance-pixellab`):
  * - `concept-<id>-<day|night>-site.png`: the site at zoom 4 (13:00 and
- *   22:00), the walker on the apron for scale;
+ *   22:00), the walker at the stair head for scale;
  * - `concept-<id>-<day|night>-play.png`: the same at the square's own play
  *   zoom (`SQUARE_PLAY_ZOOM`), what a player sees walking up;
  * - `fallback-5327-<day|night>-site.png`: the shipped square, which gets the
@@ -32,7 +34,7 @@ const { openApp, playFromMenu } = require('@singularity/pmd-capture/automation')
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const CONCEPTS = path.resolve(process.argv[3] || 'tmp/guild-entrance');
-const OUT = path.resolve(process.argv[4] || recordsDir('review', 'guild-entrance-2d'));
+const OUT = path.resolve(process.argv[4] || recordsDir('review', 'guild-entrance-pixellab'));
 const VIEW = { width: 1920, height: 1080 };
 const SITE = { x: 650, y: 488, zoom: 4 };
 /** The square's camera zoom while a player walks it (HUB_DESCRIPTOR's town zoom). */
