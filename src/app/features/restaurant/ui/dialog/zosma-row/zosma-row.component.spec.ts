@@ -7,9 +7,11 @@ import { environment } from '../../../../../../environments/environment';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import {
     PartySessionService,
+    type WorldMove,
     type WorldSessionState,
 } from '../../../../multiplayer/services/party-session.service';
 import { WorldDirectoryService } from '../../../../multiplayer/services/world-directory.service';
+import type { PartyWorld } from '../../../../multiplayer/lib/party-world';
 import { PmdAuthService } from '../../../../../core/services/auth/pmd-auth.service';
 import { OnlineConsentService } from '../../../../online-consent/services/online-consent.service';
 import { PopulationService } from '../../../../multiplayer/services/population.service';
@@ -36,9 +38,16 @@ class FakeSession {
     readonly worldState = signal<WorldSessionState>({ state: 'off' });
     readonly worldId = signal<string | null>(null);
     readonly worldRoster = signal<unknown[]>([]);
+    readonly partyWorld = signal<PartyWorld | null>(null);
+    readonly worldMove = signal<WorldMove | null>(null);
     joinWorld = vi.fn((world: string) => {
         this.worldState.set({ state: 'connecting' });
         return world !== '';
+    });
+    /** As the real one: the world held stays `in` while the new one connects beside it. */
+    moveWorld = vi.fn((world: string) => {
+        this.worldMove.set({ to: world, state: 'moving' });
+        return true;
     });
     leaveWorld = vi.fn(() => this.worldState.set({ state: 'off' }));
 }
@@ -395,10 +404,109 @@ describe('ZosmaRowComponent', () => {
             expect(toChertan.querySelector('.action')?.textContent?.trim()).toBe('story.zosma.lobby.switch {"world":"Chertan"}');
             toChertan.click();
             await settle();
-            // One call: `joinWorld` drops the world held and opens the named one. Never `leaveWorld`, which forgets it.
-            expect(session.joinWorld).toHaveBeenCalledWith('chertan');
+            // One call: `moveWorld` opens the named one beside the world held,
+            // which it keeps until the new one welcomes. Never `leaveWorld`,
+            // which forgets it, nor `joinWorld`, which drops it first.
+            expect(session.moveWorld).toHaveBeenCalledWith('chertan');
+            expect(session.joinWorld).not.toHaveBeenCalled();
             expect(session.leaveWorld).not.toHaveBeenCalled();
-            expect(status()).toBe('story.zosma.row.connecting {"world":"Chertan"}');
+            expect(status()).toContain('story.zosma.row.moving {"world":"Chertan"}');
+        });
+
+        describe('the party’s world (doc 50 §7a.2, #6464)', () => {
+            const inZosma = async (
+                row: Awaited<ReturnType<typeof setup>>,
+                partyWorld: PartyWorld | null = { worldId: 'chertan', members: 2 },
+            ) => {
+                row.session.worldState.set({ state: 'in' });
+                row.session.worldId.set('zosma');
+                row.session.worldRoster.set(Array.from({ length: 23 }, () => ({})));
+                row.session.partyWorld.set(partyWorld);
+                await row.settle();
+            };
+            const directory = [{ ...ZOSMA, population: 23, open: true }, CHERTAN];
+
+            it('says on its entry, in words, how many of the party are there', async () => {
+                const row = await setup({ directory });
+                row.session.partyWorld.set({ worldId: 'chertan', members: 2 });
+                await row.settle();
+                const tag = entry(row.root, 'chertan')!.querySelector('.party-tag');
+                expect(tag?.textContent?.trim()).toBe('story.zosma.lobby.party {"count":2}');
+                // Inside the button, so it is part of what a screen reader hears for the world.
+                expect(tag!.closest('button')).not.toBeNull();
+                expect(entry(row.root, 'zosma')!.querySelector('.party-tag')).toBeNull();
+            });
+
+            it('recommends the party’s world outside a world, and its Join joins it by id', async () => {
+                const row = await setup({ directory });
+                row.session.partyWorld.set({ worldId: 'chertan', members: 2 });
+                await row.settle();
+                expect(Array.from(row.root.querySelectorAll('.lobby li.recommended'), li => li.getAttribute('data-world'))).toEqual([
+                    'chertan',
+                ]);
+                entry(row.root, 'chertan')!.querySelector<HTMLButtonElement>('button.join')!.click();
+                await row.settle();
+                expect(row.session.joinWorld).toHaveBeenCalledWith('chertan');
+            });
+
+            it('offers Move from another world, which calls moveWorld and never leaves first', async () => {
+                const row = await setup({ directory });
+                await inZosma(row);
+                expect(row.root.querySelector('.party-world')?.textContent?.trim()).toBe(
+                    'story.zosma.row.party-in {"world":"Chertan"}',
+                );
+                const move = row.button('move')!;
+                expect(move.hasAttribute('libgamebtn')).toBe(true);
+                expect(move.closest('.actions')).not.toBeNull();
+                expect(move.textContent?.trim()).toBe('story.zosma.row.move {"world":"Chertan"}');
+                move.click();
+                await row.settle();
+                expect(row.session.moveWorld).toHaveBeenCalledWith('chertan');
+                expect(row.session.joinWorld).not.toHaveBeenCalled();
+                expect(row.session.leaveWorld).not.toHaveBeenCalled();
+                // Under way: the live region says so, and the offer steps aside.
+                expect(row.status()).toContain('story.zosma.row.moving {"world":"Chertan"}');
+                expect(row.button('move')).toBeNull();
+            });
+
+            it('announces a refused move in the polite status region, still in the world we were in', async () => {
+                const row = await setup({ directory });
+                await inZosma(row);
+                row.button('move')!.click();
+                await row.settle();
+                row.session.worldMove.set({ to: 'chertan', state: 'full' });
+                await row.settle();
+                const region = row.root.querySelector('.status')!;
+                expect(region.getAttribute('role')).toBe('status');
+                expect(region.querySelector('.move-note')?.textContent?.trim()).toBe(
+                    'story.zosma.row.move-full {"world":"Chertan","here":"Zosma"}',
+                );
+                expect(row.status()).toContain('story.zosma.row.you-are-in');
+                // Asked again on the refusal, so the offer reads today's counts.
+                expect(row.load.mock.calls.length).toBeGreaterThan(1);
+            });
+
+            it('says the party’s world is full, with no Move, and offers nothing for our own world', async () => {
+                const row = await setup({ directory: [{ ...ZOSMA, population: 23, open: true }, { ...CHERTAN, population: 50, open: false }] });
+                await inZosma(row);
+                expect(row.root.querySelector('.party-world')?.textContent?.trim()).toBe(
+                    'story.zosma.row.party-full {"world":"Chertan"}',
+                );
+                expect(row.button('move')).toBeNull();
+                row.session.partyWorld.set({ worldId: 'zosma', members: 3 });
+                await row.settle();
+                expect(row.root.querySelector('.party-world')).toBeNull();
+                expect(row.button('move')).toBeNull();
+            });
+
+            it('moves only once the online-play gate lets it', async () => {
+                const row = await setup({ directory, consent: false });
+                await inZosma(row);
+                row.button('move')!.click();
+                await row.settle();
+                expect(row.consent.gate).toHaveBeenCalledTimes(1);
+                expect(row.session.moveWorld).not.toHaveBeenCalled();
+            });
         });
 
         describe('by keyboard and pad (doc 86: one tab stop, arrows inside)', () => {

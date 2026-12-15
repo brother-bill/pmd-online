@@ -50,9 +50,17 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // but the Cottonee line held only Infiltrator and Prankster.
     assert.equal(row('Infiltrator').state, 'works');
     assert.ok(!row('Prankster').reliant.some(body => body.name === 'Cottonee'));
-    // Not built yet: Healer is Audino's, and Hatenna holds nothing else that works.
-    assert.equal(row('Healer').state, 'inert');
-    assert.ok(row('Healer').reliant.some(body => body.name === 'Hatenna'));
+    // And Healer, Audino's: Hatenna held nothing else that works, and does now.
+    assert.equal(row('Healer').state, 'works');
+    assert.ok(!row('Healer').reliant.some(body => body.name === 'Hatenna'));
+    // And Klutz, the most common after it, with the berry abilities: Unnerve
+    // was Calyrex's only ability, and Cheek Pouch the Skwovet line's and Maushold's.
+    for (const name of ['Klutz', 'Unnerve', 'Cheek Pouch', 'Ripen', 'Cud Chew']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Cheek Pouch').reliant.some(body => body.name === 'Skwovet'));
+    // Not built yet: Prankster, the most common ability left that does nothing.
+    assert.equal(row('Prankster').state, 'inert');
 });
 
 test('lists a body whose second damage ability the calc never holds', () => {

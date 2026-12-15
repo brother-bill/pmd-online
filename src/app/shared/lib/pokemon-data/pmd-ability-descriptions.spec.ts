@@ -30,6 +30,11 @@ const STATUS_WORDS: Partial<Record<StatusType, RegExp>> = {
     nightmare: /\bnightmare\b/,
     // Napping is what Rest lays, so a line refusing it says Rest fails.
     napping: /\bRest fails\b/,
+    taunt: /\btaunted\b/,
+    torment: /\btormented\b/,
+    encore: /\bEncore\b/,
+    disable: /\bDisable\b/,
+    healBlock: /\bHeal Block\b/,
 };
 
 /** How a line names the store's weather tokens (and a setter's). */
@@ -59,7 +64,14 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     statusBleed: { 0.5: 'half as much' },
     bellyDrainSteps: { 1: 'twice as fast' },
     statusMoveAccuracyScalar: { 0.5: 'half as often' },
+    teamAccuracyScalar: { 1.1: 'a tenth more likely to hit' },
+    floorEntryTeamHeal: { 0.25: 'a quarter of its maximum HP' },
+    berryHeal: { [1 / 3]: 'a third of its maximum HP' },
+    berryEffectScalar: { 2: 'double' },
 };
+
+/** How a line names the team abilities' reach (`teammatesNear`). */
+const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
 
@@ -80,6 +92,14 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
         case 'bellyDrainSteps':
             return mechanic.steps;
         case 'statusMoveAccuracyScalar':
+            return mechanic.scalar;
+        case 'teamAccuracyScalar':
+            return mechanic.scalar;
+        case 'floorEntryTeamHeal':
+            return mechanic.fraction;
+        case 'berryHeal':
+            return mechanic.fraction;
+        case 'berryEffectScalar':
             return mechanic.scalar;
         default:
             return undefined;
@@ -229,6 +249,45 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'bellyDrainSteps':
             out.push(/While it leads the team/, /cancel out/);
+            break;
+        case 'teamStatusCure':
+            out.push(`${pct(mechanic.chance)} chance`, TEAM_REACH, /never cures itself/);
+            break;
+        case 'teamStatusImmunity':
+            out.push(TEAM_REACH);
+            for (const status of mechanic.statuses) {
+                out.push(STATUS_WORDS[status] ?? `<no word for ${status}>`);
+            }
+            if (mechanic.onlyType) out.push(`${mechanic.onlyType}-type teammate`);
+            if (mechanic.fromOthers) out.push(/their own doing/);
+            break;
+        case 'teamStatDropImmunity':
+            out.push(TEAM_REACH, /Another Pokémon cannot lower their stats/);
+            if (mechanic.onlyType) out.push(`${mechanic.onlyType}-type teammate`);
+            break;
+        case 'teammateDamageImmunity':
+            out.push(/from its own teammates never hurt it/, /status moves still reach it/);
+            break;
+        case 'teamAccuracyScalar':
+            out.push(TEAM_REACH);
+            break;
+        case 'floorEntryTeamHeal':
+            out.push(/When a floor begins/, TEAM_REACH, /does not heal itself/);
+            break;
+        case 'heldItemInert':
+            out.push(/^The item it holds does nothing for it/, /no stat bonus/, /A Mega Stone still lets it Mega Evolve/);
+            break;
+        case 'foesCannotEat':
+            out.push(`within ${mechanic.radius} tiles of it`, /berry or a seed/, /no turn is spent/);
+            break;
+        case 'berryHeal':
+            out.push(/berry it eats/, /Heal Block stops/);
+            break;
+        case 'berryEffectScalar':
+            out.push(/Oran or Sitrus Berry/, /Leppa Berry/, /cures it as before/);
+            break;
+        case 'berryRepeat':
+            out.push(mechanic.afterTurns === 1 ? 'its next turn' : `${mechanic.afterTurns} turns later`, /works a second time/);
             break;
         default:
             break;

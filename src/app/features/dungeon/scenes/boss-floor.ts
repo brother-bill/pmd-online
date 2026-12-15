@@ -21,7 +21,7 @@ import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
 import { bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
-import { getItemDef } from '../../../shared/config/item-registry';
+import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
 import type { PokemonConfig } from '../../../shared/config/pokemon.config';
@@ -3566,7 +3566,8 @@ export class BossFloor {
         const leader = await this.host.saveService.getLeader();
         const mods = {
             rankBonus: rankForRp(profile.rankPoints).recruitBonus,
-            itemBonus: getItemDef(leader?.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            // The leader's body says whether Klutz silences its Friend Bow.
+            itemBonus: heldBonuses({ heldItem: leader?.heldItem, stats: this.host.playerAdapter?.stats })?.recruitBonus ?? 0,
         };
         // The shared run seed, not Math.random: every party member draws the
         // same roll, so the boss cannot join on one screen and not another.

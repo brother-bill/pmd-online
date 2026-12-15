@@ -31,6 +31,14 @@
  * 3. It stops when every beat has played, or when nothing left can make the
  *    rest due (those beats come back as `unreached`, with why).
  *
+ * A beat a board quest records when claimed (`questBeats`: a story quest's
+ * `setsBeat`, `quest.kecleon-messages`) is no campaign's, so no step plays
+ * it. The natural player takes such a quest as soon as it is offered and
+ * claims it on the way, so the beat joins the adds of the step after which
+ * its quest chain's gate first passes. "Jump to" a later step therefore
+ * writes it, as a player who carried the quest would hold it; the quest
+ * itself is not marked claimed there.
+ *
  * A beat whose scene plays other beats in the same sitting (`sittings`:
  * Pecharunt's unbinding and farewell) is ONE step. Each of those beats
  * joins its host's step where it is due once the ones before it are
@@ -52,6 +60,15 @@ import type { Gate, GateSnapshot } from '../../../../shared/lib/progression-gate
 import { emptyGateSnapshot, evaluateGate } from '../../../../shared/lib/progression-gate/gate';
 import type { StoryBeatDef, StoryCampaign } from '../../../story/lib/campaign';
 import { dueBeats, isBeatExcluded, isCampaignActive, isCampaignComplete } from '../../../story/lib/campaign';
+
+/**
+ * A beat a board quest records when claimed (`StoryQuestDef.setsBeat`), and
+ * the gate its quest chain is offered on (`storyQuestBeats()` in the catalog).
+ */
+export interface TimelineQuestBeat {
+    beat: string;
+    requires: Gate;
+}
 
 /** The slice of a `DungeonDef` the line needs. */
 export interface TimelineDungeon {
@@ -99,6 +116,8 @@ export interface StoryTimelineInput {
      * order, keyed by the host beat (`storySittings()` in the catalog).
      */
     sittings?: Readonly<Record<string, readonly string[]>>;
+    /** Beats board quests record when claimed, with the gate each is offered on. */
+    questBeats?: readonly TimelineQuestBeat[];
 }
 
 /** What one step adds to the save. */
@@ -214,7 +233,9 @@ export function writtenBeatIds(campaigns: readonly StoryCampaign[]): Set<string>
  * be in the save before it can be due, transitively through each named
  * beat's own gate and its campaign's gate. An `any` contributes its FIRST
  * branch (the one a natural player meets first); `requiresUnknown` lists
- * beat ids the chain names that no campaign declares — doors nothing opens.
+ * beat ids the chain names that no campaign declares and no board quest
+ * records (`questBeats`) — doors nothing opens. A quest's beat is in the
+ * chain's `beats`, and its quest chain's gate is walked like a beat's.
  */
 export interface BeatChain {
     beats: readonly string[];
@@ -222,8 +243,13 @@ export interface BeatChain {
     requiresUnknown: readonly string[];
 }
 
-export function beatChain(beatId: string, campaigns: readonly StoryCampaign[]): BeatChain {
+export function beatChain(
+    beatId: string,
+    campaigns: readonly StoryCampaign[],
+    questBeats: readonly TimelineQuestBeat[] = [],
+): BeatChain {
     const byId = new Map<string, { beat: StoryBeatDef; campaign: StoryCampaign }>();
+    const byQuest = new Map(questBeats.map(quest => [quest.beat, quest]));
     const byCompletion = new Map<string, StoryCampaign>();
     for (const campaign of campaigns) {
         for (const beat of campaign.beats) byId.set(beat.id, { beat, campaign });
@@ -264,7 +290,13 @@ export function beatChain(beatId: string, campaigns: readonly StoryCampaign[]): 
         }
         const entry = byId.get(id);
         if (!entry) {
-            unknown.add(id);
+            const quest = byQuest.get(id);
+            if (quest) {
+                beats.add(id);
+                walkGate(quest.requires);
+            } else {
+                unknown.add(id);
+            }
             return;
         }
         beats.add(id);
@@ -301,6 +333,7 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
     const effects = input.effects ?? {};
     const clearFlags = input.clearFlags ?? (() => []);
     const sittings = input.sittings ?? {};
+    const questBeats = input.questBeats ?? [];
     const sim: SimState = { beats: new Set(), clears: new Set() };
     const steps: StoryStep[] = [];
 
@@ -354,7 +387,20 @@ export function buildStoryTimeline(input: StoryTimelineInput): StoryTimeline {
             if (isCampaignComplete(campaign, snapshotOf(sim))) finished.push(campaign.completionBeat);
         }
         for (const id of finished) sim.beats.add(id);
-        steps.push(finished.length ? { ...step, adds: { ...step.adds, beats: [...step.adds.beats, ...finished] } } : step);
+        // Board quests this step opened, taken and claimed on the way (one
+        // claim can open the next quest of a chain, hence the loop).
+        const claimed: string[] = [];
+        for (let more = true; more; ) {
+            more = false;
+            for (const quest of questBeats) {
+                if (sim.beats.has(quest.beat) || !evaluateGate(quest.requires, snapshotOf(sim))) continue;
+                sim.beats.add(quest.beat);
+                claimed.push(quest.beat);
+                more = true;
+            }
+        }
+        const extra = [...finished, ...claimed];
+        steps.push(extra.length ? { ...step, adds: { ...step.adds, beats: [...step.adds.beats, ...extra] } } : step);
     };
 
     /** Due beats of active, unfinished campaigns, as the director sees them. */

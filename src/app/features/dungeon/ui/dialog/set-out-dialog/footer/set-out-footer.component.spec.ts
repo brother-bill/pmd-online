@@ -6,6 +6,7 @@ import type { PortraitManifest } from '../../../../../../shared/lib/portraits/po
 import { portraitOf } from '../../../../../../shared/lib/portraits/species-portrait';
 import { SetOutFooterComponent } from './set-out-footer.component';
 import type { SettingOutMember } from './setting-out';
+import type { JoinablePartyRun } from './party-runs';
 
 /**
  * The footer's party strip draws each member's OWN face (owner report
@@ -179,5 +180,75 @@ describe('SetOutFooterComponent layout', () => {
         expect(host.hasAttribute('data-compact')).toBe(true);
         expect(lineParts(host)).toEqual(['label', 'faces', 'carry']);
         expect(render({ compact: false }).hasAttribute('data-compact')).toBe(false);
+    });
+});
+
+/**
+ * Join (doc 50 §7a.5, #6463): one secondary button per party run in
+ * progress, beside Play Together, and none while there is none.
+ */
+describe('SetOutFooterComponent Join', () => {
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            providers: [
+                { provide: TranslationService, useValue: { instant: (key: string) => key } },
+                {
+                    provide: PortraitLoaderService,
+                    useValue: { getManifest: async () => null, preloadTraits: async () => undefined, buildImageUrl: () => '' },
+                },
+            ],
+        });
+    });
+
+    afterEach(() => TestBed.resetTestingModule());
+
+    function run(dungeonId: string | null, label: string): JoinablePartyRun {
+        return { dungeonId, place: null, floor: 3, members: ['Ana'], label, ariaLabel: `${label}, a run in progress with Ana` };
+    }
+
+    function render(runs: readonly JoinablePartyRun[]) {
+        const fixture = TestBed.createComponent(SetOutFooterComponent);
+        fixture.componentRef.setInput('joinRuns', runs);
+        fixture.componentRef.setInput('enterLabel', 'Tiny Woods');
+        fixture.detectChanges();
+        const host = fixture.nativeElement as HTMLElement;
+        return { fixture, host, joins: () => [...host.querySelectorAll<HTMLButtonElement>('[data-set-out-join]')] };
+    }
+
+    it('no Join without a party run', () => {
+        const { joins } = render([]);
+        expect(joins()).toEqual([]);
+    });
+
+    it('one secondary libGameBtn per run, right after Play Together and before Enter!, in DOM order', () => {
+        const { host, joins } = render([run('tiny-woods', 'Join Ana in Tiny Woods B3F'), run(null, 'Join your party')]);
+        const buttons = joins();
+        expect(buttons.map(b => b.textContent!.trim())).toEqual(['Join Ana in Tiny Woods B3F', 'Join your party']);
+        for (const button of buttons) {
+            expect(button.type).toBe('button');
+            expect(button.hasAttribute('libgamebtn')).toBe(true);
+            expect(button.getAttribute('variant')).toBe('secondary');
+            expect(button.hasAttribute('tabindex')).toBe(false);
+        }
+        const actions = [...host.querySelectorAll<HTMLButtonElement>('.actions button')];
+        const playTogether = actions.findIndex(b => b.classList.contains('play-together'));
+        expect(actions.slice(playTogether + 1, playTogether + 3)).toEqual(buttons);
+        expect(actions[playTogether + 3].hasAttribute('data-set-out-enter')).toBe(true);
+    });
+
+    it("each button's accessible name starts with its visible words (WCAG 2.5.3)", () => {
+        const { joins } = render([run('tiny-woods', 'Join Ana in Tiny Woods B3F')]);
+        const [button] = joins();
+        expect(button.getAttribute('aria-label')).toBe('Join Ana in Tiny Woods B3F, a run in progress with Ana');
+        expect(button.getAttribute('aria-label')!.startsWith(button.textContent!.trim())).toBe(true);
+    });
+
+    it("a press emits that run's dungeon, null for a party too old to name it", () => {
+        const { fixture, joins } = render([run('tiny-woods', 'Join Ana'), run(null, 'Join your party')]);
+        const emitted: (string | null)[] = [];
+        fixture.componentInstance.joinRun.subscribe(id => emitted.push(id));
+        joins()[0].click();
+        joins()[1].click();
+        expect(emitted).toEqual(['tiny-woods', null]);
     });
 });

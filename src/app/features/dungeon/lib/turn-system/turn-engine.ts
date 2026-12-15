@@ -103,6 +103,7 @@ import {
     abilityBlocksWeatherChip,
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
+    abilityTeamHost,
     hasAbilityMechanic,
 } from './ability-engine';
 import {
@@ -174,6 +175,7 @@ import {
 } from '../../../../shared/lib/xp-engine/regular-only-exp';
 import { DECOY_ANIMATIONS, DUNGEON_ACTOR_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { LINK_BOX_ITEM_ID, SEALED_KEY_ITEM_ID, getItemDef, heldBellyDrainSteps, isEggItem } from '../../../../shared/config/item-registry';
+import { heldBonuses, heldItemSilenced, workingHeldItem } from './held-item-gate';
 import type { CombatResult } from './combat-resolver';
 import { landedOnTarget } from './combat-result';
 import { EventBus, AppEvents } from '../../../../shared/events';
@@ -202,7 +204,7 @@ import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolve
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTimedTravelSpeedTo, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
+import { raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -1414,6 +1416,7 @@ export class TurnEngine implements TurnEngineContext {
         this.itemHandler = new ItemUseHandler(store, this.ppTracker, this.statusEngine, dungeonState);
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
         this.statusEngine.getWeather = () => this.getWeather();
+        this.statusEngine.getFloorBodies = () => this.getFloorBodies();
         this.statusEngine.showIndicator = (entity, statuses) => {
             // Held, it draws the row as it is now, not as it is when it lands.
             const row = statuses.map(status => ({ ...status }));
@@ -1592,6 +1595,7 @@ export class TurnEngine implements TurnEngineContext {
 
             this.applyFloorEntryPickup();
             this.applyScreenCleaner(this.everyoneOnFloor());
+            this.applyHospitality();
         }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
@@ -2346,8 +2350,14 @@ export class TurnEngine implements TurnEngineContext {
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
     }
 
+    /**
+     * A held item's flat stat bonus, added as it is given and taken away as
+     * it leaves, through the Klutz gate: a Klutz holder neither gains it nor
+     * loses it (`abilityDisablesHeldItem` reads the abilities the body has,
+     * so the two halves always agree).
+     */
     private applyHeldStatBonuses(entity: DungeonEntity, itemKey: string, sign: 1 | -1): void {
-        const held = getItemDef(itemKey)?.held;
+        const held = heldBonuses({ heldItem: itemKey, stats: entity.stats });
         if (!held) return;
         entity.stats.atk += sign * (held.atk ?? 0);
         entity.stats.def += sign * (held.def ?? 0);
@@ -2747,7 +2757,7 @@ export class TurnEngine implements TurnEngineContext {
             const leader = this.playerAdapter;
             const scale = bellyDrainScale(
                 iqBellyDrainSteps(leader) +
-                    heldBellyDrainSteps(leader.heldItem) +
+                    heldBellyDrainSteps(workingHeldItem(leader)) +
                     cafeMealBellyDrainSteps(this.cafeMeal?.buff ?? null) +
                     abilityBellyDrainSteps(leader),
             );
@@ -2819,6 +2829,8 @@ export class TurnEngine implements TurnEngineContext {
                 if (!(await this.handlePlayerDown())) return false;
             }
         }
+        // Cud Chew: a berry eaten last turn comes back at this turn's end.
+        if (this.playerAdapter.stats.hp > 0) this.itemHandler.chewCud(this.playerAdapter, this);
 
         await this.tickAllyStatuses();
 
@@ -2950,15 +2962,17 @@ export class TurnEngine implements TurnEngineContext {
                 (key, params) => this.addMessage(key, params),
                 this,
             );
-            if (damage <= 0) continue;
-
-            moved = true;
-            ally.stats.hp -= damage;
-            EventBus.emit(AppEvents.ENTITY_DAMAGED, {
-                entityId: ally.id,
-                damage,
-                remainingHp: Math.max(0, ally.stats.hp),
-            });
+            if (damage > 0) {
+                moved = true;
+                ally.stats.hp -= damage;
+                EventBus.emit(AppEvents.ENTITY_DAMAGED, {
+                    entityId: ally.id,
+                    damage,
+                    remainingHp: Math.max(0, ally.stats.hp),
+                });
+            }
+            // Cud Chew, on the same personal clock as the statuses.
+            if (ally.stats.hp > 0 && this.itemHandler.chewCud(ally, this)) moved = true;
 
             if (ally.stats.hp <= 0) {
                 ally.stats.hp = 0;
@@ -3028,6 +3042,8 @@ export class TurnEngine implements TurnEngineContext {
                         if (!this.running) return false;
                     }
                 }
+                // Cud Chew: a foe fed a thrown berry chews it again too.
+                if (enemy.stats.hp > 0) this.itemHandler.chewCud(enemy, this);
             }
         }
 
@@ -3798,10 +3814,8 @@ export class TurnEngine implements TurnEngineContext {
         await this.awaitAnimation(animDone, 'player-attack');
         if (landed && moveName) {
             // Owner-local, as in the local branch: the floor's weather flips
-            // on every screen from its own copy of the event, and Double
-            // Team's speed is this body's.
+            // on every screen from its own copy of the event.
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, adapter);
         }
         this.store.syncEntities(this.snapshotEntities());
         if (adapter.stats.hp <= 0) await this.handlePlayerDown();
@@ -3931,7 +3945,6 @@ export class TurnEngine implements TurnEngineContext {
             }
 
             this.checkWeatherMove(moveName);
-            await this.checkSpeedMove(moveName, this.playerAdapter);
         }
 
         // Wait for attack animation to finish if it hasn't already
@@ -4644,6 +4657,8 @@ export class TurnEngine implements TurnEngineContext {
      */
     private reviveFromHeldSeed(ally: DungeonEntity): boolean {
         if (!ally.isAlly || ally.stats.hp > 0 || ally.heldItemSticky || !iqItemMaster(ally)) return false;
+        // Klutz: it will not eat a seed it is holding (`held-item-gate.ts`).
+        if (heldItemSilenced(ally)) return false;
         const itemKey = ally.heldItem;
         const def = itemKey ? getItemDef(itemKey) : undefined;
         if (!itemKey || def?.effect.kind !== 'revive') return false;
@@ -6655,6 +6670,49 @@ export class TurnEngine implements TurnEngineContext {
                 ability: abilityNamed(cleaner, 'floorEntryClearScreens'),
             });
         }
+    }
+
+    /**
+     * Hospitality: as a floor begins, each body near a teammate that holds
+     * it gets back a share of its maximum HP, once whatever the number of
+     * hosts. Only the bodies this client owns are healed (its leader and
+     * local allies, and the enemies on the floor's authority), so a party
+     * member's host heals this leader here, where its HP lives. Heal Block
+     * stops it. No draws.
+     */
+    private applyHospitality(): void {
+        const bodies = this.getFloorBodies();
+        const guests = [this.playerAdapter, ...this.getAllAllies(), ...(this.isPuppet() ? [] : this.getAllEnemies())];
+        let healed = false;
+        for (const guest of guests) {
+            if (guest.stats.hp <= 0 || guest.stats.hp >= guest.stats.maxHp || isHealBlocked(guest)) continue;
+            const host = abilityTeamHost(guest, bodies);
+            if (!host) continue;
+            const amount = Math.min(
+                guest.stats.maxHp - guest.stats.hp,
+                Math.max(1, Math.floor(guest.stats.maxHp * host.fraction)),
+            );
+            guest.stats.hp += amount;
+            healed = true;
+            this.addMessage('dungeon.log.ability.healed-teammate', {
+                name: who(guest),
+                source: who(host.holder),
+                ability: host.ability,
+                amount,
+            });
+        }
+        if (healed) this.store.syncEntities(this.snapshotEntities());
+    }
+
+    /**
+     * TurnEngineContext: everyone standing on the floor, both sides, a party
+     * member's mirror included and decoys out. What the team abilities read
+     * for the teammates near a holder (`teammatesNear`).
+     */
+    getFloorBodies(): DungeonEntity[] {
+        return [this.playerAdapter, ...this.entityGrid.getAllAllies(), ...this.entityGrid.getAllEnemies()].filter(
+            body => body.stats.hp > 0,
+        );
     }
 
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
@@ -8901,27 +8959,6 @@ export class TurnEngine implements TurnEngineContext {
         this.addMessage('dungeon.log.weather.condition.began', { condition: floorConditionLabel(condition) });
     }
 
-    private async checkSpeedMove(moveName: string, entity: DungeonEntity): Promise<void> {
-        // Only moves WITHOUT spe boost data belong here — Agility/Rock
-        // Polish/Autotomize (and every slow like String Shot) carry spe
-        // boosts and flow through combat-resolver's speed-level handling.
-        // Listing one in both places would double-step its speed level.
-        // (Tailwind was dropped 2026-07-22: isMoveImplemented blocks it from
-        // every moveset, so its entry here was unreachable.)
-        const SPEED_MOVES: Record<string, number> = {
-            'Double Team': 2,
-        };
-
-        const newSpeed = SPEED_MOVES[moveName];
-        if (newSpeed && raiseTimedTravelSpeedTo(entity.stats, newSpeed)) {
-            this.addMessage('dungeon.log.combat.speed-rose', { name: who(entity) });
-            // Play the "Double" speed-up animation if available
-            if (entity.playSpeedUpAnim) {
-                await entity.playSpeedUpAnim();
-            }
-        }
-    }
-
     /**
      * `standing`: bodies that keep their tiles while `enemies` decide (a
      * speed sub-round's slower foes). Their tiles are claimed like the
@@ -9029,6 +9066,7 @@ export class TurnEngine implements TurnEngineContext {
             notifyEntityDamaged: (target, moveType) => this.notifyEntityDamaged(target, moveType),
             getAllEnemies: () => this.getAllEnemies(),
             getAllCombatants: () => this.getAllCombatants(),
+            getFloorBodies: () => this.getFloorBodies(),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
@@ -9288,7 +9326,7 @@ export class TurnEngine implements TurnEngineContext {
     leaderRecruitMods(): RecruitModifiers {
         return {
             rankBonus: this.recruitRankBonus,
-            itemBonus: getItemDef(this.playerAdapter.heldItem ?? '')?.held?.recruitBonus ?? 0,
+            itemBonus: heldBonuses(this.playerAdapter)?.recruitBonus ?? 0,
             iqBonus: iqFastFriendBonus(this.playerAdapter),
         };
     }

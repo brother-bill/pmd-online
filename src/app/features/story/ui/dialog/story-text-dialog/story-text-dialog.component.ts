@@ -195,6 +195,18 @@ export interface StoryLine {
      */
     cutOff?: StorySpeaker;
     /**
+     * Whose voice the speaker speaks in (doc 71 §5, §15 item 6: the Loyal
+     * Three, chained). `bound`: the chain's, the face drawn cold and dimmed
+     * (a filter on the speaker's own portrait, never another portrait).
+     * `free`: their own, the face in its own warm colors, warming from the
+     * bound one when the voice changes, and the line typed slower
+     * (`StoryTextDialogComponent.FREE_CHAR_MS`). The change is never color
+     * alone (1.4.1): the pace carries it too, and the words say it. Only the
+     * single speaker's face takes it, never a chorus's. Built with
+     * `KeeperLine.voice`.
+     */
+    voice?: StoryVoice;
+    /**
      * The line's language when it is not the game's: a player's own words in
      * a story they made (doc 90 §1.3), never translated. Set as the line's
      * `lang` (WCAG 3.1.2, Language of Parts), which a screen reader voices
@@ -211,6 +223,9 @@ export interface StoryLine {
      */
     onShow?: () => void;
 }
+
+/** A speaker's voice on a line (`StoryLine.voice`). */
+export type StoryVoice = 'bound' | 'free';
 
 export interface StoryTextData {
     /**
@@ -425,9 +440,17 @@ export type StoryTextResult = Record<string, string>;
                          face is decoration, and the name is announced by the
                          visually hidden label beside the line (speaker-sr).
                          A line cut off (StoryLine.cutOff) grays the face at
-                         the cut; the name swaps with the speaker. -->
+                         the cut; the name swaps with the speaker. A bound
+                         voice (StoryLine.voice) draws it cold, a free one
+                         warm again. -->
                     <div class="portrait-frame" aria-hidden="true">
-                        <div #portraitBox class="portrait" [class.portrait-unknown]="portraitMissing()" [class.portrait-cut]="cut()">
+                        <div
+                            #portraitBox
+                            class="portrait"
+                            [class.portrait-unknown]="portraitMissing()"
+                            [class.portrait-cut]="cut()"
+                            [class.voice-bound]="voice() === 'bound'"
+                            [class.voice-free]="voice() === 'free'">
                             @if (portraitUrl(); as url) {
                                 <img class="portrait-image" [src]="url" [alt]="''" />
                             } @else if (portraitMissing()) {
@@ -972,6 +995,22 @@ export type StoryTextResult = Record<string, string>;
                 opacity: 0.7;
             }
 
+            /* A bound voice (StoryLine.voice, doc 71 §5): the chain's. The
+               speaker's own face, drawn cold and dimmed: most of its color
+               taken out and what is left turned blue. Not the only cue
+               (1.4.1): a free line also types slower, and the words say it. */
+            .portrait.voice-bound .portrait-image {
+                filter: grayscale(0.6) sepia(0.4) hue-rotate(180deg) brightness(0.75);
+            }
+
+            /* A free voice: the face in its own warm colors, warming from the
+               bound one as the chain snaps. At once under Reduce motion
+               (--ui-motion-shift 0). Going back to bound is at once too: the
+               chain re-forms, it does not fade in. */
+            .portrait.voice-free .portrait-image {
+                transition: filter calc(800ms * var(--ui-motion-shift, 1)) ease-out;
+            }
+
             /* A speaker cut off mid-line (StoryLine.cutOff): the face goes
                gray and dim at the cut, as the color goes from the body on
                the stage. The ▯▯▯ name beside it is the cue that is not
@@ -1148,7 +1187,13 @@ export class StoryTextDialogComponent {
     protected readonly vowSlideMs = BALANCE.vowPage.slideMs;
 
     private typeTimer?: ReturnType<typeof setInterval>;
-    private static readonly CHAR_MS = 25;
+    /** The crawl's pace: one character every this many ms. */
+    static readonly CHAR_MS = 25;
+    /**
+     * A free voice's pace (`StoryLine.voice`, doc 71 §5): twice as slow,
+     * the voice that is the speaker's own again taking its time.
+     */
+    static readonly FREE_CHAR_MS = 50;
 
     private readonly optionEls = viewChildren<ElementRef<HTMLButtonElement>>('optionEl');
     private readonly storyBody = viewChild.required<ElementRef<HTMLElement>>('storyBody');
@@ -1191,6 +1236,9 @@ export class StoryTextDialogComponent {
 
     /** Everyone who says the line in unison (`StoryLine.chorus`); empty for any other line. */
     protected readonly chorus = computed<readonly StorySpeaker[]>(() => this.currentLine().chorus ?? []);
+
+    /** The speaker's voice on this line (`StoryLine.voice`), or null for their plain one. */
+    protected readonly voice = computed<StoryVoice | null>(() => this.currentLine().voice ?? null);
 
     /** The line is thought, not said (`StoryLine.thought`). */
     protected readonly thought = computed(() => this.currentLine().thought === true);
@@ -1623,12 +1671,11 @@ export class StoryTextDialogComponent {
         this.stopTyping();
         this.typed.set(0);
         const flat = this.fullText();
+        // A free voice (StoryLine.voice) takes its time.
+        const charMs = this.voice() === 'free' ? StoryTextDialogComponent.FREE_CHAR_MS : StoryTextDialogComponent.CHAR_MS;
         const startedAt = performance.now();
         this.typeTimer = setInterval(() => {
-            const owed = Math.min(
-                flat.length,
-                Math.floor((performance.now() - startedAt) / StoryTextDialogComponent.CHAR_MS),
-            );
+            const owed = Math.min(flat.length, Math.floor((performance.now() - startedAt) / charMs));
             const at = this.typed();
             if (owed <= at) return;
             this.typed.set(owed);
@@ -1640,7 +1687,7 @@ export class StoryTextDialogComponent {
                 this.soundFx.play('textSpeak', { volume: UI_SFX_VOLUME.textSpeak });
             }
             if (owed >= flat.length) this.stopTyping();
-        }, StoryTextDialogComponent.CHAR_MS);
+        }, charMs);
     }
 
     private stopTyping(): void {

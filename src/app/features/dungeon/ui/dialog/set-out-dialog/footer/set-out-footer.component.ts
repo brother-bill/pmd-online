@@ -13,6 +13,7 @@ import { PokemonIconComponent } from '../../../../../../shared/components/pokemo
 import { PortraitLoaderService } from '../../../../../../shared/lib/portraits/portrait-loader.service';
 import { SpeciesArtCache } from '../../../../../../shared/components/species-art-note/species-art-cache';
 import type { SettingOutMember } from './setting-out';
+import type { JoinablePartyRun } from './party-runs';
 
 /**
  * The Set Out Exploring footer (doc 69 §4 [Q] as amended by §13 Q3, ticket
@@ -28,6 +29,9 @@ import type { SettingOutMember } from './setting-out';
  * - **Invite** (only while you are in a Zosma world room): the world roster,
  *   filtered to players you can invite.
  * - **Play Together**: the party dialog, the same surface as Chimecho.
+ * - **Join** (only while a party member is in a run): one per run in
+ *   progress, "Join Ana in Tiny Woods B3F" (doc 50 §7a.5, #6463). The
+ *   gate closes with that run's dungeon and the square follows it.
  * - **Enter**, the primary, naming the selected place, with the under-level
  *   warning right beside it (it describes Enter). Nothing here takes
  *   focus by itself (owner 2026-11-03): Tab, the pad's walk or a pointer
@@ -113,6 +117,22 @@ import type { SettingOutMember } from './setting-out';
                 <span class="hint" aria-hidden="true">{{ padHint() }}</span>
                 }
             </button>
+            <!-- Join (doc 50 §7a.5): one per party run in progress, beside
+                 Play Together, only while there is one. A native button in
+                 DOM order: Enter and Space press it, Tab and the pad walk
+                 reach it, and it has no pad binding of its own. -->
+            @for (run of joinRuns(); track run.dungeonId) {
+            <button
+                type="button"
+                libGameBtn
+                variant="secondary"
+                class="action join"
+                data-set-out-join
+                [attr.aria-label]="run.ariaLabel"
+                (click)="joinRun.emit(run.dungeonId)">
+                {{ run.label }}
+            </button>
+            }
             <!-- The under-level warning sits right beside Enter!, which it
                  describes, so the two are read together. -->
             @if (warning()) {
@@ -282,6 +302,16 @@ import type { SettingOutMember } from './setting-out';
                 font-size: 14px;
             }
 
+            /* A Join names a player and a place, so it is cut short before it
+               can push the row wider than a phone (the accessible name says
+               it whole). */
+            .action.join {
+                max-width: 18em;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
             /* The place's name, cut short before it can push the row wider
                than a phone (the accessible name says it whole). */
             .enter-place {
@@ -386,10 +416,14 @@ export class SetOutFooterComponent {
     readonly enterPadHint = input('');
     /** A short pane: the line never wraps (the bag and rule clip first), tighter buttons. */
     readonly compact = input(false);
+    /** The party's runs in progress (`joinablePartyRuns`): one Join each, none while there are none. */
+    readonly joinRuns = input<readonly JoinablePartyRun[]>([]);
 
     readonly enter = output<void>();
     readonly playTogether = output<void>();
     readonly invite = output<void>();
+    /** A Join was pressed: the run's dungeon, or null for a party too old to name it. */
+    readonly joinRun = output<string | null>();
 
     protected readonly warningId = 'set-out-under-level';
     /**

@@ -1,0 +1,228 @@
+{
+  "type": "map",
+  "version": "1.10",
+  "tiledversion": "1.10.2",
+  "orientation": "orthogonal",
+  "renderorder": "right-down",
+  "infinite": false,
+  "tilesets": [],
+  "width": 86,
+  "height": 48,
+  "tilewidth": 8,
+  "tileheight": 8,
+  "layers": [
+    {
+      "id": 1,
+      "type": "imagelayer",
+      "name": "Below Player",
+      "image": "feature/set/hideout.png",
+      "visible": true,
+      "opacity": 1,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "id": 2,
+      "type": "objectgroup",
+      "name": "obstacles",
+      "objects": [
+        {
+          "id": 1,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 0,
+          "width": 688,
+          "height": 208,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 2,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 208,
+          "width": 136,
+          "height": 32,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 3,
+          "name": "",
+          "type": "",
+          "x": 608,
+          "y": 208,
+          "width": 80,
+          "height": 152,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 4,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 240,
+          "width": 96,
+          "height": 40,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 5,
+          "name": "",
+          "type": "",
+          "x": 296,
+          "y": 272,
+          "width": 96,
+          "height": 88,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 6,
+          "name": "",
+          "type": "",
+          "x": 512,
+          "y": 272,
+          "width": 88,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 7,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 280,
+          "width": 72,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 8,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 304,
+          "width": 168,
+          "height": 56,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 9,
+          "name": "",
+          "type": "",
+          "x": 0,
+          "y": 360,
+          "width": 688,
+          "height": 24,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "objectgroup",
+      "name": "Stations",
+      "objects": [
+        {
+          "id": 10,
+          "name": "spawn",
+          "type": "",
+          "x": 342,
+          "y": 232,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 11,
+          "name": "door",
+          "type": "",
+          "x": 342,
+          "y": 248,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 12,
+          "name": "label-latias",
+          "type": "",
+          "x": 150,
+          "y": 224,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 13,
+          "name": "label-canal",
+          "type": "",
+          "x": 205,
+          "y": 224,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 14,
+          "name": "label-whiscash",
+          "type": "",
+          "x": 450,
+          "y": 224,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 15,
+          "name": "cushion",
+          "type": "",
+          "x": 496,
+          "y": 300,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        },
+        {
+          "id": 16,
+          "name": "nib-perch",
+          "type": "",
+          "x": 236,
+          "y": 70,
+          "point": true,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "objectgroup",
+      "name": "Exits",
+      "objects": [
+        {
+          "id": 17,
+          "name": "mill",
+          "type": "",
+          "x": 304,
+          "y": 256,
+          "width": 80,
+          "height": 16,
+          "rotation": 0,
+          "visible": true
+        }
+      ]
+    }
+  ],
+  "nextobjectid": 18,
+  "nextlayerid": 5
+}

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
 import type { PartyInviteOutcome } from '../../../../../multiplayer/services/party-invite.service';
 import { peerState, settingOutMembers, type SettingOutInput } from './setting-out';
+import { DUNGEON_REGISTRY, dungeonNameById } from '../../../../../../shared/config/dungeon-registry';
 
 /**
  * The gate footer's party strip (doc 69 §4 [Q] + §13 Q3, ticket G8): the
@@ -108,6 +109,26 @@ describe('settingOutMembers', () => {
         expect(members.map(m => m.goes)).toEqual([true, true, false, false]);
         expect(members[2].stateText).toBe(enInstant('set_out.footer.state.in_dungeon'));
         expect(members[1].ariaLabel).toContain('Pikachu (Ash)');
+    });
+
+    it('an in-dungeon card names the place and floor when presence carries them; an older peer keeps the plain line', () => {
+        const woods = DUNGEON_REGISTRY[0];
+        const members = settingOutMembers(
+            input({
+                online: true,
+                peers: [
+                    { peerId: 'p1', name: 'Ana', species: 'Eevee', location: 'dungeon', dungeonId: woods.id, floor: 3 },
+                    { peerId: 'p2', name: 'Bo', species: 'Onix', location: 'dungeon', floor: 2 },
+                    { peerId: 'p3', name: 'Cy', species: 'Onix', location: 'dungeon', dungeonId: 'unknown-place', floor: 2 },
+                ],
+            }),
+        );
+        const place = enInstant('story.party.location.dungeonFloor', { dungeon: dungeonNameById(t, woods.id)!, floor: 3 });
+        expect(members[1].state).toBe('in-dungeon');
+        expect(members[1].stateText).toBe(enInstant('set_out.footer.state.in_dungeon_at', { place }));
+        expect(members[1].ariaLabel).toContain(members[1].stateText);
+        expect(members[2].stateText).toBe(enInstant('set_out.footer.state.in_dungeon'));
+        expect(members[3].stateText).toBe(enInstant('set_out.footer.state.in_dungeon'));
     });
 
     it('lists invites from the world roster by name, and folds a joiner into their own card', () => {

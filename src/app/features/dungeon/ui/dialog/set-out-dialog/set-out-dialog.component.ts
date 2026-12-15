@@ -167,6 +167,7 @@ import { SetOutFooterComponent } from './footer/set-out-footer.component';
 import { setOutLayoutFor, setOutShortFor, type SetOutLayout } from './set-out-layout';
 import { detailScrollStep } from './detail-scroll';
 import { settingOutMembers, type SettingOutMember } from './footer/setting-out';
+import { joinablePartyRuns, type JoinablePartyRun } from './footer/party-runs';
 import { BULLETIN_BOARD_DIALOG } from '../../../../../core/dialogs/bulletin-board.dialog';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 
@@ -257,7 +258,8 @@ function specialRowIdOfNode(nodeId: string): string | null {
  *     of a beat a real-time clock holds (`clockHeldNudge`)
  * [N] rail (tabs) │ [O] list, or the map │ [P] detail (one scroller; [M]
  *     requests taken/8 heads its Requests section)
- * [Q] footer: one line of setting out, Invite, Play Together, Enter
+ * [Q] footer: one line of setting out, Invite, Play Together, a Join per
+ *     party run in progress, Enter
  * ```
  *
  * The rows are `gate-rows.ts`'s and the info behind the detail is
@@ -719,9 +721,11 @@ function specialRowIdOfNode(nodeId: string): string | null {
                 [padHint]="playTogetherPadHint()"
                 [enterPadHint]="enterPadHint()"
                 [compact]="short()"
+                [joinRuns]="joinRuns()"
                 (enter)="enter()"
                 (playTogether)="openPlayTogether()"
-                (invite)="openInvite()" />
+                (invite)="openInvite()"
+                (joinRun)="joinRun($event)" />
         </app-pmd-dialog-frame>
     `,
     styles: [
@@ -2162,6 +2166,15 @@ export class SetOutDialogComponent {
     );
 
     /**
+     * The party's runs in progress, one Join each (doc 50 §7a.5, #6463).
+     * Not tied to the selected row: a run under way is joined wherever the
+     * cursor is.
+     */
+    protected readonly joinRuns = computed<JoinablePartyRun[]>(() =>
+        this.session.isActive() ? joinablePartyRuns(this.session.peers(), this.translate) : [],
+    );
+
+    /**
      * Who sets out on the selected seeded run, as the run will field them
      * (doc 87 §4.1): your own team at the synced level for the daily, the
      * week's preset team for the weekly. Null for any other row.
@@ -2512,9 +2525,11 @@ export class SetOutDialogComponent {
     }
 
     /**
-     * Enter the selected place. Under the recommended level it asks first;
-     * the confirm's focus opens on its safe answer (the old pane's
-     * focus-on-Back rule, kept inside the question it guards).
+     * Enter the selected place. While the party is in a run it asks first
+     * whether to set out alone; under the recommended level it asks too.
+     * Each confirm's focus opens on its safe answer (the old pane's
+     * focus-on-Back rule, kept inside the question it guards), and after
+     * each answer the selected place must still be the one asked about.
      */
     protected async enter(): Promise<void> {
         const run = this.storyRunEntry();
@@ -2524,6 +2539,8 @@ export class SetOutDialogComponent {
         }
         const info = this.info();
         if (!info) return;
+        if (!(await this.setOutAloneCleared())) return;
+        if (this.info()?.result !== info.result) return;
         if (this.underLevel()) {
             const go = await this.dialogs.confirm({
                 title: this.t('set_out.under_level.title', { place: info.title }),
@@ -2537,6 +2554,32 @@ export class SetOutDialogComponent {
         if (!(await this.carriedMoneyCleared(info.title))) return;
         if (this.info()?.result !== info.result) return;
         this.dialogRef.close(info.result);
+    }
+
+    /**
+     * Setting out while the party is underground (#6463's open question 2):
+     * a new run has a new seed, and the members already in a run ignore its
+     * start, so the party would split without a word. Ask first, naming
+     * where the party is; Join stays the one-press way in. True to set out.
+     */
+    private async setOutAloneCleared(): Promise<boolean> {
+        const runs = this.joinRuns();
+        if (runs.length === 0) return true;
+        const where = runs
+            .map(run => {
+                const floor = this.t('story.party.location.floor', { floor: run.floor });
+                return run.place
+                    ? this.t('set_out.alone.place', { place: run.place, floor })
+                    : this.t('set_out.alone.somewhere', { floor });
+            })
+            .join(this.t('set_out.footer.join.separator'));
+        return this.dialogs.confirm({
+            title: this.t('set_out.alone.title'),
+            body: this.t('set_out.alone.body', { where }),
+            confirmLabel: this.t('set_out.alone.go'),
+            cancelLabel: this.t('set_out.alone.back'),
+            defaultTo: 'cancel',
+        });
     }
 
     /**
@@ -2619,6 +2662,15 @@ export class SetOutDialogComponent {
                 this.dialogs.open(m.PartyDialogComponent);
             })
             .catch(this.crashReports.reportRejection('SetOutDialog.openPlayTogether'));
+    }
+
+    /**
+     * Join (doc 50 §7a.5): close with the run's dungeon, and the square asks
+     * the party where that run is and follows it (`joinPartyRunFromGate`).
+     */
+    protected joinRun(dungeonId: string | null): void {
+        const result: SetOutJoinRun = { kind: 'join-run', dungeonId };
+        this.dialogRef.close(result);
     }
 
     /** Invite: the world roster, filtered to the players an invite can reach. */
