@@ -2027,6 +2027,21 @@ section is what the build says now, scene by scene.
   (`pecharunt.first.farewell.5b`); at the Return they have
   (`return.dance.1`, "I kept your dance going"); and in Evensong the
   Partner does it at Slurpuff's bun (`evensong.lane.1b`, `.1c`).
+  - **Staged** (2026-12-15): every one of those moments plays the one
+    choreography (`little-dance.ts`, `CutsceneDirector.dance`, a Keeper
+    scene's `{ dance }`), on the line that says it, and each scene declares
+    `LITTLE_DANCE_ANIMATIONS` for whoever dances. The hop stand-ins are
+    gone. The café and the Kecleon dinner stage the hero for it (the dinner
+    now sits the pair at the table in front of the stall); the grief talk's
+    dance stops halfway (`halfway`: the first held step, then still); the
+    crossing's remembered shape does it in its chair; Calyrex's meal and the
+    crossing reply "(Do the little dance.)" have the hero do it on the
+    floor; and Evensong stands the pair on its painting's lane, clear of the
+    lamps, for the Partner's. Under Reduce motion each is the two-step
+    alone. **Behavior (decided)**: at the festival the Partner's "badly" is
+    two rounds and a stumble, a third round that breaks off after its first
+    step (`ACT4_PARTNER_DANCE`), not the plain dance, so the line is seen
+    and not only read.
 
 **Scene by scene** (the story browser's points on 2026-11-29):
 

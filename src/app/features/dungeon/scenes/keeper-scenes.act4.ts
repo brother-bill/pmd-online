@@ -64,7 +64,7 @@ const C = firstScene('calyrex');
  * The crossing's remembered shapes (`keeper-memory.ts`), on the 320 by 180
  * blank stage, all above the story box: you, at a lamp-lit table; across
  * it, someone larger in your own shape (a grown-up, the one who danced in
- * their chair), who goes; and, far off and small in a cool light, a figure
+ * their chair, `{ shade: 'them', dance: true }`), who goes; and, far off and small in a cool light, a figure
  * on the edge of a well (the Partner, the voice that "sounds like them").
  * On "You let go of the cup to answer" you walk toward it.
  */
@@ -111,7 +111,8 @@ const CROSSING_REPLY: KeeperChoice = {
     replies: {
         asked: [partner(`${C}.reply.asked.1`, 'Sad'), ...REVELATION],
         again: [partner(`${C}.reply.again.1`, 'Crying'), partner(`${C}.reply.again.2`, 'Sad'), ...REVELATION],
-        dance: [narrator(`${C}.reply.dance.0`), partner(`${C}.reply.dance.1`, 'Crying'), ...REVELATION],
+        // "The hero does the little dance, badly, on purpose." (R61: the dance at every moment the story says it.)
+        dance: [narrator(`${C}.reply.dance.0`), { dance: 'hero' }, partner(`${C}.reply.dance.1`, 'Crying'), ...REVELATION],
     },
 };
 
@@ -165,6 +166,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         narrator(`${C}.meal.0`),
         k(`${C}.meal.1`, 'Happy'),
         narrator(`${C}.meal.2`),
+        // "…does a little dance": the hero, where they sit at the table (R61).
+        { dance: 'hero' },
         // The dance has been seen before (the café, the grief talk: doc 71 §23);
         // the Partner's guess is said, and Calyrex confirms it.
         partner(`${C}.meal.3`, 'Joyous'),
@@ -192,8 +195,8 @@ export const CALYREX_FIRST: KeeperSceneSpec = {
         narrator(`${C}.crossing.1`),
         { silhouette: CROSSING_SHAPES.them },
         narrator(`${C}.crossing.2`),
-        // The little dance, in their chair: the same two-step the hero's feet keep.
-        { shade: 'them', hop: 2 },
+        // The little dance, in their chair: the same two-step the hero's feet keep, and its hop.
+        { shade: 'them', dance: true },
         narrator(`${C}.crossing.3`),
         { shade: 'them', out: true },
         narrator(`${C}.crossing.4`),

@@ -82,7 +82,7 @@ import { runFloorLootKey } from '../lib/run-loot-key';
 import { bossRecruitChance, bossRecruitRoll, rankForRp } from '../lib/progression';
 import { getPMDSpriteInfo } from '../../../shared/lib/pokemon-data';
 import type { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf } from './cutscene-assets';
+import { keeperCastOf, keeperSceneAnimations, keeperShapeAnimations, keeperStageAnimationsOf } from './cutscene-assets';
 import { bounded } from '../../../core/scenes/base/camera-fade';
 import type { SheetLoaderService } from '../../../core/services/sheet-loader/sheet-loader.service';
 import {
@@ -2405,7 +2405,7 @@ export class BossFloor {
             declareKeeperAnimations: spec => {
                 if (!isActive()) return;
                 const needs = keeperSceneAnimations(spec, def.boss.species);
-                this.host.declareCutsceneAnimations?.(needs.stage);
+                this.host.declareCutsceneAnimations?.([...needs.stage, ...keeperShapeAnimations(needs.shapes, script.cast)]);
                 if (needs.hero.length) void player.preloadAnimations(needs.hero);
                 if (needs.partner.length) void this.partnerCutsceneBody()?.preloadAnimations(needs.partner);
             },

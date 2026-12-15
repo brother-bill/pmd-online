@@ -102,7 +102,7 @@ import { squareWeatherReadyGate, type SquareWeatherEntry } from './square-weathe
 import { playSquareStutter, type SquareStutterHandle } from './square-stutter-look';
 import { ACT2_SHORE_DEX_NOS, CLASH_ANIMATIONS, playClash, playTwoWeathers, twoWeathersAnimations } from './act2-shore-cutscenes';
 import { oldWellAnimations, playOldWell, WELL_REPLY_CHOICE } from './act2-well-cutscene';
-import { ACT2_DINNER_DEX_NOS, playKecleonDinner } from './act2-kecleon-dinner';
+import { ACT2_DINNER_DEX_NOS, kecleonDinnerAnimations, playKecleonDinner } from './act2-kecleon-dinner';
 import { KECLEON_DINNER_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import type { SquareWeather } from '../../../story/lib/square-weather';
 import {
@@ -3684,7 +3684,7 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case KECLEON_DINNER_BEAT:
                         // A2-5e (doc 68 §2.7): the epilogue, the entry after the act card.
-                        await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS);
+                        await this.playAct2Square(null, ctx => playKecleonDinner(ctx), script, ACT2_DINNER_DEX_NOS, kecleonDinnerAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
                     // ─── Act 3 (doc 70), Movements 0 to 3 ───

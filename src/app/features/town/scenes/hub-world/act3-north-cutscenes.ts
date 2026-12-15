@@ -1,6 +1,6 @@
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { StoryScript } from '../../../story/lib/story-script';
-import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, HUB_STATION_ANIMATIONS, LITTLE_DANCE_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type { Direction8 } from '../../../../shared/types/grid';
@@ -507,16 +507,26 @@ export const GRIEF_GLYPHS = {
     silent: { over: 'hero', glyph: '…' },
 } as const satisfies Record<string, { over: 'hero' | 'partner'; glyph: string }>;
 
-/** What A3-4e loads before it plays (the hub passes it to `playAct2Square`): the pair, who sit and turn and never walk. */
+/**
+ * What A3-4e loads before it plays (the hub passes it to `playAct2Square`):
+ * the pair, who sit and turn and never walk, and the hero's half of the
+ * little dance (`LITTLE_DANCE_ANIMATIONS`, the one declaration every scene
+ * that dances makes).
+ */
 export function griefTalkAnimations(script: StoryScript): CutsceneAnimationDecl {
-    return [script.cast.hero.species, script.cast.partner.species].map(species => ({ species, animations: HUB_STATION_ANIMATIONS }));
+    const hero = script.cast.hero.species;
+    const partner = script.cast.partner.species;
+    const dancer = { species: hero, animations: [...new Set([...HUB_STATION_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS])] };
+    return hero === partner ? [dancer] : [dancer, { species: partner, animations: HUB_STATION_ANIMATIONS }];
 }
 
 /**
  * A3-4e: two sitting, backs to the camera, at night. A cut to the square's
  * hill under a night grade, the walker hidden and the pair spawned on it
  * facing up (away from the camera). The Partner turns to the hero to ask;
- * a deny or a silence (`yveltal-question`) each gets its glyph. They face
+ * a deny or a silence (`yveltal-question`) each gets its glyph. On the
+ * berries the hero's feet do the little dance and stop halfway (the first
+ * held step, then still; the same under Reduce motion). They face
  * the night again before the cut back. A pair that will not load leaves the
  * lines to play over the empty hill.
  */
@@ -562,6 +572,10 @@ export async function playGriefTalk(ctx: Act2SquareContext, opts: { question: st
         // to the Partner for "somebody used to do that", the Partner to the hero.
         await ctx.say(
             cueLines(say(L.dance), {
+                // "Halfway through, they stop."
+                0: () => {
+                    if (hero) void ctx.director.dance(hero, { facing: 'up', reducedMotion: ctx.reducedMotion(), halfway: true });
+                },
                 1: () => {
                     if (partner && hero) partner.faceToward(hero.position);
                 },

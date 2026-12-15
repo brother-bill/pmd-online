@@ -17,7 +17,8 @@ import {
 } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { ACT3_BEATS, ACT3_CAMPAIGN } from '../../../story/lib/campaigns/act3.campaign';
 import { Scenes } from '../../../../shared/enums/scenes';
-import { ACT2_DINNER_LINES, playKecleonDinner } from './act2-kecleon-dinner';
+import { ACT2_DINNER_LINES, DINNER_MARKS, kecleonDinnerAnimations, playKecleonDinner } from './act2-kecleon-dinner';
+import { LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import type { Act2SquareContext } from './act2-square-cutscenes';
 import { ACT2_SALTLIGHT_EPILOGUE_LINES, playSaltlightEpilogue } from '../district/act2-saltlight-epilogue';
 import { ACT2_FESTIVAL_CAST, ACT2_FESTIVAL_LINES, playLanternFestival } from '../district/act2-festival-cutscene';
@@ -159,16 +160,48 @@ describe('Act 2 epilogue campaign (doc 68 A2-5e)', () => {
 });
 
 describe('the epilogue scenes speak their tables', () => {
-    it("the Kecleon brothers' dinner", async () => {
-        const { keys, say } = said();
+    it("the Kecleon brothers' dinner: the pair at the table, and the hero's little dance on the tarts", async () => {
+        const keys: string[] = [];
+        const danced: { at: string | undefined; facing: string | undefined; reducedMotion: boolean | undefined }[] = [];
+        const say = vi.fn(async (lines: (string | StoryLine)[]) => {
+            for (const line of lines) {
+                keys.push(typeof line === 'string' ? line : line.text);
+                if (typeof line !== 'string') line.onShow?.();
+            }
+            return {};
+        });
+        const actor = (species: string) => ({
+            cast: { species },
+            sprite: { active: true },
+            position: { x: 0, y: 0 },
+            faceToward: vi.fn(),
+            face: vi.fn(),
+        });
+        const hero = actor('Pikachu');
+        const partner = actor('Eevee');
+        const stage = {
+            spawn: vi.fn(async (species: string, _at: { x: number; y: number }, _opts: { facing: string }) => (species === 'Pikachu' ? hero : partner)),
+            remove: vi.fn(),
+        };
+        const dinnerDirector = {
+            panTo: vi.fn(async () => undefined),
+            emote: vi.fn(async () => undefined),
+            dance: vi.fn(async (_actor: unknown, opts: { facing?: string; reducedMotion?: boolean }) => {
+                danced.push({ at: keys.at(-1), facing: opts.facing, reducedMotion: opts.reducedMotion });
+                return { hopped: false };
+            }),
+        };
+        const pair = { hero: { ...speaker, species: 'Pikachu' }, partner: { ...speaker, species: 'Eevee' } };
         const ctx = {
             scene: fakeScene(),
-            director,
-            script: script(),
+            stage,
+            director: dinnerDirector,
+            script: new StoryScript({ instant: (key: string) => key } as never, pair as never),
             speciesName: (s: string) => s,
             say,
-            npcAt: () => ({ x: 10, y: 10 }),
+            npcAt: (key: string) => (key === 'shop' ? { x: 10, y: 10 } : { x: 50, y: 10 }),
             reducedMotion: () => true,
+            setPlayerVisible: vi.fn(),
             restoreCamera: vi.fn(),
         } as unknown as Act2SquareContext;
 
@@ -176,7 +209,30 @@ describe('the epilogue scenes speak their tables', () => {
 
         const L = ACT2_DINNER_LINES;
         expect(keys).toEqual(keysOf([...L.open], [...L.table], [...L.meal], [...L.morning], [...L.close]));
+        // In front of the stall (the middle of the two counters), facing it.
+        expect(stage.spawn.mock.calls.map(call => [call[0], call[1], call[2].facing])).toEqual([
+            ['Pikachu', { x: 30 + DINNER_MARKS.hero.x, y: 10 + DINNER_MARKS.hero.y }, 'up'],
+            ['Eevee', { x: 30 + DINNER_MARKS.partner.x, y: 10 + DINNER_MARKS.partner.y }, 'up'],
+        ]);
+        // Once, as the tarts line shows; the two-step alone under Reduce motion.
+        expect(danced).toEqual([{ at: 'story.act2.epilogue.dinner.meal.2', facing: 'up', reducedMotion: true }]);
+        expect(dinnerDirector.dance.mock.calls[0][0]).toBe(hero);
+        expect(partner.faceToward).toHaveBeenCalledWith(hero.position);
+        expect(stage.remove.mock.calls.map(call => call[0])).toEqual([hero, partner]);
+        expect(ctx.setPlayerVisible).toHaveBeenNthCalledWith(1, false);
+        expect(ctx.setPlayerVisible).toHaveBeenLastCalledWith(true);
         expect(ctx.restoreCamera).toHaveBeenCalled();
+    });
+
+    it("the Kecleon brothers' dinner declares the little dance for the hero, never for the Partner", () => {
+        const pair = { hero: { ...speaker, species: 'Pikachu' }, partner: { ...speaker, species: 'Eevee' } };
+        const decl = kecleonDinnerAnimations(new StoryScript({ instant: (key: string) => key } as never, pair as never));
+        expect(decl.find(need => need.species === 'Pikachu')?.animations).toEqual(expect.arrayContaining([...LITTLE_DANCE_ANIMATIONS]));
+        expect(decl.find(need => need.species === 'Eevee')?.animations).not.toContain('Hop');
+        // One species for both: declared once, with the dance.
+        const same = kecleonDinnerAnimations(script());
+        expect(same).toHaveLength(1);
+        expect(same[0].animations).toEqual(expect.arrayContaining([...LITTLE_DANCE_ANIMATIONS]));
     });
 
     it('Ampharos at Saltlight, over its painting (plain black on a scene that cannot load it)', async () => {

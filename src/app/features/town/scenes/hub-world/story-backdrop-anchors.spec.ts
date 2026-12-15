@@ -15,6 +15,7 @@ import { CHARIZARD_GOES_STAGING, OBSERVATORY_STAGING, RETURNS_STAGING } from './
 import { SUMMIT_BACKDROP, SUMMIT_STAGING } from '../../../story/scenes/summit-staging';
 import {
     EVENSONG_LAMPS,
+    EVENSONG_STAGING,
     HARROWFIELD_STAGING,
     LASTLIGHT_BOARD_AT,
     LASTLIGHT_STAGING,
@@ -258,6 +259,7 @@ const PAINTING_CAST_ANCHORS: Anchor[] = [
     ...stagingAnchors('A4-1a Harrowfield', 'harrowfield', HARROWFIELD_STAGING),
     ...stagingAnchors('A4-2a Lastlight', 'lastlight', LASTLIGHT_STAGING, { lampent: 'air' }),
     ...stagingAnchors('A4-7a Names', 'guild-hall', NAMES_STAGING, { nib: 'air' }),
+    ...stagingAnchors('A4-7c Evensong', 'partner-town-dusk', EVENSONG_STAGING),
 ];
 
 /** A3-3b on the hideout: every block's marks (Nib and Magnemite float), and the bell on its shelf. */
@@ -349,6 +351,13 @@ describe('story backdrop anchors', () => {
             expect(inPalette(rgb, palette), `${anchor.what} at (${anchor.at.x}, ${anchor.at.y}) is rgb(${rgb.join(', ')})`).toBe(true);
         },
     );
+
+    it('stands the pair in Evensong clear of every lamp lit down the lane', () => {
+        for (const who of ['hero', 'partner'] as const) {
+            const at = EVENSONG_STAGING[who].at;
+            for (const lamp of EVENSONG_LAMPS) expect(Math.hypot(at.x - lamp.x, at.y - lamp.y), `${who} by the lamp at ${lamp.x},${lamp.y}`).toBeGreaterThanOrEqual(12);
+        }
+    });
 });
 
 /**

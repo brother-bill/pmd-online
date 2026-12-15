@@ -14,14 +14,18 @@ import {
     HARROWFIELD_STAGING,
     LASTLIGHT_STAGING,
     NAMES_STAGING,
+    EVENSONG_STAGING,
+    evensongAnimations,
     RETURN_KITCHEN_STAGING,
     playHarrowfield,
     playLastlight,
     playNames,
+    playEvensong,
     playReturn,
     type Act4SquareContext,
 } from './act4-square-cutscenes';
 import { SILHOUETTE_LOOK } from '../../../../shared/lib/cutscene-stage/memory-shades';
+import { LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { SALTLIGHT_STAGING, playSaltlight, type Act2LandingContext } from '../district/act2-landing-cutscenes';
 
 /**
@@ -93,6 +97,7 @@ function harness(backdrop: StoryBackdrop | null, opts: { still?: boolean; painti
     const staged: Staged[] = [];
     const removed: string[] = [];
     const said: string[] = [];
+    const dances: { species: string; at: string | undefined; opts: object }[] = [];
     const glyphs: { text: string; x: number; y: number; object: FakeObject }[] = [];
     /** Drawn lights (the Return's kitchen lamp), and their alpha as each line showed. */
     const lights: FakeObject[] = [];
@@ -202,7 +207,15 @@ function harness(backdrop: StoryBackdrop | null, opts: { still?: boolean; painti
     const ctx = {
         scene,
         stage,
-        director: { wait: vi.fn(async () => undefined), emote: vi.fn(async () => undefined), panTo: vi.fn(async () => undefined) },
+        director: {
+            wait: vi.fn(async () => undefined),
+            emote: vi.fn(async () => undefined),
+            panTo: vi.fn(async () => undefined),
+            dance: vi.fn(async (actor: { species: string }, danceOpts: object) => {
+                dances.push({ species: actor.species, at: said.at(-1), opts: danceOpts });
+                return { hopped: false };
+            }),
+        },
         script: new StoryScript({ instant: (key: string) => key }, { hero, partner }),
         speciesName: (species: string) => species,
         // The Return's risen voices are told to a screen reader (`Act4SquareContext.announce`).
@@ -240,7 +253,7 @@ function harness(backdrop: StoryBackdrop | null, opts: { still?: boolean; painti
         restoreTheme: vi.fn(),
         restoreCamera: vi.fn(),
     };
-    return { ctx, scene, stage, staged, removed, said, glyphs, lights, lightAtLine, snapshots, declared, undeclared };
+    return { ctx, scene, stage, staged, removed, said, dances, glyphs, lights, lightAtLine, snapshots, declared, undeclared };
 }
 
 type Ctx = ReturnType<typeof harness>['ctx'];
@@ -399,6 +412,16 @@ const SCENES: SceneRow[] = [
             },
         },
     },
+    {
+        name: 'A4-7c Evensong',
+        backdrop: 'partner-town-dusk',
+        play: ctx => playEvensong(ctx as unknown as Act4SquareContext, { lantern: 'song' }),
+        cast: PAIR,
+        at: {
+            line: 'story.act4.evensong.open.1',
+            marks: { Pikachu: EVENSONG_STAGING.hero, Eevee: EVENSONG_STAGING.partner },
+        },
+    },
 ];
 
 describe('every painting-only story point stands its speakers on the painting (owner R5)', () => {
@@ -445,6 +468,36 @@ describe('every painting-only story point stands its speakers on the painting (o
             });
         });
     }
+});
+
+describe('A4-7c Evensong: the little dance at the bakery (R61)', () => {
+    it('has the Partner do the little dance as "takes the bun, bites" shows, facing the bakery, and nobody else', async () => {
+        for (const still of [false, true]) {
+            const h = harness('partner-town-dusk', { still });
+            await playEvensong(h.ctx as unknown as Act4SquareContext, { lantern: null });
+            expect(h.dances).toEqual([
+                { species: 'Eevee', at: 'story.act4.evensong.lane.1b', opts: { facing: EVENSONG_STAGING.partner.facing, reducedMotion: still } },
+            ]);
+        }
+    });
+
+    it('dances nobody on plain black, and says the same lines', async () => {
+        const h = harness('partner-town-dusk', { painting: false });
+        await playEvensong(h.ctx as unknown as Act4SquareContext, { lantern: null });
+        expect(h.dances).toEqual([]);
+        expect(h.said).toContain('story.act4.evensong.lane.1b');
+    });
+
+    it('declares the little dance for the Partner, and the hero standing', () => {
+        const script = new StoryScript({ instant: (key: string) => key }, {
+            hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+            partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+        });
+        expect(evensongAnimations(script)).toEqual([
+            { species: 'Pikachu', animations: ['Idle'] },
+            { species: 'Eevee', animations: ['Idle', ...LITTLE_DANCE_ANIMATIONS] },
+        ]);
+    });
 });
 
 describe('the scenes act on the painting', () => {
@@ -601,6 +654,11 @@ describe('paintingAnimations and cueLines', () => {
         expect(paintingAnimations([{ species: 'Eevee' }, { species: 'Eevee', walks: true }, { species: 'Lapras' }])).toEqual([
             { species: 'Eevee', animations: ['Idle', 'Walk'] },
             { species: 'Lapras', animations: ['Idle'] },
+        ]);
+        // A dancer adds the little dance's own set, once (Walk is already in for a walker).
+        expect(paintingAnimations([{ species: 'Eevee', walks: true, dances: true }, { species: 'Lapras', dances: true }])).toEqual([
+            { species: 'Eevee', animations: ['Idle', 'Walk', 'Hop'] },
+            { species: 'Lapras', animations: ['Idle', ...LITTLE_DANCE_ANIMATIONS] },
         ]);
     });
 
