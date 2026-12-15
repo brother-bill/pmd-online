@@ -1024,6 +1024,43 @@ reads `foesTargetFirst` through `heldBonuses()`:
   that peer makes there: its held item arrives in the `CombatSheet`, and
   presence does not carry one.
 
+### Reviser Seed, No-Slip Cap and Y-Ray Specs (2026-12-15)
+
+Each reads the item through `heldBonuses()` / `workingHeldItem()`
+(`held-item-gate.ts`), so Klutz turns all three off.
+`lookalike-held.spec.ts` covers them, and the minimap's spec covers the
+Y-Ray map.
+
+- **Reviser Seed.** Held by an ally with Item Master when it faints
+  (`TurnEngine.reviseFromHeldSeed`, beside `reviveFromHeldSeed`): the
+  revive line, then the laugh, and the ally stays fainted. The seed in its
+  hand becomes a Plain Seed, held and not stuck, and is persisted through
+  `ITEM_GIVEN` (a dojo bout writes nothing home). A stuck seed does
+  nothing, as a stuck Reviver Seed does. Its effect is the `lookalike`
+  kind, so `reviveFromHeldSeed`, the leader's `tryReviverIntercept` and
+  the bag's ally prompt never spend one. After the laugh the bag's
+  Reviver Seed is not offered for that faint, because the ally stays down.
+  Without Item Master, nothing happens.
+- **No-Slip Cap.** While the leader or a local ally on its feet holds one,
+  each personal turn (`processPersonalWorldPhase`) rolls
+  `BALANCE.noSlipCapStickyChancePerTurn` on the seeded stream. A hit glues
+  one clean bag pile down through `makeRandomItemSticky` and says
+  `dungeon.log.lookalike.sticky`. Sky's rate is not in the repo's data, so
+  0.02 is an assumed value, and its comment says so. Nothing is drawn
+  while no cap is held, so a floor without one keeps its stream. The bag is
+  the player's own, so in a party only the holder's player rolls, as with
+  Collector's box.
+- **Y-Ray Specs.** On the leader, `markerShows` (the minimap's one
+  visibility rule) refuses every family in `minimapHidesFor`, which is
+  items and foes, on explored ground too, and the cursor's spoken line
+  follows it. The `y-ray-map` notice takes the Specs' place under the map,
+  and the Blinker's notice still wins over it. On anyone else (an ally, a
+  foe, but not a party peer, who leads a team of its own) `isBlinded` is
+  true while it holds them (`yRaySpecsBlind`). The AI walks it straight
+  and swings when it is stopped, the Blinker AI half. It is derived from
+  the hand rather than applied as a status, so taking the Specs off ends
+  it, an Eyedrop Seed cannot, and no status icon shows.
+
 ### Where they come from: nowhere yet
 
 Every lookalike and the Plain Seed carries `shopWeight: 0` and
@@ -1076,14 +1113,15 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 
 - #6643 done: the bag-use effects (the Oren Berry, Via Seed, Mix Elixir,
   Gravelyrock, Gone Pebble and Reviser Seed eaten from the bag), below.
-- #6643 The Dough Seed's effect, and the Reviser Seed's revive of an Item
-  Master knower that faints laughing.
+- #6643 The Dough Seed's effect.
 - #6643 The Gravelyrock's `truth` and registry row say 10 belly, and
   "nothing" for any other eater; the game fills 11 for anyone
   (`GRAVELYROCK_BELLY`). The lookalike-data block owns the row's words.
-- #6643 The held lookalikes' readers: No-Slip stickiness, and the Y-Ray
-  Specs on the minimap (`minimapHidesFor`) and on a non-leader holder.
-  Gaggle targeting is done.
+- #6643 done: the held lookalikes' readers (Gaggle targeting, No-Slip
+  stickiness, the Y-Ray Specs on the minimap and on a non-leader holder),
+  and the Reviser Seed held by an Item Master ally.
+- #6643 The No-Slip Cap's real Explorers of Sky rate, to replace the
+  assumed `BALANCE.noSlipCapStickyChancePerTurn`.
 - #6643 A party peer's held item on presence, so the floor host's mirror
   draws attacks with Gaggle Specs before that peer's first strike.
   Today the mirror learns the item only from a `CombatSheet`.

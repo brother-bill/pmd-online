@@ -5022,6 +5022,18 @@ export const BALANCE = {
      */
     stickyTrapHeldItemWeight: 1,
     /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12): the chance, each personal
+     * turn while a team member holds one, that one clean bag pile turns
+     * sticky (`TurnEngine.rollNoSlipCap`).
+     *
+     * ASSUMED, not Explorers of Sky's: Sky's rate is not in this repo's
+     * data, and the item text says only that the bag's items turn sticky
+     * over time. 1 in 50 glues down about one pile every fifty turns, a
+     * handful over a floor, which is "slowly" without emptying a bag in
+     * one floor. Replace it when Sky's number is found.
+     */
+    noSlipCapStickyChancePerTurn: 0.02,
+    /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future
      * "one at a time" ruling is a number here rather than a rewrite of

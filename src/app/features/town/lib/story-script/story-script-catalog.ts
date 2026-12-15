@@ -3032,10 +3032,14 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-ambient',
             title: 'The days after',
-            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.",
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts, square-pois.ts): what the town says and shows over the following days.",
             entries: [
                 stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
                 ...CHALK_STAR_LINES.map(narrator),
+                stage('Pecharunt, small and sulky, by the Old Well, holding a lantern wrong. It stays. One line a talk, in turn.'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.1'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.2'),
+                as('Pecharunt')('story.square.townsfolk.pecharunt.3'),
             ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },

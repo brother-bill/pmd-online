@@ -3934,6 +3934,11 @@
                         "no": "Best of luck."
                     },
                     "legacy": "You told somebody your name was Anthony. I heard. We're not doing that again."
+                },
+                "pecharunt": {
+                    "1": "(holding a lantern upside down) Is it mine?",
+                    "2": "(turning the lantern over, the wrong way again) It's mine if I let it go? That's stupid.",
+                    "3": "(not letting go of it) …Okay."
                 }
             },
             "poi": {

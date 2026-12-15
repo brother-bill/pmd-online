@@ -1557,9 +1557,15 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       says "You came back." (its greeting) and then "That I did not
       predict. …Interesting." once `act4.epilogue.complete` is on the save,
       in place of `heard.intro.1`; each client reads its own save in a
-      party. No chatter or board lines yet (Cubchoo, Pecharunt at the
-      lantern wall, the Kecleon bargain). Post-game slot 2 and campaign
-      beacons are doc 68 §3.10 and §4's.
+      party. Pecharunt stays in the square since 2026-12-15: a
+      `SQUARE_TOWNSFOLK` row (`square-pois.ts`) whose one line set holds
+      on `act4.epilogue.complete`, with no fallback, so it is not there
+      before. There is no lantern wall, so it stands by the Old Well
+      (§21 item 18), on the grass between the well and the plaza's
+      lantern post on v5, and cycles three lines with the lantern it
+      holds wrong told in each. It is not recruitable. No chatter or
+      board lines yet for Cubchoo or the Kecleon bargain. Post-game slot 2
+      and campaign beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1972,6 +1978,15 @@ back." is not said twice. The new key replaces
 played. The challenge and the outro are unchanged. That ends §18's "who
 called you" thread.
 
+**Pecharunt in the square** (A4-7e, 2026-12-15, written by the builder; the
+owner may rewrite any of them): §10's one line, split over three talks,
+each opening on the lantern it holds wrong, since a talk plays one line
+(`pick: 'cycle'`): `story.square.townsfolk.pecharunt.1` ("(holding a lantern
+upside down) Is it mine?"), `.2` ("(turning the lantern over, the wrong way
+again) It's mine if I let it go? That's stupid.") and `.3` ("(not letting go
+of it) …Okay."). The story browser lists them under "The days after"
+(`act4-ambient`), after the chalk star.
+
 ## §21 Decisions taken by the builder (the owner may revisit)
 
 1. **A4-0a was trimmed** to the map, the margin note and the road: there
@@ -2050,6 +2065,14 @@ called you" thread.
     sourced sound lands; it is played in the farewell and on the hill.
 17. **Someone small** speaks as a Togekiss under the nameplate "Someone
     small" (§17 Q1).
+18. **Pecharunt stands by the Old Well, not at a lantern wall** (A4-7e,
+    2026-12-15). §10 puts it "in the square, by the lantern wall", but the
+    server-backed wall of doc 20 §6 was never built (its closed vocabulary
+    is #6496). So it stands on the verge beside the Old Well
+    (`OLD_WELL_POINT`): on v5, the grass between the well and the plaza's
+    lantern post, and the lantern it holds is told in the words of each
+    line ("(holding a lantern upside down) Is it mine?"), not drawn. When a
+    lantern wall exists, moving the row there is a change of its point.
 
 
 ## §22 The owner's dialogue pass (#5072 R30, R31, R60, R61; 2026-11-29)
@@ -2604,9 +2627,9 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter and board lines
-  for Cubchoo, Pecharunt at the lantern wall and the Kecleon bargain. The
-  chalk star is built (2026-12-15, §15 item 20), and so is Mewtwo's
-  revisit line (2026-12-15, §20).
+  for Cubchoo and the Kecleon bargain. The chalk star, Mewtwo's revisit
+  line and Pecharunt in the square (by the Old Well, §21 item 18) are
+  built (2026-12-15, §15 item 20 and §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left
