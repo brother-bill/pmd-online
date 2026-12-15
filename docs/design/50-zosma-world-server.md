@@ -890,9 +890,19 @@ or Team Talk needs.
     today's follow path.
   - This does not yank anyone without asking: a kitchen shift, a table or a
     home edit is not ended by someone else's click.
-  - Joining a run already in progress from the gate is not built (Open
-    items): a member who chose Stay gets back in only through the rejoin
-    after a reload (§7a.6).
+  - **Shipped (#6463): joining a run already in progress from the gate.**
+    While a party member is in a run, Set Out Exploring's footer carries a
+    Join beside Play Together, one per run (`joinablePartyRuns` in
+    `set-out-dialog/footer/party-runs.ts`, read off party presence): "Join
+    Ana in Tiny Woods B3F", or "Join your party" for a peer too old to send
+    its `dungeonId`. A peer in a dojo bout or a cutscene offers none. The
+    press closes the gate with `{ kind: 'join-run', dungeonId }`; the square
+    asks the party where that run is (`PartyRejoinService.locatePartyRun`)
+    and follows it as a mid-run join (`followPartyRun(run, true)`), saying so
+    when nobody answers with a run (§12). The member card of a peer in a
+    dungeon names the place and floor too. So a member who chose Stay gets
+    back in from the gate, not only through the rejoin after a reload
+    (§7a.6).
 - **Found by #1114 and not anticipated: the dungeon counts members who
   stayed in town.** Spawn ranks, boss arena slots, boss HP and raid-prize
   candidates read `peers()` (the whole party). Only floor sync's expected
@@ -1281,6 +1291,7 @@ Reports (audit WORLD-03, §10.4) add two things, neither of them the words:
 | Invite from a muted player | Nothing, on either side | Silently declined (§10.3) |
 | A party-mate in another world (joined by code) | They appear as a party ghost; strangers here do not see them. The Zosma row says "Your party is in Chertan" and offers "Move to Chertan" when it has room, or says it is full; a move refused as full leaves the player where they were, and the row says so | §7a.2: `partyWorld()` and `moveWorld`, no automatic world move |
 | A member elsewhere in town when the run starts | "Your party is entering Tiny Woods: Follow / Stay" | §7a.5 |
+| Join finds no run (the run ended, or nobody answers in time) | After "Asking your party where their run is…", the square says "Your party could not be reached, or is no longer in a run." (`story.hub.party.join.not_found`), and the player stays in the square | The gate's Join asks `locatePartyRun`, which resolves null after `partyWhereaboutsWaitMs` or as soon as the party is left (§7a.5, #6463) |
 | Reload mid-dungeon | Back in the party's run (today's rejoin), world away. At the run's end, back in Zosma | §7a.6 |
 | A guest (no account) in a party with Zosma members | The guest sees party-mates as party ghosts, and strangers never see the guest | Guests cannot hold a world ticket (§8). Their party works as today |
 
@@ -1376,7 +1387,7 @@ The contract also exports:
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461; the rest is not built. Each is a bullet under Open items |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461, and the gate's Join for a party run in progress shipped (#6463); the rest is not built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1435,14 +1446,10 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
   reports seats per world (`GET /worlds`, `GET /population`) and the
   square's online badge reads the total; nothing counts players per room,
   and no map shows a count.
-- #6463 **Joining a party's run already in progress from the gate** (§7a.5,
-  phase 2). The gate map shows where each party member is, but offers no
-  Join. A member who chose Stay gets into the run only through the rejoin
-  after a reload (§7a.6, the `inProgress` follow in
-  `HubWorldScene.followPartyRun`). The question the Join will ask is built:
-  `PartyRejoinService.locatePartyRun(dungeonId?)` asks the party it is in
-  where its run is, as often as it likes, with or without a rejoin, and
-  shares every answer with a rejoin follow in flight. Nothing calls it yet.
+- #6463 done: **Joining a party's run already in progress from the gate**
+  (§7a.5, phase 2). Set Out Exploring's footer offers a Join per party run
+  in progress, and the square follows the chosen run through
+  `PartyRejoinService.locatePartyRun` (the §7a.5 "Shipped (#6463)" bullet).
 - #6464 **Moving to your party's world when it has room** (§7a.2, phase 2).
   Party presence carries which world each member is in (`wld`, §7.2),
   `PartySessionService.partyWorld()` names the party's world, and the Zosma
