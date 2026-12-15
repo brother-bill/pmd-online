@@ -140,7 +140,72 @@ export type ItemEffect =
      * the bag says so instead of doing nothing (the `sealed-key` treatment).
      */
     | { kind: 'egg' }
+    /**
+     * A lookalike item (doc 06 §3.12, #6643): Explorers of Sky's pun on a real
+     * item, which wears that item's icon and Info text and does something
+     * else. A kind of its own, with one `variant` per novel effect, so that
+     * no reader keyed on an existing kind (`pp-restore.ts`, the juice bar,
+     * `reviveFromHeldSeed`, `itemRevivesTeammate`, the town's Gummi and TM
+     * uses) ever picks one up by accident. The executor runs none of them
+     * yet (`executeEffect`'s default branch): each variant's effect lands in
+     * a block of its own, and no lookalike can be found until then.
+     */
+    | ({ kind: 'lookalike' } & LookalikeEffect)
     | { kind: 'none' };
+
+/**
+ * What a lookalike really does, one variant per effect nothing else in the
+ * game has (doc 06 §3.12). The numbers are Explorers of Sky's.
+ *
+ * - `hurt-eater` (Oren Berry): the eater takes `damage`.
+ * - `species-pp` (Mix Elixir): restores every move's PP, but only for a
+ *   Pokémon of `species`; anyone else drinks it for nothing.
+ * - `species-iq` (Gravelyrock): eaten by one of `species`, raises IQ by `iq`
+ *   and the Belly by `belly`, and max Belly by `maxBellyRaise` when eaten
+ *   with the Belly full; anyone else eats it for nothing.
+ * - `sob-endure` (Gone Pebble): the user breaks down in tears, then Endures.
+ * - `see-ya-warp` (Via Seed): the eater says "See-ya!" and warps away.
+ * - `reviser` (Reviser Seed): revives a fainted Pokémon that knows Item
+ *   Master, which then faints laughing; the seed becomes a Plain Seed.
+ * - `dough` (Dough Seed): more Poké on the next floor, never in Aegis Cave.
+ */
+export type LookalikeEffect =
+    | { variant: 'hurt-eater'; damage: number }
+    | { variant: 'species-pp'; species: readonly string[] }
+    | { variant: 'species-iq'; species: readonly string[]; iq: number; belly: number; maxBellyRaise: number }
+    | { variant: 'sob-endure' }
+    | { variant: 'see-ya-warp' }
+    | { variant: 'reviser' }
+    | { variant: 'dough' };
+
+export type LookalikeVariant = LookalikeEffect['variant'];
+
+/**
+ * A lookalike's disguise and its truth (doc 06 §3.12). The player always
+ * sees the pun name, with the real item's icon (`texture`, copied from the
+ * counterpart's row) and the real item's Info text followed by "...?"
+ * (`describeItem`). Explorers of Sky has no identify mechanic, so nothing
+ * in the game ever says what it really does: `truth` is read by the wiki
+ * and by nothing else.
+ */
+export type LookalikeDef =
+    | {
+          /** The registry row it imitates; `describeItem` borrows its Info text. */
+          of: string;
+          /** What it really does, in our own words. The wiki's alone. */
+          truth: string;
+      }
+    | {
+          /**
+           * The item it imitates, which this game does not have (Goggle
+           * Specs, No-Stick Cap): its name for the wiki's "Looks like".
+           */
+          looksLike: string;
+          /** That item's Info text, written in our own words (no Explorers of Sky text). */
+          disguise: string;
+          /** What it really does, in our own words. The wiki's alone. */
+          truth: string;
+      };
 
 export type ItemCategoryId =
     | 'food'
@@ -251,6 +316,31 @@ export interface HeldBonuses {
      * a hearty café meal's and Gluttony's (#6317, Explorers of Sky's index).
      */
     bellyDrainSteps?: number;
+    /**
+     * Gaggle Specs (a lookalike, doc 06 §3.12): foes pick the Pokémon
+     * holding it as their target before anyone else, below a decoy and
+     * never an Invisible holder. Read in `EnemyAI.findTarget` through
+     * `heldBonuses()`, so Klutz turns it off.
+     */
+    foesTargetFirst?: true;
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12): while a team member holds it,
+     * items in the bag turn sticky one at a time as the floor goes on.
+     * Implemented by the No-Slip block (#6643); nothing reads it yet.
+     */
+    bagTurnsSticky?: true;
+    /**
+     * Y-Ray Specs (a lookalike, doc 06 §3.12): marker families the LEADER
+     * holding this can no longer see on the minimap, explored ground or not.
+     * The opposite of `revealsOnMap`, and read the same way, through
+     * `minimapHidesFor()`.
+     */
+    hidesOnMap?: readonly MinimapReveal[];
+    /**
+     * Y-Ray Specs again: any holder that is not the leader (an ally, a foe)
+     * gets the Blinker status. Implemented by the Y-Ray block (#6643).
+     */
+    blindsNonLeader?: true;
 }
 
 export interface ItemDef {
@@ -386,6 +476,15 @@ export interface ItemDef {
      * on every `tm` row and on nothing else.
      */
     tmTier?: TmTier;
+    /**
+     * A lookalike item (doc 06 §3.12, #6643): which real item it imitates,
+     * and what it really does. Every lookalike carries `shopWeight: 0` and
+     * `stallWeight: 0` and never `floorLoot`, and is left out of the market
+     * table (`generate-market-items.ts`), the wiki's category tables and
+     * every other source until a block of #6643 gives it one
+     * (`features/wiki/lookalike-sources.spec.ts`).
+     */
+    lookalike?: LookalikeDef;
 }
 
 /** A TM's tier: 1 status disc, 2 workhorse attack, 3 finisher. */
@@ -1244,6 +1343,13 @@ const KEEPSAKE_TEXT =
  */
 export const EGG_ITEM_ID = 'egg';
 
+/**
+ * The Plain Seed (doc 06 §3.12): what the Reviser Seed leaves behind. It is
+ * not a lookalike, but it comes from nowhere else, so every source the
+ * lookalikes are kept out of keeps it out too (`isLookalikeFamily`).
+ */
+export const PLAIN_SEED_ITEM_ID = 'plain_seed';
+
 export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
     [
         ...GUMMI_DEFS,
@@ -1685,6 +1791,42 @@ export const ITEM_REGISTRY: Record<string, ItemDef> = Object.fromEntries(
             vaultEligible: false,
         }),
 
+        // ─── lookalikes (doc 06 §3.12, #6643) ───
+        // Explorers of Sky's puns on real items. Each wears its counterpart's
+        // icon (the `texture` below is the counterpart's own) and shows its
+        // counterpart's Info text followed by "...?" (`describeItem`); what it
+        // really does is the wiki's alone (`lookalike.truth`). None is sold,
+        // stalled or found yet: `shopWeight: 0`, `stallWeight: 0`, no
+        // `floorLoot` (`features/wiki/lookalike-sources.spec.ts`). Sell prices
+        // are Explorers of Sky's; a buy price is Sky's where it sells the
+        // item (Oren Berry, Gravelyrock, Mix Elixir) and 0 where it never
+        // does, which `item-registry.spec.ts` exempts from buy > sell.
+        // Categories are Sky's too: the Gravelyrock is food there, and the
+        // Gone Pebble ammunition that can also be used from the bag
+        // (`isThrowOnlyItem`).
+        //
+        // Goggle Specs and the No-Stick Cap are not in this game, so the
+        // Gaggle Specs and the No-Slip Cap borrow the nearest CDN icon no
+        // other row wears (the light-blue Specs; the gray crown, the only
+        // headwear on the CDN) and their counterparts' Info text is written
+        // here in our own words (`disguise`).
+        def({ id: 'dough_seed', name: 'Dough Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 20, effect: { kind: 'lookalike', variant: 'dough' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'doom_seed', truth: 'Eaten in a dungeon, it scatters more Poké across the next floor. In Aegis Cave it does nothing.' } }),
+        def({ id: 'gaggle_specs', name: 'Gaggle Specs', article: 'some', category: 'held', texture: 'Specs_LightBlue.None', buyPrice: 0, sellPrice: 350, effect: { kind: 'held' }, held: { foesTargetFirst: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { looksLike: 'Goggle Specs', disguise: 'Held: shows the traps on a floor on the map, even where you have not been.', truth: 'Foes go after the Pokémon holding it before anyone else.' } }),
+        def({ id: 'gone_pebble', name: 'Gone Pebble', category: 'throwable', texture: 'Rock_Gray.None', buyPrice: 0, sellPrice: 2, effect: { kind: 'lookalike', variant: 'sob-endure' }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'geo_pebble', truth: 'Used from the bag, it moves its user to tears, and then the user Endures: a hit that would knock it out leaves it at 1 HP. Thrown, it deals 10 damage, lobbed over walls like a rock.' } }),
+        def({ id: 'gravelyrock', name: 'Gravelyrock', category: 'food', texture: 'Rock_Brown.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'species-iq', species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 10, maxBellyRaise: 5 }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'gravelerock', truth: 'Only a Sudowoodo or a Bonsly gets anything from it. Eaten by one of them, it raises its IQ by 10 and restores 10 belly, and eaten with the Belly full it also raises max Belly by 5 for the rest of the expedition. Any other Pokémon eats it for nothing.' } }),
+        def({ id: 'mix_elixir', name: 'Mix Elixir', category: 'drink', texture: 'Medicine_Purple.None', buyPrice: 250, sellPrice: 25, effect: { kind: 'lookalike', variant: 'species-pp', species: ['Linoone'] }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'max_elixir', truth: 'Restores all PP for every move, but only for a Linoone. Any other Pokémon drinks it for nothing.' } }),
+        def({ id: 'no_slip_cap', name: 'No-Slip Cap', category: 'held', texture: 'Crown_Gray.None', buyPrice: 0, sellPrice: 550, effect: { kind: 'held' }, held: { bagTurnsSticky: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { looksLike: 'No-Stick Cap', disguise: 'Held: keeps items from turning sticky.', truth: 'While a team member holds it, the items in the bag turn sticky one at a time.' } }),
+        def({ id: 'oren_berry', name: 'Oren Berry', category: 'berry', texture: 'Berry_Oran.None', buyPrice: 50, sellPrice: 5, effect: { kind: 'lookalike', variant: 'hurt-eater', damage: 10 }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'oran_berry', truth: 'Eating it hurts: the eater takes 10 damage.' } }),
+        def({ id: 'reviser_seed', name: 'Reviser Seed', category: 'seed', texture: 'Seed_Yellow.None', buyPrice: 0, sellPrice: 80, effect: { kind: 'lookalike', variant: 'reviser' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'reviver_seed', truth: 'It revives a fainted Pokémon only if that Pokémon knows the Item Master IQ skill, and the Pokémon then faints again, laughing. The seed is left behind as a Plain Seed.' } }),
+        def({ id: 'via_seed', name: 'Via Seed', category: 'seed', texture: 'Seed_DarkBlue.None', buyPrice: 0, sellPrice: 50, effect: { kind: 'lookalike', variant: 'see-ya-warp' }, throwable: { applyEffectOnHit: true }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'vile_seed', truth: 'The eater says "See-ya!" and warps to another spot on the floor.' } }),
+        def({ id: 'wander_gummi', name: 'Wander Gummi', category: 'food', texture: 'Gummi_Gold_2.None', buyPrice: 0, sellPrice: 60, effect: { kind: 'apply-status', status: 'blinker' }, shopWeight: 0, stallWeight: 0, stackable: true, lookalike: { of: 'wonder_gummi', truth: 'Eating it blinds the eater (Blinker). It raises no IQ.' } }),
+        def({ id: 'yray_specs', name: 'Y-Ray Specs', article: 'some', category: 'held', texture: 'Specs_Red.None', buyPrice: 0, sellPrice: 900, effect: { kind: 'held' }, held: { hidesOnMap: ['items', 'foes'], blindsNonLeader: true }, shopWeight: 0, stallWeight: 0, maxPerStock: 1, lookalike: { of: 'xray_specs', truth: 'Held by the leader, it hides items and Pokémon on the minimap. Any other Pokémon holding it is blinded (Blinker).' } }),
+        // The Plain Seed: a real Explorers of Sky seed with no special
+        // effect, which fills the Belly a little when eaten (its sell price
+        // and its 6 Poké are Sky's). Never sold, stalled or found: only the
+        // Reviser Seed leaves one behind.
+        def({ id: PLAIN_SEED_ITEM_ID, name: 'Plain Seed', category: 'seed', texture: 'Seed_Brown.None', buyPrice: 6, sellPrice: 1, effect: { kind: 'heal-belly', amount: BALANCE.eatenItemBelly }, shopWeight: 0, stallWeight: 0, stackable: true }),
+
         // ─── throwables ───
         def({ id: 'gravelerock', name: 'Gravelerock', category: 'throwable', texture: 'Rock_Brown.None', buyPrice: 20, sellPrice: 4, effect: { kind: 'damage', amount: 10 }, throwable: { damage: 10, range: 5, arc: true }, shopWeight: 8, floorLoot: true, stackable: true }),
         def({ id: 'iron_thorn', name: 'Iron Thorn', category: 'throwable', texture: 'Stick_DarkBlue.None', buyPrice: 40, sellPrice: 8, effect: { kind: 'damage', amount: 15 }, throwable: { damage: 15, pierce: true, range: 8 }, shopWeight: 5, floorLoot: true, stackable: true }),
@@ -1865,6 +2007,21 @@ export function minimapRevealsFor(
 }
 
 /**
+ * Minimap marker families the LEADER holding `heldItemId` can NOT see, on
+ * explored ground or not: the Y-Ray Specs' `hidesOnMap` (doc 06 §3.12), the
+ * lookalike of the X-Ray Specs. Empty for every other item. The rule beside
+ * `minimapRevealsFor`, read the same way: once per render, by the minimap,
+ * and never by reaching into `held` at a draw site. The Y-Ray block (#6643)
+ * is what makes the minimap ask it.
+ */
+export function minimapHidesFor(
+    heldItemId: string | null | undefined,
+): readonly MinimapReveal[] {
+    if (!heldItemId) return NO_REVEALS;
+    return getItemDef(heldItemId)?.held?.hidesOnMap ?? NO_REVEALS;
+}
+
+/**
  * Whether the dungeon camera will zoom for the party this leader is running.
  *
  * THE one predicate. Every zoom route in the dungeon — the wheel, the
@@ -1893,6 +2050,50 @@ export function heldBellyDrainSteps(heldItemId: string | null | undefined): numb
     if (!heldItemId) return 0;
     return getItemDef(heldItemId)?.held?.bellyDrainSteps ?? 0;
 }
+
+// ─── Lookalikes (doc 06 §3.12, #6643) ───
+
+/** Whether `item` is a lookalike (it has a `lookalike` disguise). */
+export function isLookalike(item: Pick<ItemDef, 'lookalike'> | undefined): boolean {
+    return item?.lookalike !== undefined;
+}
+
+/**
+ * A lookalike, or the Plain Seed the Reviser Seed leaves behind: the rows
+ * every source is kept from (shops, stalls, floors, the market table, the
+ * board's rewards, the café, the crafts). `lookalike-sources.spec.ts`.
+ */
+export function isLookalikeFamily(item: Pick<ItemDef, 'id' | 'lookalike'> | undefined): boolean {
+    return item !== undefined && (item.lookalike !== undefined || item.id === PLAIN_SEED_ITEM_ID);
+}
+
+/** The registry row a lookalike imitates, when this game has it (not the Gaggle Specs' or the No-Slip Cap's). */
+export function lookalikeCounterpart(item: Pick<ItemDef, 'lookalike'> | undefined): ItemDef | undefined {
+    const disguise = item?.lookalike;
+    return disguise && 'of' in disguise ? getItemDef(disguise.of) : undefined;
+}
+
+/** The name of the item a lookalike imitates: its counterpart row's, else the `looksLike` it carries. */
+export function lookalikeLooksLike(item: Pick<ItemDef, 'lookalike'>): string | undefined {
+    const disguise = item.lookalike;
+    if (!disguise) return undefined;
+    return 'of' in disguise ? getItemDef(disguise.of)?.name : disguise.looksLike;
+}
+
+/**
+ * A lookalike's Info text: its counterpart's, with its last full stop turned
+ * into "...?", Explorers of Sky's own tell. Nothing in the game shows the
+ * truth (Sky has no way to identify one); the wiki does.
+ */
+function lookalikeInfoText(item: ItemDef): string {
+    const disguise = item.lookalike!;
+    const text = 'of' in disguise ? describeItem(disguise.of) : disguise.disguise;
+    return `${text.trim().replace(/[.!]$/, '')}...?`;
+}
+
+/** The Plain Seed's Info text (Explorers of Sky's item, in our words). */
+const PLAIN_SEED_TEXT =
+    `A seed with no special effect. Eaten in a dungeon, it restores ${BALANCE.eatenItemBelly} belly, and that is all.`;
 
 // ─── Info text (docs 06/08: item Info panels) ───
 
@@ -2065,14 +2266,23 @@ function describeItemEffect(effect: ItemEffect): string {
             return 'Digs a tunnel through the line of walls in front of the user, up to a wall that will not break. Anything buried in them comes out. It is not used up when there is no wall to dig.';
         case 'egg':
             return 'An Egg. It cannot be used: carry it in your bag through dungeons to help it hatch.';
+        case 'lookalike':
+            // Never reached through `describeItem`, which shows a lookalike
+            // its counterpart's text (`lookalikeInfoText`); here only so the
+            // switch stays exhaustive.
+            return 'It looks familiar...?';
         case 'none':
             return 'No effect when eaten… maybe it does something else.';
     }
 }
 
-/** Dedicated ammunition has a thrown effect, never a Use action. */
+/**
+ * Dedicated ammunition has a thrown effect, never a Use action. A lookalike
+ * filed as ammunition is the exception: the Gone Pebble is thrown like its
+ * Geo Pebble AND used from the bag, as in Explorers of Sky.
+ */
 export function isThrowOnlyItem(item: ItemDef): boolean {
-    return item.category === 'throwable' && item.throwable !== undefined;
+    return item.category === 'throwable' && item.throwable !== undefined && item.effect.kind !== 'lookalike';
 }
 
 /**
@@ -2116,6 +2326,8 @@ export function describeItem(itemId: string): string {
     if (def.id === 'luminous_ribbon') return LUMINOUS_RIBBON_TEXT;
     if (KEEPSAKE_ROWS.some(row => row.id === def.id)) return KEEPSAKE_TEXT;
     if (def.evolutionItem) return EVOLUTION_ITEM_TEXT;
+    if (def.lookalike) return lookalikeInfoText(def);
+    if (def.id === PLAIN_SEED_ITEM_ID) return PLAIN_SEED_TEXT;
     // A stone's whole use is the Mega Evolve row, which nothing else in the
     // game points at (player report 2026-12-03).
     const parts: string[] = [def.megaFor ? megaStoneText(def.megaFor) : describeItemEffect(def.effect)];

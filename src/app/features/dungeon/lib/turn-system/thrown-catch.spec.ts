@@ -125,7 +125,10 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
             expect(world.count('apple_red')).toBe(0);
             expect(world.store.removeFromInventory).toHaveBeenCalledOnce();
             expect(world.placed).toEqual([{ ...MATE_AT, itemKey: 'apple_red' }]);
-            expect(world.drops).toEqual([{ ...MATE_AT, itemKey: 'apple_red', catcherEntityId: 'peer-bbb' }]);
+            // It left OUR bag, so a co-op refund may pay it back (#6482)
+            expect(world.drops).toEqual([
+                { ...MATE_AT, itemKey: 'apple_red', catcherEntityId: 'peer-bbb', fromBag: true },
+            ]);
             // Not an effect intent — nobody's belly moves on the hit
             expect(world.hits).toEqual([]);
             expect(world.restoreBelly).not.toHaveBeenCalled();
@@ -167,7 +170,7 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
         try {
             await world.handler.throwItem('apple_red', entity(), world.context);
             expect(world.count('apple_red')).toBe(0);
-            expect(world.drops).toEqual([{ x: 11, y: 5, itemKey: 'apple_red' }]);
+            expect(world.drops).toEqual([{ x: 11, y: 5, itemKey: 'apple_red', fromBag: true }]);
         } finally {
             world.stop();
         }
@@ -200,7 +203,8 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
         try {
             await berry.handler.throwItem('oran_berry', entity(), berry.context);
             expect(berry.drops).toEqual([]);
-            expect(berry.hits).toEqual([{ peerEntityId: 'peer-bbb', itemKey: 'oran_berry' }]);
+            // The hit carries the berry out of OUR bag, so a co-op refund may pay it back (#6482)
+            expect(berry.hits).toEqual([{ peerEntityId: 'peer-bbb', itemKey: 'oran_berry', fromBag: true }]);
             expect(berry.count('oran_berry')).toBe(0);
         } finally {
             berry.stop();

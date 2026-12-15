@@ -14,7 +14,10 @@
  * carried). Nothing makes the two writes one, so the reader settles them, by
  * one rule: the item is the truth about WHERE an Egg is.
  * - A waiting Egg whose record says `bag` with no `egg` item carried is LOST
- *   (doc 91 §2.4: today's collapse cut takes a lone Egg). It is left out.
+ *   (doc 91 §2.4, the owner's Q1 answer B: a team collapse's cut takes a
+ *   carried Egg like any item). It is left out, so the one-Egg rule no
+ *   longer holds the place and the next Egg notice can pay out. A frozen
+ *   run's bag still carries it, so an Egg waiting on a rescue stays whole.
  * - A waiting Egg whose record says `storage` while an `egg` item is carried
  *   is in the bag: the write that moved it there landed and the one that
  *   said so did not.

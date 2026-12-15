@@ -3,9 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { SCENE_PACK_LIMITS, toHex, type ScenePack } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PLAYER_STORY_IMAGE_BACKEND, PlayerImageStore, imagesNoPackUses, readPngHeader, type StoredImageRow } from './player-image.store';
+import { PLAYER_STORY_BINDING_BACKEND, PLAYER_STORY_IMAGE_BACKEND, PlayerImageStore, bindingKey, imagesNoPackUses, readPngHeader, type StoredImageRow } from './player-image.store';
 import { MemoryRowBackend, UNREADABLE_REPORT_WHERE, type PlayerStoriesRowBackend } from './player-stories-db';
-import { blobBytes, pngBytes, scenePack } from './player-stories.testing';
+import { PACK_ID_A, PACK_ID_B, blobBytes, pngBytes, scenePack } from './player-stories.testing';
 
 /**
  * PS-7 (doc 90 §6, §8): the picture store over its memory backend. Round
@@ -18,11 +18,12 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
     return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', bytes)));
 }
 
-function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend()) {
+function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend(), bindings: PlayerStoriesRowBackend | null = new MemoryRowBackend()) {
     const captureMessage = vi.fn();
     TestBed.configureTestingModule({
         providers: [
             { provide: PLAYER_STORY_IMAGE_BACKEND, useValue: backend },
+            { provide: PLAYER_STORY_BINDING_BACKEND, useValue: bindings },
             { provide: CrashReportService, useValue: { captureMessage } },
         ],
     });
@@ -167,7 +168,92 @@ describe('PlayerImageStore', () => {
     });
 });
 
+describe('PlayerImageStore: slots and bindings (PS-11)', () => {
+    const slotOf = (hash: string, id = 'picture-1') => ({ id, hash });
+
+    it('shows a slot its own picture when this device holds it', async () => {
+        const { store } = setup();
+        const put = await store.put(pngBytes(320, 180, 1));
+        if (!put.ok) throw new Error(put.reason);
+        const read = await store.forSlot(PACK_ID_A, slotOf(put.hash));
+        expect(read.ok && [read.source, read.image.hash, read.image.width]).toEqual(['own', put.hash, 320]);
+    });
+
+    it('fills a slot this device lacks with the picture bound to it by the pack\'s id, and only for that pack', async () => {
+        const bindings = new MemoryRowBackend();
+        const { store } = setup(new MemoryRowBackend(), bindings);
+        const theirs = 'f'.repeat(64);
+        expect(await store.forSlot(PACK_ID_A, slotOf(theirs))).toEqual({ ok: false, reason: 'missing' });
+
+        const mine = await store.put(pngBytes(64, 48, 2));
+        if (!mine.ok) throw new Error(mine.reason);
+        expect(await store.bind(PACK_ID_A, 'picture-1', mine.hash)).toEqual({ ok: true });
+        expect([...bindings.rows.keys()]).toEqual([bindingKey(PACK_ID_A, 'picture-1')]);
+
+        const read = await store.forSlot(PACK_ID_A, slotOf(theirs));
+        // The bound picture keeps its own size: the stage scales to the picture drawn.
+        expect(read.ok && [read.source, read.image.hash, read.image.width, read.image.height]).toEqual(['bound', mine.hash, 64, 48]);
+        // Another pack, or another slot, is not filled by it.
+        expect(await store.forSlot(PACK_ID_B, slotOf(theirs))).toEqual({ ok: false, reason: 'missing' });
+        expect(await store.forSlot(PACK_ID_A, slotOf(theirs, 'picture-2'))).toEqual({ ok: false, reason: 'missing' });
+        expect(await store.bindings(PACK_ID_A)).toEqual([{ packId: PACK_ID_A, slotId: 'picture-1', hash: mine.hash }]);
+        expect(await store.bindings(PACK_ID_B)).toEqual([]);
+
+        // Binding again replaces; unbinding leaves the picture stored and the slot missing.
+        const other = await store.put(pngBytes(8, 8, 3));
+        if (!other.ok) throw new Error(other.reason);
+        await store.bind(PACK_ID_A, 'picture-1', other.hash);
+        const again = await store.forSlot(PACK_ID_A, slotOf(theirs));
+        expect(again.ok && again.image.hash).toBe(other.hash);
+        await store.unbind(PACK_ID_A, 'picture-1');
+        expect(await store.forSlot(PACK_ID_A, slotOf(theirs))).toEqual({ ok: false, reason: 'missing' });
+        expect((await store.get(other.hash)).ok).toBe(true);
+    });
+
+    it('prefers the slot\'s own picture over a binding, and calls a bound picture since deleted missing', async () => {
+        const { store } = setup();
+        const own = await store.put(pngBytes(16, 16, 4));
+        const bound = await store.put(pngBytes(16, 16, 5));
+        if (!own.ok || !bound.ok) throw new Error('put refused');
+        await store.bind(PACK_ID_A, 'picture-1', bound.hash);
+        const read = await store.forSlot(PACK_ID_A, slotOf(own.hash));
+        expect(read.ok && read.source).toBe('own');
+
+        await store.delete(bound.hash);
+        expect(await store.forSlot(PACK_ID_A, slotOf('e'.repeat(64)))).toEqual({ ok: false, reason: 'missing' });
+    });
+
+    it('skips and reports a binding row that is not one, never its key', async () => {
+        const bindings = new MemoryRowBackend();
+        const { store, captureMessage } = setup(new MemoryRowBackend(), bindings);
+        bindings.rows.set(bindingKey(PACK_ID_A, 'picture-1'), { hash: 'not hex', packId: PACK_ID_A, slotId: 'picture-1' });
+        bindings.rows.set(bindingKey(PACK_ID_A, 'picture-2'), { hash: 'a'.repeat(64), packId: PACK_ID_B, slotId: 'picture-2' });
+        expect(await store.bindings()).toEqual([]);
+        expect(await store.forSlot(PACK_ID_A, slotOf('c'.repeat(64)))).toEqual({ ok: false, reason: 'missing' });
+        expect(captureMessage).toHaveBeenCalledTimes(2);
+        expect(captureMessage.mock.calls[0]![1]).toMatchObject({ tags: { where: UNREADABLE_REPORT_WHERE, store: 'bindings', reason: 'shape' } });
+        expect(JSON.stringify(captureMessage.mock.calls)).not.toContain(PACK_ID_A);
+    });
+
+    it('binds nothing where this device keeps no pictures', async () => {
+        const { store } = setup(null, null);
+        expect(await store.bind(PACK_ID_A, 'picture-1', 'a'.repeat(64))).toEqual({ ok: false, reason: 'unavailable' });
+        expect(await store.forSlot(PACK_ID_A, slotOf('a'.repeat(64)))).toEqual({ ok: false, reason: 'unavailable' });
+        expect(await store.bindings()).toEqual([]);
+    });
+});
+
 describe('imagesNoPackUses', () => {
+    it('counts a picture bound to a stored pack\'s slot as used, and one bound to a deleted pack as not', () => {
+        const packs: ScenePack[] = [scenePack(PACK_ID_A, 'One.')];
+        const images = ['a', 'b', 'c'].map(c => ({ hash: c.repeat(64) }));
+        const bindings = [
+            { packId: PACK_ID_A, slotId: 'picture-1', hash: 'a'.repeat(64) },
+            { packId: PACK_ID_B, slotId: 'picture-1', hash: 'b'.repeat(64) },
+        ];
+        expect(imagesNoPackUses(images, packs, bindings)).toEqual([{ hash: 'b'.repeat(64) }, { hash: 'c'.repeat(64) }]);
+    });
+
     it('lists the pictures no pack names in a slot', () => {
         const slot = (id: string, hash: string) => ({ id, hash, alt: { text: 'A picture' }, width: 4, height: 4 });
         const packs: ScenePack[] = [

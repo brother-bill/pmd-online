@@ -11,6 +11,7 @@ import type {
 } from '@singularity/pmd-contracts';
 import { dungeonNameKey } from '../../../shared/config/dungeon-registry';
 import { STORY_QUESTS } from '../../story/config/story-quests';
+import { BUILT_IN_STORY_CAMPAIGNS } from '../../story/lib/campaigns';
 import { ledgerTitleKey } from '../../story/lib/scene-ledger';
 import type { LedgerCast, LedgerCondition, LedgerEntry, LedgerSpeaker } from '../../story/lib/scene-ledger';
 import { STORY_GUESTS } from '../../dungeon/scenes/story-guests';
@@ -209,8 +210,15 @@ export function flagPremiseWords(flag: string): PremiseWords | null {
     return null;
 }
 
-/** A beat the save has seen, as a premise: its ledger title, "already happened" or "not yet". */
+/**
+ * A beat the save has seen, as a premise: its ledger title, "already happened"
+ * or "not yet". A campaign's completion beat has no ledger scene of its own,
+ * so it is asked under the campaign's name (Mewtwo's A4-7e line waits on
+ * `act4.epilogue.complete`: "The Answered Wish").
+ */
 export function beatPremiseWords(beat: string): PremiseWords {
+    const finished = BUILT_IN_STORY_CAMPAIGNS.find(campaign => campaign.completionBeat === beat);
+    if (finished) return { prompt: { key: finished.nameKey }, answers: 'happened' };
     return { prompt: { key: ledgerTitleKey(beat) }, answers: 'happened' };
 }
 

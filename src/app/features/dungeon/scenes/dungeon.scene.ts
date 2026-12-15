@@ -49,6 +49,7 @@ import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
 import { storyQuestClientVariant } from '../../story/config/story-quests';
 import { AppEvents, EventBus } from '../../../shared/events';
+import type { EventMap } from '../../../shared/events';
 import {
     DungeonGenerator,
     floorHasHiddenStairs,
@@ -200,7 +201,7 @@ import {
     teachMoveFromTm,
     type CappedRosterEntry,
 } from '../lib/progression';
-import { canZoomDungeon, getItemDef, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { canZoomDungeon, getItemDef, isEggItem, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID } from '../../../shared/config/item-registry';
 import { heldBonuses, workingHeldItem } from '../lib/turn-system/held-item-gate';
 import { collapseStacks } from '../../../shared/lib/items/item-stacking';
 import { indefiniteItem } from '../../../shared/lib/items/indefinite-item';
@@ -399,6 +400,8 @@ import { SecretBazaarDialogComponent } from '../ui/dialog/secret-bazaar-dialog/s
 import { secondaryTerrainFor } from '../config/secondary-terrain.config';
 import { applyLevelSync } from '../lib/dojo/level-sync';
 import { TownRecordsService } from '../../../core/services/town-ledger/town-records.service';
+import { CARRIED_EGG } from '../../../core/services/town-ledger/carried-egg';
+import { EggWalk } from '../lib/egg-walk/egg-walk';
 import type { DojoTicketCredit } from '../../../core/services/town-ledger/town-records.service';
 import { sparOutcome } from '../../../shared/lib/records/dojo-tickets';
 import { DojoResultsDialogComponent } from '../ui/dialog/dojo-results-dialog/dojo-results-dialog.component';
@@ -730,6 +733,10 @@ export class DungeonScene extends BaseScene {
     private readonly appearance = inject(AppearanceService);
     private releaseAppearance?: () => void;
     private readonly grants = inject(ItemGrantService);
+    /** The player's Egg, walked while the run's bag holds it (doc 91 §2.2). */
+    private readonly carriedEgg = inject(CARRIED_EGG);
+    /** This run's Egg walk: built at a fresh entry, written at each floor change and the run's end. */
+    private eggWalk?: EggWalk;
     private readonly homeDeeds = inject(HomeDeedsService);
     private readonly crafting = inject(CraftingService);
     private readonly syncService = inject(SyncService);
@@ -2907,6 +2914,125 @@ export class DungeonScene extends BaseScene {
     }
 
     /**
+     * An item hit the floor (full-bag swap, Trip trap, a throw's landing or
+     * hand-off) — re-render, and in a party tell everyone else, or the stack
+     * would exist on our client alone and nobody could pick it up (doc 10
+     * §2).
+     *
+     * A drop that left OUR bag (`fromBag`) is owed back if the floor host
+     * never gets it (doc 39 §3.1 step 11, #6482): one that could not even be
+     * queued is refunded here, one still in the outbox when the floor ends
+     * by `refundUnsentItems`. A hand-off that was not queued sends no cue.
+     */
+    private onItemDropped(data: EventMap[typeof AppEvents.ITEM_DROPPED]): void {
+        this.redrawFloorItems();
+        if (!this.session.isActive() || data.replicated || data.shopReturn) return;
+        const catcher = data.catcherEntityId?.replace(/^peer-/, '');
+        const count = data.count ?? 1;
+        const queued = this.floorSync.reportItemDropped(
+            { x: data.x, y: data.y },
+            data.itemKey,
+            count,
+            catcher,
+            data.fromBag === true,
+        );
+        if (!queued) {
+            if (data.fromBag) this.refundUnqueuedDrop({ x: data.x, y: data.y }, data.itemKey, count);
+            return;
+        }
+        // A throw a teammate caught is a hand-off (doc 55 §4.8).
+        if (catcher) {
+            this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
+        }
+    }
+
+    /**
+     * A thrown supportive item struck a teammate mirror — route the real
+     * effect to its owner (doc 10 §2 owner authority). A hit that carries
+     * the item (`fromBag`) and could not even be queued (no floor, or a
+     * desync) will never reach the host, so the item comes back now (#6482).
+     */
+    private onPeerItemHit(data: EventMap[typeof AppEvents.PEER_ITEM_HIT]): void {
+        if (!this.session.isActive()) return;
+        const peerId = data.peerEntityId.replace(/^peer-/, '');
+        const owed = data.fromBag === true;
+        if (!this.floorSync.reportItemHitPeer(peerId, data.itemKey, owed) && owed) {
+            this.refundOwedItem(data.itemKey, 1);
+        }
+    }
+
+    /**
+     * An item that left our bag on an intent the floor host never received
+     * comes back (doc 39 §3.1 step 11; owner 2026-12-15, #6482), with one
+     * line: `mp.refunded`, or `mp.refund-full` when the bag cannot take it
+     * and it is lost. Only for an intent that could not be queued or was
+     * still in the outbox when the floor ended. Never at the outbox's
+     * give-up or on a strike outcome timeout: a given-up intent is resent,
+     * and one that arrives late would make this refund a duplicate.
+     */
+    private refundOwedItem(itemKey: string, count: number): boolean {
+        const item = ITEM_CONFIGS[itemKey]?.name ?? itemKey;
+        const back = this.dungeonTurnStore.addToInventory(itemKey, count);
+        this.dungeonTurnStore.addMessage(back ? 'dungeon.log.mp.refunded' : 'dungeon.log.mp.refund-full', { item });
+        return back;
+    }
+
+    /**
+     * A drop out of our bag that could not even be queued (no floor, or a
+     * desync): nobody else will ever have it, so it comes back now. Off
+     * our own floor FIRST, which is not cosmetic: `reconcileFloorItems`
+     * never removes a local item the ledger lacks, and the floor host grants
+     * a claim on a tile with no ledger entry, so a copy left lying would be
+     * picked up again and saved to the bag at the run's end. A bag that
+     * cannot take it back leaves it lying where it fell, unannounced, for
+     * the pickup that still works.
+     */
+    private refundUnqueuedDrop(at: GridPosition, itemKey: string, count: number): void {
+        if (!this.owedDropLying(at, itemKey) || !this.dungeonTurnStore.hasRoomFor(itemKey, count)) return;
+        this.takeOwedDropOffFloor(at);
+        this.refundOwedItem(itemKey, count);
+    }
+
+    /** An unclaimed drop of `itemKey` still lies at `at` on our board. */
+    private owedDropLying(at: GridPosition, itemKey: string): boolean {
+        const lying = this.dungeonState?.getTileStateAt(at.x, at.y)?.hasItem;
+        return !!lying && !lying.pickedUp && lying.itemKey === itemKey;
+    }
+
+    private takeOwedDropOffFloor(at: GridPosition): void {
+        this.dungeonState.pickUpItem(at.x, at.y);
+        this.redrawFloorItems();
+    }
+
+    /**
+     * The floor (or this build of it) is ending: every item still in the
+     * outbox, its intent never received by the floor host, comes back
+     * (`FloorSyncService.takeUnsentItems`, which hands each one over once).
+     * Called just before `stopFloor`, and earlier where the bag is saved
+     * before the teardown (the run's settlement, a Rest).
+     *
+     * A drop is owed only while it still lies on our board: one that is
+     * gone was picked up again, by us (no teammate's copy of the floor ever
+     * had it), so it is in the bag already. `sameFloor` (a mid-floor
+     * rebuild) keeps this board, so a refunded drop is taken off it first,
+     * for `refundUnqueuedDrop`'s reason, and a drop the bag cannot take
+     * stays lying there unannounced. Any other end takes the board with it,
+     * so a full bag loses the item, and says so.
+     */
+    private refundUnsentItems(sameFloor = false): void {
+        for (const owed of this.floorSync.takeUnsentItems()) {
+            if (owed.at) {
+                if (!this.owedDropLying(owed.at, owed.itemKey)) continue;
+                if (sameFloor) {
+                    if (!this.dungeonTurnStore.hasRoomFor(owed.itemKey, owed.count)) continue;
+                    this.takeOwedDropOffFloor(owed.at);
+                }
+            }
+            this.refundOwedItem(owed.itemKey, owed.count);
+        }
+    }
+
+    /**
      * The teammate-down notice (owner, 2026-09-21: "team mate is down
      * notice"). Nothing used to tell the party a player had fallen —
      * `onPeerFainted` had no subscriber at all — so the owner died out of
@@ -3433,6 +3559,9 @@ export class DungeonScene extends BaseScene {
         // right button held; and the click walk's hooks (#4540)
         this.player.isFaceToggled = () => this.dungeonTurnStore.faceInPlaceToggled();
         this.pointerWalk?.bind(this.player);
+        // The Egg's walk (doc 91 §2.2): the leader's own landed steps, read
+        // live so a fresh entry's new walk hears them.
+        this.player.onStepCounted = () => this.eggWalk?.step();
         // Ⓐ / Space facing a client or a keeper talks to them (walk-up prompt)
         this.player.talkInstead = facing => this.talkFacing(facing);
         // PMD's run: hold Sprint (Shift / B / pad Ⓑ, remappable in Controls).
@@ -3445,6 +3574,10 @@ export class DungeonScene extends BaseScene {
         // Only a fresh entry resets floor/belly/inventory — floor advances keep them
         if (freshEntry) {
             this.tutorialReturn = undefined;
+            // A new run walks its Egg from what the record says; whatever the
+            // last one still held is written first.
+            void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+            this.eggWalk = this.newEggWalk();
             // A new run must not inherit carry state from the previous one
             this.carryOver = undefined;
             // …nor a resume's vitals or floor clock that a failed build never
@@ -5194,6 +5327,8 @@ export class DungeonScene extends BaseScene {
 
     /** Floor 5's stairs lead to the fixed boss arena (doc 03 §1). */
     private async performFloorAdvance(): Promise<void> {
+        // The Egg's steps are written as the floor changes (doc 91 §2.2).
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         if (this.run.isTutorial?.()) {
             await this.advanceFloor();
             return;
@@ -5588,6 +5723,8 @@ export class DungeonScene extends BaseScene {
         this.closeSparResult();
         this.retireLeavingQuestion();
         this.clearStairsVote();
+        // Read before `stopFloor` clears the outbox they are still in.
+        this.refundUnsentItems(sameFloor);
         this.floorSync.stopFloor(preserveMissionItemClaims);
         // Bubble anchors (ghosts + player) die with the floor — the bubbles
         // must die with them, and never leak across scene visits (doc 23 §2)
@@ -6084,25 +6221,8 @@ export class DungeonScene extends BaseScene {
             }
         });
 
-        // An item hit the floor (full-bag swap, Trip trap) — re-render, and
-        // in a party tell everyone else, or the stack would exist on our
-        // client alone and nobody could pick it up (doc 10 §2)
-        this.onBus(AppEvents.ITEM_DROPPED, data => {
-            this.redrawFloorItems();
-            if (this.session.isActive() && !data.replicated && !data.shopReturn) {
-                const catcher = data.catcherEntityId?.replace(/^peer-/, '');
-                this.floorSync.reportItemDropped(
-                    { x: data.x, y: data.y },
-                    data.itemKey,
-                    data.count ?? 1,
-                    catcher,
-                );
-                // A throw a teammate caught is a hand-off (doc 55 §4.8).
-                if (catcher) {
-                    this.floorSync.submitIntent({ kind: 'peerCue', cue: 'give', itemKey: data.itemKey, targetPeerId: catcher });
-                }
-            }
-        });
+        // An item hit the floor: `onItemDropped`.
+        this.onBus(AppEvents.ITEM_DROPPED, data => this.onItemDropped(data));
 
         // Arc/pierce throw visual (doc 06 §3.6)
         this.onBus(AppEvents.ITEM_THROWN, data => {
@@ -6279,6 +6399,9 @@ export class DungeonScene extends BaseScene {
                         .catch(this.crashReports.reportRejection('dungeon/rest-floor-gains'));
                 }
             }
+            // The parked bag holds what never reached the floor host (#6482);
+            // `cleanupTurnSystem` below would refund it after the park.
+            this.refundUnsentItems();
             const parked = await this.quicksaveRun();
             await this.saveService.unstickAll()
                 .catch(this.crashReports.reportRejection('dungeon/unstick-on-rest'));
@@ -6535,13 +6658,7 @@ export class DungeonScene extends BaseScene {
             );
         });
 
-        this.onBus(AppEvents.PEER_ITEM_HIT, data => {
-            // Thrown supportive item struck a teammate mirror — route the
-            // real effect to its owner (doc 10 §2 owner authority)
-            if (!this.session.isActive()) return;
-            const peerId = data.peerEntityId.replace(/^peer-/, '');
-            this.floorSync.reportItemHitPeer(peerId, data.itemKey);
-        });
+        this.onBus(AppEvents.PEER_ITEM_HIT, data => this.onPeerItemHit(data));
 
         this.onBus(AppEvents.PEER_REVIVE_REQUEST, data => {
             // A Reviver Seed was spent on a fallen teammate from the bag's
@@ -6698,12 +6815,21 @@ export class DungeonScene extends BaseScene {
             return;
         }
         // A seeded run settles nothing for the same reason (doc 87 §4.1).
+        // Its Egg still walked (doc 91 §2.2: every dungeon counts).
         if (this.run.isSeeded?.()) {
+            await this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
             await this.finishSeededRun();
             return;
         }
         const rescueVisit = this.rescueVisit;
         const rescueSeed = this.run.runSeed();
+        // The Egg's steps are written as the run ends (doc 91 §2.2), and
+        // before the settlement moves the bag that carried it. The visit is
+        // taken first: one replaced during the write is not this return's.
+        if (this.eggWalk) {
+            await this.eggWalk.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
+            if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
+        }
         while (this.pendingRescueCompletions?.size) {
             await Promise.all(this.pendingRescueCompletions.values());
             if (this.rescueVisit !== rescueVisit || this.run.runSeed() !== rescueSeed) return;
@@ -6727,6 +6853,10 @@ export class DungeonScene extends BaseScene {
         commitShopTheft(this.dungeonTurnStore, (key, params) =>
             this.dungeonTurnStore.addMessage(key, params),
         );
+        // Items whose intents never reached the floor host come back BEFORE
+        // the bag is read (#6482): `cleanupTurnSystem` would refund them
+        // too, but only after the settlement had banked the bag without them.
+        this.refundUnsentItems();
         // Stacks fold back into saved rows here (doc 30 §1.4): the bag
         // that walked out as slots is stored as "how many, how many of
         // them stuck".
@@ -6892,6 +7022,8 @@ export class DungeonScene extends BaseScene {
                 const loss = applyCollapseItemLoss(inventory);
                 inventory = loss.inventory;
                 results.lootLostQty = loss.lostQty;
+                // A carried Egg goes like any item (doc 91 §2.4, Q1 B), named on its own line.
+                if (loss.eggLost) results.eggLost = true;
             }
         }
         // A final collapse loses the quest item and its evidence. SOS
@@ -11103,7 +11235,8 @@ export class DungeonScene extends BaseScene {
             }
             if (resting) {
                 this.dungeonState.setItemAt(resting.x, resting.y, item.itemKey, 1);
-                EventBus.emit(AppEvents.ITEM_DROPPED, { ...resting, itemKey: item.itemKey });
+                // It left our bag when the throw was sent (`throwViaHost`).
+                EventBus.emit(AppEvents.ITEM_DROPPED, { ...resting, itemKey: item.itemKey, fromBag: true });
             }
             settle?.('drawn');
         });
@@ -15525,6 +15658,18 @@ export class DungeonScene extends BaseScene {
         await this.initTurnSystem(spawnX, spawnY);
     }
 
+    /**
+     * A run's Egg walk (doc 91 §2.2): it counts while this run's bag holds
+     * the Egg, and its one line is the log's "Your Egg moved!" (§9).
+     */
+    private newEggWalk(): EggWalk {
+        return new EggWalk(this.carriedEgg, {
+            carrying: () => this.dungeonTurnStore.inventory().some(slot => isEggItem(slot.itemKey) && slot.count > 0),
+            moved: () => this.dungeonTurnStore.addMessage('dungeon.log.egg.moved'),
+            failed: this.crashReports.reportRejection('dungeon/egg-walk'),
+        });
+    }
+
     protected override onShutdown(): void {
         this.sceneVisit = {};
         // The party session outlives this scene; a teammate's stair vote
@@ -15535,6 +15680,9 @@ export class DungeonScene extends BaseScene {
         this.withdrawRequestLeave();
         this.dungeonActionService.setInputGate(null);
         this.dungeonActionService.setStairsOffer(null);
+        // A run left another way (a Rest, a reload's teardown) keeps the
+        // Egg's steps too.
+        void this.eggWalk?.flush().catch(this.crashReports.reportRejection('dungeon/egg-walk'));
         this.pointerWalk?.dispose();
         this.pointerWalk = undefined;
         this.bufferCancel?.dispose();

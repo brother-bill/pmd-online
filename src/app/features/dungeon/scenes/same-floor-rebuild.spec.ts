@@ -64,7 +64,7 @@ function carpetScene() {
         missionItemTiles: new Map(),
         floorObjectiveIds: new Set(['m1']),
         enemies: [],
-        floorSync: { stopFloor: vi.fn() },
+        floorSync: { stopFloor: vi.fn(), takeUnsentItems: () => [] },
         testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() },
         closeSparResult: vi.fn(),
         clearStairsVote: vi.fn(),
