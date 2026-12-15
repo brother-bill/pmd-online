@@ -1544,10 +1544,14 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
       Found's Chime counts "One, two, three." with him beside the team and
       "One, two." without, and the walk stages him a step behind the pair.
-    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
-      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-      bargain, the chalk star). Post-game slot 2 and campaign beacons are
-      doc 68 §3.10 and §4's.
+    - **The ambient epilogue** (A4-7e): Mewtwo's revisit line is built
+      (2026-12-15). Every Western Cave visit after the A2-5e pay-off
+      (`MEWTWO_HEARD`) says "You came back. That I did not predict.
+      …Interesting." once `act4.epilogue.complete` is on the save, in place
+      of `heard.intro.1`; each client reads its own save in a party. No
+      chatter or board lines yet (Cubchoo, Pecharunt at the lantern wall,
+      the Kecleon bargain, the chalk star). Post-game slot 2 and campaign
+      beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1941,6 +1945,13 @@ subtree. The act card is `story.campaign.act4.card.*`.
   line ("The Answered Wish. The lamps stay lit.").
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
   is recorded, so it is still the nickname there.
+
+**A4-7e, the ambient epilogue** (#6497, 2026-12-15): Mewtwo's revisit line
+is `story.keeper.mewtwo.returned.intro.1`, the playout's line verbatim. It
+replaces `story.keeper.mewtwo.heard.intro.1` in `MEWTWO_HEARD`
+(`keeper-scenes.act1.ts`) once the beat `act4.epilogue.complete` has
+played. The greeting before it (`revisit.intro.1`), the challenge and the
+outro are unchanged. That ends §18's "who called you" thread.
 
 ## §21 Decisions taken by the builder (the owner may revisit)
 
@@ -2573,9 +2584,9 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   The credits roll is built (2026-12-14, §9), item 3's dotted road on the
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
-- #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-  bargain and the chalk star.
+- #6497 **The ambient epilogue** (A4-7e, §10): chatter and board lines
+  for Cubchoo, Pecharunt at the lantern wall, the Kecleon bargain and the
+  chalk star. Mewtwo's revisit line is built (2026-12-15, §20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left
