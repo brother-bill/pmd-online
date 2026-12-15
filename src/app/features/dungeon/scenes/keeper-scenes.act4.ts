@@ -1,4 +1,5 @@
 import type { KeeperBeat, KeeperCameo, KeeperChainsDirection, KeeperChoice, KeeperCondition, KeeperLine, KeeperSceneSpec, KeeperSilhouette } from './keeper-scene';
+import type { StoryVoice } from '../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import type { BackdropPoint } from '../../story/scenes/story-staging';
 import { AZELF_FIRST, CONFESSION_REPLY_CHOICE_ID, FIRST_VOW_CHOICE_ID } from './keeper-scenes.act2';
 import { ARCEUS_FIRST, DARKRAI_VERDICT_CHOICE_ID, SECOND_VOW_CHOICE_ID, YVELTAL_QUESTION_CHOICE_ID } from './keeper-scenes.act3';
@@ -297,8 +298,8 @@ function loyalMercy(who: LoyalOne): KeeperChoice {
         asker: 'hero',
         options: LOYAL_MERCY_OPTIONS,
         replies: {
-            // On `kind`, one more line as the chain takes them; then it bites, and draws them off.
-            kind: [k(`${base}.kind.1`, 'Sad'), ...pulledAway(base)],
+            // On `kind`, one more line as the chain takes them (bound again); then it bites, and draws them off.
+            kind: [{ ...k(`${base}.kind.1`, 'Sad'), voice: 'bound' }, ...pulledAway(base)],
             silent: pulledAway(base),
         },
     };
@@ -321,12 +322,31 @@ const PULLED_AWAY = { x: 0, y: -1 } as const;
 /** Each friend's mask (doc 71 §5): stone-grey, blue, red. */
 const LOYAL_MASK = { okidogi: 'maskCornerstone', munkidori: 'maskWellspring', fezandipiti: 'maskHearthflame' } as const satisfies Record<LoyalOne, StoryProp>;
 
+/** The Keeper's own lines among `beats`, said in `voice` (`KeeperLine.voice`); the rest as they are. */
+function inVoice(voice: StoryVoice, beats: readonly KeeperBeat[]): KeeperBeat[] {
+    // A line is the one beat with a speaker (no direction has a `who`).
+    return beats.map(beat => ('who' in beat && beat.who === 'keeper' ? { ...beat, voice } : beat));
+}
+
+/**
+ * The snap's lines in their voices (doc 71 §5, §15 item 6): the Keeper's
+ * own `free` voice from the break to the chain re-forming, `bound` again
+ * after it.
+ */
+function snapVoices(snap: readonly KeeperBeat[]): KeeperBeat[] {
+    const reforms = snap.indexOf(NECK_CHAIN_REFORMS);
+    if (reforms < 0) throw new Error('a Loyal Three snap re-forms its chain (NECK_CHAIN_REFORMS)');
+    return [...inVoice('free', snap.slice(0, reforms)), ...inVoice('bound', snap.slice(reforms))];
+}
+
 /**
  * The shared staging (doc 71 §5): chained at the neck from the start; the
  * fight; the chain glows and breaks; three lines as itself; the chain
  * re-forms (`snap` places `NECK_CHAIN_REFORMS` at the line that says so);
  * the choice; the chain pulls it away toward the Chasm; the mask on the
- * ground.
+ * ground. The voice changes with the chain (`KeeperLine.voice`): the
+ * Keeper speaks `bound` while it holds and `free` (its face warm again,
+ * slower) from the snap until it re-forms.
  */
 function loyalOne(
     who: LoyalOne,
@@ -339,10 +359,10 @@ function loyalOne(
         mood,
         // Doc 71 §12: chain links, a toll gate's creak.
         ambience: 'loyal-chains',
-        intro: [NECK_CHAIN_HELD, ...intro],
-        challenge: [k(`${base}.challenge.1`, 'Angry')],
+        intro: [NECK_CHAIN_HELD, ...inVoice('bound', intro)],
+        challenge: inVoice('bound', [k(`${base}.challenge.1`, 'Angry')]),
         // Chained again as the room comes back; the snap's first line is the break.
-        outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snap],
+        outro: [NECK_CHAIN_HELD, ...NECK_CHAIN_SNAPS, ...snapVoices(snap)],
         outroChoice: loyalMercy(who),
         reward: { key: `${base}.reward` },
         // The mask on the ground (a staged prop, art pass 2) while the line says it.

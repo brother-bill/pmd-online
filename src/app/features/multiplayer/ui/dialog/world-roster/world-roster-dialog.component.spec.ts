@@ -45,7 +45,11 @@ class FakeSession {
         { peerId: 'p1', wid: 'mate' },
     ]);
     readonly localPresence = signal<{ location?: string; placeKey?: string }>({ location: 'hub' });
+    /** The Zosma row's reads (doc 50 §7a.2): the party is here, no move under way. */
+    readonly partyWorld = signal<{ worldId: string; members: number } | null>({ worldId: 'zosma', members: 2 });
+    readonly worldMove = signal<{ to: string; state: 'moving' | 'full' | 'failed' } | null>(null);
     joinWorld = vi.fn();
+    moveWorld = vi.fn();
     leaveWorld = vi.fn();
 }
 

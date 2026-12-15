@@ -21,7 +21,7 @@ import { StoryStateService } from '../../../../story/services/story-state.servic
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { BALANCE, BOARD } from '../../../../../shared/config/balance.config';
-import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel, dungeonNameById } from '../../../../../shared/config/dungeon-registry';
 import { PIT_NAME } from '../../../../../shared/config/pit-config';
 import { availableStoryQuests } from '../../../../story/config/story-quests';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
@@ -98,6 +98,8 @@ describe('SetOutDialogComponent', () => {
         name: string;
         location?: string;
         wid?: string;
+        dungeonId?: string;
+        floor?: number;
     }[] = [];
     let inWorld = false;
     /** The regions this save has reached; the Hometown Wilds alone unless a test says so. */
@@ -2499,6 +2501,43 @@ describe('SetOutDialogComponent', () => {
             const opened = vi.spyOn(service, 'open').mockImplementation(() => ({}) as never);
             pane().querySelector<HTMLButtonElement>('app-set-out-footer .invite')!.click();
             expect(opened).toHaveBeenCalledWith(WorldRosterDialogComponent, { data: { invitableOnly: true } });
+        });
+
+        it('Join: none without a party run; one per run in progress; a press closes with join-run and its dungeon', async () => {
+            const woods = DUNGEON_REGISTRY[0];
+            peers = [{ peerId: 'p1', species: 'Pikachu', level: 12, name: 'Ash', location: 'hub' }];
+            const first = await open();
+            expect(pane().querySelector('[data-set-out-join]')).toBeNull();
+            first.ref.close();
+            await settle();
+
+            peers = [
+                { peerId: 'p1', species: 'Pikachu', level: 12, name: 'Ash', location: 'dungeon', dungeonId: woods.id, floor: 3 },
+                { peerId: 'p2', species: 'Staryu', level: 11, name: 'Misty', location: 'dungeon', floor: 2 },
+            ];
+            const { closed } = await open();
+            const joins = [...pane().querySelectorAll<HTMLButtonElement>('app-set-out-footer [data-set-out-join]')];
+            const place = enInstant('story.party.location.dungeonFloor', { dungeon: dungeonNameById(enInstant, woods.id)!, floor: 3 });
+            const label = enInstant('set_out.footer.join.one', { name: 'Ash', place });
+            expect(joins.map(b => b.textContent!.trim())).toEqual([label, enText('set_out.footer.join.party')]);
+            expect(joins[0].getAttribute('aria-label')).toBe(
+                enInstant('set_out.footer.join.aria', { label, members: 'Ash' }),
+            );
+            // The member card names where Ash is.
+            expect(pane().querySelector('app-set-out-footer .members')!.textContent).toContain(
+                enInstant('set_out.footer.state.in_dungeon_at', { place }),
+            );
+            joins[0].click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith({ kind: 'join-run', dungeonId: woods.id });
+        });
+
+        it('Join for a party too old to name its dungeon closes with dungeonId null', async () => {
+            peers = [{ peerId: 'p2', species: 'Staryu', level: 11, name: 'Misty', location: 'dungeon', floor: 2 }];
+            const { closed } = await open();
+            pane().querySelector<HTMLButtonElement>('app-set-out-footer [data-set-out-join]')!.click();
+            await settle();
+            expect(closed).toHaveBeenCalledWith({ kind: 'join-run', dungeonId: null });
         });
     });
 });

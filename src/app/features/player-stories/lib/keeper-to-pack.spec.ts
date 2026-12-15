@@ -149,6 +149,30 @@ describe('keeperSceneToPack: the 1.6 table', () => {
         expect(dropped).toEqual([{ field: 'hoard', keys: [] }]);
     });
 
+    it("drops a line's voice (a pack line has none) and keeps the line whole, unreported", () => {
+        const spec = tiny({
+            outro: [
+                { who: 'keeper', key: 'k.free', emotion: 'Sad', voice: 'free' },
+                { who: 'keeper', key: 'k.bound', voice: 'bound' },
+            ],
+        });
+        const { pack, dropped } = keeperSceneToPack({ name: 'TINY', spec, keeperSpecies: 'Okidogi', packId: PACK_ID });
+        const blocks = pack.acts[0]!.scenes[0]!.blocks;
+        expect(blocks.slice(-2)).toEqual([
+            { kind: 'line', who: `cast:${KEEPER_CAST_ID}`, say: { key: 'k.free' }, emotion: 'Sad' },
+            { kind: 'line', who: `cast:${KEEPER_CAST_ID}`, say: { key: 'k.bound' } },
+        ]);
+        expect(dropped).toEqual([]);
+        expect(checkScenePack(pack).ok).toBe(true);
+    });
+
+    it('carries no voice out of the Loyal Three, whose lines all have one', () => {
+        for (const [name, spec] of Object.entries({ OKIDOGI_FIRST: act4.OKIDOGI_FIRST, MUNKIDORI_FIRST: act4.MUNKIDORI_FIRST, FEZANDIPITI_FIRST: act4.FEZANDIPITI_FIRST })) {
+            const { pack } = convert(name, spec);
+            expect(allBlocks(pack.acts[0]!.scenes[0]!.blocks).some(block => 'voice' in block), name).toBe(false);
+        }
+    });
+
     it('plays the blocks in order, with the fight cut between challenge and outro', () => {
         const spec = tiny({
             entranceSfx: 'thunder',

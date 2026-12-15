@@ -9961,7 +9961,13 @@
                 "retry": "Reintentar",
                 "roster": "Quién está en {{world}}",
                 "sign-in": "Iniciar sesión",
-                "stats": "En todo el juego"
+                "stats": "En todo el juego",
+                "party-in": "Tu equipo está en {{world}}",
+                "party-full": "Tu equipo está en {{world}}, que está lleno",
+                "move": "Ir a {{world}}",
+                "moving": "Yendo a {{world}}…",
+                "move-full": "{{world}} se llenó antes de que llegaras; sigues en {{here}}",
+                "move-failed": "No se pudo llegar a {{world}}; sigues en {{here}}"
             },
             "lobby": {
                 "heading": "Mundos",
@@ -9969,7 +9975,8 @@
                 "switch": "Cambiar a {{world}}",
                 "recommended": "Recomendado",
                 "full": "Lleno",
-                "closed": "Cerrado"
+                "closed": "Cerrado",
+                "party": "Tu equipo: {{count}}"
             },
             "roster": {
                 "title": "Quién está aquí",
@@ -20711,7 +20718,16 @@
                 "no_answer": "Sin respuesta",
                 "pending": "Invitación enviada",
                 "ready": "Listo",
-                "you": "Tú"
+                "you": "Tú",
+                "in_dungeon_at": "En {{place}}, no vendrá"
+            },
+            "join": {
+                "one": "Unirse a {{name}} en {{place}}",
+                "many": "Unirse a {{name}} +{{others}} en {{place}}",
+                "party": "Unirse a tu grupo",
+                "aria": "{{label}}: una expedición en curso con {{members}}",
+                "party_aria": "{{label}}: una expedición en curso en {{floor}} con {{members}}",
+                "separator": ", "
             }
         },
         "kicker": {
