@@ -8002,6 +8002,8 @@
         "story.hub_menu.travel": ["d2b98fb53714f23c","d2b98fb53714f23c"],
         "story.hub_menu.travel_here": ["b0b52ce074f3c6d0","b0b52ce074f3c6d0"],
         "story.hub_menu.travel_hint": ["9e41b896f93be7c4","9e41b896f93be7c4"],
+        "story.hub_menu.travel_population.one": ["9b4810423a682b25","9b4810423a682b25"],
+        "story.hub_menu.travel_population.other": ["9b4810423a682b25","9b4810423a682b25"],
         "story.hub_menu.travel_stop.cafe.detail": ["f20f43ec04293e29","f20f43ec04293e29"],
         "story.hub_menu.travel_stop.cafe.name": ["8c73c69b79c6bf1a","8c73c69b79c6bf1a"],
         "story.hub_menu.travel_stop.camp.detail": ["85c06196a97f1b3e","85c06196a97f1b3e"],

@@ -11735,6 +11735,10 @@
             },
             "travel": "Travel",
             "travel_here": "You are here",
+            "travel_population": {
+                "one": "{{count}} here",
+                "other": "{{count}} here"
+            },
             "travel_hint": "Choose a place to go there at once.",
             "travel_stop": {
                 "square": {
