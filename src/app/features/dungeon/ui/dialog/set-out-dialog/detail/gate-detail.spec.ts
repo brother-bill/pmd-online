@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { enInstant } from '../../../../../../../testing/en-pack';
-import { DUNGEON_REGISTRY } from '../../../../../../shared/config/dungeon-registry';
+import { DUNGEON_REGISTRY, dungeonLevel } from '../../../../../../shared/config/dungeon-registry';
+import { floorGenerationProfile } from '../../../../lib/dungeon-generator/floor-generation-profile';
 import { BALANCE } from '../../../../../../shared/config/balance.config';
 import { placementFor } from '../../../../../../shared/config/regions/regions.config';
 import { dungeonRow, specialRows, regionRow, type GateRowContext } from '../../dungeon-select-dialog/gate-rows';
@@ -8,7 +9,7 @@ import { entryInfo, type GateInfoContext } from '../../dungeon-select-dialog/gat
 import { REGIONS } from '../../../../../../shared/config/regions/regions.config';
 import { STORY_QUESTS } from '../../../../../story/config/story-quests';
 import { PIT_ENTRY_LEVEL } from '../../../../../../shared/config/pit-config';
-import { dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
+import { buildsMonsterHouses, dungeonBeatHomes, gateDetail, gateDetailIcon, kickerGlyph } from './gate-detail';
 
 /**
  * The Set Out Exploring detail pane's model (doc 69 §4 [P], ticket G2): what
@@ -74,9 +75,24 @@ describe('gateDetail', () => {
         );
         // The rest of the old tiles open Local wildlife.
         expect(detail.wildFacts.map(fact => fact.key)).toEqual(['enemies', 'boss']);
-        // Recruiting is on the line, so Rules keeps the rest.
-        expect(detail.flags.map(flag => flag.key)).toEqual(['monster-house']);
-        expect(detail.flags[0].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+        // Recruiting is on the line, so Rules keeps the rest. Tiny Woods
+        // (DL 3) builds no Monster House, so it promises none.
+        expect(detail.flags).toEqual([]);
+    });
+
+    it('promises a Monster House only where the floor profile can build one (Discord 2026-12-11)', () => {
+        const flagsOf = (def: (typeof DUNGEON_REGISTRY)[number]) => {
+            const row = dungeonRow(rowContext(false), def, 0);
+            return gateDetail({ t, row, info: entryInfo(infoContext(), { kind: 'dungeon', row }), storyHere: false, raidClaimed: false }).flags;
+        };
+        const firstWithHouses = DUNGEON_REGISTRY.find(def => buildsMonsterHouses(def))!;
+        expect(dungeonLevel(firstWithHouses.index)).toBeGreaterThan(BALANCE.floorHazardsByDL[0].maxDL);
+        expect(flagsOf(firstWithHouses).map(flag => flag.key)).toEqual(['monster-house']);
+        expect(flagsOf(firstWithHouses)[0].text).toBe(enInstant('set_out.detail.flag.monster_house'));
+        for (const def of DUNGEON_REGISTRY) {
+            const chance = floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance;
+            expect(flagsOf(def).some(flag => flag.key === 'monster-house'), def.id).toBe(chance > 0);
+        }
     });
 
     it('the at-a-glance line states the floors once they are known, and a story descent in both lengths', () => {
