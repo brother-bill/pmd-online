@@ -166,6 +166,7 @@ import {
 import { ACT3_NORTH_CAST, ACT3_NORTH_LINES, ALAKAZAM_CHARTER_CHOICE } from '../../scenes/hub-world/act3-north-cutscenes';
 import { ACT4_RETURN_VOICE_CAST, ACT4_SQUARE_CAST, ACT4_SQUARE_LINES, CHIME_POST_CHOICE, ACT4_SQUARE_VOICES, RETURN_CROSSING_CHOICE } from '../../scenes/hub-world/act4-square-cutscenes';
 import { ACT4_FESTIVAL_LINES, ACT4_FESTIVAL_SPEAKERS } from '../../scenes/district/act4-festival-cutscene';
+import { CHALK_STAR_LINES } from '../../scenes/hub-world/square-chalk-star';
 import {
     CALYREX_FIRST,
     CALYREX_REVISIT,
@@ -3010,6 +3011,15 @@ const ACT4: ScriptSection = {
             title: "D's road comes home",
             where: 'The job board, once, after the Return, for a save that read the canceled escort (A1-8; board-notices.ts).',
             entries: [stage('The board, once.'), narrator('story.act4.road-home.notice')],
+        },
+        {
+            id: 'act4-ambient',
+            title: 'The days after',
+            where: "The square, from the end of Act 4's epilogue on (A4-7e, trimmable; square-chalk-star.ts): what the town says and shows over the following days.",
+            entries: [
+                stage('A small star drawn in chalk on the crossroads stone, where Jirachi slept. The player walks up to it.'),
+                ...CHALK_STAR_LINES.map(narrator),
+            ],
         },
         { id: 'revisit-calyrex', title: 'Calyrex, again', where: "Apple Woods boss floor, every visit after Act 4's scene.", dungeonId: 'apple-woods', entries: keeperSceneEntries(CALYREX_REVISIT, 'Calyrex') },
         { id: 'revisit-enamorus', title: 'Enamorus, again', where: "Tiny Meadow boss floor, every visit after Act 4's scene.", dungeonId: 'tiny-meadow', entries: keeperSceneEntries(ENAMORUS_REVISIT, 'Enamorus') },

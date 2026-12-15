@@ -1544,10 +1544,17 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
     - **Tyranitar as a guest ally**: built 2026-12-15 (§26). The Lost and
       Found's Chime counts "One, two, three." with him beside the team and
       "One, two." without, and the walk stages him a step behind the pair.
-    - **The ambient epilogue** (A4-7e): no chatter, board or revisit lines
-      yet (Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-      bargain, the chalk star). Post-game slot 2 and campaign beacons are
-      doc 68 §3.10 and §4's.
+    - **The ambient epilogue** (A4-7e): the chalk star is built since
+      2026-12-15 (#6497, `square-chalk-star.ts`). From
+      `act4.epilogue.complete` on, a small five-point star in chalk white
+      is drawn in code (Phaser Graphics, no art asset, no animation) on
+      the ground where Jirachi slept (`SquareLayout.jirachiStone`, on every
+      square), under every body, and hidden while a story scene holds the
+      square. Its walk-up prompt ("Chalk Star") narrates two lines with no
+      face, so what the mark means is in words too (WCAG 1.1.1). Nothing
+      wakes Jirachi. No chatter, board or revisit lines yet (Cubchoo,
+      Mewtwo, Pecharunt at the lantern wall, the Kecleon bargain).
+      Post-game slot 2 and campaign beacons are doc 68 §3.10 and §4's.
 
 ---
 
@@ -1941,6 +1948,13 @@ subtree. The act card is `story.campaign.act4.card.*`.
   line ("The Answered Wish. The lamps stay lit.").
 - `names.5` says `{{nib}}` for "[nickname]": the scene plays before the beat
   is recorded, so it is still the nickname there.
+
+**The ambient epilogue** (A4-7e, written by the builder; the owner may
+rewrite any of them): the chalk star's walk-up, `story.square.poi.chalk-star.name`
+("Chalk Star"), `.1` ("Someone has drawn a small star in chalk on the stone
+where Jirachi slept.") and `.2` ("Nobody says who drew it."), from §10's
+"Nobody says who drew it". The story browser lists them under "The days
+after" (`act4-ambient`).
 
 ## §21 Decisions taken by the builder (the owner may revisit)
 
@@ -2574,8 +2588,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
   Gate map is drawn (2026-12-14), and the choral oath box (§7,
   `StoryLine.chorus`) is built (2026-12-14).
 - #6497 **The ambient epilogue** (A4-7e, §10): chatter, board and revisit
-  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall, the Kecleon
-  bargain and the chalk star.
+  lines for Cubchoo, Mewtwo, Pecharunt at the lantern wall and the Kecleon
+  bargain. The chalk star is built (2026-12-15, §15 item 20).
 - none (a builder's decision, §21 item 10, that the owner may revisit):
   rescue runs of a story descent are not capped.
 - none (a builder's decision, §21 item 11): the Totodile garnish is left
