@@ -171,6 +171,7 @@ to act on.
 |---|---|---|
 | [`audit-item-assets.ts`](audit-item-assets.ts) | `audit:items` (also in `validate:content`) | Every item, dish, badge and object texture the registries name, HEAD-checked on the CDN |
 | [`sync-sprite-coverage.ts`](sync-sprite-coverage.ts) `--dry-run` | `audit:sprites` | Dex numbers with no sprite manifest on the CDN; writes nothing (without the flag it is `sync:sprite-coverage`, above) |
+| [`scan-sprite-variants.ts`](scan-sprite-variants.ts) | — (`node --experimental-strip-types scripts/scan-sprite-variants.ts`, `--tracker <file>`, `--json`) | Every SpriteCollab form at the CDN's tracker commit, its art and CDN sheet, the @pkmn forme it is and whether a player can get it; shares the forme matching with `generate-portrait-forms.ts` through [`lib/spritecollab-tracker.ts`](lib/spritecollab-tracker.ts). Report: [`docs/variant-scan-2026-12.md`](../docs/variant-scan-2026-12.md) |
 | [`audit-sleep-animations.ts`](audit-sleep-animations.ts) | `audit:sleep-anims` | Species with no sleep pose, and what they show instead |
 | [`audit-cosmetic-placement.ts`](audit-cosmetic-placement.ts) | `audit:cosmetics` | How far a hat, glasses and a neck piece land from the crown, the eyes and the neck on every body, facing and frame, ranked, with counts by cause and before/after contact sheets; `--eyewear` boxes each lens against its eye; `--write` regenerates `cosmetic-fit.generated.ts` |
 | [`audit-map-collision.ts`](audit-map-collision.ts) | `audit:map-collision` | Solid areas on the outdoor maps that the painting does not draw |
