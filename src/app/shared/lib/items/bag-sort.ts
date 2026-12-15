@@ -20,6 +20,8 @@ export const BAG_SORT_CATEGORY_RANK: Readonly<Record<ItemCategoryId, number>> = 
     material: 10,
     tool: 11,
     furniture: 12,
+    // Explorers of Sky's bag never held one; last, where it is easy to find.
+    egg: 13,
 };
 
 /** The categories in sort order, the table above read back as a list. */

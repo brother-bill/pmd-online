@@ -38,6 +38,9 @@ export const TRADE_CATEGORY_RULES: Record<ItemCategoryId, TradeRule> = {
     key: 'never',
     // The deposit box is a fixture, not goods.
     box: 'never',
+    // Doc 91 §8: an Egg is one of a kind, held one at a time, and its record
+    // (species, steps, arrival) stays in the save that walked it.
+    egg: 'never',
 };
 
 /**

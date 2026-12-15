@@ -407,8 +407,9 @@ describe('economy claims — the Secret Bazaar (secret-bazaar.config.ts)', () =>
         // `dungeon.log.bazaar.no-swap` and the bag untouched. A3-4b's
         // keepsakes are worth 0 too, so a job's keepsake is never swapped away.
         const empty = Object.values(ITEM_REGISTRY).filter(item => bazaarTradeReturn(1, item.id, 1) === null);
+        // The Egg too (doc 91 §8): never sold, so Swalot offers it no row at all.
         expect(empty.map(item => item.id).sort()).toEqual(
-            [...Object.values(KEEPSAKE_ITEMS), 'poke_money', 'watering_can'].sort(),
+            [...Object.values(KEEPSAKE_ITEMS), 'egg', 'poke_money', 'watering_can'].sort(),
         );
         expect(empty.every(item => item.sellPrice === 0)).toBe(true);
         const floorItems = Object.values(ITEM_REGISTRY).filter(item => item.floorLoot && item.sellPrice > 0);
