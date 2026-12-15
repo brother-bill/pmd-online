@@ -6728,7 +6728,8 @@
                 "restaurant": "Spinda te da un",
                 "yard": "Munchlax te entrega un",
                 "gift": "El regalo del Gremio incluye un",
-                "sentry": "Sentret te entrega un"
+                "sentry": "Sentret te entrega un",
+                "egg": "Tu cría traía un"
             },
             "aria": {
                 "throwAway": "Tirar {{item}}, {{n}} unidades",
@@ -6933,7 +6934,9 @@
                     "due": "Puede eclosionar a partir del {{when}}",
                     "time": "Esperando a saber la hora",
                     "ready": "¡Listo para eclosionar!"
-                }
+                },
+                "hatch": "Eclosionar",
+                "hatchAria": "Hacer eclosionar el Huevo"
             }
         },
         "bag": {
@@ -17868,6 +17871,31 @@
                     "peachShadow": "Una sombra con forma de melocotón",
                     "erased": "▯▯▯"
                 }
+            }
+        },
+        "eggs": {
+            "notice": {
+                "moving": "¡Tu Huevo se mueve! Está a punto de eclosionar. Hazlo eclosionar en el almacén de Kangaskhan.",
+                "dismiss": "Vale"
+            },
+            "hatch": {
+                "title": "¡El Huevo está eclosionando!",
+                "ok": "Vale",
+                "cracking": "¿Eh? El Huevo se mueve…",
+                "hatched": "¡Del Huevo ha salido {{species}}!",
+                "hatched-shiny": "¡Del Huevo ha salido un {{species}} variocolor!",
+                "gender-male": "Es macho, de nivel {{level}}.",
+                "gender-female": "Es hembra, de nivel {{level}}.",
+                "gender-none": "No tiene género. Es de nivel {{level}}.",
+                "egg-move": "Conoce el movimiento huevo {{move}}.",
+                "item": "Traía un objeto: {{item}}. Solo ayuda a este {{species}}.",
+                "item-later": "El objeto {{item}} llegará a tu bolsa cuando se pueda usar.",
+                "storage": "{{species}} te espera en el almacén. Añádelo a tu equipo desde Equipo en el menú.",
+                "roster-full": "Tu plantilla está llena ({{cap}} Pokémon), así que el Huevo aún no puede eclosionar. Esperará hasta que hagas sitio.",
+                "register-not-yet": "El Registro del Gremio dice que aún no es el momento para este Huevo. Esperará.",
+                "register-unreachable": "Ahora no se puede contactar con el Registro del Gremio, así que el Huevo aún no puede eclosionar. Esperará. Inténtalo de nuevo pronto.",
+                "not-ready": "El Huevo aún no está listo para eclosionar.",
+                "none": "Aquí no hay ningún Huevo que eclosionar."
             }
         }
     },

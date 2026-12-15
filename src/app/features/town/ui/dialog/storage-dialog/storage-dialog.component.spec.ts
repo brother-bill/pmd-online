@@ -26,6 +26,7 @@ import { tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
 import { EggService } from '../../../services/egg.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
 import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 
 /**
@@ -1681,6 +1682,22 @@ describe('StorageDialogComponent', () => {
             const lines = texts(el, '.egg-state');
             expect(lines[0]).toBe('Walked 250 of 250 steps');
             expect(lines[1]).toMatch(/^Can hatch from \S/);
+            // Not yet on the trusted clock: no Hatch (doc 91 §2.3).
+            expect(el.querySelector('.egg-hatch')).toBeNull();
+        });
+
+        it('gives a ready Egg Hatch, on the trusted clock past its roll (doc 91 §2.3)', async () => {
+            TestBed.overrideProvider(ServerClock, {
+                useValue: { now: () => new Date('2026-12-17T08:00:00Z'), trusted: () => true },
+            });
+            waitingEgg = egg({ receivedAt: Date.parse('2026-12-15T14:00:00Z'), steps: 250 });
+            const el = await render();
+            await openEggs(el);
+            expect(texts(el, '.egg-state')).toEqual(['Ready to hatch!']);
+            const hatch = el.querySelector<HTMLButtonElement>('.egg-hatch')!;
+            expect(hatch.hasAttribute('libgamebtn')).toBe(true);
+            expect(hatch.textContent!.trim()).toBe('Hatch');
+            expect(hatch.getAttribute('aria-label')).toBe('Hatch the Egg');
         });
 
         it('Take along moves the Egg into the bag and says so', async () => {
