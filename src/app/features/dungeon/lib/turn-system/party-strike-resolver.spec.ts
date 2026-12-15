@@ -327,6 +327,46 @@ describe('hitLogGroups: reading logTo (doc 55 §4.2)', () => {
     });
 });
 
+/**
+ * A peer's strike meets the team veils (#6486): it runs through the host's
+ * own engine, so a wild Swirlix's Sweet Veil and a wild Flabébé's Flower
+ * Veil guard the foe beside them against a party member's move exactly as
+ * against the host's own.
+ */
+describe('resolvePartyStrike: the team veils hold against a peer', () => {
+    const sheet = (move: string): CombatSheet => ({
+        ...SHEET,
+        moves: [move, 'Quick Attack', 'Double Kick', 'Take Down'],
+        moveLinks: [false, false, false],
+    });
+    function cast(move: string, target: string, neighbour: string, neighbourAbility: string, seq: number) {
+        const world = partyStrikeWorld(sheet(move));
+        world.enemies[0].stats = makeEnemy('enemy-0', target, { x: 3, y: 2 }).stats;
+        const beside = world.enemies[1];
+        beside.stats = makeEnemy('enemy-1', neighbour, { x: 4, y: 2 }).stats;
+        beside.stats.ability = neighbourAbility;
+        delete beside.stats.secondAbility;
+        resolvePartyStrike(world.ctx, world.mirror, { moveName: move, direction: 'right' }, { floorSeed: FLOOR_SEED, seq });
+        return world.enemies[0];
+    }
+    const seqs = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    it("a wild Swirlix's Sweet Veil keeps a peer's Yawn off the Rattata beside it", () => {
+        const veiled = seqs.map(seq => cast('Yawn', 'Rattata', 'Swirlix', 'Sweet Veil', seq));
+        expect(veiled.filter(foe => foe.statuses?.some(s => s.type === 'yawn'))).toHaveLength(0);
+        const bare = seqs.map(seq => cast('Yawn', 'Rattata', 'Swirlix', 'Run Away', seq));
+        expect(bare.filter(foe => foe.statuses?.some(s => s.type === 'yawn')).length).toBeGreaterThan(0);
+    });
+
+    it("a wild Flabébé's Flower Veil keeps a peer's Growl off a Grass-type Oddish beside it", () => {
+        const lowered = (foe: { stats: { statStages?: { atk?: number } } }) => (foe.stats.statStages?.atk ?? 10) < 10;
+        const veiled = seqs.map(seq => cast('Growl', 'Oddish', 'Flabébé', 'Flower Veil', seq));
+        expect(veiled.filter(lowered)).toHaveLength(0);
+        const bare = seqs.map(seq => cast('Growl', 'Oddish', 'Flabébé', 'Run Away', seq));
+        expect(bare.filter(lowered).length).toBeGreaterThan(0);
+    });
+});
+
 describe('resolvePartyStrike: what it captures', () => {
     it('emits nothing on the EventBus and prints nothing on the host log', () => {
         const damaged = vi.fn();

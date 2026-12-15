@@ -520,7 +520,8 @@
                 "declined": "Declined",
                 "busy": "Busy",
                 "full": "Party full",
-                "no_answer": "No answer"
+                "no_answer": "No answer",
+                "in_dungeon_at": "In {{place}}, will not come"
             },
             "none": "No team yet. Take the quiz first!",
             "invite": "Invite",
@@ -529,7 +530,15 @@
             "enter": "Enter!",
             "enter_aria": "Enter {{place}}",
             "enter_none": "Pick a place first",
-            "pad_hint": "({{button}})"
+            "pad_hint": "({{button}})",
+            "join": {
+                "one": "Join {{name}} in {{place}}",
+                "many": "Join {{name}} +{{others}} in {{place}}",
+                "party": "Join your party",
+                "aria": "{{label}}, a run in progress with {{members}}",
+                "party_aria": "{{label}}, a run in progress on {{floor}} with {{members}}",
+                "separator": ", "
+            }
         },
         "filter": {
             "label": "Filter",
@@ -19205,7 +19214,10 @@
                 "pickup": "{{name}} picked up {{item}}!",
                 "bad-dreams": "{{name}} is tormented by {{source}}'s {{ability}}!",
                 "liquid-ooze": "{{name}} sucked up {{source}}'s {{ability}}!",
-                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!"
+                "terrified": "{{name}}'s {{ability}} got the better of it. It's terrified!",
+                "avoided-teammate": "{{name}}'s {{ability}} read its teammate's move. It wasn't hurt!",
+                "cured-teammate": "{{source}}'s {{ability}} cured {{name}}'s condition!",
+                "healed-teammate": "{{source}}'s {{ability}} restored {{amount}} HP to {{name}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

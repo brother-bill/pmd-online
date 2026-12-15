@@ -1254,17 +1254,39 @@ pass:
   shakes. The two Kecleon keepers swap counters for the brothers' lines
   (2026-11-29: twins on each other's posts, the stations' own keepers
   hidden, one night flicker each way, `SKIPS_SWAP` in
-  `act3-square-cutscenes.ts`), the pond lantern is narrated, and the rare
-  repeat stutter until A3-2a is not built.
+  `act3-square-cutscenes.ts`), and the pond lantern is narrated. The rare
+  repeat stutter is built since 2026-12-14 (#6494): from A3-0a until A3-2a
+  writes `act3.offer`, each square visit rolls once whether it gets one
+  (`square-stutter.ts`, `BALANCE.squareStutter`: a 0.3 chance, fired 8 to
+  40 seconds after entry). It is A3-0a's opening cut short
+  (`square-stutter-look.ts`): the grade jumps to dusk, dawn and night, 180
+  ms each with 80 ms of the square's own light between, and one light
+  rumble as it starts; under reduced motion, one held dusk grade for the
+  same span and no rumble. The repeat leaves the counters and the lantern
+  alone: those stay A3-0a's.
 - **Door of dusk** (item 4) and the summit set: A3-2a plays over the
   `door-of-dusk` painting (the door is painted in) with an amber flare; no
-  walkable summit set. No Palkia arrival animation (a fade onto the
-  painting). The evening song cue ("Goodnight") is wired since R20
+  walkable summit set. Palkia arrives by a fold since 2026-12-14 (#6494):
+  the title screen has no Palkia to borrow, so on "Then the air folds" a
+  pale flash goes over the painting and Palkia opens out of a vertical
+  seam at its mark, from no width to its own (`PaintingCast.enter`'s
+  `arrive: 'fold'`, timings in `PAINTING_FOLD`). The flash peaks at 0.25
+  of a pale violet-white, once, well under the door's own flare (WCAG
+  2.3.1); under reduced motion Palkia is cut onto its mark with no flash.
+  Every other painting entrance still fades in. The evening song cue ("Goodnight") is wired since R20
   (`story-score.config.ts`), and stops mid-phrase as the door opens.
+  The set itself is painted and collision-mapped since 2026-12-15
+  (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
+  with the door, Dialga, Palkia and the pair as points;
+  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): A3-3b and A3-4a play over the
-  `hideout` painting; no walkable set. The labels are narrated lines and,
+  `hideout` painting; no walkable set in a scene. The set is painted and
+  collision-mapped since 2026-12-15 (`feature/set/hideout.png`,
+  `public/maps/set-hideout.json`: the shelf labels, the door, the cushion and
+  Nib's perch as points; `docs/reference/story-sets/`), staged for upload.
+  The labels are narrated lines and,
   since 2026-12-14, a panel too (`StashLabelsOverlayComponent`, rows from
   `stash-labels.ts`): four paper tags, a face and the label each (Latias,
   Whiscash, none for the old dear on Canal Street, the Partner in their own
@@ -1272,8 +1294,17 @@ pass:
   its line is read; A3-4a shows it for Nib's look along the shelves. The
   camera does not pan: the panel stands in for the pan.
 - **Chime as a boss** (item 8): a one-floor story run (`skyreach-bell`, Sky
-  Tower's tileset) ends in Chime's Keeper scene. No chain-glow overlay and no
-  Heal Bell moveset override: Chime fights with its default moves.
+  Tower's tileset) ends in Chime's Keeper scene. Since 2026-12-14 (#6494)
+  Chime fights on its chain of light and rings Heal Bell, both read off its
+  crew row in `story-runs.config.ts`. The chain the Keeper scene draws in
+  its intro stays taut on the live Chime from a point out of sight above
+  (`chain: { from: 'up' }`, `boss-fight-chain.ts`, mounted by
+  `BossFloor.mountFightChain`) until the outro binds its own, and a
+  same-floor rebuild binds the rebuilt body. Its kit is
+  `CHIME_BELL_MOVES` (Heal Bell, Extrasensory, Astonish, Yawn: Chimecho's
+  own learnset, under the run's boss BP cap), and the boss AI's team cure
+  already reaches for Heal Bell. The chain is each client's own drawing:
+  nothing goes on the wire.
 - **Name glyph** (item 9): `▯▯▯` is A3-4a's nameplate. `{{nib}}` is built as
   `StoryScript.with({ nib })`, used inside A3-4a only, and `nibNameplate()`
   exists, but nothing injects `{{nib}}` into later scripts or chatter yet.
@@ -1389,10 +1420,17 @@ Still owed (everything below is staged on the square or over a painting):
   since 2026-11-30 (the Observatory's snowfield stood in for it until the
   upload). A3-7e plays on the next square entry
   in a drawn blizzard (`summit-blizzard.ts`). "Silenced mid-sentence" (item
-  14) is approximated: Alakazam's unfinished line ("…how I feel about") is
-  shown again under the ▯▯▯ nameplate, the gray takes him from the feet up
-  (`GrayDrain`) and he fades; there is no typewriter cut. The act card is
-  the held dialog over the square, after Tyranitar walks off the painting.
+  14) is a real cut since 2026-12-14 (#6494): Alakazam's last line
+  (`story.act3.map.8`, "…how I feel about") types to "about" and stops for
+  good, the box stays open, and in that same box the nameplate turns to
+  ▯▯▯ and his face goes gray and dim (`SceneLine.cutOff`, read by
+  `StoryTextDialogComponent`). The ▼ never shows, since the line did not
+  finish; a press reads on (during the crawl it brings the cut at once),
+  and the new name is announced as any speaker change is. The ▯▯▯ name is
+  the cue that is not color (WCAG 1.4.1). Then the gray takes him from the
+  feet up (`GrayDrain`) and he fades. The act card is the held dialog over
+  the square, after Tyranitar walks off the painting: item 14's act card
+  over a moving shot is not built.
 - **Board** (item 15): the mechanism is built (#6490): a notice may carry
   one `action` (`read` or `pay`, `board-notices.ts`), a button that hands
   the board to a board-home beat through the wrongness note's handoff, its
@@ -1417,6 +1455,26 @@ Still owed (everything below is staged on the square or over a painting):
   `pond-morning` painting.
 - **Quick Chat, sound** (items 17, 18): no new sound; the blizzard, wind and
   backwards roar are text.
+
+**Behavior (decided): the Keeper staging (#6494, 2026-12-14)**
+
+- The square's repeat stutter is presentation, rolled per client from
+  `Math.random`, never the gameplay stream, and nothing about it goes on
+  the wire: two players in one square may see it at different times, or
+  only one of them. It fires at most once a visit and never during a
+  scene. If a cutscene, a dialog, the menu or a focused field holds the
+  screen when it is due, that visit's stutter is skipped, not queued.
+  The story is read again when it is due, so a visit in which A3-2a has
+  just played gets none.
+- Palkia's fold is the one `fold` entrance. Every other painting entrance
+  keeps its fade, and reduced motion cuts every one of them.
+- Chime's chain and kit come from its story crew row (`chain`, `moves`),
+  so only the Skyreach run has them. The chain is local to each client's
+  board and goes on the wire as nothing; a party fights the same Chime
+  because the kit is in the shared config.
+- A line cut off (`StoryLine.cutOff`) keeps its box: the cut is a change
+  of speaker in place, not a new line, so Alakazam's unfinished line is
+  said once (the second box under ▯▯▯ is gone).
 
 ---
 
@@ -2238,9 +2296,10 @@ question in doc 68's Open items (#5072).
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
   since 2026-12-14; of its hanging things only the kite, the teapot and
   the swing are left, for want of art.
-- #6494 **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and Heal
-  Bell moveset, Palkia's arrival, Alakazam cut off mid-line, and the
-  square's rare repeat stutter until A3-2a.
+- #6494 done **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and
+  Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
+  off mid-line, and the square's rare repeat stutter until A3-2a, all built
+  2026-12-14 (§14.1).
 - #6495 **Sound** (item 18): wired since 2026-12-13, not generated. Each
   loop is a `shipped: false` row in `ambience-registry.ts` with its brief
   and prompt, held under its scene's music (ducked, never replacing it):
