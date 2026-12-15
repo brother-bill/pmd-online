@@ -169,7 +169,9 @@ export interface EntityAction {
      * Confusion (doc 07 §1) rewrote this action's direction. Carried so the
      * resolver knows the swing is a flailing one: a confused attack ignores
      * the move's own side filter and hits whoever is standing there,
-     * teammates included.
+     * teammates included. A blinkered Pokémon's swing at whatever stopped
+     * its walk carries it too (`EnemyAI.blinkeredTurn`, #6643): it cannot
+     * see whose side the body in its way is on, so it treats it as a foe.
      */
     confused?: boolean;
     /**
@@ -551,6 +553,13 @@ export interface DungeonEntity {
      * living party" or "the enemies left on the floor" need no decoy branch.
      */
     isDecoy?: boolean;
+    /**
+     * Blinker (#6643): this AI-driven body's last turn was the swing at
+     * whatever stopped its straight walk, so its next walk sets off in a
+     * new random direction (`EnemyAI.blinkeredTurn`). Owner-local AI
+     * memory, like `lastKnownPlayerPos`: never on the wire.
+     */
+    blinkerSwung?: boolean;
 
     waitForAction(engine: TurnEngineContext, movementOnly?: boolean): Promise<EntityAction>;
     executeAction(action: EntityAction, engine: TurnEngineContext): Promise<void>;

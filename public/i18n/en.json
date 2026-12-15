@@ -10007,7 +10007,7 @@
                 "disable": "{{move}} is sealed.",
                 "napping": "Asleep, and wakes at full HP with every status healed.",
                 "nightmare": "Asleep and bleeding {{damage}} HP every {{turns}} turns.",
-                "blinker": "Sees {{tiles}} tile around itself, and no map at all.",
+                "blinker": "Sees {{tiles}} tile around itself, and no map at all. A foe or partner walks straight ahead and attacks whatever blocks its way.",
                 "terrified": "Too frightened to attack: status moves only.",
                 "muzzled": "Cannot eat. Belly keeps falling.",
                 "exposed": "Seen: Normal- and Fighting-type moves hit it, and it no longer walks through walls.",

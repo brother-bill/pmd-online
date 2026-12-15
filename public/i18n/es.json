@@ -8201,7 +8201,7 @@
                 "disable": "{{move}} está sellado.",
                 "napping": "Dormido; se despertará con los PS al máximo y sin problemas de estado.",
                 "nightmare": "Dormido y perdiendo {{damage}} PS cada {{turns}} turnos.",
-                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa.",
+                "blinker": "Solo ve {{tiles}} casilla a su alrededor y no tiene mapa. Un enemigo o compañero camina en línea recta y ataca lo que le cierre el paso.",
                 "terrified": "Demasiado asustado para atacar: solo movimientos de estado.",
                 "muzzled": "No puede comer. La barriga sigue bajando.",
                 "exposed": "Descubierto: los movimientos de tipo Normal y Lucha lo alcanzan, y ya no atraviesa las paredes.",
