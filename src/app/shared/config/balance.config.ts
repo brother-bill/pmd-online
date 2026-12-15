@@ -8243,8 +8243,24 @@ export const BALANCE = {
      * The record keeps a count up to it and no further (`eggRecordOf`).
      */
     eggs: {
+        /**
+         * The share of daily notices whose "???" is an Egg (doc 91 §3.1,
+         * decided, a placeholder for the owner to tune). A MIRROR of
+         * pmd-contracts' `EGG_BOARD_CHANCE`, which `boardEgg` reads, because
+         * api-time re-runs that rule and the two must agree: tuning it is a
+         * pmd-contracts change. `board-egg.spec.ts` holds this equal to it.
+         */
+        boardChance: 0.05,
         /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
         hatchSteps: 250,
+        /** The level a hatchling starts at (doc 91 §4, EoS's level 1; not `starterLevel`). */
+        hatchLevel: 1,
+        /**
+         * The chance an eligible baby hatches with its egg item (doc 91 §6:
+         * a random chance, owner 2026-12-13; 0.5 decided, since no source
+         * gives EoS's number). A female of a two-gender species never does.
+         */
+        itemChance: 0.5,
     },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter

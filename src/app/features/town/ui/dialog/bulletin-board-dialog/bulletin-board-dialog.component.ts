@@ -16,11 +16,15 @@ import { firstValueFrom } from 'rxjs';
 import type { Subscription } from 'rxjs';
 import type { EffectRef } from '@angular/core';
 import { SceneService } from '../../../../../core/services/scene/scene.service';
-import { MARKET_CONFIG, generateDailyBoard } from '@singularity/pmd-contracts';
+import { MARKET_CONFIG, boardEgg, generateDailyBoard } from '@singularity/pmd-contracts';
 import type { Mission } from '@singularity/pmd-contracts';
 import { dungeonNameById, getDungeonById, missionFloorFor } from '../../../../../shared/config/dungeon-registry';
 import { getItemDef } from '../../../../../shared/config/item-registry';
 import { boardTreasure } from '../../../../../shared/lib/items/board-treasure';
+import type { NewEgg } from '../../../../../shared/lib/records/egg-records';
+import { noticeEgg } from '../../../lib/eggs/board-egg';
+import { EggService, type EggReceipt } from '../../../services/egg.service';
+import { DungeonSpawnTablesService } from '../../../../dungeon/services/dungeon-spawn-tables.service';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdMissionDoc, PmdRunState } from '../../../../../core/services/database/database.service';
 import { PIT_ID, pitName } from '../../../../../shared/config/pit-config';
@@ -157,6 +161,11 @@ interface BoardRow {
      * claimed: rescue points only" here (parent #6019). '' for none.
      */
     rewardNote?: string;
+    /**
+     * A daily notice whose "???" is an Egg (doc 91 §3.1): the "???" shown,
+     * and the name a screen reader reads in its place ("Mystery reward").
+     */
+    mystery?: { text: string; name: string };
     /** The row's ONE control. Never empty — see `disabled`. */
     action: string;
     actionAria: string;
@@ -359,6 +368,12 @@ interface BoardRow {
                                      ON the row. -->
                                 @if (row.bonus) {
                                 <span class="bonus">{{ row.bonus }}</span>
+                                }
+                                <!-- A daily notice's Egg (doc 91 §3.1) is
+                                     shown as EoS shows it, "???", and named
+                                     in words for a screen reader. -->
+                                @if (row.mystery) {
+                                <span class="bonus"><span aria-hidden="true">{{ row.mystery.text }}</span><span class="sr-only">{{ row.mystery.name }}</span></span>
                                 }
                                 <!-- A shared SOS a first rescue already paid
                                      out says so before it is accepted: no
@@ -907,6 +922,11 @@ export class BulletinBoardDialogComponent {
     private readonly rescueService = inject(RescueService);
     private readonly rescueConfirm = inject(RescueConfirmService);
     private readonly payout = inject(MissionPayoutService);
+    /** The tables a notice's Egg is named from (doc 91 §3.2), loaded only when one is on the board. */
+    private readonly spawnTables = inject(DungeonSpawnTablesService);
+    private readonly eggs = inject(EggService);
+    /** The player holds a waiting Egg: an Egg notice says one is all they can carry (doc 91 §3.4). */
+    protected readonly holdingEgg = signal(false);
     private readonly auth = inject(PmdAuthService);
 
     protected readonly rescueRp = RESCUE_REWARD_RP;
@@ -1151,6 +1171,31 @@ export class BulletinBoardDialogComponent {
     }
 
     /**
+     * This notice's Egg (doc 91 §3), or null: none on the notice, or the
+     * spawn tables that name its species not loaded yet (they load when a
+     * notice `boardEgg` picks is on the board, `readEggs`).
+     */
+    private eggOf(mission: Mission): NewEgg | null {
+        if (!boardEgg(mission)) return null;
+        const tables = this.spawnTables.tables();
+        return tables ? noticeEgg(mission, tables) : null;
+    }
+
+    /**
+     * A notice's Egg on its row (doc 91 §3.1, §3.4): the "???" with its
+     * spoken name, and, while the player already holds an Egg, "You can
+     * carry only one Egg." (`warn`: the job can still be taken or turned
+     * in; a claimed one says nothing more).
+     */
+    private eggLabel(mission: Mission, warn: boolean): Pick<BoardRow, 'mystery' | 'rewardNote'> {
+        if (!this.eggOf(mission)) return {};
+        return {
+            mystery: { text: this.t('story.board.egg.mystery'), name: this.t('story.board.egg.mystery-name') },
+            ...(warn && this.holdingEgg() ? { rewardNote: this.t('story.board.egg.one-only') } : {}),
+        };
+    }
+
+    /**
      * Every tab, in the one shape the cursor list renders. Rows always carry
      * a control — an already-accepted posting gets an `aria-disabled` button
      * saying "Accepted" rather than an inert `<span>`, because a row that
@@ -1178,6 +1223,7 @@ export class BulletinBoardDialogComponent {
                             rp: mission.reward.rp,
                         }),
                         bonus: this.bonusLabel(mission.reward.item, boardTreasure(mission)),
+                        ...this.eggLabel(mission, !claimed),
                         action: this.t(claimed
                             ? 'story.board.action.claimed'
                             : taken ? 'story.board.action.accepted' : 'story.board.action.accept'),
@@ -1235,6 +1281,7 @@ export class BulletinBoardDialogComponent {
                                 }) +
                                 this.claimDetail(this.mineJobs().find(job => job.id === jobId), 'rescuer'),
                             bonus: this.bonusLabel(mission.reward.item, mission.reward.bonusItem, boardTreasure(mission)),
+                            ...this.eggLabel(mission, !pending),
                             action: pending
                                 ? this.t('story.board.turn-in.pending-action')
                                 : giveUp ? this.t('story.rescue.give-up')
@@ -2064,6 +2111,15 @@ export class BulletinBoardDialogComponent {
             await this.expireOnTurnIn(doc);
             return;
         }
+        // A notice whose "???" is an Egg names it from its floor's spawn
+        // table (doc 91 §3.2). A table that cannot be read stops the turn-in
+        // here, before the server is told or anything is paid, so turning it
+        // in again later still pays the Egg.
+        const egg = await this.turnInEgg(mission);
+        if (egg === 'unreadable') {
+            this.notice.set(this.t('story.board.egg.unreadable'));
+            return;
+        }
         // The server's word comes BEFORE anything is paid, for the same
         // reason: its clock, not this device's, decides the window. Every
         // other answer pays locally as a turn-in always has; only a first
@@ -2111,7 +2167,7 @@ export class BulletinBoardDialogComponent {
         const treasure = boardTreasure(mission);
         // Refused by the ledger (already claimed from another board, or
         // never completed): nothing past the keyed reward items is paid.
-        const payment = await this.payout.pay(doc, paidMission, { bonusItem, treasure, pointsOnly });
+        const payment = await this.payout.pay(doc, paidMission, { bonusItem, treasure, egg, pointsOnly });
         if (!payment) {
             this.notice.set(this.t('story.board.notice.already-turned-in'));
             await this.refresh();
@@ -2131,7 +2187,8 @@ export class BulletinBoardDialogComponent {
                 : this.t('story.board.notice.claimed', reward)) +
                 (completion?.kind === 'recorded' && completion.credited
                     ? ` ${this.vaultCreditLine(mission)}`
-                    : ''),
+                    : '') +
+                this.eggReceiptLine(payment.egg),
         );
 
         // Make-room step BEFORE the reward scene (owner, 2026-09-12): the
@@ -2187,6 +2244,57 @@ export class BulletinBoardDialogComponent {
         );
     }
 
+    /**
+     * The Egg a turn-in hands over (doc 91 §3): null when the notice carries
+     * none, `unreadable` when its floor's spawn table could not be loaded
+     * (reported; the turn-in waits for a retry rather than drop the Egg).
+     */
+    private async turnInEgg(mission: Mission): Promise<NewEgg | null | 'unreadable'> {
+        if (!boardEgg(mission)) return null;
+        try {
+            return noticeEgg(mission, await this.spawnTables.load());
+        } catch (error: unknown) {
+            this.crashReports.reportRejection('board/egg-tables')(error);
+            return 'unreadable';
+        }
+    }
+
+    /**
+     * The turn-in receipt's Egg sentence (doc 91 §3.1, §3.4), led by a
+     * space: in the bag, in the Eggs tab because the bag was full, or none
+     * because one is already held. An Egg received before says nothing.
+     */
+    private eggReceiptLine(receipt: EggReceipt | null): string {
+        switch (receipt) {
+            case 'bag':
+                return ` ${this.t('story.board.egg.received')}`;
+            case 'storage':
+                return ` ${this.t('story.board.egg.received-storage')}`;
+            case 'holding':
+                return ` ${this.t('story.board.egg.not-received')}`;
+            default:
+                return '';
+        }
+    }
+
+    /**
+     * What the rows need to show an Egg notice (doc 91 §3.1, §3.4): the spawn
+     * tables, and whether the player already holds an Egg. Read only when a
+     * notice on the board is one `boardEgg` picks, so a board with none never
+     * fetches the tables. A failure is reported and leaves the "???" off.
+     */
+    private async readEggs(): Promise<void> {
+        const shown = [...this.missions(), ...this.accepted().map(doc => this.asMission(doc))];
+        if (!shown.some(mission => boardEgg(mission))) return;
+        await Promise.all([
+            this.spawnTables.load().catch(this.crashReports.reportRejection('board/egg-tables')),
+            this.eggs
+                .waiting()
+                .then(egg => this.holdingEgg.set(egg !== null))
+                .catch(this.crashReports.reportRejection('board/egg-held')),
+        ]);
+    }
+
     /** A turn-in after the window closed: the job goes, nothing pays. */
     private async expireOnTurnIn(doc: PmdMissionDoc): Promise<void> {
         await this.save.abandonMission(doc.id);
@@ -2210,6 +2318,9 @@ export class BulletinBoardDialogComponent {
         this.accepted.set(view.active);
         this.acceptedIds.set(view.taken);
         this.claimedIds.set(view.claimed);
+        // Not awaited: the tables are a lazy chunk, and the rest of the board
+        // need not wait for it. The rows pick the "???" up when it lands.
+        void this.readEggs();
 
         // Story availability: the tutorial rescue finished or skipped, the
         // target dungeon unlocked, then rank, flags, prior quests, and any
