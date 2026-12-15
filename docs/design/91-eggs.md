@@ -463,15 +463,45 @@ writes; a lost Egg leaves the save at the next egg write. `EggService`
 write cut off halfway reads as the Egg where it really is: `receive`,
 `stampArrival`, `takeAlong` and `leaveHere` for EG-4 and EG-5. The dungeon
 reaches it through `CARRIED_EGG` (`core/services/town-ledger/carried-egg.ts`:
-`walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. Three
-doors still treat the Egg as any item, and #6571 (EG-5) closes them with the
-Eggs tab: Kangaskhan's deposits and the run-end banking can put an `egg` row
-in storage's item list, and an Egg dropped on a dungeon floor reads as lost. A fourth
+`walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. EG-3 left
+three doors treating the Egg as any item; EG-5 closed them (below). A fourth
 is #6570's (EG-4), before its grant gives anyone an Egg: pmd-contracts'
 generated `RESCUE_GIFT_ITEM_IDS` lists every registry item but Poké, so
 `isRescueGiftItemId('egg')` is true and a rescue thank-you could hand an Egg
 over. EG-4 has its generator (`generate-rescue-gift-items.ts`) leave the
 Egg out, as it leaves Poké.
+
+**As built (EG-5, #6571, 2026-12-15).**
+
+- **The walk.** `EggWalk` (`features/dungeon/lib/egg-walk/egg-walk.ts`)
+  counts the leader's landed steps through `DungeonPlayer.onStepCounted`,
+  which fires right after `onStepLanded` (that hook is the click walk's).
+  A step counts only while the run's bag holds an `egg` row, and the count
+  stops at the goal. The scene writes it through `CARRIED_EGG.addSteps`
+  when the floor changes (`performFloorAdvance`), when the run ends (in
+  `returnToHub`, before the bag goes home) and when the scene shuts down (a
+  Rest, a teardown). The step that reaches 250 logs `dungeon.log.egg.moved`,
+  once.
+- **The doors.** Every way into storage sends the Egg to the Eggs tab (its
+  record's `place: 'storage'`) and writes no storage row. That covers
+  `bankToStorage`, `storeGranted` and a run coming home to a full bag
+  (`returnLootToBag`). A single deposit and "Deposit whole bag" leave it in
+  the bag. `getStorage` hides a stray `egg` row from every list and limit.
+  In a dungeon, Give and Throw refuse the Egg, and so does the full-bag
+  swap. Each refusal logs `dungeon.log.egg.kept`.
+- **The Eggs tab.** It is the third tab of Kangaskhan's storage dialog,
+  with a count on the tab while an Egg waits there. The home chest has no
+  Eggs tab. The Egg's row shows its state in words (`eggStateLines`,
+  `features/town/lib/eggs/egg-state.ts`), the line "Steps only count in
+  your bag." and **Take along**. A bag with no free slot gets the
+  make-room panel once. In the Bag tab the Egg is a tile whose state is its
+  line, and whose one move is **Leave here**.
+- **Behavior (decided).** The row shows the steps line and the day line
+  until both halves are met, then the single line "Ready to hatch!".
+  "Ready to hatch!" ships before EG-6's Hatch button. Two doors are left
+  open: a trap that scatters the bag (the Trip trap) can still put the Egg
+  on the floor, and the collapse cut can still take it. Both are with Q1
+  (#6575).
 
 ## §9 What the player sees
 
@@ -549,7 +579,10 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6569 done EG-3, the save: the `egg` item and the `eggs` record (§8,
   "As built").
 - #6570 EG-4, where an Egg comes from: the board's "???" and the turn-in.
-- #6571 EG-5, the walk, the bag row and the Eggs tab.
+- #6571 done EG-5, the walk, the bag row and the Eggs tab (§8, "As built").
+- #6575 A trap that scatters the bag (the Trip trap) can still leave a carried
+  Egg on the floor, where it is lost at the run's end like a collapsed one:
+  EG-9 decides it with Q1.
 - #6572 EG-6, the hatch.
 - #6573 EG-7, the 15 egg items.
 - #6574 EG-8, the art.
