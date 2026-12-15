@@ -262,7 +262,8 @@ export interface EventMap {
         targetId: string;
         sticky: boolean;
     };
-    /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
+    /** A stack landed on a floor tile: a full-bag swap (doc 06 §3.1), a
+     *  scatter, a throw, a shop ware; see its fields. */
     [AppEvents.ITEM_DROPPED]: {
         x: number;
         y: number;
@@ -280,6 +281,16 @@ export interface EventMap {
          * client picks it up — see `ItemUseHandler.catchThrow`.
          */
         catcherEntityId?: string;
+        /**
+         * The item left OUR bag to make this drop (doc 39 §3.1, #6482): the
+         * full-bag swap, the leader's Trip-trap fall, a thrown item's landing
+         * or hand-off, the debug drop. A co-op refund for a drop that never
+         * reached the floor host reads it, and pays back only a marked drop.
+         * Absent on a drop that never was ours or was already paid for: the
+         * Collector's box, a sold ware, an ally's or a foe's Trip-trap fall,
+         * a shop return, a replicated drop.
+         */
+        fromBag?: true;
     };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */
