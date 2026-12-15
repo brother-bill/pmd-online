@@ -1,9 +1,10 @@
 import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { IDBFactory } from 'fake-indexeddb';
+import { toHex } from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../core/services/crash-report/crash-report.service';
 import { BALANCE } from '../../../shared/config/balance.config';
-import { PLAYER_STORY_IMAGE_BACKEND, PlayerImageStore } from './player-image.store';
+import { PLAYER_STORY_BINDING_BACKEND, PLAYER_STORY_IMAGE_BACKEND, PlayerImageStore } from './player-image.store';
 import {
     PLAYER_STORIES_DB_NAME,
     PLAYER_STORIES_DB_VERSION,
@@ -33,6 +34,7 @@ function openTab(factory: IDBFactory): Tab {
     const injector = createEnvironmentInjector([
         { provide: PLAYER_STORY_PACK_BACKEND, useValue: database.rows('packs') },
         { provide: PLAYER_STORY_IMAGE_BACKEND, useValue: database.rows('images') },
+        { provide: PLAYER_STORY_BINDING_BACKEND, useValue: database.rows('bindings') },
         { provide: CrashReportService, useValue: { captureMessage } },
         PlayerStoryStore,
         PlayerImageStore,
@@ -56,14 +58,15 @@ describe('pmd-player-stories over IndexedDB', () => {
     let factory: IDBFactory;
     beforeEach(() => { factory = new IDBFactory(); });
 
-    it('is one database, outside the save, with a packs and an images store sized by a bytes index', async () => {
+    it('is one database, outside the save, with packs, images and bindings stores sized by a bytes index', async () => {
         const db = await new PlayerStoriesDatabase(factory).open();
         expect(db.name).toBe('pmd-player-stories');
         expect(PLAYER_STORIES_DB_NAME).toBe('pmd-player-stories');
         expect(db.version).toBe(PLAYER_STORIES_DB_VERSION);
-        expect([...db.objectStoreNames].sort()).toEqual(['images', 'packs']);
-        const tx = db.transaction(['packs', 'images']);
-        for (const name of ['packs', 'images']) {
+        expect(PLAYER_STORIES_DB_VERSION).toBe(2);
+        expect([...db.objectStoreNames].sort()).toEqual(['bindings', 'images', 'packs']);
+        const tx = db.transaction(['packs', 'images', 'bindings']);
+        for (const name of ['packs', 'images', 'bindings']) {
             const store = tx.objectStore(name);
             expect(store.keyPath).toBeNull();
             expect([...store.indexNames]).toEqual(['bytes']);
@@ -71,6 +74,40 @@ describe('pmd-player-stories over IndexedDB', () => {
         db.close();
         // Not slot-scoped: no other database is made beside it.
         expect((await factory.databases()).map(info => info.name)).toEqual(['pmd-player-stories']);
+    });
+
+    it('upgrades a version 1 database (PS-7) by adding the bindings store, every row kept', async () => {
+        // The database as PS-7 shipped it: two stores, with a pack and a picture written at version 1.
+        const v1 = await new Promise<IDBDatabase>((resolve, reject) => {
+            const request = factory.open(PLAYER_STORIES_DB_NAME, 1);
+            request.onupgradeneeded = () => {
+                for (const name of ['packs', 'images']) request.result.createObjectStore(name).createIndex('bytes', 'bytes');
+            };
+            request.onsuccess = () => resolve(request.result);
+            request.onerror = () => reject(request.error);
+        });
+        const packRow = await packRowOf(scenePack(PACK_ID_A));
+        const png = pngBytes(32, 32, 3);
+        const hash = toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', png)));
+        const imageRow = { hash, bytes: png.byteLength, png: png.buffer, width: 32, height: 32, savedAt: 1 };
+        await new Promise<void>((resolve, reject) => {
+            const tx = v1.transaction(['packs', 'images'], 'readwrite');
+            tx.objectStore('packs').put(packRow, PACK_ID_A);
+            tx.objectStore('images').put(imageRow, hash);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+        });
+        v1.close();
+
+        const tab = openTab(factory);
+        expect((await tab.packs.list()).packs.map(entry => entry.pack.id)).toEqual([PACK_ID_A]);
+        expect((await tab.images.list()).images.map(image => image.hash)).toEqual([hash]);
+        const db = await tab.database.open();
+        expect(db.version).toBe(2);
+        expect([...db.objectStoreNames].sort()).toEqual(['bindings', 'images', 'packs']);
+        expect(await tab.images.bindings()).toEqual([]);
+        expect(await tab.images.bind(PACK_ID_B, 'picture-1', hash)).toEqual({ ok: true });
+        expect(await openTab(factory).images.bindings()).toEqual([{ packId: PACK_ID_B, slotId: 'picture-1', hash }]);
     });
 
     it('round-trips a pack and a picture, and a second tab reads them', async () => {
