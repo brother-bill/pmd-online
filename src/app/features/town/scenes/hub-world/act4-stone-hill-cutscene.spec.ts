@@ -25,7 +25,7 @@ import { SQUARE_GUILD_CROSSROADS } from './square-stations';
 /**
  * A4-0a "Two seats", A4-1c "Hold it for me" and A4-6b "Three seats", staged
  * on the square: Tyranitar on the crossroads stone with the pair below him
- * and Starly flying in and off; the pair side by side on the hill at night,
+ * and Starly flying in to perch on his head; the pair side by side on the hill at night,
  * their backs to the camera; and the hill at dusk as A1-6 set it
  * (`hill-set.ts`), Tyranitar and Starly in the first of three places and
  * Alakazam walking up to the middle one.
@@ -183,7 +183,7 @@ describe('A4-0a "Two seats", staged', () => {
 
     it('says every line of the table in order (no text changes)', async () => {
         const run = await recordedRun(LIVE, twoSeats);
-        expect(run.said).toEqual([...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.plain), ...keys(L.road)]);
+        expect(run.said).toEqual([...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.come), ...keys(L.plain), ...keys(L.road)]);
     });
 
     it('declares what each species plays, before the first spawn', async () => {
@@ -225,16 +225,30 @@ describe('A4-0a "Two seats", staged', () => {
         expect(run.restoreCamera).toHaveBeenCalledOnce();
     });
 
-    it('flies Starly in to perch for its line, and off again before the map', async () => {
+    it('flies Starly in to perch on his head for its line, and keeps it there for the rest of the scene ("Bird stays.")', async () => {
         const run = await recordedRun(LIVE, twoSeats);
         const stone = LIVE.layout.jirachiStone;
         const starly = run.cast.find(entry => entry.species === 'Starly')!;
         expect(starly.footing).toBe('air');
-        expect(starly.walks.map(walk => walk.asked)).toEqual([offset(stone, TWO_SEATS_MARKS.perch), offset(stone, TWO_SEATS_MARKS.starlyTo)]);
+        expect(starly.walks.map(walk => walk.asked)).toEqual([offset(stone, TWO_SEATS_MARKS.perch)]);
         expect(run.order.indexOf('spawn Starly')).toBeGreaterThan(run.order.indexOf('spawn Eevee'));
-        expect(run.removed).toEqual(['Starly']);
-        // Perched, facing down, for its line; gone by the map.
+        expect(run.removed).toEqual([]);
+        // Perched, facing down, for its line; never taken off the stage before the set is struck.
         expect(run.facingAtLine.get(L.starly[0].key)?.get('Starly')).toBe('down');
+    });
+
+    it('restores "Come with us." to "Yes. Come." after "Always does." (doc 71 §3): Tyranitar looks up at the bird, it chirps, and he turns back down', async () => {
+        const run = await recordedRun(LIVE, twoSeats);
+        expect(keys(L.come)).toEqual([1, 2, 3, 4].map(n => `story.act4.two-seats.come.${n}`));
+        expect(L.come.map(line => line.who)).toEqual(['partner', 'tyranitar', 'starly', 'tyranitar']);
+        expect(run.said.indexOf(L.come[0].key)).toBe(run.said.indexOf('story.act4.two-seats.11') + 1);
+        // Read as each box opens, before its own cue: he turns up on "…Bird stays." and down again on "Yes. Come."
+        const facing = (key: string) => run.facingAtLine.get(key)?.get('Tyranitar');
+        expect(facing(L.come[1].key)).toBe('down');
+        expect(facing(L.come[2].key)).toBe('up');
+        expect(facing(L.come[3].key)).toBe('up');
+        expect(facing(L.plain[0].key)).toBe('down');
+        expect(run.directorCalls).toContainEqual({ kind: 'emote', species: 'Starly', glyph: '♪', line: L.come[2].key });
     });
 
     it('has the hero hold up the map they carried down from the snow (a sparkle), puts a "…" over the Partner at the margin note, and one over Tyranitar for his wordless line', async () => {
@@ -244,6 +258,8 @@ describe('A4-0a "Two seats", staged', () => {
         expect(run.directorCalls.filter(call => call.kind === 'sparkle')).toEqual([{ kind: 'sparkle', species: 'Pikachu', line: handover }]);
         expect(run.directorCalls.filter(call => call.kind === 'emote')).toEqual([
             { kind: 'emote', species: 'Eevee', glyph: '…', line: 'story.act4.two-seats.10' },
+            // "Chirp!": the bird answers "…Bird stays."
+            { kind: 'emote', species: 'Starly', glyph: '♪', line: 'story.act4.two-seats.come.3' },
             // R30: "…" with nothing to say, the spoon in his claw.
             { kind: 'emote', species: 'Tyranitar', glyph: '…', line: 'story.act4.two-seats.plain.1' },
         ]);
@@ -254,7 +270,7 @@ describe('A4-0a "Two seats", staged', () => {
             const run = await recordedRun(LIVE, twoSeats, { reducedMotion });
             const kind = reducedMotion ? 'cut' : 'pan';
             const stone = LIVE.layout.jirachiStone;
-            for (const key of [...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.plain)]) {
+            for (const key of [...keys(L.open), ...keys(L.starly), ...keys(L.map), ...keys(L.margin), ...keys(L.come), ...keys(L.plain)]) {
                 expect(run.lookAtLine.get(key), key).toEqual({ kind, at: offset(stone, TWO_SEATS_MARKS.camera) });
             }
             expect(run.lookAtLine.get(L.road[0].key)).toEqual({ kind, at: LIVE.layout.stageGate });

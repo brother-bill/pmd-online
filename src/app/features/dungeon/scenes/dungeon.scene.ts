@@ -341,7 +341,7 @@ import {
 import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
-import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
+import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, storyGuestOnFloor, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
 import { playStoryGuestBeats, type StoryGuestStage } from './story-guest-staging';
 import type { DueStoryBeat } from '../../story/lib/story-director';
 import type { StoryMomentKind } from '../../story/lib/campaign';
@@ -1261,7 +1261,13 @@ export class DungeonScene extends BaseScene {
             readConditions: spec =>
                 readKeeperConditions(
                     spec,
-                    { getChoice: id => scene.storyState.getChoice(id), hasBeat: beat => scene.storyState.hasBeat(beat) },
+                    {
+                        getChoice: id => scene.storyState.getChoice(id),
+                        hasBeat: beat => scene.storyState.hasBeat(beat),
+                        // Tyranitar beside the team at the Lost and Found (`{ guest }`).
+                        guestWithTeam: flag =>
+                            storyGuestOnFloor(flag, scene.run.dungeon()?.id, scene.entityGrid?.getAllAllies() ?? []) !== null,
+                    },
                     id => scene.progress.isCleared(id),
                 ),
             witnessed: beat => scene.storyDirector.witnessed(beat),
@@ -13621,7 +13627,7 @@ export class DungeonScene extends BaseScene {
 
     /**
      * A story guest (`story-guests.ts`): Chime on Northern Range while
-     * Latios is due. The escort path without a mission: fresh on floor 1
+     * Latios is due, Tyranitar on the Paths and down the Chasm. The escort path without a mission: fresh on floor 1
      * with its join lines, then carried by the solo ally carry; one that
      * fainted is not respawned.
      */
