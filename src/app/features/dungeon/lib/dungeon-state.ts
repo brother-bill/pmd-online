@@ -714,9 +714,10 @@ export class DungeonStateManager {
     /**
      * Lay a Monster House on these tiles, re-arming it (`?debug` / e2e only).
      *
-     * The generator rolls one on ~20% of floors and only when the floor has
-     * no Kecleon shop, so "step into a Monster House" was not reachable from
-     * a probe at all — 35 floors of hunting for one is how this got written.
+     * The generator rolls one on a share of floors set by dungeon level
+     * (`BALANCE.floorHazardsByDL`) and only when the floor has no Kecleon
+     * shop. Until generator 18 it built none at all, so 35 floors of hunting
+     * for one is how this got written.
      * The counterpart of `DungeonScene.forceKecleonShop`, and the same
      * shape: mark the tiles, let the ordinary trigger path do the rest.
      */
