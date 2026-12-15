@@ -2587,6 +2587,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
+                `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',

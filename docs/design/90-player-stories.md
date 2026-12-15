@@ -891,7 +891,8 @@ left a choice open, the build chose:
   raw in the 2026-12-14 production build, which measured the boot closure
   at 10,082 KB of the 10,240 KB cap).
 - **Three tabs, not five**: Script, Cast and Check. A scene's stage and
-  music are pickers in its own entry, and Pictures is PS-11's.
+  music are pickers in its own entry. PS-11 added a fourth, Pictures
+  (§6.1), between Cast and Check.
 - **The outline starts with a Story row**, whose entry is the pack's
   title, so a Check finding about the title has a row to go to.
 - **Selection follows the cursor**: the entry shows the row under it, and
@@ -1066,6 +1067,74 @@ as a painting in a memory. The picture stays on their device.
 
 **Recommendation.** Keep pictures local, re-encoded, and limited to the
 four raster types. Exports and parties carry slots only.
+
+### §6.1 Pictures as built (PS-11, 2026-12-15)
+
+`player-stories/lib/picture-import.ts` is the importer,
+`services/player-image.store.ts` holds the pictures and their bindings,
+and `ui/dialog/scene-editor-dialog/scene-pictures.component.ts` is the
+editor's Pictures tab. Where §6 left a choice open, the build chose:
+
+- **What "polyglot" means.** A file is read as the type its magic claims,
+  to that format's own end: PNG chunks to IEND, GIF blocks to the trailer
+  and WebP chunks to the RIFF's size. Bytes after that end are refused as
+  `polyglot`. So is a file holding markup a browser would run as a page
+  (`<script`, `<svg`, `<html`, `<iframe`, `<body`, `<object`, `<embed`,
+  `<?php`, `<!doctype html`), a ZIP whose End Of Central Directory closes
+  the file exactly (so a GIFAR or a JPEG-ZIP), or a PDF header in the
+  first kilobyte. XMP metadata (`<x:xmpmeta>`, `<rdf:RDF>`) is none of
+  these and passes.
+- **A JPEG may carry bytes after its end.** Phones write there: a
+  Samsung's trailer, a motion photo's video. Refusing them would refuse
+  most phone photos, so for a JPEG only the markup, ZIP and PDF checks
+  read the bytes after EOI. Its size is read from its frame header.
+- **A header that claims more than 50 megapixels is refused**
+  (`tooManyPixels`, `BALANCE.playerStories.pictureDecodePixels`) before
+  anything is decoded. A 4 MiB PNG of one color can claim a 30,000 by
+  30,000 canvas, which a phone's tab dies decoding. A 48 megapixel phone
+  photo (8064 by 6048) passes. A decode and re-encode that takes longer
+  than 15 seconds is `undecodable`.
+- **The decoder is handed a Blob typed by the sniffed bytes**, never the
+  file's own type. `createImageBitmap` decodes it upright by the photo's
+  own orientation (`imageOrientation: 'from-image'`), and a GIF gives its
+  first frame.
+- **The fit**, as §6 step 4 reads: a picture at or below the blank stage
+  (320 by 180) is pixel art, scaled up by the largest whole factor that
+  fits 640 by 360, nearest-neighbor. One between the stage and the limit is
+  kept at its own size. A larger one is scaled down to fit, smoothed.
+- **EXIF absent is checked by the code, not trusted to the encoder.** The
+  original bytes are never stored. After the browser writes its PNG,
+  `stripPngMetadata` keeps only IHDR, PLTE, tRNS, IDAT, IEND, sRGB, gAMA,
+  cHRM and sBIT, so an encoder's eXIf, text, time or ICC chunk never
+  reaches the store either. The store hashes the stripped bytes.
+- **A binding is its own store, not a field of the pack.** A row in
+  `bindings` is keyed `<pack id>/<slot id>` and names a picture's hash. A
+  slot is drawn from its own picture when this device holds it, else from
+  the picture bound to it, else as the empty frame with its words
+  (`PlayerImageStore.forSlot`). The stage scales positions to the picture
+  actually drawn, since a bound picture may be another size than the slot
+  says (`StagePicture`).
+- **The Pictures tab.** Add a picture opens the browser's file picker.
+  The new slot's words start empty, and the contract requires them, so
+  Check lists the slot until they are written and its finding goes to the
+  words. A slot whose own picture is here offers Replace, which edits the
+  pack (one undo step). A slot whose picture is not here says "Picture
+  missing: pick one for this slot" and offers Pick one, which binds and
+  leaves the pack and its hash as they are. A bound slot offers Pick
+  another and Show no picture. Remove from the story takes the slot out
+  and leaves its uses for Check, as removing a cast member does. A scene's
+  stage picker lists the pack's pictures by their words, after the blank
+  stage.
+- **Over the limit**, the tab lists the pictures no stored story uses
+  (`imagesNoPackUses`): no slot of a stored pack or of the open draft
+  names them, and no binding of a stored pack does. A binding of a deleted
+  pack frees its picture. A pack row this build cannot read (one from a
+  newer build) cannot be counted, so when there is one the list says that
+  a picture it uses may be among those listed.
+- **Refusals are said in words** in the tab's polite status line, and
+  focus goes back to the button that opened the picker: `tooLarge`,
+  `empty`, `svg`, `notAPicture`, `damaged`, `polyglot`, `tooManyPixels`,
+  `undecodable`, and the store's `quota`, `deviceFull` and `unavailable`.
 
 ## §7 Export, import and validation: data only
 
@@ -1256,9 +1325,10 @@ left a shape open, the build chose:
 - **No IndexedDB** (jsdom, or a browser that withholds it):
   `available` is false, lists are empty and a write answers `unavailable`.
   Specs give the stores `MemoryRowBackend`.
-- **What PS-11 adds:** the importer's own pictures, bound to a slot by the
-  pack's id (§6), need a third store, so the database's version goes to 2
-  then.
+- **PS-11 added a third store**, `bindings`, for the importer's own
+  pictures bound to a slot by the pack's id (§6.1). The database is at
+  version 2, and an upgrade from version 1 adds the store and keeps every
+  row (`player-stories-db.spec.ts`).
 
 ## §9 Co-op playback
 

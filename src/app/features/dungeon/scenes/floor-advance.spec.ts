@@ -98,7 +98,7 @@ function sceneAround(engine: TurnEngine, grid: EntityGrid, leader: object) {
         enemies: [],
         testApi,
         session: { isActive: () => false },
-        floorSync: { stopFloor: vi.fn(), reportStairsWait: vi.fn() },
+        floorSync: { stopFloor: vi.fn(), takeUnsentItems: () => [], reportStairsWait: vi.fn() },
         stairsVote: null,
         waitingAtStairs: false,
         peerMirrors: new Map(),

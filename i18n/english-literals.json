@@ -410,9 +410,17 @@
             "count": 4,
             "reason": "internal 4: a converted Keeper scene's premise wording, a working description nothing shows a player yet; PS-9 keys it before a template ships, since no template may hold inline text (doc 90 §1.6, as built by PS-2)"
         },
+        "src/app/features/player-stories/lib/picture-import.ts": {
+            "count": 1,
+            "reason": "internal 1: a markup signature the polyglot check looks for in a picture file's bytes, never shown (doc 90 §6.1, PS-11)"
+        },
         "src/app/features/player-stories/lib/validate-pack.ts": {
             "count": 36,
             "reason": "internal 36: scene-pack validator findings' message, for specs and logs; the editor and importer render each finding from its code and subject (doc 90 §7, PS-4)"
+        },
+        "src/app/features/player-stories/ui/dialog/scene-editor-dialog/scene-pictures.component.ts": {
+            "count": 5,
+            "reason": "internal 5: data-field ids of the Pictures tab's controls, which focus is moved to after a pick, never shown (PS-11)"
         },
         "src/app/features/restaurant/scenes/kitchen-click.ts": {
             "count": 8,

@@ -203,7 +203,8 @@ describe('the thrower: an Apple thrown at a teammate is handed over, once', () =
         try {
             await berry.handler.throwItem('oran_berry', entity(), berry.context);
             expect(berry.drops).toEqual([]);
-            expect(berry.hits).toEqual([{ peerEntityId: 'peer-bbb', itemKey: 'oran_berry' }]);
+            // The hit carries the berry out of OUR bag, so a co-op refund may pay it back (#6482)
+            expect(berry.hits).toEqual([{ peerEntityId: 'peer-bbb', itemKey: 'oran_berry', fromBag: true }]);
             expect(berry.count('oran_berry')).toBe(0);
         } finally {
             berry.stop();

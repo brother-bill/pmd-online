@@ -89,7 +89,7 @@ describe('mission staging is torn down with its floor', () => {
             // ── what `cleanupTurnSystem` reads (see floor-advance.spec.ts) ──
             testApi: { registerTurnEngine: vi.fn(), registerBossArenaAmbienceReader: vi.fn() },
             session: { isActive: () => false },
-            floorSync: { stopFloor: vi.fn(), reportStairsWait: vi.fn() },
+            floorSync: { stopFloor: vi.fn(), takeUnsentItems: () => [], reportStairsWait: vi.fn() },
             stairsVote: null,
             waitingAtStairs: false,
             enemies: [],

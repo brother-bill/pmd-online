@@ -9,12 +9,16 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * save file, and never in the replay's park and restore. Export (§7) is its
  * backup.
  *
- * Two stores, both with out-of-line keys and one `bytes` index:
+ * Three stores, all with out-of-line keys and one `bytes` index:
  *
  * - `packs`: a pack's canonical JSON, keyed by the pack's `id`
  *   (`PlayerStoryStore`);
  * - `images`: a picture's re-encoded PNG bytes, keyed by their SHA-256
- *   (`PlayerImageStore`).
+ *   (`PlayerImageStore`);
+ * - `bindings` (version 2, PS-11): which of this device's pictures fills a
+ *   slot of a pack somebody else made, keyed by the pack's id and the
+ *   slot's (`PlayerImageStore.bind`), so the pack and its hash stay as they
+ *   arrived (doc 90 §6).
  *
  * The `bytes` index is what lets a write total a store's size without
  * reading a single pack or picture: a key cursor over it yields each row's
@@ -26,8 +30,8 @@ import { isRecord } from '../../../shared/lib/util/is-record';
  * or an index is added.
  */
 export const PLAYER_STORIES_DB_NAME = 'pmd-player-stories';
-export const PLAYER_STORIES_DB_VERSION = 1;
-export const PLAYER_STORIES_STORES = ['packs', 'images'] as const;
+export const PLAYER_STORIES_DB_VERSION = 2;
+export const PLAYER_STORIES_STORES = ['packs', 'images', 'bindings'] as const;
 export type PlayerStoriesStoreName = (typeof PLAYER_STORIES_STORES)[number];
 const BYTES_INDEX = 'bytes';
 
@@ -158,6 +162,8 @@ export class PlayerStoriesDatabase {
         this.db ??= new Promise<IDBDatabase>((resolve, reject) => {
             const request = this.factory.open(PLAYER_STORIES_DB_NAME, PLAYER_STORIES_DB_VERSION);
             request.onupgradeneeded = () => {
+                // Every store this build knows that the stored database lacks:
+                // a version 1 database gains `bindings`, and keeps the rest.
                 const db = request.result;
                 for (const name of PLAYER_STORIES_STORES) {
                     if (db.objectStoreNames.contains(name)) continue;

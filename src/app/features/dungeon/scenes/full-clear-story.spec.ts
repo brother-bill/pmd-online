@@ -61,7 +61,7 @@ function settlingScene({ endReason = 'clear' as EndReason, raid = false, pit = f
             unstickAll: vi.fn(async () => 0),
         },
         syncService: { pushSnapshot: vi.fn() },
-        cleanupTurnSystem: vi.fn(), changeScene: vi.fn(),
+        cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(), changeScene: vi.fn(),
         dialogService: {
             open: vi.fn(() => { order.push('results'); return { closed: of(undefined) }; }),
         },
