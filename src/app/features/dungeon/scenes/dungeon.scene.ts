@@ -47,6 +47,7 @@ import type { AcquisitionRunGrant, AcquisitionSlotGrant, RunLoadout } from '@sin
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { FANFARE_PATHS } from '../../../shared/config/sfx-paths.config';
 import { storyRun } from '../../story/config/story-runs.config';
+import { storyQuestClientVariant } from '../../story/config/story-quests';
 import { AppEvents, EventBus } from '../../../shared/events';
 import {
     DungeonGenerator,
@@ -13429,7 +13430,10 @@ export class DungeonScene extends BaseScene {
         this.missionClientTiles.set(mission.id, placed);
         try {
             const sprite = getPMDSpriteInfo(species);
-            const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species);
+            // A deliver client who is one particular Pokémon wears its own
+            // coat (the purple Kecleon brother, `StoryQuestDef.clientVariant`).
+            const coat = kind === 'deliver' ? storyQuestClientVariant(mission) : undefined;
+            const manager = await this.pokemonLoader.loadPokemon(this, sprite.spriteId, species, coat);
             // The floor went (or the client was rescued) while the sprite
             // loaded: drawing it now would stand it on whatever floor is
             // here instead — the very ghost `clearFloorMissionStaging` ends.

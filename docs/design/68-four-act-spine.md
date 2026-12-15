@@ -1616,6 +1616,29 @@ to the voice sheets. The Kecleon dinner pays off Jirachi's day 2.
 - `act2.epilogue.dinner.tmshop.1`: A table is a decision. I'm sitting down. That is not an apology.
 - `act2.epilogue.dinner.tmshop.2`: You still undersell the berries.
 
+*The Kecleon board quest, `kecleon-messages` (`story-quests.ts`, added
+2026-12-14, #6490; for review).* Two story quests on the square's board,
+written to the voice sheets: the green brother echoes himself ("Free.
+…Free."), the purple one calls things decisions, and each thinks out loud
+once. The green brother (provisions) sends first, to the purple one (TMs)
+on a buying trip up Mt. Thunder; the reply goes back to the green one,
+foraging in Tiny Woods so as not to be at the stall when his brother came
+home. Neither has to speak first. The "Thursday" is the dinner Act 3's
+"Same time Thursday?" (doc 70 A3-0a) looks back on. Under `story.quest.`:
+
+- `kecleon-messages-out` ("A Message for My Brother"): deliver an Apple to
+  the purple Kecleon on Mt. Thunder B4F.
+  - `intro.1`: Green Kecleon: "My brother has gone up Mt. Thunder to buy TMs. He went round by the bank, so as not to pass my counter."
+  - `intro.2`: Green Kecleon: "Take him an Apple. Tell him… Thursday. Dinner. Free. …Free. (Don't say it was my idea. Say it was the stall's.)"
+  - `outro.1`: On the mountain, the purple Kecleon turns the Apple over twice, then wraps it the way he wraps a TM.
+  - `outro.2`: Purple Kecleon: "Thursday. He has never once named a day. A day is a decision. …I'll think about it at my counter. That's where I think."
+- `kecleon-messages-back` ("The Reply"): deliver an Oran Berry to the green
+  Kecleon on Tiny Woods B2F. Claiming it records `quest.kecleon-messages`.
+  - `intro.1`: Purple Kecleon: "I came home and my brother went out. Tiny Woods, picking Oran Berries. He picks berries when he's nervous."
+  - `intro.2`: Purple Kecleon: "Take him an Oran Berry. Tell him yes. Tell him I'll bring the spicy apples. …No. Just the yes."
+  - `outro.1`: In Tiny Woods, the green Kecleon holds the Oran Berry up to the light, says it is bruised, and keeps it anyway.
+  - `outro.2`: Green Kecleon: "Yes. He said yes. …Yes. I'll need a second chair. And a table. Do I own a table?"
+
 *Ampharos goes to Saltlight (`district/act2-saltlight-epilogue.ts`)*
 
 - `act2.epilogue.saltlight.ampharos.1`: …I'll get there. I did get here. That was the first part.
@@ -2111,10 +2134,21 @@ half) and the old well ends on the act-complete card. The
   epilogue, so a save whose epilogue was stamped complete before it existed
   still has it due. The story line (`story-timeline.ts`) plays a due beat
   whose dungeon is already cleared on a revisit step.
-- **Owed (item 5c, #6490): the Kecleon board quest** (`kecleon-messages`) is not
-  built; when it is, gate the dinner on it (doc: "if the team carried both
-  messages"). Until then the dinner is gated on `square.post-intro`, the
-  save having opened Kecleon's trade post (2026-11-18).
+- **Done (item 5c, #6490, 2026-12-14): the Kecleon board quest**
+  (`kecleon-messages`). Two `deliver-item` story quests on the square's
+  board (`story-quests.ts`): `kecleon-messages-out`, the green brother's
+  message to the purple one (Mt. Thunder B4F, where the client wears the
+  purple coat, `StoryQuestDef.clientVariant`), and `kecleon-messages-back`,
+  the reply (Tiny Woods B2F), which needs the first claimed. The second
+  claim records `quest.kecleon-messages` (`setsBeat`), and the dinner is
+  gated on it (`KECLEON_CUSTOMER_GATE`). The first opens on Jirachi's day 2
+  (`act2.jirachi-day-2`, "Kecleon's wish"): the scene that opens the
+  brothers' arc (§2.6), a key beat every save plays in the square, and
+  always before `act2.complete`, so the whole act is left to carry both
+  messages before A3-0a plays. The story line (Dev tools → Story) takes a
+  quest the moment it is offered (`storyQuestBeats`). Lines: §2.7a.
+  Until then the dinner stood in on `square.post-intro` (2026-11-18); a save
+  that played it then keeps it.
 - **Done (§3.8, #6488, 2026-12-14): the skip for a witnessed scene.** When a
   save reaches a key scene it witnessed early as a guest (due, witnessed, not
   played), a solo run asks "Watch it again?" before the scene, in the story
@@ -2764,10 +2798,12 @@ the owner may revisit:
 - **The epilogue is its own campaign** ("The Toll: Epilogue", order 25) with
   no real-time wait: the dinner is the next square entry after the act card,
   Saltlight the next Landing arrival (nudged, never pushed).
-- **The Kecleon dinner plays for a Kecleon customer**: a save that has
-  opened the trade post (`square.post-intro`, Kecleon's counter), until the
-  `kecleon-messages` board quest exists to gate it (2026-11-18). It is
-  optional, and never due once Act 3's A3-0a has played without it.
+- **The Kecleon dinner plays if the team carried both messages**: the
+  `kecleon-messages` board quest's second claim (`quest.kecleon-messages`,
+  2026-12-14; from 2026-11-18 it stood in on `square.post-intro`, the
+  trade post opened, and a save that played it then keeps it). The quest
+  opens on Jirachi's day 2. The dinner is optional, and never due once Act
+  3's A3-0a has played without it.
 - **Ampharos at Saltlight is told from the Landing**, the A2-1a staging
   (over the `saltlight-dusk` painting), and the lamp holds past the second
   bell.
@@ -2796,8 +2832,9 @@ question.
 - #6488 **Story in a party, the rest** (§3.8): a host-driven story run in a
   party (the Back Lanes chase is solo). The skip for a key scene a guest
   has already witnessed is built (2026-12-14, §3.8).
-- #6490 **The Kecleon board quest** (`kecleon-messages`, item 5c), with the
-  dinner gated on it instead of `square.post-intro`.
+- #6490 done **The Kecleon board quest** (`kecleon-messages`, item 5c),
+  with the dinner gated on it instead of `square.post-intro` (2026-12-14,
+  §3.2's built list).
 - #6491 **Region maps, the rest** (§5): each region a Zosma world room
   (`WORLD_PUBLIC_ROOMS` and the relay). The notice board and the trailhead
   on each map are built (2026-12-14, §5); doors for the spine dungeons where
