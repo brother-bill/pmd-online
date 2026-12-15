@@ -13,6 +13,19 @@ can import app source directly. The `package.json` scripts already pass both.
 [`tsconfig.json`](tsconfig.json) is the project `pnpm run typecheck` checks
 this folder with.
 
+## Asking the CDN whether a file is there
+
+A script that HEADs (or GETs) the asset tree to decide whether a file
+exists goes through [`assets/cdn-retry.ts`](assets/cdn-retry.ts), never a
+retry loop of its own. A 429 from the CDN's per-IP rate limit is not an
+answer: the client waits out `Retry-After` (10 s at least, 60 s at most)
+and every request through the same client waits with it. A 404 counts only
+when it repeats, and a file that never got an answer comes back
+`rate-limited` or `no-answer`, which the script reports as "not checked",
+never as missing. `sync-sprite-coverage.ts`, `validate-boot-assets.ts`,
+`validate-dungeon-registry.ts`, `audit-item-assets.ts` and
+`audit-asset-refs.ts` use it.
+
 ## Pointing scripts at a local asset folder
 
 Every script that reads the asset tree (sprites, manifests, atlases,

@@ -45,6 +45,11 @@
  *                                           (the offline list the unit check reads)
  * Env: ASSET_BASE_URL (what `--base` overrides), SKIP_CDN=1 to skip.
  * Part of `validate:content`, so the deploy runs it.
+ *
+ * Requests go through `scripts/assets/cdn-retry.ts`: a 429 from the CDN's
+ * rate limit is waited out, and a path that never got an answer fails as
+ * "not checked", never as missing. Such a path keeps its `cdn-keys.json` row,
+ * and `--write` refuses to run on a sweep that has one.
  */
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,6 +62,7 @@ import { STORY_PROPS } from '../src/app/features/story/scenes/story-backdrops.ts
 import { CRACKED_BELL_SHEET, OLD_WELL_STAND_IN, oldWellSheet } from '../src/app/features/town/scenes/hub-world/square-old-well.ts';
 import { modelFilePath } from '../src/app/shared/config/model-registry.ts';
 import { assetBase, resolveAssetBase } from './assets/asset-base.ts';
+import { defaultCdnClient, describeAnswer, isUnchecked, type CdnAnswer } from './assets/cdn-retry.ts';
 import { battleSfxPath } from '../src/app/shared/config/sfx-paths.config.ts';
 import { BATTLE_SFX_KEYS } from '../src/app/shared/config/battle-sfx-keys.ts';
 import {
@@ -84,28 +90,21 @@ function argValue(args: readonly string[], flag: string): string | undefined {
     return at >= 0 ? args[at + 1] : undefined;
 }
 
-/** HEAD with retries, as validate-boot-assets.ts: only a miss that repeats counts. Returns the last status, 0 for a network error. */
-async function head(url: string): Promise<number> {
-    let status = 0;
-    for (let attempt = 0; attempt < 3; attempt++) {
-        if (attempt > 0) await new Promise(resolve => setTimeout(resolve, 500 * attempt));
-        try {
-            const response = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20_000) });
-            status = response.status;
-            if (response.ok) return status;
-            // A 404 is an answer. A 409 or 429 is not: the CDN gives them at random under a sweep.
-            if (status < 500 && status !== 409 && status !== 429) return status;
-        } catch {
-            status = 0;
-        }
-    }
-    return status;
+/**
+ * One client for the run, so a 429 pauses every worker at once. A 404 is an
+ * answer at once here (a pending upload is expected to give one); a 409 or a
+ * 5xx is retried, since the CDN gives them at random under a sweep.
+ */
+const cdn = defaultCdnClient({ confirmMisses: false, timeoutMs: 20_000 });
+
+async function head(url: string): Promise<CdnAnswer<Response>> {
+    return cdn.request(url);
 }
 
 async function json(url: string): Promise<unknown> {
-    const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
-    if (!response.ok) throw new Error(`${url}: ${response.status}`);
-    return response.json();
+    const answer = await cdn.request(url, 'GET');
+    if (answer.kind !== 'ok') throw new Error(`${url}: ${describeAnswer(answer)}`);
+    return answer.response.json();
 }
 
 /** At most `limit` requests in flight: the CDN rate-limits a wide sweep, which reads as false misses. */
@@ -219,9 +218,9 @@ async function main(): Promise<void> {
     for (const ref of siteProblems) failures.push(`site  ${ref.key}  (${ref.at}): not a file under public/`);
     if (site) {
         const siteKeys = [...new Set(scan.refs.filter(ref => ref.where === 'site').map(ref => ref.key))];
-        const statuses = await mapLimit(siteKeys, 8, key => head(`${site}/${key}`));
+        const answers = await mapLimit(siteKeys, 8, key => head(`${site}/${key}`));
         siteKeys.forEach((key, i) => {
-            if (statuses[i] !== 200) failures.push(`site  ${key}: ${statuses[i] || 'no answer'} at ${site}`);
+            if (answers[i].kind !== 'ok') failures.push(`site  ${key}: ${describeAnswer(answers[i])} at ${site}`);
         });
     }
 
@@ -255,18 +254,23 @@ async function main(): Promise<void> {
     );
     [...objectProbes(), ...models.probes, ...tilesetProbes(), ...mapImages(paths.publicDir), ...battleProbes].forEach(add);
 
-    const statuses = await mapLimit(probes, 12, probe => head(`${base}/${probe.key}`));
+    const answers = await mapLimit(probes, 12, probe => head(`${base}/${probe.key}`));
     const live = new Set<string>();
+    /** Paths with no answer (a 429 past every wait, a 5xx, the network): neither live nor missing. */
+    const unchecked = new Set<string>();
     probes.forEach((probe, i) => {
-        const status = statuses[i];
+        const answer = answers[i];
         const pending = Object.hasOwn(PENDING_UPLOAD, probe.key);
-        if (status === 200) {
+        if (answer.kind === 'ok') {
             live.add(probe.key);
-            if (pending) failures.push(`${probe.group}  ${probe.key}: answers 200 now; take it off PENDING_UPLOAD (scripts/assets/asset-refs.ts)`);
+            if (pending) failures.push(`${probe.group}  ${probe.key}: answers ${answer.status} now; take it off PENDING_UPLOAD (scripts/assets/asset-refs.ts)`);
+        } else if (isUnchecked(answer)) {
+            unchecked.add(probe.key);
+            failures.push(`${probe.group}  ${probe.key}: ${describeAnswer(answer)}  (${probe.why})`);
         } else if (pending) {
-            pendingSeen.push(`${probe.group}  ${probe.key}: ${status || 'no answer'} (${PENDING_UPLOAD[probe.key]})`);
+            pendingSeen.push(`${probe.group}  ${probe.key}: ${describeAnswer(answer)} (${PENDING_UPLOAD[probe.key]})`);
         } else {
-            failures.push(`${probe.group}  ${probe.key}: ${status || 'no answer'}  (${probe.why})`);
+            failures.push(`${probe.group}  ${probe.key}: ${describeAnswer(answer)}  (${probe.why})`);
         }
     });
 
@@ -285,7 +289,10 @@ async function main(): Promise<void> {
         for (const line of pendingSeen) console.log(`  … ${line}`);
     }
 
-    if (write) {
+    if (write && unchecked.size > 0) {
+        // A key that only went unanswered would drop off the list as if the CDN had lost it.
+        failures.push(`--write: ${unchecked.size} path(s) not checked, so ${paths.keyList} was left as it is; run it again`);
+    } else if (write) {
         const cdnKeys = [...new Set(scan.refs.filter(ref => ref.where === 'cdn' && live.has(ref.key)).map(ref => ref.key))];
         const today = new Date().toISOString().slice(0, 10);
         writeFileSync(paths.keyList, serializeCdnKeyList({ checkedOn: today, base, keys: cdnKeys }));
@@ -294,12 +301,12 @@ async function main(): Promise<void> {
         // The offline list must not hold a key the CDN no longer has.
         const listed = readCdnKeyList(paths.keyList).keys;
         for (const key of listed) {
-            if (seen.has(key) && !live.has(key)) failures.push(`cdn-keys.json  ${key}: listed, but the CDN no longer answers 200`);
+            if (seen.has(key) && !live.has(key) && !unchecked.has(key)) failures.push(`cdn-keys.json  ${key}: listed, but the CDN no longer answers 200`);
         }
     }
 
     if (failures.length > 0) {
-        console.error(`\n✗ ${failures.length} asset path(s) the client asks for are missing:`);
+        console.error(`\n✗ ${failures.length} asset path(s) the client asks for are missing or could not be checked:`);
         for (const line of failures) console.error(`  ✗ ${line}`);
         process.exit(1);
     }
