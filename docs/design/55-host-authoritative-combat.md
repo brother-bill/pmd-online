@@ -525,7 +525,9 @@ retry mechanism.** The gaps that matter once outcomes are host-only:
   The give-up's end states are the three above, a delivery, or a desync whose
   resync is another snapshot. Lines: `story.party.log.revive-unanswered`
   (and `-full` when the bag cannot take it back); a refusal keeps
-  `revive-refunded`.
+  `revive-refunded`. Thrown and dropped items follow the same rule since
+  2026-12-15 (#6482): they come back when the intent they rode never
+  reached the host, with `dungeon.log.mp.refunded` (doc 39 §2.12, §3.1).
 - A host that has no living copy of the target resolves a miss-on-nothing,
   logged, rather than acking silently.
 - **Resync on mismatch:** each non-host client compares its local enemy

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
-import { describeItem, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
+import { describeItem, isLookalike, ITEM_REGISTRY, POKE_MONEY_ITEM_ID } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
 import { buildSite } from '../../core/build.ts';
@@ -40,7 +40,9 @@ const inRange = (value: string, low: number, high: number) => value.length >= lo
 const items = Object.values(ITEM_REGISTRY);
 /** Categories with no page here: furniture is the home wiki's, the Egg gets EG-6's Eggs entry (doc 91 §9). */
 const LEFT_OUT: readonly string[] = ['furniture', 'egg'];
-const nonFurniture = items.filter(item => !LEFT_OUT.includes(item.category));
+/** Every item with a row here: not furniture or the Egg, and not a lookalike (the wiki's own table, doc 06 §3.12). */
+const nonFurniture = items.filter(item => !LEFT_OUT.includes(item.category) && !isLookalike(item));
+const lookalikes = items.filter(item => isLookalike(item));
 
 /** Every item row on every page: [page path, row]. */
 const rows = [...docs].flatMap(([path, doc]) => [...doc.querySelectorAll('main tbody tr')].map(row => [path, row] as const));
@@ -76,13 +78,32 @@ test('titles, descriptions and h1s fit their ranges and are unique on the site',
     }
 });
 
-test('every item but furniture and the Egg appears exactly once, on its own category’s page, and neither does', () => {
+test('every item but furniture, the Egg and the lookalikes appears exactly once, on its own category’s page, and none of those does', () => {
     const ids = rows.map(([, row]) => row.id);
     assert.equal(ids.length, nonFurniture.length);
     assert.deepEqual([...ids].sort(), nonFurniture.map(item => item.id).sort());
     assert.equal(new Set(ids).size, ids.length, 'no item twice');
     for (const [path, row] of rows) assert.equal(path, categoryPath(ITEM_REGISTRY[row.id].category as PageCategory), row.id);
     for (const item of items.filter(i => LEFT_OUT.includes(i.category))) assert.ok(!ids.includes(item.id), item.id);
+    // A lookalike's row would say what its disguise says (doc 06 §3.12).
+    assert.ok(lookalikes.length >= 11, 'the lookalikes are in the registry');
+    for (const item of lookalikes) assert.ok(!ids.includes(item.id), item.id);
+});
+
+test('the lookalikes are told, with what each really does, on the items section’s page', () => {
+    const page = sectionPages().find(p => p.path === PARENT_PATH)!;
+    const doc = parseHtml(renderPage(page, site, { stylesheet: '/s.css' }));
+    const table = [...doc.querySelectorAll('main table')].find(t => text(t.querySelector('caption')) === 'Lookalike items');
+    assert.ok(table, 'a "Lookalike items" table');
+    const names = [...table.querySelectorAll('tbody th')].map(text);
+    assert.deepEqual([...names].sort(), lookalikes.map(item => item.name).sort());
+    const bodyRows: Element[] = [...table.querySelectorAll('tbody tr')];
+    for (const item of lookalikes) {
+        const tr = bodyRows.find(r => text(r.querySelector('th')) === item.name);
+        assert.ok(tr, item.id);
+        const cells: string[] = [...tr.children].map(cell => text(cell));
+        assert.equal(cells[2], item.lookalike!.truth, item.id);
+    }
 });
 
 test('each row is anchored by the item id and shows its name and describeItem, word for word', () => {
