@@ -21,7 +21,8 @@ and drew three concepts with a recommendation in §3.5; at the owner's word
 they were redrawn in 2D the same day, then painted by PixelLab into the
 square (fleet job 9896), and, when the owner turned that down on
 2026-12-15, built from real tiles (fleet job 9908), then moved east of
-Ampharos's shop at the owner's word the same day (fleet job 9926, #6763)._
+Ampharos's shop at the owner's word the same day (fleet job 9926), and its
+stairwell redone after the owner's next look (fleet job 9931, #6763)._
 
 ## §0 In one screen
 
@@ -348,42 +349,52 @@ Docs and captures only:
    approach stood, but its place did not (owner, 2026-12-15): the entrance
    goes east of Ampharos's shop, Xatu's booth stays, and the stairwell had
    to read at once as going DOWN, with no block row along it. The fifth
-   round does that (§3.5).
+   round did that; the owner kept its place and its lamps over the opening
+   but turned down the hole itself as ugly (2026-12-15), and the sixth round
+   redoes it on PMD's own down-stairs and EoS's cave mouths (§3.5).
 3. **A short section in this doc** with the three concepts, the art each
    needs, and a recommendation, then an **owner gate**. Captures of art the
    game does not own go on the pull request, not into `docs/`.
 
 ### 3.5 Entrance concepts (G-2, waiting for the owner)
 
-The fifth round, fleet job 9926, 2026-12-15 (#6763). Docs, captures and
+The sixth round, fleet job 9931, 2026-12-15 (#6763). Docs, captures and
 the pipeline script only: no game code changed. **Nothing here is built
 before the owner picks.** The first round's 3D blockouts are §3.5.8's
 appendix; the rounds between are in git history.
 
-What the owner said of the fourth round (2026-12-15): the approach is
-right (real tiles, hand-cleaned, unlit, lit only by the game's lamps,
-audited) but the place was wrong. Not Xatu's booth and not the dome: Xatu
-stays where he is, and the entrance goes **to the right of Ampharos's
-shop, on the open grass there**. And two things in its stairwell had to
-change: the dark row of brick blocks along its foot read like a wall of
-crates, and it was not instantly clear the steps go down into the ground.
-So this round:
+What the owner said of the fifth round (2026-12-15): keep the place (east
+of Ampharos's shop) and keep E2's two small lamps over the opening, but the
+hole and its stairs looked ugly. The light block row framing the back wall
+had to go, the stairs looked odd, and the shading felt low quality. So this
+round redoes the stairwell itself:
 
-- **Built the same way**: the square's own art, PMDO's TownBase tiles and
-  Explorers of Sky's guild stair at 1:1, cleaned by hand in PixelLab's
-  pixelart_workbench, every pixel in the square's palette. PixelLab
-  generated nothing.
-- **Unlit.** No glow in any sprite. The night comes only from the square's
-  lamp system: its lamp posts (contract `lamps`) and its station lanterns
-  (`square-v5-station-lights.ts`).
-- **The descent made obvious.** The steps go down away from the player,
-  each a flat shade darker, into a black opening in the stairwell's back
-  wall; the rim is flat paving, flush with the grass, with no raised
-  block row anywhere.
-- **The same previews**: in-game captures at the square's real camera and
-  zoom, day and night, the player at the top of the stairs, a 2x crop of
-  the entrance, and the shipped square at the same spot beside each.
-- **The same audit and three reviews** before asking.
+- **Modeled on PMD's own down-stairs and EoS's cave mouths**, not a framed
+  box. The references: PMDO's `Stairs_Down` (`objects/Stairs_Down.None.png`,
+  the dungeon stairs players know: steps falling away, lit on one side,
+  dark on the other) and Explorers of Sky's openings: the stairs out of
+  Spinda's Café (`feature/zone/eos/p01p04a-png-878`), narrowing between
+  rock walls, and a dirt hole ringed by stones on `p01p03a-png-878`.
+  Sharpedo Bluff, which the owner named, is not among the named maps on
+  the CDN, so it was not used.
+- **Steps with depth.** Five steps go down away from the player, each 6 px
+  narrower and one band darker than the one above, between rock side walls
+  that show more the deeper the step, into a black arch.
+- **Shaded the square's way**: hard-edged bands of three palette tones,
+  merged into large clean shapes as the square's houses and trees are, with
+  no soft gradient and no smudged fill. Light comes from the upper left, so
+  the west wall is the dark one, the east wall the lit one, and the west
+  wall casts a hard shadow onto each step, wider the deeper the step.
+- **A natural rim**, two ways (the two variants): the square's own sand-pad
+  edging, or the square's grass blades hanging over the earth. No checker,
+  block or frame anywhere.
+- **E2's lamps kept**: two of the square's lanterns over the opening's top
+  corners, lit only by the game's lamp system. Nothing is painted lit.
+- **Built and checked as before**: real tiles at 1:1 (the square's own,
+  PMDO's TownBase and CanyonCamp tiles, the EoS guild stair), every pixel
+  in the square's palette, audited by script, three reviews, and compared
+  at 2x against the owner's rejected fifth round and the square's houses
+  (§3.5.2). PixelLab generated nothing.
 
 #### 3.5.1 Where the entrance goes
 
@@ -395,130 +406,145 @@ gate (owner, 2026-12-15).
 | Ampharos's shop | `guild-ampharos`, x 715 to 805, foot line y 472; his desk `counter-lampkeepers` on its sand pad, which ends at x 812 | the thatched house at the same place |
 | The site | open grass, x 812 to the east gate, y 392 to the trees at y 560. Sudowoodo's stall stood here until it left for the player's base (2026-11-21); the game drops its objects where it reads the contract (`SQUARE_V5_RETIRED`), so the painting under them is plain grass | hedges, a tree and then forest: no open ground |
 | Around it | the street lamp `e-guild-s` north-west (x 812, foot 388), the east gate's post north-east (x 907, foot 388), three flower beds | — |
-| The stairwell | x 836 to 900, y 424 to 512 (the rim), on the native 8 px tile grid | no art (§3.5.6) |
+| The stairwell | the hole x 836 to 900, y 440 to 504, on the native 8 px tile grid; H1's sand rim 10 px round it | no art (§3.5.6) |
 | Xatu | unchanged: his booth, his dome and his spot (653, 476) stay as they are | unchanged |
 
 #### 3.5.2 How the concepts were made
 
 - **The pieces, all real tiles at 1:1.**
-  - **The rim**: TownBase's brick-block top (`RawAsset/Tile/8x8/TownBase.png`,
-    the slab the square's brick columns are drawn from) on its own, with no
-    face under it, so it lies flat. Its joints take the plaza paving's
-    mortar and its face the plaza's cream and sage, alternating, so it reads
-    as the square's own flat paving. Only its inner edge along the two
-    sides keeps a dark line: the drop into the hole.
-  - **The back wall**: TownBase's cream brick (the column body), with the
-    opening in it as flat `#202020`, the black of the dome's own door.
-  - **The steps**: six of the EoS guild's stone steps
-    (`feature/zone/eos/g01p01a-png-878/frame0.png`, 48 px of their width),
-    on the square's stone ramp, cleaned in the workbench as before (flat
-    treads, flat dark risers). Each is flipped so it falls away from the
-    player, and the two nearest the opening take one and two more flat
-    shades, so the flight darkens step by step into the black.
-  - **The lamp posts** (E): the square's own post
-    (`objects/lamp-e-guild-s-824-393.png`), mirrored on the east.
-  - **The banner**: the square's lamp post with a pennant cut from Xatu's
-    carpet and the square's lantern on the cloth, as in the fourth round.
+  - **The steps**: five of the EoS guild's stone steps
+    (`feature/zone/eos/g01p01a-png-878/frame0.png`), cleaned in the
+    workbench as before. Each is cut 6 px narrower than the one before
+    (48, 42, 36, 30, 24) and flipped so it falls away from the player. Its
+    own light, mid and dark zones take three tones one rung down the
+    square's stone ramp per step (`#f8f8a8` to `#483830`), and the west
+    wall's hard shadow takes its west 2 to 6 px a band darker. Each step's
+    ends meet the walls with a dark line.
+  - **The walls**: PMDO's CanyonCamp cliff strata
+    (`RawAsset/Tile/8x8/CanyonCamp.png`), held to three of the square's
+    browns per face and merged into large shapes (a 7×7 majority), filling
+    whatever the narrowing steps leave: the west face `#483830` to
+    `#906830`, the east face `#906830` to `#e8d088`, and the back wall
+    `#685840` to `#c89838`. The 3×3 version was blotchy beside the
+    square's houses, so it went.
+  - **The opening**: flat `#202020` (the dome door's black), a 20 px arch.
+  - **The drop**: a `#483830` line along the hole's west, north and east
+    edges, where the ground stops.
+  - **The rim**: H1 lays Ampharos's own sand pad round the hole, cut in
+    nine (corners, edges, fill). H2 takes only the pad edges' grass
+    blades, without the sand, and hangs them over the hole's north and
+    side edges.
+  - **The banner**: as before, the square's lamp post with a pennant cut
+    from Xatu's carpet and the square's lantern on the cloth, at the
+    north-east corner. It also carries the opening's lanterns
+    (station-light rows hang on an object).
 - **Into the game.**
   [`scripts/guild-entrance/tile_concepts.py`](../../scripts/guild-entrance/tile_concepts.py)
-  `build` cuts, places and maps colors, and replays the workbench edits as
-  recorded operations; it draws nothing. It writes each concept as a whole
-  v5 export with a `pieces.json` (what was placed where, from what).
+  `build` cuts, places and maps colors, and replays the workbench edits; it
+  draws nothing new. It writes each variant as a whole v5 export with a
+  `pieces.json`.
   [`scripts/capture-guild-entrance-2d.cjs`](../../scripts/capture-guild-entrance-2d.cjs)
-  loads each export into the e2e build through `__pmdTestApi.useSquare`,
-  places the player at the top of the stairs (868, 512) and lets the
-  square's own camera follow them at its play zoom (3).
-- **The night.** E's lamp posts are contract lamps, which need no code. E2's
-  lanterns are station-light rows, G-3's code (§3.5.5): for the captures
-  they were applied to a local build only and never committed (the patch is
-  in the records beside the captures).
+  loads each export into the e2e build, places the player at the top of
+  the stairs (868, 510) and lets the square's own camera follow them at its
+  play zoom (3).
+- **The night.** The two lanterns are station-light rows, G-3's code
+  (§3.5.5). For the captures they were applied to a local build only and
+  never committed; the patch is in the records beside the captures.
 
 **The audit** (`tile_concepts.py audit`, its output beside the captures):
 
-| Check | E | E2 |
+| Check | H1 | H2 |
 |---|---|---|
-| Colors outside v5's palette (138 colors in its ground and sheets) | none, over 7,606 changed pixels | none, over 6,468 changed pixels |
-| Ground pieces off the native 8 px grid (x = 4, y = 0, mod 8) | none: the four rim runs, the back wall and the steps | none |
+| Colors outside v5's palette (138 colors) | none, over 7,871 changed pixels | none, over 5,531 changed pixels |
+| Ground pieces off the native 8 px grid (x = 4, y = 0, mod 8) | none: the walls and the steps | none |
 | Clipped sprites | none | none |
-| Stray dark seams (3+ near-black pixels along a join, light either side) | none; the 16 runs on the side rims' inner edge are the drop into the hole, declared as such and listed apart | the same |
+| Stray dark seams | none; the dark runs where the ground drops and where each step meets a wall are declared by their pieces and listed apart | the same |
 
-**The three reviews**, on the composed exports and then on the 2x crops
-by day and at 22:00, the last side by side with the shipped square:
+The audit caught two things on the way, both fixed: the hole first sat
+4 px off the grid (it moved to x 836 and widened to 64 px), and the line
+where a step meets the lit east wall was a seam until each step declared
+its ends.
 
-1. The first composition was too pale where it mattered: the rim's slabs
-   kept TownBase's dark joints and read as a fence of planks, and the steps
-   nearest the opening were not dark enough to read as going down. The rim
-   took the plaza's colors and the last two steps two more shades.
-2. New lamp posts at the stairwell's north corners stood under the street
-   lamp `e-guild-s` and the gate's post, which already frame that end, so
-   they moved to the stair head; a grass tuft left on the rim went.
-3. Nothing more: the crops are crisp, the descent reads at a glance by day,
-   and at night the light falls where the lamps hang.
+**The three reviews and the comparison**, on the composed exports and the
+in-game 2x crops, by day and at 22:00:
+
+1. The first steps darkened by repeating one map, which saturated by the
+   third step into one smudged brown block: each step now takes three hard
+   tones a rung down instead. The first grass lip, CanyonCamp's own,
+   read as a fringe of orange spikes, and gave way to the square's grass
+   blades.
+2. Beside the owner's rejected fifth round and the square's houses
+   (Ampharos's and Chansey's) at 2x, the rock walls were busier than
+   anything the square draws; the 7×7 merge gave them the houses' large,
+   clean bands. The rejected round's framed back wall and checker rim are
+   gone from both variants.
+3. In the game, side by side with the shipped square: the descent reads at
+   a glance, and at night the two lanterns light the opening and the rock
+   around it while the stair head stays in the square's dusk. Nothing more
+   to fix.
 
 **The previews are on the pull request** and in the maintainers' records
-(`records/review/guild-entrance-east/`). They show the v5 square's layout,
+(`records/review/guild-entrance-hole/`). They show the v5 square's layout,
 Explorers of Sky's stair and SpriteCollab sprites, none of it this game's
 own art, so they are not in `docs/`:
 
-- `E-day-play.png`, `E-night-play.png`, `E2-day-play.png`,
-  `E2-night-play.png`: the 1920×1080 view at the square's camera, the
+- `H1-day-play.png`, `H1-night-play.png`, `H2-day-play.png`,
+  `H2-night-play.png`: the 1920×1080 view at the square's camera, the
   player at the top of the stairs, 13:00 and 22:00;
-- `E-*-crop2x.png`, `E2-*-crop2x.png`: the entrance cut from that view,
+- `H1-*-crop2x.png`, `H2-*-crop2x.png`: the entrance cut from that view,
   2x nearest-neighbor;
-- `today-at-E-*`, `today-at-E2-*`: the shipped square at the same spot,
+- `today-at-H1-*`, `today-at-H2-*`: the shipped square at the same spot,
   the same way;
-- `compare-E.png`, `compare-E2.png`: the crops side by side, today on the
+- `compare-H1.png`, `compare-H2.png`: the crops side by side, today on the
   left, day above, night below;
 - `fallback-5327-day-play.png`, `fallback-5327-night-play.png`: the shipped
   5327 square with the entrance's prompt at its own point.
 
-#### 3.5.3 The concepts
+#### 3.5.3 The two variants
 
-**E, the stairwell.** A hole in the grass east of Ampharos's shop, its rim
-the square's own flat paving (64 × 88 px over all). From the rim's south
-edge, where the player stands, six of the EoS guild's stone steps go down
-away from them, northward, each one a flat shade darker than the last,
-into a black opening in the brick wall at the back. Two of the square's
-lamp posts flank the stair head; the street lamp `e-guild-s` already
-stands at the far end. The Lampkeepers' banner stands at the north-east
-corner, below the gate's post. At night the two posts light the stair head
-and the upper steps, and the opening stays dark.
+Both are the same stairwell: five steps going down away from the player,
+each narrower and darker, between rock walls lit on the east and dark on
+the west, into a black arch with the two lanterns over it, and the banner
+at the north-east corner. They differ only in the rim.
 
-**E2, the lit portal.** The same stairwell and banner, no new posts. Two
-of the square's lanterns hang on the back wall over the opening's corners.
-At night they light the opening and the steps going down to it, and the
-stair head stays in the dusk the rest of the grass is in: the light is
-where the stairs lead.
+**H1, the sand rim.** The hole sits in a border of the square's own sand
+pad, the same pad Ampharos's desk stands on next door, grass blades and
+all. The square's stations sit on pads like it, so the entrance reads as
+one of them.
 
-| | E | E2 |
+**H2, the grass lip.** No border: the hole is cut straight into the grass,
+and the square's grass blades hang over its edges onto the earth, like a
+cave mouth in a meadow. The smaller change to the square.
+
+| | H1 | H2 |
 |---|---|---|
-| "Large" | 64 × 88 px: four cells wide, about two-thirds the width of Ampharos's house | the same |
-| "A staircase going down" | six steps falling away from the player, darker each step, into a black opening | the same |
-| "Lit up" | two lamp posts at the stair head (and `e-guild-s` beyond) | two lanterns at the opening |
-| The mark | the Lampkeepers' banner | the same |
-| What it moves | nothing: Xatu, the dome and the shop stay; a few flowers and tufts that stood on the new paving go | the same |
-| New pieces | the rim, the back wall and the steps (in `base.png`), two lamp posts, the banner | the same, without the posts |
+| "Large" | 84 × 84 px with its rim; the hole 64 × 64 | 64 × 64 |
+| "A staircase going down" | five steps, narrower and darker each, between walls, into the arch | the same |
+| "Lit up" | E2's two lanterns over the opening | the same |
+| The rim | the square's sand pad | the square's grass blades over earth |
+| What it moves | nothing: Xatu, the dome and the shop stay; a few flowers and tufts that stood on the new ground go | the same |
 | Art the build orders (the [art order](../art/orders/2026-12-14-guild-entrance.md)) | none drawn new: the pieces above, as built | none drawn new |
 
 #### 3.5.4 The hall's end
 
-Both concepts take the hall's ladder alcove (x 306 to 360 on the hall's
+Both variants take the hall's ladder alcove (x 306 to 360 on the hall's
 painting) as the stairs' foot (§3.2): the flight rises north out of the
 alcove and the ladder goes. The hall is Explorers of Sky's painting, so
 the EoS guild stair is its own style there. A straight strip of the stair
 laid into the alcove looked pasted (fourth round), so the foot is drawn in
-G-3 from the picked concept's stair, as an overlay the hall's scene draws.
+G-3 from the picked variant's stair, as an overlay the hall's scene draws.
 
-#### 3.5.5 How each lights at night
+#### 3.5.5 How it lights at night
 
-Nothing is painted lit. These are the rows the captures used:
+Nothing is painted lit. These are the rows the captures used, the same in
+both variants:
 
-| | Contract `lamps` | `square-v5-station-lights.ts` |
-|---|---|---|
-| E | `guild-entrance-w` and `guild-entrance-e`, the two posts, light at (830.5, 485) and (907.5, 485), reach 54, as every street lamp | none needed |
-| E2 | none | two `sconce`s hung on the banner `guild-portal-banner` (the anchor E2 adds), at (846, 430) and mirrored at (882, 430), reach 44; a spill `portal-steps` at (868, 472), reach 44 |
+| `square-v5-station-lights.ts` | Rows |
+|---|---|
+| Lanterns (`SQUARE_V5_LANTERNS`) | two `sconce`s hung on the banner `guild-portal-banner` (x 908, y 400, foot 449): `portal-w` at (850, 440) and `portal-e`, mirrored, at (878, 440), reach 44 |
+| Spills (`SQUARE_V5_SPILLS`) | `portal-steps` at (868, 472), reach 44, as lit as its two lanterns |
 
-The street lamp `e-guild-s` stays as it is in both.
+The street lamp `e-guild-s` stays as it is.
 
 #### 3.5.6 The fallback, and Xatu
 
@@ -536,15 +562,13 @@ The street lamp `e-guild-s` stays as it is in both.
 
 #### 3.5.7 Recommendation
 
-**E, the stairwell.** It is the one the owner described: a big hole in the
-open grass to the right of Ampharos's shop, its steps plainly going down
-into the dark, with nothing of the square moved. Its two lamp posts light
-where the player arrives, so at night it reads as an open, lit entrance
-from across the square, with the square's own street lamp beyond it.
+**H2, the grass lip.** The stairwell is the same in both, so this is a
+choice of rim, and H2's is the one the owner's own words point to: a
+natural edge, a hole in the meadow with the grass hanging over it, the way
+EoS draws its cave mouths. It also changes the least of the square.
 
-- **E2** is the alternative if the owner would rather the light come from
-  the opening itself: no new posts, lanterns at the portal, the stair head
-  left in the dusk.
+- **H1** is the alternative if the owner wants the entrance to read as one
+  of the square's stations: its sand border is the pad the shops stand on.
 
 #### 3.5.8 Appendix: the first round's 3D blockouts
 

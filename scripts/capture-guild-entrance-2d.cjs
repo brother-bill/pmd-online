@@ -17,15 +17,15 @@
  * spot for the comparison.
  *
  *   python3 -I scripts/guild-entrance/tile_concepts.py build <v5-export> <sources> <concepts>
- *   python3 -I scripts/square_v5_atlas.py <concepts>/E   (and E2, today)
+ *   python3 -I scripts/square_v5_atlas.py <concepts>/H1   (and H2, today)
  *   pnpm run e2e:build && pnpm run e2e:serve &
  *   node scripts/capture-guild-entrance-2d.cjs http://localhost:4201 <concepts> [outDir]
  *
- * The night needs the concepts' station lights, which are G-3's code
- * (doc 87 §3.5.5): for the captures they were applied to a local build only,
- * never committed.
+ * The night needs the concepts' station lights (the two lanterns over the
+ * opening), which are G-3's code (doc 87 §3.5.5): for the captures they were
+ * applied to a local build only, never committed.
  *
- * Writes, to `outDir` (default `records/review/guild-entrance-tiles`), per
+ * Writes, to `outDir` (default `records/review/guild-entrance-hole`), per
  * concept id and time (`day` 13:00, `night` 22:00):
  * - `<id>-<time>-play.png`: the 1920×1080 view, the player at the top of the stairs;
  * - `<id>-<time>-crop2x.png`: the entrance, cut from that view at the same
@@ -45,10 +45,10 @@ const { openApp, playFromMenu } = require('@singularity/pmd-capture/automation')
 
 const BASE = process.argv[2] || 'http://localhost:4201';
 const CONCEPTS = path.resolve(process.argv[3] || 'tmp/guild-entrance');
-const OUT = path.resolve(process.argv[4] || recordsDir('review', 'guild-entrance-tiles'));
+const OUT = path.resolve(process.argv[4] || recordsDir('review', 'guild-entrance-hole'));
 const VIEW = { width: 1920, height: 1080 };
 /** Where the player stands for scale, per concept: at the top of the stairs, on the south rim. */
-const SPOTS = { E: { x: 868, y: 512 }, E2: { x: 868, y: 512 } };
+const SPOTS = { H1: { x: 868, y: 510 }, H2: { x: 868, y: 510 } };
 /** The entrance's world box for the 2x crops (east of Ampharos's shop): the same for every id, so they compare. */
 const CROP = { x: 780, y: 372, w: 164, h: 176 };
 const HOURS = { day: 13, night: 22 };

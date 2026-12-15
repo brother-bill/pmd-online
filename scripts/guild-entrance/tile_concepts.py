@@ -6,10 +6,10 @@ with pixelart_workbench and reduce colours to the square's own palette. No
 soft gradients, no airbrushed glow, no blurry edges, no noise"):
 
 - **Square v5's own art**: its lamp post, its lantern, Xatu's carpet (the
-  banner's pennant is cut from it), the plaza paving's colors.
-- **PMDO's TownBase** (`RawAsset/Tile/8x8/TownBase.png`, PMDCollab/RawAsset):
-  the brick and brick-block tiles the square's columns are drawn from, at
-  1:1, on their 8 px grid.
+  banner's pennant is cut from it), Ampharos's sand pad and its grass blades
+  (the rims).
+- **PMDO's tiles** (PMDCollab/RawAsset, `Tile/8x8/`): CanyonCamp's cliff
+  strata for the stairwell's walls, at 1:1.
 - **Explorers of Sky's guild stair** (`feature/zone/eos/g01p01a-png-878/frame0.png`
   on the CDN): the stone stair down the guild's cliff, 64 px wide on an 8 px
   step, its 13 colors mapped onto v5's stone ramp by brightness.
@@ -22,11 +22,12 @@ painted into anything: it comes from the square's lamp system, the station
 lights of `square-v5-station-lights.ts` (doc 87 §3.5.5).
 
     python3 -I scripts/guild-entrance/tile_concepts.py build <v5-export> <sources> <out>
-        <sources> holds TownBase.png and g01p01a.png. Writes <out>/E and
-        <out>/E2 (doc 87 §3.5.3: the stairwell east of Ampharos's shop, lit
-        by lamp posts or by lanterns at its opening), each a whole v5 export
-        with `pieces.json` (what was placed where, from what). Cut each atlas
-        after: python3 -I scripts/square_v5_atlas.py <out>/E   (and E2)
+        <sources> holds CanyonCamp.png and g01p01a.png. Writes <out>/H1 and
+        <out>/H2 (doc 87 §3.5.3: the stairwell east of Ampharos's shop, its
+        rim the square's sand pad or its grass blades over the earth), each a
+        whole v5 export with `pieces.json` (what was placed where, from what).
+        Cut each atlas after: python3 -I scripts/square_v5_atlas.py <out>/H1
+        (and H2)
     python3 -I scripts/guild-entrance/tile_concepts.py audit <v5-export> <concept>
         The owner's four checks, as JSON: clipped sprites (a new sheet with
         art, not outline, on its top, left or right edge), stray dark seams
@@ -200,82 +201,132 @@ def banner_sheet(v5: str) -> Image.Image:
     return Image.fromarray(a)
 
 
-#: Concept E's stairwell, east of Ampharos's shop on the open grass (owner 2026-12-15:
-#: "to the RIGHT of Ampharos's shop ... on the open grass there"), on the 8 px grid.
-EAST = {'x': 836, 'y': 424, 'inner': 48}
-#: The curb: TownBase's brick-block top alone (no face: flush with the grass), its joints in
-#: the plaza's mortar and its face in the plaza's cream and sage, the square's own flat paving.
-PLAZA_MORTAR = {'#202020': '#b89870', '#483830': '#c0b098'}
-PLAZA_FACES = ({'#f8c888': '#f0f0c8'}, {'#f8c888': '#d0e0b0'})
-#: One more shade down, for the two steps nearest the portal (workbench, 2026-12-15).
-SHADOW = {'#f8f8a8': '#c89838', '#f0e888': '#c89838', '#e8d088': '#906830', '#f8c888': '#906830',
-          '#c89838': '#685840', '#906830': '#685840', '#886840': '#483830', '#685840': '#483830'}
+#: The hole east of Ampharos's shop (owner 2026-12-15), on the 8 px grid: its outline (the rim's
+#: inner edge), the stair head on its south edge, five steps going north and down.
+HOLE = {'x0': 836, 'x1': 900, 'y0': 440, 'y1': 504, 'cx': 868, 'steps': 5}
+#: The walls' three hard tones per face, the square's own browns. Light comes from the upper left,
+#: so the west wall (facing east, away from it) is the dark one and the east wall the lit one.
+FACES = {'west': ('#483830', '#685840', '#906830'), 'east': ('#906830', '#c89838', '#e8d088'),
+         'back': ('#685840', '#906830', '#c89838')}
+#: A step's three tones (EoS's own light, mid and dark zones), one rung darker each step down.
+STEP_RAMP = ('#f8f8a8', '#f0e888', '#e8d088', '#c89838', '#906830', '#685840', '#483830')
+DROP = '#483830'
+#: The square's lamp posts carry nothing here: the light is two lanterns over the opening, station-
+#: light rows hung on the banner (doc 87 §3.5.5; the owner kept them, 2026-12-15).
+BANNER_AT = (908, 400)
 
 
-def curb_tile(tb: Image.Image, k: int, drop: str | None = None) -> Image.Image:
-    """One curb slab; `drop` ('w' or 'e') is the side that stays dark, the edge into the hole."""
-    img = map_colors(tb.crop((232, 472, 240, 480)), (0, 0, 7, 7), PLAZA_FACES[k % 2])
-    if drop is None:
-        return map_colors(img, (0, 0, 7, 7), PLAZA_MORTAR)
-    img = map_colors(img, (1, 0, 7, 7) if drop == 'w' else (0, 0, 6, 7), PLAZA_MORTAR)
-    return map_colors(img, (0, 0, 7, 0), PLAZA_MORTAR)
+def strata_bands(canyon: Image.Image) -> np.ndarray:
+    """CanyonCamp's cliff strata as three bands (0 dark, 1 mid, 2 light), merged into large shapes
+    (a 7x7 majority) the way the square shades its houses and trees, in a few clean bands."""
+    from PIL import ImageFilter
+    rgb_ = np.array(canyon.crop((0, 96, 128, 160)).convert('RGB')).astype(float)
+    lum = rgb_[..., 0] * .299 + rgb_[..., 1] * .587 + rgb_[..., 2] * .114
+    lo, hi = np.percentile(lum, [38, 72])
+    band = np.where(lum < lo, 0, np.where(lum < hi, 1, 2)).astype(np.uint8)
+    return np.array(Image.fromarray(band * 100).filter(ImageFilter.ModeFilter(7))) // 100
 
 
-def concept_east(v5: str, src: str, out: str, variant: str = 'E') -> None:
-    """E, the stairwell east of Ampharos's shop: a hole in the grass with a flush paved rim, six
-    EoS steps going down AWAY from the player (north), each darker, into a black portal in the
-    back wall's bricks. The player stands at the top, on the south rim. Lit by two of the square's
-    own lamp posts at the stair head, where the player stands (the street lamp `e-guild-s` already
-    stands at the portal end, north-west); the Lampkeepers' banner at the north-east corner."""
+def blades(v5base: Image.Image, box) -> Image.Image:
+    """The square's grass blades off the edge of Ampharos's sand pad, without the sand."""
+    a = np.array(v5base.crop(box))
+    i = a.astype(int)
+    a[~((i[..., 1] > i[..., 0] + 20) & (i[..., 1] > i[..., 2] + 20)), 3] = 0
+    return Image.fromarray(a)
+
+
+def concept_hole(v5: str, src: str, out: str, variant: str = 'H1') -> None:
+    """The guild's stairwell east of Ampharos's shop, modeled on PMD's down-stairs and EoS's cave
+    mouths (owner 2026-12-15): five EoS steps going down away from the player, each narrower and a
+    hard band darker, between rock side walls that show more the deeper the step, into a black
+    arch. H1's rim is the square's own sand-pad edging, H2's the square's grass blades hanging over
+    the earth. Two lanterns over the opening (station lights); the banner at the north-east."""
     c = Concept(v5, out)
-    tb = load(os.path.join(src, 'TownBase.png'))
     eos = load(os.path.join(src, 'g01p01a.png'))
-    x0, y0, w = EAST['x'], EAST['y'], EAST['inner']
-    ix0, ix1 = x0 + 8, x0 + 8 + w
-    wall0, wall1 = y0 + 8, y0 + 32
-    steps1 = wall1 + 48
-    for k, x in enumerate(range(x0, ix1 + 8, 8)):
-        c.base.alpha_composite(curb_tile(tb, k), (x, y0))
-        c.base.alpha_composite(curb_tile(tb, k + 1), (x, steps1))
-    for k, y in enumerate(range(y0 + 8, steps1, 8)):
-        c.base.alpha_composite(curb_tile(tb, k + 1, 'e'), (x0, y))
-        c.base.alpha_composite(curb_tile(tb, k, 'w'), (ix1, y))
-    src_curb = "TownBase (232,472)-(240,480) brick-block top, in the plaza's colors"
-    c.record('ground', 'curb-n', (x0, y0, ix1 + 8, y0 + 8), src_curb)
-    c.record('ground', 'curb-s', (x0, steps1, ix1 + 8, steps1 + 8), src_curb)
-    c.record('ground', 'curb-w', (x0, y0 + 8, x0 + 8, steps1), src_curb, edges=[(x0 + 7, y0 + 8, x0 + 8, steps1)])
-    c.record('ground', 'curb-e', (ix1, y0 + 8, ix1 + 8, steps1), src_curb, edges=[(ix1, y0 + 8, ix1 + 1, steps1)])
-    brick = tb.crop((232, 440, 240, 448))
-    for x in range(ix0, ix1, 8):
-        for y in range(wall0, wall1, 8):
-            c.base.alpha_composite(brick, (x, y))
-    c.base.paste(BLACK, (ix0 + 4, wall0 + 8, ix1 - 4, wall1))
-    c.record('ground', 'back-wall', (ix0, wall0, ix1, wall1), 'TownBase (232,440)-(240,448) brick; the portal flat #202020, the dome door black')
+    canyon = load(os.path.join(src, 'CanyonCamp.png'))
+    v5base = load(os.path.join(v5, 'base.png'))
+    x0, x1, y0, y1, cx, n = (HOLE[k] for k in ('x0', 'x1', 'y0', 'y1', 'cx', 'steps'))
+    px = np.array(c.base)
+    col = lambda h: np.array([*rgb(h), 255], np.uint8)
+    band = strata_bands(canyon)
+    steps_top = y1 - 8 * n
+    widths = [48 - 6 * k for k in range(n)]
+    for y in range(y0, y1):                               # the walls, where the steps are not
+        for x in range(x0, x1):
+            if y < steps_top:
+                face = 'back'
+            else:
+                w = widths[(y1 - 1 - y) // 8]
+                if cx - w // 2 <= x < cx + w // 2:
+                    continue
+                face = 'west' if x < cx else 'east'
+            px[y, x] = col(FACES[face][band[(y - y0) % 64, (x - x0) % 128]])
+    c.record('ground', 'walls', (x0, y0, x1, y1), 'PMDO CanyonCamp cliff strata (0,96)-(128,160), three hard tones a face, merged into large shapes (7x7 majority)')
     stair = stair_piece(eos)
-    for k, i in enumerate((5, 4, 3, 2, 1, 0)):
-        step = stair.crop((8, i * 8, 8 + w, i * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM)
-        for _ in range({5: 2, 4: 1}.get(i, 0)):
-            step = map_colors(step, (0, 0, w - 1, 7), SHADOW)
-        c.base.alpha_composite(step, (ix0, wall1 + 8 * k))
-    c.record('ground', 'steps', (ix0, wall1, ix1, steps1), 'EoS g01p01a stair, cleaned, six steps each flipped to fall away, darkest at the portal')
-    lamp = load(os.path.join(v5, 'objects/lamp-e-guild-s-824-393.png'))     # the square's own post, lantern east
-    ly = steps1 - 41
-    if variant == 'E2':
-        # E2: no posts. Its light is two of the square's lantern cuts (`sconce`) hung on the back
-        # wall either side of the portal, rows in `square-v5-station-lights.ts` (doc 87 §3.5.5),
-        # anchored on the banner; nothing more to place here.
-        lamp_rows = ()
+    for k in range(n):                                    # the steps, nearest first
+        w, xl = widths[k], cx - widths[k] // 2
+        a = np.array(stair.crop(((64 - w) // 2, k * 8, (64 - w) // 2 + w, k * 8 + 8)).transpose(Image.Transpose.FLIP_TOP_BOTTOM))
+        lum = a[..., 0] * .299 + a[..., 1] * .587 + a[..., 2] * .114
+        light, mid, dark = (STEP_RAMP[min(k + d, 6)] for d in (0, 2, 3))
+        for sel, h in ((lum >= 200, light), ((lum >= 140) & (lum < 200), mid), (lum < 140, dark)):
+            a[sel & (a[..., 3] > 0), :3] = rgb(h)
+        sh = 2 + k                                        # the west wall's shadow on it, wider the deeper
+        lit = (a[:, :sh, :3] == rgb(light)).all(-1)
+        a[:, :sh, :3] = np.where(lit[..., None], np.array(rgb(mid), np.uint8), np.array(rgb(dark), np.uint8))
+        a[:, 0, :3] = rgb(DROP)
+        a[:, -1, :3] = rgb(DROP)
+        top = y1 - 8 * (k + 1)
+        px[top:top + 8, xl:xl + w] = a
+    ends = [(cx - widths[k] // 2 + dx, y1 - 8 * (k + 1), cx - widths[k] // 2 + dx + 1, y1 - 8 * k)
+            for k in range(n) for dx in (0, widths[k] - 1)]   # where each step butts its walls: drawn on purpose
+    c.record('ground', 'steps', (cx - widths[0] // 2, steps_top, cx + widths[0] // 2, y1),
+             'EoS g01p01a stair, cleaned; each step flipped to fall away, narrower, three tones a rung darker, the west wall\'s shadow',
+             edges=ends)
+    ow, ox = widths[-1] - 4, cx - (widths[-1] - 4) // 2       # the opening: flat black, arched
+    for y in range(steps_top - 18, steps_top):
+        inset = {0: 4, 1: 2, 2: 1}.get(y - (steps_top - 18), 0)
+        px[y, ox + inset:ox + ow - inset] = col('#202020')
+    px[y0:y1, x0] = col(DROP)                             # the drop, along west, north and east
+    px[y0:y1, x1 - 1] = col(DROP)
+    px[y0, x0:x1] = col(DROP)
+    c.record('object', 'outline', (x0, y0, x1, y1), 'the drop into the hole, #483830', edges=[(x0, y0, x0 + 1, y1), (x1 - 1, y0, x1, y1), (x0, y0, x1, y0 + 1)])
+    c.base = Image.fromarray(px)
+    if variant == 'H1':
+        # the square's own path edging: Ampharos's sand pad, cut in nine and laid round the hole
+        piece = lambda bx, by, w=8, h=8: v5base.crop((bx, by, bx + w, by + h))
+        ax0, ay0, ax1, ay1 = x0 - 10, y0 - 10, x1 + 10, y1 + 10
+        apron = Image.new('RGBA', (ax1 - ax0, ay1 - ay0))
+        for yy in range(0, ay1 - ay0, 16):
+            for xx in range(0, ax1 - ax0, 16):
+                apron.alpha_composite(piece(740, 496, 16, 16), (xx, yy))
+        for xx in range(8, ax1 - ax0 - 8, 8):
+            apron.alpha_composite(piece(740, 468), (xx, 0))
+            apron.alpha_composite(piece(740, 534), (xx, ay1 - ay0 - 8))
+        for yy in range(8, ay1 - ay0 - 8, 8):
+            apron.alpha_composite(piece(708, 496), (0, yy))
+            apron.alpha_composite(piece(806, 496), (ax1 - ax0 - 8, yy))
+        for (bx, by), (dx, dy) in (((708, 468), (0, 0)), ((806, 468), (ax1 - ax0 - 8, 0)),
+                                   ((708, 534), (0, ay1 - ay0 - 8)), ((806, 534), (ax1 - ax0 - 8, ay1 - ay0 - 8))):
+            apron.alpha_composite(piece(bx, by), (dx, dy))
+        hole = c.base.crop((x0, y0, x1, y1))
+        c.base.paste(apron, (ax0, ay0))
+        c.base.paste(hole, (x0, y0))
+        c.record('object', 'rim', (ax0, ay0, ax1, ay1), "v5 Ampharos's sand pad (708,468)-(814,542), nine pieces")
     else:
-        lamp_rows = (('w', lamp, 809, 21.5), ('e', lamp.transpose(Image.Transpose.FLIP_LEFT_RIGHT), 902, 5.5))                         # foot on the south rim's row: they flank the stair head
-    for side, img, lx, flame in lamp_rows:
-        c.add_object(f'lamp-guild-entrance-{side}', img, lx, ly, ly + 49)
-        c.d['objects'][-1]['kind'] = 'lamp'
-        c.d['lamps'].append({'id': f'guild-entrance-{side}', 'x': lx + 13.5, 'y': ly + 54, 'light': [lx + flame, ly + 22], 'radius': 54, 'color': '#ffc070'})
-        c.record('object', f'lamp-{side}', (lx, ly, lx + 27, ly + 51), 'v5 lamp post, as it is (mirrored on the east)')
-    # E2's banner carries the portal's lanterns (station-light rows need an object to hang on)
-    c.add_object('guild-banner' if variant == 'E' else 'guild-portal-banner', banner_sheet(v5), 902, 400, 449)
-    c.record('object', 'banner', (902, 400, 929, 450), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
-    c.finish(region=(x0, y0, ix1 + 8, steps1 + 8))
+        # a grass lip over the earth: the square's grass blades hanging over the north and side edges
+        top = blades(v5base, (716, 468, 804, 476))
+        for xx in range(x0, x1, top.width):
+            c.base.alpha_composite(top.crop((0, 0, min(top.width, x1 - xx), 8)), (xx, y0 - 2))
+        left, right = blades(v5base, (708, 476, 716, 532)), blades(v5base, (806, 476, 814, 532))
+        for yy in range(y0, y1, left.height):
+            h = min(left.height, y1 - yy)
+            c.base.alpha_composite(left.crop((0, 0, 8, h)), (x0 - 3, yy))
+            c.base.alpha_composite(right.crop((0, 0, 8, h)), (x1 - 5, yy))
+        c.record('object', 'rim', (x0 - 3, y0 - 2, x1 + 3, y1), "v5 grass blades off Ampharos's sand pad's edges, without the sand")
+    bx, by = BANNER_AT                                    # the banner carries the opening's lanterns
+    c.add_object('guild-portal-banner', banner_sheet(v5), bx, by, by + 49)
+    c.record('object', 'banner', (bx, by, bx + 27, by + 50), 'v5 lamp post, carpet and lantern, cleaned in pixelart_workbench')
+    c.finish(region=(x0 - 12, y0 - 12, x1 + 12, y1 + 12))
 
 
 DARK = {(0x20, 0x20, 0x20), (0, 0, 0), (0x40, 0x30, 0x20), (0x48, 0x38, 0x30)}
@@ -362,9 +413,9 @@ def audit(v5: str, folder: str) -> dict:
 
 def main(argv: list[str]) -> int:
     if len(argv) == 5 and argv[1] == 'build':
-        for variant in ('E', 'E2'):
-            concept_east(argv[2], argv[3], os.path.join(argv[4], variant), variant)
-        print('built', os.path.join(argv[4], 'E'), os.path.join(argv[4], 'E2'))
+        for variant in ('H1', 'H2'):
+            concept_hole(argv[2], argv[3], os.path.join(argv[4], variant), variant)
+        print('built', os.path.join(argv[4], 'H1'), os.path.join(argv[4], 'H2'))
         return 0
     if len(argv) == 4 and argv[1] == 'audit':
         rep = audit(argv[2], argv[3])
