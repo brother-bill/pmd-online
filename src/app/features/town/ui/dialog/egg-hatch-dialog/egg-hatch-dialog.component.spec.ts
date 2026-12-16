@@ -4,6 +4,7 @@ import { DialogRef } from '@angular/cdk/dialog';
 import { TranslationService } from '@singularity/ngx-utils';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
+import { EGG_HATCH_FRAMES } from '../../../../../shared/config/egg-art.config';
 import { setReducedMotionOverride } from '../../../../../shared/lib/motion/reduced-motion';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { EggHatchService, type EggHatchOutcome } from '../../../services/egg-hatch.service';
@@ -82,5 +83,76 @@ describe('EggHatchDialogComponent (doc 91 §4)', () => {
         expect(ok.getAttribute('aria-disabled')).toBe('false');
         ok.click();
         expect(close).toHaveBeenCalledWith(outcome);
+    });
+
+    it('holds the cracked still frame under reduced motion while the hatch is written', async () => {
+        setReducedMotionOverride(true);
+        const { fixture } = mount(new Promise<EggHatchOutcome>(() => undefined));
+        const strip = stripOf(fixture);
+        expect(strip.classList.contains('wobble')).toBe(false);
+        expect(strip.style.transform).toBe(`translateX(-${EGG_HATCH_FRAMES.still * 96}px)`);
+    });
+});
+
+/** A dialog whose hatch answers with `answer`, in full motion unless the test says otherwise. */
+function mount(answer: Promise<EggHatchOutcome>) {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+        imports: [EggHatchDialogComponent],
+        providers: [
+            { provide: DialogRef, useValue: { close: vi.fn() } },
+            { provide: EggHatchService, useValue: { hatch: () => answer } },
+            { provide: TranslationService, useValue: { instant } },
+            { provide: PortraitLoaderService, useValue: {} },
+            { provide: CrashReportService, useValue: { reportRejection: () => () => undefined } },
+        ],
+    });
+    const fixture = TestBed.createComponent(EggHatchDialogComponent);
+    fixture.detectChanges();
+    return { fixture };
+}
+
+function stripOf(fixture: ReturnType<typeof mount>['fixture']): HTMLImageElement {
+    return (fixture.nativeElement as HTMLElement).querySelector<HTMLImageElement>('img.strip')!;
+}
+
+describe('EggHatchDialogComponent, the frames (EG-8)', () => {
+    afterEach(() => vi.useRealTimers());
+
+    it('wobbles while the hatch is written, cracks open only once it hatched, then shows the face', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+        setReducedMotionOverride(false);
+        const { fixture } = mount(
+            Promise.resolve({ kind: 'hatched', pokemon: PICHU, eggMoves: [], itemId: null, itemGiven: false, registered: false }),
+        );
+        expect(stripOf(fixture).classList.contains('wobble')).toBe(true);
+        await vi.advanceTimersByTimeAsync(1000);
+        fixture.detectChanges();
+        expect(stripOf(fixture).classList.contains('open')).toBe(true);
+        await vi.advanceTimersByTimeAsync(600);
+        fixture.detectChanges();
+        expect(stripOf(fixture)).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).querySelector('.face')).not.toBeNull();
+    });
+
+    it('never cracks an Egg that did not hatch: a refusal shows it whole', async () => {
+        vi.useFakeTimers({ toFake: ['setTimeout'] });
+        setReducedMotionOverride(false);
+        const { fixture } = mount(Promise.resolve({ kind: 'roster-full' }));
+        await vi.advanceTimersByTimeAsync(1000);
+        fixture.detectChanges();
+        const strip = stripOf(fixture);
+        expect(strip.classList.contains('open')).toBe(false);
+        expect(strip.classList.contains('wobble')).toBe(false);
+        expect(strip.style.transform).toBe(`translateX(${EGG_HATCH_FRAMES.wobble[0] * 96}px)`);
+    });
+
+    it('draws its own Egg when the strip cannot be loaded', () => {
+        setReducedMotionOverride(false);
+        const { fixture } = mount(new Promise<EggHatchOutcome>(() => undefined));
+        stripOf(fixture).dispatchEvent(new Event('error'));
+        fixture.detectChanges();
+        expect(stripOf(fixture)).toBeNull();
+        expect((fixture.nativeElement as HTMLElement).querySelector('.egg:not(.still) .crack')).not.toBeNull();
     });
 });
