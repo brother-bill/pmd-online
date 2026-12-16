@@ -385,13 +385,14 @@ describe("region maps: the region's trailhead", () => {
     );
 
     it('stands a signpost on the point, lit as a surface; none when the sheet never loaded', () => {
+        const point = HARROWFIELD_MAP.trailhead!;
         const lit = trailScene(HARROWFIELD_MAP);
-        lit.scene.decorateStation(lit.trailhead, HARROWFIELD_MAP.trailhead);
-        expect(lit.add.image).toHaveBeenCalledWith(HARROWFIELD_MAP.trailhead.x, HARROWFIELD_MAP.trailhead.y, 'Sign.None');
+        lit.scene.decorateStation(lit.trailhead, point);
+        expect(lit.add.image).toHaveBeenCalledWith(point.x, point.y, 'Sign.None');
         expect(lit.registerLightingArt).toHaveBeenCalledWith({ sprite: lit.image, kind: 'surface' });
 
         const missing = trailScene(HARROWFIELD_MAP, { signLoaded: false });
-        missing.scene.decorateStation(missing.trailhead, HARROWFIELD_MAP.trailhead);
+        missing.scene.decorateStation(missing.trailhead, point);
         expect(missing.add.image).not.toHaveBeenCalled();
         expect(missing.registerLightingArt).not.toHaveBeenCalled();
     });
