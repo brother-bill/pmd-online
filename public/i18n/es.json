@@ -11471,7 +11471,8 @@
                 "restaurant": "Café de Spinda",
                 "colosseum": "Coliseo de Marowak",
                 "guildHall": "Gremio de los Fareros",
-                "postOffice": "Oficina de Correos Pelipper"
+                "postOffice": "Oficina de Correos Pelipper",
+                "hideout": "Alijo del Equipo Granuja"
             },
             "status": {
                 "loading": "Cargando…",

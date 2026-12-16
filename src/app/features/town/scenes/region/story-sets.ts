@@ -1,5 +1,5 @@
 import { Scenes } from '../../../../shared/enums/scenes';
-import { CLIFF_BGM } from '../../../../shared/config/music-registry';
+import { CAVESTOP_BGM, CLIFF_BGM } from '../../../../shared/config/music-registry';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictPoi } from '../district/district-poi';
 import { REGION_PAINTINGS } from './region-paintings';
@@ -14,10 +14,10 @@ import { REGION_PAINTINGS } from './region-paintings';
  * A set is a region scene with no region (`RegionScene`): a town map hands
  * it a beat (R85, `region-story-handoff.ts`), it tells the beat on its map,
  * records it and sends the player back where they stood. It has no board, no
- * trailhead and no Spring, is never a **Visit** on the gate
- * (`REGION_SCENE_KEYS` leaves it out) and sits in no world room. Its stair
- * leads to the square, for a player left standing on it when its scene could
- * not be told.
+ * trailhead and no Spring, is never a **Visit** on the gate (no region names
+ * it; `REGION_SCENE_KEYS` lists it only so the dev `enterRegion` hook reaches
+ * it) and sits in no world room. Its way out leads to the square, for a
+ * player left standing on it when its scene could not be told.
  *
  * Phaser-free, so specs read it directly.
  */
@@ -58,5 +58,32 @@ export const TEMPORAL_SUMMIT_SET: StorySetDef = {
     pois: [],
 };
 
+/**
+ * Team Rascal's hideout behind the old mill (A3-3b, A3-4a, doc 70 §14 item
+ * 7): the shelves along the back wall with every keepsake tagged, the
+ * cushion and its bell at the right, the door in the front wall
+ * (`hideout-set-cutscenes.ts`). The painting is by day, and the map wears
+ * the lighting the region maps do. The door leads out, south, into the
+ * square.
+ */
+export const HIDEOUT_SET: StorySetDef = {
+    setId: 'hideout',
+    descriptor: {
+        key: Scenes.SetHideout,
+        lighting: {},
+        mapJson: 'maps/set-hideout.json',
+        image: REGION_PAINTINGS[Scenes.SetHideout],
+        zoom: 3,
+        wholeDevicePixelZoom: true,
+        bgm: CAVESTOP_BGM,
+        presence: 'zone',
+        spawnDefault: { x: 342, y: 232 },
+        stationsOnMap: true,
+        spawnFacings: { gate: 'up' },
+        exits: { mill: { to: Scenes.HubWorld, spawnOnArrival: 'region', intent: 'down' } },
+    },
+    pois: [],
+};
+
 /** Every story set, for the specs that sweep them. */
-export const STORY_SETS: readonly StorySetDef[] = [TEMPORAL_SUMMIT_SET];
+export const STORY_SETS: readonly StorySetDef[] = [HIDEOUT_SET, TEMPORAL_SUMMIT_SET];

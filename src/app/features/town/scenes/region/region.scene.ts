@@ -43,24 +43,24 @@ import {
 import { BattleSfxService } from '../../../../core/services/battle-sfx/battle-sfx.service';
 import type { StoryScript } from '../../../story/lib/story-script';
 import { REGION_STORIES, readRegionStoryHandOff, standAtData, type RegionStory, type RegionStoryHandOff } from './region-story-handoff';
-import type { RegionStoryContext } from './region-story-staging';
+import type { RegionStoryContext, RegionStoryTold } from './region-story-staging';
 import { LONG_WALK_DEX_NOS, playLongWalk } from './skyreach-long-walk-cutscene';
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS } from '../district/act2-saltlight-epilogue';
 import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
 import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
-import { ACT3_SQUARE_DEX_NOS } from '../hub-world/act3-square-cutscenes';
+import { ACT3_SQUARE_DEX_NOS, REFUSAL_CHOICE } from '../hub-world/act3-square-cutscenes';
 import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
+import { playNibOnSet, playStashOnSet } from './hideout-set-cutscenes';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from './region-scene-keys';
-import { storySetZoneId, TEMPORAL_SUMMIT_SET, type StorySetDef } from './story-sets';
+import { HIDEOUT_SET, storySetZoneId, TEMPORAL_SUMMIT_SET, type StorySetDef } from './story-sets';
 import { playHourBeforeOnSet, SUMMIT_SET_DEX_NOS } from './summit-set-cutscene';
-import { REFUSAL_CHOICE, type RefusalAnswer } from '../hub-world/act3-square-cutscenes';
 import type { HubSetOutArrival } from '../hub-world/set-out-handoff';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 
@@ -74,15 +74,14 @@ const SPRING_GLOW = 0x9fe8ff;
  * How a region tells one story scene on its map (`RegionScene.regionStory`):
  * where a failure is reported, the portraits to warm (the pair are added),
  * and the scene itself, which loads its own cast's animations and resolves
- * true once told to its last line. A scene that asks the player something
- * saves the answer in `record`, once it is told and before its beat (A3-2a's
- * refusal), so a scene left part-way saves neither.
+ * true once told to its last line, or with the choice the player made in it
+ * (`RegionStoryTold`), which the region records with the beat (A3-4a's
+ * nickname, A3-2a's refusal), so a scene left part-way saves neither.
  */
 export interface RegionStoryTelling {
     where: string;
     dexNos: readonly number[];
-    play(ctx: RegionStoryContext): Promise<boolean>;
-    record?(): Promise<void>;
+    play(ctx: RegionStoryContext): Promise<RegionStoryTold>;
 }
 
 /**
@@ -97,8 +96,9 @@ export interface RegionStoryTelling {
  * (no board, trailhead or Spring), in a presence zone of its own.
  *
  * A hand-off arrival carries its story in the transition data. The region
- * plays it on that arrival (`regionStory` says how), records the beat once
- * the scene has ended (`StoryDirectorService.playedBeat`), and, for a scene
+ * plays it on that arrival (`regionStory` says how), records the choice the
+ * player made in it, if it asks one (`StoryStateService.setChoice`), and the
+ * beat once the scene has ended (`StoryDirectorService.playedBeat`), and, for a scene
  * that returns, sends the player back to where they stood at home under the
  * scene's closing fade. A scene that throws, or a visit that ends first,
  * records nothing and sends nobody anywhere: the player is left on the
@@ -136,7 +136,7 @@ export abstract class RegionScene extends DistrictScene {
     /**
      * The region's notice board (`RegionMapDef.board`), its trailhead
      * (`RegionMapDef.trailhead`), and its Luminous Spring where it has one
-     * (`RegionMapDef.spring`).
+     * (`RegionMapDef.spring`). A story set has none of the three.
      */
     protected override districtStations(): readonly DistrictStationDef[] {
         const region = this.regionMap;
@@ -149,7 +149,8 @@ export abstract class RegionScene extends DistrictScene {
     /**
      * The trailhead's signpost (`Sign.None`, the square's own sign sheet),
      * and the notice board's sheet for a region whose painting has no board
-     * (`notice-board-prop.ts`). A map with neither (Evensong) loads neither.
+     * (`notice-board-prop.ts`). A map with neither (Evensong, a story set)
+     * loads neither.
      */
     protected override onDistrictPreload(): void {
         const region = this.regionMap;
@@ -314,8 +315,11 @@ export abstract class RegionScene extends DistrictScene {
 
     /**
      * Play a handed-over story on this visit and record its beat: true once
-     * both are done. False with no cast to tell it with, when the visit
-     * ended first, or when it failed (reported). Once it has been told to its
+     * both are done. A scene that asks the player something resolves with
+     * the answer, recorded once, before the beat, as the square records its
+     * own (`hub-world.scene.ts`, A3-4a's `nib-nickname`). False with no cast
+     * to tell it with, when the visit ended first, or when it failed
+     * (reported), and then nothing is recorded. Once it has been told to its
      * end, a scene that returns sends the player home (even if the record
      * failed: the scene is over, and the home hands it off again).
      */
@@ -329,18 +333,18 @@ export abstract class RegionScene extends DistrictScene {
             const script = await this.buildStoryScript();
             if (!script || !alive()) return false;
             // Scored as its beat (`story-score.config.ts`).
-            told = (await this.playingBeat(handOff.story.beat, () =>
+            const result = await this.playingBeat(handOff.story.beat, () =>
                 this.runStoryScene(
                     script,
                     [...telling.dexNos, script.cast.hero.dexNo, script.cast.partner.dexNo],
                     () => telling.play(this.regionStoryContext(script)),
                 ),
-            )) === true;
+            );
+            const choice = typeof result === 'object' ? result.choice : null;
+            told = result === true || choice !== null;
             if (!told || !alive()) return false;
-            if (telling.record) {
-                await telling.record();
-                if (!alive()) return false;
-            }
+            if (choice) await this.storyState.setChoice(choice.id, choice.value);
+            if (!alive()) return false;
             await this.storyDirector.playedBeat(handOff.story.beat, alive);
             return alive();
         } catch (error) {
@@ -392,6 +396,7 @@ export abstract class RegionScene extends DistrictScene {
             },
             restoreCamera: () => this.restoreCameraFollow(),
             map: this.storyMap,
+            stash: this.stashLabels,
         };
     }
 
@@ -596,11 +601,35 @@ export class LastlightScene extends RegionScene {
 }
 
 /**
+ * Team Rascal's hideout behind the old mill (doc 70 §14 item 7), a story set
+ * (`story-sets.ts`): the square hands it A3-3b and A3-4a (R85,
+ * `hideout-set-cutscenes.ts`), then the player goes back to the square.
+ * A3-3b carries `rascal-report` for Magnemite in the doorway; A3-4a resolves
+ * with Nib's nickname (`nib-nickname`), which the region records before the
+ * beat.
+ */
+export class HideoutSetScene extends RegionScene {
+    constructor() {
+        super(HIDEOUT_SET);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat === ACT3_BEATS.stash) {
+            const { rascalReport } = story;
+            return { where: 'hideout/stash', dexNos: ACT3_SQUARE_DEX_NOS, play: ctx => playStashOnSet(ctx, { rascalReport }) };
+        }
+        if (story.beat === ACT3_BEATS.nib) return { where: 'hideout/nib', dexNos: ACT3_SQUARE_DEX_NOS, play: playNibOnSet };
+        return null;
+    }
+}
+
+/**
  * The top of Temporal Tower at dusk (doc 70 §14 item 4), a story set
  * (`story-sets.ts`): A3-2a, the Hour Before, is told here when the square
  * hands it over (R85, `summit-set-cutscene.ts`), with what the hero said at
- * the well. The refusal the player picks is saved here, once the scene is
- * told and before its beat; then the player goes back to the square.
+ * the well. The scene resolves with the refusal the player picks, which the
+ * region saves once the scene is told and before its beat; then the player
+ * goes back to the square.
  */
 export class TemporalSummitScene extends RegionScene {
     constructor() {
@@ -610,17 +639,10 @@ export class TemporalSummitScene extends RegionScene {
     protected override regionStory(story: RegionStory): RegionStoryTelling | null {
         if (story.beat !== ACT3_BEATS.offer) return null;
         const { wellReply } = story;
-        let refusal: RefusalAnswer | null = null;
         return {
             where: 'temporal-summit/hour-before',
             dexNos: SUMMIT_SET_DEX_NOS,
-            play: async ctx => {
-                refusal = await playHourBeforeOnSet(ctx, { wellReply });
-                return true;
-            },
-            record: async () => {
-                if (refusal) await this.storyState.setChoice(REFUSAL_CHOICE.id, refusal);
-            },
+            play: async ctx => ({ choice: { id: REFUSAL_CHOICE.id, value: await playHourBeforeOnSet(ctx, { wellReply }) } }),
         };
     }
 }
