@@ -101,12 +101,12 @@ const GROUNDS_TOUR_ROAD_LEAD_PX = 48;
  * Kecleon brothers 17px apart and Munchlax and Pelipper sharing a tile. §3
  * moved the training-and-guild-business half up here, onto a painting that
  * already has the places to put them — a plaza for the dojo, a fenced lawn
- * for the yard, a market stall for the mega stones, and a guild tree-hut
- * whose door leads down into the guild hall (R83).
+ * for the yard, a market stall for the mega stones, and PMDO's post office,
+ * whose door leads into the Pelipper Post Office (doc 87 §2).
  *
  * (That door held Chansey's register until the owner's 2026-09-15 playtest
  * sent it back to the square — parties are made and dispatched at the
- * dungeon gate. The door itself stayed: see `guildhall` below.)
+ * dungeon gate. The door itself stayed: see `postoffice` below.)
  *
  * Everything that makes an outdoor map work — the painting, the colliders,
  * the camera, the walker, the `[E]` prompt, the exits, presence and ghosts,
@@ -909,15 +909,16 @@ export class GuildGroundsScene extends DistrictScene {
 
     protected override async openStation(key: string): Promise<void> {
         switch (key as NorthStationKey) {
-            // The tree-hut door. Chansey's register went back to the square
-            // (owner playtest 2026-09-15) and the door stayed. It opened the
-            // Team Log itself until R83; now it leads down into the guild
-            // hall, the induction's room, whose notice board opens it.
-            // `from` is the return address: the hall's way out hands back
-            // with it, and `spawns[GuildHall]` puts the player outside this
-            // door rather than at the south gate.
-            case 'guildhall':
-                await this.transitionToLazy(Scenes.GuildHall, { from: this.scene.key });
+            // The Pelipper building's door. Chansey's register went back to
+            // the square (owner playtest 2026-09-15) and the door stayed. It
+            // led down into the guild hall from R83 until the guild's stairs
+            // opened in the square (doc 87 §3); now it opens into the
+            // Pelipper Post Office (doc 87 §2). `from` is the return address:
+            // the room's way out hands back with it, and
+            // `spawns[PostOffice]` puts the player outside this door rather
+            // than at the south gate.
+            case 'postoffice':
+                await this.transitionToLazy(Scenes.PostOffice, { from: this.scene.key });
                 return;
             case 'megashop':
                 this.openSimpleDialog(KecleonShopDialogComponent, { kind: 'megas' });

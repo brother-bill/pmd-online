@@ -39,7 +39,7 @@ import { SOUTH_DESCRIPTOR, SOUTH_STATIONS } from './landing-stations';
  *
  * Read `lane`'s doc for the model. The thing to know here is that a clear lane
  * is NOT an invariant every station holds: the Guild Grounds' juice bar, music
- * shop and locator are behind the guildhall from every door the map has, and
+ * shop and locator are behind the post office from every door the map has, and
  * walking round a painted building is the route, not a bug. So this file does
  * separate jobs instead of one blanket assertion:
  *
@@ -141,7 +141,7 @@ describe('the maps derive their entrance directions (doc 32 §6)', () => {
 
     it('leaves the interior doors out, because they are not ways into the map', () => {
         // `entrance_post_office` is a door into a BUILDING and the Guild
-        // Grounds mounts it as the `guildhall` station; a marker 176px from
+        // Grounds mounts it as the `postoffice` station; a marker 176px from
         // the nearest edge has no inward direction, and claiming one would
         // point the lane at a wall.
         const named = new Set((NORTH.entrances ?? []).map(entrance => entrance.name));
@@ -241,14 +241,14 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
      * these lanes and the row that loses it names itself.
      *
      * `[]` means every gate's straight walk-in stops somewhere. For all four
-     * of the Guild Grounds' it is the guildhall: the building sits between
+     * of the Guild Grounds' it is the post office: the building sits between
      * them and every gate, so the route is round it and there is no straight
      * lane to claim.
      */
     const NORTH_LANES: Record<string, string[]> = {
-        // The guildhall's own front door, which is why it has lanes at all:
+        // The post office's own front door, which is why it has lanes at all:
         // PMDO painted the approach to it.
-        guildhall: ['E', 'S'],
+        postoffice: ['E', 'S'],
         megashop: ['N'],
         // The relearner (doc 30 §1.5) is the other painted counter on this
         // frontage — 112px east of the megashop and 16px further south — so it
@@ -291,7 +291,7 @@ describe('the lane every mounted station has (doc 32 §6)', () => {
     };
 
     const SOUTH_LANES: Record<string, string[]> = {
-        post: [],
+        courier: [],
         spring: ['S'],
         // The elder is at the end of a PIER with sea either side. You walk
         // the boards; there is no lane in from a gate.

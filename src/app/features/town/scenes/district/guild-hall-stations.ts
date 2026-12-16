@@ -138,11 +138,11 @@ export const GUILD_HALL_DESCRIPTOR: DistrictDescriptor = {
     // above the way out, looking in at the room. It is the foot of the
     // stairs up to the square (doc 87 §3.2, Behavior (decided): the spawn
     // stays, and the front of the room is where the stairs come down), so
-    // coming down them from the square lands here, as the Guild Grounds'
-    // door does until G-5 makes that door the post office's.
+    // coming down them from the square lands here. (The Guild Grounds' door
+    // led here too until G-5 made it the post office's, doc 87 §2.)
     spawnDefault: { x: 352, y: 300 },
-    spawns: { [Scenes.HubWorld]: 'spawn', [Scenes.DistrictNorth]: 'spawn' },
-    spawnFacings: { [Scenes.HubWorld]: 'up', [Scenes.DistrictNorth]: 'up' },
+    spawns: { [Scenes.HubWorld]: 'spawn' },
+    spawnFacings: { [Scenes.HubWorld]: 'up' },
     exits: {
         /**
          * Up the stairs to the square, walking down off the front of the

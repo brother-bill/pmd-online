@@ -54,16 +54,17 @@ export const GUILD_HALL_STORY_PAINTING = {
 } as const;
 
 /**
- * The transition data for the hand-off: an arrival as through the tree-hut
- * door (`from`, the hall's `spawn`), carrying the scene and the way back.
+ * The transition data for the hand-off: an arrival as down the guild's
+ * stairs from the square (`from`, the hall's `spawn` at their foot; doc 87
+ * §3), carrying the scene and the way back.
  */
 export function guildHallStoryHandOffData(handOff: GuildHallStoryHandOff): {
-    from: Scenes.DistrictNorth;
+    from: Scenes.HubWorld;
     guildHallStory: GuildHallStoryHandOff;
 } {
     const story: GuildHallStory = { beat: handOff.story.beat, hadNickname: handOff.story.hadNickname };
     const back = handOff.back ? copyStoryBack(handOff.back) : null;
-    return { from: Scenes.DistrictNorth, guildHallStory: { story, back } };
+    return { from: Scenes.HubWorld, guildHallStory: { story, back } };
 }
 
 /**

@@ -3391,7 +3391,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The items move exactly once. If one of you drops out, the trade finishes next time you are both in a party. After ${BALANCE.trade.reclaimAfterDays} days you may take your side back.`,
             ], note: 'Players in Zosma must join one party to trade.' },
             { title: 'Pelipper’s Trade Post', paragraphs: [
-                'The Post at the Landing sells, buys and sends parcels between players. It needs you to be signed in and online.',
+                'The Post, in the Pelipper Post Office on the Guild Grounds, sells, buys and sends parcels between players. Two Pelipper keep it: the postmaster opens it on the Market, the sorter on your Vault. It needs you to be signed in and online.',
                 'Only goods in your Post Vault trade here: what the server put there for you, what you bought at the Post, and what a parcel brought. Your bag, your storage and your team never go in, registered Pokémon included. Withdrawing moves a good into your save for good.',
                 `Your open listings are limited by rank, from ${stallSlotsForTier(RANK_TIERS[0].tier)} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)}.`,
             ], table: POST_TABLE, difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },

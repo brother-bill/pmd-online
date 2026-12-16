@@ -15,6 +15,7 @@ import {
     readGuildTourHandOff,
 } from './guild-tour-handoff';
 import {
+    GROUNDS_POST_STOP,
     GROUNDS_TOUR_STOPS,
     GUILD_STAIRS_STOP,
     GUILD_TOUR_CHOICE,
@@ -67,7 +68,7 @@ function tourContext(options: { reducedMotion?: boolean; answer?: string; missin
         centerOn: vi.fn((x: number, y: number) => void looked.push({ how: 'cut', x, y })),
     };
     const places: Record<string, { x: number; y: number }> = {};
-    [...SQUARE_TOUR_STOPS.map(s => s.station), ...GROUNDS_TOUR_STOPS.map(s => s.station)].forEach((station, i) => {
+    [...SQUARE_TOUR_STOPS.map(s => s.station), ...GROUNDS_TOUR_STOPS.map(s => s.station), GROUNDS_POST_STOP.station].forEach((station, i) => {
         places[station] = { x: 100 + i * 10, y: 200 + i };
     });
     for (const gone of options.missing ?? []) delete places[gone];
@@ -125,7 +126,8 @@ describe('the tour lines', () => {
         expect(SQUARE_TOUR_STOPS.at(-1)).toEqual({ station: GUILD_STAIRS_STOP, line: 'story.act1.guild.tour.square.stairs' });
         const north = new Set(NORTH_STATIONS.map(station => station.key as string));
         for (const stop of GROUNDS_TOUR_STOPS) expect(north.has(stop.station), stop.station).toBe(true);
-        expect(north.has('guildhall')).toBe(true);
+        // The Pelipper Post Office's door (doc 87 §4, G-5): the leg's last stop before the road home.
+        expect(north.has(GROUNDS_POST_STOP.station)).toBe(true);
         expect(GROUNDS_TOUR_STOPS.map(stop => stop.place)).toEqual(['cafe', 'dojo', 'colosseum', 'yard']);
     });
 
@@ -196,9 +198,9 @@ describe('the tour lines', () => {
         expect(said).toContain('story.act1.guild.tour.square.board');
     });
 
-    it('says each Grounds place as open or as something to come, by its own gate, then the road back to the square', async () => {
+    it('says each Grounds place as open or as something to come, by its own gate, then the post office, then the road back to the square', async () => {
         const open: Record<GroundsTourPlace, boolean> = { cafe: false, dojo: false, colosseum: false, yard: true };
-        const { ctx, said, looked } = tourContext();
+        const { ctx, said, looked, places } = tourContext();
         await playGroundsTour(ctx, place => open[place]);
         expect(said).toEqual([
             'story.act1.guild.tour.grounds.intro',
@@ -206,11 +208,13 @@ describe('the tour lines', () => {
             'story.act1.guild.tour.grounds.dojo.soon',
             'story.act1.guild.tour.grounds.colosseum.soon',
             'story.act1.guild.tour.grounds.yard.open',
+            GROUNDS_POST_STOP.line,
             'story.act1.guild.tour.grounds.hall',
             'story.act1.guild.tour.grounds.partner',
         ]);
-        expect(looked).toHaveLength(GROUNDS_TOUR_STOPS.length + 1);
-        // The last look is the leg's way on (the road home), not the tree-hut.
+        expect(looked).toHaveLength(GROUNDS_TOUR_STOPS.length + 2);
+        // The post office's door, then the leg's way on (the road home).
+        expect(looked.at(-2)).toEqual({ how: 'pan', ...places[GROUNDS_POST_STOP.station], ms: GUILD_TOUR_PAN_MS });
         expect(looked.at(-1)).toEqual({ how: 'pan', x: 9, y: 9, ms: GUILD_TOUR_PAN_MS });
         expect(groundsStopLine('cafe', true)).toBe('story.act1.guild.tour.grounds.cafe.open');
     });
