@@ -3,6 +3,8 @@ import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import type { NorthDragon } from '../hub-world/act3-north-cutscenes';
 import { REFUSAL_WELL_LINES, type WellReply } from '../hub-world/act3-square-cutscenes';
+import type { BlankLanternAnswer } from '../hub-world/act4-square-cutscenes';
+import { ACT4_EPILOGUE_BEATS } from '../../../story/lib/campaigns/act4-epilogue.campaign';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { isDirection8 } from '../../../../shared/lib/grid/heading';
@@ -34,6 +36,10 @@ import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
  *   set (`story-sets.ts`, doc 70 §14.1) rather than a region, told as the
  *   painted ones are. Its scene resolves with the refusal it was answered
  *   with, which the region records before the beat, as A3-4a's nickname.
+ * - A4-7c, Evensong: the square to Evensong, the Partner's town (a story
+ *   place walked like a region), on the same terms: over the
+ *   `partner-town-dusk` painting at home while the town's own painting will
+ *   not load, and home again once told. It carries `blank-lantern`.
  *
  * Its own small file so the square and the Landing (in the main bundle) can
  * build the transition data without pulling the region chunk in with it.
@@ -71,6 +77,12 @@ export interface HourBeforeStory {
     wellReply: WellReply | null;
 }
 
+/** Evensong (A4-7c): `blank-lantern` (A2-4b), for the Partner's line at the tower (null: never answered). */
+export interface EvensongStory {
+    beat: typeof ACT4_EPILOGUE_BEATS.evensong;
+    lantern: BlankLanternAnswer | null;
+}
+
 /** The scenes that carry nothing but their beat. */
 export type PlainRegionStoryBeat =
     | 'act2.saltlight'
@@ -83,7 +95,7 @@ export type PlainRegionStoryBeat =
     | typeof ACT3_BEATS.nib;
 
 /** One region story, by its beat. */
-export type RegionStory = LongWalkStory | CharizardGoesStory | StashStory | HourBeforeStory | { beat: PlainRegionStoryBeat };
+export type RegionStory = LongWalkStory | CharizardGoesStory | StashStory | HourBeforeStory | EvensongStory | { beat: PlainRegionStoryBeat };
 
 export type RegionStoryBeat = RegionStory['beat'];
 
@@ -114,6 +126,7 @@ export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> =
     [ACT3_BEATS.stash]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
     [ACT3_BEATS.nib]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
     [ACT3_BEATS.offer]: { scene: Scenes.SetTemporalSummit, returns: true, waitsForPainting: true },
+    [ACT4_EPILOGUE_BEATS.evensong]: { scene: Scenes.RegionEvensong, returns: true, waitsForPainting: true },
 };
 
 /** The CDN path of the painting a region story stands on. */
@@ -156,6 +169,7 @@ function copyStory(story: RegionStory): RegionStory {
     if (story.beat === ACT3_BEATS.charizardGoes) return { beat: story.beat, dragon: story.dragon };
     if (story.beat === ACT3_BEATS.stash) return { beat: story.beat, rascalReport: story.rascalReport };
     if (story.beat === ACT3_BEATS.offer) return { beat: story.beat, wellReply: story.wellReply };
+    if (story.beat === ACT4_EPILOGUE_BEATS.evensong) return { beat: story.beat, lantern: story.lantern };
     return { beat: story.beat };
 }
 
@@ -211,6 +225,11 @@ function readStory(story: unknown): RegionStory | null {
         const { wellReply } = story;
         if (wellReply === null) return { beat, wellReply };
         return (REFUSAL_WELL_LINES as readonly unknown[]).includes(wellReply) ? { beat, wellReply: wellReply as WellReply } : null;
+    }
+    if (beat === ACT4_EPILOGUE_BEATS.evensong) {
+        // Null is a carried answer (never asked); a missing field is not the shape.
+        const { lantern } = story;
+        return lantern === 'name' || lantern === 'song' || lantern === 'fit' || lantern === null ? { beat, lantern } : null;
     }
     if (beat !== ACT3_BEATS.longWalk) return { beat };
     const { night, tookEmber } = story;

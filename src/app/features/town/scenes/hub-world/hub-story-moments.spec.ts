@@ -630,3 +630,70 @@ describe('HubWorldScene hub-enter moment — A4-7a goes to the guild hall', () =
         expect(stubs.recordStoryBeat.mock.calls[0][1]).toBe('epilogue.names');
     });
 });
+
+/**
+ * A4-7c, Evensong (#6903): the square hands it to Evensong, which tells it
+ * on the town's own map, records it and sends the player back
+ * (`evensong-region-cutscene.spec.ts`). Only when the town's painting will
+ * not load does the square tell it over `partner-town-dusk` (`playEvensong`),
+ * as before, and record it itself.
+ */
+describe('HubWorldScene hub-enter moment — A4-7c goes to Evensong', () => {
+    function evensongScene(opts: { townLoads: boolean; lantern: string | null }) {
+        const made = makeScene({ held: ['act1.awakening', 'act1.tutorial'] });
+        const told = new Error('told by playEvensong');
+        Object.assign(made.scene, {
+            raiseStoryMoment: vi.fn(async () => ({ beat: { id: 'epilogue.evensong' } })),
+            handOffRegionStory: vi.fn(async () => opts.townLoads),
+            playAct2Square: vi.fn(async () => undefined),
+            recordStoryBeat: vi.fn(async () => undefined),
+            // `playEvensong` reads Reduce motion first off the context it is handed.
+            act4Context: vi.fn(() => ({
+                script: new StoryScript({ instant: (key: string) => key }, {
+                    hero: { species: 'Pikachu', dexNo: 25, name: 'Hero' },
+                    partner: { species: 'Eevee', dexNo: 133, name: 'Partner' },
+                }),
+                speciesName: (species: string) => species,
+                reducedMotion: () => {
+                    throw told;
+                },
+            })),
+        });
+        Object.assign((made.scene as unknown as { storyState: object }).storyState, {
+            getChoice: vi.fn(async (id: string) => (id === 'blank-lantern' ? opts.lantern : null)),
+        });
+        const stubs = made.scene as unknown as Record<'handOffRegionStory' | 'playAct2Square' | 'recordStoryBeat' | 'act4Context', ReturnType<typeof vi.fn>>;
+        return { scene: made.scene, stubs, told };
+    }
+
+    it('hands it to Evensong with the `blank-lantern` answer, and neither plays nor records it in the square', async () => {
+        const { scene, stubs } = evensongScene({ townLoads: true, lantern: 'song' });
+        expect(await enterSquare(scene)).toBe('epilogue.evensong');
+        expect(stubs.handOffRegionStory).toHaveBeenCalledOnce();
+        expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: 'song' });
+        expect(stubs.playAct2Square).not.toHaveBeenCalled();
+        expect(stubs.recordStoryBeat).not.toHaveBeenCalled();
+    });
+
+    it('hands a save that never answered the lantern (or answered something else) over with none', async () => {
+        for (const lantern of [null, 'bell']) {
+            const { scene, stubs } = evensongScene({ townLoads: true, lantern });
+            await enterSquare(scene);
+            expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: null });
+        }
+    });
+
+    it("tells it over the painting (`playEvensong`) and records it here when the town's painting will not load", async () => {
+        const { scene, stubs, told } = evensongScene({ townLoads: false, lantern: 'fit' });
+        expect(await enterSquare(scene)).toBe('epilogue.evensong');
+        expect(stubs.handOffRegionStory.mock.calls[0][0]).toEqual({ beat: 'epilogue.evensong', lantern: 'fit' });
+        expect(stubs.playAct2Square).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat).toHaveBeenCalledOnce();
+        expect(stubs.recordStoryBeat.mock.calls[0][1]).toBe('epilogue.evensong');
+        // The telling it hands the square is the painting's, on the square's Act 4 context.
+        const [, play] = stubs.playAct2Square.mock.calls[0] as [unknown, (ctx: unknown) => Promise<void>];
+        const squareCtx = { scene: 'the square' };
+        await expect(play(squareCtx)).rejects.toBe(told);
+        expect(stubs.act4Context).toHaveBeenCalledWith(squareCtx);
+    });
+});
