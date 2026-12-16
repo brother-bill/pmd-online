@@ -8499,7 +8499,7 @@
                 "notesHeading": "Conviene saber",
                 "note": {
                     "ranges": "Un rango significa que cada piso sortea su propio número dentro de él.",
-                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo guarda sus propios objetos y trampas, además de las cantidades de arriba.",
+                    "shopFirst": "Cada piso sortea primero una Tienda de Kecleon, y un piso con tienda nunca tiene Casa Monstruo. Una Casa Monstruo es una sala con sus propios objetos, además de las cantidades de arriba, y también trampas donde el piso pone trampas, así que una sala llena de objetos es la señal. Entra en ella y sus Pokémon caen desde arriba.",
                     "money": "Más o menos el {{percent}}% de lo que hay en el suelo son montones de Poké.",
                     "terrain": "Los lagos y ríos son el agua, la lava o el abismo de la propia mazmorra. Solo sustituyen roca, así que nunca inundan una sala ni el camino a la escalera.",
                     "hiddenStairs": "Nunca hay escalera oculta en el piso anterior a un jefe.",

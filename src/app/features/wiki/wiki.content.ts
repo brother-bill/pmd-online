@@ -37,6 +37,7 @@ import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.ge
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
+import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
@@ -775,6 +776,22 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
 };
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
+
+/**
+ * The first dungeon, in story order, whose floors can hold a Monster House
+ * (`buildsMonsterHouses`: the floor profile's own chance), so the line below
+ * says where they start from the same number the generator reads.
+ */
+const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
+    .sort((a, b) => a.index - b.index)
+    .find(def => buildsMonsterHouses(def));
+
+/** What a Monster House is, where they start, and how to spot one (Discord 2026-12-11). */
+const MONSTER_HOUSE_LINE =
+    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
+    'one room strewn with items, the bait, with traps among them where the floor lays traps. ' +
+    'Step in and its Pokémon drop in from above, and they are there before you act again. ' +
+    'A floor with a Kecleon shop never has one.';
 
 /** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
@@ -2368,7 +2385,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
-                'Monster Houses: a room full of enemies that wakes all at once.',
+                MONSTER_HOUSE_LINE,
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',

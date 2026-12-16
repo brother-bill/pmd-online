@@ -4,6 +4,7 @@ import { act1GateLine } from '../../../../../story/config/act1-leads.config';
 import type { GateRow, GateTranslate } from '../../dungeon-select-dialog/gate-rows';
 import type { EntryInfo } from '../../dungeon-select-dialog/gate-info';
 import { REGION_ICON_IDS, type RegionIconId } from '../../../../../../shared/components/region-icon/region-icon.types';
+import { buildsMonsterHouses } from '../../../../lib/dungeon-generator/floor-generation-profile';
 
 /**
  * The Set Out Exploring gate's detail pane, resolved (doc 69 §4 [P], ticket
@@ -280,7 +281,7 @@ export function gateDetail(input: GateDetailInput): GateDetail {
                 ? { key: 'cleared', text: t('set_out.detail.kicker.cleared') }
                 : { key: 'new', text: t('set_out.detail.kicker.new') },
         );
-        const flags = [flag(t, 'monster-house')];
+        const flags = buildsMonsterHouses(row.def) ? [flag(t, 'monster-house')] : [];
         if (input.storyHere) flags.push(flag(t, 'story'));
         if (input.sideTripOfAct) flags.push(flag(t, 'side-trip', input.sideTripOfAct));
         const leadLine = act1GateLine(row.def.id, row.cleared);

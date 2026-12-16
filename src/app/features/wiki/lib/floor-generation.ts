@@ -99,8 +99,9 @@ export function buriedItemCount(props: FloorProperties): CountRange {
 }
 
 /**
- * Traps and Wonder Tiles outside a Monster House and a room feature's island:
- * half the density up to just under it, capped.
+ * The floor's own traps and Wonder Tiles: half the density up to just under
+ * it, capped. A Monster House's traps come on top (and only where the floor
+ * lays traps at all); the floor's own may also land inside the house.
  */
 export function trapCount(props: FloorProperties): CountRange {
     const density = props.trap_density;
@@ -130,10 +131,10 @@ export const LAST_FIXED_FLOOR_ROOM_ID = 0x6e;
 
 /**
  * The Monster House chance a floor really gets: its setting, or 0 on a floor
- * the generator counts as fixed. Today's profile carries `fixed_room_id: 1`,
- * so every floor is one and no Monster House is ever built; the page says
- * so rather than print the setting, and says the setting again the day
- * that changes.
+ * the generator counts as fixed. The profile carried `fixed_room_id: 1`
+ * until generator 18, so every floor was one and no Monster House was ever
+ * built, and the page said so. It carries 0 now and the page prints the
+ * setting; the guard stays so a fixed id can never be printed as a chance.
  */
 export function monsterHouseChance(props: FloorProperties): number {
     const fixed = props.fixed_room_id > 0 && props.fixed_room_id <= LAST_FIXED_FLOOR_ROOM_ID;

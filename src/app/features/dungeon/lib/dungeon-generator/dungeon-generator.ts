@@ -151,7 +151,12 @@ export class DungeonGenerator {
             floor: 1,
             rescue_floor: 1,
             n_floors_plus_one: 4,
-            nonstory_flag: true,
+            // Read for one thing: whether a Monster House lays traps among its
+            // items. EoS clears it in the story dungeons before Dark Hill, whose
+            // houses hold items alone; here a floor that lays no traps
+            // (`BALANCE.floorHazardsByDL`, the first dungeons) gets a house
+            // with none either, and every other floor a house with them.
+            nonstory_flag: floorProps.trap_density > 0,
             mission_destination: new MissionDestinationInfo(),
             dungeon_objective: DungeonObjectiveType.OBJECTIVE_NORMAL,
             guaranteed_item_id: 0,

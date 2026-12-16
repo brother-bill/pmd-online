@@ -199,8 +199,14 @@ describe('R81 on the real floors', () => {
                 const flags = built.tiles[tile!.x][tile!.y].spawn_or_visibility_flags;
                 expect(flags.f_monster || flags.f_item || flags.f_trap || flags.f_stairs, where).toBe(false);
                 if (placement!.spawnRoom) {
-                    const nearParty = party.some(p => Math.max(Math.abs(p.x - tile!.x), Math.abs(p.y - tile!.y)) <= 1);
-                    expect(nearParty, `${where}: inside the party's ring`).toBe(false);
+                    const ring = (at: { x: number; y: number }) => party.some(p => Math.max(Math.abs(p.x - at.x), Math.abs(p.y - at.y)) <= 1);
+                    // Inside the ring only when the room has no free tile
+                    // outside it: `storyObjectTiles`' relaxed pool. Since
+                    // generator 18 one floor here is such a room (spacial-rift
+                    // 12F, seed 103956: spawn and stairs share a small room).
+                    const claimed = new Set([...built.state.getStairLocations(), ...built.state.getShopTiles(), ...built.state.getShopDoorTiles()].map(at => `${at.x},${at.y}`));
+                    const clearOfRing = storyObjectTiles(built.tiles, placement!.room, exit, { claimed }).some(at => !ring(at));
+                    expect(ring(tile!) && clearOfRing, `${where}: inside the party's ring with a tile clear of it`).toBe(false);
                 }
             }
         });
