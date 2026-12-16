@@ -124,7 +124,7 @@ import {
     addCombatBonus,
     getDefaultMoveset,
     canEnterTile,
-    traversalOf,
+    statusTraversal,
     resolveWeatherVerdicts,
     weatherSetterVerdicts,
     hasStatus,
@@ -339,7 +339,7 @@ import {
     WeatherOverlayLayer,
     ensureWeatherTexture,
 } from '../lib/weather/weather-overlay';
-import { canTarget, DarknessLayer, isVisible } from '../lib/visibility';
+import { canTarget, cutsSight, DarknessLayer, isVisible } from '../lib/visibility';
 import { StoryStateService } from '../../story/services/story-state.service';
 import { StoryDirectorService } from '../../story/services/story-director.service';
 import { STORY_GUESTS, storyGuestFor, storyGuestLoadAnimations, storyGuestOnFloor, type StoryGuestBeat, type StoryGuestDef } from './story-guests';
@@ -3996,7 +3996,10 @@ export class DungeonScene extends BaseScene {
             // `adapter`, never `this.playerAdapter`: the body outlives a
             // teardown (a leader switch, the results), and a step tried in
             // that gap read the stats of no leader at all
-            canEnterTile(tileType, traversalOf(adapter.stats), secondaryKind, breakable, impassable),
+            // `statusTraversal`, the engine's own read: a Slipped leader
+            // steps onto water and an Exposed Ghost leader into no wall,
+            // exactly as `isWalkableFor` lets its allies and foes.
+            canEnterTile(tileType, statusTraversal(adapter), secondaryKind, breakable, impassable),
         );
 
         if (bossFloor) {
@@ -14943,17 +14946,16 @@ export class DungeonScene extends BaseScene {
         const terrain = this.dungeonTurnStore.terrainData();
         // Two ways to need a mask, and the second is about the POKÉMON rather
         // than the floor: Blinker (doc 30 §1.1, G4d) cuts the leader's sight
-        // to one tile on a floor with no darkness at all, so the mask has to
-        // mount for it and come down again when it wears off. Read off the
-        // leader's snapshot for the same reason the minimap reads it there —
-        // the party sees what the leader sees, so nobody else's blindness
-        // can mount one. Still a store signal either way, which is what keeps
-        // "is there a mask" answerable without a floor rebuild.
-        const blinded = this.dungeonTurnStore
-            .entities()
-            .find(e => e.isPlayer)
-            ?.statuses?.some(status => status.type === 'blinker') === true;
-        const dark = blinded || this.dungeonTurnStore.floorDarkness() !== 'none';
+        // to one tile on a floor with no darkness at all, and Dropeye (the
+        // Dropeye Seed, doc 06 §3.12) to the hallway box, so the mask has to
+        // mount for either and come down again when it wears off
+        // (`cutsSight`). Read off the leader's snapshot for the same reason
+        // the minimap reads it there — the party sees what the leader sees,
+        // so nobody else's blindness can mount one. Still a store signal
+        // either way, which is what keeps "is there a mask" answerable
+        // without a floor rebuild.
+        const eyesCut = cutsSight(this.dungeonTurnStore.entities().find(e => e.isPlayer)?.statuses);
+        const dark = eyesCut || this.dungeonTurnStore.floorDarkness() !== 'none';
         const size = terrain ? `${terrain.length}x${terrain[0]?.length ?? 0}` : null;
 
         if (!dark || !terrain || !size) {

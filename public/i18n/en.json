@@ -10094,7 +10094,9 @@
                 "wideGuard": "Moves that reach more than one body are turned away.",
                 "quickGuard": "Moves used from more than a tile away are turned away.",
                 "craftyShield": "Status moves from other Pokémon are turned away.",
-                "matBlock": "Damaging moves from other Pokémon are turned away."
+                "matBlock": "Damaging moves from other Pokémon are turned away.",
+                "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
+                "slip": "Walks on water. Lava and chasms stay closed."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -20004,6 +20006,14 @@
                 "matBlock": {
                     "applied": "{{name}} is sheltered behind a mat!",
                     "expired": "{{name}}'s Mat Block wore off!"
+                },
+                "dropeye": {
+                    "applied": "{{name}}'s vision went dim!",
+                    "expired": "{{name}} can see clearly again!"
+                },
+                "slip": {
+                    "applied": "{{name}} can walk on water!",
+                    "expired": "{{name}} can no longer walk on water."
                 }
             },
             "move": {
@@ -20672,7 +20682,9 @@
                 "wideGuard": "Wide Guard",
                 "quickGuard": "Quick Guard",
                 "craftyShield": "Crafty Shield",
-                "matBlock": "Mat Block"
+                "matBlock": "Mat Block",
+                "dropeye": "Dropeye",
+                "slip": "Slip"
             }
         },
         "pit": {

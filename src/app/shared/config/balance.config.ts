@@ -3730,6 +3730,20 @@ export const BALANCE = {
     blinkerTurns: 15,
     blinkerSightTiles: 1,
     /**
+     * Dropeye (the Dropeye Seed, a lookalike, doc 06 §3.12): the leader's
+     * sight is the hallway box everywhere, rooms included, for Explorers of
+     * Sky's 40-49 turns (`DROPEYE_TURN_RANGE`, [40, 50)). On a dark floor
+     * the box is the floor's own (`darknessSightTiles`); on a floor with no
+     * darkness it is `dropeyeSightTiles`, Sky's 2 for a floor whose range is
+     * unset (`GetVisibilityRange`). The map stays: Sky blacks the minimap
+     * out for Blinker alone.
+     *
+     * Slip (the Slip Seed) has no number here: Sky's `SLIP_TURN_RANGE` is
+     * 127, its "infinite", so it lasts until the floor ends.
+     */
+    dropeyeTurns: { min: 40, max: 49 },
+    dropeyeSightTiles: 2,
+    /**
      * Terrified: the holder is too frightened to attack. Status moves still
      * work, which is the exact inverse of Taunt and folds into the same gate.
      * Short, because a Terrified team leader can do nothing but walk.

@@ -69,10 +69,11 @@ import {
     countsAsAsleep,
     isAsleep,
     isBlinded,
-    isExposed,
+    hasDropeye,
     isHealBlocked,
     isRooted,
     statusBeamKey,
+    statusTraversal,
     walkBlocker,
     statusUnaffectedMessage,
     tauntBlocksMove,
@@ -5327,12 +5328,15 @@ export class TurnEngine implements TurnEngineContext {
      * Which liquid a dungeon's secondary tiles are is set by the scene
      * (fire-themed → lava, everything else → water).
      *
-     * Exposed (doc 30 §1.1, G4d) is the one STATUS that reaches terrain: a
-     * Ghost that has been seen stops phasing through walls. It is applied to
-     * the traversal here rather than written into `stats.traversal`, because
-     * that field is memoized off species and ability and is meant to outlive
-     * any one floor — a status must never be able to bake itself into it.
-     * Only `walls` moves; a Ghost keeps its water and its lava.
+     * Two STATUSES reach terrain, both through `statusTraversal`: Exposed
+     * (doc 30 §1.1, G4d), a Ghost that has been seen stops phasing through
+     * walls (only `walls` moves; it keeps its water and its lava), and Slip
+     * (the Slip Seed, doc 06 §3.12) lets its holder onto water, never lava
+     * or a chasm. They are applied over the traversal rather than written
+     * into `stats.traversal`, because that field is memoized off species
+     * and ability and is meant to outlive any one floor — a status must
+     * never be able to bake itself into it. The scene's check on the
+     * leader's own step reads the same function.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
      * `canEnterTile`): it breaks a wall rather than standing in one, so
@@ -5342,11 +5346,9 @@ export class TurnEngine implements TurnEngineContext {
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return false;
-        const traversal = traversalOf(entity.stats);
-        const seen = isExposed(entity) && traversal.walls;
         return canEnterTile(
             tile.type,
-            seen ? { ...traversal, walls: false } : traversal,
+            statusTraversal(entity),
             this.secondaryTerrain,
             false,
             tile.impassable,
@@ -8658,13 +8660,18 @@ export class TurnEngine implements TurnEngineContext {
         // `visibleTiles` takes a single viewer position because the party
         // sees what the leader sees, so a blinded ally has nothing to hide.
         const blinded = isBlinded(this.playerAdapter);
-        if (!blinded && (darkness === 'none' || this.store.floorLit?.())) return null;
+        // Dropeye (the Dropeye Seed, doc 06 §3.12) is the same kind of rule,
+        // milder: the hallway box everywhere, the lit room gone, a lit or
+        // undarkened floor darkened. It too is the leader's alone.
+        const dropeye = hasDropeye(this.playerAdapter);
+        if (!blinded && !dropeye && (darkness === 'none' || this.store.floorLit?.())) return null;
         const terrain = this.store.terrainData();
         if (!terrain) return null;
         return visibleTiles(
             {
                 darkness,
                 blinded,
+                dropeye,
                 lit: this.store.floorLit?.(),
                 width: terrain.length,
                 height: terrain[0]?.length ?? 0,

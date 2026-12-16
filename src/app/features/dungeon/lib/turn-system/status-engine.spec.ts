@@ -388,6 +388,8 @@ describe('StatusEngine', () => {
                 'healBlock',
                 'gastroAcid',
                 'destinyBond',
+                // The Dropeye Seed's state (#6643): timed, 40-49 turns.
+                'dropeye',
             ]);
         });
 
@@ -440,6 +442,10 @@ describe('StatusEngine', () => {
                 'quickGuard',
                 'craftyShield',
                 'matBlock',
+                // The Slip Seed's state (#6643): a way across water, untimed
+                // until the floor ends, and a tile that took it off a walker
+                // on water would strand it there.
+                'slip',
             ]);
         });
 
