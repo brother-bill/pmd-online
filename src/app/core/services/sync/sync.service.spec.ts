@@ -12,6 +12,7 @@ import { ReconcileLease } from './reconcile-lease';
 import { SavePushedEvents } from './save-pushed';
 import { writeLastSynced } from './last-synced';
 import { SAVE_REVISION_KEY, readAdoptedRevision, writeAdoptedRevision } from './save-revision';
+import type { SaveTooLargeError } from './save-too-large';
 import { PAGE_RELOAD } from '../../../shared/lib/page/page-reload';
 import { SAVE_SYNC } from '../../../shared/config/balance.config';
 import { TransferNoticeService } from '../transfer/transfer-notice.service';
@@ -918,12 +919,18 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
             return saveCalls().filter(call => call.method === 'PUT');
         }
 
+        /** What the reports carried, in order. */
+        let reported: unknown[] = [];
+
         /** Every report the service files, by where; `reportRejection` is curried. */
         function spyReports(): string[] {
             const where: string[] = [];
+            reported = [];
             vi.spyOn(TestBed.inject(CrashReportService), 'reportRejection').mockImplementation(at => {
                 where.push(at);
-                return () => undefined;
+                return (error: unknown) => {
+                    reported.push(error);
+                };
             });
             return where;
         }
@@ -1007,6 +1014,10 @@ describe('SyncService reconciliation (doc 09 §2)', () => {
             expect(puts()).toHaveLength(1);
             expect(notices.notice()?.key).toBe('transfer.sync.tooLarge');
             expect(reports).toEqual(['sync/save-too-large']);
+            // The report names the field, so the next one needs no production read (PMD-ONLINE-CV).
+            const error = reported[0] as SaveTooLargeError;
+            expect(error.fields).toEqual([`profile.teamName (max ${SAVE_LIMITS.teamNameMax})`]);
+            expect(error.message).toContain(`at profile.teamName (max ${SAVE_LIMITS.teamNameMax})`);
         });
 
         it('keeps a malformed save a plain failed push, not a size notice', async () => {
