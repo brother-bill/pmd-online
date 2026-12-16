@@ -1117,6 +1117,13 @@ export class TurnEngine implements TurnEngineContext {
     onMoveTaught?: (entity: DungeonEntity) => void;
 
     /**
+     * A Dough Seed was eaten on the player's side (`runLookalikeEffect`):
+     * the scene arms the next floor's extra Poké. False where the seed does
+     * nothing (Aegis Cave) or the scene armed nothing.
+     */
+    onDoughSeedEaten?: () => boolean;
+
+    /**
      * A move switched a party body's forme (`changeForme`; Relic Song): the
      * scene redraws its sprite in the forme's art and keeps the forme for
      * the rest of the run. The body's numbers have already changed.
@@ -9292,6 +9299,7 @@ export class TurnEngine implements TurnEngineContext {
             learnLevelUpMoves: (entity, oldLevel, newLevel) =>
                 this.learnLevelUpMoves(entity, oldLevel, newLevel),
             moveTaught: entity => this.onMoveTaught?.(entity),
+            eatDoughSeed: () => this.onDoughSeedEaten?.() ?? false,
             stageRosterTeach: (entity, move) =>
                 this.onStageRosterTeach ? this.onStageRosterTeach(entity, move) : Promise.resolve(true),
         };
