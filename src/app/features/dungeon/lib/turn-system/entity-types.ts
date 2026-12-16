@@ -723,6 +723,13 @@ export interface TurnEngineContext {
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**
+     * MP: true on a party floor, on the floor host's game as on the others
+     * (`isMpPuppet` is the non-host half). Opportunist (#6486, part 12)
+     * reads it: a raise worked out on one game reaches the others as a
+     * number, which a holder there never sees. Absent: a solo floor.
+     */
+    partyFloor?(): boolean;
+    /**
      * A mission objective staged on THIS floor is still unfinished, so its
      * exit staircase asks before leaving (owner 2026-10-05).
      */

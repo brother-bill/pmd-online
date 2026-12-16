@@ -109,8 +109,15 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     }
     assert.ok(!row('Corrosion').reliant.some(body => body.name === 'Salandit'));
     assert.ok(!row('Toxic Debris').reliant.some(body => body.name === 'Glimmet'));
-    // Not built yet: Defiant, the most common ability left that does nothing.
-    assert.equal(row('Defiant').state, 'inert');
+    // And the answers to a stat change (#6486, part 12): Defiant and
+    // Competitive were the most common abilities left that did nothing, and
+    // the Gothita line held Competitive with nothing else that worked.
+    for (const name of ['Defiant', 'Competitive', 'Opportunist', 'Full Metal Body', 'Guard Dog']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Competitive').reliant.some(body => body.name === 'Gothita'));
+    // Not built yet: Honey Gather, the most common ability left that does nothing.
+    assert.equal(row('Honey Gather').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

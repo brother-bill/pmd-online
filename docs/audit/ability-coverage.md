@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **152** abilities, held by 1107 bodies (998 in game).
+- Works: **157** abilities, held by 1117 bodies (1004 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **14** abilities, held by 18 bodies (9 in game).
-- Does nothing: **46** abilities, held by 76 bodies (39 in game).
+- Does nothing: **41** abilities, held by 66 bodies (33 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **65** species and formes (31 in game) have no ability that does anything.
+- **59** species and formes (28 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,8 +40,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Defiant | 5 | 3 | 4 | 1 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
-| Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
 | Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
@@ -73,13 +71,10 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
-| Full Metal Body | 7 | 0 | 1 | 1 | Solgaleo | Prevents other Pokemon from lowering this Pokemon's stat stages. |
 | Grassy Surge | 7 | 0 | 1 | 1 | Tapu Bulu | On switch-in, this Pokemon summons Grassy Terrain. |
-| Guard Dog | 9 | 0 | 1 | 0 | Mabosstiff | Immune to Intimidate. Intimidated: +1 Attack. Cannot be forced to switch out. |
 | Hadron Engine | 9 | 0 | 1 | 1 | Miraidon | On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x. |
 | Magician | 6 | 0 | 1 | 1 | Hoopa | If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack. |
 | Misty Surge | 7 | 0 | 1 | 1 | Tapu Fini | On switch-in, this Pokemon summons Misty Terrain. |
-| Opportunist | 9 | 0 | 1 | 1 | Espathra | When an opposing Pokemon has a stat stage raised, this Pokemon copies the effect. |
 | Pickpocket | 5 | 0 | 1 | 0 | Shroodle | If this Pokemon has no item and is hit by a contact move, it steals the attacker's item. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
@@ -112,7 +107,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 | Ability | In game | Dex | Reliant | Why |
 |---|---|---|---|---|
-| Frisk | 18 | 19 | 5 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
+| Frisk | 18 | 19 | 1 | All it does is reveal a foe's held item, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
 | Anticipation | 9 | 9 | 2 | All it does is warn of a foe's moves, and nothing in a dungeon acts on such a warning. Explorers of Sky gave it no use either. |
 | Illuminate | 7 | 8 | 0 | Spawning a wild Pokémon needs the asynchronous, host-only summon path, and this fires in the middle of a damage roll that cannot wait for it. |
 | Forewarn | 6 | 6 | 0 | All it does is reveal a foe's move, and nothing in a dungeon acts on that. Explorers of Sky gave it no use either. |
@@ -131,8 +126,6 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
-- **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
 - **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
@@ -164,13 +157,10 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
-- **Full Metal Body**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Prevents other Pokemon from lowering this Pokemon's stat stages."
 - **Grassy Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Grassy Terrain."
-- **Guard Dog**: does nothing; held by 0 species met in game (1 in the dex). Main series: "Immune to Intimidate. Intimidated: +1 Attack. Cannot be forced to switch out."
 - **Hadron Engine**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x."
 - **Magician**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack."
 - **Misty Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Misty Terrain."
-- **Opportunist**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When an opposing Pokemon has a stat stage raised, this Pokemon copies the effect."
 - **Pickpocket**: does nothing; held by 0 species met in game (1 in the dex). Main series: "If this Pokemon has no item and is hit by a contact move, it steals the attacker's item."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
@@ -194,7 +184,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 46 abilities that do nothing, most common first: Defiant, Competitive, Honey Gather, Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 41 abilities that do nothing, most common first: Honey Gather, Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Magician, Misty Surge, Pickpocket, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 14 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -214,9 +204,6 @@ Every ability they hold does nothing or is declined.
 | **Cofagrigus** | Mummy |
 | **Zorua** | Illusion |
 | **Zoroark** | Illusion |
-| **Gothita** | Frisk, Competitive |
-| **Gothorita** | Frisk, Competitive |
-| **Gothitelle** | Frisk, Competitive |
 | Reshiram | Turboblaze |
 | Zekrom | Teravolt |
 | **Aegislash** | Stance Change |
@@ -233,7 +220,6 @@ Every ability they hold does nothing or is declined.
 | Tapu Lele | Psychic Surge |
 | Tapu Bulu | Grassy Surge |
 | Tapu Fini | Misty Surge |
-| Solgaleo | Full Metal Body |
 | **Yamper** | Ball Fetch |
 | **Cramorant** | Gulp Missile |
 | **Runerigus** | Wandering Spirit |
@@ -242,7 +228,6 @@ Every ability they hold does nothing or is declined.
 | **Morpeko** | Hunger Switch |
 | **Duraludon** | Light Metal, Heavy Metal |
 | **Flittle** | Anticipation, Frisk |
-| Espathra | Opportunist, Frisk |
 | **Palafin** | Zero to Hero |
 | **Tatsugiri** | Commander |
 | Great Tusk | Protosynthesis |
@@ -262,7 +247,6 @@ Every ability they hold does nothing or is declined.
 | Miraidon | Hadron Engine |
 | Walking Wake | Protosynthesis |
 | Iron Leaves | Quark Drive |
-| Ogerpon | Defiant |
 | **Gouging Fire** | Protosynthesis |
 | **Raging Bolt** | Protosynthesis |
 | Iron Boulder | Quark Drive |
@@ -379,11 +363,13 @@ Every ability they hold does nothing or is declined.
 | Storm Drain | Works | 4 | 4 |
 | Sweet Veil | Works | 4 | 4 |
 | Tinted Lens | Works (damage roll) | 4 | 4 |
+| Defiant | Works | 3 | 4 |
 | Download | Works (damage roll) | 3 | 4 |
 | Reckless | Works (damage roll) | 3 | 4 |
 | Scrappy | Works (damage roll) | 3 | 4 |
 | Anger Point | Works | 3 | 3 |
 | Arena Trap | Works | 3 | 3 |
+| Competitive | Works | 3 | 3 |
 | Filter | Works (damage roll) | 3 | 3 |
 | Iron Barbs | Works | 3 | 3 |
 | Magma Armor | Works | 3 | 3 |
@@ -458,8 +444,11 @@ Every ability they hold does nothing or is declined.
 | Dauntless Shield | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
 | Drizzle | Works | 0 | 1 |
+| Full Metal Body | Works | 0 | 1 |
 | Grim Neigh | Works | 0 | 1 |
+| Guard Dog | Works | 0 | 1 |
 | Intrepid Sword | Works | 0 | 1 |
+| Opportunist | Works | 0 | 1 |
 | Poison Puppeteer | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
 | Slow Start | Works | 0 | 1 |

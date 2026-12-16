@@ -3583,6 +3583,19 @@ export const BALANCE = {
          * contact abilities. Our pick.
          */
         cursedBodyChance: 0.12,
+        /**
+         * Defiant and Competitive (#6486, part 12): the stages of Attack (or
+         * Special Attack) the holder gains for each of its stats another
+         * Pokémon's doing lowers. The main series' two.
+         */
+        dropAnswerStages: 2,
+        /**
+         * Opportunist (#6486, part 12): a stat raise one of the holder's foes
+         * gets within this many tiles, Chebyshev, is copied onto the holder.
+         * A dungeon has no "opposing side of the field", so the reading is
+         * the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        opportunistRadius: 2,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

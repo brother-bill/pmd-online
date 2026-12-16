@@ -27,7 +27,7 @@ import { getPMDMove } from './pmd-move-adapter';
 import { resolveMovePower } from './pmd-move-power';
 import { clampMoveRank, moveRankStep, rankedPower } from './move-ranks';
 import { PMD_MOVE_OVERRIDES, PMD_VARIABLE_DAMAGE } from './pmd-move-overrides';
-import { getPMDAbilityMechanic } from './pmd-ability-effects';
+import { getPMDAbilityMechanic, getPMDAbilityMechanics } from './pmd-ability-effects';
 
 /**
  * The rankable moves whose power `@smogon/calc` works out from the move's
@@ -605,8 +605,13 @@ function computePMDDamage(
 
     // 5. PMD Intimidate is a flat defender-side physical reduction (NOT the
     // mainline on-entry Attack drop — which @smogon/calc, being a single-
-    // turn calculator, never applies at all).
-    if (isPhysical && defenderHas('intimidate')) {
+    // turn calculator, never applies at all). Guard Dog's hits are not cut
+    // (#6486, part 12: its "immune to Intimidate", read against this flat
+    // cut, since there is no drop here for it to turn away).
+    const intimidateImmune = attackerAbilities.some(name =>
+        getPMDAbilityMechanics(name).some(mechanic => mechanic.kind === 'intimidateImmunity'),
+    );
+    if (isPhysical && defenderHas('intimidate') && !intimidateImmune) {
         penalizedDamage *= INTIMIDATE_PHYS_MULTIPLIER;
         traced('intimidate', INTIMIDATE_PHYS_MULTIPLIER);
     }

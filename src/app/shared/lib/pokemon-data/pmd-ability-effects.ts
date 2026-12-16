@@ -110,7 +110,8 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  *     bug): pinch quartet (Blaze/Torrent/Overgrow/Swarm ×2 under 25% HP),
  *     Guts (×2 physical while statused), Marvel Scale (÷1.5 physical while
  *     statused), Intimidate (×0.8 incoming physical — PMD's flat effect,
- *     not mainline's on-entry drop). Engine-side HP gates (Defeatist,
+ *     not mainline's on-entry drop, and never on a Guard Dog attacker's
+ *     hit). Engine-side HP gates (Defeatist,
  *     Multiscale) work because combat-resolver now passes both HP fractions.
  *     Huge Power and Pure Power are Explorers of Sky's roll, not the calc's
  *     ×2: the resolver draws `hugePowerChance` for a holder's physical hit
@@ -313,6 +314,35 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * (`TurnEngine.layAbilityTrap`). It is not in the floor's seed, so a
  * floor resumed from a quicksave, rebuilt from that seed, comes back
  * without it.
+ *
+ * ## Answers to a stat change
+ *
+ * Defiant and Competitive (`dropAnswer`) and Opportunist (`copyFoeRaise`)
+ * are read at the end of the stage path every move and every ability's
+ * stat change takes (`CombatResolver.applyStageSteps`), off the changes
+ * that LANDED there: a drop Clear Body, Full Metal Body, a veil or Mist
+ * kept off is no drop, and a raise Contrary turned into a drop is one.
+ * Defiant's rise goes back through the same path with the holder as its
+ * source, so Simple doubles it, Contrary turns it into a drop, and it can
+ * never set itself off again; it is added to the target's own deltas, so
+ * it rides the strike's result (or `reportEnemyBoosts`) to the other copies
+ * as the drop does. "A foe" is a body on the other side (`isEnemy`).
+ * Opportunist's copy is the raise as it landed on the foe, put on the
+ * holder through the same path, and a copy is never copied again, so two
+ * holders cannot feed each other. It reaches only a holder this game owns,
+ * and only on a solo floor (`TurnEngineContext.partyFloor`): on a party
+ * floor a raise is worked out on one player's game and told to the others
+ * as a number, so a holder on the other games would never see it.
+ *
+ * Guard Dog's main-series half, "Intimidate raises its Attack", has
+ * nothing to answer here: Intimidate is pmd-damage's flat cut to the
+ * physical hits its holder takes, not a drop. So the cut does not apply to
+ * a Guard Dog holder's hits (`intimidateImmunity`). Its other half, that it
+ * cannot be forced out, is the moves that move a body off its tile
+ * (`moveAnchor`): Roar, Whirlwind, Dragon Tail, Circle Throw and Fling are
+ * refused where Suction Cups refuses them. Unlike Suction Cups it does not
+ * hold against a warp trap, an item or its own Teleport, since none of
+ * those is another Pokémon's move.
  *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
@@ -785,7 +815,41 @@ export type PMDAbilityMechanic =
      * tile can take one (Toxic Debris). Read in `reactToHit`, laid by the
      * turn engine (`TurnEngine.layAbilityTrap`). Reads no RNG.
      */
-    | { kind: 'hitLaysTrap'; trap: 'Poison' };
+    | { kind: 'hitLaysTrap'; trap: 'Poison' }
+    /*
+     * Answers to a stat change (#6486, part 12): see "Answers to a stat
+     * change" in the header.
+     */
+    /**
+     * For each of the holder's stats a foe's doing lowers (a drop that
+     * landed, its movement speed included), `stat` rises by `stages`
+     * (Defiant's Attack, Competitive's Special Attack). Read at the end of
+     * the stage path every move takes (`CombatResolver.applyStageSteps`,
+     * through `abilityDropAnswers`), so Simple and Contrary scale the rise
+     * as they scale any other. Reads no RNG.
+     */
+    | { kind: 'dropAnswer'; stat: 'atk' | 'spa'; stages: number }
+    /**
+     * When a foe of the holder within `radius` tiles gets a stat raise, the
+     * holder gets the same raise, once, and a copy is never copied again
+     * (Opportunist). Solo floors only. Read where `dropAnswer` is
+     * (`abilityRaiseCopiers`). Reads no RNG.
+     */
+    | { kind: 'copyFoeRaise'; radius: number }
+    /**
+     * Intimidate's flat cut to physical damage does not apply to the
+     * holder's hits (Guard Dog). A pmd-damage step (`intimidateCuts`).
+     */
+    | { kind: 'intimidateImmunity' }
+    /**
+     * Another Pokémon's move cannot move the holder from its tile: Roar,
+     * Whirlwind, Dragon Tail, Circle Throw, a Fling of it (Guard Dog). Read
+     * where those moves are refused (`CombatResolver.blowRefusal`, the
+     * Fling's throw, through `abilityHoldsAgainstMoves`). A warp trap, an
+     * item and its own moves still move it, where `warpImmunity` holds
+     * against them all.
+     */
+    | { kind: 'moveAnchor' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -864,6 +928,13 @@ const STRIKE_LANDS = (which: string): string => `When ${which} damages another P
 
 /** Shield Dust's answer to a `strikeStatus`, which it refuses as it does a move's extra effect. */
 const SHIELD_DUST_REFUSES = 'A target with Shield Dust is not affected.';
+
+/**
+ * Defiant and Competitive, one line for the two (`dropAnswer`). Intimidate
+ * here is pmd-damage's flat cut, not a drop, so it never sets them off.
+ */
+const DROP_ANSWER_LINE = (stat: string): string =>
+    `For each of its stats a foe lowers, its ${stat} rises by ${stagesText(ABILITY_TUNING.dropAnswerStages * BALANCE.pmdStagesPerMainlineStage)}. A drop to its movement speed counts, and so does a raise a foe gives it that Contrary turns into a drop. A drop it makes itself does not, nor one that is kept off. Intimidate here is a flat cut to the damage of physical hits, not a drop, so it does not set it off.`;
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -2089,6 +2160,34 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description:
             "In a solo run, when a wild Pokémon with it survives a physical hit from the player's team, a Poison Trap, already seen, appears on the attacker's tile, unless that tile is not plain floor or already holds a trap, an item or stairs. A floor's traps catch only the player's team, so on the player's team it does nothing, and on a party floor it does nothing either.",
         mechanic: { kind: 'hitLaysTrap', trap: 'Poison' },
+    },
+    Defiant: {
+        name: 'Defiant',
+        description: DROP_ANSWER_LINE('Attack'),
+        mechanic: { kind: 'dropAnswer', stat: 'atk', stages: ABILITY_TUNING.dropAnswerStages },
+    },
+    Competitive: {
+        name: 'Competitive',
+        description: DROP_ANSWER_LINE('Special Attack'),
+        mechanic: { kind: 'dropAnswer', stat: 'spa', stages: ABILITY_TUNING.dropAnswerStages },
+    },
+    Opportunist: {
+        name: 'Opportunist',
+        description: `In a solo run, when a foe within ${ABILITY_TUNING.opportunistRadius} tiles of it has a stat raised, it gets the same raise, once; a foe moving a level faster makes it move a level faster ${FOR_A_WHILE}. A raise it copied is never copied in turn. On a party floor it does nothing.`,
+        mechanic: { kind: 'copyFoeRaise', radius: ABILITY_TUNING.opportunistRadius },
+    },
+    'Full Metal Body': {
+        name: 'Full Metal Body',
+        // Clear Body's row: the two are the same ability in the main series.
+        description: 'Other Pokémon cannot lower its stats. Its own moves still can.',
+        mechanic: { kind: 'statDropImmunity' },
+    },
+    'Guard Dog': {
+        name: 'Guard Dog',
+        description:
+            "Intimidate does not cut the damage of its physical hits. Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile. A warp trap, a warping item or its own Teleport still moves it.",
+        mechanic: { kind: 'intimidateImmunity' },
+        also: [{ kind: 'moveAnchor' }],
     },
 };
 

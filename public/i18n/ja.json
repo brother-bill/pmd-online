@@ -19261,7 +19261,9 @@
                 "entry-stats": "{{name}}の {{ability}}が とうちゃくと ともに はつどうした！",
                 "slow-start": "{{name}}は {{ability}}で ちょうしが でない！",
                 "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！",
-                "toxic-debris": "{{name}}の {{ability}}で {{target}}の あしもとに {{trap}}が のこった！"
+                "toxic-debris": "{{name}}の {{ability}}で {{target}}の あしもとに {{trap}}が のこった！",
+                "drop-answer": "{{name}}の {{ability}}で のうりょくが さがった ぶん いきおいづいた！",
+                "opportunist": "{{name}}の {{ability}}で {{source}}の のうりょくアップを まねした！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

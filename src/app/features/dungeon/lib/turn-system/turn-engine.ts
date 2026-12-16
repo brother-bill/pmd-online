@@ -9541,6 +9541,7 @@ export class TurnEngine implements TurnEngineContext {
                 this.onEnemyEffectApplied?.(enemyId, statuses, {}),
             reportEnemyBoosts: (enemyId, boosts) => this.onEnemyEffectApplied?.(enemyId, [], boosts),
             isMpPuppet: () => this.isPuppet(),
+            partyFloor: () => this.puppetEnemyPhase !== undefined,
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
             addMessage: (key, params) => this.addMessage(key, params),

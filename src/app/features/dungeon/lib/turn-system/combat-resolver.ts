@@ -101,6 +101,9 @@ import {
     abilityRollsPower,
     abilityPausesAfterMove,
     abilityResistsWarp,
+    abilityHoldsAgainstMoves,
+    abilityRaiseCopiers,
+    abilityDropAnswers,
     abilityPinchWarp,
     abilityInnardsOut,
     abilityPassesGuard,
@@ -393,6 +396,17 @@ const STAGE_KEYS: Record<string, keyof DungeonEntity['stats']['statStages']> = {
 };
 
 /** Sum `more` into `into`, key by key (two stage changes on one body). */
+/** A stage key (`statStages`'s) back to the boost key the stage path takes. */
+const STAT_OF_STAGE_KEY: Readonly<Record<string, string>> = {
+    atk: 'atk',
+    def: 'def',
+    spAtk: 'spa',
+    spDef: 'spd',
+    speed: 'spe',
+    accuracy: 'accuracy',
+    evasion: 'evasion',
+};
+
 function addDeltas(into: Record<string, number>, more: Record<string, number>): void {
     for (const [key, delta] of Object.entries(more)) into[key] = (into[key] ?? 0) + delta;
 }
@@ -1916,6 +1930,9 @@ export class CombatResolver {
                 ability: abilityNamed(target, 'warpImmunity'),
             });
         }
+        // Guard Dog: another Pokémon's move cannot force it off its tile.
+        const anchor = abilityHoldsAgainstMoves(target);
+        if (anchor) return logLine('dungeon.log.ability.suction-cups', { name: who(target), ability: anchor });
         if (isRooted(target)) return logLine('dungeon.log.status.ingrain.anchored', { name: who(target) });
         return null;
     }
@@ -4455,6 +4472,8 @@ export class CombatResolver {
         boosts: Partial<Record<string, number | undefined>>,
         messages: LogLine[],
         source?: DungeonEntity,
+        /** An Opportunist's copy, which no Opportunist copies again. */
+        copied = false,
     ): Record<string, number> {
         const STAGE_KEY_MAP: Record<string, keyof DungeonEntity['stats']['statStages']> = {
             atk: 'atk',
@@ -4558,7 +4577,55 @@ export class CombatResolver {
         // clamped "won't go higher!" cases are in `messages`, not in `applied`,
         // so they say so without drawing anything.
         showStageArrows(context, target, applied);
+        this.answerStageChanges(context, target, applied, messages, source, copied);
         return applied;
+    }
+
+    /**
+     * Defiant, Competitive and Opportunist (#6486, part 12): the abilities
+     * that answer the stage changes that just LANDED on `target` (`landed`,
+     * keyed by stage key, as `applyStageSteps` returns them). A refused
+     * drop never got here, and a raise Contrary turned round is a drop.
+     *
+     * Opportunist: each foe of `target` in reach that holds it gets the
+     * raises as they landed, through this same path with itself as the
+     * source, marked `copied` so no Opportunist copies a copy. Only a
+     * holder this game owns, and only on a solo floor (`partyFloor`).
+     *
+     * Defiant, Competitive: one rise for each stat a foe lowered, through
+     * this same path with the holder as the source (Simple, Contrary), and
+     * added to `landed`, so it rides the target's deltas wherever the drop
+     * does. No draws.
+     */
+    private static answerStageChanges(
+        context: TurnEngineContext,
+        target: DungeonEntity,
+        landed: Record<string, number>,
+        messages: LogLine[],
+        source: DungeonEntity | undefined,
+        copied: boolean,
+    ): void {
+        const changes = Object.entries(landed);
+        if (changes.length === 0) return;
+        const raises: Record<string, number> = {};
+        for (const [stageKey, delta] of changes) {
+            const stat = STAT_OF_STAGE_KEY[stageKey];
+            // A movement-speed raise is one level, however it was given.
+            if (stat && delta > 0) raises[stat] = stat === 'spe' ? 1 : delta;
+        }
+        if (!copied && Object.keys(raises).length > 0 && context.partyFloor?.() !== true) {
+            const puppet = context.isMpPuppet?.() === true;
+            for (const { holder, ability } of abilityRaiseCopiers(target, context.getFloorBodies?.() ?? [])) {
+                if (holder.isRemotePeer || (puppet && isEnemy(holder))) continue;
+                messages.push(logLine('dungeon.log.ability.opportunist', { name: who(holder), source: who(target), ability }));
+                this.applyStageSteps(context, holder, raises, messages, holder, true);
+            }
+        }
+        const dropped = changes.filter(([, delta]) => delta < 0).length;
+        for (const answer of abilityDropAnswers(target, source, dropped)) {
+            messages.push(logLine('dungeon.log.ability.drop-answer', { name: who(target), ability: answer.ability }));
+            addDeltas(landed, this.applyStatStages(context, target, answer.stages, messages, target));
+        }
     }
 
     /** Telepathy's answer: the holder takes nothing from its teammate, and says so. */
@@ -4892,6 +4959,9 @@ export class CombatResolver {
                 ability: abilityNamed(thrown, 'warpImmunity'),
             });
         }
+        // Guard Dog: a Fling is another Pokémon's move forcing it off its tile.
+        const anchor = abilityHoldsAgainstMoves(thrown);
+        if (anchor) return fail('dungeon.log.ability.suction-cups', { name: who(thrown), ability: anchor });
         if (isRooted(thrown)) return fail('dungeon.log.status.ingrain.anchored', { name: who(thrown) });
 
         const struck = (context.getAllCombatants?.() ?? [])

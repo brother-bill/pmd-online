@@ -19773,7 +19773,9 @@
                 "entry-stats": "{{name}}'s {{ability}} took effect as it arrived!",
                 "slow-start": "{{name}}'s {{ability}} kept it from getting going!",
                 "syrup": "{{name}} was caught in the scent of {{source}}'s {{ability}}!",
-                "toxic-debris": "{{name}}'s {{ability}} left {{trap}} under {{target}}!"
+                "toxic-debris": "{{name}}'s {{ability}} left {{trap}} under {{target}}!",
+                "drop-answer": "{{name}}'s {{ability}} answered the stat drop!",
+                "opportunist": "{{name}}'s {{ability}} copied {{source}}'s stat raise!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
