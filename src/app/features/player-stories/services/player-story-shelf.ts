@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
+import type { ScenePack } from '@singularity/pmd-contracts';
 import { firstValueFrom } from 'rxjs';
 import { SCENE_EDITOR_DIALOG } from '../../../core/dialogs/scene-editor.dialog';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
@@ -19,7 +20,8 @@ import { validateScenePack } from '../lib/validate-pack';
 import { StoryImportDialogComponent, type StoryImportResult } from '../ui/dialog/story-import-dialog/story-import-dialog.component';
 import { loadedEnglishPack } from './english-pack';
 import { PlayerStoryStore } from './player-story.store';
-import { ScenePackPlayerService } from './scene-pack-player.service';
+import { PackSessionService } from './pack-session.service';
+import { packStandsOnMaps, ScenePackPlayerService } from './scene-pack-player.service';
 
 /**
  * The scene ledger's "Your stories" tab, filled (doc 90 §3): the packs in
@@ -56,6 +58,7 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
     private readonly player = inject(ScenePackPlayerService);
     private readonly translate = inject(TranslateService);
     private readonly ledger = inject(SceneLedgerService);
+    private readonly party = inject(PackSessionService);
 
     available(): boolean {
         return this.store.available;
@@ -69,21 +72,36 @@ export class PlayerStoryShelfService implements PlayerStoryShelf {
                 title: pack.title,
                 scenes: pack.acts.reduce((sum, act) => sum + act.scenes.length, 0),
                 savedAt,
+                solo: packStandsOnMaps(pack),
             })),
             unreadable: listing.unreadable.length,
         };
     }
 
     async play(id: string): Promise<PlayerStoryPlayOutcome> {
-        const read = await this.store.get(id);
+        const read = await this.playable(id);
         if (!read.ok) return read.reason;
-        const english = await loadedEnglishPack(this.translate);
-        if (!english) return 'unavailable';
-        const findings = validateScenePack(read.stored.pack, gameScenePackRegistries({ english }));
-        if (findings.length > 0) return 'unreadable';
-        const played = await this.player.play(read.stored.pack);
+        const played = await this.player.play(read.pack);
         if (played.ok) return 'played';
         return played.reason === 'solo' ? 'solo' : 'unavailable';
+    }
+
+    async show(id: string): Promise<PlayerStoryPlayOutcome> {
+        const read = await this.playable(id);
+        if (!read.ok) return read.reason;
+        const shown = await this.party.show(read.pack);
+        return shown === 'shown' ? 'played' : shown;
+    }
+
+    /** The stored pack `id`, held to the game's validator over the English pack the game has loaded. */
+    private async playable(id: string): Promise<{ ok: true; pack: ScenePack } | { ok: false; reason: 'missing' | 'unreadable' | 'unavailable' }> {
+        const read = await this.store.get(id);
+        if (!read.ok) return read;
+        const english = await loadedEnglishPack(this.translate);
+        if (!english) return { ok: false, reason: 'unavailable' };
+        const findings = validateScenePack(read.stored.pack, gameScenePackRegistries({ english }));
+        if (findings.length > 0) return { ok: false, reason: 'unreadable' };
+        return { ok: true, pack: read.stored.pack };
     }
 
     async edit(id: string | null): Promise<void> {

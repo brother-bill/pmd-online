@@ -6,6 +6,8 @@ import { RHYTHM_HIT_CODES, RHYTHM_LIMITS, RHYTHM_VERSION } from './rhythm-protoc
 import type { RhythmAuthority, RhythmMessage, RhythmRunIdentity } from './rhythm-protocol';
 import { isBase64Url, TRADE_ANSWERS, TRADE_LIMITS, TRADE_VERSION } from './trade-protocol';
 import type { TradeMessage, TradeRow } from './trade-protocol';
+import { STORY_SHARE_MAX_PREMISES, STORY_SHARE_MAX_WATCHERS } from './story-share';
+import type { StoryShareAnswer, StoryShareHave, StorySharePack, StorySharePhase, StoryShareTitle } from './story-share';
 import { isTradeable } from '../../../shared/lib/items/item-trade';
 import { stackCapFor } from '../../../shared/lib/items/item-stacking';
 import {
@@ -19,7 +21,8 @@ import {
     WorldIdSchema,
     WorldPeerIdSchema,
 } from '@singularity/pmd-contracts';
-import type { AttestationResponse, Mission, RegisterMirror } from '@singularity/pmd-contracts';
+import type { AttestationResponse, Mission, RegisterMirror, ScenePackRefusal } from '@singularity/pmd-contracts';
+import { readScenePack, ScenePackIdSchema, ScenePackNameTextSchema } from '@singularity/pmd-contracts';
 import type {
     PartyEscapePayload,
     PeerPresence,
@@ -3315,4 +3318,129 @@ export function parseMeshLinks(raw: unknown): { members: MeshMember[]; relays: n
         members.push({ id: memberId, name: presenceName(name), species, r: memberRelays });
     }
     return { members, relays };
+}
+
+// ─── Player stories shown to a party (doc 90 §9, PS-12; `story-share.ts`) ───
+
+const STORY_HASH = /^[0-9a-f]{64}$/;
+/** A story's hash: the SHA-256 of its canonical JSON, 64 lowercase hex. */
+const storyHash = (value: unknown): string | null => (typeof value === 'string' && STORY_HASH.test(value) ? value : null);
+/** A pack's id for a scene, choice or premise (`ScenePackIdSchema`). */
+const storyId = (value: unknown): string | null => (ScenePackIdSchema.safeParse(value).success ? (value as string) : null);
+/** The most scenes a pack holds: the contract's acts times scenes, which no honest offer nears. */
+const MAX_STORY_SCENES = 10_000;
+/** A party peer id in a `start` or `phase`'s watchers. */
+const watcherList = (value: unknown): string[] | null => {
+    if (!Array.isArray(value) || value.length > STORY_SHARE_MAX_WATCHERS) return null;
+    const ids: string[] = [];
+    for (const raw of value) {
+        const peer = id(raw);
+        if (peer === null) return null;
+        if (!ids.includes(peer)) ids.push(peer);
+    }
+    return ids;
+};
+
+/**
+ * An offer's title: one of our keys, or the player's own words, which go
+ * through the chat word filter here, on receive (doc 90 §9), as every one
+ * of a pack's own words does before it is shown.
+ */
+function storyTitle(value: unknown): StoryShareTitle | null {
+    const parsed = ScenePackNameTextSchema.safeParse(value);
+    if (!parsed.success) return null;
+    const title = parsed.data;
+    if ('key' in title) return { key: title.key };
+    return { text: filterChatText(title.text), ...(title.lang ? { lang: title.lang } : {}) };
+}
+
+/** The host's ordered stream on `spPhase`: an offer, the start, a phase or the end. */
+export function parseStorySharePhase(raw: unknown): StorySharePhase | null {
+    if (!isRecord(raw)) return null;
+    const hash = storyHash(raw['hash']);
+    if (hash === null) return null;
+    switch (raw['k']) {
+        case 'offer': {
+            const title = storyTitle(raw['title']);
+            const scenes = int(raw['scenes'], 1, MAX_STORY_SCENES);
+            return title === null || scenes === null ? null : { k: 'offer', hash, title, scenes };
+        }
+        case 'start': {
+            const watchers = watcherList(raw['watchers']);
+            const premisesRaw = raw['premises'];
+            if (watchers === null || !isRecord(premisesRaw)) return null;
+            const entries = Object.entries(premisesRaw);
+            if (entries.length > STORY_SHARE_MAX_PREMISES) return null;
+            const premises: Record<string, string> = Object.create(null) as Record<string, string>;
+            for (const [premise, answer] of entries) {
+                const premiseId = storyId(premise);
+                const answerId = storyId(answer);
+                if (premiseId === null || answerId === null) return null;
+                premises[premiseId] = answerId;
+            }
+            return { k: 'start', hash, premises: { ...premises }, watchers };
+        }
+        case 'phase': {
+            const scene = storyId(raw['scene']);
+            const step = int(raw['step'], 0, Number.MAX_SAFE_INTEGER);
+            const watchers = watcherList(raw['watchers']);
+            return scene === null || step === null || watchers === null ? null : { k: 'phase', hash, scene, step, watchers };
+        }
+        case 'end': {
+            const step = int(raw['step'], 0, Number.MAX_SAFE_INTEGER);
+            return step === null ? null : { k: 'end', hash, step };
+        }
+        default:
+            return null;
+    }
+}
+
+const STORY_SHARE_ANSWERS: readonly StoryShareAnswer[] = ['watch', 'have', 'decline'];
+
+/** A guest's answer to an offer on `spHave`. */
+export function parseStoryShareHave(raw: unknown): StoryShareHave | null {
+    if (!isRecord(raw)) return null;
+    const hash = storyHash(raw['hash']);
+    const answer = oneOf(raw['answer'], STORY_SHARE_ANSWERS);
+    return hash === null || answer === null ? null : { hash, answer };
+}
+
+/**
+ * A pack offer on `spPack`, read: the story, or why it was dropped.
+ *
+ * - `shape`: not `{ hash, pack }` with a 64-hex hash and a text pack;
+ * - `tooLarge`: over `BALANCE.scenePackMaxBytes`, judged before the text is
+ *   parsed at all;
+ * - the contract reader's own refusals (`readScenePack`): not JSON, not a
+ *   pack, newer, invalid;
+ * - `hashMismatch`: the pack hashes to something other than the hash it
+ *   came under, so it is not the story the guest was offered.
+ */
+export type ScenePackOfferRead =
+    | ({ readonly ok: true } & StorySharePack)
+    | { readonly ok: false; readonly reason: 'shape' | ScenePackRefusal };
+
+/**
+ * Read a pack offer (doc 90 §9). Async because the hash is WebCrypto's.
+ * Never throws. What the pack MEANS (our keys, species, sounds, and the
+ * party rule that nothing under a local choice may move a client off the
+ * party's path) is the game's validator's to check after this, before
+ * anything plays (`player-stories/lib/party-pack.ts`).
+ */
+export async function parseScenePackOffer(raw: unknown): Promise<ScenePackOfferRead> {
+    if (!isRecord(raw)) return { ok: false, reason: 'shape' };
+    const hash = storyHash(raw['hash']);
+    const text = raw['pack'];
+    if (hash === null || typeof text !== 'string') return { ok: false, reason: 'shape' };
+    // UTF-8 never takes fewer bytes than UTF-16 code units, so an over-long
+    // string is dropped before it is encoded.
+    if (text.length > BALANCE.scenePackMaxBytes || new TextEncoder().encode(text).length > BALANCE.scenePackMaxBytes) {
+        return { ok: false, reason: 'tooLarge' };
+    }
+    const read = await readScenePack(text);
+    if (!read.ok) return { ok: false, reason: read.reason };
+    // A party carries a bare pack; a pack file's envelope is an import's.
+    if (read.source !== 'pack') return { ok: false, reason: 'notAPack' };
+    if (read.hash !== hash) return { ok: false, reason: 'hashMismatch' };
+    return { ok: true, hash, pack: read.pack };
 }

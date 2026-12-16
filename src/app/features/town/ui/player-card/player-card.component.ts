@@ -158,8 +158,7 @@ export const PLAYER_CARD_PAD_CLOSE = LibGamepadButton.B;
  * us) carries Report, beside Add friend. It follows the chat line's Report
  * (`ChatService.reportLine`): Report is a toggle (`aria-expanded`) that
  * swaps the records for a short reason picker, one radio a reason in the
- * contract's order (`PLAYER_REPORT_REASONS`, less `story`, which a story's
- * playback reports), and Send report. The outcome
+ * contract's order (`PLAYER_REPORT_REASONS`), and Send report. The outcome
  * is spoken in the live region; once it is in, the picker shuts, focus goes
  * back to the toggle, and the toggle reads Reported (`aria-disabled`) for
  * the rest of the session (`PlayerReportService`). Escape and B shut the

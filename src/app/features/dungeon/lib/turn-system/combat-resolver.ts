@@ -98,6 +98,7 @@ import {
     abilityRollsPower,
     abilityPausesAfterMove,
     abilityResistsWarp,
+    abilityPinchWarp,
     abilityPassesGuard,
     abilityReversesDrain,
     abilitySecondaryChanceScalar,
@@ -515,8 +516,17 @@ export class CombatResolver {
         // A multi-hit use failed only if no strike of it worked. Recorded
         // after each strike, because the engine stops asking at a knockout.
         let worked = false;
+        // A body Emergency Exit warped away during this use (`pinchWarp`)
+        // is not struck again across the floor. One it could not move is.
+        const stood = new Map(
+            targets.filter(target => !target.stats.pinchWarped).map(target => [target, { ...target.position }]),
+        );
+        const stillThere = (target: DungeonEntity) => {
+            const at = stood.get(target);
+            return !at || !target.stats.pinchWarped || (at.x === target.position.x && at.y === target.position.y);
+        };
         for (let strike = 0; strike < count; strike++) {
-            const living = targets.filter(target => target.stats.hp > 0);
+            const living = targets.filter(target => target.stats.hp > 0 && stillThere(target));
             if (attacker.stats.hp <= 0 || living.length === 0) break;
             // A rising move's nth strike deals n times its damage (Triple
             // Kick in EoS, Triple Axel by doc 83 §4.4), on the same factor
@@ -2522,12 +2532,39 @@ export class CombatResolver {
         // the target's abilities are off for the whole of this strike
         // (absorbs, Sturdy, Wonder Guard, Soundproof, the on-hit reactions, a
         // status immunity), and back on the moment it returns.
-        return withAbilitiesSuppressed(
+        const hpBefore = target.stats.hp;
+        const result = withAbilitiesSuppressed(
             attacker,
             target,
             () => this.resolveSingleTargetUnbroken(attacker, target, moveName, context, typeless, accuracyScale, use),
             typeless ? undefined : moveName,
         );
+        // Emergency Exit / Wimp Out: read once the strike is over, outside
+        // the suppression, because Mold Breaker does not stop them in the
+        // main series either.
+        if (result.hit && !result.targetDefeated) this.pinchWarp(target, hpBefore, context);
+        return result;
+    }
+
+    /**
+     * Emergency Exit / Wimp Out (#6486, part 7): the first hit on a floor
+     * that takes the holder to half its HP or less warps it away, through
+     * `warpEntity` (the Warp Trap's path: Suction Cups and Ingrain hold it,
+     * and a floor host announces a warped foe to its puppets). A context
+     * with no warp (the Colosseum's pit) leaves the ability a dungeon rule:
+     * nothing fires and nothing is marked. The warp's draw is behind the
+     * ability's gate, so no other body's stream moves.
+     */
+    private static pinchWarp(target: DungeonEntity, hpBefore: number, context: TurnEngineContext): void {
+        if (!context.warpEntity) return;
+        const ability = abilityPinchWarp(target, hpBefore);
+        if (!ability) return;
+        target.stats.pinchWarped = true;
+        const warped = context.warpEntity(target);
+        context.addMessage(warped ? 'dungeon.log.ability.pinch-warp' : 'dungeon.log.ability.pinch-warp-held', {
+            name: who(target),
+            ability,
+        });
     }
 
     private static resolveSingleTargetUnbroken(

@@ -257,15 +257,11 @@ export interface ReportReasonOption {
 }
 
 /**
- * The reasons the card never offers: `story` is reported from a story's
- * playback, with that story's `scenePackHash` in the note (pmd-contracts'
- * `player-report.ts`, pmd-online doc 90 §9, PS-12), and a card has no story
- * to name.
+ * The reasons the card offers: every one the server takes but `story`, which
+ * is reported from the story itself (doc 90 §9: a guest's Report after a
+ * party member's story), where the story's hash is known for the note.
  */
-const NOT_ON_THE_CARD = ['story'] as const satisfies readonly PlayerReportReason[];
-
-/** A reason the card's picker offers. */
-type CardReportReason = Exclude<PlayerReportReason, (typeof NOT_ON_THE_CARD)[number]>;
+export type CardReportReason = Exclude<PlayerReportReason, 'story'>;
 
 /** Each reason's label, in the contract's order (`PLAYER_REPORT_REASONS`). */
 const REPORT_REASON_KEYS: Readonly<Record<CardReportReason, string>> = {
@@ -277,12 +273,10 @@ const REPORT_REASON_KEYS: Readonly<Record<CardReportReason, string>> = {
     other: 'story.player-card.report.reason.other',
 };
 
-function onTheCard(reason: PlayerReportReason): reason is CardReportReason {
-    return !(NOT_ON_THE_CARD as readonly PlayerReportReason[]).includes(reason);
-}
-
-/** Report player's short picker: every reason the server takes but `NOT_ON_THE_CARD`, in its order. */
-export const REPORT_REASON_OPTIONS: readonly ReportReasonOption[] = PLAYER_REPORT_REASONS.filter(onTheCard).map(reason => ({
+/** Report player's short picker: every reason the server takes but `story`, in its order. */
+export const REPORT_REASON_OPTIONS: readonly ReportReasonOption[] = PLAYER_REPORT_REASONS.filter(
+    (reason): reason is CardReportReason => reason !== 'story',
+).map(reason => ({
     reason,
     key: REPORT_REASON_KEYS[reason],
 }));

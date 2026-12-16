@@ -6,9 +6,9 @@ import { PMDAnimationDriver } from '../../../shared/lib/pokemon-sprite/pmd-anima
 import type { EnemyEntity } from '../lib/turn-system/enemy-entity';
 import { BALANCE, getEnemyBpCap } from '../../../shared/config/balance.config';
 import {
-    bossLevel,
     bossUsesLevelKit,
     DUNGEON_REGISTRY,
+    dungeonBossLevel,
     dungeonLevel,
     getDungeonById,
     type DungeonDef,
@@ -27,12 +27,18 @@ import { CHIME_BELL_MOVES, SKYREACH_BELL_ID, STORY_RUNS, storyRun } from '../../
  *
  * The level kit reads the modern list since #6785: Scarlet/Violet teaches
  * Articuno Gust and Mist at 1 and Powder Snow at 5, and Reflect next at 10,
- * so the Lv-9 guardian knows the same three moves EoS gave it (Gust and
- * Powder Snow at 1, Mist at 8), in the list's order.
+ * so the guardian knows Gust, Mist and Powder Snow at the Lv 7 it is met at
+ * (`dungeonBossLevel`, eased two levels by `BALANCE.openingBossLevelEase`),
+ * in the list's order.
+ *
+ * Every guardian here spawns at `dungeonBossLevel`, which is what
+ * `DungeonRunService.bossLevel` hands the boss floor outside a descent; the
+ * uneased `bossLevel(dungeonLevel(index))` is a level the player never meets
+ * (docs/audit/modern-learnsets.md §3).
  */
 
 const FROSTY = getDungeonById('frosty-forest')!;
-const LEVEL = bossLevel(dungeonLevel(FROSTY.index));
+const LEVEL = dungeonBossLevel(FROSTY);
 
 /** `spawnBosses` on a stand-in scene, as `boss-spawn-lifecycle.spec.ts` drives it. */
 function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: number; loadPokemon?: ReturnType<typeof vi.fn> } = {}): Promise<EnemyEntity[]> {
@@ -70,9 +76,9 @@ function spawn(def: DungeonDef, where: { raid?: boolean; pit?: boolean; level?: 
 describe('Frosty Forest\'s Articuno fights with its level kit (owner 2026-12-06)', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    it('is a Lv 9 guardian whose registry row holds it to the level kit', () => {
+    it('is a Lv 7 guardian whose registry row holds it to the level kit', () => {
         expect(FROSTY.boss).toMatchObject({ species: 'Articuno', kit: 'level' });
-        expect(LEVEL).toBe(9);
+        expect(LEVEL).toBe(7);
     });
 
     it('stands up knowing Gust, Powder Snow and Mist: no Ancient Power, no Ice Shard', async () => {
@@ -117,21 +123,23 @@ describe('Frosty Forest\'s Articuno fights with its level kit (owner 2026-12-06)
 describe('Moltres and Mewtwo fight with their modern level kits (#6785)', () => {
     afterEach(() => vi.restoreAllMocks());
 
-    // Their Explorers kits were Wing Attack / Ember / Fire Spin (Moltres,
-    // Lv 11) and Disable / Confusion / Barrier (Mewtwo, Lv 12). Scarlet/Violet
-    // teaches Moltres Gust and Leer at 1, Ember at 5 and Safeguard at 10, and
-    // Mewtwo Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at
-    // 8: the last four distinct of those drop Confusion.
+    // They are met at Lv 9 and 10 (`dungeonBossLevel`, eased two levels off
+    // `bossLevel` by `BALANCE.openingBossLevelEase`). Their Explorers kits
+    // there were Wing Attack / Ember / Fire Spin (Moltres) and Disable /
+    // Confusion / Barrier (Mewtwo). Scarlet/Violet teaches Moltres Gust and
+    // Leer at 1 and Ember at 5 (Safeguard not until 10), and Mewtwo
+    // Confusion, Disable, Life Dew and Swift at 1 and Ancient Power at 8: the
+    // last four distinct of those drop Confusion.
     const KITS: { id: string; species: string; level: number; moves: string[] }[] = [
-        { id: 'mt-blaze', species: 'Moltres', level: 11, moves: ['Gust', 'Leer', 'Ember', 'Safeguard'] },
-        { id: 'western-cave', species: 'Mewtwo', level: 12, moves: ['Disable', 'Life Dew', 'Swift', 'Ancient Power'] },
+        { id: 'mt-blaze', species: 'Moltres', level: 9, moves: ['Gust', 'Leer', 'Ember'] },
+        { id: 'western-cave', species: 'Mewtwo', level: 10, moves: ['Disable', 'Life Dew', 'Swift', 'Ancient Power'] },
     ];
 
     for (const { id, species, level, moves } of KITS) {
         it(`${species} stands up at Lv ${level} knowing ${moves.join(', ')}`, async () => {
             const def = getDungeonById(id)!;
             expect(def.boss).toMatchObject({ species, kit: 'level' });
-            const bossLv = bossLevel(dungeonLevel(def.index));
+            const bossLv = dungeonBossLevel(def);
             expect(bossLv).toBe(level);
             const [boss] = await spawn(def, { level: bossLv });
             expect(boss.speciesName).toBe(species);
@@ -144,7 +152,7 @@ describe('Chime rings Heal Bell under the Skyreach bell (doc 70 §14 item 8)', (
     afterEach(() => vi.restoreAllMocks());
 
     const SKYREACH = STORY_RUNS[SKYREACH_BELL_ID].def;
-    const CHIME_LEVEL = bossLevel(dungeonLevel(SKYREACH.index));
+    const CHIME_LEVEL = dungeonBossLevel(SKYREACH);
 
     it('fights with its fixed kit, Heal Bell in it, in place of the generic boss kit', async () => {
         const loadPokemon = vi.fn(async () => ({ getCurrentVariantId: () => '0000' }));
