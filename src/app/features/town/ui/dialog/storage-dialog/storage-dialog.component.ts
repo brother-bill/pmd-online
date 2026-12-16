@@ -1129,8 +1129,11 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 height: 48px;
             }
 
-            /* EG-8's Egg, 24 px drawn at 2x: whole pixels in its 48 px box. */
-            .egg-tab-art {
+            /* EG-8's Egg, 24 px drawn at 2x: whole pixels in its 48 px box.
+               The item icon behind it needs the box given too: its host is
+               a size container, so it has no size of its own. */
+            .egg-tab-art,
+            .egg-art app-item-icon {
                 display: block;
                 width: 48px;
                 height: 48px;
