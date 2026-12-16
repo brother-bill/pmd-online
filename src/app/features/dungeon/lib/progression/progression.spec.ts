@@ -12,6 +12,7 @@ import {
 import { DERIVED_BASE_EXP, EOS_BASE_EXP, EOS_EXP_CURVE } from '../../../../shared/lib/xp-engine/eos-exp.generated';
 import { applyLevelUps } from './level-up';
 import { movesLearnedAtLevel } from './move-learn';
+import { levelUpLearnset } from '../../../../shared/lib/pokemon-data';
 import { applyPermanentBoosts, createEntityStats } from '../turn-system/entity-stats-factory';
 import {
     DUNGEON_REGISTRY,
@@ -273,11 +274,19 @@ describe('applyPermanentBoosts (vitamin persistence, doc 06 §4)', () => {
 });
 
 describe('movesLearnedAtLevel', () => {
-    it('returns exactly the PMD (Explorers of Sky) level-up moves for that level', async () => {
-        // EoS learnset (not mainline): Ember @7, Dragon Rage @16.
-        expect(await movesLearnedAtLevel('Charmander', 7)).toEqual(['Ember']);
-        expect(await movesLearnedAtLevel('Charmander', 16)).toEqual(['Dragon Rage']);
-        expect(await movesLearnedAtLevel('Charmander', 4)).toEqual([]); // nothing at 4 in EoS
+    it('returns exactly the modern level-up moves for that level (#6785)', async () => {
+        // Scarlet/Violet's list: Ember @4, Dragon Breath @12. The Explorers
+        // table's Ember @7 and Dragon Rage @16 are no longer taught.
+        expect(await movesLearnedAtLevel('Charmander', 4)).toEqual(['Ember']);
+        expect(await movesLearnedAtLevel('Charmander', 12)).toEqual(['Dragon Breath']);
+        expect(await movesLearnedAtLevel('Charmander', 7)).toEqual([]);
+        expect(await movesLearnedAtLevel('Charmander', 16)).toEqual([]);
+    });
+
+    it('never teaches a level-0 (on evolving) row on a level-up', async () => {
+        // Charizard's list teaches Air Slash at 0, on evolving from Charmeleon.
+        expect(await levelUpLearnset('Charizard')).toContainEqual([0, 'Air Slash']);
+        expect(await movesLearnedAtLevel('Charizard', 0)).toEqual([]);
     });
 
     it('returns L1 moves at level 1', async () => {

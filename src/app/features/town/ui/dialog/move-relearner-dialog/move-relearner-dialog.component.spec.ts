@@ -236,7 +236,7 @@ describe('the relearn page', () => {
         await ui.pick('roster-1');
         await ui.pick('relearn');
 
-        // Charmander's level-7 move in the EoS table.
+        // Charmander's level-4 move on its modern list (#6785).
         expect(ui.component.options().map(option => option.value)).toContain('Ember');
     });
 

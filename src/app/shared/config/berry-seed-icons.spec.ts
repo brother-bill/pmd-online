@@ -89,6 +89,8 @@ const AUDIT: Record<string, IconAuditRow> = {
 
     oren_berry: { texture: 'Berry_Oran.None', verdict: 'disguise' },
     dough_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
+    dropeye_seed: { texture: 'Seed_Blue.None', verdict: 'disguise' },
+    slip_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
     reviser_seed: { texture: 'Seed_Yellow.None', verdict: 'disguise' },
     via_seed: { texture: 'Seed_DarkBlue.None', verdict: 'disguise' },
 };

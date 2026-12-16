@@ -21,7 +21,6 @@ import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
     HALFTURN_MAP,
     HARROWFIELD_MAP,
-    HIDEOUT_SET_MAP,
     LASTLIGHT_LAMP_POINT,
     LASTLIGHT_MAP,
     OBSERVATORY_MAP,
@@ -48,7 +47,7 @@ import { ACT4_SQUARE_DEX_NOS } from '../hub-world/act4-square-cutscenes';
 import { playSaltlightEpilogueOnMap, playSaltlightOnMap } from './saltlight-region-cutscenes';
 import { playHarrowfieldOnMap } from './harrowfield-region-cutscene';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
-import { ACT3_SQUARE_DEX_NOS } from '../hub-world/act3-square-cutscenes';
+import { ACT3_SQUARE_DEX_NOS, REFUSAL_CHOICE } from '../hub-world/act3-square-cutscenes';
 import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
@@ -57,6 +56,8 @@ import { playNibOnSet, playStashOnSet } from './hideout-set-cutscenes';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { isRegionVisit } from '../../services/world-map.service';
 import { isRegionSceneKey } from './region-scene-keys';
+import { HIDEOUT_SET, storySetZoneId, TEMPORAL_SUMMIT_SET, type StorySetDef } from './story-sets';
+import { playHourBeforeOnSet, SUMMIT_SET_DEX_NOS } from './summit-set-cutscene';
 import type { HubSetOutArrival } from '../hub-world/set-out-handoff';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 
@@ -71,7 +72,8 @@ const SPRING_GLOW = 0x9fe8ff;
  * where a failure is reported, the portraits to warm (the pair are added),
  * and the scene itself, which loads its own cast's animations and resolves
  * true once told to its last line, or with the choice the player made in it
- * (`RegionStoryTold`), which the region records with the beat.
+ * (`RegionStoryTold`), which the region records with the beat (A3-4a's
+ * nickname, A3-2a's refusal), so a scene left part-way saves neither.
  */
 export interface RegionStoryTelling {
     where: string;
@@ -85,6 +87,10 @@ export interface RegionStoryTelling {
  * town map does (walker, prompt, exits, presence, story host) is
  * `DistrictScene`'s; this adds the region presence filter, and the story
  * scenes a town map hands to a region (`region-story-handoff.ts`, R85).
+ *
+ * A story set (`story-sets.ts`, doc 70 §14.1) is one of these with no
+ * region: the same hand-off and telling, and none of a region's stations
+ * (no board, trailhead or Spring), in a presence zone of its own.
  *
  * A hand-off arrival carries its story in the transition data. The region
  * plays it on that arrival (`regionStory` says how), records the choice the
@@ -105,8 +111,19 @@ export abstract class RegionScene extends DistrictScene {
     /** The glow on this region's Spring, while the map is up. */
     private springGlow?: Phaser.GameObjects.Ellipse;
 
-    protected constructor(protected readonly region: RegionMapDef) {
+    protected constructor(protected readonly region: RegionMapDef | StorySetDef) {
         super(region.descriptor);
+    }
+
+    /** The region this map is, or null on a story set. */
+    private get regionMap(): RegionMapDef | null {
+        return 'regionId' in this.region ? this.region : null;
+    }
+
+    /** The presence `zoneId` this map sends: its region's, or its set's own. */
+    private get presenceZoneId(): string {
+        const region = this.regionMap;
+        return region ? regionZoneId(region.regionId) : storySetZoneId((this.region as StorySetDef).setId);
     }
 
     protected override districtPois(): readonly DistrictPoi[] {
@@ -119,7 +136,9 @@ export abstract class RegionScene extends DistrictScene {
      * (`RegionMapDef.spring`). A story set has none of the three.
      */
     protected override districtStations(): readonly DistrictStationDef[] {
-        return [regionSpringStation(this.region), regionBoardStation(this.region), regionTrailheadStation(this.region)].filter(
+        const region = this.regionMap;
+        if (!region) return [];
+        return [regionSpringStation(region), regionBoardStation(region), regionTrailheadStation(region)].filter(
             (station): station is DistrictStationDef => station !== null,
         );
     }
@@ -130,8 +149,10 @@ export abstract class RegionScene extends DistrictScene {
      * (`notice-board-prop.ts`). A story set loads neither.
      */
     protected override onDistrictPreload(): void {
-        if (this.region.trailhead) this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
-        if (!this.region.board || this.region.board.painted) return;
+        const region = this.regionMap;
+        if (!region) return;
+        this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
+        if (region.board.painted) return;
         preloadNoticeBoard({ load: this.load, assetUrl: path => this.assetService.getAssetUrl(path) });
     }
 
@@ -144,8 +165,10 @@ export abstract class RegionScene extends DistrictScene {
      * reduced motion.
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
+        const region = this.regionMap;
+        if (!region) return;
         if (station.key === REGION_BOARD_STATION) {
-            if (this.region.board?.painted) return;
+            if (region.board.painted) return;
             const board = mountNoticeBoard(this, point);
             if (board) this.registerLightingArt({ sprite: board, kind: 'actor' });
             return;
@@ -183,20 +206,22 @@ export abstract class RegionScene extends DistrictScene {
      * board, only the quests homed there (`regionBoardDialogData`).
      */
     protected override openStation(key: string): Promise<void> {
+        const region = this.regionMap;
+        if (!region) return Promise.resolve();
         if (key === REGION_TRAILHEAD_STATION) {
             // Returns once the gate is asked for, as the square's gate does;
             // the gate's answer is taken in `openRegionGate`.
-            void this.openRegionGate(this.region.regionId).catch(this.crashReports.reportRejection('region/trailhead'));
+            void this.openRegionGate(region.regionId).catch(this.crashReports.reportRejection('region/trailhead'));
             return Promise.resolve();
         }
-        const spring = key === REGION_SPRING_STATION && this.region.spring;
+        const spring = key === REGION_SPRING_STATION && region.spring;
         const board = key === REGION_BOARD_STATION;
         if (!spring && !board) return Promise.resolve();
         this.dialogBusy = true;
         const closed = board
-            ? this.dialogService.openDialog(BULLETIN_BOARD_DIALOG, { data: regionBoardDialogData(this.region) }).closed
+            ? this.dialogService.openDialog(BULLETIN_BOARD_DIALOG, { data: regionBoardDialogData(region) }).closed
             : this.dialogService.open(LuminousSpringDialogComponent, {
-                  data: { regionId: this.region.regionId } satisfies LuminousSpringDialogData,
+                  data: { regionId: region.regionId } satisfies LuminousSpringDialogData,
               }).closed;
         void firstValueFrom(closed).then(() => {
             this.dialogBusy = false;
@@ -355,6 +380,9 @@ export abstract class RegionScene extends DistrictScene {
             },
             reducedMotion: () => this.effectiveReducedMotion(),
             playSfx: key => void this.battleSfx.play(key),
+            playScoreCue: () => this.playScoreCue(),
+            playScoreOpening: () => this.playScoreOpening(),
+            stopMusic: fadeMs => void this.musicService.stop(fadeMs),
             setPlayerVisible: visible => this.setPlayerVisible(visible),
             standPlayer: (at, facing) => {
                 const body = this.player?.sprite?.body as Phaser.Physics.Arcade.Body | null | undefined;
@@ -369,11 +397,11 @@ export abstract class RegionScene extends DistrictScene {
     }
 
     protected override presenceExtras(): Record<string, string | number> {
-        return { zoneId: regionZoneId(this.region.regionId) };
+        return { zoneId: this.presenceZoneId };
     }
 
     protected override peersHere(): PeerPresence[] {
-        const zoneId = regionZoneId(this.region.regionId);
+        const zoneId = this.presenceZoneId;
         return super.peersHere().filter(peer => peer.zoneId === zoneId);
     }
 }
@@ -569,16 +597,16 @@ export class LastlightScene extends RegionScene {
 }
 
 /**
- * Team Rascal's hideout behind the old mill (doc 70 §14 item 7): a story
- * set, not a region (`HIDEOUT_SET_MAP`). The gate never offers it; the
- * square hands it A3-3b and A3-4a (R85, `hideout-set-cutscenes.ts`), then the
- * player goes back to the square. A3-3b carries `rascal-report` for
- * Magnemite in the doorway; A3-4a resolves with Nib's nickname
- * (`nib-nickname`), which the region records before the beat.
+ * Team Rascal's hideout behind the old mill (doc 70 §14 item 7), a story set
+ * (`story-sets.ts`): the square hands it A3-3b and A3-4a (R85,
+ * `hideout-set-cutscenes.ts`), then the player goes back to the square.
+ * A3-3b carries `rascal-report` for Magnemite in the doorway; A3-4a resolves
+ * with Nib's nickname (`nib-nickname`), which the region records before the
+ * beat.
  */
 export class HideoutSetScene extends RegionScene {
     constructor() {
-        super(HIDEOUT_SET_MAP);
+        super(HIDEOUT_SET);
     }
 
     protected override regionStory(story: RegionStory): RegionStoryTelling | null {
@@ -588,5 +616,29 @@ export class HideoutSetScene extends RegionScene {
         }
         if (story.beat === ACT3_BEATS.nib) return { where: 'hideout/nib', dexNos: ACT3_SQUARE_DEX_NOS, play: playNibOnSet };
         return null;
+    }
+}
+
+/**
+ * The top of Temporal Tower at dusk (doc 70 §14 item 4), a story set
+ * (`story-sets.ts`): A3-2a, the Hour Before, is told here when the square
+ * hands it over (R85, `summit-set-cutscene.ts`), with what the hero said at
+ * the well. The scene resolves with the refusal the player picks, which the
+ * region saves once the scene is told and before its beat; then the player
+ * goes back to the square.
+ */
+export class TemporalSummitScene extends RegionScene {
+    constructor() {
+        super(TEMPORAL_SUMMIT_SET);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat !== ACT3_BEATS.offer) return null;
+        const { wellReply } = story;
+        return {
+            where: 'temporal-summit/hour-before',
+            dexNos: SUMMIT_SET_DEX_NOS,
+            play: async ctx => ({ choice: { id: REFUSAL_CHOICE.id, value: await playHourBeforeOnSet(ctx, { wellReply }) } }),
+        };
     }
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { eggItemRow, eggSeed, exclusiveItemId, hatchItem, hatchMoves, hatchRosterId, hatchShiny } from './egg-hatch';
+import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
+import { eggItemRow, eggSeed, hatchItem, hatchMoves, hatchRosterId, hatchShiny } from './egg-hatch';
 
 /** Seeds enough to cover both sides of a 50% draw many times over. */
 const SEEDS = Array.from({ length: 200 }, (_, i) => eggSeed(`mission:daily-${i}:egg`));

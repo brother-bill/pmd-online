@@ -1,6 +1,7 @@
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { DarknessLevel } from '../../../../shared/config/dungeon-registry';
 import type { GridPosition } from '../../../../shared/types/grid';
+import type { StatusType } from '../../../../shared/types/status';
 
 /**
  * WHAT THE LEADER CAN SEE ON A DARK FLOOR, AS ONE PURE FUNCTION (doc 30 §1.3).
@@ -21,6 +22,9 @@ import type { GridPosition } from '../../../../shared/types/grid';
  *    the room reads as a room and the minimap can outline it. Standing in a
  *    hall next to a room shows only the box — the room lights when you enter.
  *  - `none`, or a floor a Luminous Orb has lit, hides nothing at all.
+ *
+ * Two more are the LEADER's, not the floor's: Blinker and Dropeye (the
+ * `blinded` and `dropeye` flags below).
  *
  * Enemies are not affected (EoS): their sight is `corridorSight`/`roomSight`
  * in the AI and no caller here touches it. Allies have no sight of their own
@@ -58,6 +62,18 @@ export interface VisibilityState {
      * and neither is ever true.
      */
     blinded?: boolean;
+    /**
+     * The VIEWER has Dropeye (the Dropeye Seed, doc 06 §3.12): Blinker's
+     * milder sibling, and like it a property of the Pokémon. Explorers of
+     * Sky treats a Dropeye viewer as standing in a hallway wherever it is
+     * (`IsPositionActuallyInSight`'s dropeye flag) and calls no floor without
+     * darkness while it lasts (`IsFloorWithoutDarkness`). So the lit-room
+     * rule is off, it darkens an undarkened floor and survives a Luminous
+     * Orb, and the box is the floor's own hallway box
+     * (`darknessSightTiles`), or `BALANCE.dropeyeSightTiles` on a floor with
+     * none. Blinker, the smaller box, wins when both are on.
+     */
+    dropeye?: boolean;
     /** Room id at a tile; `HALL_ROOM_INDEX` (or ≥ 0xf0) for a hall. */
     roomIndexAt(x: number, y: number): number;
 }
@@ -100,15 +116,19 @@ function unlimited(room: number): VisibleArea {
 
 export function visibleTiles(state: VisibilityState, viewer: GridPosition): VisibleArea {
     const room = state.roomIndexAt(viewer.x, viewer.y) ?? HALL_ROOM_INDEX;
-    if (!state.blinded && (state.darkness === 'none' || state.lit)) return unlimited(room);
+    const eyesCut = state.blinded === true || state.dropeye === true;
+    if (!eyesCut && (state.darkness === 'none' || state.lit)) return unlimited(room);
 
     // Blinker wins the radius outright, even on a pitch-dark floor: it is
-    // already the smallest box there is, and `darknessSightTiles` has no row
-    // for `none` — a blinded Pokémon on an undarkened floor would index it
-    // and find nothing.
-    const radius =
-        state.blinded || state.darkness === 'none'
-            ? BALANCE.blinkerSightTiles
+    // already the smallest box there is. `darknessSightTiles` has no row for
+    // `none`, so a Dropeye viewer on an undarkened floor takes its own box
+    // (`dropeyeSightTiles`), and only a blinded one would find nothing there.
+    // The last branch is a lit, darkened floor with nobody's eyes cut, which
+    // returned `unlimited` above.
+    const radius = state.blinded
+        ? BALANCE.blinkerSightTiles
+        : state.darkness === 'none'
+            ? BALANCE.dropeyeSightTiles
             : BALANCE.darknessSightTiles[state.darkness];
     const tiles = new Set<string>();
     const roomTiles = new Set<string>();
@@ -127,8 +147,9 @@ export function visibleTiles(state: VisibilityState, viewer: GridPosition): Visi
     // The room you are standing in, whole, plus its wall ring. Scanned over
     // the whole floor because a room id is the only thing that names a room —
     // once per STEP INTO a room's worth of tiles, on a 56×32 grid.
-    // Blinded skips it: you cannot take in a room you cannot see across.
-    if (!state.blinded && !isHall(room)) {
+    // Blinded or Dropeye skips it: you cannot take in a room you cannot see
+    // across.
+    if (!eyesCut && !isHall(room)) {
         for (let x = 0; x < state.width; x++) {
             for (let y = 0; y < state.height; y++) {
                 if (state.roomIndexAt(x, y) !== room) continue;
@@ -146,6 +167,18 @@ export function visibleTiles(state: VisibilityState, viewer: GridPosition): Visi
     }
 
     return { unlimited: false, radius, room, tiles, roomTiles };
+}
+
+/**
+ * The leader's statuses that cut its sight on ANY floor, lit or undarkened:
+ * Blinker and Dropeye. What decides whether the scene mounts a darkness mask
+ * for the leader on a floor with no darkness of its own.
+ */
+export const SIGHT_CUTTING_STATUSES: readonly StatusType[] = ['blinker', 'dropeye'];
+
+/** Does this status list cut its holder's sight (`SIGHT_CUTTING_STATUSES`)? */
+export function cutsSight(statuses: readonly { type: StatusType }[] | undefined): boolean {
+    return statuses?.some(status => SIGHT_CUTTING_STATUSES.includes(status.type)) === true;
 }
 
 /** The one visibility test. Handles the lit floor, which `tiles` cannot. */

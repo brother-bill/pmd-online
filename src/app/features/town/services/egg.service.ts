@@ -5,6 +5,7 @@ import { ServerClock } from '../../../core/services/clock/server-clock.service';
 import { CARRIED_EGG, type CarriedEgg, type EggWalk } from '../../../core/services/town-ledger/carried-egg';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { EGG_ITEM_ID } from '../../../shared/config/item-registry';
+import type { EggItemBinding } from '../../../shared/lib/items/egg-item-binding';
 import {
     eggBindings,
     eggRecordOf,
@@ -169,6 +170,15 @@ export class EggService implements CarriedEgg {
     /** The hatched Eggs binding an egg item to their Pokémon (doc 91 §6). */
     async bindings(): Promise<PmdEgg[]> {
         return eggBindings(await this.record());
+    }
+
+    /** `CarriedEgg.itemBindings`: each hatched Egg's item and the Pokémon it is bound to. */
+    async itemBindings(): Promise<EggItemBinding[]> {
+        const bound: EggItemBinding[] = [];
+        for (const egg of await this.bindings()) {
+            if (egg.itemId !== null && egg.rosterId !== null) bound.push({ itemId: egg.itemId, rosterId: egg.rosterId });
+        }
+        return bound;
     }
 
     /** Mark the hatched Egg `id`'s item handed over (its grant is in the ledger). */

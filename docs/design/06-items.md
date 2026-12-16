@@ -924,7 +924,7 @@ them an effect or a source.
 
 ### The rows
 
-Eleven lookalikes and the Plain Seed, all in `item-registry.ts`. Sell
+Thirteen lookalikes and the Plain Seed, all in `item-registry.ts`. Sell
 prices are the ticket's (Explorers of Sky's). A buy price is Sky's where
 Sky sells the item and 0 where it never does; `item-registry.spec.ts`
 exempts exactly those rows from its buy > sell rule, since nothing sells
@@ -933,6 +933,7 @@ them and a counter only ever buys one back.
 | Lookalike | Looks like | Category | What it really does | Buy | Sell |
 |---|---|---|---|---|---|
 | Dough Seed | Doom Seed | seed | more Poké on the next floor, never in Aegis Cave | 0 | 20 |
+| Dropeye Seed | Eyedrop Seed | seed | Dropeye: the leader sees only the hallway box, even in a room | 0 | 6 |
 | Gaggle Specs | Goggle Specs | held | foes target the holder first | 0 | 350 |
 | Gone Pebble | Geo Pebble | throwable | used: the user sobs, then Endures; thrown: 10 damage, lobbed | 0 | 2 |
 | Gravelyrock | Gravelerock | food | Sudowoodo and Bonsly: +10 IQ, +10 belly, max belly +5 when full | 50 | 5 |
@@ -940,6 +941,7 @@ them and a counter only ever buys one back.
 | No-Slip Cap | No-Stick Cap | held | bag items turn sticky over time | 0 | 550 |
 | Oren Berry | Oran Berry | berry | the eater takes 10 damage | 50 | 5 |
 | Reviser Seed | Reviver Seed | seed | revives an Item Master knower, who faints laughing; leaves a Plain Seed | 0 | 80 |
+| Slip Seed | Sleep Seed | seed | Slip: the holder walks on water until the floor ends | 0 | 35 |
 | Via Seed | Vile Seed | seed | "See-ya!", and the eater warps | 0 | 50 |
 | Wander Gummi | Wonder Gummi | food | Blinker | 0 | 60 |
 | Y-Ray Specs | X-Ray Specs | held | leader: items and foes hidden on the minimap; any other holder: Blinker | 0 | 900 |
@@ -961,8 +963,9 @@ It is not a lookalike, so it sits in the wiki's seed table, and it has an
 art order row of its own (`docs/art/orders/2026-12-04-berry-seed-icons.md`
 row 16) because it shares the Stun Seed's brown seed until then.
 
-The Dropeye Seed and the Slip Seed are not here: their statuses do not exist
-yet, and the lookalike-statuses block adds both.
+The Dropeye Seed and the Slip Seed came with their statuses (see "Dropeye
+and Slip" below). Both are eaten (+5 belly, as every seed) or thrown at
+whoever they hit, through the ordinary `apply-status` kind.
 
 ### The disguise
 
@@ -1061,6 +1064,36 @@ Y-Ray map.
   the hand rather than applied as a status, so taking the Specs off ends
   it, an Eyedrop Seed cannot, and no status icon shows.
 
+### Dropeye and Slip (2026-12-15)
+
+Two statuses of their own, `dropeye` and `slip` in `StatusType`, each
+checked against Explorers of Sky: the Mystery Dungeon Wiki's item pages
+for what the seeds do, and pmdsky-debug's symbol notes for how
+(`IsPositionActuallyInSight`, `IsFloorWithoutDarkness`, `UpdateCamera`,
+`GetMobilityTypeCheckSlip`, `DROPEYE_TURN_RANGE`, `SLIP_TURN_RANGE`).
+`lookalike-statuses.spec.ts` covers both.
+
+- **Dropeye.** Sky treats a Dropeye viewer as standing in a hallway
+  wherever it is, and calls no floor free of darkness while it lasts. So
+  `visibleTiles` takes a `dropeye` flag beside Blinker's: the lit-room rule
+  is off, an undarkened or Luminous-lit floor darkens, and the box is the
+  floor's own (`darknessSightTiles`), or `BALANCE.dropeyeSightTiles` (Sky's
+  2) on a floor with no darkness. Blinker's smaller box wins when both are
+  on. It is the leader's, as Blinker's sight half is (`TurnEngine.visibleArea`),
+  and the scene mounts its mask for either (`cutsSight`). Sky blacks the
+  minimap out for Blinker alone, so Dropeye keeps the map, and the minimap
+  needed no change. 40-49 turns (`BALANCE.dropeyeTurns`). Sky keeps
+  Blinker, Dropeye and Eyedrops in one slot, so the Eyedrop Seed clears
+  Dropeye too.
+- **Slip.** Sky makes the holder a water walker, which crosses no lava.
+  `statusTraversal` (status-engine.ts) is the one read of where a body may
+  walk now: the cached species traversal with Exposed's walls taken off and
+  Slip's water put on, never written back. The engine's `isWalkableFor`
+  (allies, foes, every AI path) and the scene's check on the leader's step
+  both read it. Sky's 127 turns are its "infinite", so Slip is untimed and
+  lasts the floor. It is `beneficial`: a Wonder Tile, the team cures and
+  the AI's "already statused" read all leave it.
+
 ### Where they come from: nowhere yet
 
 Every lookalike and the Plain Seed carries `shopWeight: 0` and
@@ -1125,8 +1158,17 @@ as it is eaten from the bag stays `fillBellyFromEating`'s
 - #6643 A party peer's held item on presence, so the floor host's mirror
   draws attacks with Gaggle Specs before that peer's first strike.
   Today the mirror learns the item only from a `CombatSheet`.
-- #6643 The lookalike-statuses block: the Dropeye Seed and the Slip Seed,
-  with the statuses they need.
+- #6643 done: the lookalike-statuses block, the Dropeye Seed and the Slip
+  Seed with their statuses.
+- #6643 A Heal Seed or a Lum Berry takes Slip off with every other status
+  (the open owner question on the eater's own boons,
+  `item-effects-claims.spec.ts`), and a walker standing on water when it
+  does can step only onto ground.
+- #6643 The bag gives two disguises away: the Eyedrop Seed asks "who?" and
+  the Dropeye Seed (an `apply-status` seed) does not, as the Wonder Gummi
+  asks and the Wander Gummi does not.
+- #6643 Sky's one-slot rules are not modeled: a Blinker and a Dropeye can
+  stand together (Blinker's box wins), and so can Slip and Invisible.
 - #6643 Where the lookalikes are found (floor pools, stalls), which moves
   `lookalike-sources.spec.ts` and every floor seed's loot.
 - #6643 The Plain Seed's own icon, art order row 16.

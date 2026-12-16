@@ -44,7 +44,7 @@ export class EggWalk {
     private writes: Promise<void> = Promise.resolve();
 
     constructor(
-        private readonly carried: CarriedEgg,
+        private readonly carried: Pick<CarriedEgg, 'walking' | 'addSteps'>,
         private readonly host: EggWalkHost,
     ) {}
 

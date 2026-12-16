@@ -1,6 +1,7 @@
 import {
     ChangeDetectionStrategy,
     Component,
+    DOCUMENT,
     DestroyRef,
     ElementRef,
     Injector,
@@ -14,7 +15,7 @@ import {
 } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { DialogRef } from '@angular/cdk/dialog';
-import { LibGameButtonDirective, LibGameSearchComponent } from '@singularity/ngx-ui';
+import { LibGameButtonDirective, LibGameSearchComponent, copyText } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import { SCENE_PACK_LIMITS, checkScenePack } from '@singularity/pmd-contracts';
 import type { ScenePack, ScenePackBlock, ScenePackCastMember, ScenePackCondition, ScenePackSpeaker, ScenePackText } from '@singularity/pmd-contracts';
@@ -33,6 +34,8 @@ import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/compone
 import { PmdScrollShellComponent } from '../../../../../shared/components/scrollbar/pmd-scroll-shell.component';
 import { SpeciesArtNoteComponent } from '../../../../../shared/components/species-art-note/species-art-note.component';
 import { AutoScrollOverflowDirective } from '../../../../../shared/directives/auto-scroll-overflow.directive';
+import { BALANCE } from '../../../../../shared/config/balance.config';
+import { downloadTextFile } from '../../../../../shared/lib/page/download-text-file';
 import { PortraitLoaderService } from '../../../../../shared/lib/portraits/portrait-loader.service';
 import { loadSpeciesArt, portraitOf, portraitSubjectKey, type SpeciesArt } from '../../../../../shared/lib/portraits/species-portrait';
 import {
@@ -102,6 +105,7 @@ import {
     type BlockRef,
     type EditableDirectionKind,
 } from '../../../lib/pack-editing';
+import { writeStoryFile, type StoryFileWrite } from '../../../lib/pack-file';
 import { SceneEditorSession, type SceneEditorSaveState } from '../../../services/scene-editor-session';
 import { ScenePackPlayerService } from '../../../services/scene-pack-player.service';
 import { ScenePicturesComponent } from './scene-pictures.component';
@@ -415,6 +419,14 @@ type TextField = 'packTitle' | 'actTitle' | 'sceneTitle' | 'lineSay' | 'choicePr
                 @case ('pack') {
                     <ng-container [ngTemplateOutlet]="textInput"
                         [ngTemplateOutletContext]="{ field: 'packTitle', label: K + '.field.packTitle', text: pack()!.title, max: nameChars }" />
+                    <h3 class="entry-head">{{ t(K + '.export.heading') }}</h3>
+                    <div class="actions">
+                        <button type="button" libGameBtn variant="secondary" data-field="exportFile" [disabled]="!exportable()"
+                            aria-describedby="scene-editor-export-note" (click)="exportFile()">{{ t(K + '.export.file') }}</button>
+                        <button type="button" libGameBtn variant="secondary" data-field="exportCopy" [disabled]="!exportable()"
+                            aria-describedby="scene-editor-export-note" (click)="exportCopy()">{{ t(K + '.export.copy') }}</button>
+                    </div>
+                    <p class="note" id="scene-editor-export-note">{{ exportNote() }}</p>
                 }
                 @case ('act') {
                     <ng-container [ngTemplateOutlet]="textInput"
@@ -919,6 +931,7 @@ export class SceneEditorComponent {
     private readonly portraits = inject(PortraitLoaderService);
     private readonly crashReports = inject(CrashReportService);
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+    private readonly document = inject(DOCUMENT);
     private readonly injector = inject(Injector);
     private readonly data = injectDialogData(SCENE_EDITOR_DIALOG);
 
@@ -1003,6 +1016,19 @@ export class SceneEditorComponent {
     });
 
     protected readonly statusText = computed(() => this.message() || this.saveWords(this.session.saveState()));
+
+    /** Export is offered once Check has run and found nothing: a file the game would refuse to import helps nobody. */
+    protected readonly exportable = computed(() => {
+        const check = this.session.check();
+        return check !== null && check.findings.length === 0;
+    });
+
+    protected readonly exportNote = computed(() => {
+        const check = this.session.check();
+        if (!check) return this.t(`${K}.export.checking`);
+        if (check.findings.length > 0) return this.t(`${K}.export.fixFirst`, { n: String(check.findings.length) });
+        return this.t(`${K}.export.hint`);
+    });
 
     /** The outline's words, in the reader's language (`OutlineWords`). */
     protected readonly words: OutlineWords = {
@@ -1945,6 +1971,38 @@ export class SceneEditorComponent {
         } finally {
             dialogs.openDialog(SCENE_EDITOR_DIALOG, { data: { packId: pack.id, played } });
         }
+    }
+
+    // ── export ────────────────────────────────────────────────────────────
+
+    /**
+     * Write the draft as a story file (doc 90 §7, PS-10): `<title>.pmdstory.json`,
+     * downloaded the way Settings downloads a save. It is the draft as shown,
+     * saved or not, and only once Check is clear.
+     */
+    protected exportFile(): void {
+        this.exportWith(async written => {
+            downloadTextFile(this.document, written.text, written.name, BALANCE.saveFileUrlRevokeMs);
+            return this.t(`${K}.export.done`, { name: written.name });
+        }, 'player-stories/export-file');
+    }
+
+    /** The same file's text on the clipboard, for a message or a note; said when the browser refuses. */
+    protected exportCopy(): void {
+        this.exportWith(
+            async written => this.t((await copyText(written.text, this.document)) ? `${K}.export.copied` : `${K}.export.copyRefused`),
+            'player-stories/export-copy',
+        );
+    }
+
+    private exportWith(use: (written: Extract<StoryFileWrite, { ok: true }>) => Promise<string>, where: string): void {
+        const pack = this.pack();
+        if (!pack || this.busy() || !this.exportable()) return;
+        this.busy.set(true);
+        void writeStoryFile(pack, this.textWords(pack.title), new Date())
+            .then(async written => this.message.set(written.ok ? await use(written) : this.t(`${K}.export.refused`)))
+            .catch(this.crashReports.reportRejection(where))
+            .finally(() => this.busy.set(false));
     }
 
     // ── words ─────────────────────────────────────────────────────────────

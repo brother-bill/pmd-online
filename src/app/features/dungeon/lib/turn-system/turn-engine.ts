@@ -69,10 +69,11 @@ import {
     countsAsAsleep,
     isAsleep,
     isBlinded,
-    isExposed,
+    hasDropeye,
     isHealBlocked,
     isRooted,
     statusBeamKey,
+    statusTraversal,
     walkBlocker,
     statusUnaffectedMessage,
     tauntBlocksMove,
@@ -1446,6 +1447,8 @@ export class TurnEngine implements TurnEngineContext {
     private spawnerTiles?: Tile[][];
     private spawnerLoader?: PokemonLoaderService;
     private spawnerPool?: PokemonConfig[];
+    /** A sprung Monster House's wave, while its sprites load (`springMonsterHouseWave`). */
+    private houseWaveLanding: Promise<void> | null = null;
     private spawnerOptions?: SpawnOptions;
 
     constructor(
@@ -1682,6 +1685,12 @@ export class TurnEngine implements TurnEngineContext {
         this.store.syncEntities(this.snapshotEntities());
 
         while (this.running && this.store.dungeonActive()) {
+            // A Monster House that sprang on the last turn: its wave lands
+            // before anyone acts again (`waitForHouseWave`, bounded).
+            if (this.houseWaveLanding) {
+                await this.waitForHouseWave();
+                if (!this.running) break;
+            }
             // Solo runs speed prompts before the action. MP already reports
             // player allowance through intents; enemy speed steps belong to
             // the completed world round, never to a new input prompt.
@@ -3274,6 +3283,10 @@ export class TurnEngine implements TurnEngineContext {
      * authority). Spawns onto the house's own tiles from the spawner
      * context; each new enemy fires onReinforcementSpawned so the scene's
      * existing MP announcement (enemyReinforced) replicates it to puppets.
+     *
+     * Until the wave has landed the loop holds the leader's next turn
+     * (`waitForHouseWave`), so the house's Pokémon are in the room before
+     * the leader acts again, as in Explorers of Sky.
      */
     async springMonsterHouseWave(houseTiles: GridPosition[]): Promise<void> {
         if (
@@ -3285,7 +3298,9 @@ export class TurnEngine implements TurnEngineContext {
         ) {
             return;
         }
-        const wave = await EnemySpawner.spawnMonsterHouseWave(
+        // Started before anything is awaited, so the spawner's placement and
+        // species draws still come off the stream at the trigger, as before.
+        const landing = EnemySpawner.spawnMonsterHouseWave(
             this.spawnerScene,
             houseTiles,
             this.spawnerTiles,
@@ -3293,9 +3308,43 @@ export class TurnEngine implements TurnEngineContext {
             this.spawnerLoader,
             this.spawnerPool,
             this.spawnerOptions,
-        );
-        for (const enemy of wave) {
-            if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+        ).then(wave => {
+            for (const enemy of wave) {
+                if (this.addEnemy(enemy)) this.onReinforcementSpawned?.(enemy);
+            }
+        });
+        this.houseWaveLanding = landing;
+        try {
+            await landing;
+        } finally {
+            if (this.houseWaveLanding === landing) this.houseWaveLanding = null;
+        }
+    }
+
+    /**
+     * Whether a sprung Monster House's wave is still loading
+     * (`springMonsterHouseWave`), which holds the leader's next turn.
+     */
+    houseWaveLoading(): boolean {
+        return this.houseWaveLanding !== null;
+    }
+
+    /**
+     * Hold the loop until a sprung Monster House's wave has landed, at most
+     * `BALANCE.monsterHouseWaveHoldMs`. Past the bound the turn goes on and
+     * the wave still lands when its sprites do; a failed load holds nothing.
+     */
+    private async waitForHouseWave(): Promise<void> {
+        const landing = this.houseWaveLanding;
+        if (!landing) return;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const bound = new Promise<void>(resolve => {
+            timer = setTimeout(resolve, BALANCE.monsterHouseWaveHoldMs);
+        });
+        try {
+            await Promise.race([landing.catch(() => undefined), bound]);
+        } finally {
+            clearTimeout(timer);
         }
     }
 
@@ -5327,12 +5376,15 @@ export class TurnEngine implements TurnEngineContext {
      * Which liquid a dungeon's secondary tiles are is set by the scene
      * (fire-themed → lava, everything else → water).
      *
-     * Exposed (doc 30 §1.1, G4d) is the one STATUS that reaches terrain: a
-     * Ghost that has been seen stops phasing through walls. It is applied to
-     * the traversal here rather than written into `stats.traversal`, because
-     * that field is memoized off species and ability and is meant to outlive
-     * any one floor — a status must never be able to bake itself into it.
-     * Only `walls` moves; a Ghost keeps its water and its lava.
+     * Two STATUSES reach terrain, both through `statusTraversal`: Exposed
+     * (doc 30 §1.1, G4d), a Ghost that has been seen stops phasing through
+     * walls (only `walls` moves; it keeps its water and its lava), and Slip
+     * (the Slip Seed, doc 06 §3.12) lets its holder onto water, never lava
+     * or a chasm. They are applied over the traversal rather than written
+     * into `stats.traversal`, because that field is memoized off species
+     * and ability and is meant to outlive any one floor — a status must
+     * never be able to bake itself into it. The scene's check on the
+     * leader's own step reads the same function.
      *
      * An Absolute Mover's walls are solid here (no `breakable` is passed to
      * `canEnterTile`): it breaks a wall rather than standing in one, so
@@ -5342,11 +5394,9 @@ export class TurnEngine implements TurnEngineContext {
     isWalkableFor(entity: DungeonEntity, pos: GridPosition): boolean {
         const tile = this.dataManager.getTileAt(pos.x, pos.y);
         if (!tile) return false;
-        const traversal = traversalOf(entity.stats);
-        const seen = isExposed(entity) && traversal.walls;
         return canEnterTile(
             tile.type,
-            seen ? { ...traversal, walls: false } : traversal,
+            statusTraversal(entity),
             this.secondaryTerrain,
             false,
             tile.impassable,
@@ -8658,13 +8708,18 @@ export class TurnEngine implements TurnEngineContext {
         // `visibleTiles` takes a single viewer position because the party
         // sees what the leader sees, so a blinded ally has nothing to hide.
         const blinded = isBlinded(this.playerAdapter);
-        if (!blinded && (darkness === 'none' || this.store.floorLit?.())) return null;
+        // Dropeye (the Dropeye Seed, doc 06 §3.12) is the same kind of rule,
+        // milder: the hallway box everywhere, the lit room gone, a lit or
+        // undarkened floor darkened. It too is the leader's alone.
+        const dropeye = hasDropeye(this.playerAdapter);
+        if (!blinded && !dropeye && (darkness === 'none' || this.store.floorLit?.())) return null;
         const terrain = this.store.terrainData();
         if (!terrain) return null;
         return visibleTiles(
             {
                 darkness,
                 blinded,
+                dropeye,
                 lit: this.store.floorLit?.(),
                 width: terrain.length,
                 height: terrain[0]?.length ?? 0,

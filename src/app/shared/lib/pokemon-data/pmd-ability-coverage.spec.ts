@@ -32,6 +32,9 @@ function ratio(ability: string, move: string, side: Side, extra: Partial<PMDDama
     return total(move, side, ability, extra) / total(move, side, null, extra);
 }
 
+/** A Mew whose Defense is under its Sp. Def (Download reads the two). */
+const LOW_DEFENSE = { atk: 100, def: 80, spAtk: 100, spDef: 120 };
+
 /** [ability, move, side, the ratio its line promises, context]. */
 const PROMISED: [string, string, Side, number, Partial<PMDDamageContext>?][] = [
     ['Strong Jaw', 'Crunch', 'attacker', 1.5],
@@ -58,6 +61,17 @@ const PROMISED: [string, string, Side, number, Partial<PMDDamageContext>?][] = [
     ['Sand Force', 'Rock Slide', 'attacker', 1],
     ['Sand Force', 'Surf', 'attacker', 1, { weather: 'sandstorm' }],
     ['Purifying Salt', 'Shadow Ball', 'defender', 0.5],
+    // Applied by pmd-damage, not the calc (#6486). Mew's two defenses are
+    // equal, so Download raises the special side.
+    ['Heatproof', 'Flamethrower', 'defender', 0.5],
+    ['Heatproof', 'Surf', 'defender', 1],
+    ['Download', 'Flamethrower', 'attacker', 1.5],
+    ['Download', 'Tackle', 'attacker', 1],
+    // A target whose Defense is the lower: the physical side, and under
+    // Wonder Room (the two traded, as the calc reads them) the special one.
+    ['Download', 'Tackle', 'attacker', 1.5, { defenderStats: LOW_DEFENSE }],
+    ['Download', 'Flamethrower', 'attacker', 1, { defenderStats: LOW_DEFENSE }],
+    ['Download', 'Flamethrower', 'attacker', 1.5, { defenderStats: LOW_DEFENSE, wonderRoom: true }],
 ];
 
 describe('pmd-ability coverage: the damage halves the rows promise', () => {

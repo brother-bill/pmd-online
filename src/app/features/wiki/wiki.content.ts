@@ -37,6 +37,7 @@ import { PMD_RECRUIT_DATA } from '../dungeon/lib/progression/pmd-recruit-data.ge
 import { evolutionTargets } from '../dungeon/lib/progression/evolution';
 import { FAST_FRIEND_RECRUIT_BONUS } from '../dungeon/lib/turn-system/iq-skills';
 import { bellyDrainScale, linkedChainBellyCost } from '../dungeon/lib/turn-system/max-belly';
+import { buildsMonsterHouses } from '../dungeon/lib/dungeon-generator/floor-generation-profile';
 import { PMD_ABILITY_EFFECTS } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import type { PMDAbilityEffect } from '../../shared/lib/pokemon-data/pmd-ability-effects';
 import { megaFormes } from '../../shared/lib/pokemon-data/pmd-mega';
@@ -728,13 +729,15 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
  * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
  * the SAME side, so the first one wins there (one the ability table
  * describes before one it does not). Azumarill's Thick Fat and Huge Power
- * both count: neither is the formula's to hold. Named here because the page
+ * both count: neither is the formula's to hold, and nor are Download and
+ * Heatproof, so Porygon-Z and Bronzong keep both of theirs too. Named here because the page
  * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
-    { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
+    // Empty since #6486: Porygon-Z's Download (behind Adaptability) and
+    // Bronzor's and Bronzong's Heatproof (behind Levitate) are applied by
+    // hand in the damage code now, beside the one the formula holds.
 ];
 
 const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
@@ -773,6 +776,22 @@ export const REGIONAL_FORM_DUNGEONS: Readonly<Record<string, readonly string[]>>
 };
 
 const dungeonName = (id: string): string => DUNGEON_REGISTRY.find(def => def.id === id)?.displayName ?? id;
+
+/**
+ * The first dungeon, in story order, whose floors can hold a Monster House
+ * (`buildsMonsterHouses`: the floor profile's own chance), so the line below
+ * says where they start from the same number the generator reads.
+ */
+const FIRST_MONSTER_HOUSE_DUNGEON = [...DUNGEON_REGISTRY]
+    .sort((a, b) => a.index - b.index)
+    .find(def => buildsMonsterHouses(def));
+
+/** What a Monster House is, where they start, and how to spot one (Discord 2026-12-11). */
+const MONSTER_HOUSE_LINE =
+    `Monster Houses${FIRST_MONSTER_HOUSE_DUNGEON ? `, from ${FIRST_MONSTER_HOUSE_DUNGEON.displayName} on` : ''}: ` +
+    'one room strewn with items, the bait, with traps among them where the floor lays traps. ' +
+    'Step in and its Pokémon drop in from above, and they are there before you act again. ' +
+    'A floor with a Kecleon shop never has one.';
 
 /** Every regional form, with where it lives and how it evolves here (`evolutionShort` over the Spring's edges). */
 const REGIONAL_FORMS = regionalFormNames().map(name => {
@@ -2366,7 +2385,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], table: FLOOR_NUMBERS_TABLE },
             { title: 'What you may find', bullets: [
                 'Items and piles of Poké. Piles are worth more deeper down.',
-                'Monster Houses: a room full of enemies that wakes all at once.',
+                MONSTER_HOUSE_LINE,
                 `Kecleon shops. Pick up an item and you owe for it: pay at the counter or Kecleon attacks. Prices rise with depth, and he buys at about ${percent(BALANCE.dungeonShopSellShare)} of a price. Anything you take without paying is stolen, even once Kecleon has turned on you or been beaten, and costs rank points when the run ends.`,
                 'Hidden stairs, invisible until you stand next to them. They lead to a secret room full of items, or to the Secret Bazaar. Either way you come out on the next floor.',
                 'Sealed stairs, which a Key opens. Behind them is a chamber with items and a deposit box.',
@@ -2590,6 +2609,8 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
                 `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
+                `Dropeye, from a Dropeye Seed, leaves the leader seeing only the hallway’s distance around itself even in a lit room: ${BALANCE.dropeyeSightTiles} tiles on a floor with no darkness, that floor’s own distance on a dark one. Its map still works, and an Eyedrop Seed clears it, as in Explorers of Sky.`,
+                'Slip, from a Slip Seed, lets its holder walk on water until the floor ends. Lava and chasms stay closed to it. A Heal Seed or a Lum Berry leaves it, and the other conditions a Pokémon puts on itself, alone.',
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
@@ -2623,11 +2644,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
                 `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
-                'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
+                DAMAGE_ABILITY_UNREAD.length > 0
+                    ? 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.'
+                    : 'A Pokémon has both of its abilities at once, and two that change damage both apply, even two on the same side of a hit: a Porygon-Z’s Adaptability and Download, a Bronzong’s Levitate and Heatproof.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change is in the stats a hit is worked out from, so it multiplies with Huge Power like any other boost. Defender works the same way in the other direction.',
-                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
-            ], note: `Not yet: ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
+                ...DAMAGE_ABILITY_UNREAD.length > 0
+                    ? [`The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`]
+                    : [],
+            ],
+            ...DAMAGE_ABILITY_UNREAD.length > 0
+                ? { note: `Not yet: ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.` }
+                : {},
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
     },
@@ -2695,7 +2723,6 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
                 'No lookalike can be found or bought yet.',
             ], table: LOOKALIKE_TABLE,
-            difference: 'The Dropeye Seed and the Slip Seed are not here yet.',
             links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',

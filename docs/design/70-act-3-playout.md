@@ -1278,7 +1278,18 @@ pass:
   The set itself is painted and collision-mapped since 2026-12-15
   (`feature/set/temporal-summit.png`, `public/maps/set-temporal-summit.json`
   with the door, Dialga, Palkia and the pair as points;
-  `docs/reference/story-sets/`), staged for upload; no scene loads it yet.
+  `docs/reference/story-sets/`). Since 2026-12-16 A3-2a is told on it: the
+  square hands the beat to `TemporalSummitScene` (R85, a region scene with
+  no region, `region/story-sets.ts`) with the well's reply, and the set
+  tells it (`region/summit-set-cutscene.ts`) under the dusk grade with
+  `Door_Dusk.None` stood on the clock face and lit, the
+  `partner-town-dusk` painting cropped to the door's opening and fading up
+  with its light, Palkia fading in on the rim (a fade on the map until a
+  title animation exists, #6494), and the pair stepping through the door
+  for the visit. The scene resolves with the refusal, which the set saves
+  before the beat (`RegionScene.tellRegionStory`, as A3-4a's nickname), and
+  sends the player back. The square keeps the painted telling above for when the
+  set's painting will not load.
 - **Choice in the Partner's voice** (item 5): built with the existing choice
   box, the Partner as the prompt's speaker (portrait and name).
 - **Hideout set and stash panel** (item 7): the set is painted and
@@ -1288,13 +1299,13 @@ pass:
   Since 2026-12-15 A3-3b and A3-4a are told on it: the square, where both
   beats are still raised, hands them to `HideoutSetScene` through the R85
   hand-off (`region-story-handoff.ts`, `hideout-set-cutscenes.ts`), as it
-  hands A3-1a to Halfturn. The set is a region map's scene with no region
-  behind it: the gate's Visit never offers it, it has no board, trailhead
+  hands A3-1a to Halfturn. The set is a region scene with no region behind
+  it (`region/story-sets.ts`): the gate's Visit never offers it, it has no board, trailhead
   or Spring, and only the hand-off and the dev `enterRegion` hook reach it.
   A3-3b carries `rascal-report` in the hand-off, for Magnemite in the
   doorway. A3-4a resolves with `nib-nickname`, which the set records before
   the beat, as the square does (`RegionScene.tellRegionStory` records a
-  scene's choice since then; the summit set will reuse it). On the set the
+  scene's choice since then; the summit set reuses it for A3-2a's refusal). On the set the
   camera goes to each label on the shelves as it is read, with the panel up
   beside it; Nib sits on its perch on the top shelf for A3-4a, and the
   buyer's shadow shows between the far shelves. Until the painting answers
@@ -2336,9 +2347,9 @@ question in doc 68's Open items (#5072).
   are four board jobs since 2026-12-15 (§14.1, "Return jobs"), and
   Charizard's letter and the OVERDUE charter are board notices with actions
   since 2026-12-14 (§14.1, "Board").
-- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the summit
-  (the hideout is walked since 2026-12-15, §14.1; it waits on its upload),
-  and the sky of wells'
+- #6493 **Sets now told over paintings** (items 4, 7, 11, 12): the hideout
+  and the summit are walked (§14.1; the hideout since 2026-12-15, waiting on
+  its upload, the summit since 2026-12-16), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
   since 2026-12-14; of its hanging things only the kite, the teapot and

@@ -10094,7 +10094,9 @@
                 "wideGuard": "Moves that reach more than one body are turned away.",
                 "quickGuard": "Moves used from more than a tile away are turned away.",
                 "craftyShield": "Status moves from other Pokémon are turned away.",
-                "matBlock": "Damaging moves from other Pokémon are turned away."
+                "matBlock": "Damaging moves from other Pokémon are turned away.",
+                "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
+                "slip": "Walks on water. Lava and chasms stay closed."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -10240,6 +10242,8 @@
                         "sniper": "Sniper on a critical hit: ×{{factor}} = {{value}}.",
                         "dry-skin": "Dry Skin against Fire: ×{{factor}} = {{value}}.",
                         "thick-fat": "Thick Fat against Fire or Ice: ×{{factor}} = {{value}}.",
+                        "heatproof": "Heatproof against Fire: ×{{factor}} = {{value}}.",
+                        "download": "Download raises the stat this move attacks with, after reading the target's two defenses: ×{{factor}} = {{value}}.",
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
@@ -10296,7 +10300,7 @@
                 "notesHeading": "Good to know",
                 "note": {
                     "ranges": "A range means each floor rolls its own number inside it.",
-                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House holds items and traps of its own on top of the counts above.",
+                    "shopFirst": "A floor rolls for a Kecleon Shop first, and a floor with a shop never has a Monster House. A Monster House is one room holding items of its own on top of the counts above, and traps too where the floor lays traps, so a room strewn with items is the tell. Step into it and its Pokémon drop in from above.",
                     "money": "About {{percent}}% of the things lying on the ground are piles of Poké.",
                     "terrain": "Lakes and rivers are the dungeon's own water, lava or chasm. They only ever replace rock, so they never flood a room or the way to the stairs.",
                     "hiddenStairs": "Hidden stairs are never on the floor before a boss.",
@@ -17774,7 +17778,9 @@
             "done": "Congratulations! {{from}} evolved into {{to}}!",
             "skip": "Skip",
             "tapToSkip": "Tap to skip",
-            "continue": "Continue"
+            "continue": "Continue",
+            "form-start": "{{from}} is changing form!",
+            "form-done": "{{from}} changed into {{to}}!"
         },
         "board": {
             "notices": "Notices ({{count}})",
@@ -18159,7 +18165,9 @@
                     "use-named": "Start a story from {{title}}",
                     "lines": "Lines from the story ({{n}})",
                     "missing": "That template cannot be used on this save."
-                }
+                },
+                "import": "Import a story",
+                "imported": "Imported “{{title}}”."
             },
             "lines": {
                 "open": "Lines",
@@ -18303,7 +18311,11 @@
             "hour-opens": "Opens at {{time}}",
             "hour-level": "Needs Lv {{level}}",
             "hour-passed": "The hour has turned: the Spring now offers a different form.",
-            "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}"
+            "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}",
+            "form-rule": "A Lycanroc may change to the form of the hour, free, as often as you like.",
+            "form-free": "Free",
+            "form-aria": "Change {{species}} into {{into}}, {{window}}, free",
+            "form-current": "Already {{form}}, the form of this hour. It can become {{next}} from {{time}} ({{window}})."
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
@@ -19115,6 +19127,18 @@
                     "usage": "Pictures on this device: {{used}} MB of {{limit}} MB.",
                     "delete": "Delete",
                     "unreadableStories": "A story on this device cannot be read by this version of the game, so a picture it uses may be listed here. Update the game before you delete one you are not sure of."
+                },
+                "export": {
+                    "heading": "Export",
+                    "file": "Export to a file",
+                    "copy": "Copy as text",
+                    "hint": "A file you can keep as a backup, or give a friend to import. Your own pictures stay on this device.",
+                    "checking": "Checking the story…",
+                    "fixFirst": "Fix the {{n}} things Check found first, so the file can be imported.",
+                    "done": "Downloaded {{name}}.",
+                    "copied": "Copied the story to the clipboard.",
+                    "copyRefused": "The browser would not copy. Use Export to a file instead.",
+                    "refused": "This story cannot be written to a file yet. Look on the Check tab."
                 }
             },
             "premise": {
@@ -19227,6 +19251,49 @@
                     "nib": "Nib",
                     "peachShadow": "A peach-shaped shadow",
                     "erased": "▯▯▯"
+                }
+            },
+            "import": {
+                "title": "Import a story",
+                "hint": "Pick a story file (.pmdstory.json), or paste a story's text. It is checked first: nothing is kept unless all of it can be read.",
+                "pick": "Choose a file",
+                "paste": {
+                    "label": "Or paste the story's text here",
+                    "read": "Import the pasted text"
+                },
+                "reading": "Reading the story…",
+                "problem": "{{where}}: {{what}}",
+                "where": {
+                    "story": "The story",
+                    "cast": "Cast member {{n}}",
+                    "picture": "Picture {{n}}",
+                    "act": "Act {{act}}",
+                    "scene": "Act {{act}}, scene {{scene}}",
+                    "row": "Act {{act}}, scene {{scene}}, row {{row}}"
+                },
+                "refused": {
+                    "tooLarge": "This file is too large to be a story. Nothing was kept.",
+                    "notJson": "This is not a story file: the game could not read it as one. Nothing was kept.",
+                    "notAPack": "This is not a story file. Nothing was kept.",
+                    "newer": "This story was made by a newer version of the game. Update the game, then import it again. Nothing was kept.",
+                    "invalid": "This story is not written the way a story can hold. Nothing was kept. What is wrong:",
+                    "hashMismatch": "This file was changed after it was exported, so it cannot be trusted. Export it again. Nothing was kept.",
+                    "unknownName": "This story names things this version of the game does not have. Nothing was kept. What is missing:",
+                    "brokenReference": "Parts of this story point to things that are not in it. Nothing was kept. What is wrong:",
+                    "unsafeText": "This story holds text a story may not show. Nothing was kept. Where it is:",
+                    "unreadable": "The file could not be read. Try picking it again. Nothing was kept.",
+                    "noWords": "The game's own words have not loaded yet, so the story cannot be checked. Try again once you are online. Nothing was kept.",
+                    "more": "…and {{n}} more."
+                },
+                "same": "“{{title}}” is already on this device, exactly as in the file. Nothing was changed.",
+                "differs": "You already have a different version of “{{title}}” on this device. Keep both, or replace yours with the one from the file?",
+                "keepBoth": "Keep both",
+                "replace": "Replace mine",
+                "saved": {
+                    "conflict": "Another tab kept this story just now. Try again.",
+                    "full": "There is no room left for stories on this device. Delete one, then try again.",
+                    "unavailable": "This device cannot keep stories: its browser storage is turned off.",
+                    "invalid": "This story could not be kept. Nothing was changed."
                 }
             }
         },
@@ -20003,6 +20070,14 @@
                 "matBlock": {
                     "applied": "{{name}} is sheltered behind a mat!",
                     "expired": "{{name}}'s Mat Block wore off!"
+                },
+                "dropeye": {
+                    "applied": "{{name}}'s vision went dim!",
+                    "expired": "{{name}} can see clearly again!"
+                },
+                "slip": {
+                    "applied": "{{name}} can walk on water!",
+                    "expired": "{{name}} can no longer walk on water."
                 }
             },
             "move": {
@@ -20671,7 +20746,9 @@
                 "wideGuard": "Wide Guard",
                 "quickGuard": "Quick Guard",
                 "craftyShield": "Crafty Shield",
-                "matBlock": "Mat Block"
+                "matBlock": "Mat Block",
+                "dropeye": "Dropeye",
+                "slip": "Slip"
             }
         },
         "pit": {

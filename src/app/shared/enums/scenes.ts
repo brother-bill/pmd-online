@@ -82,10 +82,13 @@ export enum Scenes {
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
     /**
-     * Team Rascal's hideout behind the old mill (doc 70 §14 item 7): a story
-     * set, not a region. A region map's scene class with no region behind it,
-     * so the gate never offers it; the square hands A3-3b and A3-4a to it
-     * (`region-story-handoff.ts`, R85).
+    /**
+     * The story sets (doc 70 §14.1): a walkable map for a beat that has no
+     * place of its own, told on it when the square hands the beat over
+     * (R85) and reached no other way (no Visit on the gate). Team Rascal's
+     * hideout behind the old mill, A3-3b's and A3-4a's.
      */
     SetHideout = 'HideoutSetScene',
+    /** The top of Temporal Tower at dusk, A3-2a's story set. */
+    SetTemporalSummit = 'TemporalSummitScene',
 }

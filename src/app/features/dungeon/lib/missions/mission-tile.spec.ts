@@ -95,9 +95,11 @@ describe('pickMissionTile', () => {
         }
     });
 
-    it('on a real floor (DL 1 seed 210, 11 ground tiles walled off) stays out of the pocket', () => {
+    it('on a real floor (DL 1 seed 48, 4 ground tiles walled off) stays out of the pocket', () => {
         const { result } = DungeonGenerator.generateReachableFloor({
-            seed: 210,
+            // Seed 210 had an 11-tile pocket until generator 18, whose own
+            // stairs check rebuilt that layout.
+            seed: 48,
             floorProperties: floorGenerationProps(1),
         });
         const step = result.generationSteps[result.generationSteps.length - 1];
@@ -111,7 +113,7 @@ describe('pickMissionTile', () => {
                 if (isGroundTile(tiles, x, y) && !walkable.has(x, y)) pocket++;
             }
         }
-        expect(pocket).toBe(11);
+        expect(pocket).toBe(4);
         for (const at of picks(floorOf(tiles, [stairs]), 300)) {
             expect(walkable.has(at.x, at.y), `${at.x},${at.y}`).toBe(true);
         }

@@ -533,9 +533,9 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
     it('carries Explorers of Sky’s sell prices, and a buy price only where Sky sells it', () => {
         const prices = Object.fromEntries(LOOKALIKES.map(item => [item.id, [item.buyPrice, item.sellPrice]]));
         expect(prices).toEqual({
-            dough_seed: [0, 20], gaggle_specs: [0, 350], gone_pebble: [0, 2], gravelyrock: [50, 5],
+            dough_seed: [0, 20], dropeye_seed: [0, 6], gaggle_specs: [0, 350], gone_pebble: [0, 2], gravelyrock: [50, 5],
             mix_elixir: [250, 25], no_slip_cap: [0, 550], oren_berry: [50, 5], reviser_seed: [0, 80],
-            via_seed: [0, 50], wander_gummi: [0, 60], yray_specs: [0, 900],
+            slip_seed: [0, 35], via_seed: [0, 50], wander_gummi: [0, 60], yray_specs: [0, 900],
         });
         expect([byId(PLAIN_SEED_ITEM_ID).buyPrice, byId(PLAIN_SEED_ITEM_ID).sellPrice]).toEqual([6, 1]);
     });
@@ -543,9 +543,9 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
     it('imitates the items Sky pairs them with, wearing the counterpart’s icon', () => {
         const pairs = Object.fromEntries(LOOKALIKES.map(item => [item.id, lookalikeLooksLike(item)]));
         expect(pairs).toEqual({
-            dough_seed: 'Doom Seed', gaggle_specs: 'Goggle Specs', gone_pebble: 'Geo Pebble',
+            dough_seed: 'Doom Seed', dropeye_seed: 'Eyedrop Seed', gaggle_specs: 'Goggle Specs', gone_pebble: 'Geo Pebble',
             gravelyrock: 'Gravelerock', mix_elixir: 'Max Elixir', no_slip_cap: 'No-Stick Cap',
-            oren_berry: 'Oran Berry', reviser_seed: 'Reviver Seed', via_seed: 'Vile Seed',
+            oren_berry: 'Oran Berry', reviser_seed: 'Reviver Seed', slip_seed: 'Sleep Seed', via_seed: 'Vile Seed',
             wander_gummi: 'Wonder Gummi', yray_specs: 'X-Ray Specs',
         });
         for (const item of LOOKALIKES) {
@@ -577,7 +577,7 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
         expect(describeItem(PLAIN_SEED_ITEM_ID)).toContain('no special effect');
     });
 
-    it('gives each novel effect its own lookalike kind, and the Wander Gummi its Blinker', () => {
+    it('gives each novel effect its own lookalike kind, and the Wander Gummi, Dropeye and Slip Seeds their statuses', () => {
         const variants = Object.fromEntries(
             LOOKALIKES.filter(item => item.effect.kind === 'lookalike').map(item => [item.id, (item.effect as { variant: string }).variant]),
         );
@@ -586,6 +586,10 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
             oren_berry: 'hurt-eater', reviser_seed: 'reviser', via_seed: 'see-ya-warp',
         });
         expect(byId('wander_gummi').effect).toEqual({ kind: 'apply-status', status: 'blinker' });
+        expect(byId('dropeye_seed').effect).toEqual({ kind: 'apply-status', status: 'dropeye' });
+        expect(byId('slip_seed').effect).toEqual({ kind: 'apply-status', status: 'slip' });
+        // Thrown, each goes off on whoever it hits, like the seed it wears.
+        for (const id of ['dropeye_seed', 'slip_seed']) expect(byId(id).throwable, id).toEqual({ applyEffectOnHit: true });
         expect(byId('oren_berry').effect).toMatchObject({ damage: 10 });
         expect(byId('mix_elixir').effect).toMatchObject({ species: ['Linoone'] });
         expect(byId('gravelyrock').effect).toMatchObject({ species: ['Sudowoodo', 'Bonsly'], iq: 10, belly: 10, maxBellyRaise: 5 });
@@ -594,9 +598,9 @@ describe('the lookalikes (doc 06 §3.12, #6643)', () => {
     it('files each in Sky’s category, the Gone Pebble and the Gravelyrock usable from the bag', () => {
         const categories = Object.fromEntries(LOOKALIKES.map(item => [item.id, item.category]));
         expect(categories).toEqual({
-            dough_seed: 'seed', gaggle_specs: 'held', gone_pebble: 'throwable', gravelyrock: 'food',
+            dough_seed: 'seed', dropeye_seed: 'seed', gaggle_specs: 'held', gone_pebble: 'throwable', gravelyrock: 'food',
             mix_elixir: 'drink', no_slip_cap: 'held', oren_berry: 'berry', reviser_seed: 'seed',
-            via_seed: 'seed', wander_gummi: 'food', yray_specs: 'held',
+            slip_seed: 'seed', via_seed: 'seed', wander_gummi: 'food', yray_specs: 'held',
         });
         expect(isThrowOnlyItem(byId('gone_pebble'))).toBe(false);
         expect(isThrowOnlyItem(byId('gravelyrock'))).toBe(false);

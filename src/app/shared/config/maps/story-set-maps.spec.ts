@@ -8,11 +8,13 @@ import { mapReach, type ObstacleFixture } from '../../../../testing/station-reac
  * The two story sets (doc 70 §14.1): Team Rascal's hideout (A3-3b, A3-4a)
  * and the Temporal Tower summit (A3-2a), each a PixelLab painting with
  * collision from a hand-drawn mask (`author:zone-collision`), staged in
- * `docs/reference/story-sets/`. This holds each map to its staged painting,
- * and every point a scene will stand somebody on to the floor a walker can
- * reach from the spawn. A point that is meant to be off the floor is named
- * in `PERCHES`. The hideout's scene (`HideoutSetScene`) floods its own
- * marks too (`hideout-set-cutscenes.spec.ts`); no scene loads the summit yet.
+ * `docs/reference/story-sets/`. The hideout is A3-3b's and A3-4a's set
+ * since 2026-12-15 (`HideoutSetScene`) and the summit A3-2a's since
+ * 2026-12-16 (`TemporalSummitScene`); each scene's cutscene spec floods its
+ * own marks too (`hideout-set-cutscenes.spec.ts`, `summit-set-cutscene.spec.ts`).
+ * This holds each map to its staged painting, and every point a scene stands
+ * somebody on to the floor a walker can reach from the spawn. A point that is
+ * meant to be off the floor is named in `PERCHES`.
  */
 const SETS = {
     'set-hideout': {

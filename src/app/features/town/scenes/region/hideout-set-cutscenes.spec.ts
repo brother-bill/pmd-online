@@ -16,15 +16,8 @@ import {
     regionStoryStaging,
     type FakeRegionActor,
 } from '../../../../../testing/region-story-staging.fake';
-import {
-    HIDEOUT_SET_MAP,
-    REGION_MAPS,
-    STORY_SET_MAPS,
-    regionBoardStation,
-    regionSpringStation,
-    regionTrailheadStation,
-    regionZoneId,
-} from './region-maps';
+import { REGION_MAPS } from './region-maps';
+import { HIDEOUT_SET, STORY_SETS, storySetZoneId } from './story-sets';
 import { REGION_PAINTINGS } from './region-paintings';
 import { isRegionSceneKey } from './region-scene-keys';
 import { markFrom, type RegionStoryContext } from './region-story-staging';
@@ -54,7 +47,7 @@ import {
  * - **Staging:** a recording stage, for what happens on cue.
  */
 
-const HIDEOUT = regionCase(HIDEOUT_SET_MAP);
+const HIDEOUT = regionCase(HIDEOUT_SET);
 const anchorOf = (name: HideoutAnchor): StagePoint => regionAnchor(HIDEOUT, name);
 const anchor = (name: string) => HIDEOUT.anchors.get(name) ?? null;
 const markAt = (mark: SetMark): StagePoint => markFrom(anchorOf(mark.from), mark.by);
@@ -70,31 +63,31 @@ const NIB_KEYS = (heyYou: boolean) =>
 describe('the hideout is a story set, not a region', () => {
     it('is no region\'s map: the gate\'s Visit never offers it', () => {
         expect(REGIONS.some(region => region.mapSceneKey === Scenes.SetHideout)).toBe(false);
-        expect(REGIONS.some(region => region.id === HIDEOUT_SET_MAP.regionId)).toBe(false);
-        expect(REGION_MAPS).not.toContain(HIDEOUT_SET_MAP);
-        expect(STORY_SET_MAPS).toEqual([HIDEOUT_SET_MAP]);
+        expect(REGIONS.some(region => region.id === HIDEOUT_SET.setId)).toBe(false);
+        expect(REGION_MAPS.some(region => region.descriptor.key === Scenes.SetHideout)).toBe(false);
+        expect(STORY_SETS).toContain(HIDEOUT_SET);
     });
 
     it('is reached by the dev `enterRegion` hook, and reports itself as its own zone', () => {
         expect(isRegionSceneKey(Scenes.SetHideout)).toBe(true);
-        expect(regionZoneId(HIDEOUT_SET_MAP.regionId)).toBe('region:set-hideout');
-        expect(HIDEOUT_SET_MAP.descriptor.placeKey).toBeUndefined();
+        expect(storySetZoneId(HIDEOUT_SET.setId)).toBe('set:hideout');
+        expect(HIDEOUT_SET.descriptor.placeKey).toBeUndefined();
     });
 
     it('draws its own painting, and has no board, no trailhead and no Spring', () => {
-        expect(HIDEOUT_SET_MAP.descriptor).toEqual(
+        expect(HIDEOUT_SET.descriptor).toEqual(
             expect.objectContaining({ key: Scenes.SetHideout, mapJson: 'maps/set-hideout.json', image: 'feature/set/hideout.png' }),
         );
         expect(REGION_PAINTINGS[Scenes.SetHideout]).toBe('feature/set/hideout.png');
-        expect([regionBoardStation(HIDEOUT_SET_MAP), regionTrailheadStation(HIDEOUT_SET_MAP), regionSpringStation(HIDEOUT_SET_MAP)]).toEqual([null, null, null]);
-        expect(HIDEOUT_SET_MAP.pois).toEqual([]);
+        expect(['board', 'trailhead', 'spring'].filter(station => station in HIDEOUT_SET)).toEqual([]);
+        expect(HIDEOUT_SET.pois).toEqual([]);
     });
 
     it('arrives just inside the door facing in, and leaves by the door into the square', () => {
-        expect(anchorOf('spawn')).toEqual(HIDEOUT_SET_MAP.descriptor.spawnDefault);
+        expect(anchorOf('spawn')).toEqual(HIDEOUT_SET.descriptor.spawnDefault);
         expect(HIDEOUT.arrivals).toEqual([anchorOf('spawn')]);
-        expect(HIDEOUT_SET_MAP.descriptor.spawnFacings).toEqual({ gate: 'up' });
-        expect(HIDEOUT_SET_MAP.descriptor.exits).toEqual({ mill: { to: Scenes.HubWorld, spawnOnArrival: 'region', intent: 'down' } });
+        expect(HIDEOUT_SET.descriptor.spawnFacings).toEqual({ gate: 'up' });
+        expect(HIDEOUT_SET.descriptor.exits).toEqual({ mill: { to: Scenes.HubWorld, spawnOnArrival: 'region', intent: 'down' } });
     });
 });
 

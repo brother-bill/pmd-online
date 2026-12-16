@@ -2,6 +2,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import type { NorthDragon } from '../hub-world/act3-north-cutscenes';
+import { REFUSAL_WELL_LINES, type WellReply } from '../hub-world/act3-square-cutscenes';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { isDirection8 } from '../../../../shared/lib/grid/heading';
@@ -29,6 +30,10 @@ import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
  *   a story set rather than a region (`HideoutSetScene`), on the same terms:
  *   over the `hideout` painting at home while the set's painting will not
  *   load, and home again once told.
+ * - A3-2a, the Hour Before: the square to the Temporal Tower summit, a story
+ *   set (`story-sets.ts`, doc 70 §14.1) rather than a region, told as the
+ *   painted ones are. Its scene resolves with the refusal it was answered
+ *   with, which the region records before the beat, as A3-4a's nickname.
  *
  * Its own small file so the square and the Landing (in the main bundle) can
  * build the transition data without pulling the region chunk in with it.
@@ -56,6 +61,16 @@ export interface StashStory {
     rascalReport: RascalReport | null;
 }
 
+/**
+ * The Hour Before (A3-2a): what the hero said at the well (`well-reply`,
+ * A2-5d), which labels the refusal's middle option and leaves it out when
+ * the save never answered it.
+ */
+export interface HourBeforeStory {
+    beat: typeof ACT3_BEATS.offer;
+    wellReply: WellReply | null;
+}
+
 /** The scenes that carry nothing but their beat. */
 export type PlainRegionStoryBeat =
     | 'act2.saltlight'
@@ -68,7 +83,7 @@ export type PlainRegionStoryBeat =
     | typeof ACT3_BEATS.nib;
 
 /** One region story, by its beat. */
-export type RegionStory = LongWalkStory | CharizardGoesStory | StashStory | { beat: PlainRegionStoryBeat };
+export type RegionStory = LongWalkStory | CharizardGoesStory | StashStory | HourBeforeStory | { beat: PlainRegionStoryBeat };
 
 export type RegionStoryBeat = RegionStory['beat'];
 
@@ -98,6 +113,7 @@ export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> =
     [ACT4_BEATS.masks]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
     [ACT3_BEATS.stash]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
     [ACT3_BEATS.nib]: { scene: Scenes.SetHideout, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.offer]: { scene: Scenes.SetTemporalSummit, returns: true, waitsForPainting: true },
 };
 
 /** The CDN path of the painting a region story stands on. */
@@ -139,6 +155,7 @@ function copyStory(story: RegionStory): RegionStory {
     if (story.beat === ACT3_BEATS.longWalk) return { beat: story.beat, night: story.night, tookEmber: story.tookEmber };
     if (story.beat === ACT3_BEATS.charizardGoes) return { beat: story.beat, dragon: story.dragon };
     if (story.beat === ACT3_BEATS.stash) return { beat: story.beat, rascalReport: story.rascalReport };
+    if (story.beat === ACT3_BEATS.offer) return { beat: story.beat, wellReply: story.wellReply };
     return { beat: story.beat };
 }
 
@@ -189,6 +206,11 @@ function readStory(story: unknown): RegionStory | null {
         // Null is a carried answer (never asked); a missing field is not the shape.
         const { rascalReport } = story;
         return rascalReport === 'report' || rascalReport === 'let' || rascalReport === null ? { beat, rascalReport } : null;
+    }
+    if (beat === ACT3_BEATS.offer) {
+        const { wellReply } = story;
+        if (wellReply === null) return { beat, wellReply };
+        return (REFUSAL_WELL_LINES as readonly unknown[]).includes(wellReply) ? { beat, wellReply: wellReply as WellReply } : null;
     }
     if (beat !== ACT3_BEATS.longWalk) return { beat };
     const { night, tookEmber } = story;

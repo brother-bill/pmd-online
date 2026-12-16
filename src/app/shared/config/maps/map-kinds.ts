@@ -25,7 +25,7 @@
  * - **other** — every other map: the town (square and both roads), the
  *   region maps (doc 68), the story sets (`set-*`, doc 70 §14.1: Team
  *   Rascal's hideout, which `HideoutSetScene` walks, and the Temporal Tower
- *   summit, which no scene loads yet; both staged in
+ *   summit, which `TemporalSummitScene` walks; both staged in
  *   `docs/reference/story-sets/`), and two imports nothing plays (the hut,
  *   and the PMDO `peak` camp, which has no collision layer).
  *

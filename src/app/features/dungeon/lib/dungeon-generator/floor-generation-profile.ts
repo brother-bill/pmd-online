@@ -9,7 +9,7 @@ import {
     getSecondaryTerrainDensity,
     getSecondaryTerrainRiverAttempts,
 } from '../../../../shared/config/balance.config';
-import { buriedItemDensityFor } from '../../../../shared/config/dungeon-registry';
+import { buriedItemDensityFor, dungeonLevel } from '../../../../shared/config/dungeon-registry';
 import type { DungeonDef } from '../../../../shared/config/dungeon-registry';
 
 /** What a floor's profile reads from its dungeon: only how much it buries. */
@@ -127,7 +127,13 @@ function defaultFloorProperties(): FloorProperties {
         // secret room on a floor whose seed rolled one (`floorHasHiddenStairs`).
         hidden_stairs_type: HiddenStairsType.HIDDEN_STAIRS_NONE,
         floor_number: 0,
-        fixed_room_id: 1,
+        // 0 is "no fixed room": an ordinary floor. dungeon-mystery's
+        // `GetFloorType` reads 1 to 0x6E as a fixed floor, and
+        // `GenerateMonsterHouse` returns at once on a floor that is not
+        // normal, so the 1 this carried until generator 18 built no
+        // Monster House on any floor, whatever `monster_house_chance` said
+        // (Discord 2026-12-11; `floor-generation-profile.spec.ts`).
+        fixed_room_id: 0,
         // Free-roam/debug default: the mid-game full-size figure. A
         // registry run's profile overrides it per DL (floorGenerationProps).
         secondary_terrain_density: getSecondaryTerrainDensity(BALANCE.secondaryTerrainDefaultDL),
@@ -198,4 +204,15 @@ export function floorGenerationProfile(
         hiddenStairsChance: BALANCE.hiddenStairsChance,
         bonusWonderTileChance: BALANCE.wonderTileFloorChance,
     };
+}
+
+/**
+ * Whether a registry dungeon's floors can hold a Monster House: the chance
+ * its own floor profile hands the generator (`BALANCE.floorHazardsByDL`,
+ * then the dungeon's `floorPropertyOverrides` row). The Set Out chip and the
+ * wiki's "from <dungeon>" both read it, so neither can promise a house the
+ * generator will not build (Discord 2026-12-11).
+ */
+export function buildsMonsterHouses(def: DungeonDef): boolean {
+    return floorGenerationProfile(dungeonLevel(def.index), def.id, def).floor.monster_house_chance > 0;
 }

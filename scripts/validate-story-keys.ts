@@ -240,6 +240,10 @@ referenced.delete('story.playerStories.editor');
 // (`K` in lib/templates.ts); templates.spec.ts builds every template and
 // holds each key it names to en.json.
 referenced.delete('story.playerStories.templates');
+// The story importer (doc 90 §7, PS-10) names its keys off its own prefix
+// (`I` in the import dialog); pack-file.spec.ts resolves every key it
+// builds, in all three packs.
+referenced.delete('story.playerStories.import');
 
 /**
  * Rock-paper-scissors opponents (doc 21 §4) — same shape, same reason: the

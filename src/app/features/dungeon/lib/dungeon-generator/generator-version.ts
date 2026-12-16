@@ -267,5 +267,34 @@
  *     refused by name like every older one, and the `seeds` channel's posts
  *     with it. The pit, a raid, a dojo bout, a story run, the tutorial and
  *     the seeded runs still build from their seed as given.
+ * 18 — Monster Houses are built (Discord 2026-12-11, "Where are the Monster
+ *     Houses"). The floor profile carried `fixed_room_id: 1` from the first
+ *     commit, and dungeon-mystery's `GetFloorType` reads 1 to 0x6E as a
+ *     fixed floor, on which `GenerateMonsterHouse` returns at once: no
+ *     generated floor had ever held a Monster House, whatever v8's curve
+ *     set. The profile now carries 0, an ordinary floor. Two things move:
+ *     the house itself (its roll was already drawn, so a floor that does
+ *     not get one keeps its draws), and the generator's own
+ *     `StairsAlwaysReachable` check, which the fixed-floor branch skipped,
+ *     so a layout it refuses is rebuilt inside the generator before
+ *     `generateReachableFloor` ever sees it. Of the pinned floors, Tiny
+ *     Woods (no houses at DL 3) did not move; Surrounded Sea was rebuilt by
+ *     that check and Sky Tower B5F rolled a house, so both moved in every
+ *     field. On 400 seeds a band the rate came out at the setting times
+ *     the 80% of floors with no Kecleon shop (4% at DL 7, 16.5% at DL 20),
+ *     with no one-room bailout floor and no outer reachability retry left.
+ *     A v17 code's floor may be another floor here.
+ *     The same version also carries #6785 (owner 2026-12-14): wild
+ *     movesets read the modern level-up lists. `getWildMoveset` rolls
+ *     `rollEosMoveset` over each species' newest-generation list
+ *     (`levelUpLearnset`, implemented moves only) instead of the Explorers
+ *     of Sky table, for every species, so the generation 5+ species no
+ *     longer mix every generation's rows either. That half moved no draw,
+ *     stream or body, and no `floor-purity.spec.ts` hash (its probe
+ *     learnset is a fixed list): a v17 code's floor also promised the same
+ *     Pokémon with other moves, as a v14 code's did under v15. It joined
+ *     version 18 before any v18 build had shipped, so both changes share
+ *     the number and the pmd-contracts pin that plays 18 from game day
+ *     2026-12-17 (pmd-shared #87).
  */
-export const GENERATOR_VERSION = 17;
+export const GENERATOR_VERSION = 18;
