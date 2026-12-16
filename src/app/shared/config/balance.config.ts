@@ -3631,6 +3631,13 @@ export const BALANCE = {
          * speed change in a dungeon is.
          */
         highestStatScalar: 1.3,
+        /**
+         * Orichalcum Pulse and Hadron Engine (#6486, part 16): the factor on
+         * the holder's Attack in sun, or its Special Attack on Electric
+         * Terrain. The main series' 5461/4096, which is a third to within
+         * a ten-thousandth, so a line can say "a third".
+         */
+        fieldStatScalar: 4 / 3,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

@@ -53,7 +53,7 @@ import {
 } from './strike-inputs';
 import { DungeonConfig } from '../../../../shared/lib/floor-generator/tile-config';
 import { heldBonuses } from './held-item-gate';
-import type { CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
+import type { AbilityField, CombatEvent, DungeonEntity, EntityAction, EntityStatus, TurnEngineContext } from './entity-types';
 import type { CombatResult } from './combat-result';
 import { moveUseFailed, recordMoveOutcome } from './move-outcome';
 import type { StatusType } from '../../../../shared/types/status';
@@ -3483,6 +3483,10 @@ export class CombatResolver {
                 // Pickpocket (#6486, part 13): through the turn engine's door.
                 takeItem: (taker: DungeonEntity, from: DungeonEntity, ability: string) =>
                     context.takeItemByAbility?.(taker, from, ability) ?? false,
+                // Sand Spit, Seed Sower (#6486, part 16): through the turn
+                // engine's door, which owns the sky and the terrain.
+                setField: (holder: DungeonEntity, field: AbilityField, ability: string) =>
+                    context.setFieldByAbility?.(holder, field, ability) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: DEFEAT_SOURCE.contact, damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);

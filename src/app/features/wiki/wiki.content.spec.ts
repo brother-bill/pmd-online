@@ -360,6 +360,12 @@ const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental 
 /** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
 const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
 
+/** Terrain and weather setters (#6486, part 16). */
+const FIELD_SETTER_ABILITIES = [
+    'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+    'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -445,8 +451,8 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        // 42 after #6486 part 15; the page has a list to show until the last is built.
-        expect(missing.length).toBeGreaterThan(35);
+        // 35 after #6486 part 16; the page has a list to show until the last is built.
+        expect(missing.length).toBeGreaterThan(30);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -454,9 +460,11 @@ describe('player wiki derived tables', () => {
             expect(effect.length, name).toBeGreaterThan(10);
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
-        // Holders in dex order; a Mega by the name the game gives it.
+        // Holders in dex order. (A Mega went by the name the game gives it,
+        // Mega Rayquaza, until Delta Stream was built; no Mega's ability is
+        // left on the list.)
         expect(row('Mummy')[1].split(', ')).toEqual(['Yamask', 'Cofagrigus']);
-        expect(row('Delta Stream')[1]).toBe('Mega Rayquaza');
+        expect(row('Zero to Hero')[1]).toBe('Palafin');
         // Missing from the page before: a player meets these in dungeons.
         for (const name of ['Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
@@ -504,6 +512,11 @@ describe('player wiki derived tables', () => {
         // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
         // Quark Drive, which the Iron Pokémon had nothing else of.
         for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the terrain and weather setters (#6486, part 16): Sand Spit,
+        // the most common ability left that did nothing, the four Surges,
+        // Hadron Engine and Delta Stream (Mega Rayquaza's row was here), and
+        // Seed Sower and Orichalcum Pulse, whose damage half alone worked.
+        for (const name of FIELD_SETTER_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

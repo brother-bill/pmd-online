@@ -137,6 +137,19 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     // its holders and Quark Drive's had nothing else that worked.
     for (const name of ['Protosynthesis', 'Quark Drive']) assert.equal(row(name).state, 'works', name);
     assert.ok(!row('Protosynthesis').reliant.some(body => body.name === 'Great Tusk'));
+    // And the terrain and weather setters (#6486, part 16): Sand Spit was the
+    // most common ability left that did nothing, Seed Sower and Orichalcum
+    // Pulse had only their damage half, and the Tapus, Miraidon and Mega
+    // Rayquaza held theirs with nothing else that worked.
+    for (const name of [
+        'Sand Spit', 'Seed Sower', 'Electric Surge', 'Grassy Surge', 'Misty Surge', 'Psychic Surge',
+        'Hadron Engine', 'Orichalcum Pulse', 'Delta Stream',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    for (const [name, holder] of [['Electric Surge', 'Tapu Koko'], ['Hadron Engine', 'Miraidon'], ['Delta Stream', 'Rayquaza-Mega']]) {
+        assert.deepEqual(row(name).reliant, [], `${name}: ${holder}`);
+    }
     // Not built yet: Illusion, the most common ability left that does nothing.
     assert.equal(row('Illusion').state, 'inert');
 });

@@ -2,6 +2,7 @@ import type { DamageSource } from './defeat-report';
 import type { Direction8 } from '../../../../shared/types/grid';
 import type { TypeName } from '@pkmn/data';
 import type { PMDStatStages } from '../../../../shared/lib/pokemon-data';
+import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import type { TerrainTraversal } from './terrain-traversal';
 import type { AllyTactic } from './ally-tactics';
 import type { AddMessage, LogLine, LogParams } from '../../../../shared/lib/log-line/log-line';
@@ -641,6 +642,12 @@ export type CombatEvent = {
     [K in CombatEventKey]: { event: K; payload: EventMap[K] };
 }[CombatEventKey];
 
+/**
+ * What an ability's hit changes on the floor (`hitSetsField`: Sand Spit,
+ * Seed Sower): a sky, by the store's token, or a terrain.
+ */
+export type AbilityField = { weather: 'sandstorm' } | { terrain: PMDTerrain };
+
 export interface TurnEngineContext {
     /**
      * Host-resolved party strike (doc 55 §4.3): when set, `CombatResolver`
@@ -941,6 +948,13 @@ export interface TurnEngineContext {
      * Hold).
      */
     takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Sand Spit and Seed Sower (#6486, part 16): `holder`'s `ability` starts
+     * `field`'s sky or lays its terrain, printing the lines. True when the
+     * floor changed; false when it already had it, when this game does not
+     * own the sky (a party guest), or for a terrain on a party floor.
+     */
+    setFieldByAbility?(holder: DungeonEntity, field: AbilityField, ability: string): boolean;
     /**
      * Ball Fetch (#6486, part 13): `thrower`'s `itemKey` reached no body and
      * would come down at `at`; an empty-handed holder on the thrower's team

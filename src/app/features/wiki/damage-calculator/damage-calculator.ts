@@ -24,6 +24,7 @@ import {
     abilityAbsorbs,
     abilityNamed,
     abilityStrikesAgainScale,
+    abilityStrongWindsOnFloor,
     abilityWondersGuard,
     activeAbilities,
     activeAbility,
@@ -324,6 +325,8 @@ export function calculateMatchup(inputs: CalcInputs): MatchupResult {
         isCritical: inputs.critical,
         isTeamMember: !foeAttacks,
         weather: inputs.weather || undefined,
+        // Delta Stream (#6486, part 16): the two bodies are the whole floor.
+        ...(abilityStrongWindsOnFloor([attackerBody, defenderBody]) ? { strongWinds: true } : {}),
         // The paper bodies' stats, the held item's bonus in them: the
         // calc rolls with the body's own numbers, as in a dungeon.
         attackerStats: attackerBody.stats,

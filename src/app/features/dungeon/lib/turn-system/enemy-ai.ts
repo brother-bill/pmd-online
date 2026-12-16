@@ -13,7 +13,7 @@ import { chance, pick, shuffleInPlace, weightedIndex } from '../../../../shared/
 import { ALL_OFFSETS, chebyshev, DIRECTION_OFFSETS, isAdjacent, PMD_DIRECTIONS } from '../../../../shared/lib/grid/grid-util';
 import { areHostile, isEnemy, isNeutralToAi, swapsPastShopkeeper } from './entity-queries';
 import type { DungeonEntity, EntityAction, TurnEngineContext } from './entity-types';
-import { battleStatsOf, strikeMoveAccuracy, terrainOf } from './strike-inputs';
+import { battleStatsOf, strikeMoveAccuracy, strongWindsOf, terrainOf } from './strike-inputs';
 import type { StatusType } from '../../../../shared/types/status';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { DungeonPathfinder } from './dungeon-pathfinder';
@@ -885,6 +885,7 @@ function sureDamage(
             isTeamMember: true,
             weather: context.getWeather?.() ?? undefined,
             ...terrainOf(context.getFloorConditions?.() ?? []),
+            ...strongWindsOf(context, attacker, foe),
             attackerStats: battleStatsOf(attacker),
             defenderStats: battleStatsOf(foe),
             attackerIq: attacker.stats.iq ?? 0,

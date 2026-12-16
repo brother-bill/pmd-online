@@ -75,7 +75,19 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     weightScalar: { 2: 'counts as twice as heavy', 0.5: 'counts as half as heavy' },
     freshTargetPower: { 2: 'deal double damage' },
     highestStatBoost: { 1.3: 'its highest stat is 1.3 times as high' },
+    fieldStatBoost: { [4 / 3]: 'a third higher' },
 };
+
+/** How a terrain is named in a line (`terrainSetter`, `hitSetsField`, `fieldStatBoost`). */
+const TERRAIN_WORDS: Record<string, string> = {
+    electricTerrain: 'Electric Terrain',
+    grassyTerrain: 'Grassy Terrain',
+    mistyTerrain: 'Misty Terrain',
+    psychicTerrain: 'Psychic Terrain',
+};
+
+/** Why a terrain an ability lays is solo-only, as its lines say it. */
+const TERRAIN_SOLO_ONLY = [/^In a solo run, /, /On a party floor it lays none/];
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
 const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
@@ -146,6 +158,7 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
         case 'weightScalar':
         case 'freshTargetPower':
         case 'highestStatBoost':
+        case 'fieldStatBoost':
             return mechanic.scalar;
         default:
             return undefined;
@@ -207,7 +220,8 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             );
             break;
         case 'weatherSetter':
-            out.push(/^In a solo run, /, /On a party floor it does nothing\./, WEATHER_WORDS[mechanic.weather]);
+            // Settled for every team on a party floor (floor-weather.ts, `wab`).
+            out.push(/^When a floor begins with it on the floor, /, /On a party floor it counts too/, WEATHER_WORDS[mechanic.weather]);
             if (mechanic.weather === 'sandstorm') out.push(`${BALANCE.damagingWeatherTurns} turns`);
             break;
         case 'speedBoost':
@@ -536,6 +550,38 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'freshTargetPower':
             out.push(/^Its moves and regular attack deal/, /in the turn it arrives where it stands/, /warped/);
+            break;
+        case 'terrainSetter':
+            out.push(
+                ...TERRAIN_SOLO_ONLY,
+                `${TERRAIN_WORDS[mechanic.terrain]} covers the whole floor`,
+                /until another terrain replaces it or a move ends it/,
+                /the first of Electric, Grassy, Misty and Psychic Terrain/,
+            );
+            break;
+        case 'hitSetsField':
+            out.push(/another Pokémon's move or regular attack damages it and it survives/);
+            if (mechanic.weather) {
+                out.push(WEATHER_WORDS[mechanic.weather], `${BALANCE.damagingWeatherTurns} turns`, /floor host's game starts it/);
+            }
+            if (mechanic.terrain) {
+                out.push(
+                    ...TERRAIN_SOLO_ONLY,
+                    TERRAIN_WORDS[mechanic.terrain],
+                    `${BALANCE.floorConditionTurns[mechanic.terrain]} turns`,
+                );
+            }
+            break;
+        case 'fieldStatBoost':
+            out.push(
+                mechanic.weather ? /In sun, however it came, / : /On Electric Terrain, however it came, /,
+                mechanic.stat === 'atk' ? /its Attack is/ : /its Special Attack is/,
+                mechanic.stat === 'atk' ? /its physical moves and its regular attack deal a third more damage/ : /its special moves deal a third more damage/,
+            );
+            if (mechanic.terrain) out.push(/It need not be touching the ground/);
+            break;
+        case 'strongWinds':
+            out.push(/While it is on the floor, no move is super effective on a Pokémon for being Flying-type/, /Electric-, Ice- and Rock-type moves/);
             break;
         case 'highestStatBoost':
             out.push(
