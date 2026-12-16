@@ -20995,7 +20995,9 @@
         "regions": {
             "visit": "Visitar {{region}}",
             "visit_aria": "Visitar {{region}}: ir a su mapa",
-            "label": "Regiones"
+            "label": "Regiones",
+            "place_line": "Un pueblo, sin mazmorras.",
+            "place_empty": "Aquí no hay mazmorras. Visita {{place}} para entrar a pie."
         },
         "wildlife": {
             "loading": "Comprobando qué Pokémon viven aquí…",

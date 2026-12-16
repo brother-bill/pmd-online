@@ -1,6 +1,12 @@
 import { getDungeonById } from '../../../../../shared/config/dungeon-registry';
 import type { RegionDef } from '../../../../../shared/config/regions/regions.config';
 import { REGIONS, dungeonIdsInRegion, getRegion } from '../../../../../shared/config/regions/regions.config';
+import {
+    STORY_PLACE_IDS,
+    STORY_PLACE_NAME_KEYS,
+    STORY_PLACE_SCENE_KEYS,
+    isStoryPlace,
+} from '../../../../../shared/config/regions/story-places';
 import type { ActiveGateEvent } from '../../../config/gate-events';
 import {
     isRouteRequired,
@@ -132,8 +138,14 @@ export interface SetOutListContext {
     readonly noticesOnly: boolean;
     readonly events: readonly ActiveGateEvent[];
     readonly specials: GateSpecials;
-    /** The region picked on the strip (or the map): Free Exploration lists it alone; the first region when unset. */
+    /**
+     * The region picked on the strip (or the map): Free Exploration lists it
+     * alone; the first region when unset. A story place's id (Evensong) is
+     * picked on the strip too, and lists nothing.
+     */
     readonly scopeRegion?: string | null;
+    /** The story places this save has opened (`storyPlaceOpen`); none when unset. */
+    readonly openStoryPlaces?: ReadonlySet<string>;
     /** The Events tab's type chip. */
     readonly eventFilter?: EventFilter;
 }
@@ -203,6 +215,7 @@ function pickedRegion(ctx: Pick<SetOutListContext, 'scopeRegion'>): RegionDef | 
  * the filter on, only the places with requests, flat.
  */
 export function freeItems(ctx: SetOutListContext): SetOutItem[] {
+    if (isStoryPlace(ctx.scopeRegion)) return [];
     const region = pickedRegion(ctx);
     if (!region || !ctx.rows.isRegionArrived(region.id)) return [];
     if (ctx.noticesOnly) {
@@ -226,12 +239,17 @@ export interface RegionStripEntry {
     readonly requests: PlaceRequestCounts | null;
 }
 
-/** Every region, in route order, as the strip's buttons. */
+/**
+ * Every region, in route order, as the strip's buttons, then each story
+ * place (Evensong): shut until its gate opens, and holding no places and no
+ * requests, only its Visit.
+ */
 export function regionStrip(
-    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion'>,
+    ctx: Pick<SetOutListContext, 't' | 'rows' | 'requestCounts' | 'scopeRegion' | 'openStoryPlaces'>,
 ): RegionStripEntry[] {
-    const picked = pickedRegion(ctx)?.id;
-    return REGIONS.map(region => {
+    const placePicked = isStoryPlace(ctx.scopeRegion) ? ctx.scopeRegion : null;
+    const picked = placePicked ?? pickedRegion(ctx)?.id;
+    const regions = REGIONS.map(region => {
         const open = ctx.rows.isRegionArrived(region.id);
         return {
             id: region.id,
@@ -241,11 +259,24 @@ export function regionStrip(
             requests: open ? regionRequestCounts(ctx.requestCounts, dungeonIdsInRegion(region.id), ctx.rows.isUnlocked) : null,
         };
     });
+    const places = STORY_PLACE_IDS.map(id => ({
+        id,
+        name: ctx.t(STORY_PLACE_NAME_KEYS[id]),
+        open: ctx.openStoryPlaces?.has(id) ?? false,
+        picked: id === picked,
+        requests: null,
+    }));
+    return [...regions, ...places];
 }
 
 /** Visit [region] (doc 68 §5, R2): the region's map, while it is reached and has one; else null. */
 export function regionVisit(region: RegionDef | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
     return region?.mapSceneKey && open ? { regionId: region.id, sceneKey: region.mapSceneKey } : null;
+}
+
+/** Visit [story place]: its map's scene, once its gate is open; else null (and null for any other id). */
+export function storyPlaceVisit(id: string | null | undefined, open: boolean): { regionId: string; sceneKey: string } | null {
+    return isStoryPlace(id) && open ? { regionId: id, sceneKey: STORY_PLACE_SCENE_KEYS[id] } : null;
 }
 
 /** A region's places, its routes' included, flat (the filter shows no route folds). */

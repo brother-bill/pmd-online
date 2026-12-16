@@ -2495,6 +2495,8 @@
         "set_out.list_label": ["a4b26cccc6b760e9","a4b26cccc6b760e9"],
         "set_out.rail_label": ["5719348335b706cd","5719348335b706cd"],
         "set_out.regions.label": ["610c65d84510bef5","610c65d84510bef5"],
+        "set_out.regions.place_empty": ["97421bb66572ce1b","97421bb66572ce1b"],
+        "set_out.regions.place_line": ["96df4e579a8042fc","96df4e579a8042fc"],
         "set_out.regions.visit": ["876bc7d732f4cdb1","876bc7d732f4cdb1"],
         "set_out.regions.visit_aria": ["4e2e84b9f910a392","4e2e84b9f910a392"],
         "set_out.requests.detail": ["caa49c3aae65b9cf","caa49c3aae65b9cf"],

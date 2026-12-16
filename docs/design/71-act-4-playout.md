@@ -2773,13 +2773,29 @@ A4-7c's closing line, "Evensong stays on the map as a visitable district
 - **The song.** `DistrictDescriptor.duskBgm`, read by `placeTrackAt`:
   "Goodnight" in the lighting clock's dusk phase (19:00 to 21:00 New York
   time), "At the End of the Day" by day, Night Town after dark.
+- **The way in.** The last button on the Set Out gate's region strip
+  (Free Exploration), after every region: "Evensong", shut with a lock
+  until `epilogue.evensong`, then holding only "Visit Evensong" (pad Y).
+  Visit closes the gate with a `SetOutVisit` whose `sceneKey` is
+  `EvensongScene`, which the square's visit branch already walks into.
+  The gate is `STORY_PLACE_GATES` in `story-places.ts`, read through
+  `evaluateGate` over the save's snapshot; the reason a shut one gives is
+  `story.region.evensong.locked` ("Opens in Act 4's epilogue, The Answered
+  Wish."), and an open one's empty list says `set_out.regions.place_empty`.
 
 ### Behavior (decided)
 
 - **A story place, not a region.** Evensong has no dungeons and no
-  postings, so it has no board, no trailhead and no Spring, and no row on
-  the gate's region strip. `RegionMapDef.board` and `.trailhead` are
-  optional for it; every `REGIONS` map still keeps both.
+  postings, so it has no board, no trailhead and no Spring.
+  `RegionMapDef.board` and `.trailhead` are optional for it; every
+  `REGIONS` map still keeps both.
+- **Entered from the gate, like every region map** (owner 2026-12-16,
+  §16.1: "a player who has not reached them sees the gate locked, as with
+  any region"). It is a button at the end of the region strip, not a road
+  off the square. A player sees it locked before the epilogue, with the
+  reason in words. Picking it lists no places, and it is never remembered
+  as the device's region, so the next open still lists that region's
+  places. It has no node on the gate's Map view.
 - **Lamps follow the sky, not the beat.** They light one by one on each
   lamp's own seeded dusk threshold (door by door, the same on every
   client), burn through the night and are out by day; a player with
@@ -2822,9 +2838,8 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 - #6491 done **Evensong as a visitable district and Zosma room** (item 14,
   §28): `EvensongScene` on the walkable painting, its room
   `region:evensong`, the lamps at the doors and "Goodnight" at every dusk.
-  How a player gets there is rr8's; until then the dev hook
-  `__pmdTestApi.enterRegion('EvensongScene')` walks in. Moving A4-7c onto
-  the map is #6493.
+  A player gets there from the gate's region strip once `epilogue.evensong`
+  is stamped (§28, "The way in"). Moving A4-7c onto the map is #6493.
 - #6493 **Sets now told over paintings** (items 13, 14, 20): the Chasm's
   Stellar-Lamp-lit floors (the graypatch floors, B25F to B39F, are built:
   `descent-silence.ts`). The hill is A1-6's set and the guild hall is the

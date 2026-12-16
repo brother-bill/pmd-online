@@ -20995,7 +20995,9 @@
         "regions": {
             "visit": "{{region}}へ行く",
             "visit_aria": "{{region}}へ行く：マップへ移動",
-            "label": "地方"
+            "label": "地方",
+            "place_line": "ダンジョンの ない 町。",
+            "place_empty": "ここに ダンジョンは ありません。{{place}}へ行くと 町を 歩けます。"
         },
         "wildlife": {
             "loading": "ここに住むポケモンを確認中…",

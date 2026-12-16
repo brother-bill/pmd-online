@@ -656,7 +656,9 @@
         "regions": {
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "label": "Regions"
+            "label": "Regions",
+            "place_line": "A town, with no dungeons.",
+            "place_empty": "No dungeons here. Visit {{place}} to walk in."
         },
         "story_run": {
             "floors": "Floors: {{floors}}",
