@@ -10,7 +10,7 @@ import { levelUpLearnset } from './pmd-learnset';
  * Every species the dex holds under `pmdExists` (generation 9, the default),
  * in the dex's order, each as `name|level:move,level:move;`, through FNV-1a.
  */
-const LEARNSET_PIN = 3698256233;
+const LEARNSET_PIN = 872715813;
 
 /** FNV-1a, 32-bit, over a string's UTF-16 code units. */
 function fnv1a(text: string): number {

@@ -134,10 +134,10 @@ describe('spawn movesets are sets, never a wasted slot (#238 follow-up)', () => 
         // Charmeleon@15 was Scratch/Ember/Ember/Smokescreen on the Explorers
         // table. The modern lists relist too: the dex lists Walking Wake's
         // Bite at 7 twice, so a verbatim last four at 7 would be
-        // Sunny Day/Twister/Bite/Bite.
+        // Aqua Jet/Twister/Bite/Bite (level 1 puts its status moves first).
         const moves = await getDefaultMoveset('Walking Wake', 7);
         expect(new Set(moves).size).toBe(4);
-        expect(moves).toEqual(['Roar', 'Sunny Day', 'Twister', 'Bite']);
+        expect(moves).toEqual(['Sunny Day', 'Aqua Jet', 'Twister', 'Bite']);
     });
 
     it('returns the short kit honestly when the learnset has nothing else', async () => {
