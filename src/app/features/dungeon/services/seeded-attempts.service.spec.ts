@@ -15,6 +15,8 @@ import {
     type SeededResultRecording,
 } from '../../../shared/lib/records/seeded-records';
 import { GENERATOR_VERSION } from '../lib/dungeon-generator/generator-version';
+import { SeededInputRecorder } from '../lib/seeded-input-log/seeded-input-recorder';
+import { keepSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
 import { SeededAttemptsService } from './seeded-attempts.service';
 import { SeededReleaseStore } from './seeded-release.store';
 
@@ -245,6 +247,47 @@ describe('SeededAttemptsService: recorded attempts', () => {
         // Settled: nothing is owed now.
         await attempts.sendPendingEnds();
         http.expectNone(() => true);
+    });
+
+    it('carries the kept input log with the end, and drops it once the server answered (SR-6)', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        const recorder = new SeededInputRecorder(ATTEMPT_KEY);
+        recorder.arrive(1, false);
+        recorder.hear({ kind: 'action', action: { type: 'move', direction: 'right' } });
+        recorder.hear({ kind: 'action', action: { type: 'attack', direction: 'right', moveName: 'Ember' } });
+        recorder.hear({ kind: 'choice', prompt: 'stairs', answer: true });
+        keepSeededLog(ATTEMPT_KEY, recorder.log());
+
+        // No answer: the log stays for the resend.
+        const first = attempts.end(ATTEMPT_KEY, { floor: 2, turns: 40, end: 'fainted' });
+        const unanswered = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        expect(unanswered.request.body).toEqual({
+            floor: 2,
+            turns: 40,
+            outcome: 'fainted',
+            log: { v: 1, names: ['Ember'], stream: '#1s2a2.0S1', truncated: false },
+        });
+        unanswered.flush(null, { status: 502, statusText: 'Bad Gateway' });
+        expect(await first).toEqual({ attemptKey: ATTEMPT_KEY, state: 'pending' });
+        expect(keptSeededLog(ATTEMPT_KEY)).toEqual(recorder.log());
+
+        // Answered (a refusal counts): the log has gone as far as it ever will.
+        const second = attempts.end(ATTEMPT_KEY, { floor: 2, turns: 40, end: 'fainted' });
+        const refused = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        expect(refused.request.body).toEqual(unanswered.request.body);
+        refused.flush({ statusCode: 410, message: 'seeded.attempt-closed' }, { status: 410, statusText: 'Gone' });
+        expect(await second).toEqual({ attemptKey: ATTEMPT_KEY, state: 'refused', code: 'seeded.attempt-closed' });
+        expect(keptSeededLog(ATTEMPT_KEY)).toBeNull();
+    });
+
+    it('sends the end without a kept log the route would refuse', async () => {
+        const { attempts, http } = setup({ signedIn: true });
+        keepSeededLog(ATTEMPT_KEY, { v: 1, names: [], stream: 'a2.0', truncated: false });
+        const ended = attempts.end(ATTEMPT_KEY, { floor: 2, turns: 40, end: 'fainted' });
+        const end = await next(http, `/pmd/seeded/attempts/${ATTEMPT_KEY}/end`);
+        expect(end.request.body).toEqual({ floor: 2, turns: 40, outcome: 'fainted' });
+        end.flush(null, { status: 502, statusText: 'Bad Gateway' });
+        await ended;
     });
 
     it('sends nothing owed while signed out: the end waits for its account', async () => {

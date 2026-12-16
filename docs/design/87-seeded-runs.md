@@ -488,6 +488,47 @@ bag nor the purse enters it.
 - SR-7's public board leaves out a daily row whose team was not held. The
   friends board stays as it is.
 
+#### §5.3.2 The input log as built (SR-6, fleet job 9681, 2026-12-14)
+
+- **The format** is pmd-contracts' (`seeded-input-log.ts`), one codec for
+  the client, api-time and the admin view: a names table (each move, item
+  key and party id once) and a stream of short tokens over it, a command
+  repeated in a row folded into one token (`s2*12` is twelve steps right).
+  `SeededInputLogWriter` builds it, `readSeededInputLog` reads it back into
+  entries, and `SeededInputLogSchema` checks it, the stream read back whole.
+- **The bound** is sized for 99 floors and for api-time's global JSON
+  parser (100 kb): 80,000 stream characters (400 commands a floor with no
+  two alike in a row; the seeded floor's wind blows at 500 turns), 120,000
+  entries, 128 names of at most 48 characters. A spec builds the largest end
+  body the schema allows and measures it under 100 kb, so api-time needs no
+  parser of its own. Past a bound the writer stops and marks the log
+  `truncated`; the end still goes up.
+- **What is recorded**: every command `TurnEngine.onPlayerInput` hears, the
+  one observer the engine calls where the leader's prompt hands its action
+  over and where each prompt's answer comes back (the stairs, hidden and
+  sealed stairs, leaving a job, a delivery, a Reviver Seed on an ally,
+  Kecleon's sale and checkout, a full bag, learning a move). An MP world
+  tick is never heard. The observer reads and never draws: a spec runs the
+  same floor with and without it and gets the same events and the same next
+  draw, and `combat-replay.golden.spec.ts` and the RNG equivalence spec are
+  unchanged. Only recorded attempts (with an `attemptKey`) record.
+- **Floors and reloads**: a floor's arrival writes `#n`, and the log is kept
+  on the device as it stands then (`localStorage`, one key per attempt,
+  `seeded-log-store.ts`; not the save, which would carry ~100 kB to every
+  device). A reload replays the floor from its arrival, so it reopens that
+  copy and writes `r`: the first try's commands go with the try, and a
+  reviewer sees the floor was played again. A resume with no copy of its
+  floor (cleared storage, another device) writes `~`, a gap, before the
+  floor rather than pass the log off as whole.
+- **The upload**: the whole log is kept as the run ends, and
+  `SeededAttemptsService.end` sends it as the end's `log`, the first time
+  and on each resend of a pending end. It goes only when it passes the
+  route's schema, so a mangled copy never costs the attempt its end. Once
+  the server answers (recorded or refused) the kept copy is dropped; one
+  whose end never goes ages out after eight days
+  (`BALANCE.seededInputLogKeepMs`). An api-time on the contract before this
+  strips the unknown key, so the client needs no wait on the server.
+
 ### §5.4 Phase 4: replay verification (not planned)
 
 - The turn engine is deterministic for a given seed and set of commands, and
@@ -870,6 +911,18 @@ FLEET_TICKET_END
   says which one governs the weekly.
 - none (proposed as a discord-bot ticket by fleet job 9289): the `seeds`
   forum channel in `apps/discord-bot/servers/home.yaml`.
+- none (proposed by fleet job 9681 on 2026-12-14, an api-time ticket for
+  SR-7): api-time takes the input log on `POST …/end` (§5.3.2) but keeps
+  nothing of it until it moves to the pmd-contracts commit that carries
+  the log, stores it beside the attempt, and serves it to the review view.
+- none (proposed by fleet job 9681 on 2026-12-14): the superproject's
+  OpenAPI bundle (`libs/contracts/openapi/bundled.yaml`) and its
+  `libs/pmd-shared` pointer move to the pmd-shared main commit that carries
+  the input log, as they did for SR-4 and SR-5.
+- none (proposed by fleet job 9681 on 2026-12-14): a Secret Bazaar purchase
+  is not in the input log, because the keeper's sheet applies it in the
+  scene and the engine only awaits it (`onBazaarStall`); the log shows the
+  step onto the counter and nothing bought there.
 - none (planned by fleet job 9471 on 2026-12-13, four tickets proposed in
   its final message, ids not yet assigned): the server-held salt of §9.2,
   as pin-drift, salt-contracts, salt-api and salt-client (§9.2.6). SR-4's
