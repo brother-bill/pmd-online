@@ -533,12 +533,14 @@ function spriteIdOf(species: string): string | undefined {
  * resolves it: the four most recently learned level-up moves at or below
  * the spawn level.
  *
- * The PMD override table (`pmdDefaultMoveset`) wins in the app and is not
- * reachable from a node script (the app's deep modules use extensionless
- * imports), which matters less than it sounds: the only thing the moveset
- * decides here is whether a move NAMES an animation the species has art
- * for, which is a handful of single-word moves. Where the two disagree the
- * "after" number moves by at most five files per actor.
+ * The app's own walk (`levelUpLearnset` and `defaultMovesetFrom`: the
+ * newest generation's level-up list, distinct moves, implemented ones only)
+ * is not reachable from a node script (the app's deep modules use
+ * extensionless imports), and this reads each move's first level-up source
+ * from any generation instead. That matters less than it sounds: the only
+ * thing the moveset decides here is whether a move NAMES an animation the
+ * species has art for, which is a handful of single-word moves. Where the
+ * two disagree the "after" number moves by at most five files per actor.
  */
 async function levelMoveset(species: string, level: number): Promise<string[]> {
     const learnset = await GEN.learnsets.get(species);

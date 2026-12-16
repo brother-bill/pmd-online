@@ -122,7 +122,6 @@
         "generate:recruit-data": "node --experimental-strip-types scripts/generate-recruit-data.ts",
         "generate:music-catalog": "node --experimental-strip-types scripts/generate-music-catalog.ts",
         "generate:iq-data": "node --experimental-strip-types scripts/generate-iq-data.ts",
-        "generate:learnset-data": "node --experimental-strip-types scripts/generate-learnset-data.ts",
         "generate:evolution-data": "node --experimental-strip-types scripts/generate-evolution-data.ts",
         "generate:save-schema-fixture": "node --experimental-strip-types --no-warnings scripts/generate-save-schema-fixture.ts",
         "fixtures:zone-pixels": "ZONE_PIXELS=write vitest run --config vitest.zone-pixels.config.ts",

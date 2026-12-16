@@ -114,7 +114,6 @@ table is a pmd-shared PR plus the pointer bumps that mount it.
 | [`generate-move-data.ts`](generate-move-data.ts) | `generate:move-data` | Explorers of Sky move PP, accuracy and descriptions |
 | [`generate-recruit-data.ts`](generate-recruit-data.ts) | `generate:recruit-data` | Explorers of Sky recruit rates |
 | [`generate-iq-data.ts`](generate-iq-data.ts) | `generate:iq-data` | Explorers of Sky IQ skills and groups |
-| [`generate-learnset-data.ts`](generate-learnset-data.ts) | `generate:learnset-data` | Explorers of Sky level-up learnsets |
 | [`generate-evolution-data.ts`](generate-evolution-data.ts) | `generate:evolution-data` | Explorers of Sky evolution methods |
 | [`faq-source.ts`](faq-source.ts) | — | Not a generator: where the Explorers of Sky generators (spawn tables, moves, recruit rates, IQ, learnsets, evolutions) find their guides, which are not in the repository ([`docs/faq/README.md`](../docs/faq/README.md)) |
 | [`generate-evolution-edges.ts`](generate-evolution-edges.ts) | `generate:evolution-edges`; `--check` is `validate:evolution-edges` | The evolution edges the Guild Register accepts (doc 28) |
