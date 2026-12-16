@@ -100,6 +100,7 @@ import {
     abilityPausesAfterMove,
     abilityResistsWarp,
     abilityPinchWarp,
+    abilityInnardsOut,
     abilityPassesGuard,
     abilityReversesDrain,
     abilitySecondaryChanceScalar,
@@ -2551,7 +2552,49 @@ export class CombatResolver {
         // the suppression, because Mold Breaker does not stop them in the
         // main series either.
         if (result.hit && !result.targetDefeated) this.pinchWarp(target, hpBefore, context);
+        // Innards Out (#6486, part 9): read here for the same reason, and
+        // because only here is the HP the knockout took known.
+        if (result.hit && result.targetDefeated) this.innardsOut(target, attacker, hpBefore, context);
         return result;
+    }
+
+    /**
+     * Innards Out (#6486, part 9): the strike that knocked `holder` out
+     * costs its user the HP the hit took (`abilityInnardsOut`: what the
+     * holder had before it). It can fell the attacker, which the turn
+     * engine's dead-sweep settles as it does Liquid Ooze or recoil; a party
+     * member's mirror takes it as its own HP loss, which the strike's
+     * `self` carries back to its owner. No draw.
+     */
+    private static innardsOut(
+        holder: DungeonEntity,
+        attacker: DungeonEntity,
+        hpBefore: number,
+        context: TurnEngineContext,
+    ): void {
+        const innards = abilityInnardsOut(holder, attacker, hpBefore);
+        if (!innards) return;
+        const damage = innards.damage;
+        context.recordFatalDamage?.(attacker, { source: holder.speciesName, move: innards.ability, damage });
+        attacker.stats.hp = Math.max(0, attacker.stats.hp - damage);
+        context.addMessage('dungeon.log.ability.innards-out', {
+            name: who(attacker),
+            source: who(holder),
+            ability: innards.ability,
+        });
+        emitCombat(context, AppEvents.ENTITY_DAMAGED, {
+            entityId: attacker.id,
+            damage,
+            remainingHp: attacker.stats.hp,
+            visualDelayMs: 0,
+        });
+        if (attacker.stats.hp <= 0) {
+            context.addMessage(fainted(attacker));
+            emitCombat(context, AppEvents.ENTITY_DEFEATED, {
+                entityId: attacker.id,
+                defeatedBy: holder.id,
+            });
+        }
     }
 
     /**
@@ -4317,6 +4360,26 @@ export class CombatResolver {
      * (`applyStageSteps`). Returns the post-clamp PMD deltas actually
      * applied, keyed by stage key.
      */
+    /**
+     * An ability's stat change from outside a strike (Moxie and its kin,
+     * Soul-Heart: #6486, part 9), through the stage path every move takes
+     * (Simple, Contrary, the drop guards), with `line` logged ahead of the
+     * stat lines when anything is applied or refused. Returns the deltas
+     * that landed.
+     */
+    static applyAbilityStages(
+        context: TurnEngineContext,
+        target: DungeonEntity,
+        stages: Partial<Record<string, number>>,
+        line: LogLine,
+        source: DungeonEntity = target,
+    ): Record<string, number> {
+        const lines: LogLine[] = [line];
+        const landed = this.applyStatStages(context, target, stages, lines, source);
+        for (const entry of lines) context.addMessage(entry);
+        return landed;
+    }
+
     private static applyStatStages(
         context: TurnEngineContext,
         target: DungeonEntity,

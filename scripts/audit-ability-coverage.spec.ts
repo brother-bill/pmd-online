@@ -84,8 +84,16 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     for (const name of ['Gimmighoul', 'Wiglett']) assert.ok(!row('Rattled').reliant.some(body => body.name === name), name);
-    // Not built yet: Moxie, the most common ability left that does nothing.
-    assert.equal(row('Moxie').state, 'inert');
+    // And the knockout abilities (#6486, part 9): Moxie was the most common
+    // ability left that did nothing, and Pyukumuku and Kingambit held
+    // Innards Out and Supreme Overlord with nothing else that worked.
+    for (const name of [
+        'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
+    ]) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    // Not built yet: Quick Feet, the most common ability left that does nothing.
+    assert.equal(row('Quick Feet').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

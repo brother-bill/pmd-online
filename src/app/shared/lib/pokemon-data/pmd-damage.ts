@@ -85,7 +85,7 @@ export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
     | 'heatproof' | 'download'
-    | 'weather' | 'intimidate' | 'plus-minus' | 'attack-stage' | 'defense-stage'
+    | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
 /**
@@ -623,6 +623,24 @@ function computePMDDamage(
         traced('plus-minus', context.pairSpecialScalar ?? 1);
     }
 
+    // 5b'. Supreme Overlord (#6486, part 9): a tenth more for each Pokémon
+    // on the attacker's side that has fainted on this floor, up to five
+    // (the row's `step` and `max`). The count is a question about the floor,
+    // which the calc cannot ask, so the caller passes it
+    // (`attackerFaintedTeammates`); the calc never holds the ability
+    // (`APPLIED_HERE`), whose own rule reads a count it is never given.
+    const fallen = context.attackerFaintedTeammates ?? 0;
+    if (fallen > 0) {
+        for (const name of attackerAbilities) {
+            const power = getPMDAbilityMechanic(name);
+            if (power?.kind !== 'faintedTeamPower') continue;
+            const overlord = 1 + power.step * Math.min(power.max, fallen);
+            penalizedDamage *= overlord;
+            traced('supreme-overlord', overlord);
+            break;
+        }
+    }
+
     // 5c. Stat stages, on Explorers of Sky's offensive table: the attacking
     // stage read straight (`offenseStageMultiplier`: +10 is ×1.85, −10 ×0.5)
     // and the defending stage read from the other end
@@ -932,6 +950,9 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     'stamina',
     'watercompaction',
     'windrider',
+    // Applied here off the floor's count of fallen teammates (#6486, part
+    // 9), which the calc's own rule reads off a field it is never given.
+    'supremeoverlord',
 ]);
 
 /**

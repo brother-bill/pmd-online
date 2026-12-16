@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **134** abilities, held by 1062 bodies (975 in game).
+- Works: **141** abilities, held by 1083 bodies (982 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **16** abilities, held by 20 bodies (9 in game).
-- Does nothing: **62** abilities, held by 119 bodies (62 in game).
+- Does nothing: **55** abilities, held by 98 bodies (55 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **90** species and formes (37 in game) have no ability that does anything.
+- **74** species and formes (35 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,10 +40,9 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Moxie | 5 | 5 | 5 | 0 | **Sandile**, **Krokorok**, **Krookodile**, **Scraggy**, **Scrafty** | This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Quick Feet | 4 | 5 | 5 | 0 | **Granbull**, **Teddiursa**, **Ursaring**, **Poochyena**, **Mightyena** | If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis. |
 | Poison Touch | 5 | 4 | 4 | 0 | **Seismitoad**, **Skrelp**, **Dragalge**, **Grafaiai** | This Pokemon's contact moves have a 30% chance of poisoning. |
-| Defiant | 5 | 3 | 4 | 2 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
+| Defiant | 5 | 3 | 4 | 1 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
 | Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
 | Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
@@ -66,7 +65,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Heavy Metal | 5 | 1 | 1 | 1 | **Duraludon** | This Pokemon's weight is doubled. |
 | Hunger Switch | 8 | 1 | 1 | 1 | **Morpeko** | If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn. |
 | Ice Face | 8 | 1 | 1 | 1 | **Eiscue** | If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow. |
-| Innards Out | 7 | 1 | 1 | 1 | **Pyukumuku** | If this Pokemon is KOed with a move, that move's user loses an equal amount of HP. |
 | Light Metal | 5 | 1 | 1 | 1 | **Duraludon** | This Pokemon's weight is halved. |
 | Lingering Aroma | 9 | 1 | 1 | 0 | **Oinkologne** | Making contact with this Pokemon has the attacker's Ability become Lingering Aroma. |
 | Power Spot | 8 | 1 | 1 | 1 | **Stonjourner** | This Pokemon's allies have the power of their moves multiplied by 1.3. |
@@ -74,20 +72,16 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Schooling | 7 | 1 | 1 | 1 | **Wishiwashi** | If user is Wishiwashi, changes to School Form if it has > 1/4 max HP, else Solo Form. |
 | Shields Down | 7 | 1 | 1 | 1 | **Minior** | If Minior, switch-in/end of turn it changes to Core at 1/2 max HP or less, else Meteor. |
 | Stance Change | 6 | 1 | 1 | 1 | **Aegislash** | If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield. |
-| Supreme Overlord | 9 | 1 | 1 | 1 | **Kingambit** | This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies. |
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
-| Beast Boost | 7 | 0 | 11 | 11 | Nihilego, Buzzwole, Pheromosa, Xurkitree, Celesteela, Kartana, Guzzlord, Poipole, Naganadel, Stakataka, Blacephalon | This Pokemon's highest stat is raised by 1 if it attacks and KOes another Pokemon. |
 | Quark Drive | 9 | 0 | 10 | 10 | Iron Treads, Iron Bundle, Iron Hands, Iron Jugulis, Iron Moth, Iron Thorns, Iron Valiant, Iron Leaves, Iron Boulder, Iron Crown | Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Toxic Chain | 9 | 0 | 3 | 3 | Okidogi, Munkidori, Fezandipiti | This Pokemon's attacks have a 30% chance of badly poisoning. |
 | Stakeout | 7 | 0 | 2 | 0 | Yungoos, Gumshoos | This Pokemon's offensive stat is doubled against a target that switched in this turn. |
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
-| Chilling Neigh | 8 | 0 | 1 | 1 | Glastrier | This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
 | Full Metal Body | 7 | 0 | 1 | 1 | Solgaleo | Prevents other Pokemon from lowering this Pokemon's stat stages. |
 | Grassy Surge | 7 | 0 | 1 | 1 | Tapu Bulu | On switch-in, this Pokemon summons Grassy Terrain. |
-| Grim Neigh | 8 | 0 | 1 | 1 | Spectrier | This Pokemon's Sp. Atk is raised by 1 stage if it attacks and KOes another Pokemon. |
 | Guard Dog | 9 | 0 | 1 | 0 | Mabosstiff | Immune to Intimidate. Intimidated: +1 Attack. Cannot be forced to switch out. |
 | Hadron Engine | 9 | 0 | 1 | 1 | Miraidon | On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x. |
 | Magician | 6 | 0 | 1 | 1 | Hoopa | If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack. |
@@ -98,7 +92,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
 | Slow Start | 4 | 0 | 1 | 1 | Regigigas | On switch-in, this Pokemon's Attack and Speed are halved for 5 turns. |
-| Soul-Heart | 7 | 0 | 1 | 1 | Magearna | This Pokemon's Special Attack is raised by 1 stage when another Pokemon faints. |
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
 | Teravolt | 5 | 0 | 1 | 1 | Zekrom | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 | Turboblaze | 5 | 0 | 1 | 1 | Reshiram | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
@@ -149,10 +142,9 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Moxie**: does nothing; held by 5 species met in game (5 in the dex). Main series: "This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Quick Feet**: does nothing; held by 5 species met in game (5 in the dex). Main series: "If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis."
 - **Poison Touch**: does nothing; held by 4 species met in game (4 in the dex). Main series: "This Pokemon's contact moves have a 30% chance of poisoning."
-- **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
+- **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
 - **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
 - **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
@@ -175,7 +167,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Heavy Metal**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's weight is doubled."
 - **Hunger Switch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Morpeko, it changes between Full Belly and Hangry Mode at the end of each turn."
 - **Ice Face**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Eiscue, the first physical hit it takes deals 0 damage. Effect is restored in Snow."
-- **Innards Out**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is KOed with a move, that move's user loses an equal amount of HP."
 - **Light Metal**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's weight is halved."
 - **Lingering Aroma**: does nothing; held by 1 species met in game (1 in the dex). Main series: "Making contact with this Pokemon has the attacker's Ability become Lingering Aroma."
 - **Power Spot**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their moves multiplied by 1.3."
@@ -183,20 +174,16 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Schooling**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If user is Wishiwashi, changes to School Form if it has > 1/4 max HP, else Solo Form."
 - **Shields Down**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Minior, switch-in/end of turn it changes to Core at 1/2 max HP or less, else Meteor."
 - **Stance Change**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield."
-- **Supreme Overlord**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves have 10% more power for each fainted ally, up to 5 allies."
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
-- **Beast Boost**: does nothing; held by 0 species met in game (11 in the dex, 11 of them with no other ability that works). Main series: "This Pokemon's highest stat is raised by 1 if it attacks and KOes another Pokemon."
 - **Quark Drive**: does nothing; held by 0 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Toxic Chain**: does nothing; held by 0 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's attacks have a 30% chance of badly poisoning."
 - **Stakeout**: does nothing; held by 0 species met in game (2 in the dex). Main series: "This Pokemon's offensive stat is doubled against a target that switched in this turn."
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
-- **Chilling Neigh**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
 - **Full Metal Body**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Prevents other Pokemon from lowering this Pokemon's stat stages."
 - **Grassy Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Grassy Terrain."
-- **Grim Neigh**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 1 stage if it attacks and KOes another Pokemon."
 - **Guard Dog**: does nothing; held by 0 species met in game (1 in the dex). Main series: "Immune to Intimidate. Intimidated: +1 Attack. Cannot be forced to switch out."
 - **Hadron Engine**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x."
 - **Magician**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack."
@@ -207,7 +194,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
 - **Slow Start**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon's Attack and Speed are halved for 5 turns."
-- **Soul-Heart**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Special Attack is raised by 1 stage when another Pokemon faints."
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
@@ -230,7 +216,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 62 abilities that do nothing, most common first: Moxie, Quick Feet, Poison Touch, Defiant, Competitive, Honey Gather, Protosynthesis, Corrosion, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Wind Power, Cursed Body, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Supreme Overlord, Wandering Spirit, Zero to Hero, Beast Boost, Quark Drive, Toxic Chain, Stakeout, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 55 abilities that do nothing, most common first: Quick Feet, Poison Touch, Defiant, Competitive, Honey Gather, Protosynthesis, Corrosion, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Wind Power, Cursed Body, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Toxic Chain, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 16 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -265,7 +251,6 @@ Every ability they hold does nothing or is declined.
 | **Salandit** | Corrosion |
 | **Salazzle** | Corrosion |
 | **Passimian** | Receiver |
-| **Pyukumuku** | Innards Out |
 | Silvally | RKS System |
 | **Minior** | Shields Down |
 | **Mimikyu** | Disguise |
@@ -274,18 +259,6 @@ Every ability they hold does nothing or is declined.
 | Tapu Bulu | Grassy Surge |
 | Tapu Fini | Misty Surge |
 | Solgaleo | Full Metal Body |
-| Nihilego | Beast Boost |
-| Buzzwole | Beast Boost |
-| Pheromosa | Beast Boost |
-| Xurkitree | Beast Boost |
-| Celesteela | Beast Boost |
-| Kartana | Beast Boost |
-| Guzzlord | Beast Boost |
-| Magearna | Soul-Heart |
-| Poipole | Beast Boost |
-| Naganadel | Beast Boost |
-| Stakataka | Beast Boost |
-| Blacephalon | Beast Boost |
 | **Yamper** | Ball Fetch |
 | **Cramorant** | Gulp Missile |
 | **Runerigus** | Wandering Spirit |
@@ -293,15 +266,12 @@ Every ability they hold does nothing or is declined.
 | **Eiscue** | Ice Face |
 | **Morpeko** | Hunger Switch |
 | **Duraludon** | Light Metal, Heavy Metal |
-| Glastrier | Chilling Neigh |
-| Spectrier | Grim Neigh |
 | **Flittle** | Anticipation, Frisk |
 | Espathra | Opportunist, Frisk |
 | **Palafin** | Zero to Hero |
 | **Glimmet** | Toxic Debris |
 | **Glimmora** | Toxic Debris |
 | **Tatsugiri** | Commander |
-| **Kingambit** | Defiant, Supreme Overlord |
 | Great Tusk | Protosynthesis |
 | Scream Tail | Protosynthesis |
 | Brute Bonnet | Protosynthesis |
@@ -418,6 +388,7 @@ Every ability they hold does nothing or is declined.
 | Skill Link | Works | 5 | 6 |
 | Super Luck | Works | 5 | 6 |
 | Unaware | Works (damage roll) | 5 | 6 |
+| Moxie | Works | 5 | 5 |
 | Plus | Works (damage roll) | 5 | 5 |
 | Sand Stream | Works | 5 | 5 |
 | Suction Cups | Works | 5 | 5 |
@@ -489,24 +460,30 @@ Every ability they hold does nothing or is declined.
 | Flower Gift | Works (damage roll) | 1 | 1 |
 | Fur Coat | Works (damage roll) | 1 | 1 |
 | Good as Gold | Works | 1 | 1 |
+| Innards Out | Works | 1 | 1 |
 | Marvel Scale | Works (damage roll) | 1 | 1 |
 | Punk Rock | Works (damage roll) | 1 | 1 |
 | Queenly Majesty | Works | 1 | 1 |
 | Stall | Works | 1 | 1 |
 | Steelworker | Works (damage roll) | 1 | 1 |
+| Supreme Overlord | Works | 1 | 1 |
 | Triage | Works | 1 | 1 |
 | Well-Baked Body | Works | 1 | 1 |
 | Wimp Out | Works | 1 | 1 |
 | Wonder Guard | Works | 1 | 1 |
 | Wonder Skin | Works | 1 | 1 |
+| Beast Boost | Works | 0 | 11 |
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
 | Wind Rider | Works | 0 | 2 |
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |
+| Chilling Neigh | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
 | Drizzle | Works | 0 | 1 |
+| Grim Neigh | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
+| Soul-Heart | Works | 0 | 1 |
 | Transistor | Works (damage roll) | 0 | 1 |
 | Unseen Fist | Works | 0 | 1 |
 | Victory Star | Works | 0 | 1 |

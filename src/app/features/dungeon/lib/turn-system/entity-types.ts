@@ -696,6 +696,19 @@ export interface TurnEngineContext {
      * own ride the hit's result.
      */
     reportEnemyBoosts?(enemyId: string, boosts: Record<string, number>): void;
+    /**
+     * Moxie and its kin (#6486, part 9): `knocker`'s strike knocked
+     * `defeated` out, so its knockout abilities raise its stats
+     * (`TurnEngine.creditKnockout`). The faint handler calls it for our own
+     * strikes; `resolvePartyStrike` for a party member's mirror.
+     */
+    creditKnockout?(knocker: DungeonEntity, defeated: DungeonEntity): void;
+    /**
+     * Supreme Overlord (#6486, part 9): how many bodies on `entity`'s side
+     * have fainted on this floor (`TurnEngine.faintedTeammates`). Absent in
+     * a context with no floor (the Colosseum's pit): 0.
+     */
+    faintedTeammates?(entity: DungeonEntity): number;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**

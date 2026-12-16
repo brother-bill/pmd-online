@@ -290,6 +290,15 @@ function resolveOnStream(
             castChain(mirror, action, context, swing);
             extraSwing(mirror, action, context, swing);
         }
+        // Moxie and its kin (#6486, part 9): a KO this action made is the
+        // mirror's, so its rise is applied here, on the strike's stream and
+        // under this capture, where `self` measures it for the owner and
+        // `log` keeps its line. The faint handler never sees a party
+        // member's KO (the ordered `enemyDefeated` removes it).
+        for (const enemyId of knockouts(strikes)) {
+            const defeated = context.getEntitiesById?.(enemyId);
+            if (defeated) context.creditKnockout?.(mirror, defeated);
+        }
     } finally {
         hp.restore();
     }
@@ -321,10 +330,15 @@ function resolveOnStream(
         self.forme = mirror.formeSpecies ?? battleFormeSpecies(mirror.speciesName) ?? mirror.speciesName;
     }
 
-    const defeats = strikes.flatMap(strike =>
+    const defeats = knockouts(strikes);
+    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
+}
+
+/** The enemies an action's swings knocked out, in the order they fell. */
+function knockouts(strikes: readonly ResolvedStrike[]): string[] {
+    return strikes.flatMap(strike =>
         strike.hits.filter(hit => hit.fainted && hit.targetEnemyId).map(hit => hit.targetEnemyId!),
     );
-    return { direction, confused, strikes, self, log, defeats, extraPp, ...(swapWith !== undefined ? { swapWith } : {}) };
 }
 
 /**
