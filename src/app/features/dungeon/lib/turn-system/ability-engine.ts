@@ -643,6 +643,33 @@ export function abilityPicksUpOnFloorEntry(entity: DungeonEntity): boolean {
     return !!mechanicOf(entity, 'floorEntryPickup');
 }
 
+/*
+ * Finding and taking items (#6486, part 13): Honey Gather, Ball Fetch,
+ * Magician and Pickpocket (pmd-ability-effects.ts, "Finding and taking
+ * items").
+ */
+
+/** Honey Gather: what the holder may find as a floor begins, or undefined. */
+export function abilityFloorEntryFind(entity: DungeonEntity): { ability: string; item: string; chance: number } | undefined {
+    const hit = held(entity, 'floorEntryFind');
+    return hit ? { ability: hit.name, item: hit.mechanic.item, chance: hit.mechanic.chance } : undefined;
+}
+
+/**
+ * Ball Fetch: the ability that brings a missed throw back to `entity`, or
+ * undefined. Only while its hands are empty and it has not fetched one on
+ * this floor (`EntityStats.ballFetched`).
+ */
+export function abilityFetchesMissedThrow(entity: DungeonEntity): string | undefined {
+    if (entity.heldItem || entity.stats?.ballFetched || (entity.stats?.hp ?? 0) <= 0) return undefined;
+    return held(entity, 'fetchMissedThrow')?.name;
+}
+
+/** Magician: the ability with which `attacker` takes a struck foe's item, or undefined. */
+export function abilityTakesStruckItem(attacker: DungeonEntity): string | undefined {
+    return held(attacker, 'strikeTakesItem')?.name;
+}
+
 /** Bad Dreams — what it does to sleepers, or undefined when not held. */
 export function abilitySleepAura(
     entity: DungeonEntity,
@@ -1267,6 +1294,13 @@ export interface AbilityHitHooks {
      * take one. Absent in a harness that never reads that row.
      */
     layTrap?(at: { x: number; y: number }, trap: string): boolean;
+    /**
+     * Move `from`'s held item into `taker`'s empty hands by `ability`
+     * (Pickpocket, `contactTakesItem`), through the turn engine's one door
+     * (`TurnEngine.takeItemByAbility`), which prints the line. True when it
+     * moved. Absent in a harness that never reads that row.
+     */
+    takeItem?(taker: DungeonEntity, from: DungeonEntity, ability: string): boolean;
 }
 
 /**
@@ -1443,6 +1477,14 @@ function reactToHit(
             }
             break;
         }
+        case 'contactTakesItem':
+            // Pickpocket (#6486, part 13): a contact move or the regular
+            // attack (a blow, as the guards read it), from a foe. The turn
+            // engine refuses the rest (`abilityTheftRefusal`). No draw.
+            if (!hooks.takeItem || isEnemy(attacker) === isEnemy(defender)) break;
+            if (!(facts?.regular || !move || dexFlags(move)?.['contact'])) break;
+            hooks.takeItem(defender, attacker, ability);
+            break;
         default:
             break;
     }

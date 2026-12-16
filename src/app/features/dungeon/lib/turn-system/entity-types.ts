@@ -386,6 +386,13 @@ export interface EntityStats {
      */
     pinchWarped?: boolean;
     /**
+     * Ball Fetch (#6486, part 13): set once the holder has brought a missed
+     * throw back on this floor (`abilityFetchesMissedThrow`), so it does so
+     * once a floor. On stats for `pinchWarped`'s reason: a leader switch
+     * keeps it, and the stairs clear it.
+     */
+    ballFetched?: boolean;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the
@@ -920,6 +927,22 @@ export interface TurnEngineContext {
      * field) or a tile that cannot take a trap.
      */
     layAbilityTrap?(at: GridPosition, trapType: string): boolean;
+    /**
+     * Magician and Pickpocket (#6486, part 13): move `loser`'s held item
+     * into `taker`'s empty hands by `ability`, printing the line. True when
+     * it moved; false where `abilityTheftRefusal` refuses (a party
+     * member's body, a puppet's game, full hands, a stuck item, Sticky
+     * Hold).
+     */
+    takeItemByAbility?(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean;
+    /**
+     * Ball Fetch (#6486, part 13): `thrower`'s `itemKey` reached no body and
+     * would come down at `at`; an empty-handed holder on the thrower's team
+     * that this game owns takes it into its hands instead, once a floor.
+     * True when one did (it printed the line), and the item is no longer
+     * the floor's.
+     */
+    fetchMissedThrow?(itemKey: string, thrower: DungeonEntity, at: GridPosition): boolean;
     /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"

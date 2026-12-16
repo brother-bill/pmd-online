@@ -2636,7 +2636,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             difference: 'Some abilities follow the Mystery Dungeon version. Intimidate cuts incoming physical damage to ×0.8 for as long as you have it. Arena Trap, Shadow Tag and Magnet Pull hold a foe in place for a few turns.' },
             { title: 'Abilities not implemented yet', paragraphs: [
                 `${ABILITY_COUNTS.unbuilt} more abilities belong to a Pokémon and are not implemented yet: they have no dungeon effect of their own. The game shows their main-series summary, given here.`,
-                `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`,
+                ABILITY_UNBUILT_EOS.length > 0
+                    ? `${ABILITY_UNBUILT_EOS.length} of them are in Explorers of Sky too: ${listAnd(ABILITY_UNBUILT_EOS)}. The rest came to the main series after it.`
+                    : 'None of them is in Explorers of Sky: every one came to the main series after it.',
                 'Some of them still change how hard a hit lands, because the damage calculator the game uses reads them: Shadow Shield halves a hit it takes at full HP, for one. Nothing else they do happens yet, such as a stat change or a status on contact.',
             ], table: ABILITY_UNBUILT,
             note: 'Not implemented yet, except for what some of them do to damage.' },

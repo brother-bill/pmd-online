@@ -344,12 +344,48 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * hold against a warp trap, an item or its own Teleport, since none of
  * those is another Pokémon's move.
  *
+ * ## Finding and taking items
+ *
+ * Honey Gather (`floorEntryFind`) is read beside Pickup as a floor begins
+ * (`TurnEngine.applyFloorEntryPickup`), for the same bodies: a teammate
+ * this game owns, never the leader (whose pockets are the bag), holding
+ * nothing. Explorers of Sky raised the odds of Nectar in a Treasure Box;
+ * this engine opens no box's contents, so the reading is Super Mystery
+ * Dungeon's: a chance, `BALANCE.abilities.honeyGatherChance`, at a Nectar
+ * found as the floor begins and held. Unlike Pickup it takes nothing off
+ * the floor, so its one draw sits behind the ability and an empty hand.
+ *
+ * Ball Fetch (`fetchMissedThrow`) is read on the thrower's own miss path
+ * (`ItemUseHandler.throwItem`): a thrown item of the team's that reached
+ * no body comes back to an empty-handed holder this game owns, the thrower
+ * itself first, else the one nearest where it came down, instead of
+ * landing or being lost. Once a floor for each holder
+ * (`EntityStats.ballFetched`). A throw the floor host resolves on a party
+ * floor reached a body there, so it is no miss.
+ *
+ * Magician (`strikeTakesItem`) and Pickpocket (`contactTakesItem`) move a
+ * held item between foes: Magician's holder takes the item of a foe its
+ * damaging hit leaves standing, read after the move's own effects as
+ * Poison Touch is; Pickpocket's takes the item of a foe whose contact hit
+ * it survives, read among the defender's answers in `reactToHit`, so the
+ * Hit-and-Runner IQ skill slips past it. Both go through one rule
+ * (`abilityTheftRefusal`, held-item-take.ts) and one door
+ * (`TurnEngine.takeItemByAbility`): the taker's hands are empty, the
+ * loser's are not, a stuck item stays put and Sticky Hold holds on, and
+ * Unburden answers the loss. Only the floor's authority moves an item (a
+ * solo game, or the floor host), and never a party member's: its held
+ * item is its owner's save, and no wire field moves one (Trick is not
+ * offered for the same reason, `move-support.ts`). A wild Pokémon spawns
+ * holding nothing, so what one holds it took, and it drops it where it
+ * faints (`TurnEngine.dropCarriedItem`).
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. One of them is Explorers of
- * Sky's (Honey Gather): it needs a piece this engine lacks (Treasure Box
- * contents). Quick Feet and Slow Start made three until an ability could
- * own a travel-speed change (#6486, part 10). Leaf Guard made six until the status engine
+ * lists them by name as not implemented yet. None of them is Explorers of
+ * Sky's now. Honey Gather made one until a find on floor entry stood in
+ * for its Treasure Box odds (#6486, part 13), Quick Feet and Slow Start
+ * made three until an ability could own a travel-speed change (#6486,
+ * part 10). Leaf Guard made six until the status engine
  * learned to read the floor's sky where a status lands
  * (`StatusEngine.getWeather`, #6486), Klutz made five until every passive
  * held-item read went through one gate (`held-item-gate.ts`), and Stall
@@ -528,9 +564,15 @@ export type PMDAbilityMechanic =
     | { kind: 'extraPpCost'; extra: number }
     /** The holder cannot be warped off its tile (Suction Cups). */
     | { kind: 'warpImmunity' }
-    /** The holder never has its held item shaken loose (Sticky Hold). */
+    /**
+     * The holder never has its held item shaken loose by a Trip Trap, nor
+     * taken by Magician or Pickpocket (Sticky Hold).
+     */
     | { kind: 'itemAnchor' }
-    /** Losing the held item raises the holder's movement speed (Unburden). */
+    /**
+     * Losing the held item to a Trip Trap or a foe's Magician or Pickpocket
+     * raises the holder's movement speed (Unburden).
+     */
     | { kind: 'unburdenSpeed' }
     /** No explosion resolves while the holder stands on the floor (Damp). */
     | { kind: 'suppressExplosions' }
@@ -849,7 +891,39 @@ export type PMDAbilityMechanic =
      * item and its own moves still move it, where `warpImmunity` holds
      * against them all.
      */
-    | { kind: 'moveAnchor' };
+    | { kind: 'moveAnchor' }
+    /*
+     * Finding and taking items (#6486, part 13): see "Finding and taking
+     * items" in the header.
+     */
+    /**
+     * As a floor begins, an empty-handed teammate holder (never the leader)
+     * finds `item` at `chance` and holds it (Honey Gather's Nectar). Read
+     * beside Pickup (`TurnEngine.applyFloorEntryPickup`, through
+     * `abilityFloorEntryFind`). One draw, behind the ability and the empty
+     * hand.
+     */
+    | { kind: 'floorEntryFind'; item: string; chance: number }
+    /**
+     * A thrown item of the team's that reached no body comes back to the
+     * empty-handed holder instead of landing, once a floor (Ball Fetch). Read
+     * on the thrower's miss path (`ItemUseHandler.throwItem`, through
+     * `abilityFetchesMissedThrow`). Reads no RNG.
+     */
+    | { kind: 'fetchMissedThrow' }
+    /**
+     * The empty-handed holder takes the held item of a foe its damaging hit
+     * leaves standing (Magician). Read after the move's own effects
+     * (`CombatResolver`, through `abilityTakesStruckItem`), moved by
+     * `TurnEngine.takeItemByAbility`. Reads no RNG.
+     */
+    | { kind: 'strikeTakesItem' }
+    /**
+     * The empty-handed holder takes the held item of a foe whose contact hit
+     * it survives (Pickpocket). Read in `reactToHit`, moved by
+     * `TurnEngine.takeItemByAbility`. Reads no RNG.
+     */
+    | { kind: 'contactTakesItem' };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -935,6 +1009,13 @@ const SHIELD_DUST_REFUSES = 'A target with Shield Dust is not affected.';
  */
 const DROP_ANSWER_LINE = (stat: string): string =>
     `For each of its stats a foe lowers, its ${stat} rises by ${stagesText(ABILITY_TUNING.dropAnswerStages * BALANCE.pmdStagesPerMainlineStage)}. A drop to its movement speed counts, and so does a raise a foe gives it that Contrary turns into a drop. A drop it makes itself does not, nor one that is kept off. Intimidate here is a flat cut to the damage of physical hits, not a drop, so it does not set it off.`;
+
+/** Magician's and Pickpocket's opening: when it takes the foe's item. */
+const THEFT_TAKER = (when: string): string => `${when} it takes that item into its own empty hands.`;
+
+/** What Magician and Pickpocket share: who keeps an item, and the party rule. */
+const THEFT_RULES =
+    "An item stuck in place, or held by Sticky Hold, stays put, and Unburden answers the loss. A wild Pokémon drops what it took where it faints. On a party floor only the floor host's game moves an item, and only between a wild Pokémon and the host's own team.";
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1424,7 +1505,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     'Sticky Hold': {
         name: 'Sticky Hold',
-        description: 'A Trip Trap cannot knock its held item loose. A leader still drops something from the bag.',
+        description: "A Trip Trap cannot knock its held item loose, and a foe's Magician or Pickpocket cannot take it. A leader still drops something from the bag.",
         mechanic: { kind: 'itemAnchor' },
     },
     'Storm Drain': {
@@ -1508,7 +1589,7 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
     },
     Unburden: {
         name: 'Unburden',
-        description: 'When a Trip Trap knocks its held item loose, it moves one level faster. A leader drops from the bag instead and never gains this.',
+        description: "When a Trip Trap knocks its held item loose, or a foe's Magician or Pickpocket takes it, it moves one level faster. A leader that trips drops from the bag instead, which does not set it off.",
         mechanic: { kind: 'unburdenSpeed' },
     },
     'Vital Spirit': {
@@ -2188,6 +2269,27 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
             "Intimidate does not cut the damage of its physical hits. Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile. A warp trap, a warping item or its own Teleport still moves it.",
         mechanic: { kind: 'intimidateImmunity' },
         also: [{ kind: 'moveAnchor' }],
+    },
+    'Honey Gather': {
+        name: 'Honey Gather',
+        description: `When a floor begins, if it is on a player's team, is not the leader and holds nothing, it has a ${pct(ABILITY_TUNING.honeyGatherChance)} chance to find a Nectar and hold it.`,
+        mechanic: { kind: 'floorEntryFind', item: 'nectar', chance: ABILITY_TUNING.honeyGatherChance },
+    },
+    'Ball Fetch': {
+        name: 'Ball Fetch',
+        description:
+            "Once a floor, while it holds nothing, an item its team throws that hits no Pokémon comes back to it, and it holds it, rather than falling to the ground or being lost. Its own throws come back to it first.",
+        mechanic: { kind: 'fetchMissedThrow' },
+    },
+    Magician: {
+        name: 'Magician',
+        description: `${THEFT_TAKER('When its move or regular attack damages a foe that holds an item, and leaves it standing,')} ${THEFT_RULES}`,
+        mechanic: { kind: 'strikeTakesItem' },
+    },
+    Pickpocket: {
+        name: 'Pickpocket',
+        description: `${THEFT_TAKER("When a foe that holds an item hits it with a contact move or a regular attack, and it survives,")} ${THEFT_RULES}`,
+        mechanic: { kind: 'contactTakesItem' },
     },
 };
 

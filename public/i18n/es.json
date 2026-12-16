@@ -19263,7 +19263,11 @@
                 "syrup": "¡{{name}} quedó atrapado en el aroma de {{ability}} de {{source}}!",
                 "toxic-debris": "¡{{ability}} de {{name}} dejó {{trap}} bajo {{target}}!",
                 "drop-answer": "¡{{ability}} de {{name}} respondió a la bajada de características!",
-                "opportunist": "¡{{ability}} de {{name}} copió la subida de características de {{source}}!"
+                "opportunist": "¡{{ability}} de {{name}} copió la subida de características de {{source}}!",
+                "took-item": "¡{{ability}} de {{name}} le quitó {{item}} a {{target}}!",
+                "held-on": "¡{{ability}} de {{name}} no soltó {{item}}!",
+                "honey-gather": "¡{{ability}} de {{name}} encontró {{item}}!",
+                "ball-fetch": "¡{{ability}} de {{name}} trajo de vuelta {{item}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",
@@ -19500,7 +19504,8 @@
                 "tunnel-many": "¡Se abrió un túnel a través de {{count}} muros!",
                 "tunnel-nothing": "No hay ningún muro delante que {{item}} pueda atravesar.",
                 "mega-not-leader": "Solo el líder puede megaevolucionar. Haz líder a {{name}} para usar {{stone}}.",
-                "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar."
+                "egg": "{{item}} no se puede usar. Llévalo en la bolsa por las mazmorras para ayudarlo a eclosionar.",
+                "dropped-carried": "¡A {{name}} se le cayó {{item}}!"
             },
             "status": {
                 "poison": {

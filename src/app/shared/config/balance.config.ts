@@ -3596,6 +3596,14 @@ export const BALANCE = {
          * the foes around the holder, at Unnerve's reach. Our pick.
          */
         opportunistRadius: 2,
+        /**
+         * Honey Gather (#6486, part 13): the chance, as a floor begins, that
+         * an empty-handed teammate with it finds a Nectar and holds it.
+         * Explorers of Sky raised the odds of Nectar in a Treasure Box, and
+         * Super Mystery Dungeon gave a chance at one on a new floor; this is
+         * the second, at a rate of our own. Our pick.
+         */
+        honeyGatherChance: 0.1,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

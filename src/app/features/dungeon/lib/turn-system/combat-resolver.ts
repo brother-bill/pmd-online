@@ -82,6 +82,7 @@ import { DEFEAT_SOURCE } from './defeat-report';
 import {
     resolveDefenderOnHit,
     resolveAttackerOnHit,
+    abilityTakesStruckItem,
     abilityConfusesPoisoned,
     abilityStatChangesOnTurnedMove,
     abilityAbsorbs,
@@ -3464,6 +3465,11 @@ export class CombatResolver {
             );
             // Poison Puppeteer: a target this strike poisoned is confused too.
             this.puppeteerConfuses(attacker, target, secondaries.statusApplied, context, line => context.addMessage(line));
+            // Magician (#6486, part 13): an empty-handed holder takes the
+            // item of the foe its hit left standing, after the move's own
+            // effects. The turn engine's door refuses the rest. No draw.
+            const magician = abilityTakesStruckItem(attacker);
+            if (magician && attacker.id !== target.id) context.takeItemByAbility?.(attacker, target, magician);
             // On-hit reactions landing on the ATTACKER — PMD abilities (Static /
             // Poison Point / Flame Body / Effect Spore contact status, Rough Skin
             // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
@@ -3474,6 +3480,9 @@ export class CombatResolver {
                 // Toxic Debris (#6486, part 11): the turn engine lays it, on a
                 // solo floor and a tile that can take it.
                 layTrap: (at: { x: number; y: number }, trap: string) => context.layAbilityTrap?.(at, trap) ?? false,
+                // Pickpocket (#6486, part 13): through the turn engine's door.
+                takeItem: (taker: DungeonEntity, from: DungeonEntity, ability: string) =>
+                    context.takeItemByAbility?.(taker, from, ability) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: DEFEAT_SOURCE.contact, damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);

@@ -351,6 +351,9 @@ const AFFLICTING_ABILITIES = ['Poison Touch', 'Toxic Chain', 'Poison Puppeteer',
 /** The answers to a stat change (#6486, part 12). */
 const STAT_ANSWER_ABILITIES = ['Defiant', 'Competitive', 'Opportunist', 'Full Metal Body', 'Guard Dog'];
 
+/** Finding and taking items (#6486, part 13). */
+const ITEM_ABILITIES = ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -449,7 +452,7 @@ describe('player wiki derived tables', () => {
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Honey Gather', 'Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
+        for (const name of ['Protosynthesis', 'Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -481,6 +484,10 @@ describe('player wiki derived tables', () => {
         // And the answers to a stat change (#6486, part 12), Defiant first:
         // the most common ability left that did nothing.
         for (const name of STAT_ANSWER_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And finding and taking items (#6486, part 13), Honey Gather first:
+        // the most common ability left that did nothing, and the last one
+        // Explorers of Sky has.
+        for (const name of ITEM_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
@@ -495,10 +502,13 @@ describe('player wiki derived tables', () => {
         const eos = new Set<string>([...pmdGenerations.get(4).abilities].map(a => a.name));
         const unbuiltEos = ABILITY_UNBUILT.rows.map(row => row[0]).filter(name => eos.has(name));
         expect(ABILITY_UNBUILT_EOS).toEqual(unbuiltEos);
-        expect(unbuiltEos.length).toBeGreaterThan(0);
+        // Honey Gather was the last (#6486, part 13), and the page says so
+        // rather than listing nobody.
+        expect(unbuiltEos).toEqual([]);
         const text = prose('abilities');
         expect(text).toContain('not implemented yet');
-        for (const name of unbuiltEos) expect(text, name).toContain(name);
+        expect(text).toContain('None of them is in Explorers of Sky: every one came to the main series after it.');
+        expect(text).not.toContain('0 of them are in Explorers of Sky');
         // Every Explorers of Sky ability a Pokémon has is either in the table
         // or named here as not implemented: none is left out.
         const held = new Set<string>();

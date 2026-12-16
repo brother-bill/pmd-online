@@ -9,7 +9,7 @@ import {
 import { movementCornersClear, movementWallBlocker } from './movement-corners';
 import type { RemotePeerEntity } from './remote-peer-entity';
 import { bufferedActionDropLine, bufferedActionLabel } from './buffered-action';
-import { heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
+import { abilityTheftRefusal, heldTakeRefusal, heldTakeRefusalLogLine } from './held-item-take';
 import { capturingContext, resolvePartyItem, resolvePartyThrow } from './party-strike-resolver';
 import { DEFEAT_SOURCE, type DamageSource, type DamageSourceName, type FatalDamage } from './defeat-report';
 import { trapDef, trapDisplayName, trapIsHazard } from '../../../../shared/config/trap-table';
@@ -97,6 +97,10 @@ import {
     abilityBellyDrainSteps,
     abilityDoubleStrikes,
     abilityPicksUpOnFloorEntry,
+    abilityFloorEntryFind,
+    abilityFetchesMissedThrow,
+    abilityAnchorsItem,
+    applyUnburdenOnItemLoss,
     abilityRegenIntervalScalar,
     abilityResistsWarp,
     abilitySleepAura,
@@ -2460,6 +2464,101 @@ export class TurnEngine implements TurnEngineContext {
         });
         // The scene persists the empty slot to the roster doc
         EventBus.emit(AppEvents.ITEM_TAKEN, { targetId, itemKey: held });
+    }
+
+    /**
+     * TurnEngineContext: Magician and Pickpocket (#6486, part 13) move
+     * `loser`'s held item into `taker`'s empty hands. The one door for an
+     * ability's theft, refused through `abilityTheftRefusal`: only on the
+     * floor's authority (a solo game or the floor host), never a party
+     * member's body, never into full hands or out of empty ones, and never
+     * a stuck item. Sticky Hold says it held on; Unburden answers the loss.
+     * A team member's hand is a roster slot, so the scene saves both ends
+     * (`ITEM_TAKEN`, `ITEM_GIVEN`), as it saves a give or a take; a wild's
+     * hand is no slot, and it drops what it holds where it faints
+     * (`dropCarriedItem`). No draws.
+     */
+    takeItemByAbility(taker: DungeonEntity, loser: DungeonEntity, ability: string): boolean {
+        const anchored = !!loser.heldItem && abilityAnchorsItem(loser);
+        const refusal = abilityTheftRefusal({ taker, loser, puppet: this.isPuppet(), anchored });
+        const itemKey = loser.heldItem;
+        if (refusal === 'anchored' && itemKey) {
+            this.addMessage('dungeon.log.ability.held-on', {
+                name: who(loser),
+                ability: abilityNamed(loser, 'itemAnchor'),
+                item: getItemDef(itemKey)?.name ?? itemKey,
+            });
+        }
+        if (refusal || !itemKey) return false;
+        this.applyHeldStatBonuses(loser, itemKey, -1);
+        loser.heldItem = null;
+        loser.heldItemSticky = false;
+        taker.heldItem = itemKey;
+        this.applyHeldStatBonuses(taker, itemKey, 1);
+        this.addMessage('dungeon.log.ability.took-item', {
+            name: who(taker),
+            ability,
+            target: who(loser),
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        if (!isEnemy(loser)) EventBus.emit(AppEvents.ITEM_TAKEN, { targetId: loser.id, itemKey });
+        if (!isEnemy(taker)) EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: taker.id, itemKey, returnedItemKey: null });
+        // Unburden: empty hands, quicker feet, on whichever side lost it.
+        if (applyUnburdenOnItemLoss(loser)) {
+            this.addMessage('dungeon.log.ability.unburden', {
+                name: who(loser),
+                ability: abilityNamed(loser, 'unburdenSpeed'),
+            });
+        }
+        return true;
+    }
+
+    /**
+     * TurnEngineContext: Ball Fetch (#6486, part 13). A throw of the team's
+     * that reached no body comes back to a holder instead of coming down
+     * at `at`: the thrower itself if it holds the ability, else the holder
+     * nearest `at`. A holder is a body of the thrower's team this game
+     * owns (the leader or a local ally, never a party member's), standing,
+     * empty-handed and not yet fetching on this floor
+     * (`abilityFetchesMissedThrow`). A wild's throw is no team's. No draws.
+     */
+    fetchMissedThrow(itemKey: string, thrower: DungeonEntity, at: GridPosition): boolean {
+        if (isEnemy(thrower) || thrower.isRemotePeer || !getItemDef(itemKey)) return false;
+        const team = [this.playerAdapter as DungeonEntity, ...this.entityGrid.getAllAllies()].filter(
+            body => !body.isRemotePeer && !body.isDecoy && abilityFetchesMissedThrow(body),
+        );
+        const holder = team.includes(thrower)
+            ? thrower
+            : team.sort((a, b) => chebyshev(a.position, at) - chebyshev(b.position, at))[0];
+        const ability = holder && abilityFetchesMissedThrow(holder);
+        if (!holder || !ability) return false;
+        holder.heldItem = itemKey;
+        holder.heldItemSticky = false;
+        holder.stats.ballFetched = true;
+        this.applyHeldStatBonuses(holder, itemKey, 1);
+        this.addMessage('dungeon.log.ability.ball-fetch', {
+            name: who(holder),
+            ability,
+            item: getItemDef(itemKey)?.name ?? itemKey,
+        });
+        EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: holder.id, itemKey, returnedItemKey: null });
+        return true;
+    }
+
+    /**
+     * A wild Pokémon that faints holding an item (one it took with Magician
+     * or Pickpocket: a wild spawns holding nothing) drops it on the floor
+     * where it fell, through the one scatter path, so the item a thief took
+     * from the team can be won back. Only on the floor's authority, the one
+     * game where a wild's hand ever fills (`takeItemByAbility`); its
+     * `ITEM_DROPPED` tells the party.
+     */
+    private dropCarriedItem(defeated: DungeonEntity, at: GridPosition): void {
+        const itemKey = defeated.heldItem;
+        if (!itemKey || !isEnemy(defeated) || this.isPuppet()) return;
+        defeated.heldItem = null;
+        if (!this.scatterItem(itemKey, at)) return;
+        this.addMessage('dungeon.log.item.dropped-carried', { name: who(defeated), item: indefiniteItem(itemKey) });
     }
 
     /**
@@ -7035,6 +7134,23 @@ export class TurnEngine implements TurnEngineContext {
         if (taken.length > 0) {
             EventBus.emit(AppEvents.FLOOR_ITEMS_CONSUMED, { tiles: taken, cause: 'pickup' });
         }
+        // Honey Gather (#6486, part 13): the same bodies, after Pickup, so a
+        // body holding both finds a Nectar only if Pickup left its hands
+        // empty. It takes nothing off the floor, and draws only for a holder
+        // with empty hands.
+        for (const ally of this.entityGrid.getAllAllies()) {
+            if (ally.isRemotePeer || ally.isDecoy || ally.heldItem || ally.stats.hp <= 0) continue;
+            const find = abilityFloorEntryFind(ally);
+            if (!find || !getItemDef(find.item) || !chance(find.chance)) continue;
+            ally.heldItem = find.item;
+            this.applyHeldStatBonuses(ally, find.item, 1);
+            this.addMessage('dungeon.log.ability.honey-gather', {
+                name: who(ally),
+                ability: find.ability,
+                item: indefiniteItem(find.item),
+            });
+            EventBus.emit(AppEvents.ITEM_GIVEN, { targetId: ally.id, itemKey: find.item, returnedItemKey: null });
+        }
     }
 
     /**
@@ -9573,6 +9689,8 @@ export class TurnEngine implements TurnEngineContext {
             getAllCombatants: () => this.getAllCombatants(),
             getFloorBodies: () => this.getFloorBodies(),
             layAbilityTrap: (at, trapType) => this.layAbilityTrap(at, trapType),
+            takeItemByAbility: (taker, loser, ability) => this.takeItemByAbility(taker, loser, ability),
+            fetchMissedThrow: (itemKey, thrower, at) => this.fetchMissedThrow(itemKey, thrower, at),
             warpEntity: entity => this.warpEntity(entity),
             placeEntity: (entity, pos, opts) => this.placeEntity(entity, pos, opts),
             swapTeammates: (user, mate) => this.swapTeammates(user, mate),
@@ -9826,6 +9944,8 @@ export class TurnEngine implements TurnEngineContext {
             await this.tracked(`faint:${defeated.id}`, defeated.playFaint());
         }
         this.removeEntity(defeated);
+        // What a thief took comes back down where it fell (#6486, part 13).
+        this.dropCarriedItem(defeated, recruitCandidate.position);
         // What the blast felled goes down now, before the recruit roll: a
         // solo leader who fell to it has ended the run, and the roll asks
         // nothing of a run that is over.

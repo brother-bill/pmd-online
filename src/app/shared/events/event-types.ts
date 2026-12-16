@@ -251,8 +251,9 @@ export interface EventMap {
     /**
      * A held item left its holder's hand in-dungeon: taken back into the bag
      * (ticket #3111, the mirror of `ITEM_GIVEN`), or used up by an Item
-     * Master ally (IQ), or shaken loose onto the floor by a Trip Trap (an
-     * ally's hand; #5850). The scene persists the empty slot to the holder's
+     * Master ally (IQ), shaken loose onto the floor by a Trip Trap (an
+     * ally's hand; #5850), or taken by a foe's Magician or Pickpocket
+     * (#6486, part 13). The scene persists the empty slot to the holder's
      * roster entry (never in a dojo bout, whose entrants are copies). Without that the item would still be on the roster, and
      * every floor rebuild would hand it out again.
      */

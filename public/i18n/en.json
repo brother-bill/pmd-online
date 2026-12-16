@@ -19775,7 +19775,11 @@
                 "syrup": "{{name}} was caught in the scent of {{source}}'s {{ability}}!",
                 "toxic-debris": "{{name}}'s {{ability}} left {{trap}} under {{target}}!",
                 "drop-answer": "{{name}}'s {{ability}} answered the stat drop!",
-                "opportunist": "{{name}}'s {{ability}} copied {{source}}'s stat raise!"
+                "opportunist": "{{name}}'s {{ability}} copied {{source}}'s stat raise!",
+                "took-item": "{{name}}'s {{ability}} took {{target}}'s {{item}}!",
+                "held-on": "{{name}}'s {{ability}} kept hold of its {{item}}!",
+                "honey-gather": "{{name}}'s {{ability}} found {{item}}!",
+                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -20012,7 +20016,8 @@
                 "tunnel-many": "A tunnel opened through {{count}} walls!",
                 "tunnel-nothing": "There is no wall ahead that the {{item}} can dig through.",
                 "mega-not-leader": "Only the leader can Mega Evolve. Make {{name}} the leader to use the {{stone}}.",
-                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch."
+                "egg": "The {{item}} can't be used. Carry it in your bag through dungeons to help it hatch.",
+                "dropped-carried": "{{name}} dropped {{item}}!"
             },
             "status": {
                 "poison": {
