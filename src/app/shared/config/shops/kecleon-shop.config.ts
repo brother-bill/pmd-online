@@ -95,18 +95,22 @@ export function dungeonSellPrice(basePrice: number, dungeonLevel: number): numbe
 }
 
 /**
- * Which items a stall may carry: exactly the green counter's catalogue
- * (consumables and ordinary held items). TMs are the purple brother's hub
- * trade and furniture the cousin's — neither belongs on a dungeon floor, and
- * a mega stone is a gated mode switch, never a dungeon drop. Evolution items
- * have a stall of their own on the dungeons that sell them
- * (`evolution-stall.config.ts`), never a place on this one's shelf.
+ * Which items a stall at `dungeonLevel` may carry: the green counter's
+ * catalogue (consumables and ordinary held items), plus a row the counter
+ * never sells that has a stall weight of its own (the Y-Ray Specs, #6643),
+ * each from its `BALANCE.stallMinDungeonLevel` where it has one. TMs are the
+ * purple brother's hub trade and furniture the cousin's — neither belongs on
+ * a dungeon floor, and a mega stone is a gated mode switch, never a dungeon
+ * drop. Evolution items have a stall of their own on the dungeons that sell
+ * them (`evolution-stall.config.ts`), never a place on this one's shelf.
  */
-export function dungeonStallCandidates(): { key: string; weight: number }[] {
+export function dungeonStallCandidates(dungeonLevel: number): { key: string; weight: number }[] {
+    const minLevels = BALANCE.stallMinDungeonLevel;
     return Object.entries(SHOP_PRICING)
-        .filter(([key, pricing]) => {
+        .filter(([key]) => {
             const item = ITEM_REGISTRY[key];
-            if (!item || pricing.shopWeight <= 0) return false;
+            if (!item) return false;
+            if (dungeonLevel < (minLevels[key] ?? 0)) return false;
             if (item.megaStone || item.evolutionItem) return false;
             // Crafting stock and tools are for a station at home, never for
             // a dungeon floor (doc 53 §1.3). Their `shopWeight: 0` already
@@ -116,7 +120,9 @@ export function dungeonStallCandidates(): { key: string; weight: number }[] {
         })
         // `stallWeight` when the row has one: a permanent upgrade is far
         // rarer on a floor than at the square (Farsight Specs, owner
-        // playtest 2026-11-29). A row weighted 0 here never reaches a floor.
+        // playtest 2026-11-29), and a stall-only ware has a weight only here
+        // (the Y-Ray Specs). A row weighted 0 here never reaches a floor, so
+        // a counter row at `shopWeight: 0` with no `stallWeight` stays off.
         .map(([key, pricing]) => ({ key, weight: ITEM_REGISTRY[key].stallWeight ?? pricing.shopWeight }))
         .filter(candidate => candidate.weight > 0);
 }
@@ -135,7 +141,7 @@ export function dungeonShopStock(floorSeed: number, dungeonLevel: number): Dunge
     const { min, max } = BALANCE.dungeonShopStockSize;
     const size = min + Math.floor(rng() * (max - min + 1));
 
-    const candidates = dungeonStallCandidates();
+    const candidates = dungeonStallCandidates(dungeonLevel);
     const picked = new Set<string>();
     const stock: DungeonShopEntry[] = [];
 

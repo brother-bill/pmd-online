@@ -21,6 +21,11 @@
  * `TREASURE_SUBPOOL` draw at `treasureShare`, else one draw of
  * `floorLootPool(key)`. Changing what a pool holds remaps seeded floors, so
  * it bumps `GENERATOR_VERSION`.
+ *
+ * Since v19 a floor one of `LOOKALIKE_LOOT`'s rows covers takes one more
+ * step before the pool (§9): a lookalike at `lookalikeShare(key)`, picked by
+ * `pickLookalike`. The lookalikes are never in a pool, so every pool here is
+ * the same array with or without them.
  */
 import { BALANCE } from '../../config/balance.config';
 import type { ThemeTag } from '../../config/dungeon-registry';
@@ -28,6 +33,8 @@ import { EOS_SIGNATURE_LOOT } from '../../config/eos-signature-loot.generated';
 import type { EosSignatureLootRow } from '../../config/eos-signature-loot.generated';
 import { ITEM_REGISTRY, floorLootEntries, gummiDungeonBelly, isFloorTreasure } from '../../config/item-registry';
 import type { ItemDef } from '../../config/item-registry';
+import { LOOKALIKE_LOOT } from '../../config/lookalike-loot';
+import type { LookalikeLootRow } from '../../config/lookalike-loot';
 
 export { isFloorTreasure };
 
@@ -261,4 +268,89 @@ export function floorLootPool(key: FloorLootKey): readonly string[] {
         POOL_CACHE.set(cacheKey, pool);
     }
     return pool;
+}
+
+// ─── the lookalikes (§9, #6643) ───
+
+/** One lookalike a floor can hold, and its odds on that floor. */
+export interface LookalikeOnFloor {
+    readonly itemId: string;
+    /** The share of the floor's item tiles that hold it, in [0, 1] (EoS's percent / 100). */
+    readonly tileOdds: number;
+}
+
+/**
+ * A `LOOKALIKE_LOOT` row's odds as a share of item tiles:
+ * `BALANCE.floorLoot.lookalikes.measuredTileOdds` under the row's own range
+ * (`id@from-to`), else under its dungeon, else the assumed figure.
+ */
+export function lookalikeRowTileOdds(row: LookalikeLootRow): number {
+    const { measuredTileOdds, assumedTileOdds } = BALANCE.floorLoot.lookalikes;
+    const percent =
+        measuredTileOdds[`${row.dungeonId}@${row.fromFloor}-${row.toFloor}`]?.[row.itemId] ??
+        measuredTileOdds[row.dungeonId]?.[row.itemId] ??
+        assumedTileOdds;
+    return percent / 100;
+}
+
+/**
+ * The lookalikes on `key`'s floor from `table`, by item id, each at the
+ * highest odds of the rows that cover the floor (two ranges laid onto fewer
+ * floors can share one). Empty for a run with no dungeon. Pure: the spec
+ * hands it a fixture table; the game reads `lookalikesFor`.
+ */
+export function lookalikesOnFloor(key: FloorLootKey, table: readonly LookalikeLootRow[]): readonly LookalikeOnFloor[] {
+    if (key.dungeonId === null) return [];
+    const odds = new Map<string, number>();
+    for (const row of table) {
+        if (row.dungeonId !== key.dungeonId || key.floor < row.fromFloor || key.floor > row.toFloor) continue;
+        odds.set(row.itemId, Math.max(odds.get(row.itemId) ?? 0, lookalikeRowTileOdds(row)));
+    }
+    return Object.freeze(
+        [...odds.entries()]
+            .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+            .map(([itemId, tileOdds]) => Object.freeze({ itemId, tileOdds })),
+    );
+}
+
+const LOOKALIKE_CACHE = new Map<string, readonly LookalikeOnFloor[]>();
+
+/** `lookalikesOnFloor` over `LOOKALIKE_LOOT`, built once per dungeon and floor. */
+export function lookalikesFor(key: FloorLootKey): readonly LookalikeOnFloor[] {
+    if (key.dungeonId === null) return [];
+    const cacheKey = `${key.dungeonId}|${key.floor}`;
+    let found = LOOKALIKE_CACHE.get(cacheKey);
+    if (!found) {
+        found = lookalikesOnFloor(key, LOOKALIKE_LOOT);
+        LOOKALIKE_CACHE.set(cacheKey, found);
+    }
+    return found;
+}
+
+/**
+ * The share of the draws that reach the lookalike step (neither a pile nor
+ * a treasure) that it takes on `key`'s floor: the lookalikes' summed tile
+ * odds over `(1 − moneyPileChance) × (1 − treasureShare)`, so each one's
+ * odds on an item TILE are its EoS figure. 0 on a floor with none.
+ */
+export function lookalikeShare(key: FloorLootKey): number {
+    const total = lookalikesFor(key).reduce((sum, row) => sum + row.tileOdds, 0);
+    return total === 0 ? 0 : total / poolDrawShare();
+}
+
+/**
+ * The lookalike one draw `roll` in [0, 1) lands on among `key`'s floor's
+ * lookalikes, weighted by their tile odds, walked in item-id order.
+ * Undefined on a floor with none.
+ */
+export function pickLookalike(key: FloorLootKey, roll: number): string | undefined {
+    const rows = lookalikesFor(key);
+    if (rows.length === 0) return undefined;
+    const total = rows.reduce((sum, row) => sum + row.tileOdds, 0);
+    let left = roll * total;
+    for (const row of rows) {
+        left -= row.tileOdds;
+        if (left < 0) return row.itemId;
+    }
+    return rows[rows.length - 1].itemId;
 }

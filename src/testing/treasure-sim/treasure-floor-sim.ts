@@ -10,8 +10,9 @@
  *  2. `DungeonGenerator.generateReachableFloor` with the run's
  *     `floorGenerationProps(dl)` and the floor's hidden-staircase roll;
  *  3. `DungeonStateManager.processGenerationResult`, which rolls every item
- *     tile in `rollFloorItem`'s three steps (a Poké pile, a treasure
- *     row, or one draw of the floor's `floorLootPool`);
+ *     tile in `rollFloorItem`'s steps (a Poké pile, a treasure row, a
+ *     lookalike on a floor `LOOKALIKE_LOOT` covers, or one draw of the
+ *     floor's `floorLootPool`);
  *  4. `layBonusWonderTile` (`BALANCE.wonderTileFloorChance`);
  *  5. `layShopWares` (the Kecleon stall, when the floor has one), given the
  *     run's dungeon so a stall dungeon's stall can be an evolution stall;

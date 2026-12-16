@@ -40,7 +40,11 @@
  * - what those draws are spent on: `moneyPileChance`, the treasure draw
  *   (`BALANCE.floorLoot.treasureShare`, `TREASURE_SUBPOOL`), the theme ×
  *   band pools (`floorLootPool`, `BALANCE.floorLoot`, `EOS_SIGNATURE_LOOT`),
+ *   the lookalike step (`LOOKALIKE_LOOT`, `BALANCE.floorLoot.lookalikes`),
  *   the trap pool and `trapIdentityAt`,
+ * - the Kecleon stall's wares (`dungeonShopStock`: its candidates, weights
+ *   and `BALANCE.stallMinDungeonLevel`), which the floor fingerprint does
+ *   not build but a seeded floor shows,
  * - the buried items: `buryItems`, its stream salt, `BURIED_LOOT_TABLE`
  *   and the buried-item density (`BALANCE.buriedItemDensity`, a dungeon's
  *   own `buriedItemDensity`),
@@ -296,5 +300,23 @@
  *     version 18 before any v18 build had shipped, so both changes share
  *     the number and the pmd-contracts pin that plays 18 from game day
  *     2026-12-17 (pmd-shared #87).
+ * 19 — the lookalikes are found (#6643, the last block of doc 06 §3.12;
+ *     docs/audit/loot-pool-sources.md §9). On a floor a `LOOKALIKE_LOOT`
+ *     row covers (their Explorers of Sky dungeons' namesakes, from
+ *     Surrounded Sea at DL 12 down), `rollFloorItem` takes one more step
+ *     after the treasure draw: `rng() < lookalikeShare(key)` → a lookalike,
+ *     picked by its EoS tile odds (`BALANCE.floorLoot.lookalikes`), else the
+ *     floor's pool as before. So an item tile there spends one more gameplay
+ *     draw, and every draw after the first one moved; a floor no row covers
+ *     draws exactly what it did, and no theme × band pool, food top-up or
+ *     `TREASURE_SUBPOOL` changed. The same version puts the Y-Ray Specs on
+ *     dungeon Kecleon stalls from DL 70 (`stallWeight` 0.25,
+ *     `BALANCE.stallMinDungeonLevel`), so every stall at DL 70 or deeper
+ *     draws over one more candidate: the fingerprint builds no stall, but a
+ *     seeded floor shows one. Of the pinned floors only Surrounded Sea B1F
+ *     moved (ten lookalikes on its rows; `items` and the gameplay `stream`).
+ *     Tiny Woods and Sky Tower have no rows and did not move. A v18 code's
+ *     floor may hold other items on the same tiles, and a deep stall other
+ *     wares.
  */
-export const GENERATOR_VERSION = 18;
+export const GENERATOR_VERSION = 19;

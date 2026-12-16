@@ -30,13 +30,15 @@
  *   a fallen leader is down for the floor and the run ends when every leader
  *   is (doc 10 §1: a party run is leader-only, no partners).
  * - Floor loot is `getFloorItemDensity(dl)` draws a floor, each in
- *   `rollFloorItem`'s three steps (generator v16): a Poké pile at
+ *   `rollFloorItem`'s steps (generator v16, v19): a Poké pile at
  *   `BALANCE.moneyPileChance`, else a treasure row at
- *   `BALANCE.floorLoot.treasureShare`, else one draw of the floor's
- *   `floorLootPool` (the dungeon's theme and band, its signature rows on
- *   their floors). Only healing berries and seeds go in the bag, the rest
- *   changes no fight here; every find's belly and the Golden and Joy Seeds
- *   are counted (`SimRun.loot`, `rollRunLoot` for the loot alone).
+ *   `BALANCE.floorLoot.treasureShare`, else (on a namesake floor with
+ *   lookalikes) a lookalike at `lookalikeShare`, else one draw of the
+ *   floor's `floorLootPool` (the dungeon's theme and band, its signature
+ *   rows on their floors). Only healing berries and seeds go in the bag,
+ *   the rest changes no fight here; every find's belly and the Golden and
+ *   Joy Seeds are counted (`SimRun.loot`, `rollRunLoot` for the loot
+ *   alone).
  * - XP is the engine's payout: EoS's award at the dungeon's share
  *   (`dungeonExpLadderScale`), the whole of it to every standing member,
  *   leaders and partners alike. A level-up rebuilds
@@ -62,6 +64,8 @@ import {
     floorItemBelly,
     floorLootKey,
     floorLootPool,
+    lookalikeShare,
+    pickLookalike,
 } from '../../app/shared/lib/items/floor-loot-pool';
 import { bossHpMultiplier } from '../../app/features/multiplayer/lib/run-entrants';
 import { DUNGEON_SPAWN_TABLES } from '../../app/features/dungeon/config/dungeon-spawn-tables.generated';
@@ -384,21 +388,23 @@ export class OpeningRunSim {
     private rollLoot(): void {
         const draws = getFloorItemDensity(this.dl);
         // The boss arena is keyed as the dungeon's last floor.
-        const pool = floorLootPool(
-            floorLootKey({
-                themeTags: this.def.themeTags,
-                dungeonId: this.def.id,
-                dungeonLevel: this.dl,
-                floor: Math.min(this.floor, this.def.floors),
-            }),
-        );
+        const key = floorLootKey({
+            themeTags: this.def.themeTags,
+            dungeonId: this.def.id,
+            dungeonLevel: this.dl,
+            floor: Math.min(this.floor, this.def.floors),
+        });
+        const pool = floorLootPool(key);
+        const lookalikes = lookalikeShare(key);
         const loot = this.result.loot;
         loot.floors++;
         for (let i = 0; i < draws; i++) {
             loot.itemTiles++;
             if (this.rand() < BALANCE.moneyPileChance) continue;
-            const from = this.rand() < BALANCE.floorLoot.treasureShare ? TREASURE_SUBPOOL : pool;
-            const item = from[Math.floor(this.rand() * from.length)];
+            const treasure = this.rand() < BALANCE.floorLoot.treasureShare;
+            const lookalike = !treasure && lookalikes > 0 && this.rand() < lookalikes;
+            const from = treasure ? TREASURE_SUBPOOL : pool;
+            const item = lookalike ? pickLookalike(key, this.rand()) : from[Math.floor(this.rand() * from.length)];
             if (!item) continue;
             loot.belly += floorItemBelly(item);
             if (item === 'golden_seed') loot.goldenSeeds++;

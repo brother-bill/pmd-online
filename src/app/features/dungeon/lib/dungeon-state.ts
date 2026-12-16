@@ -2,7 +2,13 @@ import type { Tile } from '../../../shared/lib/floor-generator';
 import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
 import { gameplayRng, mixSeed } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
-import { NEUTRAL_LOOT_KEY, TREASURE_SUBPOOL, floorLootPool } from '../../../shared/lib/items/floor-loot-pool';
+import {
+    NEUTRAL_LOOT_KEY,
+    TREASURE_SUBPOOL,
+    floorLootPool,
+    lookalikeShare,
+    pickLookalike,
+} from '../../../shared/lib/items/floor-loot-pool';
 import type { FloorLootKey } from '../../../shared/lib/items/floor-loot-pool';
 import { pickBuriedLoot } from '../../../shared/config/buried-loot.config';
 import { BALANCE } from '../../../shared/config/balance.config';
@@ -142,12 +148,13 @@ export const BURIED_ITEM_STREAM_SALT = 0x6b0e1ed5;
 export const FLOOR_ITEM_REROLL_SALT = 0x17e3a11;
 
 /**
- * Which pool a floor item tile draws from (`rollFloorItem`'s first two
- * steps): a Poké pile, a treasure row (`TREASURE_SUBPOOL`), or the floor's
- * theme × band pool. A seed fixes it per tile; the item inside it is what a
- * salted run rolls again (owner 2026-12-12, `floor-contents.ts`).
+ * Which pool a floor item tile draws from (`rollFloorItem`'s first steps):
+ * a Poké pile, a treasure row (`TREASURE_SUBPOOL`), a lookalike (on a floor
+ * `LOOKALIKE_LOOT` covers, generator v19), or the floor's theme × band
+ * pool. A seed fixes it per tile; the item inside it is what a salted run
+ * rolls again (owner 2026-12-12, `floor-contents.ts`).
  */
-export type FloorItemPool = 'money' | 'treasure' | 'floor';
+export type FloorItemPool = 'money' | 'treasure' | 'lookalike' | 'floor';
 
 /** `"x,y"` keys in the floor's scan order: x first, then y. */
 function byScanOrder(a: string, b: string): number {
@@ -314,19 +321,24 @@ export class DungeonStateManager {
 
     /**
      * One floor item off `rng` (docs/audit/loot-pool-sources.md §8, "What a
-     * floor draws"; generator v16), in three steps:
+     * floor draws"; generator v16, and §9's lookalike step, v19):
      *
      * 1. `rng() < MONEY_PILE_CHANCE`: a Poké pile, its amount the next draw;
      * 2. `rng() < BALANCE.floorLoot.treasureShare`: one `TREASURE_SUBPOOL`
      *    draw (the Key or a floor box), the same odds in every dungeon;
-     * 3. otherwise one draw of `floorLootPool(this.floorLootKey)`, the
+     * 3. ONLY on a floor `LOOKALIKE_LOOT` covers, `rng() <
+     *    lookalikeShare(key)`: one draw of `pickLookalike`, at the share
+     *    that makes each lookalike's tile odds its EoS figure;
+     * 4. otherwise one draw of `floorLootPool(this.floorLootKey)`, the
      *    floor's theme × band pool.
      *
      * The item's count roll follows, as before. So a pile spends one draw
-     * before its amount and an item tile three before its count
-     * (`floor-item-draw.spec.ts`); the order is part of the floor promise.
-     * Steps 1 and 2 pick the tile's POOL, which is recorded under `tile` for
-     * `rerollFloorItems` to keep.
+     * before its amount and an item tile three before its count, four on a
+     * floor with lookalikes (`floor-item-draw.spec.ts`); the order is part
+     * of the floor promise. A Monster House's items are item tiles like any
+     * other, so they take the same steps. The steps before the pick choose
+     * the tile's POOL, which is recorded under `tile` for `rerollFloorItems`
+     * to keep.
      */
     private rollFloorItem(rng: () => number, tile: string): NonNullable<TileState['hasItem']> {
         const pool = this.drawItemPool(rng);
@@ -334,31 +346,53 @@ export class DungeonStateManager {
         return this.rollFromPool(pool, rng);
     }
 
-    /** Steps 1 and 2 of `rollFloorItem`: which pool the tile draws from. */
+    /**
+     * Steps 1 to 3 of `rollFloorItem`: which pool the tile draws from. The
+     * lookalike check draws only where the floor has lookalikes, so every
+     * other floor spends what it did before v19.
+     */
     private drawItemPool(rng: () => number): FloorItemPool {
         if (rng() < MONEY_PILE_CHANCE) return 'money';
-        return rng() < BALANCE.floorLoot.treasureShare ? 'treasure' : 'floor';
+        if (rng() < BALANCE.floorLoot.treasureShare) return 'treasure';
+        const share = lookalikeShare(this.floorLootKey);
+        if (share > 0 && rng() < share) return 'lookalike';
+        return 'floor';
     }
 
     /**
-     * Step 3 of `rollFloorItem`: the item inside `pool` and its count (a
+     * The pick of `rollFloorItem`: the item inside `pool` and its count (a
      * pile's amount), one draw for the pick and the count roll after it.
      */
     private rollFromPool(pool: FloorItemPool, rng: () => number): NonNullable<TileState['hasItem']> {
         if (pool === 'money') {
             return { itemKey: POKE_MONEY_ITEM_ID, count: this.rollMoneyAmount(rng), pickedUp: false };
         }
-        const rows = pool === 'treasure' ? TREASURE_SUBPOOL : floorLootPool(this.floorLootKey);
-        const itemKey = rows[Math.floor(rng() * rows.length)];
+        const itemKey = pool === 'lookalike' ? this.pickLookalikeOrPoolItem(rng()) : this.pickFrom(pool, rng());
         return { itemKey, count: this.rollItemCount(itemKey, rng), pickedUp: false };
+    }
+
+    /** The entry of the treasure sub-pool or the floor's pool that `roll` lands on. */
+    private pickFrom(pool: 'treasure' | 'floor', roll: number): string {
+        const rows = pool === 'treasure' ? TREASURE_SUBPOOL : floorLootPool(this.floorLootKey);
+        return rows[Math.floor(roll * rows.length)];
+    }
+
+    /**
+     * The lookalike `roll` lands on. A tile recorded as a lookalike tile and
+     * rerolled under a key with none (no caller does this: a reroll passes
+     * the floor's own key) takes the floor pool's entry instead.
+     */
+    private pickLookalikeOrPoolItem(roll: number): string {
+        return pickLookalike(this.floorLootKey, roll) ?? this.pickFrom('floor', roll);
     }
 
     /**
      * Roll fresh contents for every item already lying on the floor (a
      * salted run, `floor-contents.ts`). The tiles are the seed's, and so is
      * the POOL each tile drew from when `processGenerationResult` built the
-     * floor (a Poké pile, a treasure row or the floor's theme pool: owner
-     * 2026-12-12, so a seed shared for its rare drops keeps them rare drops).
+     * floor (a Poké pile, a treasure row, a lookalike or the floor's theme
+     * pool: owner 2026-12-12, so a seed shared for its rare drops keeps them
+     * rare drops).
      * Only the item inside that pool, and its count or a pile's amount, is
      * rolled again, from `mulberry32(mixSeed(contentsSeed,
      * FLOOR_ITEM_REROLL_SALT))` in scan order. A tile with no recorded pool
