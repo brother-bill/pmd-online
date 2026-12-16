@@ -8,7 +8,7 @@ vi.mock('phaser', async () =>
 );
 
 import { describe, expect, it } from 'vitest';
-import { levelUpLearnset, pmdLevelUpMoves } from '../../../../shared/lib/pokemon-data';
+import { levelUpLearnset } from '../../../../shared/lib/pokemon-data';
 import type { DungeonEntity } from '../turn-system/entity-types';
 import { isMoveImplemented } from '../turn-system/move-support';
 import { learnLevelUpMoves, relearnableMoves, type LevelUpMoveDeps } from './move-learn';
@@ -53,7 +53,8 @@ function deps(forget: string | null): LevelUpMoveDeps & { asked: string[] } {
 
 describe('a saved Charmander keeps its Explorers-only move (#6785)', () => {
     it('holds a move only the Explorers table taught', async () => {
-        expect(pmdLevelUpMoves('Charmander')).toContainEqual([16, LEGACY_MOVE]);
+        // That table (Dragon Rage at 16) was deleted in #6785 part 5; the
+        // modern list has no Dragon Rage, and the engine still runs it.
         expect((await levelUpLearnset('Charmander')).map(([, move]) => move)).not.toContain(LEGACY_MOVE);
         expect(isMoveImplemented(LEGACY_MOVE)).toBe(true);
     });

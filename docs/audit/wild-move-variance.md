@@ -80,7 +80,7 @@ is a learnset question and stays out of this work.
   taught it four moves or fewer has no randomness at all.
 - **Not documented:** whether a move the list already holds (EoS relists
   some, such as Charmeleon's Ember) takes a slot again. The emulation in §4
-  skips the repeat, as this game's `pmdDefaultMoveset` does.
+  skips the repeat, as this game's `defaultMovesetFrom` does.
 - **Level spread.** A floor's spawn list is made of `monster_spawn_entry`
   records, each with ONE level (`level_mult_512: Spawn level << 9`) beside
   its species and weights ([P] `headers/types/dungeon_mode/dungeon_mode.h`;
@@ -176,6 +176,9 @@ moves at or below the level
 ([pmd-learnset.ts:48](../../src/app/shared/lib/pokemon-data/pmd-learnset.ts)).
 Generation 5+ species take the last four implemented @pkmn level-up moves
 ([entity-stats-factory.ts:236-284](../../src/app/features/dungeon/lib/turn-system/entity-stats-factory.ts)).
+(That was this audit's date. Since #6785 every species reads its modern
+level-up list through `defaultMovesetFrom`, the same walk, and the EoS table
+is deleted.)
 No draw is made. So the moveset is a pure function of species and level,
 and NOT the highest base power, as the player assumed.
 
