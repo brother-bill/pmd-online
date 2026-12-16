@@ -187,7 +187,7 @@ type LanternView = 'wall' | 'groups' | 'words';
             .mark {
                 margin-left: 8px;
                 color: var(--pmd-gold);
-                font-size: 0.85em;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
             }
 
             .ribbon {
