@@ -119,7 +119,20 @@ export interface PMDBattleStats {
     def: number;
     spAtk: number;
     spDef: number;
+    /**
+     * The body's Speed stat (`EntityStats.speed`), never laid on the calc:
+     * read only to find the highest stat Protosynthesis and Quark Drive
+     * raise (`highestStatOf`). Absent, the species' own build is read.
+     */
+    speed?: number;
 }
+
+/**
+ * The terrains a floor can have, by the floor conditions' own tokens
+ * (`FloorConditionType` in turn-system's floor-condition-type.ts): what the
+ * damage context's `terrain` carries.
+ */
+export type PMDTerrain = 'electricTerrain' | 'grassyTerrain' | 'mistyTerrain' | 'psychicTerrain';
 
 /** Context for a PMD damage calculation */
 export interface PMDDamageContext {
@@ -174,6 +187,13 @@ export interface PMDDamageContext {
     attackerTypes: TypeName[];
     defenderTypes: TypeName[];
     weather?: string;
+    /**
+     * The terrain on the floor (#6486, part 15), read by Quark Drive as
+     * `weather` is by Protosynthesis. Never handed to the calc: the
+     * terrain's own boost to a move is the combat resolver's floor scale
+     * (`floorConditionDamageScale`). Absent is a floor without one.
+     */
+    terrain?: PMDTerrain;
     isTeamMember: boolean; // affects Y divisor
     isCritical: boolean;
     /**

@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **165** abilities, held by 1128 bodies (1011 in game).
+- Works: **167** abilities, held by 1148 bodies (1013 in game).
 - Works (damage roll): **45** abilities, held by 347 bodies (327 in game).
 - Damage half only, undocumented: **10** abilities, held by 10 bodies (1 in game).
-- Does nothing: **34** abilities, held by 56 bodies (27 in game).
+- Does nothing: **32** abilities, held by 36 bodies (25 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **55** species and formes (25 in game) have no ability that does anything.
+- **35** species and formes (23 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,7 +40,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
@@ -62,7 +61,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Stance Change | 6 | 1 | 1 | 1 | **Aegislash** | If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield. |
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
-| Quark Drive | 9 | 0 | 10 | 10 | Iron Treads, Iron Bundle, Iron Hands, Iron Jugulis, Iron Moth, Iron Thorns, Iron Valiant, Iron Leaves, Iron Boulder, Iron Crown | Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
@@ -115,7 +113,6 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
@@ -137,7 +134,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Stance Change**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If Aegislash, changes Forme to Blade before attacks and Shield before King's Shield."
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
-- **Quark Drive**: does nothing; held by 0 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
@@ -162,7 +158,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 34 abilities that do nothing, most common first: Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Hunger Switch, Ice Face, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 32 abilities that do nothing, most common first: Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Hunger Switch, Ice Face, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 10 abilities with only their damage half a row of their own, and build the rest of each: Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -204,27 +200,7 @@ Every ability they hold does nothing or is declined.
 | **Flittle** | Anticipation, Frisk |
 | **Palafin** | Zero to Hero |
 | **Tatsugiri** | Commander |
-| Great Tusk | Protosynthesis |
-| Scream Tail | Protosynthesis |
-| Brute Bonnet | Protosynthesis |
-| Flutter Mane | Protosynthesis |
-| Slither Wing | Protosynthesis |
-| Sandy Shocks | Protosynthesis |
-| Iron Treads | Quark Drive |
-| Iron Bundle | Quark Drive |
-| Iron Hands | Quark Drive |
-| Iron Jugulis | Quark Drive |
-| Iron Moth | Quark Drive |
-| Iron Thorns | Quark Drive |
-| Roaring Moon | Protosynthesis |
-| Iron Valiant | Quark Drive |
 | Miraidon | Hadron Engine |
-| Walking Wake | Protosynthesis |
-| Iron Leaves | Quark Drive |
-| **Gouging Fire** | Protosynthesis |
-| **Raging Bolt** | Protosynthesis |
-| Iron Boulder | Quark Drive |
-| Iron Crown | Quark Drive |
 | Terapagos | Tera Shift |
 
 ## Every ability that works
@@ -361,6 +337,7 @@ Every ability they hold does nothing or is declined.
 | Stamina | Works | 3 | 3 |
 | Thermal Exchange | Works | 3 | 3 |
 | White Smoke | Works | 3 | 3 |
+| Protosynthesis | Works | 2 | 10 |
 | Solid Rock | Works (damage roll) | 2 | 4 |
 | Heatproof | Works (damage roll) | 2 | 3 |
 | Magic Bounce | Works | 2 | 3 |
@@ -416,6 +393,7 @@ Every ability they hold does nothing or is declined.
 | Wonder Guard | Works | 1 | 1 |
 | Wonder Skin | Works | 1 | 1 |
 | Beast Boost | Works | 0 | 11 |
+| Quark Drive | Works | 0 | 10 |
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
 | Toxic Chain | Works | 0 | 3 |

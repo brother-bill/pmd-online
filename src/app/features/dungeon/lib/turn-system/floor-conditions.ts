@@ -2,6 +2,7 @@ import type { TypeName } from '@pkmn/data';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { logLine, type LogLine } from '../../../../shared/lib/log-line/log-line';
 import type { StatusType } from '../../../../shared/types/status';
+import type { PMDTerrain } from '../../../../shared/lib/pokemon-data/pmd-types';
 import {
     EXPANDING_FORCE_MOVE,
     GRASSY_HALVED_MOVES,
@@ -49,8 +50,8 @@ export function isGrounded(entity: FloorBody, conditions: readonly FloorConditio
 }
 
 /** The terrain on the floor, if any: there is at most one. */
-export function activeTerrain(conditions: readonly FloorConditionType[]): FloorConditionType | null {
-    return conditions.find(condition => TERRAINS.has(condition)) ?? null;
+export function activeTerrain(conditions: readonly FloorConditionType[]): PMDTerrain | null {
+    return conditions.find((condition): condition is PMDTerrain => TERRAINS.has(condition)) ?? null;
 }
 
 /**

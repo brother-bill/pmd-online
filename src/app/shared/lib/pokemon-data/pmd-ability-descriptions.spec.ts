@@ -74,6 +74,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     moveStrikesAgain: { 0.25: 'dealing a quarter of the damage' },
     weightScalar: { 2: 'counts as twice as heavy', 0.5: 'counts as half as heavy' },
     freshTargetPower: { 2: 'deal double damage' },
+    highestStatBoost: { 1.3: 'its highest stat is 1.3 times as high' },
 };
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
@@ -144,6 +145,7 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.damageScale;
         case 'weightScalar':
         case 'freshTargetPower':
+        case 'highestStatBoost':
             return mechanic.scalar;
         default:
             return undefined;
@@ -534,6 +536,18 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'freshTargetPower':
             out.push(/^Its moves and regular attack deal/, /in the turn it arrives where it stands/, /warped/);
+            break;
+        case 'highestStatBoost':
+            out.push(
+                mechanic.weather ? /^In sun, / : /^On Electric Terrain, /,
+                /makes the moves it strikes with that stat hit harder/,
+                /makes the moves that strike that stat hurt it less/,
+                `If Speed is highest, it moves ${STAGE_WORDS[mechanic.speedLevels]} level faster instead`,
+                mechanic.weather ? /for as long as the sun lasts/ : /for as long as the terrain lasts/,
+                /without stages/,
+                /on a tie the first of Attack, Defense, Special Attack, Special Defense and Speed wins/,
+            );
+            if (mechanic.terrain) out.push(/It need not be touching the ground/);
             break;
         default:
             break;

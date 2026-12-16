@@ -8445,6 +8445,7 @@
                         "thick-fat": "ほのおや こおりに たいする あついしぼう：×{{factor}} = {{value}}。",
                         "heatproof": "ほのおに たいする たいねつ：×{{factor}} = {{value}}。",
                         "download": "あいての ふたつの ぼうぎょを くらべた ダウンロードで この わざの こうげきの のうりょくが あがる：×{{factor}} = {{value}}。",
+                        "highest-stat": "{{ability}}（{{condition}}）で {{pokemon}}の いちばん たかい のうりょく、{{stat}}が あがる：×{{factor}} = {{value}}。",
                         "weather": "{{weather}}：×{{factor}} = {{value}}。",
                         "intimidate": "いかくで ぶつりわざが よわまる：×{{factor}} = {{value}}。",
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",

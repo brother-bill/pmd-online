@@ -3623,6 +3623,14 @@ export const BALANCE = {
          * switched in, which doubles the hit.
          */
         stakeoutScalar: 2,
+        /**
+         * Protosynthesis and Quark Drive (#6486, part 15): the factor on the
+         * holder's highest stat in sun, or on Electric Terrain. The main
+         * series' 1.3 for every stat but Speed; a Speed that is highest is
+         * one movement-speed level instead (`speedLevelsPerBoost`), as every
+         * speed change in a dungeon is.
+         */
+        highestStatScalar: 1.3,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

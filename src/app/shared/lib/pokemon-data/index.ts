@@ -8,6 +8,7 @@ export type {
     PMDVfxAnchor,
     PMDStatStages,
     PMDBattleStats,
+    PMDTerrain,
     PMDDamageContext,
     PMDDamageResult,
     PMDSpriteInfo,

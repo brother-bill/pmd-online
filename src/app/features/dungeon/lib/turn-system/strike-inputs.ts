@@ -60,7 +60,7 @@ import {
     iqErraticPlayer,
     iqSureHit,
 } from './iq-skills';
-import { floorMoveType, wonderRoomActive } from './floor-conditions';
+import { activeTerrain, floorMoveType, wonderRoomActive } from './floor-conditions';
 import { weatherAccuracyStages, weatherSureHit } from './weather-rules';
 
 /** What one use of a move settled before it reached any target. */
@@ -386,8 +386,18 @@ function moveOrNull(moveName: string): PMDMove | null {
  * number.
  */
 export function battleStatsOf(entity: DungeonEntity): PMDBattleStats {
-    const { atk, def, spAtk, spDef } = entity.stats;
-    return { atk, def, spAtk, spDef };
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spAtk, spDef, speed };
+}
+
+/**
+ * The damage context's `terrain`: the floor's terrain when one is on it,
+ * else nothing, so a strike on a floor without one keeps the context it
+ * always had. The enemy AI's estimate reads it too.
+ */
+export function terrainOf(conditions: readonly FloorConditionType[]): Pick<PMDDamageContext, 'terrain'> {
+    const terrain = activeTerrain(conditions);
+    return terrain ? { terrain } : {};
 }
 
 /**
@@ -476,6 +486,9 @@ export function strikeDamageContext(
         isCritical,
         isTeamMember: context.neutralSides === true || attacker.isPlayer || attacker.isAlly,
         weather: context.getWeather?.() ?? undefined,
+        // Quark Drive's terrain (#6486, part 15), as the sky above is
+        // Protosynthesis's. Written only when a terrain is on the floor.
+        ...terrainOf(conditions),
         // The bodies' stats as they are (owner 2026-12-07): vitamins, a
         // held item, Aggressor / Defender, an outlaw's edge, a Mega forme,
         // a level cap and a Colosseum kit are all already in them. Foul
