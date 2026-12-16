@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 18;
+const PINNED_GENERATOR_VERSION = 19;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -119,8 +119,15 @@ const PINNED: Record<string, number> = {
     // v18 also carries #6785 (wild movesets roll over each species' modern
     // level-up list instead of the Explorers table). The fingerprint's probe
     // moveset is a fixed list, so that half moved no hash below.
+    // v19 (#6643): a floor a LOOKALIKE_LOOT row covers takes a lookalike
+    // step after the treasure draw, one more gameplay draw an item tile.
+    // Surrounded Sea B1F has ten lookalikes on its rows and moved, in
+    // `items` and the gameplay `stream` only (no lookalike landed on it:
+    // the later draws shifted). Tiny Woods and Sky Tower have no rows, and
+    // neither hash moved. The Y-Ray Specs' deep stall is no part of the
+    // fingerprint.
     'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 592182592,
+    'surrounded-sea@1#-42': 4194648783,
     'sky-tower@5#1592594996': 4229074423,
 };
 

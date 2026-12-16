@@ -8,8 +8,12 @@ import type { Tile } from '../../../shared/lib/floor-generator';
 import {
     NEUTRAL_LOOT_KEY,
     TREASURE_SUBPOOL,
+    floorLootKey,
     floorLootPool,
+    lookalikeShare,
+    lookalikesFor,
 } from '../../../shared/lib/items/floor-loot-pool';
+import { getDungeonById } from '../../../shared/config/dungeon-registry';
 import type { FloorLootKey } from '../../../shared/lib/items/floor-loot-pool';
 import { mixSeed, resetGameplayRng, setGameplayRng } from '../../../shared/lib/util/rng';
 
@@ -20,7 +24,9 @@ import { mixSeed, resetGameplayRng, setGameplayRng } from '../../../shared/lib/u
  * its amount; an item spends THREE (pile?, treasure?, which entry) before
  * its count. The order is part of the floor promise (`floor-purity.spec.ts`),
  * so a fourth draw, or a treasure check after the pool pick, fails here by
- * name rather than only as a moved hash.
+ * name rather than only as a moved hash. On a floor a `LOOKALIKE_LOOT` row
+ * covers (generator v19) an item spends FOUR: the lookalike check sits
+ * between the treasure check and the pick, and only there.
  */
 
 /** One open floor tile flagged `f_item`, in a 1 × 1 grid. */
@@ -112,6 +118,73 @@ describe('a floor item tile, draw by draw (generator v16)', () => {
             return a !== b;
         });
         expect(differs).toBe(true);
+    });
+});
+
+/** Surrounded Sea B1F's key: an EoS namesake floor with lookalikes on it. */
+function namesakeKey(): FloorLootKey {
+    const def = getDungeonById('surrounded-sea')!;
+    return floorLootKey({ themeTags: def.themeTags, dungeonId: def.id, dungeonLevel: 12, floor: 1 });
+}
+
+describe('a floor item tile on a lookalike floor (generator v19, #6643)', () => {
+    afterEach(() => resetGameplayRng());
+
+    it('has lookalikes on Surrounded Sea B1F and none on the neutral key', () => {
+        expect(lookalikesFor(namesakeKey()).length).toBeGreaterThan(0);
+        expect(lookalikeShare(NEUTRAL_LOOT_KEY)).toBe(0);
+    });
+
+    it('spends four draws on a lookalike: pile?, treasure?, lookalike?, which one', () => {
+        const key = namesakeKey();
+        const share = lookalikeShare(key);
+        const first = lookalikesFor(key)[0];
+        expect(getItemDef(first.itemId)?.category).not.toBe('throwable');
+        const stream = scripted([NOT_A_PILE, NOT_TREASURE, share * 0.5, 0]);
+        expect(rollOne(key)).toEqual({ itemKey: first.itemId, count: 1 });
+        expect(stream.draws()).toBe(4);
+    });
+
+    it('spends four draws on a pool item there, the lookalike check missed', () => {
+        const key = namesakeKey();
+        const share = lookalikeShare(key);
+        const pool = floorLootPool(key);
+        const plain = pool.findIndex(id => getItemDef(id)?.category !== 'throwable');
+        const stream = scripted([NOT_A_PILE, NOT_TREASURE, share, at(plain, pool.length)]);
+        expect(rollOne(key)).toEqual({ itemKey: pool[plain], count: 1 });
+        expect(stream.draws()).toBe(4);
+    });
+
+    it('spends no lookalike draw on a pile or a treasure, even there', () => {
+        const key = namesakeKey();
+        const pile = scripted([BALANCE.moneyPileChance / 2, 0.5]);
+        expect(rollOne(key).itemKey).toBe(POKE_MONEY_ITEM_ID);
+        expect(pile.draws()).toBe(2);
+        const treasure = scripted([NOT_A_PILE, TREASURE, 0]);
+        expect(TREASURE_SUBPOOL).toContain(rollOne(key).itemKey);
+        expect(treasure.draws()).toBe(3);
+    });
+
+    it('lays them at about their EoS odds over many tiles, and a reroll keeps each lookalike tile one', () => {
+        const key = namesakeKey();
+        const WIDTH = 40000;
+        const state = builtRow(WIDTH, key);
+        const pools = poolsOf(state, WIDTH);
+        const items = itemsOf(state);
+        const expected = lookalikesFor(key).reduce((sum, row) => sum + row.tileOdds, 0);
+        const lookalikeTiles = pools.filter(pool => pool === 'lookalike').length;
+        // Binomial at ~3%: 3 standard deviations is about 0.26 percentage points.
+        expect(Math.abs(lookalikeTiles / WIDTH - expected)).toBeLessThan(0.003);
+        const ids = new Set(lookalikesFor(key).map(row => row.itemId));
+        pools.forEach((pool, x) => {
+            if (pool === 'lookalike') expect(ids.has(items[x]), items[x]).toBe(true);
+            else expect(ids.has(items[x]), items[x]).toBe(false);
+        });
+        state.rerollFloorItems(0xabcdef, key);
+        const rerolled = itemsOf(state);
+        pools.forEach((pool, x) => {
+            if (pool === 'lookalike') expect(ids.has(rerolled[x]), rerolled[x]).toBe(true);
+        });
     });
 });
 

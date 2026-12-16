@@ -543,13 +543,20 @@ describe('player wiki derived tables', () => {
 
     it('tells each lookalike’s truth in one table, and in no category table (doc 06 §3.12)', () => {
         const lookalikes = Object.values(ITEM_REGISTRY).filter(item => item.lookalike);
-        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Sells for']);
+        expect(LOOKALIKE_TABLE.headings).toEqual(['Item', 'Looks like', 'What it really does', 'Where found', 'Sells for']);
         expect(LOOKALIKE_TABLE.rows.map(row => row[0])).toEqual(lookalikes.map(item => item.name).sort((a, b) => a.localeCompare(b)));
         for (const item of lookalikes) {
             const row = LOOKALIKE_TABLE.rows.find(r => r[0] === item.name)!;
             expect(row[2], item.id).toBe(item.lookalike!.truth);
-            expect(row[3], item.id).toBe(`${item.sellPrice} Poké`);
+            expect(row[3], item.id).not.toBe('Nowhere yet.');
+            expect(row[4], item.id).toBe(`${item.sellPrice} Poké`);
         }
+        // Where found (#6643): each lookalike's namesake floors, by name, in
+        // registry order, and the Y-Ray Specs' deep stalls.
+        const found = (name: string) => LOOKALIKE_TABLE.rows.find(r => r[0] === name)![3];
+        expect(found('Gaggle Specs')).toBe('On the floors of Sky Peak Summit, Sky Peak Pass and Sky Peak 7th Pass.');
+        expect(found('Via Seed')).toBe('On the floors of World Abyss, Steam Cave and Mt. Travail.');
+        expect(found('Y-Ray Specs')).toBe('Sold at Kecleon’s dungeon stalls from dungeon level 70, never in town.');
         expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Oren Berry')![1]).toBe('Oran Berry');
         expect(LOOKALIKE_TABLE.rows.find(r => r[0] === 'Gaggle Specs')![1]).toBe('Goggle Specs');
         const categoryRows = [FOOD_TABLE, SEED_ORB_TABLE, HELD_TABLE, STONE_TABLE, THROWABLE_TM_TABLE,
