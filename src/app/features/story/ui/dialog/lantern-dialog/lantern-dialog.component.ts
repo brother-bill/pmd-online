@@ -1,16 +1,22 @@
 import {
     ChangeDetectionStrategy,
     Component,
-    ElementRef,
     Injector,
     afterNextRender,
     computed,
     inject,
     signal,
     viewChild,
+    type ElementRef,
     type Provider,
 } from '@angular/core';
-import { LibGameButtonDirective, LibGameMenuComponent, type LibGameMenuOption, type LibGameMenuSelectEvent } from '@singularity/ngx-ui';
+import {
+    LibGameButtonDirective,
+    LibGameMenuComponent,
+    LibGameMenuRowDirective,
+    type LibGameMenuOption,
+    type LibGameMenuSelectEvent,
+} from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
 import type { LanternWall, LanternWord, LanternWordGroup, StoryLantern } from '@singularity/pmd-contracts';
 import { LANTERN_DIALOG } from '../../../../../core/dialogs/lantern.dialog';
@@ -61,7 +67,7 @@ type LanternView = 'wall' | 'groups' | 'words';
     selector: 'app-lantern-dialog',
     standalone: true,
     changeDetection: ChangeDetectionStrategy.OnPush,
-    imports: [PmdDialogFrameComponent, LibGameMenuComponent, LibGameButtonDirective],
+    imports: [PmdDialogFrameComponent, LibGameMenuComponent, LibGameMenuRowDirective, LibGameButtonDirective],
     template: `
         <app-pmd-dialog-frame [label]="title()">
             <h2 class="title" pmdDialogHeader>{{ title() }}</h2>
@@ -93,7 +99,14 @@ type LanternView = 'wall' | 'groups' | 'words';
                         [(activeIndex)]="groupCursor"
                         [ariaLabel]="t('story.lanterns.picker.groups')"
                         (selected)="onGroup($event)"
-                        (back)="back()" />
+                        (back)="back()">
+                        <ng-template [libGameMenuRow]="groupOptions()" let-row>
+                            <span>{{ row.label }}</span>
+                            @if (row.description) {
+                                <span class="mark">{{ row.description }}</span>
+                            }
+                        </ng-template>
+                    </lib-game-menu>
                 }
                 @case ('words') {
                     <p class="hint">{{ groupTitle() }}</p>
@@ -102,7 +115,14 @@ type LanternView = 'wall' | 'groups' | 'words';
                         [(activeIndex)]="wordCursor"
                         [ariaLabel]="groupTitle()"
                         (selected)="onWord($event)"
-                        (back)="back()" />
+                        (back)="back()">
+                        <ng-template [libGameMenuRow]="wordOptions()" let-row>
+                            <span>{{ row.label }}</span>
+                            @if (row.description) {
+                                <span class="mark">{{ row.description }}</span>
+                            }
+                        </ng-template>
+                    </lib-game-menu>
                 }
             }
 
@@ -162,6 +182,12 @@ type LanternView = 'wall' | 'groups' | 'words';
 
             .rows li.own {
                 color: var(--pmd-gold);
+            }
+
+            .mark {
+                margin-left: 8px;
+                color: var(--pmd-gold);
+                font-size: 0.85em;
             }
 
             .ribbon {

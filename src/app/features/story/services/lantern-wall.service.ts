@@ -169,6 +169,17 @@ export class LanternWallService {
     }
 
     /**
+     * The day's sample if `wall` has already read it for this account and it
+     * has not rolled, else null. Never asks the server: the square draws the
+     * wall with it on entry, and only the panel reads (doc 92 §5.4).
+     */
+    cachedWall(): LanternWall | null {
+        const sample = this.sample;
+        if (!sample || sample.account !== this.auth.accountVersion || Date.now() >= sample.expiresAt) return null;
+        return sample.wall;
+    }
+
+    /**
      * Send this slot's lantern if it is pending (doc 92 §7). Safe to call at
      * any time: signed out, offline, in a build with no server, in the story
      * browser's dev slot or mid-flush it resolves to a no-op and the lantern

@@ -19456,7 +19456,7 @@
             "wall": {
                 "title": "The lantern wall",
                 "prompt": "Lantern wall",
-                "look": "Paper lanterns hang on a timber frame beside the Old Well, one for every name the town floated.",
+                "look": "Paper lanterns hang on a timber frame across the road from the Old Well, one for every name the town floated.",
                 "intro": "The water carries a lantern for one night. The town hangs a copy here, so it can be read all year.",
                 "list": "Lanterns on the wall",
                 "own": "Yours: {{word}}",

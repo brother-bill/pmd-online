@@ -18148,7 +18148,7 @@
             "wall": {
                 "title": "El muro de farolillos",
                 "prompt": "Muro de farolillos",
-                "look": "Farolillos de papel cuelgan de un marco de madera junto al Viejo Pozo, uno por cada nombre que el pueblo soltó al agua.",
+                "look": "Farolillos de papel cuelgan de un marco de madera frente al Viejo Pozo, al otro lado del camino, uno por cada nombre que el pueblo soltó al agua.",
                 "intro": "El agua lleva un farolillo una sola noche. El pueblo cuelga aquí una copia, para poder leerlo todo el año.",
                 "list": "Farolillos del muro",
                 "own": "El tuyo: {{word}}",
