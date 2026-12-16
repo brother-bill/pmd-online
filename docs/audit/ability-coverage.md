@@ -158,9 +158,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 
 Both of these bodies' abilities change damage through @smogon/calc, whose Pokémon holds one ability (`calcAbilityOf`: one with a row in the table before one without, then slot order). The other one's damage half does not happen.
 
-| Pokémon | Abilities | Lost |
-|---|---|---|
-| **Porygon-Z** | Adaptability, Download | Download |
+None.
 
 ## Needs a decision
 
@@ -259,13 +257,11 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Sword of Ruin**: only its damage half works (its Tackle ×1.32), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Defense multiplied by 0.75."
 - **Tablets of Ruin**: only its damage half works (into it: Tackle ×0.76), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Attack multiplied by 0.75."
 - **Vessel of Ruin**: only its damage half works (into it: Dark Pulse ×0.75), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Special Attack multiplied by 0.75."
-- **Porygon-Z**: holds Adaptability and Download, both damage abilities the calculator applies, and the calculator's Pokémon holds only Adaptability, so Download's damage half never happens.
 
 ## Open items
 
 - #6486 Build the 74 abilities that do nothing, most common first: Regenerator, Moxie, Quick Feet, Poison Touch, Rattled, Defiant, Competitive, Honey Gather, Thermal Exchange, Protosynthesis, Corrosion, Cotton Down, Gooey, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Water Compaction, Wind Power, Cursed Body, Ball Fetch, Battery, Berserk, Commander, Dancer, Disguise, Electromorphosis, Emergency Exit, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Innards Out, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Supreme Overlord, Wandering Spirit, Wimp Out, Zero to Hero, Beast Boost, Quark Drive, Justified, Steam Engine, Toxic Chain, Stakeout, Anger Shell, Aura Break, Chilling Neigh, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Grim Neigh, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Soul-Heart, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 19 abilities with only their damage half a row of their own, and build the rest of each: Weak Armor, Refrigerate, Stamina, Aerilate, Pixilate, Parental Bond, Seed Sower, Wind Rider, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
-- #6486 Apply the second damage ability the calculator never sees: Porygon-Z (Download).
 
 ## Species with no working ability
 

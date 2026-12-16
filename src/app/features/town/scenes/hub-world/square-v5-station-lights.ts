@@ -1,6 +1,7 @@
 import type { SquareStationKey } from './square-stations';
 import type { SquareV5Contract, SquareV5Lamp, SquareV5Object } from './square-v5-contract';
 import { v5ObjectDepth } from './square-v5-layout';
+import { GUILD_STAIRS_STATION, SQUARE_V5_GUILD_BANNER } from './square-guild-stairs';
 import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
@@ -120,6 +121,8 @@ const KECLEON_YARD: SquareV5LightAnchor = { id: 'yard-256-248', x: 255, y: 247, 
 const BOARD: SquareV5LightAnchor = { id: 'board', x: 839, y: 244, footY: 279 };
 const DOME_COUNTER: SquareV5LightAnchor = { id: 'dome-counter', x: 604, y: 471, footY: 524 };
 const DOME: SquareV5LightAnchor = { id: 'dome-body', x: 597, y: 362, footY: 472 };
+/** The Lampkeepers' banner at the guild stairwell's north-east corner (doc 87 §3.5.5): the opening's lanterns hang on it. */
+const GUILD_BANNER: SquareV5LightAnchor = SQUARE_V5_GUILD_BANNER;
 
 /** A counter house's door: its middle column, measured off the art (the arch's outline either side). */
 interface CounterDoor {
@@ -176,6 +179,15 @@ function doorLanterns(door: CounterDoor): SquareV5Lantern[] {
  * on the carpet behind it, so two brackets hang the same way. The dome
  * itself already PAINTS a lantern on a curled bracket at its west side
  * (rows 444–455): it was dark all night, and is lit where it hangs.
+ *
+ * The guild's stairs (doc 87 §3.5.5, owner 2026-12-15: two small lamps over
+ * the opening, nothing painted lit): two sconces over the arch's top
+ * corners, hung on the Lampkeepers' banner at the stairwell's north-east
+ * corner, and their spill down the steps. They hold only while the
+ * contract carries the banner (the H2 export). Dark until the guild's books
+ * open (A1-3, doc 87 §3.3): the square holds their light out of the lamp
+ * layer before that (`GUILD_STAIRS_BEAT`), and the lanterns themselves hang
+ * dark.
  */
 export const SQUARE_V5_LANTERNS: readonly SquareV5Lantern[] = [
     { id: 'kecleon-w', station: 'shop', object: KECLEON_YARD, cut: 'bracket', flip: false, x: 264, y: 233, radius: 44 },
@@ -185,6 +197,8 @@ export const SQUARE_V5_LANTERNS: readonly SquareV5Lantern[] = [
     { id: 'xatu-w', station: 'appraisal', object: DOME_COUNTER, cut: 'bracket', flip: false, x: 621, y: 496, radius: 44 },
     { id: 'xatu-e', station: 'appraisal', object: DOME_COUNTER, cut: 'bracket', flip: true, x: 666, y: 496, radius: 44 },
     { id: 'dome-painted', station: 'appraisal', object: DOME, cut: 'painted', flip: false, x: 603.5, y: 450, radius: 40 },
+    { id: 'portal-w', station: GUILD_STAIRS_STATION, object: GUILD_BANNER, cut: 'sconce', flip: false, x: 850, y: 440, radius: 44 },
+    { id: 'portal-e', station: GUILD_STAIRS_STATION, object: GUILD_BANNER, cut: 'sconce', flip: true, x: 878, y: 440, radius: 44 },
 ];
 
 /**
@@ -205,6 +219,7 @@ export const SQUARE_V5_SPILLS: readonly SquareV5Spill[] = [
         lanterns: [`${door.name}-door-w`, `${door.name}-door-e`],
     })),
     { id: 'xatu-front', station: 'appraisal', object: DOME_COUNTER, x: 648, y: 530, radius: 40, lanterns: ['xatu-w', 'xatu-e'] },
+    { id: 'portal-steps', station: GUILD_STAIRS_STATION, object: GUILD_BANNER, x: 868, y: 472, radius: 44, lanterns: ['portal-w', 'portal-e'] },
 ];
 
 /**

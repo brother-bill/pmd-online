@@ -30,9 +30,11 @@ import type {
     PmdHoverDetailAction,
 } from '../../../../../shared/components/hover-detail/pmd-hover-detail.directive';
 import { ITEM_CONFIGS } from '../../../../../shared/types/dungeon-item-types';
-import { describeItem } from '../../../../../shared/config/item-registry';
+import { EGG_ITEM_ID, describeItem, isEggItem } from '../../../../../shared/config/item-registry';
 import { isStackable, rowSlotsUsed, slotsForQty } from '../../../../../shared/lib/items/item-stacking';
 import { hasItemIcon } from '../../../../../shared/lib/items/item-icon';
+import { EGG_ART } from '../../../../../shared/config/egg-art.config';
+import { AssetService } from '../../../../../core/services/asset.service';
 import { ItemIconComponent } from '../../../../../shared/components/item-icon/item-icon.component';
 import { PmdItemTileComponent } from '../../../../../shared/components/item-icon/item-tile.component';
 import { PmdItemTileFitDirective } from '../../../../../shared/components/item-icon/item-tile-fit.directive';
@@ -74,13 +76,23 @@ import type { Provider } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { openTownItemUse } from '../town-item-use-dialog/town-item-use-dialog.component';
 import { isTownGiveable, isTownUsable, type TownItemSource } from '../../../services/item-use/town-item-use';
+import { EggService } from '../../../services/egg.service';
+import { eggReady, eggStateLines } from '../../../lib/eggs/egg-state';
+import { EggHatchDialogComponent } from '../egg-hatch-dialog/egg-hatch-dialog.component';
+import type { EggHatchOutcome } from '../../../services/egg-hatch.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 
 /**
- * The dialog's tabs: the two lists it moves items between. The travelling
- * Pokémon (doc 46) were a third tab here until 2026-12-06; they are
- * Pokémon, not items, and moved to Chansey's Team Register (owner).
+ * The dialog's tabs: the two lists it moves items between, and at
+ * Kangaskhan's counter the Eggs tab (doc 91 §3.4, owner 2026-12-13), where a
+ * waiting Egg is kept apart from the item list. The travelling Pokémon
+ * (doc 46) were a third tab here until 2026-12-06; they are Pokémon, not
+ * items, and moved to Chansey's Team Register (owner).
  */
-type StorageSide = 'bag' | 'vault';
+type StorageSide = ItemSide | 'eggs';
+/** The two item lists: the tabs with a shelf. */
+type ItemSide = 'bag' | 'vault';
 
 
 /**
@@ -329,7 +341,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
             <app-pmd-tab-strip
                 #strip="pmdTabStrip"
                 class="tabs"
-                [tabs]="tabs"
+                [tabs]="tabs()"
                 [selected]="side()"
                 (selectedChange)="selectSide($event)"
                 [ariaLabel]="t('story.storage.lists')" />
@@ -348,6 +360,8 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                  in the field, and a pad's A on it opens the on-screen keys
                  below (onSearchClick). -->
             <ng-template #finders>
+            <!-- Not on the Eggs tab: one Egg at most, nothing to find. -->
+            @if (side() !== 'eggs') {
             <div class="finders">
             @if (filterShown()) {
             <label class="filter">
@@ -372,6 +386,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 [readonly]="keysOpen()"
                 (fieldClick)="onSearchClick()" />
             </div>
+            }
             </ng-template>
             @if (!short()) {
             <ng-container [ngTemplateOutlet]="finders" />
@@ -615,7 +630,7 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                         libGameBtn variant="secondary" class="action"
                         [disabled]="move.blocked"
                         [attr.aria-label]="move.aria"
-                        (click)="act(cell, move.qty)">
+                        (click)="act(cell, move.qty, move.kind)">
                         {{ move.label }}
                     </button>
                     }
@@ -639,6 +654,59 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 </app-pmd-item-shelf>
             </div>
             } }
+
+            <!-- Kangaskhan's Eggs tab (doc 91 §3.4, §9; owner 2026-12-13):
+                 the waiting Egg, apart from the item list and its limits.
+                 Its state is said in words, never a bar alone, and the one
+                 move is Take along. The bag tab's Egg tile has the other,
+                 Leave here. -->
+            @if (side() === 'eggs') {
+            <div
+                class="pane eggs-pane"
+                role="tabpanel"
+                [id]="strip.panelId('eggs')"
+                [attr.aria-labelledby]="strip.tabId('eggs')">
+                @if (storedEgg()) {
+                <div class="egg-row">
+                    <span class="egg-art" aria-hidden="true">
+                        @if (!eggTabArtFailed()) {
+                        <img class="egg-tab-art" alt="" [src]="eggTabArt" (error)="eggTabArtFailed.set(true)" />
+                        } @else if (hasIcon(eggItemId)) {
+                        <app-item-icon [itemId]="eggItemId" (failed)="iconFailed(eggItemId)" />
+                        } @else { ? }
+                    </span>
+                    <div class="egg-words">
+                        <h3 class="egg-name" tabindex="-1" data-lib-focus-target>{{ eggName }}</h3>
+                        @for (line of eggLines(); track $index) {
+                        <p class="egg-state">{{ line }}</p>
+                        }
+                        <p class="egg-note">{{ t('story.storage.eggs.note') }}</p>
+                    </div>
+                    @if (eggReadyNow()) {
+                    <button
+                        type="button"
+                        libGameBtn class="egg-hatch"
+                        [attr.aria-label]="t('story.storage.eggs.hatchAria')"
+                        (click)="hatchEgg()">
+                        {{ t('story.storage.eggs.hatch') }}
+                    </button>
+                    }
+                    <button
+                        type="button"
+                        libGameBtn variant="secondary" class="egg-take"
+                        [attr.aria-label]="t('story.storage.eggs.takeAlongAria')"
+                        (click)="takeEggAlong()">
+                        {{ t('story.storage.eggs.takeAlong') }}
+                    </button>
+                </div>
+                } @else {
+                <p class="egg-empty" tabindex="-1" data-lib-focus-target>{{ t('story.storage.eggs.empty') }}</p>
+                @if (egg()) {
+                <p class="egg-elsewhere">{{ t('story.storage.eggs.inBag') }}</p>
+                }
+                }
+            </div>
+            }
 
             <div class="footer" pmdDialogFooter>
                 <!-- One ROW. Every authored pixel of chrome is a pixel of
@@ -1039,6 +1107,64 @@ export const SHORT_SHELF_FOOT_REAL_PX = 48;
                 min-width: 0;
             }
 
+            /* The Eggs tab: one row, the Egg's art, its words and its move.
+               Design-space px under the pane zoom, as the shelf's tiles. */
+            .eggs-pane {
+                gap: var(--ui-space-3);
+            }
+
+            .egg-row {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--ui-space-4);
+            }
+
+            .egg-art {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                flex: 0 0 auto;
+                width: 48px;
+                height: 48px;
+            }
+
+            /* EG-8's Egg, 24 px drawn at 2x: whole pixels in its 48 px box.
+               The item icon behind it needs the box given too: its host is
+               a size container, so it has no size of its own. */
+            .egg-tab-art,
+            .egg-art app-item-icon {
+                display: block;
+                width: 48px;
+                height: 48px;
+                image-rendering: pixelated;
+            }
+
+            .egg-words {
+                flex: 1 1 12em;
+                min-width: 0;
+            }
+
+            .egg-name {
+                margin: 0 0 var(--ui-space-2);
+                font-size: calc(14px * var(--ui-font-scale, 1));
+                line-height: 1.2;
+            }
+
+            .egg-state,
+            .egg-note,
+            .egg-empty,
+            .egg-elsewhere {
+                margin: 0 0 var(--ui-space-2);
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.3;
+            }
+
+            .egg-note,
+            .egg-elsewhere {
+                opacity: 0.85;
+            }
+
             /* The quantity is a focus stop of its own (a spinbutton): on a
                touch screen a finger's 44 real px, as the lib's coarse-pointer
                floor makes the minus and plus beside it. */
@@ -1069,6 +1195,8 @@ export class StorageDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly loans = inject(PlotLoansService);
     private readonly inputDevice = inject(InputDeviceService);
+    private readonly eggs = inject(EggService);
+    private readonly clock = inject(ServerClock);
     /**
      * The picker's big step. The triggers step by it too: the pane's moves
      * are a page owner (`appPmdPager`), and while focus is in them they are
@@ -1094,7 +1222,8 @@ export class StorageDialogComponent {
     private readonly depositPools: readonly StoragePool[] | undefined =
         this.scope === 'home' ? HOME_CHEST_POOLS : undefined;
 
-    protected readonly sides: readonly StorageSide[] = ['bag', 'vault'];
+    /** The item tabs, which each build a shelf; the Eggs tab has its own pane. */
+    protected readonly sides: readonly ItemSide[] = ['bag', 'vault'];
     protected readonly side = signal<StorageSide>('bag');
 
     /**
@@ -1228,14 +1357,75 @@ export class StorageDialogComponent {
 
     /** The search's result count for a screen reader; nothing while not searching. */
     protected readonly searchStatus = computed(() =>
-        isSearching(this.query()) ? this.t('story.storage.search.count', { count: this.cells().length }) : '',
+        isSearching(this.query()) && this.side() !== 'eggs'
+            ? this.t('story.storage.search.count', { count: this.cells().length })
+            : '',
     );
 
-    /** Labels resolved once: the strip prints strings, not keys. */
-    protected readonly tabs: readonly PmdTab<StorageSide>[] = [
-        { key: 'bag', label: this.t('story.storage.bag') },
-        { key: 'vault', label: this.t('story.storage.vault') },
-    ];
+    /**
+     * The tabs. Labels resolved once (the strip prints strings, not keys).
+     * The Eggs tab is Kangaskhan's (doc 91 §3.4), so the home chest has none,
+     * and it counts the Egg waiting in it, the reason to switch to it.
+     */
+    private readonly bagTab: PmdTab<StorageSide> = { key: 'bag', label: this.t('story.storage.bag') };
+    private readonly vaultTab: PmdTab<StorageSide> = { key: 'vault', label: this.t('story.storage.vault') };
+    private readonly eggsLabel = this.t('story.storage.eggs.tab');
+    protected readonly tabs = computed<readonly PmdTab<StorageSide>[]>(() =>
+        this.scope === 'kangaskhan'
+            ? [this.bagTab, this.vaultTab, { key: 'eggs', label: this.eggsLabel, badge: this.storedEgg() ? 1 : undefined }]
+            : [this.bagTab, this.vaultTab],
+    );
+
+    /** The waiting Egg (doc 91 §3.4), wherever it is, as last read; null with none. */
+    protected readonly egg = signal<PmdEgg | null>(null);
+    /** The waiting Egg when it is in the Eggs tab. */
+    protected readonly storedEgg = computed(() => {
+        const egg = this.egg();
+        return egg?.place === 'storage' ? egg : null;
+    });
+    /** The server's trusted instant at the last read, or null: the Egg's day is never read off the device. */
+    private readonly eggNow = signal<number | null>(null);
+    protected readonly eggItemId = EGG_ITEM_ID;
+    /**
+     * The Eggs tab's own Egg (EG-8, `EGG_ART.tab`). Until the CDN carries it
+     * (or if it fails), the tab draws the Egg's item icon instead.
+     */
+    protected readonly eggTabArt = inject(AssetService).getAssetUrl(EGG_ART.tab);
+    protected readonly eggTabArtFailed = signal(false);
+    protected readonly eggName = this.itemName(EGG_ITEM_ID);
+    /** The waiting Egg's state in words (doc 91 §9), one string a line. */
+    protected readonly eggLines = computed(() => {
+        const egg = this.egg();
+        if (!egg) return [];
+        return eggStateLines(egg, BALANCE.eggs.hatchSteps, this.eggNow()).map(line => {
+            switch (line.kind) {
+                case 'steps':
+                    return this.t('story.storage.eggs.state.steps', { steps: line.steps, goal: line.goal });
+                case 'due':
+                    return this.t('story.storage.eggs.state.due', { when: this.eggDue(line.due) });
+                case 'time':
+                    return this.t('story.storage.eggs.state.time');
+                case 'ready':
+                    return this.t('story.storage.eggs.state.ready');
+            }
+        });
+    });
+
+    /** Both halves of the hatch rule met on the trusted clock (doc 91 §2): the Egg's row gets Hatch. */
+    protected readonly eggReadyNow = computed(() => {
+        const egg = this.egg();
+        return egg !== null && eggReady(egg, BALANCE.eggs.hatchSteps, this.eggNow());
+    });
+
+    /** "Tuesday, 8:00 AM": the due roll in the player's own time zone and language. */
+    private eggDue(due: Date): string {
+        const options: Intl.DateTimeFormatOptions = { weekday: 'long', hour: 'numeric', minute: '2-digit' };
+        try {
+            return new Intl.DateTimeFormat(this.trans.currentLang || undefined, options).format(due);
+        } catch {
+            return new Intl.DateTimeFormat('en', options).format(due);
+        }
+    }
 
     protected selectSide(value: StorageSide): void {
         this.side.set(value);
@@ -1321,6 +1511,7 @@ export class StorageDialogComponent {
     protected readonly pickMax = computed(() => {
         const cell = this.selected();
         if (!cell) return 0;
+        if (isEggItem(cell.itemId)) return 1;
         const room =
             this.side() === 'bag'
                 ? storageRoomFor(this.storage(), cell.itemId, this.caps())
@@ -1341,14 +1532,21 @@ export class StorageDialogComponent {
         return this.depositPools === undefined || this.depositPools.includes(storagePoolFor(itemId));
     }
 
-    /** The bag rows this door can take — every row at Kangaskhan's. */
+    /**
+     * The bag rows this door can take — every row at Kangaskhan's but the
+     * Egg, which has its own tab and its own move (Leave here, doc 91 §3.4).
+     */
     private readonly depositable = computed(() =>
-        this.bag().filter(row => this.accepts(row.itemId)),
+        this.bag().filter(row => this.accepts(row.itemId) && !isEggItem(row.itemId)),
     );
 
-    /** Something in the bag this door does not take: the chest's one line. */
+    /**
+     * Something in the bag this door does not take: the chest's one line.
+     * The Egg is not counted: Kangaskhan's counter has a move for it, and
+     * the chest takes it nowhere else either.
+     */
     protected readonly bagElsewhere = computed(
-        () => this.depositable().length < this.bag().length,
+        () => this.depositable().length < this.bag().filter(row => !isEggItem(row.itemId)).length,
     );
 
     /** Loose copies this door takes — what "Deposit whole bag" can move. */
@@ -1376,6 +1574,7 @@ export class StorageDialogComponent {
 
     /** What the active tab's grid renders, after the kind filter and the search. */
     protected readonly cells = computed<StorageCell[]>(() => {
+        if (this.side() === 'eggs') return [];
         const all =
             this.side() === 'bag'
                 ? this.bag().map(row => ({ ...row, locked: false }))
@@ -1454,6 +1653,15 @@ export class StorageDialogComponent {
      * the pane's.
      */
     private cardActions(cell: StorageCell): PmdHoverDetailAction[] {
+        if (isEggItem(cell.itemId)) {
+            return this.actionsFor(cell).map((move, index) => ({
+                label: move.label,
+                ariaLabel: move.aria,
+                disabled: move.blocked,
+                ...(index === 0 ? { primary: true } : {}),
+                run: () => this.act(cell, 1, move.kind),
+            }));
+        }
         const movable = this.movableOf(cell);
         const keys = this.moveKeys();
         const one: PmdHoverDetailAction = {
@@ -1563,6 +1771,8 @@ export class StorageDialogComponent {
 
     /** The slot cost, the lock, the stuck copies and the loans, in words. */
     private cellNotes(cell: StorageCell): string[] {
+        // The Egg's state in words (doc 91 §9), its tile's line and its facts.
+        if (isEggItem(cell.itemId)) return this.egg()?.place === 'bag' ? this.eggLines() : [];
         const parts: string[] = [];
         if (cell.stacks > 1) parts.push(this.t('story.storage.slots', { count: cell.stacks }));
         if (cell.locked) parts.push(this.t('story.storage.locked'));
@@ -1648,12 +1858,38 @@ export class StorageDialogComponent {
      * pile), so the focus on it survives every step of the picker.
      */
     protected actionsFor(cell: StorageCell): readonly {
-        kind: 'pick' | 'all';
+        kind: 'pick' | 'all' | 'hatch';
         qty: number;
         label: string;
         aria: string;
         blocked: boolean;
     }[] {
+        // The bag's Egg has one move, Leave here (doc 91 §3.4): into the Eggs
+        // tab, never the item list. Only at Kangaskhan's, and only for an Egg
+        // the record has waiting (a stray `egg` item is nothing to leave).
+        if (isEggItem(cell.itemId)) {
+            const blocked = this.scope !== 'kangaskhan' || this.egg()?.place !== 'bag';
+            return [
+                // Hatch first, once both halves are met (doc 91 §2.3): the
+                // move the player came for, and the pane's F / Y shortcut.
+                ...(!blocked && this.eggReadyNow()
+                    ? [{
+                          kind: 'hatch' as const,
+                          qty: 1,
+                          label: this.t('story.storage.eggs.hatch'),
+                          aria: this.t('story.storage.eggs.hatchAria'),
+                          blocked: false,
+                      }]
+                    : []),
+                {
+                    kind: 'pick',
+                    qty: 1,
+                    label: this.t('story.storage.eggs.leaveHere'),
+                    aria: this.t('story.storage.eggs.leaveHereAria'),
+                    blocked,
+                },
+            ];
+        }
         const movable = this.movableOf(cell);
         const keys = this.moveKeys();
         if (movable <= 1) {
@@ -1796,7 +2032,8 @@ export class StorageDialogComponent {
         event.stopPropagation();
     }
 
-    protected async act(cell: StorageCell, qty: number): Promise<void> {
+    protected async act(cell: StorageCell, qty: number, kind: 'pick' | 'all' | 'hatch' = 'pick'): Promise<void> {
+        if (kind === 'hatch') return this.hatchEgg();
         // A move is several awaits long, and the panel now stays open under
         // the button that started it: a second press inside that window
         // would move the same copies twice from a stale cell.
@@ -1804,7 +2041,8 @@ export class StorageDialogComponent {
         this.moving = true;
         const fromPane = this.paneHoldsFocus();
         try {
-            if (this.side() === 'bag') await this.deposit(cell, qty);
+            if (isEggItem(cell.itemId)) await this.leaveEggHere();
+            else if (this.side() === 'bag') await this.deposit(cell, qty);
             else if (cell.locked) await this.withdrawLocked(cell, qty);
             else await this.withdraw(cell, qty);
         } finally {
@@ -2035,6 +2273,90 @@ export class StorageDialogComponent {
         );
         this.usage.set(await this.save.getStorageUsage());
         this.bagCap.set(await this.save.getBagCap());
+        await this.refreshEgg();
+    }
+
+    /**
+     * The waiting Egg, its arrival stamped first if it has none and the
+     * clock is now trusted (doc 91 §2.1), and the trusted instant its day is
+     * read against. A failed read leaves the Egg as last read.
+     */
+    private async refreshEgg(): Promise<void> {
+        try {
+            await this.eggs.stampArrival();
+            this.egg.set(await this.eggs.waiting());
+            this.eggNow.set(this.clock.trusted() ? this.clock.now().getTime() : null);
+        } catch (error) {
+            this.crashReports.reportRejection('storage/egg')(error);
+        }
+    }
+
+    /**
+     * Leave here (doc 91 §3.4): the bag's Egg into the Eggs tab. Only the
+     * Egg service moves it, in the order its record needs.
+     */
+    private async leaveEggHere(): Promise<void> {
+        if (this.scope !== 'kangaskhan') return;
+        const left = await this.eggs.leaveHere();
+        this.notice.set(this.t(left ? 'story.storage.eggs.left' : 'story.storage.eggs.stayed'));
+        if (left) this.sync.markDirty({ soon: true });
+        await this.refresh();
+    }
+
+    /**
+     * Hatch (doc 91 §2.3, §4): the hatch dialog hatches the waiting Egg and
+     * says what came of it. Then the storage is read again, since the Egg
+     * (and its bag row) went, and focus goes to the Eggs tab's words or the
+     * bag's grid, which is where the Egg was.
+     */
+    protected async hatchEgg(): Promise<void> {
+        if (this.moving || this.scope !== 'kangaskhan') return;
+        this.moving = true;
+        try {
+            const ref = this.dialog.open<EggHatchDialogComponent, void, EggHatchOutcome | undefined>(
+                EggHatchDialogComponent,
+                {},
+                { prompt: true },
+            );
+            const outcome = await firstValueFrom(ref.closed, { defaultValue: undefined });
+            if (outcome?.kind === 'hatched') this.sync.markDirty({ soon: true });
+            await this.refresh();
+        } finally {
+            this.moving = false;
+        }
+        if (this.destroyRef.destroyed) return;
+        afterNextRender(
+            () => this.host.nativeElement.querySelector<HTMLElement>('.eggs-pane [data-lib-focus-target], .eggs-pane .egg-hatch')?.focus(),
+            { injector: this.injector },
+        );
+    }
+
+    /**
+     * Take along (doc 91 §3.4): the Eggs tab's Egg into the bag. A bag with
+     * no slot offers the make-room panel once, as a withdrawal does. Focus
+     * then goes to the tab's words, since the button went with the Egg.
+     */
+    protected async takeEggAlong(): Promise<void> {
+        if (this.moving) return;
+        this.moving = true;
+        try {
+            let taken = await this.eggs.takeAlong();
+            if (taken === 'full' && (await this.grants.offerRoomFor(EGG_ITEM_ID, 1, 'storage'))) {
+                taken = await this.eggs.takeAlong();
+            }
+            this.notice.set(
+                this.t(taken === 'bag' ? 'story.storage.eggs.took' : taken === 'full' ? this.voice.bagFull : 'story.storage.eggs.empty'),
+            );
+            if (taken === 'bag') this.sync.markDirty({ soon: true });
+            await this.refresh();
+        } finally {
+            this.moving = false;
+        }
+        if (this.destroyRef.destroyed) return;
+        afterNextRender(
+            () => this.host.nativeElement.querySelector<HTMLElement>('.eggs-pane [data-lib-focus-target], .eggs-pane .egg-take')?.focus(),
+            { injector: this.injector },
+        );
     }
 }
 

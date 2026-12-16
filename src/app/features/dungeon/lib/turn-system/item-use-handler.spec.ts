@@ -192,11 +192,14 @@ describe('ItemUseHandler — registry effect verification', () => {
     it('no non-healing item ever changes the user HP when used', async () => {
         // Kinds excluded: heal-hp (heals by design), permanent-stat maxHp
         // (raises both), level-change (needs real species data), damage
-        // (hits the tile in front, still not the user)
+        // (hits the tile in front, still not the user). The Oren Berry
+        // (a lookalike's `hurt-eater`, doc 06 §3.12) hurts its eater by
+        // design: `lookalike-effects.spec.ts` holds it to its 10.
         const sweep = Object.values(ITEM_REGISTRY).filter(
             def =>
                 !['heal-hp', 'level-change', 'teach-move'].includes(def.effect.kind) &&
-                !(def.effect.kind === 'permanent-stat' && def.effect.stat === 'maxHp'),
+                !(def.effect.kind === 'permanent-stat' && def.effect.stat === 'maxHp') &&
+                !(def.effect.kind === 'lookalike' && def.effect.variant === 'hurt-eater'),
         );
         expect(sweep.length).toBeGreaterThan(10);
 

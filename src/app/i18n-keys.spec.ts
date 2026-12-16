@@ -230,6 +230,7 @@ const SUBTREE_READS: Readonly<Record<string, string>> = {
     // in all three packs.
     'story.playerStories.editor': 'the scene editor builds its keys from this prefix (doc 90 §4.6)',
     'story.playerStories.templates': 'the template shelf builds its keys from this prefix; templates.spec.ts resolves every one (doc 90 §5)',
+    'story.playerStories.import': 'the story importer builds its keys from this prefix; pack-file.spec.ts resolves every one in all three packs (doc 90 §7)',
 };
 
 // ─── the families ──────────────────────────────────────────────────────────
@@ -294,7 +295,7 @@ const STATUS_TYPES = members<StatusType>()([
     'counter', 'mirrorCoat', 'metalBurst',
     'enduring', 'focusEnergy', 'aquaRing', 'wish', 'sureShot', 'setDamage', 'luckyChant', 'followMe',
     'paused', 'healBlock', 'gastroAcid', 'destinyBond', 'wideGuard', 'quickGuard',
-    'craftyShield', 'matBlock',
+    'craftyShield', 'matBlock', 'dropeye', 'slip',
 ]);
 const STATION_TAGS = members<StationTag | HudStage>()([
     'crate', 'board', 'pan', 'pot', 'stove', 'press', 'sink', 'rack', 'bin',

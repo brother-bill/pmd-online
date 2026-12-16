@@ -70,7 +70,7 @@ describe('a dungeon save write that rejects', () => {
             crashReports: reports,
             quicksaveRun,
             syncService: { pushSnapshot: async () => true, pushSuspendedRun: async () => true },
-            cleanupTurnSystem: vi.fn(),
+            cleanupTurnSystem: vi.fn(), refundUnsentItems: vi.fn(),
             changeScene,
         } as unknown as DungeonScene;
         DungeonScene.prototype['setupEventHandlers'].call(scene);

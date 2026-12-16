@@ -74,11 +74,37 @@ describe('two abilities, one calc slot', () => {
         expect(both).toBeLessThan(none * 0.6);
     });
 
-    it('keeps the slot order rule where both abilities act on the same side', () => {
-        // Levitate and Heatproof both act on the hits Bronzong takes; the
-        // first wins, as before. No side preference, no change.
+    it("hands the calc Bronzong's Levitate, and halves its Fire hits by hand (#6486)", () => {
+        // Levitate and Heatproof both act on the hits Bronzong takes. The
+        // calc holds Levitate; Heatproof is pmd-damage's own modifier, so
+        // the slot no longer costs it its Fire half.
+        expect(isCalcAbility('Heatproof')).toBe(false);
         expect(calcAbilityOf(['Levitate', 'Heatproof'], 'defender')).toBe('Levitate');
         expect(calcAbilityOf(['Levitate', 'Heatproof'])).toBe('Levitate');
+        const both = hit('Charizard', 'Bronzong', 'Flamethrower', { defender: eosAbilities('Bronzong') });
+        const levitate = hit('Charizard', 'Bronzong', 'Flamethrower', { defender: ['Levitate'] });
+        expect(eosAbilities('Bronzong')).toEqual(['Levitate', 'Heatproof']);
+        expect(both / levitate).toBeCloseTo(0.5, 1);
+        expect(both).toBe(hit('Charizard', 'Bronzong', 'Flamethrower', { defender: ['Heatproof'] }));
+    });
+
+    it("hands the calc Porygon-Z's Adaptability, and applies its Download by hand (#6486)", () => {
+        expect(isCalcAbility('Download')).toBe(false);
+        expect(calcAbilityOf(eosAbilities('Porygon-Z'), 'attacker')).toBe('Adaptability');
+        // Geodude's Sp. Def is under its Defense, so Download raises the
+        // special side: Ice Beam (not Porygon-Z's type, so Adaptability adds
+        // nothing) lands half again as hard, and Tackle does not.
+        const ice = (abilities: readonly string[]) => hit('Porygon-Z', 'Geodude', 'Ice Beam', { attacker: abilities });
+        expect(ice(eosAbilities('Porygon-Z')) / ice(['Adaptability'])).toBeCloseTo(1.5, 1);
+        expect(ice(eosAbilities('Porygon-Z'))).toBe(ice(['Download']));
+        const tackle = (abilities: readonly string[]) => hit('Porygon-Z', 'Geodude', 'Tackle', { attacker: abilities });
+        expect(tackle(['Download'])).toBe(tackle([]));
+        // Against a body whose Defense is the lower, the physical side.
+        const scratch = (abilities: readonly string[]) => hit('Porygon-Z', 'Chansey', 'Tackle', { attacker: abilities });
+        expect(scratch(['Download']) / scratch([])).toBeCloseTo(1.5, 1);
+        // Adaptability still doubles its own type beside Download.
+        const own = (abilities: readonly string[]) => hit('Porygon-Z', 'Chansey', 'Tri Attack', { attacker: abilities });
+        expect(own(eosAbilities('Porygon-Z')) / own(['Download'])).toBeCloseTo(4 / 3, 1);
     });
 
     it('lists every Explorers of Sky species that still loses a calc ability to the one slot', () => {
@@ -96,12 +122,8 @@ describe('two abilities, one calc slot', () => {
                 }
             }
         }
-        expect(losing).toMatchInlineSnapshot(`
-          [
-            "Bronzor defender: Levitate + Heatproof",
-            "Bronzong defender: Levitate + Heatproof",
-            "Porygon-Z attacker: Adaptability + Download",
-          ]
-        `);
+        // None is left since #6486 (Bronzor's and Bronzong's Heatproof,
+        // Porygon-Z's Download).
+        expect(losing).toEqual([]);
     });
 });

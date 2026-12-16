@@ -1,9 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { TranslationService } from '@singularity/ngx-utils';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { availableStoryQuests, STORY_QUESTS, storyBeatIds, type StoryQuestDef } from '../config/story-quests';
-import { enText } from '../../../../testing/en-pack';
+import { availableStoryQuests, getStoryQuest, STORY_QUESTS, storyBeatIds, type StoryQuestDef } from '../config/story-quests';
+import { enInstant, enText } from '../../../../testing/en-pack';
 import { DialogService } from '../../../core/services/dialog/dialog.service';
+import { ItemGrantService } from '../../../core/services/grant/item-grant.service';
+import { KEEPSAKE_ITEMS } from '../../../shared/config/item-registry';
 import { SaveService } from '../../../core/services/save/save.service';
 import type { PmdProfile } from '../../../core/services/database/database.service';
 import { UnlockLedgerStore } from '../../../core/services/unlock-ledger/unlock-ledger.store';
@@ -16,6 +18,9 @@ describe('StoryQuestService', () => {
     let open: ReturnType<typeof vi.fn>;
     let mutateProfile: ReturnType<typeof vi.fn>;
     let markBeat: ReturnType<typeof vi.fn>;
+    let grant: ReturnType<typeof vi.fn>;
+    let bag: { itemId: string; qty: number; stickyQty: number }[];
+    let storage: { itemId: string; qty: number; lockedQty: number }[];
     let storyFlags: Record<string, boolean>;
 
     beforeEach(() => {
@@ -31,10 +36,25 @@ describe('StoryQuestService', () => {
             if (patch.storyFlags) storyFlags = patch.storyFlags;
         });
         markBeat = vi.fn(async () => undefined);
+        grant = vi.fn(async () => 'bag');
+        bag = [];
+        storage = [];
+        const getMissions = vi.fn(async () => [{ id: 'story-return-ribbon', acceptedAt: '2026-12-15T09:00:00.000Z' }]);
         TestBed.configureTestingModule({
             providers: [
-                { provide: SaveService, useValue: { acceptMission, mutateProfile } },
-                { provide: StoryStateService, useValue: { markBeat } },
+                {
+                    provide: SaveService,
+                    useValue: { acceptMission, mutateProfile, getMissions, getBag: async () => bag, getStorage: async () => storage },
+                },
+                {
+                    provide: StoryStateService,
+                    useValue: {
+                        markBeat,
+                        storyParams: async () => ({ nib: 'Keepsake' }),
+                        peekCast: async () => ({ current: { hero: { name: 'Pikachu' }, partner: { name: 'Eevee' } } }),
+                    },
+                },
+                { provide: ItemGrantService, useValue: { grant } },
                 { provide: DialogService, useValue: { open } },
                 { provide: TranslationService, useValue: { instant: (key: string) => key } },
             ],
@@ -90,6 +110,68 @@ describe('StoryQuestService', () => {
         expect(lines[0]).toMatch(/^Whismur: "/);
     });
 
+    describe("a job that hands its item over (A3-4b's keepsakes)", () => {
+        const ribbon = getStoryQuest('return-ribbon')!;
+
+        it('grants the keepsake once the job is accepted, and only then', async () => {
+            acceptMission.mockResolvedValueOnce('accepted').mockResolvedValueOnce('duplicate').mockResolvedValueOnce('full');
+            const service = TestBed.inject(StoryQuestService);
+
+            await service.accept(ribbon);
+            await service.accept(ribbon);
+            await service.accept(ribbon);
+
+            expect(grant).toHaveBeenCalledExactlyOnceWith({
+                // One grant per acceptance: the doc's acceptance time is in the id.
+                id: 'story-return-ribbon:hands-over:2026-12-15T09:00:00.000Z',
+                itemId: KEEPSAKE_ITEMS.ribbon,
+                source: 'generic',
+                interactive: true,
+            });
+            // Before the intro that says it is in the bag.
+            expect(grant.mock.invocationCallOrder[0]!).toBeLessThan(open.mock.invocationCallOrder[0]!);
+        });
+
+        it('hands over nothing to a save that still holds one, in the bag or in storage', async () => {
+            acceptMission.mockResolvedValue('accepted');
+            const service = TestBed.inject(StoryQuestService);
+            bag = [{ itemId: KEEPSAKE_ITEMS.ribbon, qty: 1, stickyQty: 0 }];
+            await service.accept(ribbon);
+            bag = [];
+            storage = [{ itemId: KEEPSAKE_ITEMS.ribbon, qty: 0, lockedQty: 1 }];
+            await service.accept(ribbon);
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it("hands nothing over for a job that names nothing (every other quest's)", async () => {
+            acceptMission.mockResolvedValueOnce('accepted');
+            await TestBed.inject(StoryQuestService).accept(quest);
+            expect(grant).not.toHaveBeenCalled();
+        });
+
+        it("reads the label under Nib's name, as the story calls it", async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: enInstant } });
+            acceptMission.mockResolvedValueOnce('accepted');
+
+            await TestBed.inject(StoryQuestService).accept(ribbon);
+
+            const lines = (open.mock.calls[0]![1] as { data: { lines: string[] } }).data.lines;
+            expect(lines[0]).toMatch(/^A label in Keepsake's round handwriting: "AZURILL\./);
+        });
+
+        it("fills the cast's names and Nib's into a claim's outro", async () => {
+            TestBed.overrideProvider(TranslationService, { useValue: { instant: enInstant } });
+            const service = TestBed.inject(StoryQuestService);
+            const shell = getStoryQuest('return-shell')!;
+
+            const lines = service.lines(shell.outro, await service.lineParams());
+
+            expect(lines[2]).toMatch(/^Keepsake: "That one was the hardest label/);
+            expect(lines[3]).toMatch(/^Eevee: "Whiscash got half a name back/);
+            expect(lines[4]).toMatch(/^Pikachu wonders: /);
+        });
+    });
+
     it('keeps the board and gate notices on the same wording path', () => {
         const service = TestBed.inject(StoryQuestService);
         expect(service.notice('expedition')).toBe('dungeon_select.info.story_quest_expedition');
@@ -141,6 +223,7 @@ describe('StoryQuestService', () => {
                         },
                     },
                     { provide: UnlockLedgerStore, useValue: { record: vi.fn(), snapshot: vi.fn(async () => ({})) } },
+                    { provide: ItemGrantService, useValue: { grant } },
                     { provide: DialogService, useValue: { open } },
                     { provide: TranslationService, useValue: { instant: (key: string) => key } },
                 ],

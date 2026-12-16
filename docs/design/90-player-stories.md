@@ -891,7 +891,8 @@ left a choice open, the build chose:
   raw in the 2026-12-14 production build, which measured the boot closure
   at 10,082 KB of the 10,240 KB cap).
 - **Three tabs, not five**: Script, Cast and Check. A scene's stage and
-  music are pickers in its own entry, and Pictures is PS-11's.
+  music are pickers in its own entry. PS-11 added a fourth, Pictures
+  (§6.1), between Cast and Check.
 - **The outline starts with a Story row**, whose entry is the pack's
   title, so a Check finding about the title has a row to go to.
 - **Selection follows the cursor**: the entry shows the row under it, and
@@ -1067,12 +1068,80 @@ as a painting in a memory. The picture stays on their device.
 **Recommendation.** Keep pictures local, re-encoded, and limited to the
 four raster types. Exports and parties carry slots only.
 
+### §6.1 Pictures as built (PS-11, 2026-12-15)
+
+`player-stories/lib/picture-import.ts` is the importer,
+`services/player-image.store.ts` holds the pictures and their bindings,
+and `ui/dialog/scene-editor-dialog/scene-pictures.component.ts` is the
+editor's Pictures tab. Where §6 left a choice open, the build chose:
+
+- **What "polyglot" means.** A file is read as the type its magic claims,
+  to that format's own end: PNG chunks to IEND, GIF blocks to the trailer
+  and WebP chunks to the RIFF's size. Bytes after that end are refused as
+  `polyglot`. So is a file holding markup a browser would run as a page
+  (`<script`, `<svg`, `<html`, `<iframe`, `<body`, `<object`, `<embed`,
+  `<?php`, `<!doctype html`), a ZIP whose End Of Central Directory closes
+  the file exactly (so a GIFAR or a JPEG-ZIP), or a PDF header in the
+  first kilobyte. XMP metadata (`<x:xmpmeta>`, `<rdf:RDF>`) is none of
+  these and passes.
+- **A JPEG may carry bytes after its end.** Phones write there: a
+  Samsung's trailer, a motion photo's video. Refusing them would refuse
+  most phone photos, so for a JPEG only the markup, ZIP and PDF checks
+  read the bytes after EOI. Its size is read from its frame header.
+- **A header that claims more than 50 megapixels is refused**
+  (`tooManyPixels`, `BALANCE.playerStories.pictureDecodePixels`) before
+  anything is decoded. A 4 MiB PNG of one color can claim a 30,000 by
+  30,000 canvas, which a phone's tab dies decoding. A 48 megapixel phone
+  photo (8064 by 6048) passes. A decode and re-encode that takes longer
+  than 15 seconds is `undecodable`.
+- **The decoder is handed a Blob typed by the sniffed bytes**, never the
+  file's own type. `createImageBitmap` decodes it upright by the photo's
+  own orientation (`imageOrientation: 'from-image'`), and a GIF gives its
+  first frame.
+- **The fit**, as §6 step 4 reads: a picture at or below the blank stage
+  (320 by 180) is pixel art, scaled up by the largest whole factor that
+  fits 640 by 360, nearest-neighbor. One between the stage and the limit is
+  kept at its own size. A larger one is scaled down to fit, smoothed.
+- **EXIF absent is checked by the code, not trusted to the encoder.** The
+  original bytes are never stored. After the browser writes its PNG,
+  `stripPngMetadata` keeps only IHDR, PLTE, tRNS, IDAT, IEND, sRGB, gAMA,
+  cHRM and sBIT, so an encoder's eXIf, text, time or ICC chunk never
+  reaches the store either. The store hashes the stripped bytes.
+- **A binding is its own store, not a field of the pack.** A row in
+  `bindings` is keyed `<pack id>/<slot id>` and names a picture's hash. A
+  slot is drawn from its own picture when this device holds it, else from
+  the picture bound to it, else as the empty frame with its words
+  (`PlayerImageStore.forSlot`). The stage scales positions to the picture
+  actually drawn, since a bound picture may be another size than the slot
+  says (`StagePicture`).
+- **The Pictures tab.** Add a picture opens the browser's file picker.
+  The new slot's words start empty, and the contract requires them, so
+  Check lists the slot until they are written and its finding goes to the
+  words. A slot whose own picture is here offers Replace, which edits the
+  pack (one undo step). A slot whose picture is not here says "Picture
+  missing: pick one for this slot" and offers Pick one, which binds and
+  leaves the pack and its hash as they are. A bound slot offers Pick
+  another and Show no picture. Remove from the story takes the slot out
+  and leaves its uses for Check, as removing a cast member does. A scene's
+  stage picker lists the pack's pictures by their words, after the blank
+  stage.
+- **Over the limit**, the tab lists the pictures no stored story uses
+  (`imagesNoPackUses`): no slot of a stored pack or of the open draft
+  names them, and no binding of a stored pack does. A binding of a deleted
+  pack frees its picture. A pack row this build cannot read (one from a
+  newer build) cannot be counted, so when there is one the list says that
+  a picture it uses may be among those listed.
+- **Refusals are said in words** in the tab's polite status line, and
+  focus goes back to the button that opened the picker: `tooLarge`,
+  `empty`, `svg`, `notAPicture`, `damaged`, `polyglot`, `tooManyPixels`,
+  `undecodable`, and the store's `quota`, `deviceFull` and `unavailable`.
+
 ## §7 Export, import and validation: data only
 
 **Export** writes `<title>.pmdstory.json`: the pack's canonical JSON in an
 envelope (`format`, `version`, `exportedAt`, `hash`), through
-`downloadTextFile` (`settings/lib/save-file.ts`), the save file's
-download. Copy to clipboard sits beside it, as the music page's Export
+`downloadTextFile` (`shared/lib/page/download-text-file.ts` since PS-10,
+moved out of `settings/lib/save-file.ts`), the save file's download. Copy to clipboard sits beside it, as the music page's Export
 does (`dev-tools/ui/dialog/music-page-dialog/`).
 
 **Import** reads a picked file, a pasted text or a party offer through one
@@ -1165,7 +1234,7 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
   the read hands back the rewritten pack's hash. A split, a merge or a
   removal is a finding (`keySplit`, `keyMerged`, `keyRemoved`) that names
   the new keys or the last English. Turning a removed line into inline
-  text (§13.4) is left to the importer's UI (PS-10). The map itself is
+  text (§13.4) is the importer's, and PS-10 built it (§7.2). The map itself is
   PS-13's (`i18n/key-moves.json`). Until it lands the game passes none.
 - **Templates**: none exist before PS-2 and PS-9. The specs hold the
   nearest proof: every name the 156 Keeper scenes use resolves in the
@@ -1175,6 +1244,65 @@ English pack the game has loaded. Its specs are `validate-pack.spec.ts`
 - **The folder**: `player-stories` is in `FEATURE_ORDER` between `town` and
   `settings`, which this ticket and PS-7 each needed for their first files.
   PS-1's shelf token, dialog key and providers landed with PS-1 (§3).
+
+### §7.2 Export and import as built (PS-10, 2026-12-15)
+
+`features/player-stories/lib/pack-file.ts` is the file: `writeStoryFile`,
+`readStoryFile` / `readStoryText`, `storyFilePlace` and `storyCopy`.
+`services/story-import.ts` (`StoryImportService`) reads against the game
+the player is running and keeps the result in `PlayerStoryStore`.
+`ui/dialog/story-import-dialog/` is the importer. Export is two buttons on
+the editor's Story row. Specs: `pack-file.spec.ts` (the acceptance), the
+importer's own spec (with the service's), and the editor's and the
+ledger's specs. Where §7 left a choice open, the build chose:
+
+- **The file** is the contract's `ScenePackFile` envelope as canonical
+  JSON, named `<title>.pmdstory.json` (`fileNameSlug`, shared with the save
+  file's name, 60 characters of the title at most, `pmd-online-story` for a
+  title with no letters or digits). A pack the contract refuses is never
+  written. A pack at the contract's ceiling still fits the file's, and a
+  spec holds that.
+- **Export is offered only when Check is clear.** The editor already runs
+  Check on every change, so the buttons say why they are off ("Fix the
+  {{n}} things Check found first") instead of writing a file the importer
+  would refuse. It exports the draft as shown, saved or not. **Copy as
+  text** puts the same file on the clipboard through ngx-ui's `copyText`,
+  and says so when the browser refuses.
+- **Import lives on the ledger's "Your stories" tab**, beside New story
+  (`PlayerStoryShelf.importStory`), not in the editor: an import makes a
+  new story rather than changing the open one. A picked file (the
+  browser's own picker, no `accept` filter, since a phone may label a
+  download anything) and a pasted text go through the same read. A paste
+  may also be a bare pack, as a party offer arrives.
+- **Every refusal is one named reason** (`STORY_FILE_REFUSALS`): the
+  contract's six, the validator's three headlines, and `unreadable` (the
+  browser could not hand the file over). The service adds `noWords`: the
+  English pack the keys are checked against never loaded (offline before
+  it ever did). Each reason is a sentence in all three packs, and each
+  problem under it reads "Act 2, scene 1, row 4: …" in the editor's own
+  Check words for its code. A refusal lists at most
+  `BALANCE.playerStories.importProblemsShown` (20) problems, then says how
+  many more.
+- **Keeping it** compares the file's hash with the story of its id on this
+  device. None: kept (written only if still none, so another tab's import
+  is never overwritten). The same hash: said, nothing written (an export
+  imported back). A different one, or a row this build cannot read: asked,
+  **Keep both** (first, and focused: a copy under a new id) or **Replace
+  mine**. A full store, a device with no storage and a race with another
+  tab each have their own sentence.
+- **Our removed lines** (§13.4): `inlineRemovedKeys` in `validate-pack.ts`
+  turns a key the key-moves map removed with its last words into the
+  pack's own text (the pack's language when the map kept it, otherwise
+  English marked `lang: 'en'`), then the contract checks the result again.
+  `readAndValidateScenePack` does it only when asked
+  (`keepRemovedLines`): an import asks, and a party offer (PS-12) will not,
+  because its hash must stay the one every client was offered. A removal
+  with no last words stays `keyRemoved`.
+- **The v1 fixture** (`libs/pmd-shared/pmd-contracts/test/fixtures/`)
+  imports with today's game except for its one made-up title key, which is
+  refused as `unknownName` and located. Against an English pack that has
+  that key, it imports whole under the hash the file names, and exports
+  again to the same hash.
 
 ## §8 Storage
 
@@ -1256,9 +1384,10 @@ left a shape open, the build chose:
 - **No IndexedDB** (jsdom, or a browser that withholds it):
   `available` is false, lists are empty and a write answers `unavailable`.
   Specs give the stores `MemoryRowBackend`.
-- **What PS-11 adds:** the importer's own pictures, bound to a slot by the
-  pack's id (§6), need a third store, so the database's version goes to 2
-  then.
+- **PS-11 added a third store**, `bindings`, for the importer's own
+  pictures bound to a slot by the pack's id (§6.1). The database is at
+  version 2, and an upgrade from version 1 adds the store and keeps every
+  row (`player-stories-db.spec.ts`).
 
 ## §9 Co-op playback
 

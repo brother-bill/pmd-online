@@ -12,12 +12,13 @@ import { DUNGEON_REGISTRY, dungeonLevel } from '../../shared/config/dungeon-regi
 import { FLOWER_SPECIES_DEFS, type FlowerStage } from '../../shared/config/flower-genetics';
 import { CROPS } from '../../shared/config/crops.config';
 import { stageFraction } from '../../shared/lib/garden/garden-growth';
+import { scrollRecipesFor } from '../../shared/lib/material-haul/material-haul';
 import { FURNITURE_REGISTRY } from '../../shared/config/furniture-registry';
 import { FURNITURE_SETS, type FurnitureSetId } from '../home/config/furniture-sets.config';
 import { HOME_TIERS } from '../../shared/config/home.config';
 import { CAMPS } from '../../shared/config/terrain-registry';
 import type { ItemCategoryId, ItemDef } from '../../shared/config/item-registry';
-import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef } from '../../shared/config/item-registry';
+import { GUMMI_DUNGEON_BELLY, ITEM_REGISTRY, gummiDungeonBelly, REVEAL_WORDS, WATERING_CAN_ID, describeItem, getItemDef, isLookalike, lookalikeLooksLike } from '../../shared/config/item-registry';
 import { RANK_TIERS, RP_AWARDS } from '../../shared/config/rank.config';
 import { firstClearRp } from '../../shared/lib/rank/rank-engine';
 import { PIT_BOSS_INTERVAL, PIT_NAME } from '../../shared/config/pit-config';
@@ -77,6 +78,8 @@ import {
     EVOLUTION_SECTION, EVOLUTION_SECTION_ID, TRADE_VS_POST_TOPICS, TREASURE_SECTION, TREASURE_SECTION_ID,
 } from './wiki-treasure.content';
 import { FRIEND_AREAS_SECTION, FRIEND_AREAS_SECTION_ID } from './wiki-friend-areas.content';
+import { EGG_BOARD_CHANCE, EGG_HATCH_SLACK_MINUTES } from '@singularity/pmd-contracts';
+import { EOS_EXCLUSIVE_ITEMS } from '../../shared/config/exclusive-items/eos-exclusive-items.generated';
 import { SHOPS_SECTION, SHOPS_SECTION_ID } from './wiki-shops.content';
 import type { WikiLink, WikiSection, WikiTable } from './wiki.models';
 
@@ -725,13 +728,15 @@ export const RECRUIT_FACTOR_TABLE: WikiTable = {
  * Pokémon hit (`calcAbilityOf`, per side), and these hold two that act on
  * the SAME side, so the first one wins there (one the ability table
  * describes before one it does not). Azumarill's Thick Fat and Huge Power
- * both count: neither is the formula's to hold. Named here because the page
+ * both count: neither is the formula's to hold, and nor are Download and
+ * Heatproof, so Porygon-Z and Bronzong keep both of theirs too. Named here because the page
  * must not load the damage code; `wiki.content.spec.ts` recomputes it from
  * `calcAbilityOf` over every Pokémon.
  */
 export const DAMAGE_ABILITY_UNREAD: readonly { ability: string; first: string; species: readonly string[] }[] = [
-    { ability: 'Heatproof', first: 'Levitate', species: ['Bronzor', 'Bronzong'] },
-    { ability: 'Download', first: 'Adaptability', species: ['Porygon-Z'] },
+    // Empty since #6486: Porygon-Z's Download (behind Adaptability) and
+    // Bronzor's and Bronzong's Heatproof (behind Levitate) are applied by
+    // hand in the damage code now, beside the one the formula holds.
 ];
 
 const unreadSentence = (row: (typeof DAMAGE_ABILITY_UNREAD)[number]): string =>
@@ -946,8 +951,10 @@ function itemTable(caption: string, match: (item: ItemDef) => boolean): WikiTabl
         caption,
         headings: ['Item', 'What it does'],
         // A retired item is sold and found nowhere, so no page lists it.
+        // A lookalike is in `LOOKALIKE_TABLE` instead: in a category table
+        // its row would say what its disguise says.
         rows: Object.values(ITEM_REGISTRY)
-            .filter(item => !item.retired && match(item))
+            .filter(item => !item.retired && !isLookalike(item) && match(item))
             .sort((a, b) => a.name.localeCompare(b.name))
             .map(item => [item.name, itemLine(item)]),
     };
@@ -984,6 +991,21 @@ export const KEY_BOX_TABLE = itemTable('Keys, deposit boxes and the Link Box', i
 export const MATERIAL_TABLE = itemTable('Crafting materials', i => i.category === 'material');
 export const TOOL_TABLE = itemTable('Tools', i => i.category === 'tool');
 
+/**
+ * The lookalikes (doc 06 §3.12, #6643), each with the item it looks like and
+ * what it really does. This table is the only place the truth is told: in
+ * the game a lookalike shows its counterpart's Info text with "...?" after
+ * it, as in Explorers of Sky, which has no way to identify one.
+ */
+export const LOOKALIKE_TABLE: WikiTable = {
+    caption: 'Lookalike items',
+    headings: ['Item', 'Looks like', 'What it really does', 'Sells for'],
+    rows: Object.values(ITEM_REGISTRY)
+        .filter(item => isLookalike(item) && !item.retired)
+        .sort((a, b) => a.name.localeCompare(b.name))
+        .map(item => [item.name, lookalikeLooksLike(item) ?? '', item.lookalike!.truth, `${commas(item.sellPrice)} Poké`]),
+};
+
 /** The Specs, found by the flags the engine reads, never by id. */
 export const XRAY_ITEMS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
     .filter(item => (item.held?.revealsOnMap?.length ?? 0) > 0);
@@ -1011,9 +1033,13 @@ export const LINKED_CHAIN_BELLY_WORDS = listAnd(
 );
 
 /** "500 at the Campsite, … 2,000 at the Yard": home storage by house tier. */
-/** Items called Gummi that are food, not IQ: anything named Gummi that is not `iq-gain` (none since the Rainbow Gummi became one). */
+/**
+ * Items called Gummi that are food, not IQ: anything named Gummi that is not
+ * `iq-gain` (none since the Rainbow Gummi became one). Never a lookalike: the
+ * Wander Gummi is no food either, and it has its own row in `LOOKALIKE_TABLE`.
+ */
 export const BELLY_GUMMIS: readonly ItemDef[] = Object.values(ITEM_REGISTRY)
-    .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain');
+    .filter(item => item.name.endsWith('Gummi') && item.effect.kind !== 'iq-gain' && !isLookalike(item));
 
 /** The Belly the Rainbow Gummi restores eaten in a dungeon, from its registry row. */
 function rainbowGummiBelly(): number {
@@ -1301,6 +1327,7 @@ const CATEGORY_PHRASE: Readonly<Record<ItemCategoryId, string>> = {
     tool: 'tools',
     key: 'Keys and Link Boxes',
     box: 'deposit boxes',
+    egg: 'Eggs',
 };
 
 export const TRADE_YES = (Object.keys(TRADE_CATEGORY_RULES) as ItemCategoryId[])
@@ -1322,8 +1349,43 @@ export const CRAFT_STATION_NAMES: Readonly<Record<CraftStationId, string>> = {
     potter: 'Potter’s Wheel',
 };
 
+/** The wardrobe pieces a recipe makes, as en.json names them (`story.wardrobe.*`); the spec checks every one. */
+export const CRAFT_WEARABLE_NAMES: Readonly<Record<string, string>> = {
+    'bloom-crown': 'Bloom crown',
+    'knit-beanie': 'Knit bobble hat',
+    'feather-headband': 'Feather headband',
+    'shell-necklace': 'Shell necklace',
+    'cloth-scarf': 'Woven scarf',
+    'scarf-red': 'Red scarf',
+    'scarf-striped': 'Striped scarf',
+    beanie: 'Beanie',
+    'flower-lei': 'Flower lei',
+    'neck-bandana': 'Neck bandana',
+    'bandana-head': 'Head bandana',
+    'leaf-hat': 'Leaf hat',
+    'pith-helmet': 'Pith helmet',
+    'feather-pin': 'Feather pin',
+    'flower-crown': 'Flower crown',
+    'bell-collar': 'Bell collar',
+    'clover-pin': 'Clover pin',
+    goggles: 'Goggles',
+    'round-glasses': 'Round glasses',
+    'pecha-scarf-look': 'Pecha Scarf look',
+    'defense-scarf-look': 'Defense Scarf look',
+    'power-band-look': 'Power Band look',
+    'special-band-look': 'Special Band look',
+    'zinc-band-look': 'Zinc Band look',
+    'xray-specs-look': 'X-Ray Specs look',
+    'insomniscope-look': 'Insomniscope look',
+    'guild-badge': 'Guild badge',
+    'explorer-hat': 'Explorer hat',
+    'ribbon-bow': 'Ribbon bow',
+};
+
 const recipeOutputName = (recipe: (typeof CRAFT_RECIPES)[number]): string =>
-    recipe.output.kind === 'accessory' ? recipe.output.id : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
+    recipe.output.kind === 'accessory'
+        ? CRAFT_WEARABLE_NAMES[recipe.output.id] ?? recipe.output.id
+        : getItemDef(recipe.output.id)?.name ?? recipe.output.id;
 
 export const STARTER_RECIPES: readonly string[] = starterCraftRecipeIds()
     .map(id => CRAFT_RECIPES.find(recipe => recipe.id === id)!)
@@ -1363,6 +1425,45 @@ export const HAUL_TABLE: WikiTable = {
         materialNames(bands.uncommon),
         materialNames(bands.rare),
     ]),
+};
+
+/**
+ * Every dungeon whose clears can teach a recipe, with each recipe its scrolls
+ * can teach (Discord, 2026-12: "which recipes can drop in which dungeon
+ * specifically"). Read from the pick itself (`scrollRecipesFor`, what
+ * `haulFor` draws from with nothing known yet), so the table cannot list a
+ * recipe the dungeon never teaches. It lists what CAN drop, never the odds of
+ * one. The Pit is no registry dungeon and pays no haul, so it has no row; nor
+ * does a dungeon that could teach nothing.
+ */
+const SCROLL_RECIPES = CRAFT_RECIPES.filter(recipe => recipe.learn === 'scroll');
+
+/**
+ * A scroll recipe as the table names it: what it makes, and when two scroll
+ * recipes make the same thing (String from wool, String from plant fiber),
+ * what this one is made from.
+ */
+export function scrollRecipeName(recipe: (typeof CRAFT_RECIPES)[number]): string {
+    const name = recipeOutputName(recipe);
+    const twins = SCROLL_RECIPES.filter(other => recipeOutputName(other) === name);
+    return twins.length < 2
+        ? name
+        : `${name} (from ${recipe.inputs.map(input => getItemDef(input.itemId)?.name ?? input.itemId).join(' and ')})`;
+}
+
+export const RECIPE_SCROLL_TABLE: WikiTable = {
+    caption: 'The recipes each dungeon’s clears can teach. A clear that teaches one picks it at random from those you do not know yet.',
+    headings: ['Dungeon', 'Kind of place', 'Recipes', 'Which recipes'],
+    rows: DUNGEON_REGISTRY
+        .map(def => ({ def, recipes: scrollRecipesFor(def.themeTags).map(scrollRecipeName) }))
+        .filter(({ recipes }) => recipes.length > 0)
+        .map(({ def, recipes }) => [
+            dungeonName(def.id),
+            def.themeTags.map(sentenceCase).join(', '),
+            String(recipes.length),
+            [...recipes].sort((a, b) => a.localeCompare(b)).join(', '),
+        ]),
+    wholeWords: true,
 };
 
 // ─── Marowak's Colosseum ───
@@ -2490,6 +2591,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `A sleeper wakes on a hit about ${percent(BALANCE.wakeOnHitChance)} of the time. Paralysis skips about ${percent(BALANCE.paralysisSkipChance)} of turns. Confusion sends about ${percent(BALANCE.confusionRedirectChance)} of your actions astray.`,
                 'Being held by Bind, Wrap, a Spider Web or the like stops walking only. You can still attack and use items.',
                 `A speed-up lasts ${BALANCE.travelSpeedBoostTurns} turns and a slow-down ${BALANCE.travelSpeedSlowTurns}.`,
+                `Blinker leaves the leader seeing ${BALANCE.blinkerSightTiles} tile around itself, with no map. A foe or partner with Blinker walks straight the way it faces and attacks whatever blocks it, a wall or its own teammate included, then sets off in a new random direction, as in Explorers of Sky. A Blinker Seed thrown at a foe does this to it.`,
+                `Dropeye, from a Dropeye Seed, leaves the leader seeing only the hallway’s distance around itself even in a lit room: ${BALANCE.dropeyeSightTiles} tiles on a floor with no darkness, that floor’s own distance on a dark one. Its map still works, and an Eyedrop Seed clears it, as in Explorers of Sky.`,
+                'Slip, from a Slip Seed, lets its holder walk on water until the floor ends. Lava and chasms stay closed to it. A Heal Seed or a Lum Berry leaves it, and the other conditions a Pokémon puts on itself, alone.',
             ], table: STATUS_TABLE },
             { title: 'Conditions tied to their source', paragraphs: [
                 'Leech Seed drains only while its planter is in the same room, and ends if the planter leaves or faints. A Bind lasts only while the binder stays next to you.',
@@ -2523,11 +2627,18 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'When boosts stack', paragraphs: [
                 'Every boost to a hit multiplies the damage, so two boosts both count, and the order they come in does not change the result. Only the last step rounds. Battle calculations lists the steps in order.',
                 `Huge Power and Pure Power work as in Explorers of Sky: each physical hit has a ${Math.round(BALANCE.abilities.hugePowerChance * 100)}% chance to land with the Attack it is worked out from half again as high, in either ability slot. Attack stages, a Power Band, the type chart and a critical hit then multiply on top of that, so each one adds to the others.`,
-                'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.',
+                DAMAGE_ABILITY_UNREAD.length > 0
+                    ? 'A Pokémon has both of its abilities at once, and two that change damage both apply, except on the few Pokémon named below.'
+                    : 'A Pokémon has both of its abilities at once, and two that change damage both apply, even two on the same side of a hit: a Porygon-Z’s Adaptability and Download, a Bronzong’s Levitate and Heatproof.',
             ], bullets: [
                 'Aggressor is an IQ skill, not an ability. Its 20% change is in the stats a hit is worked out from, so it multiplies with Huge Power like any other boost. Defender works the same way in the other direction.',
-                `The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`,
-            ], note: `Not yet: ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.`,
+                ...DAMAGE_ABILITY_UNREAD.length > 0
+                    ? [`The damage formula reads one ability from the main series for the attacker and one for the Pokémon hit. A few Pokémon have two that act on the same side, and the second does nothing to damage yet: ${listAnd(DAMAGE_ABILITY_UNREAD.map(unreadSentence))}.`]
+                    : [],
+            ],
+            ...DAMAGE_ABILITY_UNREAD.length > 0
+                ? { note: `Not yet: ${listAnd([...new Set(DAMAGE_ABILITY_UNREAD.map(row => row.ability))])} on the Pokémon listed above.` }
+                : {},
             links: [section('battle', 'Battle calculations: every step of a hit'), section(CALCULATOR_SECTION_ID, 'Damage calculator')] },
         ],
     },
@@ -2591,6 +2702,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             { title: 'Mega stones and evolution items', paragraphs: MEGA_EVOLUTION_TEXT, table: STONE_TABLE,
             difference: 'There is no Key Stone. Only the leader chooses to Mega Evolve, and it lasts the rest of the expedition rather than one battle.',
             links: [section(EVOLUTION_SECTION_ID, 'Evolution items: what each evolves, and where to find it')] },
+            { title: 'Lookalike items', paragraphs: [
+                'A lookalike wears the icon of a real item and has a name one letter or so away from it: an Oren Berry beside an Oran Berry. Its Info text is the real item’s, with “...?” after it, and nothing in the game says what it really does. This table does.',
+                'No lookalike can be found or bought yet.',
+            ], table: LOOKALIKE_TABLE,
+            links: [{ label: 'Lookalike items in Explorers of Sky (Bulbapedia)', href: 'https://bulbapedia.bulbagarden.net/wiki/Lookalike_item' }] },
             { title: 'Keys, deposit boxes and the Link Box', paragraphs: [
                 'A Key opens one sealed staircase. Keys are found on floors, rarely, and Kecleon never sells them.',
                 'A Link Box pays for one link between two moves. The green Kecleon sells them.',
@@ -2637,7 +2753,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
-            ] }, difference: 'Explorers of Sky has no egg moves and a free relearner. Linking costs a Link Box, as in Rescue Team.' },
+            ] }, difference: 'Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
@@ -2684,6 +2800,40 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 iqGapSentence(),
                 'Every skill a Pokémon learns starts on. You can switch any of them off, and back on, from IQ skills in its menu at Chansey’s desk. A skill switched off stays learned but does nothing in dungeons, which helps with ones that get in the way, like Gap Prober and Item Catcher when you pass items around. The Pokémon keeps the choice, and it holds in a party run too.',
             ], table: IQ_TABLE },
+        ],
+    },
+    {
+        id: 'eggs', title: 'Eggs',
+        summary: 'Win an Egg from a job on the board, carry it through dungeons, and hatch it in town.',
+        sources: [
+            'src/app/features/town/lib/eggs/board-egg.ts',
+            'src/app/features/town/lib/eggs/egg-hatch.ts',
+            'src/app/features/town/services/egg-hatch.service.ts',
+            'src/app/shared/lib/records/egg-records.ts',
+        ],
+        topics: [
+            { title: 'Where Eggs come from', paragraphs: [
+                `Some daily jobs on the bulletin board show a “???” reward. About ${percent(EGG_BOARD_CHANCE)} of daily jobs carry an Egg, at any rank. Story jobs and rescues never do.`,
+                'The Pokémon inside is chosen from the base forms of the Pokémon on the floor the job is on, never a legendary, a mythical or Kecleon. Everyone who takes that job gets the same Pokémon.',
+                'A job on an odd floor gives a male and a job on an even floor gives a female, where the Pokémon can be either.',
+            ], difference: 'The same as Explorers of Sky, where Eggs are the reward of jobs listed as “???”. Spinda’s Café has no Juice Bar here, so there are no café Eggs.' },
+            { title: 'One Egg at a time', paragraphs: [
+                'You can hold one Egg. A new Egg goes into your bag, or into the Eggs tab of Kangaskhan Storage when your bag is full. While you hold one, an Egg job says “You can carry only one Egg.” and pays no Egg.',
+                'Move the Egg between your bag and the Eggs tab at Kangaskhan Storage with Take along and Leave here. It never counts against storage space.',
+                'An Egg in your bag is an item like any other when your team faints: it is lost unless you are rescued. The next Egg job gives you a new one.',
+            ] },
+            { title: 'Hatching', paragraphs: [
+                `An Egg hatches once two things are true: it has been carried ${commas(BALANCE.eggs.hatchSteps)} steps through dungeons in your bag, and a daily reset (2:00 AM New York time) has come about a day after it arrived. An Egg that arrives within ${EGG_HATCH_SLACK_MINUTES} minutes after a reset can hatch at the next one; any other Egg waits for the reset after that.`,
+                'Only steps you walk count, never a warp or being knocked back, and only while the Egg is in your bag. The day counts wherever the Egg is. The time is the server’s, so changing your device’s clock does nothing.',
+                'Eggs hatch in town, never in a dungeon. When yours is ready you get a notice back in town, and the Egg’s row at Kangaskhan Storage gets a Hatch button. With a full roster it waits until you make room.',
+            ], difference: 'Explorers of Sky hatches an Egg at Chansey’s Day Care after six to nine days, counted by dungeons left. Here the day and the steps are the owner’s rule.' },
+            { title: 'What hatches', paragraphs: [
+                `The Pokémon hatches at level ${BALANCE.eggs.hatchLevel} and joins your storage. It knows its level-${BALANCE.eggs.hatchLevel} moves, and each empty move slot gets a different egg move from its own list. A Pokémon that already knows four moves gets one egg move in its last slot.`,
+                'Signed in, the Guild Register files it as it hatches, and its coat is the Register’s. A guest’s hatchling, or one the Register cannot file, has a wild recruit’s chance of being shiny.',
+            ], difference: 'The same as Explorers of Sky: level 1 and egg moves from Explorers of Sky’s own lists. Pokémon newer than Explorers of Sky use the mainline lists, and hatch only if they have an egg move.' },
+            { title: 'Egg items', paragraphs: [
+                `${listAnd(EOS_EXCLUSIVE_ITEMS.filter(row => row.group === 'egg').map(row => row.family))} can hatch holding an item made for them, about ${percent(BALANCE.eggs.itemChance)} of the time. A female of a Pokémon that can be male or female never brings one. The item is made to help only the Pokémon it hatched with. These items are not in the game yet, so a hatchling’s item waits and reaches your bag once they are.`,
+            ], difference: 'Explorers of Sky gives no number for this chance, so it is set here.' },
         ],
     },
     {
@@ -2948,7 +3098,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
     {
         id: 'crafting', title: 'Crafting',
         summary: 'Bring home materials, learn recipes, and make tools, furniture and clothes.',
-        sources: ['src/app/shared/config/craft-recipes.config.ts', 'src/app/core/services/craft-bench/crafting.service.ts'],
+        sources: [
+            'src/app/shared/config/craft-recipes.config.ts',
+            'src/app/core/services/craft-bench/crafting.service.ts',
+            'src/app/shared/lib/material-haul/material-haul.ts',
+        ],
         topics: [
             { title: 'Stations', paragraphs: [
                 'Place a station in your house or yard, walk up and choose Craft. The Crafting window has a tab for every station on your plot.',
@@ -2961,10 +3115,16 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The Workshop shelf sells ${WARES_CONFIG.scrollsPerDay} scrolls a day at ${BALANCE.crafting.scrollPrice} Poké each, the same for every player.`,
             ] },
             { title: 'Materials', paragraphs: [
-                `Every clear brings home materials from what that place is made of: wood from a forest, ore from a cave, sand from a desert. It also has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe. The Pit gives none.`,
+                'Every clear brings home materials from what that place is made of: wood from a forest, ore from a cave, sand from a desert. The Pit gives none.',
                 'In a party, everyone gets the same haul.',
                 'You can also buy materials on the Workshop shelf or fish them out of Whiscash Pond.',
             ], table: HAUL_TABLE },
+            { title: 'Recipe scrolls from dungeons', paragraphs: [
+                `Every clear has a ${percent(BALANCE.crafting.haul.scrollChance)} chance to teach you a recipe you do not know yet. The Pit teaches none.`,
+                'Which recipes a dungeon can teach depends on the kinds of place it is, the same kinds as its materials: a recipe turns up where the raw materials it is made from are found. A plank is made from wood, so a recipe that needs planks can come from a forest.',
+                'The table below lists every recipe each dungeon can teach, not the odds of each. A clear that teaches one picks it at random from that dungeon’s recipes you do not know yet, so the fewer you have left there, the likelier each one is. Once you know them all, its clears teach nothing more.',
+                'In a party, a clear that teaches a recipe teaches one to everyone who still has one to learn there, each picked from the recipes they do not know.',
+            ], more: { table: RECIPE_SCROLL_TABLE } },
         ],
     },
     {
@@ -3241,7 +3401,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 `The items move exactly once. If one of you drops out, the trade finishes next time you are both in a party. After ${BALANCE.trade.reclaimAfterDays} days you may take your side back.`,
             ], note: 'Players in Zosma must join one party to trade.' },
             { title: 'Pelipper’s Trade Post', paragraphs: [
-                'The Post at the Landing sells, buys and sends parcels between players. It needs you to be signed in and online.',
+                'The Post, in the Pelipper Post Office on the Guild Grounds, sells, buys and sends parcels between players. Two Pelipper keep it: the postmaster opens it on the Market, the sorter on your Vault. It needs you to be signed in and online.',
                 'Only goods in your Post Vault trade here: what the server put there for you, what you bought at the Post, and what a parcel brought. Your bag, your storage and your team never go in, registered Pokémon included. Withdrawing moves a good into your save for good.',
                 `Your open listings are limited by rank, from ${stallSlotsForTier(RANK_TIERS[0].tier)} to ${stallSlotsForTier(RANK_TIERS[RANK_TIERS.length - 1].tier)}.`,
             ], table: POST_TABLE, difference: 'The Post handles only goods the server itself holds, because it deals with every player in the world. Party trades are between friends, so bag items may change hands.' },

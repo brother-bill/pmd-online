@@ -258,8 +258,8 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     { key: Scenes.Colosseum, world: false },
     /**
-     * The Lampkeepers' Guild's hall (R83), down the Guild Grounds' tree-hut
-     * door. A town map like the districts: the menu, Escape, the clock and
+     * The Lampkeepers' Guild's hall (R83), down the guild's stairs in the
+     * square (doc 87 §3). A town map like the districts: the menu, Escape, the clock and
      * ghosts. Its presence is a `zone` location whose `zoneId` is
      * `guild-hall` (`GUILD_HALL_ZONE_ID`), the region maps' shape, because a
      * presence tag of its own is a `pmd-contracts` change
@@ -269,6 +269,21 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
      */
     {
         key: Scenes.GuildHall,
+        world: true,
+        townClock: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
+    /**
+     * The Pelipper Post Office (doc 87 §2), behind the Guild Grounds'
+     * Pelipper door: the guild hall's shape for the reason given there. A
+     * `zone` location whose `zoneId` is `post-office` (`POST_OFFICE_ZONE_ID`),
+     * named on a party card by its `placeKey`.
+     */
+    {
+        key: Scenes.PostOffice,
         world: true,
         townClock: true,
         presence: 'zone',

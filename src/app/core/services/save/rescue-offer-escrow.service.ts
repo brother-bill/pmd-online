@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { isRescueGiftItemId } from '@singularity/pmd-contracts';
+import { isRescueGiftItem } from '../../../shared/lib/items/rescue-gift';
 import { DatabaseService } from '../database/database.service';
 import type { PmdRunState } from '../database/database.service';
 import { LoggerService } from '../logger/logger.service';
@@ -27,7 +27,7 @@ export interface RescueOfferChoice {
  *
  * - `unchanged`: the SOS already offers that (or offers nothing, and nothing was asked for).
  * - `not-owned`: the item is no longer where the choice said it was.
- * - `not-giftable`: not an item a rescue may carry (`isRescueGiftItemId`).
+ * - `not-giftable`: not an item a rescue may carry (`isRescueGiftItem`).
  * - `no-sos`: no frozen run with that settlement is waiting for a rescue.
  * - `lost-save`: the save changed hands (another account, a restore) mid-write.
  */
@@ -62,7 +62,7 @@ export function takeOneFromBag(
 export function bagOfferOptions(inventory: PmdRunState['inventory']): RescueOfferOption[] {
     const counts = new Map<string, number>();
     for (const stack of inventory) {
-        if (stack.sticky || stack.count <= 0 || !isRescueGiftItemId(stack.itemKey)) continue;
+        if (stack.sticky || stack.count <= 0 || !isRescueGiftItem(stack.itemKey)) continue;
         counts.set(stack.itemKey, (counts.get(stack.itemKey) ?? 0) + stack.count);
     }
     return [...counts].map(([itemId, count]) => ({ itemId, from: 'bag', count }));
@@ -124,7 +124,7 @@ export class RescueOfferEscrowService {
         const collections = await this.db.collections();
         const storage = await collections.pmdStorage.find().exec();
         const stored: RescueOfferOption[] = storage
-            .filter(row => row.qty > 0 && isRescueGiftItemId(row.itemId))
+            .filter(row => row.qty > 0 && isRescueGiftItem(row.itemId))
             .map(row => ({ itemId: row.itemId, from: 'storage', count: row.qty }));
         return [...bagOfferOptions(inventory), ...stored];
     }
@@ -141,7 +141,7 @@ export class RescueOfferEscrowService {
     ): Promise<RescueOfferResult> {
         const settlement = state.collapseSettlementId;
         if (!settlement) return 'no-sos';
-        if (choice && !isRescueGiftItemId(choice.itemId)) return 'not-giftable';
+        if (choice && !isRescueGiftItem(choice.itemId)) return 'not-giftable';
         const result = await this.db.withSaveMutation(this.db.saveGeneration, accountActive, async owned => {
             await this.reconcileOwned(owned);
             const collections = await this.db.collections();

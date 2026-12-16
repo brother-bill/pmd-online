@@ -1,4 +1,4 @@
-import { ITEM_REGISTRY, LINK_BOX_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, WATERING_CAN_ID } from '../../config/item-registry';
+import { EGG_ITEM_ID, ITEM_REGISTRY, LINK_BOX_ITEM_ID, POKE_MONEY_ITEM_ID, SEALED_KEY_ITEM_ID, WATERING_CAN_ID } from '../../config/item-registry';
 import type { ItemCategoryId } from '../../config/item-registry';
 import { isTradeable, TRADE_CATEGORY_RULES, type TradeRule } from './item-trade';
 
@@ -21,6 +21,7 @@ const EXPECTED: Record<ItemCategoryId, TradeRule> = {
     tool: 'never',
     key: 'never',
     box: 'never',
+    egg: 'never',
 };
 
 describe('TRADE_CATEGORY_RULES', () => {
@@ -48,8 +49,9 @@ describe('isTradeable', () => {
         expect(isTradeable(POKE_MONEY_ITEM_ID)).toBe(false);
     });
 
-    it('refuses key items, the deposit box and tools', () => {
+    it('refuses key items, the deposit box, tools and the Egg', () => {
         expect(isTradeable(SEALED_KEY_ITEM_ID)).toBe(false);
+        expect(isTradeable(EGG_ITEM_ID)).toBe(false);
         expect(isTradeable(LINK_BOX_ITEM_ID)).toBe(false);
         expect(isTradeable(WATERING_CAN_ID)).toBe(false);
         const box = Object.values(ITEM_REGISTRY).find(def => def.category === 'box');

@@ -25,6 +25,9 @@ import { TownItemUseDialogComponent } from '../town-item-use-dialog/town-item-us
 import { tmItemId } from '../../../../../shared/config/item-registry';
 import { logText } from '../../../../../../testing/log-text';
 import { InputDeviceService } from '../../../../../core/services/input/input-device.service';
+import { EggService } from '../../../services/egg.service';
+import { ServerClock } from '../../../../../core/services/clock/server-clock.service';
+import type { PmdEgg } from '../../../../../shared/lib/records/egg-records';
 
 /**
  * jsdom has no layout, so `appPmdIconGrid` cannot measure a window and the
@@ -45,6 +48,26 @@ const STORED = [
     { itemId: 'reviver-seed', qty: 2, lockedQty: 4 },
 ];
 
+/** The player's Egg as each test arranges it; none by default. */
+let waitingEgg: PmdEgg | null = null;
+
+function egg(patch: Partial<PmdEgg> = {}): PmdEgg {
+    return {
+        id: 'mission:m1:egg',
+        species: 'pichu',
+        gender: 'M',
+        floor: 3,
+        receivedAt: null,
+        place: 'storage',
+        steps: 120,
+        state: 'waiting',
+        rosterId: null,
+        itemId: null,
+        hatchedAt: null,
+        ...patch,
+    };
+}
+
 describe('StorageDialogComponent', () => {
     /**
      * Desktop-landscape by default — every query answers false, which is what
@@ -55,6 +78,7 @@ describe('StorageDialogComponent', () => {
 
     beforeEach(async () => {
         media = new FakeMediaMatcher();
+        waitingEgg = null;
         await TestBed.configureTestingModule({
             imports: [StorageDialogComponent],
             providers: [
@@ -92,6 +116,15 @@ describe('StorageDialogComponent', () => {
                 },
                 { provide: SyncService, useValue: { markDirty: vi.fn() } },
                 { provide: ItemGrantService, useValue: { offerRoomFor: async () => false, drain: async () => [] } },
+                {
+                    provide: EggService,
+                    useValue: {
+                        stampArrival: vi.fn(async () => waitingEgg),
+                        waiting: vi.fn(async () => waitingEgg),
+                        takeAlong: vi.fn(async () => 'bag'),
+                        leaveHere: vi.fn(async () => true),
+                    },
+                },
             ],
         }).compileComponents();
     });
@@ -296,12 +329,13 @@ describe('StorageDialogComponent', () => {
      * The travelling Pokémon (doc 46) were this counter's third tab until
      * the owner moved them to Chansey's Team Register (2026-12-06): they are
      * Pokémon, and Kangaskhan's counter keeps items. The pane's own spec and
-     * the register's cover the tab where it is now.
+     * the register's cover the tab where it is now. Its third tab is the
+     * Eggs tab (doc 91 §3.4).
      */
-    it("keeps items only: Bag and Storage, no travelling Pokémon tab", async () => {
+    it("keeps items and the Egg: Bag, Storage and Eggs, no travelling Pokémon tab", async () => {
         const el = await render();
         const tabs = [...el.querySelectorAll('[role="tab"]')].map(tab => tab.textContent!.trim());
-        expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault']);
+        expect(tabs).toEqual(['story.storage.bag', 'story.storage.vault', 'story.storage.eggs.tab']);
         expect(el.querySelector('app-travelling-pokemon-pane')).toBeNull();
     });
 
@@ -1594,6 +1628,171 @@ describe('StorageDialogComponent', () => {
         });
     });
 
+    describe('the Eggs tab (doc 91 §3.4, §9)', () => {
+        beforeEach(() => {
+            TestBed.overrideProvider(TranslateService, { useValue: { instant: logText } });
+        });
+
+        const eggService = () => TestBed.inject(EggService) as unknown as Record<'takeAlong' | 'leaveHere' | 'stampArrival', ReturnType<typeof vi.fn>>;
+
+        async function openEggs(el: HTMLElement): Promise<void> {
+            el.querySelector<HTMLButtonElement>('[role="tab"]:nth-child(3)')!.click();
+            await settle();
+        }
+
+        function texts(el: HTMLElement, selector: string): string[] {
+            return [...el.querySelectorAll(selector)].map(node => node.textContent!.trim());
+        }
+
+        it('says so when no Egg is waiting, with no search or filter over it', async () => {
+            const el = await render();
+            await openEggs(el);
+            const tab = el.querySelector('[role="tab"][aria-selected="true"]')!;
+            expect(tab.textContent!.trim()).toBe('Eggs');
+            const panel = el.querySelector('.eggs-pane')!;
+            expect(panel.getAttribute('role')).toBe('tabpanel');
+            expect(panel.getAttribute('aria-labelledby')).toBe(tab.id);
+            expect(texts(el, '.egg-empty')).toEqual(['No Egg is waiting here.']);
+            expect(el.querySelector('.egg-take')).toBeNull();
+            expect(el.querySelector('.finders')).toBeNull();
+            expect(el.querySelector('.grid')).toBeNull();
+            expect(el.querySelector('.deposit-bag')).toBeNull();
+        });
+
+        it('shows the stored Egg in words and counts it on the tab', async () => {
+            waitingEgg = egg();
+            const el = await render();
+            expect(el.querySelector('[role="tab"]:nth-child(3)')!.textContent).toContain('1');
+            await openEggs(el);
+            expect(texts(el, '.egg-name')).toEqual(['Egg']);
+            expect(texts(el, '.egg-state')).toEqual(['Walked 120 of 250 steps', 'Waiting to hear the time']);
+            expect(texts(el, '.egg-note')).toEqual(['Steps only count in your bag.']);
+            const take = el.querySelector<HTMLButtonElement>('.egg-take')!;
+            expect(take.hasAttribute('libgamebtn')).toBe(true);
+            expect(take.textContent!.trim()).toBe('Take along');
+            expect(take.getAttribute('aria-label')).toBe('Take the Egg along in your bag');
+            // The arrival is stamped as the dialog reads it (§2.1).
+            expect(eggService().stampArrival).toHaveBeenCalled();
+        });
+
+        it("draws EG-8's Egg, and the Egg's item icon when that cannot be loaded", async () => {
+            waitingEgg = egg();
+            const el = await render();
+            await openEggs(el);
+            const art = el.querySelector<HTMLImageElement>('.egg-art img.egg-tab-art')!;
+            expect(art.getAttribute('src')).toMatch(/feature\/eggs\/v1\/egg\.png$/);
+            expect(art.getAttribute('alt')).toBe('');
+            expect(el.querySelector('.egg-art')!.getAttribute('aria-hidden')).toBe('true');
+            art.dispatchEvent(new Event('error'));
+            await settle();
+            expect(el.querySelector('.egg-art img.egg-tab-art')).toBeNull();
+            expect(el.querySelector('.egg-art app-item-icon')).not.toBeNull();
+        });
+
+        it('says when the stored Egg can hatch, in the player\'s own time', async () => {
+            waitingEgg = egg({ receivedAt: Date.parse('2026-12-15T14:00:00Z'), steps: 250 });
+            const el = await render();
+            await openEggs(el);
+            const lines = texts(el, '.egg-state');
+            expect(lines[0]).toBe('Walked 250 of 250 steps');
+            expect(lines[1]).toMatch(/^Can hatch from \S/);
+            // Not yet on the trusted clock: no Hatch (doc 91 §2.3).
+            expect(el.querySelector('.egg-hatch')).toBeNull();
+        });
+
+        it('gives a ready Egg Hatch, on the trusted clock past its roll (doc 91 §2.3)', async () => {
+            TestBed.overrideProvider(ServerClock, {
+                useValue: { now: () => new Date('2026-12-17T08:00:00Z'), trusted: () => true },
+            });
+            waitingEgg = egg({ receivedAt: Date.parse('2026-12-15T14:00:00Z'), steps: 250 });
+            const el = await render();
+            await openEggs(el);
+            expect(texts(el, '.egg-state')).toEqual(['Ready to hatch!']);
+            const hatch = el.querySelector<HTMLButtonElement>('.egg-hatch')!;
+            expect(hatch.hasAttribute('libgamebtn')).toBe(true);
+            expect(hatch.textContent!.trim()).toBe('Hatch');
+            expect(hatch.getAttribute('aria-label')).toBe('Hatch the Egg');
+        });
+
+        it('Take along moves the Egg into the bag and says so', async () => {
+            waitingEgg = egg();
+            const sync = TestBed.inject(SyncService);
+            const el = await render();
+            await openEggs(el);
+            eggService().takeAlong.mockImplementation(async () => {
+                waitingEgg = egg({ place: 'bag' });
+                return 'bag';
+            });
+            el.querySelector<HTMLButtonElement>('.egg-take')!.click();
+            await settle();
+            expect(eggService().takeAlong).toHaveBeenCalledTimes(1);
+            expect(sync.markDirty).toHaveBeenCalledWith({ soon: true });
+            expect(texts(el, '.notice')).toEqual(['The Egg is in your bag now.']);
+            expect(texts(el, '.egg-empty')).toEqual(['No Egg is waiting here.']);
+            expect(texts(el, '.egg-elsewhere')).toEqual(['Your Egg is in your bag.']);
+            // The button went with the Egg: focus is on the tab's words.
+            expect(document.activeElement).toBe(el.querySelector('.egg-empty'));
+        });
+
+        it('a full bag offers the make-room panel once, then says it is full', async () => {
+            waitingEgg = egg();
+            const offer = vi.spyOn(TestBed.inject(ItemGrantService), 'offerRoomFor').mockResolvedValue(true);
+            eggService().takeAlong.mockResolvedValue('full');
+            const el = await render();
+            await openEggs(el);
+            el.querySelector<HTMLButtonElement>('.egg-take')!.click();
+            await settle();
+            expect(offer).toHaveBeenCalledExactlyOnceWith('egg', 1, 'storage');
+            expect(eggService().takeAlong).toHaveBeenCalledTimes(2);
+            expect(texts(el, '.notice')[0]).toContain('Your bag has no free slot');
+            expect(el.querySelector('.egg-take')).not.toBeNull();
+        });
+
+        it("the bag's Egg is a tile with its state, whose one move is Leave here", async () => {
+            waitingEgg = egg({ place: 'bag', steps: 30 });
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
+                ...BAG,
+                { itemId: 'egg', qty: 1, stickyQty: 0 },
+            ]);
+            const deposit = vi.spyOn(TestBed.inject(SaveService), 'depositToStorage');
+            const el = await render();
+            const eggCell = cells(el)[2].querySelector('button')!;
+            expect(eggCell.getAttribute('aria-label')).toContain('Egg, ×1 · Walked 30 of 250 steps · Waiting to hear the time');
+            await openCell(el, 2);
+            expect(actions(el).map(button => button.textContent!.trim())).toEqual(['Leave here']);
+            expect(actions(el)[0].getAttribute('aria-label')).toBe('Leave the Egg here with Kangaskhan');
+            actions(el)[0].click();
+            await settle();
+            expect(eggService().leaveHere).toHaveBeenCalledTimes(1);
+            expect(deposit).not.toHaveBeenCalled();
+            expect(texts(el, '.notice')[0]).toContain('keep your Egg safe');
+        });
+
+        it('never unpacks the Egg with the whole bag', async () => {
+            waitingEgg = egg({ place: 'bag' });
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([
+                { itemId: 'egg', qty: 1, stickyQty: 0 },
+            ]);
+            const el = await render();
+            // The bag holds nothing else, so there is nothing to unpack.
+            expect(el.querySelector<HTMLButtonElement>('.deposit-bag')!.disabled).toBe(true);
+        });
+
+        it('an Egg item with no waiting Egg has nothing to leave', async () => {
+            vi.spyOn(TestBed.inject(SaveService), 'getBag').mockResolvedValue([{ itemId: 'egg', qty: 1, stickyQty: 0 }]);
+            const el = await render();
+            await openCell(el, 0);
+            expect(actions(el)[0].disabled).toBe(true);
+        });
+
+        it('the home chest has no Eggs tab', async () => {
+            TestBed.overrideProvider(DIALOG_DATA, { useValue: { scope: 'home' } });
+            waitingEgg = egg();
+            const el = await render();
+            expect(texts(el, '[role="tab"]')).toEqual(['Your bag', 'In storage']);
+        });
+    });
+
     describe('the home chest (doc 58 §3.2)', () => {
         /**
          * Real registry ids this time, because the scope is decided by the
@@ -1736,14 +1935,14 @@ describe('StorageDialogComponent', () => {
             expect(el.querySelector('.elsewhere')).toBeNull();
         });
 
-        it("leaves Kangaskhan's counter reaching everything: every limit, both item tabs", async () => {
+        it("leaves Kangaskhan's counter reaching everything: every limit, both item tabs and the Eggs tab", async () => {
             useScope(undefined);
             const save = TestBed.inject(SaveService);
             const bulk = vi.spyOn(save, 'depositBagToStorage');
             const confirm = vi.spyOn(TestBed.inject(DialogService), 'confirm').mockResolvedValue(true);
             const el = await render();
             expect(el.querySelector('h2.title')!.textContent!.trim()).toBe('story.storage.kangaskhan.title');
-            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(2);
+            expect(el.querySelectorAll('[role="tab"]')).toHaveLength(3);
             expect([...el.querySelector<HTMLSelectElement>('.filter-input')!.options].map(o => o.value)).toEqual([
                 'all', 'dungeon', 'held', 'materials', 'crafting', 'furniture',
             ]);

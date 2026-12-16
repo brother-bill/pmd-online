@@ -47,6 +47,15 @@ describe('town item use — which items', () => {
         expect(rows[0].fact).toEqual(logLine('story.town_use.fact.iq_many', { iq: 990, gain: 5, count: 2, after: 999 }));
     });
 
+    it('a lookalike has no use in town, and a held one is given like any held item (doc 06 §3.12)', () => {
+        for (const id of ['oren_berry', 'mix_elixir', 'gravelyrock', 'gone_pebble', 'via_seed', 'reviser_seed', 'dough_seed']) {
+            expect(townUseKind(def(id)), id).toBeNull();
+        }
+        // The Wander Gummi is no Gummi: it raises no IQ.
+        expect(townUseKind(def('wander_gummi'))).toBeNull();
+        for (const id of ['gaggle_specs', 'no_slip_cap', 'yray_specs']) expect(townUseKind(def(id)), id).toBe('give');
+    });
+
     it('everything a run is about stays a dungeon item', () => {
         // HP, belly, PP, a seed, an orb, a vitamin: nothing in town to act on
         // or outside this request.

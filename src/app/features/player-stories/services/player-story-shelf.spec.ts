@@ -10,6 +10,7 @@ import { NO_PLAYER_STORY_SHELF, PLAYER_STORY_SHELF, SceneLedgerService } from '.
 import { TEMPLATE_PACK_ID, packTemplates } from '../lib/templates';
 import { MemoryRowBackend, type PlayerStoriesRowBackend } from './player-stories-db';
 import { PACK_ID_A as ID_A, PACK_ID_B as ID_B, packRowOf as rowOf, scenePack } from './player-stories.testing';
+import { StoryImportDialogComponent, type StoryImportResult } from '../ui/dialog/story-import-dialog/story-import-dialog.component';
 import { PlayerStoryShelfService } from './player-story-shelf';
 import { LazyPlayerStoryShelf, PLAYER_STORY_SHELF_LOADER, providePlayerStoryShelf } from './player-story-shelf.lazy';
 import { PLAYER_STORY_PACK_BACKEND } from './player-story.store';
@@ -35,6 +36,8 @@ function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend(),
     const closed = new Subject<void>();
     const ledger = { memory: vi.fn(async () => memory) };
     const openDialog = vi.fn(() => ({ closed }));
+    const importClosed = new Subject<StoryImportResult | undefined>();
+    const open = vi.fn(() => ({ closed: importClosed }));
     const play = vi.fn(async (): Promise<ScenePackPlayOutcome> => PLAYED);
     TestBed.configureTestingModule({
         providers: [
@@ -43,13 +46,13 @@ function setup(backend: PlayerStoriesRowBackend | null = new MemoryRowBackend(),
             { provide: PLAYER_STORY_SHELF_LOADER, useValue: async () => TestBed.inject(PlayerStoryShelfService) },
             { provide: PLAYER_STORY_PACK_BACKEND, useValue: backend },
             { provide: CrashReportService, useValue: { captureMessage: vi.fn() } },
-            { provide: DialogService, useValue: { openDialog } },
+            { provide: DialogService, useValue: { openDialog, open } },
             { provide: ScenePackPlayerService, useValue: { play } },
             { provide: SceneLedgerService, useValue: ledger },
             { provide: TranslateService, useValue: { translations: { en: EN_PACK }, getTranslation: () => of(EN_PACK) } },
         ],
     });
-    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed, play, ledger };
+    return { shelf: TestBed.inject(PLAYER_STORY_SHELF), backend, openDialog, closed, play, ledger, open, importClosed };
 }
 
 describe('PLAYER_STORY_SHELF', () => {
@@ -62,6 +65,7 @@ describe('PLAYER_STORY_SHELF', () => {
         expect(await shelf.play(ID_A)).toBe('unavailable');
         expect(await shelf.templates()).toEqual([]);
         expect(await shelf.fromTemplate('two-friends')).toBe('missing');
+        expect(await shelf.importStory()).toBeNull();
     });
 
     it('is the feature\'s lazy stand-in once provided, which answers as the shelf service once loaded', async () => {
@@ -230,6 +234,26 @@ describe('PLAYER_STORY_SHELF', () => {
             expect(await shelf.fromTemplate('lines:act3.chime')).toBe('missing');
             expect(await shelf.fromTemplate('no-such-template')).toBe('missing');
             expect(openDialog).not.toHaveBeenCalled();
+        });
+    });
+
+    describe('import (doc 90 §7, PS-10)', () => {
+        it('opens the importer and resolves with the title of the story it kept', async () => {
+            const { shelf, open, importClosed } = setup();
+            const importing = shelf.importStory();
+            await vi.waitFor(() => expect(open).toHaveBeenCalledWith(StoryImportDialogComponent));
+            importClosed.next({ title: { text: 'The lantern' } });
+            importClosed.complete();
+            expect(await importing).toEqual({ imported: { text: 'The lantern' } });
+        });
+
+        it('resolves with nothing when the importer closed without keeping a story', async () => {
+            const { shelf, open, importClosed } = setup();
+            const importing = shelf.importStory();
+            await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(1));
+            importClosed.next(undefined);
+            importClosed.complete();
+            expect(await importing).toBeNull();
         });
     });
 });

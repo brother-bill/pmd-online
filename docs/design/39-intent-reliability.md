@@ -18,8 +18,9 @@ the sequenced floor outbox, ordered watermark, dedupe, retry bound and
 host-migration state described in §2.2–§2.9. The §2.12 sync chip and
 give-up line (Q1, Q2) landed on 2026-10-07 — see the note at the head of
 §2.12. Move-path collapsing (§4 step 8) landed on 2026-12-14 — see the
-note at the head of §2.5.1. The Q3 refund beyond the Reviver Seed
-(step 11) is not built; it is under Open items.
+note at the head of §2.5.1. The Q3 refund (step 11) is built for the
+Reviver Seed (2026-11-18) and for thrown and dropped items (2026-12-15,
+#6482): see the note at the head of §2.12 and the §3.1 rows.
 Measurements and remaining uncertainty are recorded in
 `records/audit/2026-09-25-coop-intent-delivery.md`.
 
@@ -723,7 +724,17 @@ Three decisions, all of them "tell the player quietly, never block them".
 > for the Reviver Seed (2026-11-18, doc 55 §4.6):** it comes back when the
 > revive could not be queued, when a snapshot retires it with the body
 > still down, or when the floor ends with it still in the outbox, never at
-> the give-up itself.
+> the give-up itself. **Re-decided and built for thrown and dropped items
+> (owner 2026-12-15, #6482):** an item comes back only when the intent it
+> rode never reached the host. That is an intent that could not be queued,
+> a host-resolved throw the host refused, or one still in the outbox when
+> the floor ends (`FloorSyncService.takeUnsentItems`, read just before
+> `stopFloor`, and before the bag is saved by a run's end or a Rest).
+> Never at the give-up and never on `BALANCE.strikeOutcomeTimeoutMs`,
+> for the Seed's reason. One `dungeon.log.mp.refunded` line per refund,
+> and `dungeon.log.mp.refund-full` when the bag cannot take it back. The
+> `consumableRef` pairing below was not built: each item rides one intent
+> (§3.1), so there is nothing to pair.
 
 **Q1 — a sync chip while the outbox is non-empty.** Option (c): a subtle
 indicator, no modal, no input gate.
@@ -782,10 +793,12 @@ keyed log line** (`dungeon.log.mp.refunded`, param = the item name from the
 registry) — **not a dialog**, not a modal, nothing to dismiss. A refund is
 good news; it should cost the player one glance, not a click.
 
-Double-refund protection: a thrown item produces two intents (`throwItem`,
-then `itemHitPeer`) for one object, so both carry the same local
-`consumableRef` and the refund is keyed on it — at most one refund per
-object, whichever of the pair gives up first.
+Double-refund protection, as proposed: a thrown item produces two intents
+(`throwItem`, then `itemHitPeer`) for one object, so both carry the same
+local `consumableRef` and the refund is keyed on it — at most one refund per
+object, whichever of the pair gives up first. As built (2026-12-15) there is
+no pair: the sheet-less `throwItem` is a cue that carries no item, and the
+item rides exactly one intent (§3.1).
 
 ### §2.13 What does not change
 
@@ -846,11 +859,11 @@ player bank actions, which is less fair than losing one).
 | `move` | **lost** | Nothing was consumed. `reconcileSelfPosition` puts the body where shared state says it is. |
 | `attack` | **lost** | A turn, not an object. The swing was played locally once (§2.5's no-replay rule keeps it once); refunding the action would hand a laggy player a free turn. |
 | `wait` | **lost** | Nothing to give back. |
-| `throwItem` | **refund the item** | It left the bag and no one — not even the floor — ever saw it. Keyed on `consumableRef` so the paired `itemHitPeer` cannot refund it twice. |
-| `itemHitPeer` | **refund, unless its `throwItem` already did** | Same object, one refund. If the throw was acked but the hit report was not, the item is genuinely gone and the target got nothing: that is the case this row pays back. |
+| `throwItem` | **nothing at give-up; refund if it never reaches the host** (built 2026-12-15, #6482) | Only a host-resolved throw (doc 55 ticket 8, sent with the thrower's sheet) carries the item, out of the bag at decision time. A refusal, or a throw that could not be sent, puts it back in `ItemUseHandler.throwViaHost` with `mp.refunded` (`mp.refund-full` when the bag is full). One still in the outbox when the floor ends is refunded by the scene. A lost outcome is not refunded there: a late outcome still lands. The sheet-less `throwItem` is a cue for the other screens and carries no item, so the `consumableRef` pairing is dropped: each item rides one intent, the hit or the drop the throw ends in. |
+| `itemHitPeer` | **nothing at give-up; refund if it never reaches the host, when the hit carries the item** (built 2026-12-15) | The first teammate a locally resolved supportive throw reaches carries the item (`PEER_ITEM_HIT`'s `fromBag`, `reportItemHitPeer`'s `owed`). A second teammate down a piercing line does not, and nor does a teammate beside a host-resolved throw, whose own intent carries it. Refunded when it could not be queued, or the floor ends with it in the outbox. |
 | `claimItem` | **roll back the pickup** | The item was never ours. Today's `onClaimRejected` path (`:1084-1092`) reused verbatim — the tile keeps its item. |
 | `reviveTeammate` | **refund the Seed** | Owner Q3, named explicitly. The teammate is still down and the Seed did nothing. |
-| `dropItem` | **refund the item** | It left the bag and materialized on no floor. |
+| `dropItem` | **nothing at give-up; refund if it never reaches the host, when it left our bag** (built 2026-12-15) | Only a drop marked `fromBag` on `ITEM_DROPPED`: the full-bag swap, the leader's Trip-trap fall, a thrown item's landing or hand-off, a host throw's landing, the debug drop. Never the Collector's box, a sold ware or a shop return. The scene takes it off its own floor first. That is required: `reconcileFloorItems` never removes a local item the ledger lacks, and the host grants a claim on a tile with no ledger entry, so a copy left lying is a duplicate. One that could not be queued is refunded at once, or left where it fell when the bag is full (and a hand-off sends no cue). One still in the outbox at the floor's end is refunded while it still lies on our board (gone means we picked it up again). |
 | `attackHitPeer` | **lost** | No consumable; a report about damage the attacker already resolved locally. |
 | `defeatEnemy` | **lost** | A report. The enemy is dead on our screen and alive elsewhere until the snapshot heals it — which the give-up already requests. |
 | `damageEnemy` | **lost** | A report. Heals at the next `enemyHpSet`. |
@@ -885,7 +898,7 @@ verification checklist (`CLAUDE.md`).
 | 8 | **Supersede `move` with `via` (§2.5.1).** `via?: GridPos[]` on the intent and on `peerMoved`; the outbox collapses only non-spending steps, bounded at 8, and queues past that; `onPeerStepped` replays `via` in order before the landing tile. | `floor-sim.spec.ts`: three collapsed free-roam steps produce one `peerMoved` carrying two `via` tiles, one spend, and a hash identical to three separate steps. `floor-sync.service.spec.ts`: `onPeerStepped` fires once per `via` tile, in order, then the landing tile — the Monster-House guard; a spending step is never collapsed. | ~4 |
 | 9 | **Migration + fingerprint.** `intentSeen` mixed into `floorStateHash` (conditionally); migration specs; a `__pmdTestApi.setIntentLoss()` hook behind `?debug` plus an `mp-two-clients.mjs --intent-loss <pct>` scenario **for humans and CI**, not for unattended agents. | `floor-sim.spec.ts`: build host A, migrate to B via `resumeFrom`, assert B dedupes an intent A already applied, and that a `hostChanged` re-anchor which truncates events also regresses `intentSeen` so the sender's resend is re-applied exactly once. The two-client scenarios (`--walk --intent-loss 30`, `--kill-host --intent-loss 20`, plus the existing `--items` / `--dupe-probe`) are a deploy-gate check, run where e2e is run. | ~4 |
 | 10 | **What the player sees (§2.12).** `floorSync.outboxPending` signal; sync chip in `party-sidebar.component.ts` behind a 2 s hold; give-up banner reusing the floor-banner chrome; `story.party.syncing*` and `dungeon.log.mp.*` keys in en/es/ja. | Component spec: chip hidden below 2 s, shown above it, gone on drain; `role="status"` + `aria-live="polite"` present; the solo branch never renders it. `pnpm run validate:story-keys`. A spec asserting **no control's disabled state changes while the chip is up** — the "never blocks input" promise, tested rather than asserted in prose. | ~4 |
-| 11 | **Refunds (§3.1).** `consumableRef` pairing; refund-on-give-up and refund-on-refusal for the five refunding kinds; one keyed log line each. | `floor-sync.service.spec.ts`: a given-up `reviveTeammate` returns the Seed exactly once; a thrown item refunds once across both of its intents, never twice; a *refused* (acked, no event) revive also refunds; a lost `attack` refunds nothing. | ~4 |
+| 11 | **Refunds (§3.1).** Built 2026-12-15 without the pairing (#6482, §2.12's note). `consumableRef` pairing; refund-on-give-up and refund-on-refusal for the five refunding kinds; one keyed log line each. | `floor-sync.service.spec.ts`: a given-up `reviveTeammate` returns the Seed exactly once; a thrown item refunds once across both of its intents, never twice; a *refused* (acked, no event) revive also refunds; a lost `attack` refunds nothing. | ~4 |
 | 12 | **The table channel and the dojo lobby (F6, §2.10 + §2.11).** Same helpers into `TableIntentEnvelope` / `TableState` / `TableHost` / `TableSessionService`; `sparRdy` / `dojoStart` seq + `sparAck` + opener resends; `sparArrivals` blocks the forfeit sweep for a never-arrived seat; abort-and-refund replaces the forfeit. | `table-sim.spec.ts`: a dropped table `move` is resent and the table does not stall (today's F6 repro); a duplicate `addNpc` seats one NPC. `dojo-session.service.spec.ts`: an unacked `dojoStart` resends, then aborts — ticket credited, `SparBettingService.cancel()` called, **no dojo record written**. `floor-sync.service.spec.ts`: a seat still in `sparArrivals` with no floor presence is never forfeited by the sweep. | ~6 |
 
 Sequencing notes: 1 and 2 are independent of each other and of everything
@@ -1050,19 +1063,30 @@ design creates, free, for someone else to use.
 
 ## Open items
 
-Checked against the code on 2026-12-14. Steps 1 to 8, 10 and 12 of §4
+Checked against the code on 2026-12-15. Steps 1 to 8 and 10 to 12 of §4
 are built, and step 9's fingerprint (`floorStateHash` mixes `intentSeen`),
 loss hook and `--intent-loss` scenario;
 this is what the design still leaves undone.
 
 - #6481 done **Supersede `move` with `via`** (§2.5.1, §4 step 8, Q7).
   Built 2026-12-14; see the note at the head of §2.5.1.
-- #6482 **The Q3 refund for the other consumables** (§2.12, §3.1, §4
-  step 11). Only the Reviver Seed comes back (doc 55 §4.6). A thrown or
-  dropped item whose intent the host refused, or that never reached it, is
-  not refunded: there is no `consumableRef` and no `dungeon.log.mp.refunded`
-  line. §2.12 says Q3's premise changed (a give-up no longer drops a
-  payload), so the rule for these kinds is re-decided before it is built.
+- #6482 done **The Q3 refund for the other consumables** (§2.12, §3.1, §4
+  step 11). Built 2026-12-15 by the owner's rule: a thrown or dropped item
+  whose intent never reached the host comes back, with one
+  `dungeon.log.mp.refunded` line per refund (`refund-full` when the bag is
+  full). See the §3.1 rows.
+- none (owner 2026-12-15 scoped refunds to intents that never reached the host)
+  **The host's silent refusal of `dropItem` / `itemHitPeer`.** A host that
+  receives one and drops it without an event (no such teammate on the
+  floor, a tile it will not take) has acknowledged it, so nothing is
+  refunded and nothing tells the sender: the item is gone.
+- none (owner 2026-12-15 scoped refunds to intents that never reached the host)
+  **A snapshot-retired host throw whose landing item is never put down.** A
+  host-resolved throw that met nothing lands where its outcome says, and
+  only its thrower puts the item down (`thrownItemRestingAt`). When a
+  snapshot covers the throw's seq before that outcome reaches the thrower,
+  the throw reached the host, so nothing is refunded, and the item is on
+  no floor.
 - #6483 **The lossy-channel scenario as a deploy-gate check** (§4 step 9,
   doc 10's Definition of done M8). Both halves are built (2026-12-14):
   `__pmdTestApi.setIntentLoss(pct)` (`PartySessionService.useTestIntentLoss`,

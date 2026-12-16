@@ -11,7 +11,7 @@ import { NORTH_HUB_SPAWN } from '../../config/town-arrivals';
  * Doc 32 §1 measured the square's clutter and §3 decided where each knot
  * goes; these are the rows that left — seven of the original eight, since the
  * owner's 2026-09-15 playtest sent Chansey's register home to the square and
- * left the tree-hut door behind as `guildhall`. Nothing here is a coordinate
+ * left the Pelipper building's door behind (`postoffice` since doc 87 §2). Nothing here is a coordinate
  * typed against a screenshot: every row names a point on `north.json`'s own
  * "Stations" object layer (the painted maps ship their anchors, unlike the
  * square), and `x`/`y` are only the fallback for a map that loses one.
@@ -27,15 +27,17 @@ import { NORTH_HUB_SPAWN } from '../../config/town-arrivals';
  * The Guild Grounds' station keys — the hub's own, carried over verbatim,
  * plus the one that is this map's alone.
  *
- * `guildhall` is the tree-hut door. It was `team` until the owner's playtest
- * (2026-09-15) sent Chansey's register back to the square, and the door is a
- * station rather than a hole in the table because a painted door with a
- * walk-up prompt that vanished is a dead door: doc 32 §3's correction keeps
- * "the guild" here. It opened the Team Log until R83, and leads into the
- * guild hall now, where the notice board opens it.
+ * `postoffice` is the Pelipper building's door (PMDO's post office, a
+ * Pelipper roof). It was `team` until the owner's playtest (2026-09-15) sent
+ * Chansey's register back to the square, and the door is a station rather
+ * than a hole in the table because a painted door with a walk-up prompt that
+ * vanished is a dead door. It opened the Team Log until R83, led down into
+ * the guild hall as `guildhall` until the guild's stairs opened under the
+ * square (doc 87 §3), and leads into the Pelipper Post Office now (doc 87
+ * §2, G-5).
  */
 export type NorthStationKey =
-    | 'guildhall'
+    | 'postoffice'
     | 'megashop'
     | 'relearner'
     | 'studio'
@@ -53,7 +55,7 @@ export type NorthStationKey =
 
 /**
  * The Guild Grounds' stations (the Play Yard is a notice plus its
- * three tables, and the guild tree-hut is a door with no keeper).
+ * three tables, and the Pelipper building is a door with no keeper).
  *
  * Coordinates were picked by flooding the shipped obstacle layer from the
  * south gate, not by eye: every row below is stood-next-to from all eight
@@ -61,24 +63,25 @@ export type NorthStationKey =
  * NPC placements. `district-station-reach.spec.ts` re-judges all of it.
  */
 export const NORTH_STATIONS: readonly DistrictStationDef<NorthStationKey>[] = [
-    // The guild tree-hut's door, on PMDO's own `entrance_post_office` marker.
+    // The Pelipper building's door, on PMDO's own `entrance_post_office`
+    // marker.
     //
     // H2 stood Chansey's register here; the owner's playtest (2026-09-15)
     // sent the register back to the square, because parties are made and
     // dispatched at the dungeon gate. What is left is the DOOR — no keeper,
-    // and deliberately still a station: the guild hall is the one building on
-    // this map a player walks up to, and a door whose prompt disappeared with
-    // the clerk reads as scenery. The walk-up prompt still names the guild.
+    // and deliberately still a station: a door whose prompt disappeared with
+    // the clerk reads as scenery.
     //
-    // Since R83 it is a real door: it leads down into the guild hall
-    // (`Scenes.GuildHall`, the induction's room), whose notice board opens
-    // the Team Log this door used to open itself.
+    // From R83 it led down into the guild hall. Since doc 87 §2 (G-5) it is
+    // what PMDO painted it as, the post office: it leads into the Pelipper
+    // Post Office (`Scenes.PostOffice`), where the Trade Post moved from the
+    // Landing, and the guild is down the stairs in the square (§3).
     {
-        key: 'guildhall',
+        key: 'postoffice',
         anchor: 'entrance_post_office',
         x: 416,
         y: 176,
-        labelKey: 'story.district.north.station.guildhall',
+        labelKey: 'story.district.north.station.postoffice',
     },
     // Battle gear by the dojo: the mega-stone brother takes the market
     // stall PMDO already painted a Kecleon behind.
@@ -543,7 +546,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         [Scenes.PersonalityQuiz]: 'down',
         [Scenes.Restaurant]: 'down',
         [Scenes.Colosseum]: 'down',
-        [Scenes.GuildHall]: 'down',
+        [Scenes.PostOffice]: 'down',
     },
     spawns: {
         // Up the square's north road → in at the carved south opening.
@@ -585,11 +588,11 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // `spawnFallbacks`): a name for a re-cut of `north.json` to honour,
         // and the point below until it does.
         [Scenes.PersonalityQuiz]: 'quiz-tent',
-        // Up out of the guild hall (R83) and out of the tree-hut door: on
-        // the lawn below it, outside the walk-up radius for the
-        // `stadium-door` reason. A name for a re-cut of `north.json` to
-        // honour, and the fallback point below until it does.
-        [Scenes.GuildHall]: 'guild-door',
+        // Out of the Pelipper Post Office's door (doc 87 §2): on the lawn
+        // below it, outside the walk-up radius for the `stadium-door`
+        // reason. A name for a re-cut of `north.json` to honour, and the
+        // fallback point below until it does.
+        [Scenes.PostOffice]: 'post-office-door',
     },
     spawnFallbacks: {
         // Out of the tent and onto the lawn below it: 28px south of
@@ -599,7 +602,7 @@ export const NORTH_DESCRIPTOR: DistrictDescriptor = {
         // 64px due south of the door's marker (`entrance_post_office`), so
         // just out of its 56px prompt, and as far from the quiz tent's and
         // the yard notice's (67px and 81px).
-        [Scenes.GuildHall]: { x: 416, y: 240 },
+        [Scenes.PostOffice]: { x: 416, y: 240 },
     },
     exits: {
         /**

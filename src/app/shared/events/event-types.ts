@@ -195,7 +195,18 @@ export interface EventMap {
     /** Poké value of the goods walked off with (the run-end penalty rides it). */
     [AppEvents.KECLEON_THEFT]: { value: number };
     /** Arc/pierce throw visual (doc 06 §3.6): scene tweens the item sprite. */
-    [AppEvents.PEER_ITEM_HIT]: { peerEntityId: string; itemKey: string };
+    [AppEvents.PEER_ITEM_HIT]: {
+        peerEntityId: string;
+        itemKey: string;
+        /**
+         * This hit carries the item that left OUR bag (doc 39 §3.1, #6482):
+         * the first supportive hit of a throw we resolved ourselves. A co-op
+         * refund for a hit that never reached the floor host pays back only
+         * a marked one. Absent on a second teammate down a piercing line,
+         * and beside a host-resolved throw, whose own intent carries it.
+         */
+        fromBag?: true;
+    };
     /**
      * Spend `itemKey` to bring `peerId` back (doc 10 §5). `thrown` only
      * changes the line in the log — the intent, the spend and the refund are
@@ -262,7 +273,8 @@ export interface EventMap {
         targetId: string;
         sticky: boolean;
     };
-    /** Full-bag swap dropped a stack onto a tile (doc 06 §3.1). */
+    /** A stack landed on a floor tile: a full-bag swap (doc 06 §3.1), a
+     *  scatter, a throw, a shop ware; see its fields. */
     [AppEvents.ITEM_DROPPED]: {
         x: number;
         y: number;
@@ -280,6 +292,16 @@ export interface EventMap {
          * client picks it up — see `ItemUseHandler.catchThrow`.
          */
         catcherEntityId?: string;
+        /**
+         * The item left OUR bag to make this drop (doc 39 §3.1, #6482): the
+         * full-bag swap, the leader's Trip-trap fall, a thrown item's landing
+         * or hand-off, the debug drop. A co-op refund for a drop that never
+         * reached the floor host reads it, and pays back only a marked drop.
+         * Absent on a drop that never was ours or was already paid for: the
+         * Collector's box, a sold ware, an ally's or a foe's Trip-trap fall,
+         * a shop return, a replicated drop.
+         */
+        fromBag?: true;
     };
     /** A vitamin's permanent boost landed (doc 06 §4); scene persists it
      *  to the eater's roster entry so it survives the run. */

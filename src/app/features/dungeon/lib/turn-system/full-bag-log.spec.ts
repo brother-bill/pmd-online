@@ -12,6 +12,8 @@ import { TurnEngine } from './turn-engine';
 import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { GridPosition } from '../../../../shared/types/grid';
+import { AppEvents, EventBus } from '../../../../shared/events';
+import type { EventMap } from '../../../../shared/events/event-types';
 import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
 /**
@@ -147,5 +149,28 @@ describe('a full bag says how full it is', () => {
                 expect(row, lang).toContain('{{used}}/{{max}}');
             }
         }
+    });
+});
+
+/**
+ * The swap's dropped stack came out of OUR bag, so its `ITEM_DROPPED`
+ * carries `fromBag` (#6482, doc 39 §3.1): a co-op refund for a drop the
+ * floor host never got pays back only a marked one.
+ */
+describe('a full-bag swap marks its drop as from the bag', () => {
+    it('the stack laid down for the tile item says fromBag', async () => {
+        const f = fullBag();
+        f.store.addToInventory.mockReturnValue(true);
+        f.state.setItemAt(AT.x, AT.y, 'oran_berry', 1);
+        f.engine.onFullBagPrompt = async () => 0;
+        const drops: EventMap[typeof AppEvents.ITEM_DROPPED][] = [];
+        const onDrop = (d: EventMap[typeof AppEvents.ITEM_DROPPED]) => void drops.push(d);
+        EventBus.on(AppEvents.ITEM_DROPPED, onDrop);
+        try {
+            await f.stepOver('oran_berry');
+        } finally {
+            EventBus.off(AppEvents.ITEM_DROPPED, onDrop);
+        }
+        expect(drops).toEqual([{ ...AT, itemKey: 'stick', count: 3, fromBag: true }]);
     });
 });

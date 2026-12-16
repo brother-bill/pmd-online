@@ -1191,6 +1191,20 @@ export const BALANCE = {
      */
     townGhostLabelRefreshMs: 500,
     /**
+     * How far past the camera's view (world px, each side) a square ghost
+     * still counts as in view and is drawn and animated (`ghost-view.ts`,
+     * #5460 step 2). About a long floating label's width: the label hangs
+     * centered over the feet, which are the point tested, so a body whose
+     * feet are just off screen can still have half its name on it.
+     */
+    townGhostCullMarginPx: 80,
+    /**
+     * The band (world px) past `townGhostCullMarginPx` that a ghost already
+     * in view must also cross before it is culled. A ghost standing or
+     * pacing on the edge stays drawn rather than flickering in and out.
+     */
+    townGhostCullHysteresisPx: 24,
+    /**
      * How far in the past a peer's ghost is drawn (`GhostTrack`,
      * `features/town/lib/ghost-motion`): the square's and every district's,
      * the plot's and the Stadium's. Entity interpolation needs the next
@@ -2281,8 +2295,28 @@ export const BALANCE = {
     playerStories: {
         /** Every pack's canonical JSON, summed: 64 packs at the contract's ceiling. */
         packStoreBytes: 16 * 1024 * 1024,
+        /**
+         * The problems a refused import lists under its reason (doc 90 §7,
+         * PS-10); past this it says how many more. A hostile file can hold
+         * thousands, and a list that long reads as nothing at all.
+         */
+        importProblemsShown: 20,
         /** Every picture's re-encoded PNG, summed (doc 90 §6: 32 MiB in the store). */
         imageStoreBytes: 32 * 1024 * 1024,
+        /**
+         * A picked picture file's largest size (doc 90 §6 step 1): anything
+         * bigger is refused from `File.size`, before a byte is read.
+         */
+        pictureFileBytes: 4 * 1024 * 1024,
+        /**
+         * The most pixels a picked picture may claim in its own header before
+         * it is decoded (PS-11). A 4 MiB PNG of one color can claim a
+         * 30,000 by 30,000 canvas, which a phone's tab dies decoding; a 48
+         * megapixel phone photo (8064 by 6048) is the largest real one.
+         */
+        pictureDecodePixels: 50_000_000,
+        /** How long one picture's decode and re-encode may take before it is called undecodable (PS-11). */
+        pictureReencodeMs: 15_000,
         /**
          * The silence a converted Keeper scene holds where its fight was,
          * before the flash that cuts to "after the battle" (doc 90 §1.6,
@@ -3315,6 +3349,13 @@ export const BALANCE = {
         recklessScalar: 1.5,
         /** Thick Fat: Fire- and Ice-type damage taken, the main series' half. */
         thickFatScalar: 0.5,
+        /** Heatproof: Fire-type damage taken, the main series' half. */
+        heatproofFireScalar: 0.5,
+        /**
+         * Download: the damage of a hit whose attacking stat it raises, the
+         * main series' one stage (×1.5) laid on the damage.
+         */
+        downloadScalar: 1.5,
         /** Dry Skin: Fire-type damage taken, EoS's ×1.5. */
         drySkinFireScalar: 1.5,
         /**
@@ -3694,6 +3735,20 @@ export const BALANCE = {
      */
     blinkerTurns: 15,
     blinkerSightTiles: 1,
+    /**
+     * Dropeye (the Dropeye Seed, a lookalike, doc 06 §3.12): the leader's
+     * sight is the hallway box everywhere, rooms included, for Explorers of
+     * Sky's 40-49 turns (`DROPEYE_TURN_RANGE`, [40, 50)). On a dark floor
+     * the box is the floor's own (`darknessSightTiles`); on a floor with no
+     * darkness it is `dropeyeSightTiles`, Sky's 2 for a floor whose range is
+     * unset (`GetVisibilityRange`). The map stays: Sky blacks the minimap
+     * out for Blinker alone.
+     *
+     * Slip (the Slip Seed) has no number here: Sky's `SLIP_TURN_RANGE` is
+     * 127, its "infinite", so it lasts until the floor ends.
+     */
+    dropeyeTurns: { min: 40, max: 49 },
+    dropeyeSightTiles: 2,
     /**
      * Terrified: the holder is too frightened to attack. Status moves still
      * work, which is the exact inverse of Taunt and folds into the same gate.
@@ -4192,6 +4247,16 @@ export const BALANCE = {
      * money level is held to at least DL 1, whose least pile is 13.
      */
     moneyPileMin: 5,
+    /**
+     * The Dough Seed's extra Poké piles (#6643): eaten, the NEXT floor gets
+     * this many more, each worth an ordinary pile of that floor
+     * (`layDoughSeedPiles`, floor-dressing.ts). An ordinary floor holds
+     * about 0.7 piles (density ~3 items at `moneyPileChance` 0.22), so four
+     * is a floor that plainly pays: about 240 Poké at DL 10 (piles of ~60),
+     * just under that dungeon's clear (`clearMoneyPerDL`, 250). Fewer when
+     * the floor has too few free room tiles.
+     */
+    doughSeedPiles: 4,
     /**
      * Victory money for a dungeon clear (`clearMoney`, doc 03 §1): this times
      * the dungeon level, paid on every clear. It was 50 + 25·DL, and the flat
@@ -4993,6 +5058,18 @@ export const BALANCE = {
      * is what it did before.
      */
     stickyTrapHeldItemWeight: 1,
+    /**
+     * No-Slip Cap (a lookalike, doc 06 §3.12): the chance, each personal
+     * turn while a team member holds one, that one clean bag pile turns
+     * sticky (`TurnEngine.rollNoSlipCap`).
+     *
+     * ASSUMED, not Explorers of Sky's: Sky's rate is not in this repo's
+     * data, and the item text says only that the bag's items turn sticky
+     * over time. 1 in 50 glues down about one pile every fifty turns, a
+     * handful over a floor, which is "slowly" without emptying a bag in
+     * one floor. Replace it when Sky's number is found.
+     */
+    noSlipCapStickyChancePerTurn: 0.02,
     /**
      * Wonder Tile: how many status conditions one tile may shake off at
      * once. EoS wipes the lot, and so do we — the knob exists so a future
@@ -8234,6 +8311,34 @@ export const BALANCE = {
      * Pokémon already had.
      */
     eggMoveRankTier: 3,
+    /**
+     * Eggs (doc 91). The owner's rule (2026-12-13): an Egg hatches once a
+     * daily roll has come after about a day (`eggHatchDueAt` in
+     * pmd-contracts, because api-time re-runs it) AND it has been walked
+     * `hatchSteps` dungeon steps in the bag. The steps are the client's alone
+     * (the server never sees the dungeon loop), so the number lives here.
+     * The record keeps a count up to it and no further (`eggRecordOf`).
+     */
+    eggs: {
+        /**
+         * The share of daily notices whose "???" is an Egg (doc 91 §3.1,
+         * decided, a placeholder for the owner to tune). A MIRROR of
+         * pmd-contracts' `EGG_BOARD_CHANCE`, which `boardEgg` reads, because
+         * api-time re-runs that rule and the two must agree: tuning it is a
+         * pmd-contracts change. `board-egg.spec.ts` holds this equal to it.
+         */
+        boardChance: 0.05,
+        /** Dungeon steps an Egg must be walked in the bag (doc 91 §2.2, the owner's number). */
+        hatchSteps: 250,
+        /** The level a hatchling starts at (doc 91 §4, EoS's level 1; not `starterLevel`). */
+        hatchLevel: 1,
+        /**
+         * The chance an eligible baby hatches with its egg item (doc 91 §6:
+         * a random chance, owner 2026-12-13; 0.5 decided, since no source
+         * gives EoS's number). A female of a two-gender species never does.
+         */
+        itemChance: 0.5,
+    },
     /**
      * Where a TM's move comes from besides the purple Kecleon's counter
      * (Discord, owner-approved 2026-12-10, epic #84): a dungeon's own TM

@@ -2,12 +2,12 @@ import { DOCUMENT, Injectable, inject } from '@angular/core';
 import { PmdSaveBlobSchema } from '@singularity/pmd-contracts';
 import type { PmdSaveBlob } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../shared/config/balance.config';
+import { downloadTextFile } from '../../../shared/lib/page/download-text-file';
 import { DatabaseService } from '../../../core/services/database/database.service';
 import { SyncService } from '../../../core/services/sync/sync.service';
 import { readSetAsideSave } from '../../../core/services/sync/save-owner';
 import {
     SAVE_FILE_MAX_BYTES,
-    downloadTextFile,
     parseSaveFile,
     saveFileName,
     serializeSaveFile,

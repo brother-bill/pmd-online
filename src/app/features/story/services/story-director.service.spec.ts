@@ -1075,7 +1075,13 @@ describe('Act 3 whole, offline, with the next-dusk wait (doc 70 §3 to §10.1, �
         await play(HUB, 'act3.nib');
 
         // ─── Movement 4: the stash goes home, the oath, Giratina, the grief talk ───
-        await play(HUB, 'act3.return-to-sender');
+        // A3-4b is four board jobs (#6490): due at the board, never pushed
+        // to the square, and recorded by the shell's claim (`recordClaim`
+        // marks the beat, as here), not by a scene.
+        expect(await director.dueBeat('act3.return-to-sender')).not.toBeNull();
+        expect((await director.moment(HUB)).due?.beat.id).not.toBe('act3.return-to-sender');
+        expect((await director.moment(BOARD)).due?.beat.id).toBe('act3.return-to-sender');
+        await storyState.markBeat('act3.return-to-sender');
         await play({ kind: 'station', where: 'guild' }, 'act3.worst-oath');
         expect((await director.moment(HUB)).due).toBeNull();
         await notDue('act3.grief-talk', 'act3.arceus');

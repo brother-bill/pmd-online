@@ -871,6 +871,18 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.shopTheftValue()).toBe(0);
     });
 
+    it('never buys an Egg: no offer, no money, and it stays in the bag (doc 91 §8)', async () => {
+        const { store, sell, offers } = sellHarness();
+        store.addToInventory('egg', 1);
+
+        await sell('egg');
+
+        expect(offers).toEqual([]);
+        expect(store.runMoney()).toBe(0);
+        expect(store.looseCount('egg')).toBe(1);
+        expect(store.messages).toContain('dungeon.log.shop.wont-buy');
+    });
+
     it('clears that ware only: another held one is still owed', async () => {
         const { store, sell, step } = sellHarness();
         step(2, 2);
@@ -894,10 +906,21 @@ describe('kecleon shop — laying a held ware back down', () => {
         expect(store.looseCount(ORAN)).toBe(1);
         expect(store.runMoney()).toBe(0);
 
-        await sell(ORAN);
+        const drops: { itemKey: string; fromBag?: true }[] = [];
+        const onDrop = (d: { itemKey: string; fromBag?: true }) => void drops.push(d);
+        EventBus.on(AppEvents.ITEM_DROPPED, onDrop);
+        try {
+            await sell(ORAN);
+        } finally {
+            EventBus.off(AppEvents.ITEM_DROPPED, onDrop);
+        }
         expect(offers).toEqual([ORAN]);
         expect(store.looseCount(ORAN)).toBe(0);
         expect(store.runMoney()).toBeGreaterThan(0);
+        // The sold ware joins his shelf; the player was paid for it, so no
+        // co-op refund pays it back again (#6482)
+        expect(drops).toHaveLength(1);
+        expect(drops[0]).not.toHaveProperty('fromBag');
     });
 
     it('a held stack goes back whole, on its own tile at its own price', async () => {

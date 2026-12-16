@@ -21,7 +21,7 @@ import type { MapStageHold } from '../../town/scenes/district/map-stage-host';
 import { scenesStaging } from '../lib/pack-assets';
 import { mapPlacePoint, paintedArtOnMap, type MapStagePoint } from '../lib/map-anchors';
 import { PAINTED_DEFAULT_PLACE, PAINTED_LEAD_PLACES, type PaintedPlace } from '../lib/painted-anchors';
-import type { PaintedLead } from './painted-pack-stage';
+import type { PaintedLead, StagePicture } from './painted-pack-stage';
 import type { PackStage } from './scene-pack-player';
 
 /**
@@ -70,8 +70,8 @@ export interface MapStageDeps {
     readonly sfx: { play(key: string, opts?: { volume?: number }): unknown };
     reducedMotion(): boolean;
     currentSpeaker(): StorySpeaker | null;
-    /** The player's picture for a slot as a loaded texture key, or null when this device lacks it. */
-    picture(slot: ScenePackImageSlot): Promise<string | null>;
+    /** The picture this device shows for a slot, loaded as a texture, or null when it lacks one (doc 90 §6). */
+    picture(slot: ScenePackImageSlot): Promise<StagePicture | null>;
 }
 
 /** Over the map and its cast: the light's tint and the wash. */
@@ -294,8 +294,8 @@ export class MapPackStage implements PackStage {
             opts = (await loadStoryBackdrop(scene, name)) ? { backdrop: backdropTextureKey(name) } : { blankStage: true };
         } else if (painting) {
             const slot = this.deps.pack.images.find(candidate => candidate.id === painting.image) ?? null;
-            const key = slot ? await this.deps.picture(slot).catch(() => null) : null;
-            opts = key ? { backdrop: key } : { blankStage: true };
+            const picture = slot ? await this.deps.picture(slot).catch(() => null) : null;
+            opts = picture ? { backdrop: picture.key } : { blankStage: true };
         }
         if (!this.isActive()) return;
         this.overlay = await overBlack(scene, tuning.paintedBlackInMs, opts);

@@ -43,6 +43,7 @@ import { ChatService } from '../../../multiplayer/services/chat.service';
 import { WorldMapService } from '../../services/world-map.service';
 import { TownTravelService, type TownTravelRow } from '../../services/town-travel.service';
 import { travelStopDetailKey, travelStopNameKey, type TownTravelId } from '../../config/town-travel';
+import { worldRoomCounts } from '../../../multiplayer/lib/world-room-population';
 import { AssetGalleryService } from '../../../dev-tools/services/gallery/asset-gallery.service';
 import { WorldConfigService } from '../../../multiplayer/services/world-config.service';
 import { rosterStatusSubject } from '../../../dungeon/lib/status/describe-status';
@@ -526,9 +527,17 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                 (mouseenter)="selectIndex(i)"
                 (click)="travelTo(stop)">
                 <span class="item-name">{{ t(stopNameKey(stop.stop.id)) }}</span>
-                @if (stop.here) {
-                <span class="item-count">{{ t('story.hub_menu.travel_here') }}</span>
-                }
+                <!-- What the row carries, in its accessible name: You are
+                     here, and in Zosma the stop's room population (#6462),
+                     live while the page is up. -->
+                <span class="travel-aside">
+                    @if (stop.here) {
+                    <span class="item-count">{{ t('story.hub_menu.travel_here') }}</span>
+                    }
+                    @if (travelPopulation().get(stop.stop.id); as population) {
+                    <span class="item-count" [attr.data-testid]="'hub-menu-travel-population-' + stop.stop.id">{{ population }}</span>
+                    }
+                </span>
             </button>
             }
             <div class="menu-info">{{ travelInfo() }}</div>
@@ -765,6 +774,15 @@ const PAGE_ORIGIN: Partial<Record<MenuState, MainRow>> = {
                may not grow a second line without breaking the window. */
             .item-name {
                 min-width: 0;
+                white-space: nowrap;
+            }
+
+            /* The Travel row's right-hand side: You are here and the room's
+               population, side by side at the row's end. */
+            .travel-aside {
+                display: flex;
+                gap: 12px;
+                flex: none;
                 white-space: nowrap;
             }
 
@@ -1013,6 +1031,29 @@ export class HubMenuComponent {
     protected readonly travelRows = signal<readonly TownTravelRow[]>([]);
     /** Bumped by every rows read, so a slow one never lands over a newer one. */
     private travelRead = 0;
+
+    /**
+     * Each Travel row's "N here" (doc 50 §15, #6462): the population of the
+     * Zosma room its stop stands in (`TownTravelStop.room`), from the world
+     * roster, so it moves while the page is open as roster deltas arrive.
+     * Only while we are in a world; a stop in no room (the hall, the camp)
+     * has none. Everyone counts, ourselves and muted players included
+     * (`worldRoomCounts`), and an empty room reads "0 here".
+     */
+    protected readonly travelPopulation = computed<ReadonlyMap<TownTravelId, string>>(() => {
+        if (this.partySession.worldState().state !== 'in') return new Map();
+        const counts = worldRoomCounts(this.partySession.worldRoster());
+        const labels = new Map<TownTravelId, string>();
+        for (const { stop } of this.travelRows()) {
+            if (stop.room === undefined) continue;
+            const count = counts[stop.room];
+            labels.set(
+                stop.id,
+                this.t(count === 1 ? 'story.hub_menu.travel_population.one' : 'story.hub_menu.travel_population.other', { count }),
+            );
+        }
+        return labels;
+    });
 
     /** What is at the stop under the cursor, for the Travel page's info line. */
     protected readonly travelInfo = computed(() => {

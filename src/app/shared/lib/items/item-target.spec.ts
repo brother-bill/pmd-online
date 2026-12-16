@@ -95,6 +95,49 @@ describe('itemNeedsPartyTarget', () => {
 });
 
 /**
+ * A lookalike (doc 06 §3.12) asks what its counterpart asks, and shows its
+ * counterpart's row, so the bag menu never gives the disguise away.
+ */
+describe('lookalikes in the target picker', () => {
+    it.each([
+        ['oren_berry', 'oran_berry'],
+        ['mix_elixir', 'max_elixir'],
+        ['via_seed', 'vile_seed'],
+        ['dough_seed', 'doom_seed'],
+        ['reviser_seed', 'reviver_seed'],
+    ])('%s asks what %s asks', (id, counterpart) => {
+        expect(def(id).effect.kind).toBe('lookalike');
+        expect(itemNeedsPartyTarget(def(id))).toBe(itemNeedsPartyTarget(def(counterpart)));
+    });
+
+    it('the Gravelyrock asks for its eater, and the Gone Pebble is its user’s own', () => {
+        expect(itemNeedsPartyTarget(def('gravelyrock'))).toBe(true);
+        expect(itemNeedsPartyTarget(def('gone_pebble'))).toBe(false);
+    });
+
+    it('shows the counterpart’s row, refusal and all', () => {
+        const full = member({ stats: { hp: 40, maxHp: 40 } as PartyTargetMember['stats'] });
+        expect(partyTargetRow(def('oren_berry'), full)).toEqual(partyTargetRow(def('oran_berry'), full));
+        expect(partyTargetRow(def('oren_berry'), full).disabled).toBe(true);
+        const hurt = member();
+        expect(partyTargetRow(def('oren_berry'), hurt)).toEqual(partyTargetRow(def('oran_berry'), hurt));
+        expect(partyTargetRow(def('dough_seed'), hurt)).toEqual(partyTargetRow(def('doom_seed'), hurt));
+        // No targeted counterpart (a Gravelerock is thrown): the level.
+        expect(partyTargetRow(def('gravelyrock'), hurt).fact).toEqual(partyTargetRow(def('vile_seed'), hurt).fact);
+        expect(partyTargetRow(def('gravelyrock'), hurt).disabled).toBe(false);
+    });
+
+    it('keeps the Mix Elixir’s disguise: a Linoone or not, every row is the Max Elixir’s (owner, 2026-12-15)', () => {
+        for (const who of [member({ name: 'Linoone' }), member(), member({ name: 'Zigzagoon' })]) {
+            expect(partyTargetRow(def('mix_elixir'), who)).toEqual(partyTargetRow(def('max_elixir'), who));
+        }
+        const full = member({ name: 'Pikachu', moveSlots: [{ currentPp: 20, maxPp: 20 }] });
+        expect(partyTargetRow(def('mix_elixir'), full)).toEqual(partyTargetRow(def('max_elixir'), full));
+        expect(partyTargetRow(def('mix_elixir'), full).disabled).toBe(true);
+    });
+});
+
+/**
  * The second question (owner, 2026-09-22): WHICH MOVE an Elixir tops up.
  *
  * Asked of the effect and never of the two drink ids, so the Leppa Berry —

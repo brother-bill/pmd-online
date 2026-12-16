@@ -2,7 +2,12 @@
  * `/wiki/items/<category>/` (#5123): one page per item category of
  * `ITEM_REGISTRY`, under the `items` wiki section's page (`/wiki/items/`,
  * written by `pages/wiki-sections/`). Furniture is left out: its pages
- * belong to the home wiki (`wiki-home`).
+ * belong to the home wiki (`wiki-home`). So is the Egg: it gets an Eggs
+ * entry with the hatch (doc 91 §9, EG-6), not an item table. So are the
+ * lookalikes (doc 06 §3.12): a row here says what `describeItem` says, which
+ * for a lookalike is its disguise, so they are listed only in the wiki's
+ * "Lookalike items" table (`LOOKALIKE_TABLE`), on the `/wiki/items/` page
+ * `pages/wiki-sections/` writes, with what each really does.
  *
  * Each item is one table row, anchored by its id (`/wiki/items/seed/#warp_seed`):
  * - its icon, the first link of `itemIconChain` on the asset CDN. A static
@@ -21,7 +26,7 @@
 import { isVaultEligible } from '@singularity/pmd-contracts';
 
 import { EXPLORERS_DIFFERENT, EXPLORERS_ITEM_PAGES, EXPLORERS_SAME } from '../../../../src/app/features/wiki/wiki.content.ts';
-import { describeItem, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
+import { describeItem, isLookalike, ITEM_REGISTRY, type ItemCategoryId, type ItemDef } from '../../../../src/app/shared/config/item-registry.ts';
 import { itemIconChain, type ItemIcon } from '../../../../src/app/shared/lib/items/item-icon.ts';
 import { isTradeable, TRADE_CATEGORY_RULES } from '../../../../src/app/shared/lib/items/item-trade.ts';
 import { environment } from '../../../../src/environments/environment.prod.ts';
@@ -32,8 +37,8 @@ import type { SiteContext, SitePage, SitePath } from '../../core/page.ts';
 /** The `items` wiki section's page, which these pages sit under. */
 export const PARENT_PATH = '/wiki/items/';
 
-/** The categories with a page here. Furniture's are the home wiki's. */
-export type PageCategory = Exclude<ItemCategoryId, 'furniture'>;
+/** The categories with a page here. Furniture's are the home wiki's; the Egg's is EG-6's Eggs entry. */
+export type PageCategory = Exclude<ItemCategoryId, 'furniture' | 'egg'>;
 
 /** The asset CDN the production build reads (`environment.prod.ts`), no trailing slash. */
 export const ASSET_BASE = environment.assetBaseUrl.replace(/\/+$/, '');
@@ -140,10 +145,10 @@ export function categoryPath(category: PageCategory): SitePath {
     return `${PARENT_PATH}${category}/`;
 }
 
-/** A category's items, by name. */
+/** A category's items, by name. Never a lookalike: those are the wiki's `LOOKALIKE_TABLE`. */
 export function categoryItems(category: PageCategory): ItemDef[] {
     return Object.values(ITEM_REGISTRY)
-        .filter(item => item.category === category)
+        .filter(item => item.category === category && !isLookalike(item))
         .sort((a, b) => a.name.localeCompare(b.name, 'en') || a.id.localeCompare(b.id));
 }
 

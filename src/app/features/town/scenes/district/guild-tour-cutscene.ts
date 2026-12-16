@@ -11,15 +11,22 @@ import type {
  * A1-4's town tour (R84): Ampharos walks the team from his desk in the
  * square to the guild hall, and says a word about each place on the way.
  *
- * Two legs, one per map, each told by the map it is on and handed to the
- * next by `guild-tour-handoff.ts`:
+ * Three legs, each told by the map it is on and handed to the next by
+ * `guild-tour-handoff.ts`:
  *
  * - the square (`playSquareTour`): the stalls a new team uses first (the
- *   Kecleon shop, Persian's bank, the job board, the dungeon gate), then the
- *   north road;
+ *   Kecleon shop, Persian's bank, the job board, the dungeon gate), the
+ *   guild's stairs east of Ampharos's shop ("We will come back to it"),
+ *   then the north road;
  * - the Guild Grounds (`playGroundsTour`): Spinda's café, Marowak's dojo,
  *   the Colosseum and the Play Yard, each said as open or as something to
- *   come by its own gate, then the tree-hut door.
+ *   come by its own gate, then the Pelipper Post Office ("Pelipper and
+ *   Pelipper", doc 87 §4, G-5), then the road back down to the square: the
+ *   Grounds are the guild's training grounds, and the guild is under the
+ *   square (doc 87 §3, §4);
+ * - the square again (`playStairsTour`): the camera comes down the north
+ *   road to the stairs, and the host takes the team down them into the
+ *   hall, which it arrives in at the stairs' foot.
  *
  * Nobody is staged: the camera goes to each place and Ampharos's voice and
  * face speak over it (his desk stays where it is in the square). Reduced
@@ -54,12 +61,16 @@ export interface SquareTourStop {
     line: string;
 }
 
+/** The guild's stairs in the square (`SQUARE_STATIONS`' `stairs`, doc 87 §3): a tour stop, and where it ends. */
+export const GUILD_STAIRS_STOP = 'stairs';
+
 /** The square's stops, in the order the camera visits them. */
 export const SQUARE_TOUR_STOPS: readonly SquareTourStop[] = [
     { station: 'shop', line: 'story.act1.guild.tour.square.shop' },
     { station: 'bank', line: 'story.act1.guild.tour.square.bank' },
     { station: 'board', line: 'story.act1.guild.tour.square.board' },
     { station: 'gate', line: 'story.act1.guild.tour.square.gate' },
+    { station: GUILD_STAIRS_STOP, line: 'story.act1.guild.tour.square.stairs' },
 ];
 
 /** The places on the Guild Grounds the tour names. */
@@ -79,6 +90,13 @@ export const GROUNDS_TOUR_STOPS: readonly GroundsTourStop[] = [
     { place: 'yard', station: 'yard' },
 ];
 
+/**
+ * The Pelipper Post Office's door (`NORTH_STATIONS`' `postoffice`, doc 87 §2):
+ * the Grounds leg's last stop before the road home. Not gated: the door is
+ * always open, whatever the counter inside says.
+ */
+export const GROUNDS_POST_STOP = { station: 'postoffice', line: 'story.act1.guild.tour.grounds.post' } as const;
+
 /** What Ampharos says about a place: what it is when open, what it will be when it is not yet. */
 export function groundsStopLine(place: GroundsTourPlace, open: boolean): string {
     return `story.act1.guild.tour.grounds.${place}.${open ? 'open' : 'soon'}`;
@@ -94,7 +112,7 @@ export interface GuildTourContext {
     reducedMotion(): boolean;
     /** Where a station stands on this map; null passes that stop over (a map without it). */
     placeAt(station: string): StagePoint | null;
-    /** Where this leg leaves the map: the square's north road, the Grounds' tree-hut door. */
+    /** Where this leg leaves the map: the square's north road, the Grounds' road back to the square. */
     onward(): StagePoint | null;
 }
 
@@ -149,9 +167,14 @@ export async function askGuildTour(ctx: GuildTourContext): Promise<GuildTourAnsw
     return result[GUILD_TOUR_CHOICE.id] === 'skip' ? 'skip' : 'tour';
 }
 
-/** Skip: one word on the way, then the host takes the team straight into the hall. */
+/**
+ * Skip: the camera to the stairs right behind the desk, one word, then the
+ * host takes the team straight down them into the hall.
+ */
 export async function playTourSkip(ctx: GuildTourContext): Promise<void> {
     const master = guide(ctx);
+    const stairs = ctx.placeAt(GUILD_STAIRS_STOP);
+    if (stairs) await lookAt(ctx, stairs);
     await ctx.say([master('story.act1.guild.tour.skip.1', 'Happy'), master('story.act1.guild.tour.inside')]);
 }
 
@@ -175,8 +198,9 @@ export async function playSquareTour(ctx: GuildTourContext): Promise<void> {
 
 /**
  * The Guild Grounds' leg: each place as open or still to come (`isOpen`,
- * the place's own gate), then the tree-hut door. The host hands off to the
- * hall.
+ * the place's own gate), the post office, then the road back down to the
+ * square, where the guild is. The host hands off to the square's last leg
+ * (`playStairsTour`).
  */
 export async function playGroundsTour(
     ctx: GuildTourContext,
@@ -192,11 +216,34 @@ export async function playGroundsTour(
         await lookAt(ctx, at);
         await ctx.say([master(groundsStopLine(stop.place, isOpen(stop.place)))]);
     }
-    const door = ctx.onward();
-    if (door) await lookAt(ctx, door);
+    const post = ctx.placeAt(GROUNDS_POST_STOP.station);
+    if (post) {
+        await lookAt(ctx, post);
+        await ctx.say([master(GROUNDS_POST_STOP.line)]);
+    }
+    const road = ctx.onward();
+    if (road) await lookAt(ctx, road);
     await ctx.say([
         master('story.act1.guild.tour.grounds.hall', 'Happy'),
-        ctx.script.partner('story.act1.guild.tour.grounds.partner', 'Happy'),
+        ctx.script.partner('story.act1.guild.tour.grounds.partner', 'Surprised'),
+    ]);
+}
+
+/**
+ * The square's last leg: back from the Grounds at the north road's landing,
+ * the camera pans down the road to the guild's stairs (cut under reduced
+ * motion), and the host takes the team down them. The host hands off to the
+ * hall, arriving at the stairs' foot.
+ */
+export async function playStairsTour(ctx: GuildTourContext): Promise<void> {
+    const master = guide(ctx);
+    // The arrival's fade-in first: the camera moves over the square, not over black.
+    await ctx.director.wait(500);
+    const stairs = ctx.placeAt(GUILD_STAIRS_STOP);
+    if (stairs) await lookAt(ctx, stairs);
+    await ctx.say([
+        master('story.act1.guild.tour.stairs.1', 'Happy'),
+        ctx.script.partner('story.act1.guild.tour.stairs.partner', 'Happy'),
         master('story.act1.guild.tour.inside'),
     ]);
 }

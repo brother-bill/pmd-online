@@ -44,6 +44,7 @@
         "0417": {"idle":{"halfWidth":20,"up":25,"down":7},"idleDown":{"halfWidth":14,"up":25,"down":5},"walk":{"halfWidth":20,"up":25,"down":7},"sleep":{"halfWidth":13,"up":17,"down":6}},
         "0418": {"idle":{"halfWidth":14,"up":22,"down":8},"idleDown":{"halfWidth":10,"up":19,"down":5},"walk":{"halfWidth":13,"up":19,"down":8},"sleep":{"halfWidth":10,"up":13,"down":9}},
         "0445": {"idle":{"halfWidth":22,"up":27,"down":10},"idleDown":{"halfWidth":18,"up":24,"down":6},"walk":{"halfWidth":18,"up":24,"down":12},"sleep":{"halfWidth":15,"up":16,"down":9}},
-        "0448": {"idle":{"halfWidth":13,"up":25,"down":7},"idleDown":{"halfWidth":13,"up":23,"down":6},"walk":{"halfWidth":13,"up":21,"down":8},"sleep":{"halfWidth":11,"up":15,"down":8}}
+        "0448": {"idle":{"halfWidth":13,"up":25,"down":7},"idleDown":{"halfWidth":13,"up":23,"down":6},"walk":{"halfWidth":13,"up":21,"down":8},"sleep":{"halfWidth":11,"up":15,"down":8}},
+        "1025": {"idle":{"halfWidth":9,"up":19,"down":1},"idleDown":{"halfWidth":9,"up":19,"down":1},"walk":{"halfWidth":12,"up":22,"down":1},"sleep":{"halfWidth":8,"up":17,"down":3}}
     }
 }

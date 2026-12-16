@@ -282,4 +282,70 @@ describe('SceneEditorComponent', () => {
         expect(await session.saveNow()).toBe('saved');
         expect([...backend.rows.keys()]).toEqual([copy.id]);
     });
+
+    describe('Export (doc 90 section 7, PS-10)', () => {
+        afterEach(() => vi.restoreAllMocks());
+
+        async function stored() {
+            const backend = new MemoryRowBackend();
+            backend.rows.set(PACK_ID_A, await packRowOf(scenePack(PACK_ID_A, 'Stored line.', { title: { text: 'Nib and the well' } })));
+            return render({ packId: PACK_ID_A }, backend);
+        }
+
+        it('downloads the story as <title>.pmdstory.json from the Story row, and says so', async () => {
+            const { fixture, el } = await stored();
+            const links: { download: string; href: string }[] = [];
+            vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+                links.push({ download: this.download, href: this.href });
+            });
+            const texts: Blob[] = [];
+            const original = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
+            URL.createObjectURL = vi.fn((blob: Blob) => (texts.push(blob), 'blob:story/1'));
+            URL.revokeObjectURL = vi.fn();
+            try {
+                const button = el.querySelector<HTMLButtonElement>('[data-field="exportFile"]')!;
+                expect(button.disabled).toBe(false);
+                expect(el.querySelector('#scene-editor-export-note')?.textContent).toContain(enText('story.playerStories.editor.export.hint'));
+                button.click();
+                await settle(fixture);
+                expect(links).toEqual([{ download: 'nib-and-the-well.pmdstory.json', href: 'blob:story/1' }]);
+                expect(texts[0]?.type).toBe('application/json');
+                expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain('Downloaded nib-and-the-well.pmdstory.json.');
+            } finally {
+                URL.createObjectURL = original.create;
+                URL.revokeObjectURL = original.revoke;
+            }
+        });
+
+        it('copies the same file as text, and says when the browser refuses', async () => {
+            const { fixture, el } = await stored();
+            const writeText = vi.fn(async (_text: string) => undefined);
+            Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+            try {
+                el.querySelector<HTMLButtonElement>('[data-field="exportCopy"]')!.click();
+                await settle(fixture);
+                expect(writeText).toHaveBeenCalledTimes(1);
+                const file = JSON.parse(writeText.mock.calls[0]![0]) as { format: string; pack: { id: string } };
+                expect(file.format).toBe('pmd-online-scene-pack-file');
+                expect(file.pack.id).toBe(PACK_ID_A);
+                expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.export.copied'));
+
+                writeText.mockRejectedValueOnce(new Error('denied'));
+                el.querySelector<HTMLButtonElement>('[data-field="exportCopy"]')!.click();
+                await settle(fixture);
+                expect(el.querySelector('[data-testid="scene-editor-status"]')?.textContent).toContain(enText('story.playerStories.editor.export.copyRefused'));
+            } finally {
+                Reflect.deleteProperty(navigator, 'clipboard');
+            }
+        });
+
+        it('offers no export while Check has something to fix, and says how many', async () => {
+            const { fixture, el, session } = await stored();
+            session.apply(pack => ({ ...pack, cast: [{ id: 'mon', species: 'Missingmon', present: true }] }));
+            await settle(fixture);
+            expect(el.querySelector<HTMLButtonElement>('[data-field="exportFile"]')!.disabled).toBe(true);
+            expect(el.querySelector<HTMLButtonElement>('[data-field="exportCopy"]')!.disabled).toBe(true);
+            expect(el.querySelector('#scene-editor-export-note')?.textContent).toContain('Fix the 1 things Check found first');
+        });
+    });
 });

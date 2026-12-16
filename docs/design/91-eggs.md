@@ -14,9 +14,11 @@ the first daily roll after roughly a day has passed, with slack, not a hard
 can be carried in the bag, because it is walked** (§3.4, §9); **a hatchling
 brings its egg item by a random chance, not always** (§6). Everything else
 here is this plan's reading of those sources. Choices the sources leave open
-are marked **(decided)** and can be overruled. One question stays with the
-owner (§12 Q1). **Nothing is built yet: no code, no schema, no item.** The
-build tickets are in §11._
+are marked **(decided)** and can be overruled. The one question left with
+the owner, §12 Q1, was answered on 2026-12-14: **a carried Egg is lost like
+any other item on a team collapse**, provided a new Egg can always be had
+afterwards (§2.4). The build tickets are in §11; what each one built is in
+its "As built" note._
 
 ## §0 In one screen
 
@@ -47,9 +49,10 @@ build tickets are in §11._
   item, by a random chance (owner): `BALANCE.eggs.itemChance`, 0.5 to start.
   It helps only that Pokémon. A female baby of a species that has both
   genders never does (EoS).
-- **A faint** (§2.4). **Owner question Q1, still open on #6449:** the
-  collapse cut would take a lone Egg. Is a carried Egg lost like any item,
-  or kept? Ticket EG-9 builds the answer; nothing else waits on it.
+- **A faint** (§2.4). **Owner's answer to Q1 (2026-12-14): lost like any
+  item.** The collapse cut takes a carried Egg, and the results say
+  "Lost your Egg". A rescue keeps it. The next Egg comes from the daily
+  board's "???" notices, as the first did (EG-9, #6575).
 - **The save** (§8). One `eggs` record on `pmdTownRecords`: **a save-schema
   version bump will be required.** pmd-contracts gains the egg rules the
   server re-runs and a register origin `egg`.
@@ -182,7 +185,7 @@ minutes short of a day, is fine.
 - **A full roster.** At the register's cap (`rosterCap`, 1000) the Egg does
   not hatch. It says why and waits. An Egg is never lost to this.
 
-### 2.4 A faint (owner question Q1, still open)
+### 2.4 A faint (owner question Q1: answered B, 2026-12-14)
 
 The collapse cut (`applyCollapseItemLoss`, `expedition-settlement.ts`)
 keeps `floor(qty × (1 − collapseItemLossPct))` of each row: half of one,
@@ -196,8 +199,43 @@ Eggs never leave the Day Care.
 | Player reads | "Your Egg was sent back to Kangaskhan." | "Lost: Egg" with the other lost items |
 | Why | An Egg is one of a kind, at most one is held, and a new one waits on a lucky "???" notice | Carrying it is the risk the steps rule asks for |
 
-A rescue keeps the whole bag, the Egg included, either way. EG-9 builds the
-owner's answer. Until it lands, today's cut applies (B).
+A rescue keeps the whole bag, the Egg included, either way.
+
+**The owner's answer (2026-12-14, on #6449): B.** A carried Egg is lost like
+any other item on a team collapse, on the condition that there is always a
+way to get a new Egg afterwards.
+
+**As built (EG-9, #6575, 2026-12-15).**
+
+- **The cut.** `applyCollapseItemLoss` (`expedition-settlement.ts`) cuts
+  the Egg's row like any other. A row of one is cut to nothing at any
+  `collapseItemLossPct` above 0, so the Egg always goes, and it counts in
+  "Lost N carried item(s)". The function also returns `eggLost`, which
+  `returnToHub` copies to the results as `eggLost`. The results dialog then
+  adds its own line, "🥚 Lost your Egg" (`story.results.egg-lost`), under
+  the count. An SOS that expires or is given up is the same collapse put
+  off: `SaveService.settleFrozenCollapse` makes the same cut, so the Egg
+  never reaches storage (`collapse-settlement.spec.ts`).
+- **The record.** Nothing new is written at the collapse. `eggRecordOf`
+  already reads a waiting Egg whose record says `bag`, with no `egg` item
+  carried, as lost, and leaves it out. The next egg write stores that.
+- **The rescue.** A run frozen for an SOS never reaches the cut. Its
+  parked bag still holds the `egg` row, which counts as carried, so the
+  Egg keeps its steps and arrival time while it waits, and comes home with
+  the rescued team (`egg-records.spec.ts`, `egg.service.spec.ts`).
+- **A new Egg afterwards** (the owner's condition). A lost Egg leaves no
+  waiting record, so the one-Egg rule (§3.4) does not hold a place for it,
+  and the next Egg notice the player turns in pays out (`EggService.receive`,
+  "takes a new Egg once the last one was lost to a collapse"). That notice
+  is the daily board's "???" (§3.1): every day's board is 8 to 12 new
+  daily notices, each an Egg at `EGG_BOARD_CHANCE` (5%), at any rating.
+  Over the 365 boards from 2026-12-15, 189 notices on 151 days carry an
+  Egg, and no stretch goes longer than 8 days without one. 19 of them are
+  1★, in the first dungeons. No other source is needed.
+- **A trap that scatters the bag** (the Trip trap) is the same rule: an
+  Egg on the floor is an item on the floor. Picked up again, it is carried
+  and walked. Left there, it is lost when the run ends, and the record
+  reads it as lost.
 
 ## §3 Where eggs come from
 
@@ -281,6 +319,38 @@ has both. A species with one gender, or none, keeps its own.
   of its own.
 - Eggs from raids, the Colosseum, story scenes or the market.
 
+### 3.6 As built (EG-4, #6570, 2026-12-15)
+
+- **The rule** is `features/town/lib/eggs/board-egg.ts`. `eggCandidates`
+  reads the spawn table of the notice's `dungeonId`, keeps the entries
+  whose floor band holds `targetFloor`, walks each back with
+  `eggMoveBaseSpecies` and keeps it when `canHatchFromEgg` (no legendary or
+  mythical, no Kecleon, a species past Dex 493 or a regional forme only with
+  `eggMovesFor` nonempty), deduplicated and sorted by name, so a reordered
+  table draws the same Egg. `eggSpeciesFor` picks from them by
+  `hash32(hashString('egg-species:' + id))`, `eggGenderFor` is the floor's
+  parity, and `noticeEgg` is `boardEgg` and a species together: the
+  `NewEgg` that `EggService.receive` takes, under `eggGrantId`
+  (`mission:<id>:egg`).
+- **The board** reads the tables (`DungeonSpawnTablesService`, a lazy
+  chunk) and whether an Egg is waiting only when a notice `boardEgg` picks is
+  on it. Such a row shows "???" (`aria-hidden`) with "Mystery reward" for a
+  screen reader, and "You can carry only one Egg." while one is held.
+- **The turn-in** names the Egg before the server is told or anything is
+  paid. A table that cannot be loaded stops it there with a line asking for
+  a retry, so the Egg is never dropped. `MissionPayoutService.pay` hands it
+  over with `receive` before the pay-once status flip, beside the keyed
+  reward items. The receipt adds one sentence: in the bag, in the Eggs tab
+  because the bag was full, or none because one is already held. A
+  duplicate (a reload between the two writes) says nothing more.
+- **`BALANCE.eggs`** gains `boardChance` (a mirror of `EGG_BOARD_CHANCE`,
+  held equal by `board-egg.spec.ts`; the contract's number decides),
+  `hatchLevel` (1) and `itemChance` (0.5) for EG-6.
+- **Rescue gifts.** `shared/lib/items/rescue-gift.ts`'s `isRescueGiftItem`
+  is the contract's list without the Egg, and every app caller uses it
+  (`rescue-gift.spec.ts` fails one that reads the contract's list
+  directly). The contract's list itself still names `egg` (§13).
+
 ## §4 What hatches
 
 - **The species and gender fixed at turn-in** (§3.2, §3.3).
@@ -301,6 +371,70 @@ has both. A species with one gender, or none, keeps its own.
   item, "It came with a Thundershard. It helps only this Pichu." One
   button, `libGameBtn`, inside `PmdDialogFrameComponent`; keyboard, pad and
   touch alike; text in `public/i18n` (en, es, ja).
+
+**As built (EG-6, #6572, 2026-12-15).**
+
+- **The rules** are `features/town/lib/eggs/egg-hatch.ts`, every draw a
+  stream of its own off `eggSeed(egg id)`: `hatchMoves` (the level-1 moves
+  from `getDefaultMoveset(species, 1)`, then every empty slot a different
+  egg move from `eggMovesFor`, or one in the last slot for a Pokémon with
+  four), `hatchItem` (§6), `hatchShiny` (`BALANCE.shinySpawnChance`, the
+  recruit's coat) and `hatchRosterId`, one roster id per Egg. The due check
+  is `eggReady` (`egg-state.ts`): the steps, and a trusted instant past
+  `eggHatchDueAt`; an untrusted clock is never due.
+- **The hatch** is `EggHatchService.hatch` (`features/town/services/`). It
+  hatches only an Egg in the town bag or the Eggs tab (one in a parked
+  run's bag is with that team). It refuses at the roster cap and keeps the
+  Egg. For a signed-in player it asks `RegistryService.mintEgg` first
+  (`POST /pmd/registry/egg`). The row's uuid is the roster id and its coat is
+  the one shown. A 409 or no answer keeps the Egg ("try again soon"), never
+  queued, because the coat is the register's to roll. A 400 or 404 (a
+  guest turned the notice in) hatches it unregistered, as a guest's. It
+  writes the roster first (in storage, level 1, the Egg's gender), then the
+  record (`EggService.markHatched`: dropped without an item, kept as the
+  binding with one), then takes the `egg` item out of the bag. A cut-off
+  hatch retried lands on the same roster entry.
+- **Behavior (decided): the save's roster origin is `unfiled`.** The save
+  contract's `origin` is a closed enum with no `egg`, and api-time refuses a
+  blob with a value it has not heard of. The register's row says `egg`;
+  the save says what `rosterOriginFor` says for a register `recruit`.
+- **The egg item.** Drawn at the hatch and bound in the record. It is handed
+  over through `ItemGrantService` under `<egg id>:item` once the item has a
+  registry row (`itemGiven` marks it), at the hatch or at a later hub
+  entry (`deliverOwedItems`). No egg item has a row yet: EG-7 adds them
+  under `exclusiveItemId(name)` (`thundershard`, `fallen_star`), and until
+  then the dialog says the item will reach the bag once it can be used.
+- **Where the player meets it.** Back in the square with a ready Egg, one
+  notice a session per Egg (`noticeIfReady`, `ScreenNoticeService`) says it
+  is about to hatch, at Kangaskhan Storage. The Eggs tab's row and the bag
+  tab's Egg tile get **Hatch** (first, the tile's F / Y move) once it is
+  ready. `EggHatchDialogComponent` wobbles a drawn Egg (a still frame under
+  reduced motion) while the hatch is written, then says everything in
+  words: species, gender and level, each egg move, the item, where it went,
+  or why it waits.
+- **The wiki** has an Eggs entry, and the relearner's note no longer says
+  Explorers of Sky has no egg moves.
+
+**As built (EG-8, #6574, 2026-12-16).**
+
+- **The art** is one Egg drawn at three sizes, staged under
+  `docs/art/eggs/cdn/` until it is published (`docs/art/eggs/README.md`,
+  which records the PixelLab runs, the palette and the previews in the
+  game). The keys are `EGG_ART` (`shared/config/egg-art.config.ts`): the
+  16 px item icon `item/Egg_Spotted.None.png`, the Eggs tab's 24 px
+  `feature/eggs/v1/egg.png`, and the hatch strip
+  `feature/eggs/v1/hatch.png`, eight 32×40 frames (`EGG_HATCH_FRAMES`).
+  `scripts/egg-art/draw-eggs.mjs` draws all three.
+- **The hatch dialog** wobbles frames 0 to 3 while the hatch is written (at
+  least a second) and plays the crack, frames 4 to 6, only once the Egg has
+  hatched, so an Egg the hatch refuses is shown whole (decided: the drawn
+  stand-in cracked every Egg). Under reduced motion it holds frame 7, the
+  cracked still, and a refusal shows frame 0.
+- **Fallbacks**, so the code ships before the files: the item icon is first
+  in `itemIconChain` with PMDO's `Egg.None` behind it, the Eggs tab falls
+  back to the item icon, and the dialog to its drawn Egg. The Eggs tab's
+  item icon had no size of its own (its host is a size container), so the
+  tab drew no Egg at all before this; it now fills the 48 px box.
 
 ## §5 Egg moves
 
@@ -405,6 +539,49 @@ plan does not change. §13 lists the difference for the owner.
   (Mantyke), which wait on EX-6. Each lowers `EXCLUSIVE_ITEMS_NOT_BUILT`
   as it lands.
 
+**As built (EG-7 part 1, #6573, 2026-12-16).** EX-1 has not landed: no
+registry row carries `exclusive` and `EXCLUSIVE_EFFECT_KINDS_WIRED` is
+empty. So this part builds what the egg items need from EG-7 itself, for
+EX-1's hook to call, and no row yet; `EXCLUSIVE_ITEMS_NOT_BUILT` stays 910.
+
+- `exclusiveItemId` moved from the town's `egg-hatch.ts` to
+  `shared/config/exclusive-items/exclusive-item-id.ts`, beside
+  `EXCLUSIVE_ITEMS_BY_ID` (every source item by its bag id, the Egg not
+  among them) and `eggItemSourceRow`.
+- `shared/lib/items/egg-item-binding.ts`, pure:
+  - `exclusiveBagEntries(bag, bindings, team)` builds a player's exclusive
+    set. A non-egg exclusive item is one `{ item }`; an egg item is one
+    `{ item, rosterId }` per binding to a Pokémon on the team, and nothing
+    when it binds none.
+  - `eggItemHelps(item, member, ownerSet)` is the group `egg` test: the
+    owner's set binds the item to the member's roster id, and the member's
+    species is in `appliesTo`.
+- `shared/lib/items/exclusive-bag-set.ts` holds the wire shape and its
+  bound (`MAX_EXCLUSIVE_BAG_ENTRIES`, 128). `parseExclusiveBagSet` in
+  `multiplayer/lib/parse.ts` reads it: labels and the bound, refused whole
+  on a malformed entry. It does not check names against the source table,
+  as `CombatSheet.heldItem` does not: the table is 213 KB and would land in
+  the party's chunk, and an unknown name helps nobody.
+- `CARRIED_EGG` gains `itemBindings()`, which `EggService` answers from the
+  hatched Eggs' records, so the dungeon reaches the bindings without
+  importing the town.
+
+Behavior (decided):
+
+- **One copy serves every bound Pokémon.** Two hatched Pichus, each bound
+  to a Thundershard, are both helped by one Thundershard in the bag, as one
+  copy of any exclusive item helps every compatible member (doc 88 §3).
+- **The test reads the member's own player's set, never the party's
+  union.** Roster ids are unique only within one save: a guest's hatchling
+  id comes from its Egg's id (`hatchRosterId`), and a shared notice gives
+  two players the same Egg id. So another player's binding never reaches
+  this member.
+- **The owner's own bag must hold the item.** The binding is in the owner's
+  save, so only the owner can name it; a copy in another player's bag
+  helps the owner's Pokémon only if the owner carries one too.
+- **A member with no roster id** (an escort client) is never helped by an
+  egg item.
+
 ## §7 The Marine Cache (doc 88 §11.2)
 
 **No change** (decided). It stays an any-five swap. Phione is mythical, so
@@ -436,8 +613,8 @@ EG-3 writes it.
   A hatched record without an item is dropped once its roster entry has
   landed. One with an item is kept, as the binding (§6). The bag's `egg`
   stack and a waiting record with `place: 'bag'` must agree; `eggRecordOf`
-  treats a bag Egg's record with no `egg` item in the bag as lost (the
-  collapse under today's cut) and an `egg` item with no record as nothing.
+  treats a bag Egg's record with no `egg` item in the bag as lost (a
+  collapse, Q1's answer B, §2.4) and an `egg` item with no record as nothing.
 - **Why there.** `pmdTownRecords` already syncs (`townRecords`, declared
   `z.unknown()` in pmd-contracts), so Eggs travel with a cloud save with no
   change to the save's contract. A new top-level property moves the
@@ -449,6 +626,59 @@ EG-3 writes it.
   `EGG_BOARD_CHANCE` (§3.1), `eggHatchDueAt` with `EGG_HATCH_SLACK_MINUTES`
   (§2.1; `hatchSteps` is the app's), and `egg` in `RegisterOriginSchema`. api-time's register then needs the new origin
   (EG-2).
+
+**As built (EG-3, #6569, 2026-12-14).** The item is `EGG_ITEM_ID` in
+`item-registry.ts`, category `egg` (its own, so every category table had to
+decide it: trade `never`, bag sort last) and effect `egg` (using it says it
+is walked). `sellPrice: 0` keeps it off the green counter; Kecleon's carpet
+and Swalot refuse it by `isEggItem`. The record is `{ v: 1, eggs }`, schema
+v10, read by `eggRecordOf(raw, eggCarried)` in
+`shared/lib/records/egg-records.ts`, where "carried" is an `egg` row in the
+bag or in a parked run's bag, the bag a run took with it. The reader never
+writes; a lost Egg leaves the save at the next egg write. `EggService`
+(`features/town/services/egg.service.ts`) orders each pair of writes so a
+write cut off halfway reads as the Egg where it really is: `receive`,
+`stampArrival`, `takeAlong` and `leaveHere` for EG-4 and EG-5. The dungeon
+reaches it through `CARRIED_EGG` (`core/services/town-ledger/carried-egg.ts`:
+`walking`, `addSteps`). `BALANCE.eggs.hatchSteps` holds the 250. EG-3 left
+three doors treating the Egg as any item; EG-5 closed them (below). A fourth
+was #6570's (EG-4), before its grant gives anyone an Egg: pmd-contracts'
+generated `RESCUE_GIFT_ITEM_IDS` lists every registry item but Poké, so
+`isRescueGiftItemId('egg')` is true and a rescue thank-you could hand an Egg
+over. EG-4 closed it in the app (§3.6): every rescue gift check goes through
+`isRescueGiftItem` and leaves the Egg out.
+
+**As built (EG-5, #6571, 2026-12-15).**
+
+- **The walk.** `EggWalk` (`features/dungeon/lib/egg-walk/egg-walk.ts`)
+  counts the leader's landed steps through `DungeonPlayer.onStepCounted`,
+  which fires right after `onStepLanded` (that hook is the click walk's).
+  A step counts only while the run's bag holds an `egg` row, and the count
+  stops at the goal. The scene writes it through `CARRIED_EGG.addSteps`
+  when the floor changes (`performFloorAdvance`), when the run ends (in
+  `returnToHub`, before the bag goes home) and when the scene shuts down (a
+  Rest, a teardown). The step that reaches 250 logs `dungeon.log.egg.moved`,
+  once.
+- **The doors.** Every way into storage sends the Egg to the Eggs tab (its
+  record's `place: 'storage'`) and writes no storage row. That covers
+  `bankToStorage`, `storeGranted` and a run coming home to a full bag
+  (`returnLootToBag`). A single deposit and "Deposit whole bag" leave it in
+  the bag. `getStorage` hides a stray `egg` row from every list and limit.
+  In a dungeon, Give and Throw refuse the Egg, and so does the full-bag
+  swap. Each refusal logs `dungeon.log.egg.kept`.
+- **The Eggs tab.** It is the third tab of Kangaskhan's storage dialog,
+  with a count on the tab while an Egg waits there. The home chest has no
+  Eggs tab. The Egg's row shows its state in words (`eggStateLines`,
+  `features/town/lib/eggs/egg-state.ts`), the line "Steps only count in
+  your bag." and **Take along**. A bag with no free slot gets the
+  make-room panel once. In the Bag tab the Egg is a tile whose state is its
+  line, and whose one move is **Leave here**.
+- **Behavior (decided).** The row shows the steps line and the day line
+  until both halves are met, then the single line "Ready to hatch!".
+  "Ready to hatch!" ships before EG-6's Hatch button. Two doors were left
+  open: a trap that scatters the bag (the Trip trap) can still put the Egg
+  on the floor, and the collapse cut can still take it. Q1's answer B keeps
+  both as they are (§2.4, EG-9).
 
 ## §9 What the player sees
 
@@ -490,7 +720,8 @@ What this plan decided where the sources stop: the hour of slack, the
 step's definition, the hatch waiting for town, no rank limit and a 5%
 placeholder notice chance, a 50% placeholder item chance, the second-Egg
 note, every empty slot filled, one list for the hatch and the relearner,
-the record's shape. One it leaves to the owner (§12 Q1).
+the record's shape. The one it left to the owner, a carried Egg on a collapse,
+the owner answered: lost like any item (§12 Q1).
 
 ## §11 Tickets
 
@@ -513,7 +744,7 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 
 | # | Question | Options | Recommended | Answer |
 |---|---|---|---|---|
-| Q1 | A carried Egg when the team collapses (§2.4) | A. Kept: sent to the Eggs tab with its steps and arrival time. B. Lost, like any item (today's cut takes a lone one) | **A**: one Egg at a time and a rare source make a loss feel like a bug, and the walk is already the cost | Open on #6449 |
+| Q1 | A carried Egg when the team collapses (§2.4) | A. Kept: sent to the Eggs tab with its steps and arrival time. B. Lost, like any item (today's cut takes a lone one) | **A**: one Egg at a time and a rare source make a loss feel like a bug, and the walk is already the cost | **B: lost like any other item, provided a new Egg can always be had afterwards** (owner, 2026-12-14). Built by EG-9 (§2.4) |
 | Q2 | How often a baby brings its egg item (§6). No source gives EoS's chance; a female of a two-gender species never does | Always (when not excluded); a chance | Always | **A random chance, not always** (owner, 2026-12-13); `itemChance` 0.5 to start |
 | Q3 | When the day half is met (§2.1) | The first roll after the Egg arrived; the first roll after a full day | — | **The first daily roll after roughly a day, with slack** (owner, 2026-12-13) |
 | Q4 | Where a waiting Egg is kept (§3.4) | Only in the bag; only in storage | — | **Both: a storage tab of its own, and the bag, where it is walked** (owner, 2026-12-13) |
@@ -523,14 +754,34 @@ children of EX-8 (#6449), keyed EG-1 to EG-9, as #6567 to #6575.
 - #6567 done EG-1, the egg-move data and the pmd-contracts egg rules (§5.1,
   §2.1, §3.1, §8).
 - #6568 EG-2, the register's `egg` mint in api-time.
-- #6569 EG-3, the save: the `egg` item and the `eggs` record.
-- #6570 EG-4, where an Egg comes from: the board's "???" and the turn-in.
-- #6571 EG-5, the walk, the bag row and the Eggs tab.
-- #6572 EG-6, the hatch.
-- #6573 EG-7, the 15 egg items.
-- #6574 EG-8, the art.
-- #6575 Q1, a carried Egg on a team collapse (§2.4, §12): open with the
-  owner on #6449. EG-9 builds the answer.
+- #6569 done EG-3, the save: the `egg` item and the `eggs` record (§8,
+  "As built").
+- #6570 done EG-4, where an Egg comes from: the board's "???" and the
+  turn-in (§3.6).
+- none (proposed as a fleet ticket by job 9985) pmd-contracts'
+  `RESCUE_GIFT_ITEM_IDS` still names `egg`, so api-time would accept an Egg
+  as a rescue gift from a crafted request. The app never offers one (§3.6),
+  and a received Egg with no record is inert (§8). The fix is the generator
+  leaving the Egg out, as it leaves Poké, regenerated against the canonical
+  origin/main.
+- #6571 done EG-5, the walk, the bag row and the Eggs tab (§8, "As built").
+- #6575 done A trap that scatters the bag (the Trip trap) can leave a carried
+  Egg on the floor, where it is lost at the run's end like a collapsed one.
+  Q1's answer B keeps it so (§2.4).
+- #6572 done EG-6, the hatch (§4, "As built").
+- none (proposed as a fleet ticket by job 10153) The save contract's roster `origin` has no `egg`, so a hatchling is saved as `unfiled` (§4, "As built"). Adding it is a pmd-contracts change that api-time must deploy before any client sends it.
+- #6573 EG-7, the 15 egg items. Part 1 is built (§6, "As built"): the
+  binding test, the exclusive set and its validator, and the dungeon's read
+  of the bindings. Left: EX-1's hook calling `exclusiveBagEntries` and
+  `eggItemHelps`, the set sent on the party channel, and the 15 registry
+  rows as their kinds are wired (five with EX-1, five after EX-4, five
+  after EX-6).
+- #6574 EG-8, the art: drawn and wired with its fallbacks (§4, "As built
+  (EG-8)"). Left: publishing the three files, their attribution rows, and
+  the registry `texture` switched to `Egg_Spotted` for the dungeon floor
+  (`docs/art/eggs/README.md`, Open items).
+- #6575 done Q1, a carried Egg on a team collapse (§2.4, §12): the owner
+  answered B on 2026-12-14, and EG-9 built it.
 - #6449 EoS's chance for an egg item, the notices EoS lets carry "???", and
   how often a four-move hatchling gets its egg move: if the owner finds a
   source, it replaces the decided reading in §3.1, §5.2 or §6.

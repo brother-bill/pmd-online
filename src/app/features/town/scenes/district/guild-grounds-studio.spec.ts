@@ -278,7 +278,7 @@ describe("Smeargle's Look Studio: the press (`DistrictScene.visitLookStudio`)", 
     it('opens nothing for a station with no keeper', async () => {
         const { scene } = stubScene();
         const pressed = (DistrictScene.prototype as unknown as { visitLookStudio(this: object, key: string, lines: readonly string[]): Promise<boolean> })
-            .visitLookStudio.call(scene, 'guildhall', STUDIO_GREETINGS);
+            .visitLookStudio.call(scene, 'postoffice', STUDIO_GREETINGS);
         await expect(pressed).resolves.toBe(false);
         expect(scene.sayStory).not.toHaveBeenCalled();
     });

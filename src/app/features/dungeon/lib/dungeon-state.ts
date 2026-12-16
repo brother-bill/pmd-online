@@ -568,6 +568,15 @@ export class DungeonStateManager {
     }
 
     /**
+     * One Poké pile worth what this floor's piles are worth
+     * (`setMoneyLevel`), rolled on `rng`: a stream the caller owns, never
+     * the gameplay stream (the Dough Seed's piles, `layDoughSeedPiles`).
+     */
+    rollMoneyPile(rng: () => number): number {
+        return this.rollMoneyAmount(rng);
+    }
+
+    /**
      * Throwable ammo (Gravelerock, Iron Thorn…) drops in handfuls of 3–5 —
      * a single rock is a dead pick-up (doc 06 §2). gameplayRng keeps the
      * seeded MP floors identical across peers.

@@ -12,10 +12,11 @@ import { SOUTH_HUB_SPAWN } from '../../config/town-arrivals';
  *
  * Doc 32 §3 sends **water, mail and leisure** south, and this is the water
  * half of it: the pond, the trade post and the spring left the square for a
- * beach camp with a ferry dock on it. Three rows, all of them the square's
- * own keys — `pond`, `post`, `spring` — because this is a MOVE: the dialogs,
- * the gates, the chatter cast and every i18n key under `story.square.pond.*`
- * came along unchanged, and only the coordinates are new.
+ * beach camp with a ferry dock on it, as the square's own keys (`pond`,
+ * `post`, `spring`), because that was a MOVE: the dialogs, the gates, the
+ * chatter cast and every i18n key under `story.square.pond.*` came along
+ * unchanged. The trade post moved on again, to the Pelipper Post Office on
+ * the Guild Grounds (doc 87 §2), and a courier took its place in the list.
  *
  * Every row names a point on `south.json`'s own "Stations" layer (PMDO's
  * `base_camp` interactables), so nothing here is typed against a screenshot.
@@ -24,32 +25,51 @@ import { SOUTH_HUB_SPAWN } from '../../config/town-arrivals';
  * every one of them to prove it can be reached.
  */
 
-/** The Landing's station keys — the square's own, carried over verbatim. */
-export type SouthStationKey = 'pond' | 'post' | 'spring';
+/**
+ * The Landing's station keys: the square's own `pond` and `spring`, carried
+ * over verbatim, and the courier who says where the post went (doc 87 §2.2),
+ * on the counter the post left.
+ */
+export type SouthStationKey = 'courier' | 'pond' | 'spring';
 
 /**
- * The three that moved south.
+ * What the Wingull courier says, the next one each time he is spoken to in a
+ * visit: the Trade Post moved up north to the Pelipper Post Office on the
+ * Guild Grounds (doc 87 §2.2). Walk-up lines, no dialog.
+ */
+export const COURIER_LINES: readonly string[] = [
+    'story.district.south.courier.1',
+    'story.district.south.courier.2',
+    'story.district.south.courier.3',
+];
+
+/**
+ * The Landing's three.
  *
  * Laid out along the walk: a player coming down the square's south road
- * meets the postmaster at the camp, passes the spring on the centre plinth,
- * and ends on the dock with a rod. Coordinates come off the shipped obstacle
+ * meets the courier at the camp, passes the spring on the centre plinth, and
+ * ends on the dock with a rod. Coordinates come off the shipped obstacle
  * layer (`district-station-reach.spec.ts` floods it from `entrance_north`):
  * all three are stood-next-to, none is closer than 64px to another.
  */
 export const SOUTH_STATIONS: readonly DistrictStationDef<SouthStationKey>[] = [
-    // Pelipper = mail by sea, and the Landing is the port (doc 32 §3). PMDO's
-    // camp signpost is the counter: the first thing off the road, where a
-    // courier would meet you.
+    // Wingull, the courier (doc 87 §2.2), on PMDO's camp signpost: the spot
+    // Pelipper's Trade Post counter stood on until it moved into the
+    // Pelipper Post Office (doc 87 §2.1), the first thing off the road, so a
+    // player who comes down for the post is met where it was and told where
+    // it went. Not at the pier's foot (Behavior (decided), doc 87 §2.5): the
+    // pier is forty pixels of boards that are the pond's prompt, and the sand
+    // at its foot is two townsfolk's, so a body there took the deck's upper
+    // half from Whiscash. The signpost is a collider, so he is spoken to
+    // across it and is not swappable.
     {
-        key: 'post',
+        key: 'courier',
         anchor: 'sign',
         x: 324,
         y: 220,
-        labelKey: 'story.district.south.station.post',
-        npcId: '0279',
-        npcName: 'Pelipper',
-        feature: 'post',
-        cast: 'post',
+        labelKey: 'story.district.south.station.courier',
+        npcId: '0278',
+        npcName: 'Wingull',
     },
     // The water Pokémon at the water: Manaphy takes the centre plinth, which
     // is the one thing on this map that already looks like a shrine.

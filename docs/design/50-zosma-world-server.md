@@ -251,10 +251,37 @@ listed under Open items.
 The server keys fan-out on a **room key** that the client sets with a
 `room` frame whenever its presence location changes:
 
-- Phase 1 rooms: `hub`, `north`, `south`, `club`, `restaurant`
-  (`WORLD_PUBLIC_ROOMS` in the contract, and a spec pins it as a subset of
-  `PresenceLocation`).
-- `dungeon` and `plot` map to **no room**. The socket stays connected, sends
+- Town rooms: `hub`, `north`, `south`, `club`, `restaurant`
+  (`WORLD_TOWN_ROOMS` in the contract, and `world-contract.spec.ts` pins
+  each as a `PresenceLocation`).
+- Region rooms (#6491, [doc 68 §5](68-four-act-spine.md)): one per region
+  map, `region:<id>` (`WORLD_REGION_ROOMS`, from the closed
+  `WORLD_REGION_IDS`). A region map's presence is `location: 'zone'` with
+  `zoneId: 'region:<id>'`, and that `zoneId` is the room key.
+  `WORLD_PUBLIC_ROOMS` is the town rooms, then the region rooms.
+- **The rule** (`worldRoomKeyFor(location, zoneId)`): a town location is its
+  own room; `zone` is a room only when its `zoneId` is a region room; every
+  other zone (the guild hall, a friend area), `dungeon` and `plot` are in
+  **no room**. Walking between the square and a region map sends exactly one
+  `room` frame each way. `world-contract.spec.ts` fails when a
+  `REGION_MAPS` entry has no id in `WORLD_REGION_IDS`, so a new region map
+  cannot ship before its room is in the contract and a relay deploy.
+- In a region room the world projection (§6) carries `zoneId` and
+  `placeKey` (the region id), so a stranger's ghost lands on that region's
+  map (`RegionScene.peersHere` filters on `zoneId`) and their location line
+  names the region. Anywhere else both go out as `''`: a friend area's or
+  the guild hall's ids stay with the party, and the `''` clears what the
+  relay's merge would otherwise keep.
+- A region room is **town chat** ([doc 84](84-chat-channels.md)), the
+  same as a town room: `chat` and `emote` fan out to it, and it has its own
+  `recent` replay.
+- **A tab built before region rooms** parses `room` in `peers`, `roster`
+  and `recent` with its older `WorldRoomKeySchema`, so it drops a whole
+  frame that names a region room until it reloads. It never enters one
+  itself, so it loses only the roster rows of peers in regions, and only
+  until that reload.
+- `dungeon`, `plot` and every zone that is not a region map are in **no
+  room**. The socket stays connected, sends
   nothing and receives nothing, so walking back out of a solo dungeon or your
   own plot drops you straight into the town again.
   - **Away (#1114).** Entering a dungeon sends `room { key: null, away:
@@ -1426,7 +1453,7 @@ The contract also exports:
 | **1** (the tickets in §16) | Presence, Quick Chat and emotes (no free text, §10.4) in the five public town rooms; Zosma and its overflow worlds; mute & hide; the fallback | `worldUrl` set in prod, and the allow-list, first the owner's accounts, then `*` |
 | **1b** (#1114; ships **with** phase 1, before launch) | **Parties in Zosma** (§7a). Both rooms at once, with the dedupe; the world roster (pulled forward from phase 2) with away rows; invites; party tags; Team Talk inside a party; a run start honored anywhere in town; the dungeon counting its entrants; away while in a dungeon; the return to Zosma and rejoin; the cap as one BALANCE value | The same launch PR. Launch waits for ticket 1b-10 (the e2e) to be green |
 | 2b | Free text to strangers (§10.4 B): two flags, a per-profile opt-in, the filter already on receive | **Built 2026-10-21** (owner), without the per-profile opt-in (§10.4) |
-| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-12:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461, the gate's Join for a party run in progress shipped (#6463), and the move to the party's world (#6464); the rest is not built. Each is a bullet under Open items |
+| 2 | What is left of the old phase 2 and 3 after 1b. Room population badges on the town map. A walk-up player card on a ghost, with Invite and Mute & hide on it (§7a.2). Joining a party's run already in progress from the gate (§7a.5). Moving to your party's world when it has room (§7a.2) | **Checked 2026-12-15:** the player card shipped (#4541), and carries Invite and Mute & hide since #6461, the gate's Join for a party run in progress shipped (#6463), the move to the party's world (#6464), and room population as "N here" on the town menu's Travel page (#6462, the surface the operator chose on 2026-12-14 over the square's road signposts); all of phase 2 is built. Each is a bullet under Open items |
 | 4 | Table games visible in the world: spectating a Play Yard table from the room | Owner call |
 | — | A party larger than 8 (§7a.7): the party itself on a relay | Not planned |
 
@@ -1471,8 +1498,8 @@ deployment, not in this design.
 
 ## Open items
 
-Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
-1b and 2b are built; what follows is what this design still leaves undone.
+Checked against the code on 2026-12-15, after Zosma's launch (#557). Phase 1,
+1b, 2b and 2 are built; what follows is what this design still leaves undone.
 
 - #4541 done: the walk-up player card on a ghost (§7a.2, phase 2): the
   figure, names, rank, the server's records and Add friend, opened by a
@@ -1481,10 +1508,29 @@ Checked against the code on 2026-12-12, after Zosma's launch (#557). Phase 1,
 - #6461 done: **Invite and Mute & hide on the player card** (§7a.2, phase 2),
   on a stranger's card, with the roster row's words (the §7a.2 "Shipped
   (#6461)" notes).
-- #6462 **Room population badges on the town map** (§15, phase 2). The relay
-  reports seats per world (`GET /worlds`, `GET /population`) and the
-  square's online badge reads the total; nothing counts players per room,
-  and no map shows a count.
+- #6462 done: **Room population badges on the town map** (§15, phase 2).
+  The surface is the town menu's Travel page (operator decision
+  2026-12-14), not the map: while the player is in a world
+  (`worldState` is `in`), each stop that is a public room shows "N here"
+  inside its row's button, so the count is part of the row's accessible
+  name, and it moves while the page is open as roster deltas arrive. The
+  count is `worldRoomCounts` (`features/multiplayer/lib/world-room-population.ts`)
+  over the §13 world roster, which the client already keeps
+  (`PartySessionService.worldRoster`): no relay or contract change. Every
+  roster entry in the room counts, the player themselves and anyone they
+  muted included, because it is the room's population, not who can be
+  seen there; an empty room reads "0 here", and an entry with `room: null`
+  (away in a dungeon, on a plot, in the Guild Hall) counts nowhere. A
+  stop names its room in `TownTravelStop.room` (`features/town/config/town-travel.ts`):
+  the square is `hub`, the Guild Grounds `north`, Spinda's Café
+  `restaurant` and the Landing `south`; the Guild Hall and the camp are in
+  no room and carry no count. Outside a world no row shows one.
+- none (owner's call: Travel page chosen 2026-12-14) What #6462 did not
+  build: a count on the square's road signposts, the alternative surface
+  that was not chosen; and the Stadium's count, since `club` has no Travel
+  row, so its population shows nowhere. The region rooms
+  (`region:<id>`) are counted by `worldRoomCounts` too, and no Travel row
+  shows those either.
 - #6463 done: **Joining a party's run already in progress from the gate**
   (§7a.5, phase 2). Set Out Exploring's footer offers a Join per party run
   in progress, and the square follows the chosen run through

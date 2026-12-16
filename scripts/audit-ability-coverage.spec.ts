@@ -70,14 +70,17 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     assert.equal(row('Regenerator').state, 'inert');
 });
 
-test('lists a body whose second damage ability the calc never holds', () => {
+test('lists no body whose second damage ability the calc never holds', () => {
     const lost = calcCollisions(rows, bodies);
     // Fixed by this pass: Thick Fat is applied outside the calc now.
     assert.ok(!lost.some(entry => entry.body.name === 'Azumarill'));
-    assert.ok(lost.some(entry => entry.body.name === 'Porygon-Z' && entry.lost === 'Download'));
+    // And Download (#6486): Porygon-Z keeps it beside Adaptability.
+    assert.ok(!lost.some(entry => entry.body.name === 'Porygon-Z'));
     // And by the priority pass: Dazzling is the resolver's now, so the calc
     // holds Bruxish's Strong Jaw and loses nothing.
     assert.ok(!lost.some(entry => entry.body.name === 'Bruxish'));
+    // None is left.
+    assert.deepEqual(lost, []);
 });
 
 /** A body for the tracking fixtures. */
