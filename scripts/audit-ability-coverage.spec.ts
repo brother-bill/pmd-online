@@ -116,8 +116,15 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Competitive').reliant.some(body => body.name === 'Gothita'));
-    // Not built yet: Honey Gather, the most common ability left that does nothing.
-    assert.equal(row('Honey Gather').state, 'inert');
+    // And finding and taking items (#6486, part 13): Honey Gather was the
+    // most common ability left that did nothing, and Yamper held Ball Fetch
+    // with nothing else that worked.
+    for (const name of ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Ball Fetch').reliant.some(body => body.name === 'Yamper'));
+    // Not built yet: Protosynthesis, the most common ability left that does nothing.
+    assert.equal(row('Protosynthesis').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

@@ -19263,7 +19263,11 @@
                 "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！",
                 "toxic-debris": "{{name}}の {{ability}}で {{target}}の あしもとに {{trap}}が のこった！",
                 "drop-answer": "{{name}}の {{ability}}で のうりょくが さがった ぶん いきおいづいた！",
-                "opportunist": "{{name}}の {{ability}}で {{source}}の のうりょくアップを まねした！"
+                "opportunist": "{{name}}の {{ability}}で {{source}}の のうりょくアップを まねした！",
+                "took-item": "{{name}}の {{ability}}で {{target}}の {{item}}を うばった！",
+                "held-on": "{{name}}は {{ability}}で {{item}}を はなさなかった！",
+                "honey-gather": "{{name}}の {{ability}}で {{item}}を みつけた！",
+                "ball-fetch": "{{name}}の {{ability}}で {{item}}を とってきた！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",
@@ -19500,7 +19504,8 @@
                 "tunnel-many": "かべを {{count}}つ ほりぬいた！",
                 "tunnel-nothing": "まえに {{item}}で ほれる かべが ない。",
                 "mega-not-leader": "メガシンカ できるのは リーダーだけだ。 {{stone}}を つかうには {{name}}を リーダーにしよう。",
-                "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。"
+                "egg": "{{item}}は つかえない。 バッグに いれて ダンジョンを あるけば かえるのを てつだえる。",
+                "dropped-carried": "{{name}}は {{item}}を おとした！"
             },
             "status": {
                 "poison": {

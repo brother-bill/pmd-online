@@ -160,6 +160,8 @@ export function statsAfterRebuild(carry: PartyCarry): EntityStats {
         lastDamageTaken: undefined,
         // Emergency Exit's once-a-floor mark: a new floor, a new first hit.
         pinchWarped: undefined,
+        // Ball Fetch's once-a-floor mark, the same.
+        ballFetched: undefined,
     };
 }
 

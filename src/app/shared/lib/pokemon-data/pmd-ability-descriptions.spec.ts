@@ -477,6 +477,28 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
         case 'moveAnchor':
             out.push(/Another Pokémon's Roar, Whirlwind, Dragon Tail, Circle Throw or Fling cannot move it from its tile/, /warp trap/);
             break;
+        case 'floorEntryFind':
+            out.push(
+                /^When a floor begins, if it is on a player's team, is not the leader and holds nothing,/,
+                `a ${pct(mechanic.chance)} chance to find a Nectar and hold it`,
+            );
+            break;
+        case 'fetchMissedThrow':
+            out.push(/^Once a floor, while it holds nothing,/, /throws that hits no Pokémon comes back to it/, /Its own throws come back to it first/);
+            break;
+        case 'strikeTakesItem':
+        case 'contactTakesItem':
+            out.push(
+                mechanic.kind === 'strikeTakesItem'
+                    ? /^When its move or regular attack damages a foe that holds an item, and leaves it standing,/
+                    : /^When a foe that holds an item hits it with a contact move or a regular attack, and it survives,/,
+                /it takes that item into its own empty hands/,
+                /stuck in place, or held by Sticky Hold, stays put/,
+                /Unburden answers the loss/,
+                /A wild Pokémon drops what it took where it faints/,
+                /On a party floor only the floor host's game moves an item/,
+            );
+            break;
         default:
             break;
     }

@@ -777,6 +777,10 @@ export class ItemUseHandler {
             // the ITEM_DROPPED listener (#6482), which needs the bag to have
             // let go of it already and its line to follow the landing's.
             this.store.removeFromInventory(itemKey);
+            // Ball Fetch (#6486, part 13): a team's miss comes back to an
+            // empty-handed holder instead of landing or being lost. Never
+            // announced as a drop, so nothing is refunded or replicated.
+            if (context.fetchMissedThrow?.(itemKey, entity, rest ?? landing)) return true;
             context.addMessage(
                 rest
                     ? logLine('dungeon.log.item.throw-landed', { item: itemName })

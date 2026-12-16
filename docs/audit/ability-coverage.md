@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **157** abilities, held by 1117 bodies (1004 in game).
+- Works: **161** abilities, held by 1123 bodies (1008 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **14** abilities, held by 18 bodies (9 in game).
-- Does nothing: **41** abilities, held by 66 bodies (33 in game).
+- Does nothing: **37** abilities, held by 60 bodies (29 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **59** species and formes (28 in game) have no ability that does anything.
+- **56** species and formes (26 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,13 +40,11 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
-| Ball Fetch | 8 | 1 | 1 | 1 | **Yamper** | No competitive use. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
 | Commander | 9 | 1 | 1 | 1 | **Tatsugiri** | If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats. |
 | Dancer | 7 | 1 | 1 | 1 | **Oricorio** | After another Pokemon uses a dance move, this Pokemon uses the same move. |
@@ -73,9 +71,7 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Electric Surge | 7 | 0 | 1 | 1 | Tapu Koko | On switch-in, this Pokemon summons Electric Terrain. |
 | Grassy Surge | 7 | 0 | 1 | 1 | Tapu Bulu | On switch-in, this Pokemon summons Grassy Terrain. |
 | Hadron Engine | 9 | 0 | 1 | 1 | Miraidon | On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x. |
-| Magician | 6 | 0 | 1 | 1 | Hoopa | If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack. |
 | Misty Surge | 7 | 0 | 1 | 1 | Tapu Fini | On switch-in, this Pokemon summons Misty Terrain. |
-| Pickpocket | 5 | 0 | 1 | 0 | Shroodle | If this Pokemon has no item and is hit by a contact move, it steals the attacker's item. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
@@ -126,13 +122,11 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
-- **Ball Fetch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
 - **Commander**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats."
 - **Dancer**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "After another Pokemon uses a dance move, this Pokemon uses the same move."
@@ -159,9 +153,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Electric Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Electric Terrain."
 - **Grassy Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Grassy Terrain."
 - **Hadron Engine**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, summons Electric Terrain. During Electric Terrain, Sp. Atk is 1.3333x."
-- **Magician**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon has no item, it steals the item off a Pokemon it hits with an attack."
 - **Misty Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Misty Terrain."
-- **Pickpocket**: does nothing; held by 0 species met in game (1 in the dex). Main series: "If this Pokemon has no item and is hit by a contact move, it steals the attacker's item."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
@@ -184,7 +176,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 41 abilities that do nothing, most common first: Honey Gather, Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Magician, Misty Surge, Pickpocket, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 37 abilities that do nothing, most common first: Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Grassy Surge, Hadron Engine, Misty Surge, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 14 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -198,7 +190,6 @@ Every ability they hold does nothing or is declined.
 | **Kecleon** | Color Change |
 | Rayquaza-Mega | Delta Stream |
 | **Wormadam** | Anticipation |
-| **Combee** | Honey Gather |
 | Arceus | Multitype |
 | **Yamask** | Mummy |
 | **Cofagrigus** | Mummy |
@@ -208,7 +199,6 @@ Every ability they hold does nothing or is declined.
 | Zekrom | Teravolt |
 | **Aegislash** | Stance Change |
 | Zygarde | Aura Break |
-| Hoopa | Magician |
 | **Charjabug** | Battery |
 | **Oricorio** | Dancer |
 | **Wishiwashi** | Schooling |
@@ -220,7 +210,6 @@ Every ability they hold does nothing or is declined.
 | Tapu Lele | Psychic Surge |
 | Tapu Bulu | Grassy Surge |
 | Tapu Fini | Misty Surge |
-| **Yamper** | Ball Fetch |
 | **Cramorant** | Gulp Missile |
 | **Runerigus** | Wandering Spirit |
 | **Stonjourner** | Power Spot |
@@ -371,6 +360,7 @@ Every ability they hold does nothing or is declined.
 | Arena Trap | Works | 3 | 3 |
 | Competitive | Works | 3 | 3 |
 | Filter | Works (damage roll) | 3 | 3 |
+| Honey Gather | Works | 3 | 3 |
 | Iron Barbs | Works | 3 | 3 |
 | Magma Armor | Works | 3 | 3 |
 | Mega Launcher | Works (damage roll) | 3 | 3 |
@@ -412,6 +402,7 @@ Every ability they hold does nothing or is declined.
 | Armor Tail | Works | 1 | 1 |
 | Aroma Veil | Works | 1 | 1 |
 | Bad Dreams | Works | 1 | 1 |
+| Ball Fetch | Works | 1 | 1 |
 | Berserk | Works | 1 | 1 |
 | Comatose | Works | 1 | 1 |
 | Cud Chew | Works | 1 | 1 |
@@ -448,7 +439,9 @@ Every ability they hold does nothing or is declined.
 | Grim Neigh | Works | 0 | 1 |
 | Guard Dog | Works | 0 | 1 |
 | Intrepid Sword | Works | 0 | 1 |
+| Magician | Works | 0 | 1 |
 | Opportunist | Works | 0 | 1 |
+| Pickpocket | Works | 0 | 1 |
 | Poison Puppeteer | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
 | Slow Start | Works | 0 | 1 |

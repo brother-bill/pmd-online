@@ -1,5 +1,7 @@
 import { getItemDef } from '../../../../shared/config/item-registry';
 import { logLine, type LogEntityRef, type LogLine } from '../../../../shared/lib/log-line/log-line';
+import { isEnemy } from './entity-queries';
+import type { DungeonEntity } from './entity-types';
 
 /**
  * Take (ticket #3111): a party member's held item goes back into the bag,
@@ -60,4 +62,44 @@ export function heldTakeRefusalLogLine(refusal: HeldTakeRefusal, ctx: HeldTakeLi
                 max: ctx.max,
             });
     }
+}
+
+/**
+ * Why Magician or Pickpocket (#6486, part 13) cannot move `loser`'s held
+ * item into `taker`'s hands, or null when it can. The ability's half of
+ * the Take rule above: the item has to be there and come off, and the
+ * taker's hands have to be empty. Pure, so the turn engine's door
+ * (`TurnEngine.takeItemByAbility`) and its specs read one rule.
+ *
+ * - `taker-down`: the taker has fainted.
+ * - `taker-holds`: the taker already holds something.
+ * - `nothing-held`: the loser holds nothing.
+ * - `stuck`: a Sticky Trap glued it on (doc 30 §1.4).
+ * - `anchored`: the loser's Sticky Hold holds on (`abilityAnchorsItem`).
+ * - `same-side`: the two are on the same side; the abilities take from a foe.
+ * - `not-ours`: one of the two is a party member's body (`isRemotePeer`),
+ *   whose held item is its owner's save, or this game is not the floor's
+ *   authority (a party floor's puppet).
+ */
+export type AbilityTheftRefusal = 'taker-down' | 'taker-holds' | 'nothing-held' | 'stuck' | 'anchored' | 'same-side' | 'not-ours';
+
+export interface AbilityTheftRequest {
+    taker: Pick<DungeonEntity, 'heldItem' | 'isPlayer' | 'isAlly' | 'isRemotePeer' | 'isDecoy' | 'stats'>;
+    loser: Pick<DungeonEntity, 'heldItem' | 'heldItemSticky' | 'isPlayer' | 'isAlly' | 'isRemotePeer' | 'isDecoy' | 'stats'>;
+    /** True on a party floor's non-host game (`TurnEngine.isPuppet`). */
+    puppet: boolean;
+    /** The loser's Sticky Hold (`abilityAnchorsItem`), read by the caller. */
+    anchored: boolean;
+}
+
+export function abilityTheftRefusal(req: AbilityTheftRequest): AbilityTheftRefusal | null {
+    const { taker, loser } = req;
+    if (req.puppet || taker.isRemotePeer || loser.isRemotePeer || taker.isDecoy || loser.isDecoy) return 'not-ours';
+    if (isEnemy(taker) === isEnemy(loser)) return 'same-side';
+    if (taker.stats.hp <= 0) return 'taker-down';
+    if (taker.heldItem) return 'taker-holds';
+    if (!loser.heldItem) return 'nothing-held';
+    if (loser.heldItemSticky) return 'stuck';
+    if (req.anchored) return 'anchored';
+    return null;
 }
