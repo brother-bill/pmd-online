@@ -1,10 +1,13 @@
 import {
     DUNGEON_FLOORS,
     DUNGEON_REGISTRY,
+    WESTERN_CAVE_MEWTWO_KIT,
     MAX_DUNGEON_FLOORS,
     MIN_DUNGEON_FLOORS,
     bandFloorFor,
+    bossFixedKit,
     bossLevel,
+    bossUsesLevelKit,
     buriedItemDensityFor,
     dungeonBossLevel,
     dungeonEnemyLevel,
@@ -110,18 +113,35 @@ describe('dungeon registry', () => {
         });
 
         it("eases Mt. Blaze's Moltres and Western Cave's Mewtwo as Articuno is: two levels off, half the wall, the level kit (owner 2026-12-09)", () => {
-            for (const [index, ramp, eased] of [[4, 11, 9], [5, 12, 10]] as const) {
+            for (const [index, ramp, eased, kit] of [[4, 11, 9, 'level'], [5, 12, 10, WESTERN_CAVE_MEWTWO_KIT]] as const) {
                 const def = getDungeonByIndex(index)!;
                 expect(bossLevel(dungeonLevel(index))).toBe(ramp);
                 expect(dungeonBossLevel(def)).toBe(eased);
                 expect(BALANCE.openingBossHpScale[def.id]).toBe(0.5);
-                expect(def.boss.kit).toBe('level');
+                // Mewtwo's is its Explorers kit since 2026-12-16 (doc 01,
+                // "Western Cave's Mewtwo retuned").
+                expect(def.boss.kit).toEqual(kit);
                 // Below the last floor's Lv 10 and 11: the owner's two levels,
                 // with a legendary's stats still making it the wall.
                 expect(dungeonBossLevel(def)).toBe(dungeonEnemyLevel(def, def.floors) - 1);
             }
             expect(getDungeonByIndex(2)!.boss.kit).toBe('level');
             expect(getDungeonByIndex(3)!.boss.kit).toBeUndefined();
+        });
+
+        it("names Mewtwo's Explorers kit for Mewtwo alone, and only the list holds it to a named kit", () => {
+            const mewtwo = getDungeonById('western-cave')!.boss;
+            expect(WESTERN_CAVE_MEWTWO_KIT).toEqual(['Disable', 'Confusion', 'Barrier']);
+            expect(bossFixedKit(mewtwo, 'Mewtwo')).toEqual(WESTERN_CAVE_MEWTWO_KIT);
+            // Another body on its floor (a crew's member) keeps the level kit.
+            expect(bossFixedKit(mewtwo, 'Mew')).toBeUndefined();
+            expect(bossFixedKit(getDungeonById('mt-blaze')!.boss, 'Moltres')).toBeUndefined();
+            expect(bossFixedKit(getDungeonById('mt-thunder')!.boss, 'Zapdos')).toBeUndefined();
+            // A named kit holds where the level kit would: not for a crew, a raid or the Pit.
+            expect(bossUsesLevelKit(mewtwo, { crew: false, raid: false, pit: false })).toBe(true);
+            expect(bossUsesLevelKit(mewtwo, { crew: true, raid: false, pit: false })).toBe(false);
+            expect(bossUsesLevelKit(mewtwo, { crew: false, raid: true, pit: false })).toBe(false);
+            expect(bossUsesLevelKit(mewtwo, { crew: false, raid: false, pit: true })).toBe(false);
         });
 
         it('never steps a floor down, and every boss stands above its last floor', () => {

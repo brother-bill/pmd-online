@@ -1486,7 +1486,10 @@ export const BALANCE = {
      * their modern level-up list, `levelUpLearnset`, teaches by then). At
      * Lv 11 and 12 with a 4.5× wall, no team in the opening sim cleared
      * either from the level it arrives with, and a solo team still cleared
-     * Mt. Blaze 9% of the time from Lv 12.
+     * Mt. Blaze 9% of the time from Lv 12. Mewtwo fights with its Explorers
+     * kit since 2026-12-16 (`WESTERN_CAVE_MEWTWO_KIT`): the modern list's
+     * kit took a played party's clear to 76%, and a lower HP wall was the
+     * other lever measured (doc 01, "Western Cave's Mewtwo retuned").
      * Every other boss keeps `bossLevel`.
      */
     openingBossLevelEase: {
@@ -2894,7 +2897,8 @@ export const BALANCE = {
      * Articuno's, Moltres's and Mewtwo's kits are not picked under it: their
      * dungeons hold them to their level kit (`levelKit` in the dungeon
      * registry, the moves their modern level-up list teaches by their level;
-     * owner 2026-12-06 and 2026-12-09).
+     * owner 2026-12-06 and 2026-12-09), Mewtwo to its Explorers one
+     * (`WESTERN_CAVE_MEWTWO_KIT`, 2026-12-16).
      */
     bossMoveBpCap: 60,
     /**
