@@ -17777,7 +17777,9 @@
             "done": "Congratulations! {{from}} evolved into {{to}}!",
             "skip": "Skip",
             "tapToSkip": "Tap to skip",
-            "continue": "Continue"
+            "continue": "Continue",
+            "form-start": "{{from}} is changing form!",
+            "form-done": "{{from}} changed into {{to}}!"
         },
         "board": {
             "notices": "Notices ({{count}})",
@@ -18308,7 +18310,11 @@
             "hour-opens": "Opens at {{time}}",
             "hour-level": "Needs Lv {{level}}",
             "hour-passed": "The hour has turned: the Spring now offers a different form.",
-            "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}"
+            "evolve-hour-aria": "Evolve {{species}} into {{into}}, {{window}}",
+            "form-rule": "A Lycanroc may change to the form of the hour, free, as often as you like.",
+            "form-free": "Free",
+            "form-aria": "Change {{species}} into {{into}}, {{window}}, free",
+            "form-current": "Already {{form}}, the form of this hour. It can become {{next}} from {{time}} ({{window}})."
         },
         "quest-title": {
             "whismur-lost-sibling": "A Cry from Tiny Woods",
