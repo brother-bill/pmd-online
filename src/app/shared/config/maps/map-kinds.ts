@@ -24,7 +24,8 @@
  *   §2.4 and §1.4, the owner's Rescue Team painting, `PostOfficeScene`).
  * - **other** — every other map: the town (square and both roads), the
  *   region maps (doc 68), the story sets (`set-*`, doc 70 §14.1: Team
- *   Rascal's hideout and the Temporal Tower summit, staged in
+ *   Rascal's hideout, which `HideoutSetScene` walks, and the Temporal Tower
+ *   summit, which `TemporalSummitScene` walks; both staged in
  *   `docs/reference/story-sets/`), and two imports nothing plays (the hut,
  *   and the PMDO `peak` camp, which has no collision layer).
  *

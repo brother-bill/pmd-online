@@ -166,6 +166,7 @@ describe('scene registry — where the Tab menu lives', () => {
             Scenes.RegionObservatory,
             Scenes.RegionHarrowfield,
             Scenes.RegionLastlight,
+            Scenes.SetHideout,
             Scenes.SetTemporalSummit,
             Scenes.RegionEvensong,
         ];
@@ -240,6 +241,7 @@ describe('scene registry — where Escape opens the town menu', () => {
             Scenes.RegionObservatory,
             Scenes.RegionHarrowfield,
             Scenes.RegionLastlight,
+            Scenes.SetHideout,
             Scenes.SetTemporalSummit,
             Scenes.RegionEvensong,
         ];
