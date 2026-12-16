@@ -3,6 +3,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import { convertedMoveType } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -463,6 +464,47 @@ export function abilityIgnoresAccuracyStages(entity: DungeonEntity): boolean {
 /** Normalize: every move this body uses is Normal-type. */
 export function abilityNormalizes(attacker: DungeonEntity): boolean {
     return !!mechanicOf(attacker, 'normalize');
+}
+
+/**
+ * Refrigerate, Aerilate, Pixilate (#6486, part 14): the type this body's
+ * abilities make its move `moveId` of `type` this use, Normalize's sibling
+ * (`strikeMoveType` reads both). Undefined when none converts it; the rule
+ * is pmd-damage's too (`convertedMoveType`), so the damage and every
+ * type-keyed reaction agree.
+ */
+export function abilityConvertedMoveType(
+    attacker: DungeonEntity,
+    moveId: string,
+    type: string | undefined,
+): TypeName | undefined {
+    return convertedMoveType(activeAbilities(attacker), moveId, type)?.type;
+}
+
+/**
+ * The type `move` has when this body uses it, as its abilities make it
+ * (Normalize, then a conversion), for a reader that scores a move without
+ * striking (the enemy AI). The floor's retypes are `strikeMoveType`'s.
+ */
+export function abilityMoveType(attacker: DungeonEntity, move: Pick<PMDMove, 'id' | 'type'>): TypeName {
+    if (abilityNormalizes(attacker)) return 'Normal';
+    return abilityConvertedMoveType(attacker, move.id, move.type) ?? move.type;
+}
+
+/**
+ * Parental Bond (#6486, part 14): the share of the damage a second strike
+ * of this body's damaging move deals, or 0 when it does not strike again.
+ * `strikesOnce` is the caller's: a move that already strikes more than once
+ * strikes as usual.
+ */
+export function abilityStrikesAgainScale(attacker: DungeonEntity, strikesOnce: boolean): number {
+    if (!strikesOnce) return 0;
+    return mechanicOf(attacker, 'moveStrikesAgain')?.damageScale ?? 0;
+}
+
+/** Stakeout (#6486, part 14): this body's hits are stronger on a target that just arrived. */
+export function abilityStakesOut(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'freshTargetPower');
 }
 
 /** Liquid Ooze — draining the holder hurts the drainer by the same amount. */

@@ -354,6 +354,9 @@ const STAT_ANSWER_ABILITIES = ['Defiant', 'Competitive', 'Opportunist', 'Full Me
 /** Finding and taking items (#6486, part 13). */
 const ITEM_ABILITIES = ['Honey Gather', 'Ball Fetch', 'Magician', 'Pickpocket'];
 
+/** Move type, weight and an extra hit (#6486, part 14). */
+const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental Bond', 'Heavy Metal', 'Light Metal', 'Stakeout'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -439,7 +442,8 @@ describe('player wiki derived tables', () => {
         const missing = [...held].filter(name => !PMD_ABILITY_EFFECTS[name]).sort((a, b) => a.localeCompare(b));
         expect(ABILITY_UNBUILT.rows.map(row => row[0])).toEqual(missing);
         expect(ABILITY_COUNTS.unbuilt).toBe(missing.length);
-        expect(missing.length).toBeGreaterThan(50);
+        // 44 after #6486 part 14; the page has a list to show until the last is built.
+        expect(missing.length).toBeGreaterThan(40);
         for (const [name, holders, effect] of ABILITY_UNBUILT.rows) {
             expect(holders, name).not.toBe('');
             // The words the game itself falls back to for this ability.
@@ -449,8 +453,7 @@ describe('player wiki derived tables', () => {
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
         expect(row('Protosynthesis')[1].split(', ').slice(0, 3)).toEqual(['Great Tusk', 'Scream Tail', 'Brute Bonnet']);
-        expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
-        expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
+        expect(row('Delta Stream')[1]).toBe('Mega Rayquaza');
         // Missing from the page before: a player meets these in dungeons.
         for (const name of ['Protosynthesis', 'Illusion', 'Mummy']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
@@ -488,14 +491,20 @@ describe('player wiki derived tables', () => {
         // the most common ability left that did nothing, and the last one
         // Explorers of Sky has.
         for (const name of ITEM_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And move type, weight and an extra hit (#6486, part 14): Refrigerate,
+        // Aerilate, Pixilate and Parental Bond, whose damage half alone
+        // worked (Mega Pinsir's and Mega Kangaskhan's rows were here), and
+        // Duraludon's two, which it had nothing else of.
+        for (const name of TYPE_WEIGHT_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
         // a Granbull's Quick Feet, behind its Intimidate, a Seismitoad's
-        // Poison Touch, behind its Swift Swim, and a Gothita's Competitive,
-        // behind its Frisk (all built since), and would leave out a
-        // Duraludon's Heavy Metal, behind its Light Metal.
-        expect(row('Heavy Metal')[1].split(', ')).toContain('Duraludon');
+        // Poison Touch, behind its Swift Swim, a Gothita's Competitive,
+        // behind its Frisk, and a Duraludon's Heavy Metal, behind its Light
+        // Metal. All are built since, and no Pokémon is left whose second
+        // ability is unbuilt (#6486, part 14), so `missing` above, built from
+        // both slots, is what holds the rule.
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {

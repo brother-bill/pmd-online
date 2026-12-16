@@ -10221,6 +10221,8 @@
                 "step": {
                     "strikes": "{{move}} strikes {{min}} to {{max}} times, and each strike rolls its own damage. Every number here is one strike.",
                     "fixed": "{{move}} does fixed damage: {{damage}}. Stats, levels and the type chart do not change it.",
+                    "weight": "{{ability}} makes {{pokemon}} count as ×{{factor}} its weight for this move: {{kg}} kg.",
+                    "type-conversion": "{{ability}} turns {{attacker}}'s {{move}} from {{from}} to {{to}}, with a fifth more power. Every type step below reads {{to}}.",
                     "power": "Move power: {{move}} has {{power}}.",
                     "stats": "Attack against defense: {{attacker}}'s {{attackStat}} is {{attack}}, and {{defender}}'s {{defenseStat}} is {{defense}}. Stat stages, abilities and a critical hit are already counted.",
                     "level": "Level term: {{level}} × 2 ÷ 5 + 2, rounded down, is {{term}}.",
@@ -10250,6 +10252,7 @@
                         "intimidate": "Intimidate weakens physical moves against it: ×{{factor}} = {{value}}.",
                         "plus-minus": "Plus or Minus with its partner on the floor: ×{{factor}} = {{value}}.",
                         "supreme-overlord": "Supreme Overlord, for each teammate fallen on this floor: ×{{factor}} = {{value}}.",
+                        "stakeout": "Stakeout, against a Pokémon that arrived where it stands this turn: ×{{factor}} = {{value}}.",
                         "attack-stage": "The attacking stat's stage: ×{{factor}} = {{value}}.",
                         "defense-stage": "The defending stat's stage: ×{{factor}} = {{value}}.",
                         "move-rule": "The move's own rule: ×{{factor}} = {{value}}.",
@@ -10266,6 +10269,7 @@
                     "reflect": "Reflect on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
                     "light-screen": "Light Screen on {{defender}}: ×{{factor}}, rounded down, at least 1: {{min}} to {{max}}.",
                     "flat": "Nothing after that changes a fixed-damage move: it does {{min}}.",
+                    "second-strike": "{{ability}}: {{attacker}}'s {{move}} strikes a second time, at ×{{factor}} of the damage, rounded down, at least 1: {{min}} to {{max}}.",
                     "none": {
                         "no-effect": "{{move}} does not affect {{defender}}, so the hit does nothing.",
                         "absorbed": "{{defender}}'s {{ability}} absorbs {{move}}, so the hit does nothing.",

@@ -62,6 +62,7 @@ const MODIFIER_KEYS: Readonly<Record<PMDDamageModifierId, string>> = {
     intimidate: 'story.wiki.calculator.step.mod.intimidate',
     'plus-minus': 'story.wiki.calculator.step.mod.plus-minus',
     'supreme-overlord': 'story.wiki.calculator.step.mod.supreme-overlord',
+    stakeout: 'story.wiki.calculator.step.mod.stakeout',
     'attack-stage': 'story.wiki.calculator.step.mod.attack-stage',
     'defense-stage': 'story.wiki.calculator.step.mod.defense-stage',
     'move-rule': 'story.wiki.calculator.step.mod.move-rule',
@@ -96,6 +97,20 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
     if (trace.path === 'fixed') {
         step('story.wiki.calculator.step.fixed', { move, damage: trace.fixedDamage ?? 0 });
     } else {
+        // Heavy Metal and Light Metal: the weight a weight-keyed move read.
+        for (const weight of trace.weights ?? []) {
+            step('story.wiki.calculator.step.weight', {
+                pokemon: weight.side === 'attacker' ? attacker : defender,
+                ability: weight.abilities.join(' + '), factor: weight.factor, kg: weight.kg,
+            });
+        }
+        // Refrigerate, Aerilate, Pixilate: the type the move hits with.
+        if (trace.typeConversion) {
+            step('story.wiki.calculator.step.type-conversion', {
+                attacker, move, ability: trace.typeConversion.ability,
+                from: typeTerm(trace.typeConversion.from), to: typeTerm(trace.typeConversion.to),
+            });
+        }
         step('story.wiki.calculator.step.power', { move, power: trace.power ?? 0 });
         step('story.wiki.calculator.step.stats', {
             attacker, defender,
@@ -170,6 +185,13 @@ export function damageSteps(result: MatchupResult): CalcStep[] {
         step(NO_DAMAGE_KEYS[result.noDamage], { defender, ability: inputs.defender.ability, move });
     } else if (layers.flat) {
         step('story.wiki.calculator.step.flat', { min: result.range[0], max: result.range[1] });
+    }
+    // Parental Bond: the second strike, on the same rolls.
+    if (result.secondStrike) {
+        step('story.wiki.calculator.step.second-strike', {
+            attacker, move, ability: result.secondStrike.ability, factor: result.secondStrike.scale,
+            min: result.secondStrike.range[0], max: result.secondStrike.range[1],
+        });
     }
     return steps;
 }

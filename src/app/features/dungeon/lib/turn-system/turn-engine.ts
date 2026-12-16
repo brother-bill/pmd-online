@@ -96,6 +96,8 @@ import {
 import {
     abilityBellyDrainSteps,
     abilityDoubleStrikes,
+    abilityStakesOut,
+    abilityStrikesAgainScale,
     abilityPicksUpOnFloorEntry,
     abilityFloorEntryFind,
     abilityFetchesMissedThrow,
@@ -1675,6 +1677,7 @@ export class TurnEngine implements TurnEngineContext {
             this.applyScreenCleaner(this.everyoneOnFloor());
             this.applyFloorEntryAbilities(this.everyoneOnFloor());
             this.applyHospitality();
+            this.noteArrivals(this.everyoneOnFloor());
         }
 
         // Survivalist IQ (doc 16): the leader's belly ceiling — a raise
@@ -3513,6 +3516,7 @@ export class TurnEngine implements TurnEngineContext {
         // Syrup.
         this.applyScreenCleaner([enemy]);
         this.applyFloorEntryAbilities([enemy]);
+        this.noteArrivals([enemy]);
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -4322,6 +4326,10 @@ export class TurnEngine implements TurnEngineContext {
      *
      * The repeat mirrors no second intent: its enemy damage reconciles
      * through the normal ENTITY_DAMAGED report.
+     *
+     * Parental Bond (#6486, part 14) repeats a move that strikes once, at a
+     * share of the damage, where the weather abilities' repeat would be: one
+     * repeat a turn, whichever gives it.
      */
     private async executeExtraSwing(playerAction: EntityAction, cast = true): Promise<void> {
         const adapter = this.playerAdapter;
@@ -4335,12 +4343,24 @@ export class TurnEngine implements TurnEngineContext {
                 return;
             }
         }
-        if (!cast || !abilityDoubleStrikes(adapter, this.getWeather())) return;
+        if (!cast) return;
+        if (abilityDoubleStrikes(adapter, this.getWeather())) {
+            this.addMessage('dungeon.log.ability.strike-again', {
+                name: who(adapter),
+                ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+            });
+            await this.executeAttackStrike(playerAction, false, true);
+            return;
+        }
+        // Parental Bond (#6486, part 14): a move that strikes once strikes
+        // again, smaller, on Me First's factor. The same use, so no PP.
+        const scale = moveName ? abilityStrikesAgainScale(adapter, !getMoveMechanics(moveName).hits) : 0;
+        if (scale <= 0) return;
         this.addMessage('dungeon.log.ability.strike-again', {
             name: who(adapter),
-            ability: abilityNamed(adapter, 'weatherDoubleStrike'),
+            ability: abilityNamed(adapter, 'moveStrikesAgain'),
         });
-        await this.executeAttackStrike(playerAction, false, true);
+        await this.executeAttackStrike({ ...playerAction, damageScale: (playerAction.damageScale ?? 1) * scale }, false, true);
     }
 
     /** Whether an attack action deals damage (basic attack or a non-Status move). */
@@ -7318,6 +7338,30 @@ export class TurnEngine implements TurnEngineContext {
         );
     }
 
+    /**
+     * Stakeout (#6486, part 14): the turn each body arrived where it stands,
+     * by id. A body that arrives in the world phase, after every swing of
+     * its turn, arrived for the next one. The engine is rebuilt for each
+     * floor, so this starts empty on each.
+     */
+    private readonly arrivedOnTurn = new Map<string, number>();
+
+    /**
+     * `bodies` arrived where they stand now: as the floor began, turning up
+     * partway through (`addEnemy`), or warped (`warpEntity`). Kept only while
+     * a Stakeout holder is on the floor, the one reader. No draws.
+     */
+    private noteArrivals(bodies: readonly DungeonEntity[]): void {
+        if (bodies.length === 0 || !this.everyoneOnFloor().some(abilityStakesOut)) return;
+        const turn = this.store.turnNumber() + (this.store.phase() === 'world' ? 1 : 0);
+        for (const body of bodies) this.arrivedOnTurn.set(body.id, turn);
+    }
+
+    /** TurnEngineContext: did `entity` arrive where it stands this turn (Stakeout, `noteArrivals`)? */
+    arrivedThisTurn(entity: DungeonEntity): boolean {
+        return this.arrivedOnTurn.get(entity.id) === this.store.turnNumber();
+    }
+
     /** Everybody on the floor, both sides (Damp's presence check, Bad Dreams). */
     private everyoneOnFloor(): DungeonEntity[] {
         return [this.playerAdapter, ...this.getAllAllies(), ...this.getAllEnemies()];
@@ -7458,6 +7502,7 @@ export class TurnEngine implements TurnEngineContext {
         const pos = this.findRandomWalkableTile(entity);
         if (!pos) return false;
         this.relocateEntity(entity, pos, false);
+        this.noteArrivals([entity]);
         return true;
     }
 

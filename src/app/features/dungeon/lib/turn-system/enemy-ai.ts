@@ -89,6 +89,7 @@ import {
 import { crowdSafeStep, lowHpStepBack } from './ally-positioning';
 import {
     abilityBlocksMoveFlag,
+    abilityMoveType,
     abilityTurnsStatusMove,
     activeAbilities,
     activeAbility,
@@ -786,7 +787,7 @@ function hasMoveOfType(entities: DungeonEntity[], type: string): boolean {
         e.moves?.some(name => {
             try {
                 const move = getPMDMove(name);
-                return move.type === type && move.category !== 'Status';
+                return abilityMoveType(e, move) === type && move.category !== 'Status';
             } catch {
                 return false;
             }
@@ -2289,7 +2290,7 @@ export class EnemyAI {
         let allies = 0;
         for (const t of caught) {
             if (t.stats.hp <= 0 || t.id === entity.id) continue;
-            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(move.type, t.stats.types, gen) : 1;
+            const eff = t.stats.types.length > 0 ? calcPMDTypeEffectiveness(abilityMoveType(entity, move), t.stats.types, gen) : 1;
             if (areHostile(entity, t)) foes += eff;
             else allies += eff;
         }
@@ -2498,7 +2499,7 @@ export class EnemyAI {
             if (move.category === 'Status') continue;
             let score = move.basePower || 40;
             if (foe.stats.types.length > 0) {
-                const effectiveness = calcPMDTypeEffectiveness(move.type, foe.stats.types, gen);
+                const effectiveness = calcPMDTypeEffectiveness(abilityMoveType(entity, move), foe.stats.types, gen);
                 if (effectiveness > 1) score *= 1.5;
                 else if (effectiveness < 1 && effectiveness > 0) score *= 0.5;
             }
@@ -2597,7 +2598,7 @@ export class EnemyAI {
         }
         let score = move.basePower || 40;
         if (target.stats.types.length > 0) {
-            const eff = calcPMDTypeEffectiveness(move.type, target.stats.types, pmdGenerations.get(9));
+            const eff = calcPMDTypeEffectiveness(abilityMoveType(entity, move), target.stats.types, pmdGenerations.get(9));
             if (eff > 1) score *= 1.5;
             else if (eff < 1 && eff > 0) score *= 0.5;
         }
@@ -2929,7 +2930,7 @@ export class EnemyAI {
             for (const target of targets) {
                 if (target.stats.types.length > 0) {
                     const effectiveness = calcPMDTypeEffectiveness(
-                        move.type,
+                        abilityMoveType(entity, move),
                         target.stats.types,
                         gen,
                         erratic,

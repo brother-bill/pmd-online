@@ -2469,6 +2469,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
             ], diagram: DAMAGE_STEPS, more: { bullets: [
                 'Accuracy is checked first (below). A miss does nothing.',
                 'A critical hit is rolled (below).',
+                'Refrigerate, Aerilate and Pixilate turn the attacker’s Normal move into an Ice, Flying or Fairy one before anything else, with a fifth more power, and every step after reads the new type. Heavy Metal and Light Metal change the weight Low Kick, Grass Knot, Heavy Slam and Heat Crash read.',
                 'The generation-9 damage calculator works out a range from both Pokémon’s own Attack, Defense, Sp. Atk and Sp. Def (vitamins, held stat items, Aggressor and Defender are already in them), levels, stat stages and abilities, the move’s power, the weather (sun, rain, sandstorm or hail) and the critical hit. That range already includes STAB and the main-series type factor.',
                 'The game takes the middle of that range and swaps the main-series type factor for the PMD one: it multiplies by the PMD factor and divides by the main-series factor. A main-series immunity, which the chart always halves (Normal on a Ghost, Ghost on a Normal type, Electric on a Ground type, Ground on a Flying type), is worked out as if the hit were neutral, then halved, and the log says “It had little effect”.',
                 MIDDLE_COST_WORDS,
@@ -2476,6 +2477,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Torrent, Blaze, Overgrow and Swarm double a matching move below 25% HP. Guts doubles a physical move while its holder has a condition. Marvel Scale divides incoming physical damage by 1.5 while its holder has one.',
                 `Fog multiplies Electric moves by ${BALANCE.fogElectricScalar}. Cloudy multiplies every move that is not Normal by ${BALANCE.cloudyNonNormalScalar}.`,
                 'Intimidate multiplies incoming physical damage by 0.8. Plus and Minus boost special moves while the pair is on the floor.',
+                `Stakeout multiplies a hit by ${BALANCE.abilities.stakeoutScalar} on a Pokémon that arrived where it stands this turn.`,
                 'That number is spread into 16 rolls from 87.5% to 112.5%, each rounded down, at least 1. One roll is picked.',
                 `Burn multiplies a physical hit by ${BALANCE.burnPhysicalScalar}, unless the attacker has Guts.`,
                 `An enemy hitting your side: ${ENEMY_DAMAGE_SCALAR_WORDS}, and ×${BALANCE.enemyRangedPenalty} more for a ranged move. A story boss uses ×${BALANCE.bossDamageScalar} and a raid boss ×${BALANCE.raidBossDamageScalar}, with no ranged penalty. Rounded, at least ${BALANCE.enemyMinDamage}.`,
@@ -2584,6 +2586,7 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Each move has its own PP. The regular attack is free. With no PP left anywhere, you Struggle.',
                 'Partners spend PP the same way, one per move they use. A partner with no PP left in any move Struggles too, unless you switched all its moves off.',
                 'Chlorophyll, Swift Swim, Sand Rush and Slush Rush make a leader’s attack strike twice in their weather. Both strikes are one use of the move, so they cost one PP, and a move on its last PP still strikes twice.',
+                `Parental Bond makes a leader’s damaging move that strikes once strike a second time, at ${percent(BALANCE.abilities.parentalBondSecondStrikeScale)} of the damage, for the same one PP.`,
                 'Taunt, Torment, Disable, Heal Block, Encore and the Seal Trap shut moves. The move menu grays a shut move and says why.',
                 'Charging moves take a turn to wind up, and recharging moves cost the next turn.',
             ] },
