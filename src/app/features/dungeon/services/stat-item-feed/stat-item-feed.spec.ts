@@ -45,25 +45,25 @@ describe('juice bar items', () => {
 
 describe('walkSeedMoves', () => {
     it('walks every level crossed: free slots first, then one prompt per move', async () => {
-        // Bulbasaur learns Poison Powder and Sleep Powder at 13, Take Down at 15.
+        // Bulbasaur learns Poison Powder and Sleep Powder at 15, Seed Bomb at 18.
         const forget = vi.fn(async (moves: readonly string[], move: string) =>
-            move === 'Take Down' ? null : moves.includes('Growl') ? 'Growl' : 'Tackle',
+            move === 'Seed Bomb' ? null : moves.includes('Growl') ? 'Growl' : 'Tackle',
         );
-        const walk = await walkSeedMoves('Bulbasaur', ['Tackle', 'Growl', 'Vine Whip'], 10, 15, forget);
+        const walk = await walkSeedMoves('Bulbasaur', ['Tackle', 'Growl', 'Vine Whip'], 12, 18, forget);
         expect(walk.learned).toEqual(['Poison Powder']);
         expect(walk.replaced).toEqual([{ slot: 1, forgot: 'Growl', move: 'Sleep Powder' }]);
-        expect(walk.kept).toEqual(['Take Down']);
+        expect(walk.kept).toEqual(['Seed Bomb']);
         expect(walk.moves).toEqual(['Tackle', 'Sleep Powder', 'Vine Whip', 'Poison Powder']);
         // Each prompt saw the moveset as the walk had left it.
         expect(forget.mock.calls).toEqual([
             [['Tackle', 'Growl', 'Vine Whip', 'Poison Powder'], 'Sleep Powder'],
-            [['Tackle', 'Sleep Powder', 'Vine Whip', 'Poison Powder'], 'Take Down'],
+            [['Tackle', 'Sleep Powder', 'Vine Whip', 'Poison Powder'], 'Seed Bomb'],
         ]);
     });
 
     it('a move it knows is skipped, and an answer naming no move it has keeps the set', async () => {
         const forget = vi.fn(async () => 'Not A Move');
-        const walk = await walkSeedMoves('Bulbasaur', ['Tackle', 'Growl', 'Poison Powder', 'Vine Whip'], 12, 13, forget);
+        const walk = await walkSeedMoves('Bulbasaur', ['Tackle', 'Growl', 'Poison Powder', 'Vine Whip'], 14, 15, forget);
         expect(forget).toHaveBeenCalledTimes(1);
         expect(walk).toEqual({
             moves: ['Tackle', 'Growl', 'Poison Powder', 'Vine Whip'],

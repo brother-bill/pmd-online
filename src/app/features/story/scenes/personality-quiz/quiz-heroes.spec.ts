@@ -10,7 +10,8 @@ import {
     calculatePMDDamage,
     getPMDMove,
     getPMDSpriteInfo,
-    pmdDefaultMoveset,
+    defaultMovesetFrom,
+    levelUpLearnset,
     portraitVariantsFor,
 } from '../../../../shared/lib/pokemon-data';
 import { animationsForMoves } from '../../../../shared/config/sprite-animation-sets';
@@ -94,8 +95,9 @@ describe('every quiz hero works as the hero (owner 2026-12-02)', () => {
         expect(stats.level).toBe(BALANCE.starterLevel);
         expect(stats.maxHp).toBeGreaterThan(0);
         expect(stats.hp).toBe(stats.maxHp);
-        // Its Explorers starting kit, every move one the game implements.
-        expect(pmdDefaultMoveset(species, BALANCE.starterLevel), `${species} has no Explorers kit`).not.toBeNull();
+        // Its modern starting kit (#6785), every move one the game implements.
+        const listed = defaultMovesetFrom(await levelUpLearnset(species), BALANCE.starterLevel);
+        expect(listed.length, `${species} has no level-up list by its level`).toBeGreaterThan(0);
         const moves = await getDefaultMoveset(species, BALANCE.starterLevel);
         expect(moves.length).toBeGreaterThan(0);
         for (const move of moves) expect(getPMDMove(move), `${species}: ${move}`).toBeTruthy();
