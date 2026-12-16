@@ -468,6 +468,44 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * off, as it turns off every ability of the Pokémon it hits here, and both
  * lines say so. Teravolt and Turboblaze are Mold Breaker (`moldBreaker`).
  *
+ * ## Formes that change mid-floor
+ *
+ * Six abilities switch their holder between two formes of its species
+ * (`formeChange`): Schooling, Shields Down, Hunger Switch, Zero to Hero,
+ * Stance Change and Tera Shift. Which two is `battle-formes.ts`'s ability
+ * table, beside Relic Song's move table, so the party wire's allow-list for
+ * a forme (presence `fm`, `CombatSheet.formeSpecies`, a strike's
+ * `self.forme`) takes the new formes by itself. When is the mechanic's
+ * `when`, read by ability-engine.ts (`abilityFormeAt`, `abilityStanceForme`)
+ * at four sites. At the end of each of the holder's turns
+ * (`TurnEngine.tickFormeAbilities`, beside Speed Boost's tick): Schooling
+ * and Shields Down read the holder's HP against
+ * `BALANCE.abilities.schoolingHpFraction` and `shieldsDownHpFraction`, and
+ * Hunger Switch flips. As a floor begins with the holder on it
+ * (`TurnEngine.applyFloorEntryAbilities`): the two HP readings again, the
+ * main series' switch-in, and Tera Shift. As the holder leaves a floor
+ * (`TurnEngine.regenerateOnLeaving`, beside Regenerator): Zero to Hero,
+ * whose main-series "switching out" is the dungeon's leaving a floor, as
+ * Regenerator's is, so a Palafin is a Hero from its second floor on. Just
+ * before a use (`CombatResolver.strikes`): Stance Change, Blade Forme for
+ * a damaging move or the regular attack, Shield Forme for King's Shield,
+ * so the hit is worked out in the new forme.
+ *
+ * Each change goes through the engine's one door, `changeForme`, which
+ * Relic Song uses too: `reformStats` moves the species' share of each stat,
+ * the types and the ability, and the scene redraws the sprite in the
+ * forme's art (the base forme's where SpriteCollab has none). The damage
+ * roll reads the forme's species (`strikeSpeciesOf`), so its weight and
+ * types count. As with Relic Song, only a body on a player's team changes
+ * (the leader, its own allies, and a teammate player's body through its
+ * own game or the floor host's mirror): nothing redraws a wild Pokémon in
+ * another forme or tells a party which forme it is in, so a wild holder
+ * stays in the forme it appeared in. Hunger Switch's flip is silent, as it
+ * is in the main series, and is not told to the party as a line; its
+ * ghost follows presence `fm`. Aura Wheel's type follows Morpeko's mode
+ * (`formeMoveType`). Shields Down's Meteor Form also keeps every major
+ * status off its holder (`statusImmunity`'s `forme`). Nothing here draws.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -543,7 +581,13 @@ export type PMDAbilityMechanic =
      * With `weather`, only while that sky is up: Leaf Guard's sun, read where
      * the status lands (`StatusEngine.getWeather`).
      */
-    | { kind: 'statusImmunity'; statuses: StatusType[]; weather?: string }
+    | {
+          kind: 'statusImmunity';
+          statuses: StatusType[];
+          weather?: string;
+          /** Only while the holder is in this forme (`DungeonEntity.formeSpecies`): Shields Down's Meteor Form. */
+          forme?: string;
+      }
     /** The holder's stats can't be lowered by opponents (Clear Body, White Smoke…; Big Pecks: Defense only). */
     | { kind: 'statDropImmunity'; only?: 'atk' | 'def' | 'accuracy' }
     /** The holder can never be struck by a critical hit (Battle/Shell Armor). */
@@ -1096,7 +1140,38 @@ export type PMDAbilityMechanic =
      * `scalar` times as high on a Pokémon without this ability (Beads,
      * Sword, Tablets and Vessel of Ruin).
      */
-    | { kind: 'ruin'; stat: Exclude<HitStat, 'spe'>; scalar: number };
+    | { kind: 'ruin'; stat: Exclude<HitStat, 'spe'>; scalar: number }
+    /*
+     * Formes that change mid-floor (#6486, part 18): see that section of
+     * the header.
+     */
+    /**
+     * Switches a holder of the pair's species between the two formes its
+     * ability names (`abilityFormePair`, battle-formes.ts), at the moment
+     * `when` names:
+     *  - `hpAbove`: the other forme while its HP is above `fraction` of its
+     *    maximum, the base at that share or below, as a floor begins and at
+     *    the end of each of its turns (Schooling, Shields Down);
+     *  - `eachTurn`: the other forme from the one it is in, at the end of
+     *    each of its turns (Hunger Switch);
+     *  - `leavingFloor`: the other forme as it leaves a floor, for good
+     *    (Zero to Hero);
+     *  - `floorEntry`: the other forme as a floor begins with it there, for
+     *    good (Tera Shift);
+     *  - `stance`: the other forme just before a damaging move or its
+     *    regular attack, the base just before `baseMove` (Stance Change).
+     * Read through `abilityFormeAt` and `abilityStanceForme`; changed by the
+     * engine's `changeForme`. Reads no RNG.
+     */
+    | {
+          kind: 'formeChange';
+          when: FormeChangeMoment;
+          fraction?: number;
+          baseMove?: string;
+      };
+
+/** When a `formeChange` ability switches its holder's forme. */
+export type FormeChangeMoment = 'hpAbove' | 'eachTurn' | 'leavingFloor' | 'floorEntry' | 'stance';
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1259,6 +1334,22 @@ const WEIGHT_LINE = (scalar: number, other: string): string => {
     const [heavier, lighter] = scalar > 1 ? ['harder', 'less hard'] : ['less hard', 'harder'];
     return `It counts as ${weightText(scalar)} wherever a move reads a Pokémon's weight: Low Kick and Grass Knot hit it ${heavier}, Heavy Slam and Heat Crash hit it ${lighter}, and its own Heavy Slam and Heat Crash hit ${heavier}. With ${other} as well, the two cancel out.`;
 };
+
+/**
+ * Who a `formeChange` ability switches, for the six lines that say it: a
+ * body on a player's team, as Relic Song's change (`changeForme`).
+ */
+const FORME_WHO = "Only a Pokémon on a player's team changes: a wild one stays in the form it appeared in.";
+
+/** What a change of forme keeps (`reformStats`), for the six lines. */
+const FORME_KEEPS = "Its stats become the new form's, with whatever it has gained on top kept and its HP at the same share of its maximum.";
+
+/**
+ * Schooling and Shields Down, one line for the two (`formeChange`'s
+ * `hpAbove`): `fraction` is the tuned share, in words.
+ */
+const FORME_HP_LINE = (species: string, alternate: string, base: string, fraction: number, extra = ''): string =>
+    `As a floor begins with it there, and at the end of each of its turns, ${species} takes ${alternate} while its HP is above ${shareText(fraction)} of its maximum, and ${base} at ${shareText(fraction)} or below.${extra} ${FORME_KEEPS} ${FORME_WHO}`;
 
 /**
  * Steps on the engine's 0–20 stage scale, in the stages a description counts
@@ -2661,6 +2752,49 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         name: 'Turboblaze',
         description: MOLD_BREAKER_LINE,
         mechanic: { kind: 'moldBreaker' },
+    },
+    Schooling: {
+        name: 'Schooling',
+        description: FORME_HP_LINE(
+            'a Wishiwashi',
+            'its School Form',
+            'its Solo Form',
+            ABILITY_TUNING.schoolingHpFraction,
+            ' School Form is far stronger in every stat but Speed.',
+        ),
+        mechanic: { kind: 'formeChange', when: 'hpAbove', fraction: ABILITY_TUNING.schoolingHpFraction },
+    },
+    'Shields Down': {
+        name: 'Shields Down',
+        description: FORME_HP_LINE(
+            'a Minior',
+            'its Meteor Form',
+            'its Core Form',
+            ABILITY_TUNING.shieldsDownHpFraction,
+            ' In Meteor Form no harmful status lands on it: it cannot be put to sleep, made drowsy, poisoned, badly poisoned, burned, paralyzed, frozen or petrified, or given a nightmare, and Rest fails for it. Core Form hits harder and is faster, Meteor Form is sturdier.',
+        ),
+        mechanic: { kind: 'formeChange', when: 'hpAbove', fraction: ABILITY_TUNING.shieldsDownHpFraction },
+        also: [{ kind: 'statusImmunity', statuses: [...MAJOR_STATUSES_AND_DROWSY], forme: 'Minior-Meteor' }],
+    },
+    'Hunger Switch': {
+        name: 'Hunger Switch',
+        description: `At the end of each of its turns, a Morpeko switches between its Full Belly Mode and its Hangry Mode, without a word in the log. The two modes have the same stats; its Aura Wheel is an Electric-type move in Full Belly Mode and a Dark-type move in Hangry Mode. ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'eachTurn' },
+    },
+    'Zero to Hero': {
+        name: 'Zero to Hero',
+        description: `The first time a Palafin leaves the fight, by leaving a floor through the stairs or a pitfall, or as a team leader by handing the lead to a teammate, it takes its Hero Form and keeps it for the rest of the exploration, so from its second floor on it fights as a Hero. Hero Form is far stronger. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'leavingFloor' },
+    },
+    'Stance Change': {
+        name: 'Stance Change',
+        description: `Just before an Aegislash uses a damaging move or its regular attack, it takes its Blade Forme, and just before it uses King's Shield, its Shield Forme, so the move is worked out in the new forme. Blade Forme trades the Shield Forme's Defense and Special Defense for Attack and Special Attack. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'stance', baseMove: "King's Shield" },
+    },
+    'Tera Shift': {
+        name: 'Tera Shift',
+        description: `As a floor begins with it there, a Terapagos takes its Terastal Form, and keeps it for the rest of the exploration. Terastal Form is stronger in every stat, and its ability is Tera Shell in place of Tera Shift. ${FORME_KEEPS} ${FORME_WHO}`,
+        mechanic: { kind: 'formeChange', when: 'floorEntry' },
     },
     Stakeout: {
         name: 'Stakeout',

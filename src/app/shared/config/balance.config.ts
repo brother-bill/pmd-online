@@ -3663,6 +3663,18 @@ export const BALANCE = {
          * reading is twice the team abilities' reach. Our pick.
          */
         fieldAuraRadius: 4,
+        /**
+         * Schooling (#6486, part 18): Wishiwashi fights in School Form while
+         * its HP is above this share of its maximum, and in Solo Form at it
+         * or below. The main series' quarter.
+         */
+        schoolingHpFraction: 0.25,
+        /**
+         * Shields Down (#6486, part 18): Minior fights in Meteor Form while
+         * its HP is above this share of its maximum, and in Core Form at it
+         * or below. The main series' half.
+         */
+        shieldsDownHpFraction: 0.5,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

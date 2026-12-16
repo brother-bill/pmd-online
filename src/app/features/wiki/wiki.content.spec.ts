@@ -373,6 +373,9 @@ const DAMAGE_AURA_ABILITIES = [
     'Tablets of Ruin', 'Vessel of Ruin', 'Prism Armor', 'Shadow Shield', 'Teravolt', 'Turboblaze',
 ];
 
+/** Formes that change mid-floor (#6486, part 18). */
+const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -523,6 +526,9 @@ describe('player wiki derived tables', () => {
         // nothing else; the auras, the Ruins, Prism Armor and Shadow Shield
         // had only their damage half, the legendaries' one ability each.
         for (const name of DAMAGE_AURA_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
+        // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
+        for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

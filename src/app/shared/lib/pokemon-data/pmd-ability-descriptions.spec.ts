@@ -75,6 +75,7 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     weightScalar: { 2: 'counts as twice as heavy', 0.5: 'counts as half as heavy' },
     freshTargetPower: { 2: 'deal double damage' },
     highestStatBoost: { 1.3: 'its highest stat is 1.3 times as high' },
+    formeChange: { 0.25: 'while its HP is above a quarter of its maximum', 0.5: 'while its HP is above half of its maximum' },
 };
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
@@ -161,6 +162,8 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
         case 'freshTargetPower':
         case 'highestStatBoost':
             return mechanic.scalar;
+        case 'formeChange':
+            return mechanic.fraction;
         default:
             return undefined;
     }
@@ -550,6 +553,22 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'freshTargetPower':
             out.push(/^Its moves and regular attack deal/, /in the turn it arrives where it stands/, /warped/);
+            break;
+        case 'formeChange':
+            // Every forme ability says who changes and, but for Hunger
+            // Switch's same-stat flip, what a change of forme keeps.
+            out.push("Only a Pokémon on a player's team changes: a wild one stays in the form it appeared in.");
+            if (mechanic.when !== 'eachTurn') out.push(/with whatever it has gained on top kept and its HP at the same share/);
+            out.push(
+                {
+                    hpAbove: /^As a floor begins with it there, and at the end of each of its turns/,
+                    eachTurn: /^At the end of each of its turns/,
+                    leavingFloor: /by leaving a floor through the stairs or a pitfall, or as a team leader by handing the lead/,
+                    floorEntry: /^As a floor begins with it there/,
+                    stance: /^Just before an Aegislash uses a damaging move or its regular attack/,
+                }[mechanic.when],
+            );
+            if (mechanic.when === 'eachTurn') out.push(/without a word in the log/, /Aura Wheel/);
             break;
         case 'highestStatBoost':
             out.push(
