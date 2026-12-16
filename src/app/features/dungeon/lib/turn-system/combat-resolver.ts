@@ -81,6 +81,7 @@ import {
 import { DEFEAT_SOURCE } from './defeat-report';
 import {
     resolveDefenderOnHit,
+    abilityStatChangesOnTurnedMove,
     abilityAbsorbs,
     abilityBlocksCrit,
     abilityBlocksStatDrop,
@@ -1806,6 +1807,13 @@ export class CombatResolver {
             // (doc 83 §3.14), as it does at a strike.
             const guarding = this.guardOn(target, attacker, moveData);
             if (guarding) this.punishContact(attacker, target, guarding, moveName, context);
+            // Wind Rider: the Whirlwind it turned away raises its Attack.
+            else if (refusal.key === 'dungeon.log.ability.blocked-move') {
+                const raised = this.statChangesOnTurnedMove(target, moveName, context);
+                if (Object.keys(raised).length > 0) {
+                    turned[0] = { ...turned[0], targetId: target.id, targetPosition: { ...target.position }, boostDeltas: raised };
+                }
+            }
             return turned;
         }
 
@@ -2567,6 +2575,28 @@ export class CombatResolver {
         });
     }
 
+    /**
+     * Wind Rider (#6486, part 8): the stat changes a holder makes when its
+     * immunity turns `moveName` away (`abilityStatChangesOnTurnedMove`),
+     * applied through the move stage path with the holder as their source.
+     * Returns the deltas that landed, for the result to carry to the other
+     * copies. No draw.
+     */
+    private static statChangesOnTurnedMove(
+        target: DungeonEntity,
+        moveName: string,
+        context: TurnEngineContext,
+    ): Record<string, number> {
+        const changes = abilityStatChangesOnTurnedMove(target, pmdGenerations.get(9).moves.get(moveName)?.flags);
+        const landed: Record<string, number> = {};
+        for (const change of changes) {
+            const lines: LogLine[] = [logLine('dungeon.log.ability.hit-stats', { name: who(target), ability: change.ability })];
+            addDeltas(landed, this.applyStatStages(context, target, change.stages, lines, target));
+            for (const line of lines) context.addMessage(line);
+        }
+        return landed;
+    }
+
     private static resolveSingleTargetUnbroken(
         attacker: DungeonEntity,
         target: DungeonEntity,
@@ -2665,12 +2695,15 @@ export class CombatResolver {
                 move: moveName,
             });
             context.addMessage(blocked);
+            // Wind Rider: the wind move it turned away raises its Attack.
+            const raised = this.statChangesOnTurnedMove(target, moveName, context);
             return {
                 hit: false,
                 damage: 0,
                 messages: [blocked],
                 targetDefeated: false,
                 targetId: target.id,
+                ...(Object.keys(raised).length > 0 ? { boostDeltas: raised } : {}),
                 ...moveVfx(move),
                 attackerPosition: { ...attacker.position },
                 targetPosition: { ...target.position },
@@ -3121,6 +3154,7 @@ export class CombatResolver {
         // Apply damage. `hpLost` is the HP the hit actually took: recoil
         // (below) is charged only when it is above 0.
         const hpLost = Math.min(finalDamage, Math.max(0, target.stats.hp));
+        const hpBeforeHit = target.stats.hp;
         context.recordFatalDamage?.(target, { source: attacker.speciesName, move: moveName, damage: finalDamage });
         target.stats.hp -= finalDamage;
         noteDamageTaken(target, move?.category, finalDamage);
@@ -3379,14 +3413,34 @@ export class CombatResolver {
                 },
                 addMessage: ((key, params) =>
                     context.addMessage(key, params)) as AddMessage,
+                // Weak Armor, Gooey, Cotton Down … (#6486, part 8): the move
+                // stage path, the holder as the source. The target's own
+                // change rides this result to the other copies; an enemy
+                // other than the target (Cotton Down's reach) is reported
+                // as a move's effect on it is.
+                changeStats: (body: DungeonEntity, stages: Partial<Record<string, number>>, source: DungeonEntity) => {
+                    const lines: LogLine[] = [];
+                    const landed = this.applyStatStages(context, body, stages, lines, source);
+                    for (const line of lines) context.addMessage(line);
+                    if (body === target) addDeltas(secondaries.boostDeltas, landed);
+                    else if (!body.isPlayer && !body.isAlly && !body.isRemotePeer && Object.keys(landed).length > 0) {
+                        context.reportEnemyBoosts?.(body.id, landed);
+                    }
+                },
             };
             // Hit-and-Runner IQ: a chance the attacker slips away before the
             // foe reacts, skipping BOTH the contact abilities and Counter. The
-            // roll is gated behind the skill so non-holders draw no RNG.
+            // roll is gated behind the skill so non-holders draw no RNG. The
+            // holder's own stat changes when hit still happen.
             const skipReaction =
                 iqHitAndRunner(attacker) && chance(HIT_AND_RUNNER_CHANCE);
+            resolveDefenderOnHit(attacker, target, move, finalDamage, onHitHooks, {
+                type: typeless ? undefined : effectType,
+                hpBefore: hpBeforeHit,
+                bodies: context.getFloorBodies?.() ?? this.everyoneOnFloor(context),
+                counters: !skipReaction,
+            });
             if (!skipReaction) {
-                resolveDefenderOnHit(attacker, target, move, finalDamage, onHitHooks);
                 resolveIqCounter(
                     target,
                     move?.category === 'Physical',

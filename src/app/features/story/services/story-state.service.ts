@@ -370,7 +370,7 @@ export class StoryStateService {
         return recorded && owned();
     }
 
-    // ─── the player's lantern (doc 92 §6: `story.lantern`, this save slot's) ───
+    // ─── the player's lantern (doc 92 §6: the story save's lantern field, this save slot's) ───
 
     /**
      * The lantern this save slot holds, or null for none (or one this build

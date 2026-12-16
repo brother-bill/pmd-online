@@ -19252,7 +19252,8 @@
                 "quick-move": "¡{{ability}} de {{name}} hizo rápido {{move}}! ¡Puede actuar otra vez!",
                 "regenerator": "¡{{ability}} de {{name}} le devolvió {{amount}} PS!",
                 "pinch-warp": "¡{{ability}} de {{name}} lo hizo huir a otra parte del piso!",
-                "pinch-warp-held": "¡{{ability}} de {{name}} intentó hacerlo huir, pero no se movió de su sitio!"
+                "pinch-warp-held": "¡{{ability}} de {{name}} intentó hacerlo huir, pero no se movió de su sitio!",
+                "hit-stats": "¡{{ability}} de {{name}} hizo efecto!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

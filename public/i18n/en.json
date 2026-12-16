@@ -19764,7 +19764,8 @@
                 "quick-move": "{{name}}'s {{ability}} made {{move}} quick. It can act again!",
                 "regenerator": "{{name}}'s {{ability}} restored {{amount}} HP!",
                 "pinch-warp": "{{name}}'s {{ability}} sent it fleeing to another part of the floor!",
-                "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!"
+                "pinch-warp-held": "{{name}}'s {{ability}} tried to send it fleeing, but it stayed where it was!",
+                "hit-stats": "{{name}}'s {{ability}} took effect!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

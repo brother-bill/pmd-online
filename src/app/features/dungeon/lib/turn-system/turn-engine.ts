@@ -9379,6 +9379,7 @@ export class TurnEngine implements TurnEngineContext {
             isArmedMonsterHouseAt: pos => this.isArmedMonsterHouseAt(pos),
             reportEnemyItemEffect: (enemyId, statuses) =>
                 this.onEnemyEffectApplied?.(enemyId, statuses, {}),
+            reportEnemyBoosts: (enemyId, boosts) => this.onEnemyEffectApplied?.(enemyId, [], boosts),
             isMpPuppet: () => this.isPuppet(),
             getTurnNumber: () => this.getTurnNumber(),
             getPhase: () => this.getPhase(),
