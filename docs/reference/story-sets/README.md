@@ -8,12 +8,22 @@ because no map exists for them (doc 70 §14.1):
 | Team Rascal's stash behind the old mill, by day (§6 A3-3b) | A3-3b, A3-4a | `hideout` | `feature/set/hideout.png` | `public/maps/set-hideout.json` |
 | The top of Temporal Tower at dusk | A3-2a | `door-of-dusk` | `feature/set/temporal-summit.png` | `public/maps/set-temporal-summit.json` |
 
-**Status: staged; the summit loads.** The paintings are here for review and
-for the operator's upload (below). A3-2a is told on the summit since
-2026-12-16 (`TemporalSummitScene`, `region/summit-set-cutscene.ts`), and
-falls back to its `door-of-dusk` painting on the square while
-`feature/set/temporal-summit.png` does not load. A3-3b and A3-4a keep the
-`hideout` painting until the hideout's scene work lands.
+**Status: staged; both sets load.** The paintings are here for review and
+for the operator's upload (below).
+
+- **The hideout is walked** since 2026-12-15: `HideoutSetScene`
+  (`features/town/scenes/region/`, a story set in `region/story-sets.ts`, a
+  region scene with no region behind it, so the gate never offers it) tells
+  A3-3b and A3-4a when the square hands them over
+  (`hideout-set-cutscenes.ts`, the R85 hand-off). Its painting is on
+  `PENDING_UPLOAD` (`scripts/assets/asset-refs.ts`) until it answers, and
+  until then the square tells both over the `hideout` painting, as before:
+  the hand-off waits for the set's own painting and does not happen without
+  it.
+- **A3-2a is told on the summit** since 2026-12-16 (`TemporalSummitScene`,
+  `region/summit-set-cutscene.ts`), and falls back to its `door-of-dusk`
+  painting on the square while `feature/set/temporal-summit.png` does not
+  load.
 
 - [`staging/feature/set/`](staging/feature/set/) holds the two paintings,
   byte for byte as PixelLab returned them and as the CDN is to serve them.
@@ -93,14 +103,17 @@ and `stairs` (the summit's stair, south). Both maps are kind `other` in
 |---|---|---|
 | `shared/config/maps/story-set-maps.spec.ts` | each map draws its allowlisted key at the painting's size, the staged PNG matches its row's sha256, every point but `nib-perch` is floor the walker reaches from `spawn` (`station-reach.ts`, the walker's own body), and each exit is reached by walking into it | the unit suite |
 | `shared/config/maps/map-kinds.spec.ts` | both maps have a kind | the unit suite |
+| `features/town/scenes/region/hideout-set-cutscenes.spec.ts` | A3-3b's and A3-4a's every mark and walk on the hideout's floor (Nib, Magnemite and the buyer's shadow float), and what each scene does on cue | the unit suite |
 
 ## Publishing (the operator's)
 
 The keys are NOT in `scripts/assets/cdn-keys.json` yet. That list holds only
 keys that answered 200 to a HEAD and that the client names
 (`scripts/assets/asset-refs.ts`), and `asset-refs.spec.ts` fails on a listed
-key nothing references. They go in when the scene that loads a set lands and
-the upload is done (`pnpm run audit:asset-refs -- --write`).
+key nothing references. The hideout's key, which the client names now, is on
+`PENDING_UPLOAD` in the meantime; once the upload is done it comes off that
+list and goes on this one (`pnpm run audit:asset-refs -- --write`). The
+summit's goes in when the scene that loads it lands.
 
 On the operator's host, from the checkout holding this folder:
 

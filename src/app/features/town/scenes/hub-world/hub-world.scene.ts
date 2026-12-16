@@ -73,6 +73,7 @@ import { PIT_ID, pitName } from '../../../../shared/config/pit-config';
 import { isJoinRunChoice, isRegionVisit, isStoryRunChoice } from '../../services/world-map.service';
 import type { SetOutResult } from '../../../dungeon/ui/dialog/set-out-dialog/set-out-dialog.component';
 import { isRegionSceneKey } from '../region/region-scene-keys';
+import type { RascalReport } from '../region/region-story-handoff';
 import { RAID_ID } from '../../../../shared/config/raid-config';
 import { getStoryQuest, storyQuestTitle } from '../../../story/config/story-quests';
 import { act1DeskNews } from '../../../story/config/act1-leads.config';
@@ -4014,8 +4015,15 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     }
                     case 'act3.stash': {
+                        // A3-3b: told on Team Rascal's hideout set, with
+                        // `rascal-report` handed over for Magnemite in the
+                        // doorway: the square hands it off, and the set plays
+                        // it, records the beat and sends the player back here
+                        // (`HideoutSetScene`). Over the `hideout` painting,
+                        // here, only when the set's own painting will not load.
                         const rascalReport = await this.rascalReport();
                         if (!alive()) return null;
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.stash, rascalReport }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playStash(ctx, { rascalReport }), script, ACT3_SQUARE_DEX_NOS, stashAnimations(script));
                         await this.recordStoryBeat(due, beat);
                         return beat;
@@ -4030,6 +4038,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                     }
                     case 'act3.nib': {
                         // A3-4a: Nib's name, and the one it is given (`nib-nickname`).
+                        // Told on the hideout set as A3-3b is; the set records
+                        // the nickname and then the beat, as this does over the
+                        // painting.
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.nib }, alive)) return beat;
                         const nickname = await this.playAct2Square(null, ctx => playNib(ctx), script, ACT3_SQUARE_DEX_NOS);
                         if (!alive()) return null;
                         if (nickname) await this.storyState.setChoice(NIB_NICKNAME_CHOICE.id, nickname);
@@ -4402,7 +4414,6 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         });
     }
 
-    /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
     /**
      * The dragon the team asked at A3-7b (`north-dragon`): recorded by A3-7c
      * from the beat that played; Reshiram when neither has (a dev jump).
@@ -4413,7 +4424,8 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
         return (await this.storyState.hasBeat('act3.zekrom')) ? 'zekrom' : 'reshiram';
     }
 
-    private async rascalReport(): Promise<'report' | 'let' | null> {
+    /** `rascal-report` (A2-2c), as Act 3's scenes read it. */
+    private async rascalReport(): Promise<RascalReport | null> {
         const said = await this.storyState.getChoice(RASCAL_REPORT_CHOICE_ID);
         return said === 'report' || said === 'let' ? said : null;
     }
