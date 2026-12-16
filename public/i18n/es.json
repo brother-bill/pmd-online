@@ -16836,6 +16836,29 @@
             "return-shell": "Devolver al remitente: medio nombre"
         },
         "region": {
+            "evensong": {
+                "name": "Canto de Vísperas",
+                "slurpuff": {
+                    "1": "Tienes hambre de algo calentito. Un bollo, con azúcar por encima. Te lo olí desde la puerta.",
+                    "2": "Soy demasiado mayor para abrir. Abro igual. El horno nuevo está encendido cada mañana. Nadie se acuerda de encenderlo."
+                },
+                "small": {
+                    "1": "Buenas tardes. Hay sitio en el escalón, si quieres. El mismo escalón.",
+                    "2": "Antes esperaba aquí la canción. Ahora solo me siento a escucharla. Cada anochecer. El mismo escalón."
+                },
+                "whiscash": {
+                    "1": "Jo, jo. Ahora subo por el río casi todas las tardes. Ella se sentaba más o menos aquí.",
+                    "2": "El agua es la misma agua. Jo, jo. Es lo único del pueblo que no se ha hecho viejo."
+                },
+                "chime": {
+                    "1": "(un tintineo suave) Al anochecer subo y la canto. Una, dos, tres estrofas. Luego el pueblo se va a dormir. Bien.",
+                    "2": "Cada farol de la calle lleva un nombre. Los cuento antes de cantar. Todos. Cada tarde."
+                },
+                "lamp": {
+                    "1": "Un farol de hierro junto a una puerta a oscuras, con un nombre pintado en pequeño en el cristal. El gremio encendió uno por cada nombre que ya no está.",
+                    "name": "Farol de la puerta"
+                }
+            },
             "halfturn": {
                 "bell": {
                     "1": "Una campanita en un poste junto al muelle. Lleva atada una nota que dice: TOCAD UNA VEZ. EL FERRI YA OS HA OÍDO.",

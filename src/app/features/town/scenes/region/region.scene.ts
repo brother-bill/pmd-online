@@ -3,7 +3,8 @@ import { inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { DistrictScene } from '../district/district.scene';
 import type { DistrictPoi } from '../district/district-poi';
-import { DISTRICT_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { DISTRICT_DEPTHS, DISTRICT_LIGHTING_DEPTHS } from '../../../../core/scenes/district-kit/district-plumbing';
+import { LampLightLayer, type LampLightReport } from '../../../../shared/lib/lighting/lamp-light-layer';
 import type { PeerPresence } from '../../../multiplayer/services/party-session.service';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { MapPoint } from '../../../../core/scenes/district-kit/district-map';
@@ -19,6 +20,8 @@ import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilo
 import { ACT2_LANDING_DEX_NOS, SALTLIGHT_LAMP } from '../district/act2-landing-cutscenes';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import {
+    EVENSONG_LAMPS,
+    EVENSONG_MAP,
     HALFTURN_MAP,
     HARROWFIELD_MAP,
     LASTLIGHT_LAMP_POINT,
@@ -123,11 +126,11 @@ export abstract class RegionScene extends DistrictScene {
     /**
      * The trailhead's signpost (`Sign.None`, the square's own sign sheet),
      * and the notice board's sheet for a region whose painting has no board
-     * (`notice-board-prop.ts`).
+     * (`notice-board-prop.ts`). A map with neither (Evensong) loads neither.
      */
     protected override onDistrictPreload(): void {
-        this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
-        if (this.region.board.painted) return;
+        if (this.region.trailhead) this.load.image(TRAILHEAD_SIGN_KEY, this.assetService.getAssetUrl(`objects/${TRAILHEAD_SIGN_KEY}.png`));
+        if (!this.region.board || this.region.board.painted) return;
         preloadNoticeBoard({ load: this.load, assetUrl: path => this.assetService.getAssetUrl(path) });
     }
 
@@ -141,7 +144,7 @@ export abstract class RegionScene extends DistrictScene {
      */
     protected override decorateStation(station: DistrictStationDef, point: MapPoint): void {
         if (station.key === REGION_BOARD_STATION) {
-            if (this.region.board.painted) return;
+            if (this.region.board?.painted) return;
             const board = mountNoticeBoard(this, point);
             if (board) this.registerLightingArt({ sprite: board, kind: 'actor' });
             return;
@@ -186,7 +189,7 @@ export abstract class RegionScene extends DistrictScene {
             return Promise.resolve();
         }
         const spring = key === REGION_SPRING_STATION && this.region.spring;
-        const board = key === REGION_BOARD_STATION;
+        const board = key === REGION_BOARD_STATION && !!this.region.board;
         if (!spring && !board) return Promise.resolve();
         this.dialogBusy = true;
         const closed = board
@@ -552,6 +555,53 @@ export class LastlightScene extends RegionScene {
             part.destroy();
         }
         this.glow = this.core = undefined;
+        super.onShutdown();
+    }
+}
+
+/**
+ * Evensong (doc 71 A4-7c, §15 item 14): the Partner's town after the
+ * epilogue, a story place walked like a region map and its own Zosma room
+ * (`region:evensong`). Its people are on the map (`EVENSONG_MAP`); its lamps,
+ * one at each door for every name gone, come on one by one as dusk falls and
+ * burn through the night (`EVENSONG_LAMPS`, the town's `LampLightLayer`);
+ * and its tower sings "Goodnight" at every dusk (the descriptor's `duskBgm`).
+ *
+ * A4-7c itself is still told over its painting in the square (#6493 moves
+ * it here). How a player reaches the town is rr8's; the dev hook
+ * `__pmdTestApi.enterRegion('EvensongScene')` walks in meanwhile.
+ */
+export class EvensongScene extends RegionScene {
+    private lamps?: LampLightLayer;
+
+    constructor() {
+        super(EVENSONG_MAP);
+    }
+
+    /**
+     * The lamps, lit on the town's own dusk, read every frame from the lighting
+     * clock, so a dev hour pinned in Dev tools moves them. The painting carries the posts, so only the light is drawn: a pool on
+     * the lane under each, and the lantern's glow over the walkers.
+     */
+    protected override onRegionCreate(): Promise<void> {
+        this.lamps = new LampLightLayer(this, {
+            lamps: EVENSONG_LAMPS,
+            depths: { pool: DISTRICT_LIGHTING_DEPTHS.groundLight, head: DISTRICT_DEPTHS.above - 0.25 },
+            duskMix: () => this.outdoorLightingFrame().duskMix,
+            reducedMotion: this.effectiveReducedMotion,
+            smooth: true,
+        });
+        return Promise.resolve();
+    }
+
+    /** The lamps' state now, for a probe (`__pmdTestApi`'s scene reads, the verify skill). */
+    lampReport(): LampLightReport | null {
+        return this.lamps?.report() ?? null;
+    }
+
+    protected override onShutdown(): void {
+        // The layer takes itself down on the scene's shutdown; this drops the handle.
+        this.lamps = undefined;
         super.onShutdown();
     }
 }

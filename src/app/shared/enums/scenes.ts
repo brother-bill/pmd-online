@@ -81,4 +81,9 @@ export enum Scenes {
     RegionHarrowfield = 'HarrowfieldScene',
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
+    /**
+     * Evensong, the Partner's town after the epilogue (doc 71 A4-7c, §15
+     * item 14): a story place, not a `REGIONS` row, walked like a region map.
+     */
+    RegionEvensong = 'EvensongScene',
 }

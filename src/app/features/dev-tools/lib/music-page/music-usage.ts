@@ -186,7 +186,15 @@ function buildIndex(): UsageIndex {
     index.add(SOUTH_DESCRIPTOR.bgm, { kind: 'place', where: 'The Landing', detail: "the town's south district" });
     index.add(GUILD_HALL_DESCRIPTOR.bgm, { kind: 'place', where: 'Guild hall', detail: 'inside the guild' });
     for (const region of REGION_MAPS) {
-        index.add(region.descriptor.bgm, { kind: 'place', where: `Region map: ${region.descriptor.key.replace(/Scene$/, '')}`, detail: region.regionId });
+        const where = `Region map: ${region.descriptor.key.replace(/Scene$/, '')}`;
+        index.add(region.descriptor.bgm, { kind: 'place', where, detail: region.regionId });
+        // Evensong's tower at dusk (doc 71 A4-7c), and its night.
+        if (region.descriptor.duskBgm) {
+            index.add(region.descriptor.duskBgm, { kind: 'place', where: `${where} at dusk`, detail: "the lighting clock's dusk phase, in place of the map's own track" });
+        }
+        if (region.descriptor.nightBgm) {
+            index.add(region.descriptor.nightBgm, { kind: 'place', where: `${where} at night`, detail: "the lighting clock's night phase, in place of the map's own track" });
+        }
     }
     for (const camp of CAMPS) {
         index.add(camp.descriptor.bgm, { kind: 'place', where: `Base camp: ${camp.id}`, detail: 'the west road on this ground' });

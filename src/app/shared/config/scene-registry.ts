@@ -343,6 +343,14 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.zone',
         hubMenu: true,
         escOpensMenu: true,
+    },    /** Evensong (doc 71 A4-7c): a story place walked like a region map, `zoneId` `region:evensong`. */
+    {
+        key: Scenes.RegionEvensong,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
     },
 ];
 

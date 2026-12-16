@@ -58,6 +58,7 @@ export const GAME_SCENES: SceneSources = {
     [Scenes.RegionObservatory]: { load: () => region().then(m => m.ObservatoryScene) },
     [Scenes.RegionHarrowfield]: { load: () => region().then(m => m.HarrowfieldScene) },
     [Scenes.RegionLastlight]: { load: () => region().then(m => m.LastlightScene) },
+    [Scenes.RegionEvensong]: { load: () => region().then(m => m.EvensongScene) },
 };
 
 /** The game's scenes, for the catalog (`app.config.ts`). */

@@ -18,7 +18,7 @@ import {
     districtTextureLedger, districtTexturePrefixes, formatTextureSweep, sweepDistrictTextures, textureRows,
 } from '../../../../shared/lib/rendering/district-texture-budget';
 import { DistrictLighting, DistrictLightingVisit } from '../../../../core/scenes/district-kit/district-lighting';
-import { placeTrackAt, placeTrackChange } from '../../../../core/scenes/district-kit/place-music';
+import { placeTrackAt, placeTrackChange, placeTrackFollowsHour } from '../../../../core/scenes/district-kit/place-music';
 import { TownLightingService } from '../../../../core/services/scene-lighting/town-lighting.service';
 import type { LightingFrame, LightingProfile, LightingSurfaceDraw, LightingTarget, LightingRegistration } from '../../../../shared/lib/lighting/lighting.types';
 import { lightingAtTime } from '../../../../shared/lib/lighting/lighting-clock';
@@ -1117,14 +1117,15 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
             // walker, and only the walker moves under its own power.
             const swapKeeper = () => this.updateKeeperSwap();
             this.onFrame('update', swapKeeper);
-            // …and, on a map with a night track (the square, the camp), whether
-            // dusk or dawn has come while the player stood here.
-            if (this.descriptor.nightBgm) {
+            // …and, on a map whose track follows the hour (the square's and the
+            // camp's night, Evensong's dusk), whether its phase has turned
+            // while the player stood here.
+            if (placeTrackFollowsHour(this.descriptor)) {
                 let checkAt = 0;
                 this.onFrame('update', time => {
                     if (time < checkAt) return;
                     checkAt = time + BALANCE.nightMusic.checkMs;
-                    this.followNightMusic();
+                    this.followHourMusic();
                 });
             }
 
@@ -4061,18 +4062,19 @@ export abstract class DistrictScene extends BaseScene implements RewardSceneHost
 
     /**
      * The map's own track: the ambient bed's music while one is claimed, else
-     * the descriptor's for the hour (its `nightBgm` at night, `placeTrackAt`).
+     * the descriptor's for the hour (its `nightBgm` at night, its `duskBgm`
+     * at dusk, `placeTrackAt`).
      */
     protected mapMusic(): string {
         return this.placeSound.placeMusic() ?? placeTrackAt(this.descriptor, this.lightingClock);
     }
 
     /**
-     * Night fell or ended while the map was up: crossfade to the hour's track,
+     * Night or dusk fell or ended while the map was up: crossfade to the hour's track,
      * but only while the music is still the map's own (`placeTrackChange`).
      * A claimed ambient bed owns the place's music, so it is left alone.
      */
-    private followNightMusic(): void {
+    private followHourMusic(): void {
         if (this.placeSound.placeMusic() !== null) return;
         const next = placeTrackChange(this.descriptor, placeTrackAt(this.descriptor, this.lightingClock), this.musicService.current());
         if (next === null) return;

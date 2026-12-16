@@ -14,7 +14,7 @@ import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { regionStoryScript, regionStoryStaging, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
 import type { RegionStoryContext } from './region-story-staging';
 import { HARROWFIELD_MAP, REGION_MAPS, SALTLIGHT_MAP, SKYREACH_MAP } from './region-maps';
-import { HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
+import { EvensongScene, HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene } from './region.scene';
 import {
     REGION_STORIES,
     readRegionStoryHandOff,
@@ -419,6 +419,7 @@ describe('the region tells a handed-over scene', () => {
             [Scenes.RegionObservatory, ObservatoryScene],
             [Scenes.RegionHarrowfield, HarrowfieldScene],
             [Scenes.RegionLastlight, LastlightScene],
+            [Scenes.RegionEvensong, EvensongScene],
         ] as const;
         for (const [key, scene] of scenes) {
             for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {
