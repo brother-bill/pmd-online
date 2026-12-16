@@ -56,6 +56,8 @@ import { providePlantingGuideDialog } from './features/home/ui/dialog/planting-g
 import { provideMoveReplaceDialog } from './features/dungeon/ui/dialog/move-replace-dialog/move-replace-dialog.component';
 import { provideLastRunLogDialog } from './features/dungeon/ui/dialog/dungeon-defeat-dialog/last-run-log-dialog.component';
 import { provideCreditsRollDialog } from './features/story/ui/dialog/credits-roll-dialog/credits-roll-dialog.component';
+import { provideLanternDialog } from './features/story/ui/dialog/lantern-dialog/lantern-dialog.component';
+import { provideLanternWall } from './features/story/services/lantern-wall.service';
 import { provideSceneEditorDialog } from './features/player-stories/ui/dialog/scene-editor-dialog/scene-editor-dialog.component';
 import { providePlayerStoryShelf } from './features/player-stories/services/player-story-shelf.lazy';
 import { provideArrivalMoves } from './features/dungeon/services/arrival-moves.provider';
@@ -173,6 +175,8 @@ export const appConfig: ApplicationConfig = {
         provideSquareBoardScenes(),
         // Its "Your stories" tab reads the player's own scene packs (`PLAYER_STORY_SHELF`, doc 90 §3).
         providePlayerStoryShelf(),
+        // The lantern wall's queue sends the player's lantern after each landed save push (doc 92 §7).
+        provideLanternWall(),
         // Every dialog's container carries data-nosnippet: no search snippet
         // quotes a dialog raised during boot (no-snippet-overlay-container.ts).
         provideNoSnippetOverlayContainer(),
@@ -191,6 +195,7 @@ export const appConfig: ApplicationConfig = {
         provideMoveReplaceDialog(),
         provideLastRunLogDialog(),
         provideCreditsRollDialog(),
+        provideLanternDialog(),
         provideSceneEditorDialog(),
         // What an online-only dialog opens as in the community build (`online-only.ts`).
         provideOnlineUnavailableDialog(),

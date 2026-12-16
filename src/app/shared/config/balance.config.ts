@@ -1642,6 +1642,23 @@ export const BALANCE = {
     },
 
     /**
+     * The lantern wall (doc 92, `LanternWallService`). `readTimeoutMs` bounds
+     * `GET /pmd/lanterns`: past it the wall is the town's and yours, as with
+     * no answer at all. `writeTimeoutMs` bounds the queued
+     * `PUT /pmd/lanterns/mine`, which stays pending when it runs out.
+     * `dayGlow` is how strongly the square's wall lanterns glow in full
+     * daylight, as a share of their night strength: the town's own night
+     * (`LightingFrame.emissiveStrength`) carries them the rest of the way,
+     * so they are lit at dusk and night and dark by day (doc 92 §2.1).
+     * Give-up bounds and a look, not balance.
+     */
+    lanternWall: {
+        readTimeoutMs: 10_000,
+        writeTimeoutMs: 10_000,
+        dayGlow: 0.1,
+    },
+
+    /**
      * The player's issue report (doc 51 §6): the most characters the message
      * box takes, and how long a send may wait for Sentry to answer — the
      * loader, its SDK bundle and the upload together — before the dialog
