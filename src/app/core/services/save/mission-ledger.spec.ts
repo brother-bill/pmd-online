@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { Mission } from '@singularity/pmd-contracts';
+import { PmdMissionDocSchema, SAVE_LIMITS } from '@singularity/pmd-contracts';
 import { SaveService } from './save.service';
 import { DatabaseService } from '../database/database.service';
 import type { PmdMissionDoc } from '../database/database.service';
@@ -288,5 +289,121 @@ describe('mission ledger — claimed daily jobs do not fill the save', () => {
             'story-whismur-lost-sibling',
         ]);
         expect((db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).length).toBe(4);
+    });
+});
+
+describe('mission ledger — claimed rescues do not fill the save (PMD-ONLINE-CV, 2026-12-16)', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.restoreAllMocks();
+    });
+
+    const NOW = Date.parse('2026-12-16T15:00:00.000Z');
+    const HOUR = 60 * 60 * 1000;
+    const at = (ms: number) => new Date(ms).toISOString();
+    /** The cloud's own check on the ledger, as the push parses it. */
+    const fitsTheSave = (docs: readonly PmdMissionDoc[]) =>
+        PmdMissionDocSchema.array().max(SAVE_LIMITS.missionsMax).safeParse(docs).success;
+
+    function rescue(id: string, acceptedAt: string, status: PmdMissionDoc['status'] = 'claimed'): PmdMissionDoc {
+        return missionDoc(id, {
+            boardDate: '',
+            status,
+            acceptedAt,
+            missionJson: mission(id, { kind: 'player-rescue', type: 'rescue', reward: { money: 0, rp: 30 } }) as unknown as Record<string, unknown>,
+        });
+    }
+
+    function story(n: number): PmdMissionDoc {
+        const id = `story-quest-${n}`;
+        return missionDoc(id, {
+            boardDate: '',
+            status: 'claimed',
+            acceptedAt: at(NOW - (200 + n) * 24 * HOUR),
+            missionJson: mission(id, { kind: 'story' }) as unknown as Record<string, unknown>,
+        });
+    }
+
+    function daily(day: string, n: number, status: PmdMissionDoc['status'] = 'claimed'): PmdMissionDoc {
+        return missionDoc(`daily-${day}-${n}`, { boardDate: day, status, acceptedAt: `${day}T12:00:00.000Z` });
+    }
+
+    /**
+     * User 1962's last cloud save (2026-12-11): 256 docs, 212 claimed board
+     * rescues, 21 claimed story quests, 23 claimed daily jobs. Rescues every
+     * six hours back from now, so 28 of them fall inside the week. The daily
+     * jobs are all inside the week, as #2665 left them: three or four a day,
+     * so that prune frees nothing here. Then what the PC added since: two new
+     * rescues (one claimed, one still out), a completed one, a fresh daily
+     * job and a claimed code rescue from months ago.
+     */
+    function heavyRescuerLedger(): PmdMissionDoc[] {
+        const docs: PmdMissionDoc[] = [];
+        for (let i = 0; i < 212; i++) docs.push(rescue(`player-rescue-${1000 + i}`, at(NOW - (i * 6 + 1) * HOUR)));
+        for (let n = 0; n < 21; n++) docs.push(story(n));
+        for (let d = 0; d < 23; d++) docs.push(daily(at(NOW - (d % 7) * 24 * HOUR).slice(0, 10), 10 + d));
+        docs.push(
+            rescue('player-rescue-2000', at(NOW - HOUR)),
+            rescue('player-rescue-2001', at(NOW - 2 * HOUR), 'accepted'),
+            rescue('player-rescue-2002', at(NOW - 3 * HOUR), 'completed'),
+            daily('2026-12-16', 2, 'accepted'),
+            rescue('player-rescue-code-ABCDEFGHJKLMNPQRSTUV', at(NOW - 90 * 24 * HOUR)),
+        );
+        return docs;
+    }
+
+    it("a ledger shaped like user 1962's fits the save after one read, with every story quest and open job kept", async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(NOW));
+        const ledger = heavyRescuerLedger();
+        expect(ledger.length).toBe(261);
+        expect(fitsTheSave(ledger)).toBe(false);
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const { save, db } = harness(ledger);
+
+        const after = await save.getMissions();
+        const ids = new Set(after.map(doc => doc.id));
+
+        expect(fitsTheSave(after)).toBe(true);
+        expect((db.collections.pmdMissions.rows as unknown as PmdMissionDoc[]).length).toBe(after.length);
+        // Every story quest, and every job not yet claimed, is still there.
+        for (let n = 0; n < 21; n++) expect(ids.has(`story-quest-${n}`)).toBe(true);
+        for (const id of ['player-rescue-2001', 'player-rescue-2002', 'daily-2026-12-16-2']) expect(ids.has(id)).toBe(true);
+        // The code rescue is the only thing refusing that code again: kept.
+        expect(ids.has('player-rescue-code-ABCDEFGHJKLMNPQRSTUV')).toBe(true);
+        // A week of claimed board rescues stays; the older ones went.
+        const claimedRescues = after.filter(doc => doc.status === 'claimed' && /^player-rescue-\d+$/.test(doc.id));
+        expect(claimedRescues.length).toBe(29);
+        expect(claimedRescues.every(doc => Date.parse(doc.acceptedAt) >= NOW - 7 * 24 * HOUR)).toBe(true);
+        // The week's claimed daily jobs are all kept (#2665's window).
+        expect(after.filter(doc => doc.id.startsWith('daily-') && doc.status === 'claimed').length).toBe(23);
+        // The age prune was enough: the safety net said nothing.
+        expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('the safety net drops the oldest claimed history when a week of it is still over the cap, and never a story quest', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(NOW));
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        const ledger: PmdMissionDoc[] = [];
+        // 250 claimed rescues inside the week: nothing is old enough to go.
+        for (let i = 0; i < 250; i++) ledger.push(rescue(`player-rescue-${3000 + i}`, at(NOW - (i + 1) * 30 * 60 * 1000)));
+        for (let n = 0; n < 21; n++) ledger.push(story(n));
+        ledger.push(rescue('player-rescue-4000', at(NOW - 400 * HOUR), 'accepted'));
+        ledger.push(rescue('player-rescue-code-ABCDEFGHJKLMNPQRSTUV', at(NOW - 90 * 24 * HOUR)));
+        const { save } = harness(ledger);
+
+        const after = await save.getMissions();
+        const ids = new Set(after.map(doc => doc.id));
+
+        expect(after.length).toBe(SAVE_LIMITS.missionsMax);
+        expect(fitsTheSave(after)).toBe(true);
+        for (let n = 0; n < 21; n++) expect(ids.has(`story-quest-${n}`)).toBe(true);
+        expect(ids.has('player-rescue-4000')).toBe(true);
+        // Board rescues go before the code rescue, oldest first.
+        expect(ids.has('player-rescue-code-ABCDEFGHJKLMNPQRSTUV')).toBe(true);
+        expect(ids.has('player-rescue-3249')).toBe(false);
+        expect(ids.has('player-rescue-3000')).toBe(true);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('over the save cap'), expect.any(Array));
     });
 });
