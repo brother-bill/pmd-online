@@ -7,6 +7,7 @@ import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog
 import { PmdTabStripComponent, type PmdTab } from '../../../../../shared/components/dialog/pmd-tab-strip/pmd-tab-strip.component';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
+import { PartySessionService } from '../../../../multiplayer/services/party-session.service';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
 import type {
     LedgerReplayResult,
@@ -171,10 +172,19 @@ function writeOpen(open: ReadonlySet<string>): void {
                                             <button type="button" libGameBtn variant="secondary" data-story-play [disabled]="storyBusy()"
                                                 [attr.aria-label]="t('story.ledger.stories.play-named', { title: titleOf(entry) })"
                                                 (click)="playStory(entry)">{{ t('story.ledger.stories.play') }}</button>
+                                            @if (partyHere()) {
+                                                <button type="button" libGameBtn variant="secondary" data-story-show
+                                                    [disabled]="storyBusy() || entry.solo"
+                                                    [attr.aria-label]="t('story.ledger.stories.show-named', { title: titleOf(entry) })"
+                                                    (click)="showStory(entry)">{{ t('story.ledger.stories.show') }}</button>
+                                            }
                                             <button type="button" libGameBtn variant="secondary" data-story-edit [disabled]="storyBusy()"
                                                 [attr.aria-label]="t('story.ledger.stories.edit-named', { title: titleOf(entry) })"
                                                 (click)="editStory(entry)">{{ t('story.ledger.stories.edit') }}</button>
                                         </span>
+                                        @if (partyHere() && entry.solo) {
+                                            <span class="story-solo" data-story-solo>{{ t('story.ledger.stories.show-solo') }}</span>
+                                        }
                                     </li>
                                 }
                             </ul>
@@ -531,6 +541,14 @@ function writeOpen(open: ReadonlySet<string>): void {
                 gap: 6px;
             }
 
+            /* Why Show the party is off for this story (doc 90 §9): in words, beside it. */
+            .story-solo {
+                flex-basis: 100%;
+                font-size: max(var(--ui-text-floor, 0px), calc(10px * var(--ui-font-scale, 1)));
+                line-height: 1.4;
+                color: var(--pmd-info);
+            }
+
             .templates {
                 display: flex;
                 flex-direction: column;
@@ -585,6 +603,9 @@ export class SceneLedgerDialogComponent {
     private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
     private readonly data = inject<SceneLedgerDialogData | null>(DIALOG_DATA, { optional: true });
     protected readonly shelf = inject(PLAYER_STORY_SHELF);
+    private readonly party = inject(PartySessionService);
+    /** Others are in the party: a story can be shown to them (doc 90 §9). */
+    protected readonly partyHere = computed(() => this.party.peers().length > 0);
 
     protected readonly acts = signal<SceneLedgerAct[]>([]);
     protected readonly loaded = signal(false);
@@ -720,13 +741,27 @@ export class SceneLedgerDialogComponent {
      * the ledger opens again on this tab after.
      */
     protected playStory(entry: PlayerStoryShelfEntry): void {
+        this.sitStory(entry, 'play');
+    }
+
+    /**
+     * Show one of the player's stories to the party (doc 90 §9): each member
+     * is asked whether to watch, and it plays here for the player and every
+     * one who said Watch. As Play, the dialogs close first and the ledger
+     * opens again on this tab after, saying how it went.
+     */
+    protected showStory(entry: PlayerStoryShelfEntry): void {
+        if (entry.solo) return;
+        this.sitStory(entry, 'show');
+    }
+
+    private sitStory(entry: PlayerStoryShelfEntry, how: 'play' | 'show'): void {
         if (this.storyBusy()) return;
         this.storyBusy.set(true);
         const shelf = this.shelf;
         const dialogs = this.dialogs;
         dialogs.closeAll();
-        void shelf
-            .play(entry.id)
+        void (how === 'play' ? shelf.play(entry.id) : shelf.show(entry.id))
             .then(storyResult => {
                 dialogs.open<SceneLedgerDialogComponent, SceneLedgerDialogData, void>(SceneLedgerDialogComponent, {
                     data: { tab: 'stories', storyResult },

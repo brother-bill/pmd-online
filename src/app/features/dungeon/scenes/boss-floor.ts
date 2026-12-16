@@ -200,7 +200,7 @@ export interface BossFloorHost {
     /** The place's ambient bed, for a Keeper scene's `ambience` (absent in a stand-in host: no bed). */
     readonly placeSound?: AmbienceService;
     /**
-     * Players playing now (`PopulationService`), for the sky of wells'
+     * The population counts (`PopulationService`), for the sky of wells'
      * online pulses (`BossEncounterContext.skyPulses`). Absent in a stand-in
      * host: the authored sky.
      */
@@ -1093,20 +1093,25 @@ export class BossFloor {
     }
 
     /**
-     * Players playing now, for the sky of wells' online pulses (doc 70 §9).
+     * Players who played today, for the sky of wells' online pulses (doc 70
+     * §9, doc 13 §9): `GET /pmd/population`'s `playedToday`, or its
+     * `online` (playing now) when the body has no `playedToday` or api-time
+     * could not count it. The sky caps it (`skyPulseCount`,
+     * `BALANCE.skyOfWellsMaxPulses`).
      * The first read starts the population watch (`PopulationService.watch`,
      * ref-counted with the title's and the square's), so only a floor that
      * raises the sky polls; the watch runs until scene shutdown. The count a
      * square or title already read is shown at once and refreshed by it.
      * Null with no population on the host, before any count, or when
-     * api-time could not count (and always in a build with no server, where
-     * the watch reads nothing): the authored sky.
+     * api-time could count neither (and always in a build with no server,
+     * where the watch reads nothing): the authored sky.
      */
     private skyPulses(): number | null {
         const population = this.host.population;
         if (!population) return null;
         this.stopWatchingPopulation ??= population.watch();
-        return population.population()?.online ?? null;
+        const counts = population.population();
+        return counts?.playedToday ?? counts?.online ?? null;
     }
 
     /** Scene shutdown, first half: reject an open party choice. */
@@ -1315,8 +1320,10 @@ export class BossFloor {
             ? 1
             : await storyChoiceHpScale(def.id, await this.sceneStoryBeat(), id => this.host.storyState.getChoice(id));
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
-        // would end a fresh starter — and so does a guardian held to its EoS
-        // kit (`bossUsesLevelKit`: Frosty Forest's Articuno); other lone
+        // would end a fresh starter — and so does a guardian held to its
+        // level kit, the moves its modern level-up list teaches by its level
+        // (`bossUsesLevelKit`: Frosty Forest's Articuno, Mt. Blaze's Moltres,
+        // Western Cave's Mewtwo); other lone
         // guardians fight with their real moves, capped at the same tier the
         // AI is allowed to select.
         const bossBpCap = isRaid

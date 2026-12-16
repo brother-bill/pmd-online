@@ -105,6 +105,7 @@ import {
     abilityClearsScreensOnFloorEntry,
     abilityNamed,
     abilityTeamHost,
+    abilityLeaveHeal,
     abilityActsLast,
     abilityQuickensMove,
     hasAbilityMechanic,
@@ -6960,6 +6961,42 @@ export class TurnEngine implements TurnEngineContext {
                 ability: abilityNamed(cleaner, 'floorEntryClearScreens'),
             });
         }
+    }
+
+    /**
+     * Regenerator (#6486, part 7): the bodies leaving the fight get back a
+     * share of their maximum HP. `'team'` is the stairs (or a pitfall): the
+     * leader and every living local ally, called by the scene just before
+     * it captures the party's carry, so the healed HP goes down with them.
+     * `'leader'` is a leader handing over the lead (`switchDungeonLeader`'s
+     * `leaderStepsDown`), before that carry is captured too. A shared floor's
+     * escort is the floor host's, carried by FloorSync, so it is left out
+     * there, as `captureCarryOver` leaves it out. Heal Block stops it. No
+     * draws. Returns how many bodies it healed.
+     */
+    regenerateOnLeaving(scope: 'team' | 'leader'): number {
+        const shared = this.mpRoundMode?.() === true;
+        const leaving =
+            scope === 'leader'
+                ? [this.playerAdapter]
+                : [this.playerAdapter, ...this.getAllAllies().filter(ally => !(shared && ally.id.startsWith('escort-')))];
+        let healed = 0;
+        for (const body of leaving) {
+            const stats = body.stats;
+            if (stats.hp <= 0 || stats.hp >= stats.maxHp) continue;
+            const regen = abilityLeaveHeal(body);
+            if (!regen || isHealBlocked(body)) continue;
+            const amount = Math.min(stats.maxHp - stats.hp, Math.max(1, Math.floor(stats.maxHp * regen.fraction)));
+            stats.hp += amount;
+            healed++;
+            this.addMessage('dungeon.log.ability.regenerator', {
+                name: who(body),
+                ability: regen.ability,
+                amount,
+            });
+        }
+        if (healed > 0) this.store.syncEntities(this.snapshotEntities());
+        return healed;
     }
 
     /**

@@ -76,26 +76,27 @@ export class PlayerReportService {
     }
 
     /**
-     * Report world peer `worldPeerId` for `reason`. A second call for the
+     * Report world peer `worldPeerId` for `reason`, with `note` for the
+     * operator when given (a story's hash, doc 90 §9). A second call for the
      * same peer while one is out gets that one's answer. Never rejects.
      */
-    report(worldPeerId: string, reason: PlayerReportReason): Promise<PlayerReportOutcome> {
+    report(worldPeerId: string, reason: PlayerReportReason, note?: string): Promise<PlayerReportOutcome> {
         const owner = this.syncOwner();
         if (!owner.signedIn) return Promise.resolve('signed-out');
         const pending = this.sends.get(worldPeerId);
         if (pending) return pending;
-        const send = this.send(owner, worldPeerId, reason).finally(() => {
+        const send = this.send(owner, worldPeerId, reason, note).finally(() => {
             if (this.sends.get(worldPeerId) === send) this.sends.delete(worldPeerId);
         });
         this.sends.set(worldPeerId, send);
         return send;
     }
 
-    private async send(owner: Owner, worldPeerId: string, reason: PlayerReportReason): Promise<PlayerReportOutcome> {
+    private async send(owner: Owner, worldPeerId: string, reason: PlayerReportReason, note?: string): Promise<PlayerReportOutcome> {
         const token = await this.party.requestWorldCard(worldPeerId);
         if (!this.current(owner)) return this.ownerMoved();
         if (token === null) return 'player-gone';
-        const answer = await pmdRoute(pmdHome.pmdReportPlayer, { body: { token, reason } }, {
+        const answer = await pmdRoute(pmdHome.pmdReportPlayer, { body: { token, reason, ...(note ? { note } : {}) } }, {
             http: this.http,
             timeoutMs: BALANCE.playerCard.requestTimeoutMs,
             session: this.auth,
