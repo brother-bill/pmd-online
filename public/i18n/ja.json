@@ -19260,7 +19260,8 @@
                 "innards-out": "{{name}}は {{source}}の {{ability}}で ダメージを うけた！",
                 "entry-stats": "{{name}}の {{ability}}が とうちゃくと ともに はつどうした！",
                 "slow-start": "{{name}}は {{ability}}で ちょうしが でない！",
-                "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！"
+                "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！",
+                "toxic-debris": "{{name}}の {{ability}}で {{target}}の あしもとに {{trap}}が のこった！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

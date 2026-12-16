@@ -3562,6 +3562,27 @@ export const BALANCE = {
          * reading is the foes around the holder, at Unnerve's reach. Our pick.
          */
         supersweetSyrupRadius: 2,
+        /**
+         * Poison Touch (#6486, part 11): the chance the holder's contact
+         * move, or its regular attack, poisons a target it leaves standing.
+         * The main series' 30% is Poison Point's too, and Explorers of Sky
+         * reads Poison Point at 12%, so its twin is read at 12% here.
+         */
+        poisonTouchChance: 0.12,
+        /**
+         * Toxic Chain (#6486, part 11): the chance any damaging hit of the
+         * holder's badly poisons a target it leaves standing. The main
+         * series' 30%, read at the 12% Explorers of Sky gives the contact
+         * abilities. Our pick.
+         */
+        toxicChainChance: 0.12,
+        /**
+         * Cursed Body (#6486, part 11): the chance a move that damages the
+         * holder, and leaves it standing, is disabled for its user. The
+         * main series' 30%, read at the 12% Explorers of Sky gives the
+         * contact abilities. Our pick.
+         */
+        cursedBodyChance: 0.12,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

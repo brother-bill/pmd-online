@@ -345,6 +345,9 @@ const HIT_STAT_ABILITIES = [
     'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
 ];
 
+/** The afflictions the holder spreads (#6486, part 11). */
+const AFFLICTING_ABILITIES = ['Poison Touch', 'Toxic Chain', 'Poison Puppeteer', 'Corrosion', 'Cursed Body', 'Toxic Debris'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -439,11 +442,11 @@ describe('player wiki derived tables', () => {
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Poison Touch')[1].split(', ').slice(0, 3)).toEqual(['Seismitoad', 'Skrelp', 'Dragalge']);
+        expect(row('Defiant')[1].split(', ').slice(0, 3)).toEqual(['Pawniard', 'Bisharp', 'Kingambit']);
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Poison Touch', 'Defiant', 'Competitive']) expect(row(name), name).toBeDefined();
+        for (const name of ['Defiant', 'Competitive', 'Honey Gather']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -469,12 +472,16 @@ describe('player wiki derived tables', () => {
         // And the travel-speed and floor-entry abilities (#6486, part 10),
         // Quick Feet first: the most common ability left that did nothing.
         for (const name of FLOOR_ENTRY_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the afflictions the holder spreads (#6486, part 11), Poison
+        // Touch first: the most common ability left that did nothing.
+        for (const name of AFFLICTING_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie
-        // and a Granbull's Quick Feet, behind its Intimidate (all built
-        // since), and would leave out a Seismitoad's Poison Touch, behind its Swift Swim.
-        expect(row('Poison Touch')[1].split(', ')).toContain('Seismitoad');
+        // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,
+        // a Granbull's Quick Feet, behind its Intimidate, and a Seismitoad's
+        // Poison Touch, behind its Swift Swim (all built since), and would
+        // leave out a Gothita's Competitive, behind its Frisk.
+        expect(row('Competitive')[1].split(', ')).toContain('Gothita');
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {

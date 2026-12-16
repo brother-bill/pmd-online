@@ -7,6 +7,7 @@ import { BALANCE } from '../../../../shared/config/balance.config';
 import { isAdjacent } from '../../../../shared/lib/grid/grid-util';
 import {
     abilityBlocksStatus,
+    abilityPoisonsAnyType,
     abilityCountsAsAsleep,
     abilityBoostsSpeedOnCringe,
     abilityCuresInWeather,
@@ -1848,7 +1849,8 @@ function bossAdmits(entity: DungeonEntity, type: StatusType): boolean {
  *
  * Checks, in order: the states with a rule of their own (Attract's gender,
  * a seed with no seeder, a Disable naming no move, Foresight on a
- * non-Ghost), Sleepless, type immunity, the boss block, held-item, ability
+ * non-Ghost), Sleepless, type immunity (which a Corrosion `source` passes
+ * for poison), the boss block, held-item, ability
  * and IQ immunity, a team veil (Sweet Veil, Aroma Veil, Flower Veil, on the
  * body or a teammate near it), Safeguard (majors only: Yawn lands, its
  * eventual sleep does not; an Infiltrator `source` passes it), the same
@@ -1888,7 +1890,8 @@ export function statusRefused(
     if (SLEEPLESS_BLOCKS.includes(type) && isSleepless(entity)) return true;
     // Just woke, or just shook off a paralysis (RECOVERY_GUARDS).
     if (isRecovering(entity, type)) return true;
-    if (entity.stats.types.some(t => meta.immuneTypes.includes(t))) return true;
+    // Corrosion: the holder's poison lands whatever the target's type.
+    if (entity.stats.types.some(t => meta.immuneTypes.includes(t)) && !abilityPoisonsAnyType(source, type)) return true;
     if (entity.isBoss && meta.bossBlocked && !bossAdmits(entity, type)) return true;
     if (isItemImmune(entity, type)) return true;
     if (abilityBlocksStatus(entity, type, weather)) return true;

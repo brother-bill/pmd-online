@@ -41,7 +41,8 @@ export const AppEvents = {
     LEVEL_UP: 'level-up',
     TRAP_TRIGGERED: 'trap-triggered',
     /** A trap was seen WITHOUT going off (Trap Seer, Trap Avoider, a
-     *  floater) — the scene draws it exactly like a triggered one. */
+     *  floater), or laid in plain sight (Toxic Debris) — the scene draws it
+     *  exactly like a triggered one. */
     TRAP_REVEALED: 'trap-revealed',
     /** A trap is off the floor for good (Trap Buster smashed it) — the scene
      *  takes its sprite away. A sprung trap does NOT send this: it stays

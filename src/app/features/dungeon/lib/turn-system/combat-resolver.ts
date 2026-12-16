@@ -81,6 +81,8 @@ import {
 import { DEFEAT_SOURCE } from './defeat-report';
 import {
     resolveDefenderOnHit,
+    resolveAttackerOnHit,
+    abilityConfusesPoisoned,
     abilityStatChangesOnTurnedMove,
     abilityAbsorbs,
     abilityBlocksCrit,
@@ -3431,13 +3433,30 @@ export class CombatResolver {
             ) {
                 secondaries.statusApplied.push('immobilized');
             }
+            // Poison Touch, Toxic Chain (#6486, part 11): the holder's own
+            // hit rolls its status onto the target, after the move's own
+            // effects. Each draw sits behind its ability, so a strike by a
+            // body without one draws nothing here. What lands rides
+            // `statusApplied`, as a move's poison does.
+            secondaries.statusApplied.push(
+                ...resolveAttackerOnHit(attacker, target, move, {
+                    rng: gameplayRng,
+                    applyStatus: (e, s, from) => context.applyStatusToEntity?.(e, s, from) ?? false,
+                    addMessage: ((key, params) => context.addMessage(key, params)) as AddMessage,
+                }, { regular: typeless }),
+            );
+            // Poison Puppeteer: a target this strike poisoned is confused too.
+            this.puppeteerConfuses(attacker, target, secondaries.statusApplied, context, line => context.addMessage(line));
             // On-hit reactions landing on the ATTACKER — PMD abilities (Static /
             // Poison Point / Flame Body / Effect Spore contact status, Rough Skin
             // recoil) and the Counter IQ skills. Host-authoritative, seeded RNG.
             const onHitHooks = {
                 rng: gameplayRng,
-                applyStatus: (e: DungeonEntity, s: StatusType, from?: DungeonEntity) =>
-                    context.applyStatusToEntity?.(e, s, from) ?? false,
+                applyStatus: (e: DungeonEntity, s: StatusType, from?: DungeonEntity, data?: { moveName?: string }) =>
+                    context.applyStatusToEntity?.(e, s, from, data) ?? false,
+                // Toxic Debris (#6486, part 11): the turn engine lays it, on a
+                // solo floor and a tile that can take it.
+                layTrap: (at: { x: number; y: number }, trap: string) => context.layAbilityTrap?.(at, trap) ?? false,
                 dealRecoil: (e: DungeonEntity, amount: number) => {
                     context.recordFatalDamage?.(e, { source: target.speciesName, move: DEFEAT_SOURCE.contact, damage: amount });
                     e.stats.hp = Math.max(0, e.stats.hp - amount);
@@ -3482,6 +3501,7 @@ export class CombatResolver {
                 hpBefore: hpBeforeHit,
                 bodies: context.getFloorBodies?.() ?? this.everyoneOnFloor(context),
                 counters: !skipReaction,
+                regular: typeless,
             });
             if (!skipReaction) {
                 resolveIqCounter(
@@ -3671,6 +3691,9 @@ export class CombatResolver {
                 messages.push(logLine('dungeon.log.combat.hp-full', { name: who(target) }));
             }
         }
+
+        // Poison Puppeteer (#6486, part 11): a target this move poisoned is confused too.
+        this.puppeteerConfuses(attacker, target, statusApplied, context, line => messages.push(line));
 
         if (!attempted) {
             messages.push(logLine('dungeon.log.combat.move-inert', { move: moveName }));
@@ -4164,6 +4187,30 @@ export class CombatResolver {
             );
         }
         return context.applyStatusToEntity?.(target, status, attacker) === true;
+    }
+
+    /**
+     * Poison Puppeteer (#6486, part 11): when `statusApplied`, what the
+     * attacker's strike or status move just laid on `target`, holds poison
+     * or bad poison, the target is confused too, the attacker as the
+     * source, and the confusion joins the list so it rides the result as
+     * the poison does. Draws only what the confusion's own length draws.
+     */
+    private static puppeteerConfuses(
+        attacker: DungeonEntity,
+        target: DungeonEntity,
+        statusApplied: string[],
+        context: TurnEngineContext,
+        add: (line: LogLine) => void,
+    ): void {
+        if (attacker.id === target.id || target.stats.hp <= 0) return;
+        if (!statusApplied.includes('poison') && !statusApplied.includes('badPoison')) return;
+        const ability = abilityConfusesPoisoned(attacker);
+        if (!ability || statusApplied.includes('confusion')) return;
+        if (context.applyStatusToEntity?.(target, 'confusion', attacker)) {
+            statusApplied.push('confusion');
+            add(logLine('dungeon.log.ability.affected', { name: who(target), source: who(attacker), ability }));
+        }
     }
 
     /**

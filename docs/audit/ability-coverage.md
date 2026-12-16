@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **146** abilities, held by 1093 bodies (989 in game).
+- Works: **152** abilities, held by 1107 bodies (998 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
 - Damage half only, undocumented: **14** abilities, held by 18 bodies (9 in game).
-- Does nothing: **52** abilities, held by 90 bodies (48 in game).
+- Does nothing: **46** abilities, held by 76 bodies (39 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **73** species and formes (35 in game) have no ability that does anything.
+- **65** species and formes (31 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,18 +40,14 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Poison Touch | 5 | 4 | 4 | 0 | **Seismitoad**, **Skrelp**, **Dragalge**, **Grafaiai** | This Pokemon's contact moves have a 30% chance of poisoning. |
 | Defiant | 5 | 3 | 4 | 1 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
 | Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
 | Honey Gather | 4 | 3 | 3 | 1 | **Combee**, **Cutiefly**, **Ribombee** | No competitive use. |
 | Protosynthesis | 9 | 2 | 10 | 10 | Great Tusk, Scream Tail, Brute Bonnet, Flutter Mane, Slither Wing, Sandy Shocks, Roaring Moon, Walking Wake, **Gouging Fire**, **Raging Bolt** | Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
-| Corrosion | 7 | 2 | 2 | 2 | **Salandit**, **Salazzle** | This Pokemon can poison or badly poison a Pokemon regardless of its typing. |
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
-| Toxic Debris | 9 | 2 | 2 | 2 | **Glimmet**, **Glimmora** | If this Pokemon is hit by a physical attack, Toxic Spikes are set on the opposing side. |
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
-| Cursed Body | 5 | 1 | 2 | 0 | Frillish, **Jellicent** | If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled. |
 | Ball Fetch | 8 | 1 | 1 | 1 | **Yamper** | No competitive use. |
 | Battery | 7 | 1 | 1 | 1 | **Charjabug** | This Pokemon's allies have the power of their special attacks multiplied by 1.3. |
 | Commander | 9 | 1 | 1 | 1 | **Tatsugiri** | If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats. |
@@ -73,7 +69,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Wandering Spirit | 8 | 1 | 1 | 1 | **Runerigus** | Pokemon making contact with this Pokemon have their Ability swapped with this one. |
 | Zero to Hero | 9 | 1 | 1 | 1 | **Palafin** | If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form. |
 | Quark Drive | 9 | 0 | 10 | 10 | Iron Treads, Iron Bundle, Iron Hands, Iron Jugulis, Iron Moth, Iron Thorns, Iron Valiant, Iron Leaves, Iron Boulder, Iron Crown | Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed. |
-| Toxic Chain | 9 | 0 | 3 | 3 | Okidogi, Munkidori, Fezandipiti | This Pokemon's attacks have a 30% chance of badly poisoning. |
 | Stakeout | 7 | 0 | 2 | 0 | Yungoos, Gumshoos | This Pokemon's offensive stat is doubled against a target that switched in this turn. |
 | Aura Break | 6 | 0 | 1 | 1 | Zygarde | While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x. |
 | Delta Stream | 6 | 0 | 1 | 1 | Rayquaza-Mega | On switch-in, strong winds begin until this Ability is not active in battle. |
@@ -86,7 +81,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Misty Surge | 7 | 0 | 1 | 1 | Tapu Fini | On switch-in, this Pokemon summons Misty Terrain. |
 | Opportunist | 9 | 0 | 1 | 1 | Espathra | When an opposing Pokemon has a stat stage raised, this Pokemon copies the effect. |
 | Pickpocket | 5 | 0 | 1 | 0 | Shroodle | If this Pokemon has no item and is hit by a contact move, it steals the attacker's item. |
-| Poison Puppeteer | 9 | 0 | 1 | 1 | Pecharunt | Pecharunt: If this Pokemon poisons a target, the target also becomes confused. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
@@ -137,18 +131,14 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Poison Touch**: does nothing; held by 4 species met in game (4 in the dex). Main series: "This Pokemon's contact moves have a 30% chance of poisoning."
 - **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
 - **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
 - **Honey Gather**: does nothing; held by 3 species met in game (3 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Protosynthesis**: does nothing; held by 2 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Sunny Day active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
-- **Corrosion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon can poison or badly poison a Pokemon regardless of its typing."
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
-- **Toxic Debris**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "If this Pokemon is hit by a physical attack, Toxic Spikes are set on the opposing side."
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
-- **Cursed Body**: does nothing; held by 1 species met in game (2 in the dex). Main series: "If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled."
 - **Ball Fetch**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "No competitive use."
 - **Battery**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's allies have the power of their special attacks multiplied by 1.3."
 - **Commander**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If ally is Dondozo: this Pokemon cannot act or be hit, +2 to all Dondozo's stats."
@@ -170,7 +160,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Wandering Spirit**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability swapped with this one."
 - **Zero to Hero**: does nothing; held by 1 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Palafin in Zero Form, switching out has it change to Hero Form."
 - **Quark Drive**: does nothing; held by 0 species met in game (10 in the dex, 10 of them with no other ability that works). Main series: "Electric Terrain active or Booster Energy used: highest stat is 1.3x, or 1.5x if Speed."
-- **Toxic Chain**: does nothing; held by 0 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's attacks have a 30% chance of badly poisoning."
 - **Stakeout**: does nothing; held by 0 species met in game (2 in the dex). Main series: "This Pokemon's offensive stat is doubled against a target that switched in this turn."
 - **Aura Break**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "While this Pokemon is active, the Dark Aura and Fairy Aura power modifier is 0.75x."
 - **Delta Stream**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, strong winds begin until this Ability is not active in battle."
@@ -183,7 +172,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Misty Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Misty Terrain."
 - **Opportunist**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "When an opposing Pokemon has a stat stage raised, this Pokemon copies the effect."
 - **Pickpocket**: does nothing; held by 0 species met in game (1 in the dex). Main series: "If this Pokemon has no item and is hit by a contact move, it steals the attacker's item."
-- **Poison Puppeteer**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pecharunt: If this Pokemon poisons a target, the target also becomes confused."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
@@ -206,7 +194,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 52 abilities that do nothing, most common first: Poison Touch, Defiant, Competitive, Honey Gather, Protosynthesis, Corrosion, Illusion, Mummy, Sand Spit, Toxic Debris, Wind Power, Cursed Body, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Toxic Chain, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Build the 46 abilities that do nothing, most common first: Defiant, Competitive, Honey Gather, Protosynthesis, Illusion, Mummy, Sand Spit, Wind Power, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
 - #6486 Give the 14 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
@@ -237,8 +225,6 @@ Every ability they hold does nothing or is declined.
 | **Charjabug** | Battery |
 | **Oricorio** | Dancer |
 | **Wishiwashi** | Schooling |
-| **Salandit** | Corrosion |
-| **Salazzle** | Corrosion |
 | **Passimian** | Receiver |
 | Silvally | RKS System |
 | **Minior** | Shields Down |
@@ -258,8 +244,6 @@ Every ability they hold does nothing or is declined.
 | **Flittle** | Anticipation, Frisk |
 | Espathra | Opportunist, Frisk |
 | **Palafin** | Zero to Hero |
-| **Glimmet** | Toxic Debris |
-| **Glimmora** | Toxic Debris |
 | **Tatsugiri** | Commander |
 | Great Tusk | Protosynthesis |
 | Scream Tail | Protosynthesis |
@@ -278,16 +262,12 @@ Every ability they hold does nothing or is declined.
 | Miraidon | Hadron Engine |
 | Walking Wake | Protosynthesis |
 | Iron Leaves | Quark Drive |
-| Okidogi | Toxic Chain |
-| Munkidori | Toxic Chain |
-| Fezandipiti | Toxic Chain |
 | Ogerpon | Defiant |
 | **Gouging Fire** | Protosynthesis |
 | **Raging Bolt** | Protosynthesis |
 | Iron Boulder | Quark Drive |
 | Iron Crown | Quark Drive |
 | Terapagos | Tera Shift |
-| Pecharunt | Poison Puppeteer |
 
 ## Every ability that works
 
@@ -391,6 +371,7 @@ Every ability they hold does nothing or is declined.
 | Huge Power | Works (damage roll) | 4 | 4 |
 | Liquid Ooze | Works | 4 | 4 |
 | Minus | Works (damage roll) | 4 | 4 |
+| Poison Touch | Works | 4 | 4 |
 | Rattled | Works | 4 | 4 |
 | Snow Warning | Works | 4 | 4 |
 | Solar Power | Works (damage roll) | 4 | 4 |
@@ -424,6 +405,7 @@ Every ability they hold does nothing or is declined.
 | Telepathy | Works | 2 | 3 |
 | Cloud Nine | Works | 2 | 2 |
 | Contrary | Works | 2 | 2 |
+| Corrosion | Works | 2 | 2 |
 | Cotton Down | Works | 2 | 2 |
 | Defeatist | Works (damage roll) | 2 | 2 |
 | Drought | Works | 2 | 2 |
@@ -434,10 +416,12 @@ Every ability they hold does nothing or is declined.
 | Normalize | Works | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
 | Supersweet Syrup | Works | 2 | 2 |
+| Toxic Debris | Works | 2 | 2 |
 | Truant | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Water Compaction | Works | 2 | 2 |
 | Motor Drive | Works | 1 | 3 |
+| Cursed Body | Works | 1 | 2 |
 | Mycelium Might | Works | 1 | 2 |
 | Armor Tail | Works | 1 | 1 |
 | Aroma Veil | Works | 1 | 1 |
@@ -466,6 +450,7 @@ Every ability they hold does nothing or is declined.
 | Beast Boost | Works | 0 | 11 |
 | Justified | Works | 0 | 4 |
 | Steam Engine | Works | 0 | 3 |
+| Toxic Chain | Works | 0 | 3 |
 | Wind Rider | Works | 0 | 2 |
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |
@@ -475,6 +460,7 @@ Every ability they hold does nothing or is declined.
 | Drizzle | Works | 0 | 1 |
 | Grim Neigh | Works | 0 | 1 |
 | Intrepid Sword | Works | 0 | 1 |
+| Poison Puppeteer | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
 | Slow Start | Works | 0 | 1 |
 | Soul-Heart | Works | 0 | 1 |

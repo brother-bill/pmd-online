@@ -423,6 +423,37 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 /cannot lower, or one under Mist, keeps its evasion/,
             );
             break;
+        case 'strikeStatus':
+            out.push(
+                mechanic.contactOnly
+                    ? /^When its contact move or its regular attack damages another Pokémon and leaves it standing/
+                    : /^When its move or its regular attack damages another Pokémon and leaves it standing/,
+                `${pct(mechanic.chance)} chance`,
+                STATUS_WORDS[mechanic.status] ?? `<no word for ${mechanic.status}>`,
+                /Shield Dust is not affected/,
+            );
+            break;
+        case 'poisonConfuses':
+            out.push(/its move or its regular attack poisons or badly poisons/, /\bconfused\b/);
+            break;
+        case 'poisonsAnyType':
+            out.push(/Poison and bad poison it lays/, /Poison- and Steel-type/);
+            break;
+        case 'hitDisablesMove':
+            out.push(
+                /^When another Pokémon's move damages it and it survives/,
+                `${pct(mechanic.chance)} chance to be disabled`,
+                /regular attack is not a move, so it cannot be disabled/,
+            );
+            break;
+        case 'hitLaysTrap':
+            out.push(
+                /^In a solo run, when a wild Pokémon with it survives a physical hit from the player's team/,
+                `a ${mechanic.trap} Trap, already seen, appears on the attacker's tile`,
+                /on the player's team it does nothing/,
+                /on a party floor it does nothing/,
+            );
+            break;
         default:
             break;
     }

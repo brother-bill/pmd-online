@@ -908,6 +908,12 @@ export interface TurnEngineContext {
      */
     getFloorBodies?(): DungeonEntity[];
     /**
+     * Toxic Debris (#6486, part 11): lay a seen `trapType` on `at`. True when
+     * it was laid; false on a party floor (a laid trap has no party wire
+     * field) or a tile that cannot take a trap.
+     */
+    layAbilityTrap?(at: GridPosition, trapType: string): boolean;
+    /**
      * The team LEADER. Deliberately separate from `getAllAllies`, which
      * excludes them: anything that asks "who else is on my side of the floor"
      * (Plus/Minus's pairing, Damp's presence check) means the whole party,
