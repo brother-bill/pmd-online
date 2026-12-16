@@ -133,8 +133,8 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     },
     'square.post-intro': {
         chapter: 'S-6',
-        title: "Pelipper's post station",
-        scene: "Pelipper's Trade Post counter on the Landing (south road).",
+        title: 'The Pelipper Post Office',
+        scene: "The Pelipper Post Office's counter, behind the Guild Grounds' Pelipper door (north road).",
     },
     'act2.sea-sound': {
         chapter: 'A2-0a',

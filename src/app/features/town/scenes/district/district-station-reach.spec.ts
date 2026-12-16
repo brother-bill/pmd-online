@@ -79,7 +79,7 @@ describe('Guild Grounds stations are reachable on foot (doc 32 §2)', () => {
         // for the stations doc 32 §3 moved north. The count does not move when
         // a station does: the owner's 2026-09-15 playtest sent Chansey's
         // register back to the square and left her anchor here carrying the
-        // tree-hut DOOR (`guildhall`), which is PMDO's own marker anyway.
+        // post office's DOOR (`postoffice`), which is PMDO's own marker anyway.
         // The casino adds one anchor on the east edge of the Play Yard, and
         // `stadium-door` one on the road below the club (an arrival point,
         // not a station — see `NORTH_DESCRIPTOR.spawns`). Spinda's Café
@@ -580,7 +580,7 @@ function hallMarker(name: string): { x: number; y: number } {
     return { x: point.x, y: point.y };
 }
 
-const HALL_SPAWN = hallMarker(GUILD_HALL_DESCRIPTOR.spawns![Scenes.DistrictNorth]);
+const HALL_SPAWN = hallMarker(GUILD_HALL_DESCRIPTOR.spawns![Scenes.HubWorld]);
 
 describe('the guild hall stations are reachable on foot (R83)', () => {
     const reach = mapReach(HALL_FIXTURE, HALL_SPAWN);

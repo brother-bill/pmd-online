@@ -5,6 +5,7 @@ import { advanceReadyLine } from '../helpers/tutorial-story';
 import { BALANCE } from '@pmd-app/shared/config/balance.config';
 import { expectReadableAtZoom, expectReadableWorldText } from '../helpers/readable-text';
 import { playerPos, waitForPlayerControl, walkIntoExit } from '../helpers/walk';
+import EN from '../../public/i18n/en.json';
 
 /**
  * The north road goes both ways, and the dojo is up it (doc 32 §2–§4, H2).
@@ -57,6 +58,10 @@ function currentScene(page: Page): Promise<string | null> {
 
 /** The guild hall's `spawn` point (`guild-hall.json`), at the front of the room: the foot of the stairs. */
 const HALL_SPAWN = { x: 352, y: 300 };
+/** The post office's `spawn` point (`postoffice.json`), inside the door. */
+const POST_OFFICE_SPAWN = { x: 192, y: 256 };
+/** Out of the post office's door: `NORTH_DESCRIPTOR.spawnFallbacks[PostOffice]`, on the lawn below it. */
+const POST_OFFICE_DOOR_OUT = { x: 416, y: 240 };
 
 function waitForScene(page: Page, key: string): Promise<unknown> {
     return page.waitForFunction(
@@ -176,31 +181,25 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         }).toPass({ timeout: 30_000 });
     });
     /**
-     * R83 and doc 87 §3: the tree-hut door still leads into the guild hall
-     * (the A1-4 induction's room, walkable) until the post office takes it
-     * (G-5), and the hall's notice board opens the Team Log. Walking down off
-     * the front of the hall now goes UP the guild's stairs, into the square
-     * at their top, east of Ampharos's shop; and with the guild's books open
-     * (A1-3 recorded), the stairs' prompt takes the player back down,
-     * arriving at their foot. The door and the stairs are opened through the
-     * scenes' real handlers (`openDistrictStation`); that every station can
-     * be walked to is `district-station-reach.spec.ts`'s and the square's
-     * reach specs'. The walk OUT of the hall is real input.
+     * Doc 87 §2 (G-5): the Grounds' Pelipper door leads into the Pelipper
+     * Post Office, where the Trade Post moved from the Landing. Its two
+     * Pelipper stand on the map's own points, and a walk-up while the post's
+     * gate is shut (a fresh save: no Charter) is the gate's "not yet" line in
+     * that bird's name, with nothing opened; that the open counter opens on
+     * each bird's tab is `post-office.spec.ts`'s, and the Post's own journey
+     * is `trade-post.spec.ts`'s. Walking down off the front of the room
+     * comes back out of the door, on the lawn below it. The door and the
+     * bird are opened through the scenes' real handlers
+     * (`openDistrictStation`); the walk OUT is real input.
      */
-    test('the tree-hut door → the guild hall → its notice board → up the stairs to the square → back down them', async ({ game }) => {
+    test('the Pelipper door → the post office → the sorter\'s "not yet" → back out onto the Grounds', async ({ game }) => {
         const { page } = game;
-        await game.skipWithoutAssets(['feature/district/north.png', 'feature/zone/eos/g01p03a-png-878/frame0.png']);
-
-        // Act 1's opening beat must not own the square's input when we come
-        // up into it, and the stairs are lit only once Team Alakazam's scene
-        // has opened the guild's books (A1-3, doc 87 §3.3). The square reads
-        // that at entry, so it holds by the time we come up the stairs.
+        await game.skipWithoutAssets(['feature/district/north.png', 'feature/district/pelipper-post-office.png']);
         await page.evaluate(async () => {
             const api = (window as any).__pmdTestApi;
             await api.arrange(async () => {
                 await api.markStoryBeat('act1.awakening');
                 await api.markStoryBeat('act1.lugia');
-                await api.markStoryBeat('act1.alakazam-sighting');
             });
         });
 
@@ -209,7 +208,75 @@ test.describe('the Guild Grounds round trip (doc 32 §6 H2)', () => {
         await waitForPlayerControl(page, 30_000);
 
         // ── through the door ───────────────────────────────────────────────
-        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('guildhall'));
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('postoffice'));
+        await waitForScene(page, 'PostOfficeScene');
+        await expect(async () => {
+            const pos = await playerPos(page);
+            expect(pos).not.toBeNull();
+            expect(Math.hypot(pos!.x - POST_OFFICE_SPAWN.x, pos!.y - POST_OFFICE_SPAWN.y)).toBeLessThan(16);
+        }).toPass({ timeout: 30_000 });
+        expect(await page.evaluate(() => (window as any).__pmdTestApi.cameraZoom())).toBe(3);
+        await waitForStations(page);
+        const stations: { key: string }[] = await page.evaluate(
+            () => (window as any).__pmdTestApi.districtStations()?.stations ?? [],
+        );
+        expect(stations.map(station => station.key).sort()).toEqual(['postmaster', 'sorter']);
+
+        // ── the sorter, with the post still shut ───────────────────────────
+        await waitForPlayerControl(page, 30_000);
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('sorter'));
+        const box = page.locator('app-story-text-dialog');
+        await expect(box).toBeVisible({ timeout: 30_000 });
+        await expect(box).toContainText(EN.story.district.postOffice.sorter.name.replace(' {{name}}', '').replace('{{name}} ', ''));
+        await advanceReadyLine(page);
+        await expect(box).toBeHidden({ timeout: 15_000 });
+        await expect(page.locator('app-trade-post-dialog')).toHaveCount(0);
+        expect(await currentScene(page)).toBe('PostOfficeScene');
+
+        // ── back out of the door ───────────────────────────────────────────
+        await waitForPlayerControl(page, 30_000);
+        await walkIntoExit(page, 'ArrowDown', 'DistrictNorthScene');
+        await expect(async () => {
+            const pos = await playerPos(page);
+            expect(pos).not.toBeNull();
+            expect(Math.hypot(pos!.x - POST_OFFICE_DOOR_OUT.x, pos!.y - POST_OFFICE_DOOR_OUT.y)).toBeLessThan(24);
+        }).toPass({ timeout: 30_000 });
+    });
+
+    /**
+     * R83 and doc 87 §3: the guild hall (the A1-4 induction's room, walkable)
+     * is down the guild's stairs in the square, east of Ampharos's shop, and
+     * its notice board opens the Team Log. Walking down off the front of the
+     * hall goes UP the stairs, into the square at their top; and with the
+     * guild's books open (A1-3 recorded), the stairs' prompt takes the player
+     * back down, arriving at their foot. The stairs are opened through the
+     * square's real handler (`openDistrictStation`); that every station can
+     * be walked to is `district-station-reach.spec.ts`'s and the square's
+     * reach specs'. The walk OUT of the hall is real input.
+     */
+    test('down the stairs → the guild hall → its notice board → up the stairs to the square → back down them', async ({ game }) => {
+        const { page } = game;
+        await game.skipWithoutAssets(['feature/zone/eos/g01p03a-png-878/frame0.png']);
+
+        // Act 1's opening beat must not own the square's input, and the
+        // stairs are lit only once Team Alakazam's scene has opened the
+        // guild's books (A1-3, doc 87 §3.3). The square reads that at entry,
+        // so it is arranged, then the square entered again.
+        await page.evaluate(async () => {
+            const api = (window as any).__pmdTestApi;
+            await api.arrange(async () => {
+                await api.markStoryBeat('act1.awakening');
+                await api.markStoryBeat('act1.lugia');
+                await api.markStoryBeat('act1.alakazam-sighting');
+            });
+        });
+        await page.evaluate(() => (window as any).__pmdTestApi.reenterScene());
+        await waitForScene(page, 'HubWorldScene');
+        await waitForStations(page);
+        await waitForPlayerControl(page, 30_000);
+
+        // ── down the stairs ────────────────────────────────────────────────
+        void page.evaluate(() => (window as any).__pmdTestApi.openDistrictStation('stairs'));
         await waitForScene(page, 'GuildHallScene');
         await expect(async () => {
             const pos = await playerPos(page);

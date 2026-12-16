@@ -591,7 +591,7 @@
                 "chat-intro": "El gremio guarda insignias para los equipos que se hablan entre sí. La tuya está en un cajón.",
                 "pond": "Whiscash ha salido a la superficie cada hora hoy y ha mirado colina arriba.",
                 "yard": "Munchlax ha pintado con tiza un tablero de juego en el Recinto del Gremio. Dos veces. La lluvia se llevó el primero.",
-                "post-intro": "Hay correo para tu equipo. Está abajo, en el Embarcadero, que es justo lo contrario del correo.",
+                "post-intro": "Hay correo para tu equipo. Está arriba, en la Oficina de Correos Pelipper del Recinto del Gremio, donde le están suspirando.",
                 "festival": "Están colgando farolillos de papel abajo, en el Embarcadero. Jirachi no para de despertarse para preguntar si ya es de noche.",
                 "long-walk": "{{partner}} quiere pasear al atardecer.",
                 "saltlight-epilogue": "Ampharos se ha ido pronto del gremio esta noche. Alguien lo ha visto en el camino de la costa, con un farol.",
@@ -605,7 +605,7 @@
                 "chat-intro": "Ampharos pone una insignia de chat en la pata de {{player}}. “Tenía un discurso. Te lo ahorro.”",
                 "pond": "Llega recado desde el Embarcadero: Whiscash querría hablar contigo, y no piensa subir la colina para ello.",
                 "yard": "Munchlax llega a la plaza ya a media frase sobre a quién le tocaba.",
-                "post-intro": "Pelipper por fin hace la entrega, tras concluir que entregar es, pensándolo bien, su trabajo."
+                "post-intro": "Pelipper baja volando desde la oficina de correos del Recinto del Gremio, tras concluir que entregar es, pensándolo bien, su trabajo."
             },
             "dismiss": {
                 "now": "Ahora",
@@ -1385,7 +1385,8 @@
                             "soon": "Ahí irá el Patio de juegos, cuando el pueblo esté listo. Juegos y mesas. Traed algo de picar. Siempre hay quien lo quiere."
                         },
                         "hall": "¿Y el gremio en sí? ¡Aquí arriba no! Los Terrenos son donde entrenan los miembros. El gremio está bajando ese camino, DEBAJO de la plaza.",
-                        "partner": "¿¡Debajo de la plaza!? …¡El agujero junto a tu tienda! ¡ESE es el gremio!"
+                        "partner": "¿¡Debajo de la plaza!? …¡El agujero junto a tu tienda! ¡ESE es el gremio!",
+                        "post": "Y esa es la oficina de correos: Pelipper y Pelipper. El correo, el mercado y muchísimos suspiros. Su mostrador se abre a los equipos que el pueblo conoce."
                     },
                     "news": {
                         "1": "¡Ampharos! ¡El Equipo Alakazam acaba de estar aquí, en la plaza! Dijeron que el Bosque Diminuto se había quedado en silencio antes de que lo despejáramos, y que un silencio así se extiende.",
@@ -1860,11 +1861,12 @@
         "square": {
             "post": {
                 "intro": {
-                    "1": "Un Pelipper aguarda tras una pared de casilleros, sujetando un formulario con un ala.",
+                    "1": "Dos Pelipper aguardan tras un largo mostrador: uno sujeta un formulario con un ala; el otro cuenta sacas de correo sin ningún entusiasmo.",
                     "2": "Oficina de trueque. Soy Pelipper: jefe de correos, tasador y la razón de que nada de esto acabe en lágrimas.",
                     "3": "Reglamento postal siete-C: solo manejo mercancía registrada. Lo que llevas en la mochila se queda en la mochila.",
                     "4": "Todo lo que compres y todo lo que te envíen llega a tu cámara, aquí. Sácalo cuando lo quieras.",
-                    "5": "Nunca vuelve a entrar. Ese es todo el truco: nada sale de tu mochila, así que nada puede sacarse de ella por arte de magia."
+                    "5": "Nunca vuelve a entrar. Ese es todo el truco: nada sale de tu mochila, así que nada puede sacarse de ella por arte de magia.",
+                    "sorter": "Y yo soy el otro Pelipper. La cámara y los paquetes son de mi lado. El turno acaba en cuatro horas y nueve minutos. No es que las cuente."
                 },
                 "return": {
                     "1": "¿Otra vez por aquí? La cámara está donde la dejaste. El siete-C sigue vigente."
@@ -1878,7 +1880,7 @@
                 "name": "La Oficina de trueque",
                 "hint": "¡Aquí había una oficina de trueque! ¡Con licencia! ¡Precios justos! Ochenta es ochenta. …¡Ochenta! Cuando vuelva, la llevaré yo. Firmado: Kecleon",
                 "open": "Las persianas de la oficina de trueque están subidas. Los hermanos Kecleon ya están discutiendo sobre márgenes.",
-                "closed": "Un puesto cerrado con un tablero de precios descolorido. Alguien ha tachado “setenta y cinco” y ha escrito “OCHENTA”.",
+                "closed": "El mostrador aún no está abierto para ti. Reglamento postal 7-C: primero la Carta, luego un equipo del que el pueblo haya oído hablar. Aquí estaremos. Siempre estamos aquí.",
                 "soon": "La oficina de trueque volverá a abrir con una expedición futura. Todos los intercambios tendrán licencia. Y serán a ochenta.",
                 "notice": "AVISO: La oficina de trueque HA VUELTO. Todos los precios, justos. Todas las bayas, con licencia. Él ya sabe quién es. Firmado: Kecleon"
             },
@@ -1975,7 +1977,8 @@
                         "jirachi-tomorrow": "Siguiente: el día {{day}} de Jirachi. Llega el próximo día de juego, o antes si completas una mazmorra hasta el final.",
                         "tomorrow": "Siguiente: la historia sigue el próximo día de juego. Cada día empieza a las 2:00 de la madrugada, hora de Nueva York.",
                         "dusk": "Siguiente: la historia sigue al atardecer.",
-                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra."
+                        "clears": "Siguiente: supera los lugares que este acto aún necesita. La pestaña Historia de la Puerta de la mazmorra los muestra.",
+                        "post-office": "Siguiente: una escena te espera en la Oficina de Correos Pelipper, en el Recinto del Gremio."
                     },
                     "unlock": {
                         "after": "Se abre cuando hayan pasado todas las escenas de {{name}}. Superar sus mazmorras no basta por sí solo."
@@ -5671,7 +5674,8 @@
                 "restaurant": "Café de Spinda",
                 "guildHall": "Gremio de los Fareros",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
-                "raid": "Incursión semanal"
+                "raid": "Incursión semanal",
+                "postOffice": "Oficina de Correos Pelipper"
             },
             "in-scene": "🎬 en una escena",
             "teammate": "un compañero",
@@ -7360,11 +7364,11 @@
         "district": {
             "north": {
                 "station": {
-                    "guildhall": "El Gremio",
                     "megashop": "Megapiedras",
                     "quiz": "Carpa del test",
                     "dojo": "Dojo de Marowak",
-                    "studio": "Estudio de imagen de {{name}}"
+                    "studio": "Estudio de imagen de {{name}}",
+                    "postoffice": "Oficina de Correos Pelipper"
                 },
                 "quiz": {
                     "retake": "¿Repetir el test de personalidad? El resultado se une a tu equipo como nuevo inicial. Tu progreso nunca se reinicia.",
@@ -7419,9 +7423,9 @@
             },
             "south": {
                 "station": {
-                    "post": "Oficina de trueque",
                     "spring": "Manantial Lumínico",
-                    "pond": "Estanque de Whiscash"
+                    "pond": "Estanque de Whiscash",
+                    "courier": "Mensajero"
                 },
                 "sign": {
                     "title": "↓ El Embarcadero",
@@ -7459,6 +7463,11 @@
                         "2": "Conchas, madera a la deriva, un botón perdido... la marea deja algo distinto cada mañana.",
                         "name": "Línea de marea"
                     }
+                },
+                "courier": {
+                    "1": "¿Buscas la Oficina de trueque? ¡Se ha mudado! Al norte, en el Recinto del Gremio. El edificio con forma de Pelipper. Discretos, no son.",
+                    "2": "Pelipper sigue volando la ruta del mar. Solo que ahora lo clasifica todo en el norte, con el otro. Yo subo las sacas por la cuesta.",
+                    "3": "La Oficina de Correos Pelipper: camino del norte, Recinto del Gremio, la puerta con forma de Pelipper. Ahora hay dos ahí dentro. El mismo pájaro. Dos veces."
                 }
             },
             "exit": {
@@ -7483,6 +7492,36 @@
                         "1": "¡Bienvenido de nuevo! Dos tablones en la pared del fondo: el de la IZQUIERDA guarda tu Diario del equipo; el de la derecha, el Registro de Gremios, donde se inscribe cada Gremio. La pluma vuelve.",
                         "2": "Tablón izquierdo: tu Diario del equipo. Tablón derecho: el Registro de Gremios. Ese es todo el sistema de archivo. ¿La guardia de la puerta? Pregúntame. La pluma vuelve.",
                         "3": "Loudred gritó la respuesta antes de que yo la apuntara. Otra vez. Tu diario está en el tablón izquierdo; los Gremios, en el derecho. La pluma vuelve."
+                    }
+                }
+            },
+            "postOffice": {
+                "station": {
+                    "postmaster": "Jefe de correos (Mercado)",
+                    "sorter": "Clasificador (Cámara)"
+                },
+                "postmaster": {
+                    "name": "{{name}}, jefe de correos",
+                    "greeting": {
+                        "1": "Oficina de trueque. Soy Pelipper. Ese también es Pelipper. Nos llegan las cartas del otro. Las leemos. Es el único correo divertido.",
+                        "2": "Reglamento postal 7-C: el mostrador está atendido en todo momento.",
+                        "3": "Firma aquí. …Eso es la cama de paja. Has firmado la cama."
+                    },
+                    "reply": {
+                        "3": "Las sacas nunca están vacías. Trabajo asegurado. Pásame el té."
+                    }
+                },
+                "sorter": {
+                    "name": "{{name}}, clasificador",
+                    "reply": {
+                        "2": "Por uno de los dos. No dice cuál. No dice despierto.",
+                        "3": "Déjalo. Es una buena cama. Ahora es suya. Tres horas y veinte minutos."
+                    },
+                    "greeting": {
+                        "1": "Cámara y paquetes, de este lado. El mercado, del suyo. Partimos la sala por la mitad para solo tener que hablar a la hora de comer.",
+                        "2": "Tres horas y cuarenta minutos. Luego me voy a casa y me siento en otra cama de paja, que es el sueño.",
+                        "3": "Cerramos cuando las sacas están vacías. Dos horas y cincuenta y un minutos.",
+                        "4": "El gremio está bajando las escaleras junto a Ampharos. Luminoso. Ruidoso. Inspirador. Nosotros estamos aquí arriba. Con las sacas. Cuatro horas y dos minutos. …Ha subido. ¿Cómo ha subido?"
                     }
                 }
             }
@@ -11427,7 +11466,8 @@
                 "club": "El Estadio",
                 "restaurant": "Café de Spinda",
                 "colosseum": "Coliseo de Marowak",
-                "guildHall": "Gremio de los Fareros"
+                "guildHall": "Gremio de los Fareros",
+                "postOffice": "Oficina de Correos Pelipper"
             },
             "status": {
                 "loading": "Cargando…",
@@ -11632,7 +11672,7 @@
                 "square-plot": "La parcela del camino del oeste",
                 "square-pond": "Abre el Estanque de Whiscash",
                 "square-yard": "Abre el patio de juegos",
-                "square-post-intro": "La estación de correo de Pelipper",
+                "square-post-intro": "La Oficina de Correos Pelipper",
                 "act2-sea-sound": "El sonido del mar",
                 "act2-team-alakazam": "El Equipo Alakazam, otra vez",
                 "act2-jirachi-day-1": "Una estrella que bostezó",

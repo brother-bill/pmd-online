@@ -1,12 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import NORTH from '../../../../../../public/maps/north.json';
 import GUILD_HALL from '../../../../../../public/maps/guild-hall.json';
 import { readDistrictMap, type TiledMapJson } from '../../../../core/scenes/district-kit/district-map';
 import { arrivalPoint, districtExitRects } from '../../../../core/scenes/district-kit/district-descriptor';
 import { ZONE_REGISTRY } from '../../../../shared/config/zones/zone-registry';
-import { BALANCE } from '../../../../shared/config/balance.config';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { LOADING_PLACE_KEYS, loadingTitleFor } from '../../../../shared/config/loading-titles';
 import { presenceForScene, sceneEscOpensMenu, sceneHasHubMenu, sceneHasTownClock } from '../../../../shared/config/scene-registry';
@@ -17,7 +15,7 @@ import {
     GUILD_INTERIOR_ROOM,
     GUILD_INTERIOR_ZONE,
 } from '../hub-world/guild-induction-cutscene';
-import { NORTH_DESCRIPTOR, NORTH_STATIONS } from './guild-grounds-stations';
+import { NORTH_DESCRIPTOR } from './guild-grounds-stations';
 import {
     GUILD_HALL_DESCRIPTOR,
     GUILD_HALL_IMAGE,
@@ -30,15 +28,14 @@ import { SQUARE_GUILD_STAIRS_ARRIVAL, SQUARE_V5_GUILD_STAIRS } from '../hub-worl
 import { v5Stations } from '../hub-world/square-v5-layout';
 
 /**
- * The guild hall (R83): the induction's room, walkable, behind the Guild
- * Grounds' tree-hut door. The map is read here the way the scene reads it
+ * The guild hall (R83): the induction's room, walkable, down the guild's
+ * stairs in the square (doc 87 §3). The map is read here the way the scene reads it
  * (`readDistrictMap`, `arrivalPoint`, `districtExitRects`, the pure halves of
  * `mountDistrictMap`); whether its stations can be WALKED to is
  * `district-station-reach.spec.ts`'s, over the frozen collider fixture.
  */
 
 const hall = readDistrictMap(GUILD_HALL as unknown as TiledMapJson);
-const north = readDistrictMap(NORTH as unknown as TiledMapJson);
 
 function packValue(lang: string, key: string): unknown {
     const pack = JSON.parse(readFileSync(resolve('public/i18n', `${lang}.json`), 'utf8')) as Record<string, unknown>;
@@ -126,9 +123,9 @@ describe('the guild hall is the induction room (R83)', () => {
     });
 });
 
-describe('the tree-hut door leads in and back out (R83)', () => {
-    it('arriving from the Guild Grounds stands on the spawn at the front, looking in', () => {
-        const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, Scenes.DistrictNorth);
+describe('the stairs lead in and back out (R83, doc 87 §3)', () => {
+    it('arriving down the stairs stands on the spawn at the front, looking in', () => {
+        const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, Scenes.HubWorld);
         expect(spawn).toEqual(hall.anchors.get('spawn'));
         expect(spawn).toEqual(GUILD_HALL_DESCRIPTOR.spawnDefault);
         expect(facing).toBe('up');
@@ -162,33 +159,15 @@ describe('the tree-hut door leads in and back out (R83)', () => {
         expect(stations['stairs']).toEqual(SQUARE_V5_GUILD_STAIRS);
     });
 
-    it('coming down the stairs from the square, or through the door, lands on the hall\'s spawn at their foot', () => {
-        for (const from of [Scenes.HubWorld, Scenes.DistrictNorth]) {
-            const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, from);
-            expect(spawn).toEqual(hall.anchors.get('spawn'));
-            expect(facing).toBe('up');
-        }
-    });
-
-    it('the Grounds still put a player who came out of the door outside it, out of its prompt, facing away', () => {
-        const back = GUILD_HALL_DESCRIPTOR.exits['grounds'].spawnOnArrival;
-        expect(back).toBe(Scenes.GuildHall);
-        const { spawn, facing } = arrivalPoint(NORTH_DESCRIPTOR, north, back);
-        expect(spawn).toEqual(NORTH_DESCRIPTOR.spawnFallbacks![back]);
-        expect(spawn).not.toEqual(NORTH_DESCRIPTOR.spawnDefault);
-        expect(facing).toBe('down');
-        const door = north.anchors.get(NORTH_STATIONS.find(station => station.key === 'guildhall')!.anchor)!;
-        expect(spawn.y).toBeGreaterThan(door.y);
-        // Out of every station's walk-up radius: a press held from the hall
-        // must not walk straight back in, nor into the quiz tent beside it.
-        for (const station of NORTH_STATIONS) {
-            const at = north.anchors.get(station.anchor)!;
-            expect(Math.hypot(spawn.x - at.x, spawn.y - at.y), station.key).toBeGreaterThanOrEqual(
-                BALANCE.walkUpPromptRadiusPx,
-            );
-        }
-        // Named for a re-cut of `north.json` to honour, as the quiz tent's is.
-        expect(north.anchors.has(NORTH_DESCRIPTOR.spawns![back])).toBe(false);
+    it("coming down the stairs from the square lands on the hall's spawn at their foot, and nothing comes in from the Grounds", () => {
+        const { spawn, facing } = arrivalPoint(GUILD_HALL_DESCRIPTOR, hall, Scenes.HubWorld);
+        expect(spawn).toEqual(hall.anchors.get('spawn'));
+        expect(facing).toBe('up');
+        // The Grounds' door is the post office's since G-5 (doc 87 §2): the
+        // hall has one way in, the stairs, and the Grounds no row for it.
+        expect(Object.keys(GUILD_HALL_DESCRIPTOR.spawns ?? {})).toEqual([Scenes.HubWorld]);
+        expect(NORTH_DESCRIPTOR.spawns?.[Scenes.GuildHall]).toBeUndefined();
+        expect(NORTH_DESCRIPTOR.spawnFallbacks?.[Scenes.GuildHall]).toBeUndefined();
     });
 });
 

@@ -20,7 +20,8 @@ import type {
  *   then the north road;
  * - the Guild Grounds (`playGroundsTour`): Spinda's café, Marowak's dojo,
  *   the Colosseum and the Play Yard, each said as open or as something to
- *   come by its own gate, then the road back down to the square: the
+ *   come by its own gate, then the Pelipper Post Office ("Pelipper and
+ *   Pelipper", doc 87 §4, G-5), then the road back down to the square: the
  *   Grounds are the guild's training grounds, and the guild is under the
  *   square (doc 87 §3, §4);
  * - the square again (`playStairsTour`): the camera comes down the north
@@ -88,6 +89,13 @@ export const GROUNDS_TOUR_STOPS: readonly GroundsTourStop[] = [
     { place: 'colosseum', station: 'colosseum' },
     { place: 'yard', station: 'yard' },
 ];
+
+/**
+ * The Pelipper Post Office's door (`NORTH_STATIONS`' `postoffice`, doc 87 §2):
+ * the Grounds leg's last stop before the road home. Not gated: the door is
+ * always open, whatever the counter inside says.
+ */
+export const GROUNDS_POST_STOP = { station: 'postoffice', line: 'story.act1.guild.tour.grounds.post' } as const;
 
 /** What Ampharos says about a place: what it is when open, what it will be when it is not yet. */
 export function groundsStopLine(place: GroundsTourPlace, open: boolean): string {
@@ -190,8 +198,9 @@ export async function playSquareTour(ctx: GuildTourContext): Promise<void> {
 
 /**
  * The Guild Grounds' leg: each place as open or still to come (`isOpen`,
- * the place's own gate), then the road back down to the square, where the
- * guild is. The host hands off to the square's last leg (`playStairsTour`).
+ * the place's own gate), the post office, then the road back down to the
+ * square, where the guild is. The host hands off to the square's last leg
+ * (`playStairsTour`).
  */
 export async function playGroundsTour(
     ctx: GuildTourContext,
@@ -206,6 +215,11 @@ export async function playGroundsTour(
         if (!at) continue;
         await lookAt(ctx, at);
         await ctx.say([master(groundsStopLine(stop.place, isOpen(stop.place)))]);
+    }
+    const post = ctx.placeAt(GROUNDS_POST_STOP.station);
+    if (post) {
+        await lookAt(ctx, post);
+        await ctx.say([master(GROUNDS_POST_STOP.line)]);
     }
     const road = ctx.onward();
     if (road) await lookAt(ctx, road);

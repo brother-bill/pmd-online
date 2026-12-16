@@ -22,8 +22,11 @@ import { locationKeyFor, type PresenceLocation } from '../../../shared/config/sc
  * "Friend Area".
  */
 export const GUILD_HALL_PLACE_KEY = 'guild-hall';
+/** The Pelipper Post Office's (doc 87 §2.4), the hall's shape. */
+export const POST_OFFICE_PLACE_KEY = 'post-office';
 export const TOWN_PLACE_LABEL_KEYS: Readonly<Record<string, string>> = {
     [GUILD_HALL_PLACE_KEY]: 'story.party.location.guildHall',
+    [POST_OFFICE_PLACE_KEY]: 'story.party.location.postOffice',
 };
 
 /** The presence fields the label reads: a structural slice of `PeerPresence`. */
