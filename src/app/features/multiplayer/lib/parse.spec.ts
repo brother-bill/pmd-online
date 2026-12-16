@@ -1512,7 +1512,9 @@ describe('parse gate — presence', () => {
         expect(parsePresence({ ...minimal, fm: '' })?.fm).toBe('');
         // A forme this build has no row for reads as the base forme, and the
         // heartbeat still arrives (a later build's forme costs one word).
-        expect(parsePresence({ ...minimal, fm: 'Aegislash-Blade' })?.fm).toBe('');
+        expect(parsePresence({ ...minimal, fm: 'Deoxys-Attack' })?.fm).toBe('');
+        // An ability's forme is in the table too (#6486, part 18).
+        expect(parsePresence({ ...minimal, fm: 'wishiwashi-school' })?.fm).toBe('Wishiwashi-School');
         // An older peer sends none at all.
         expect(parsePresence(minimal)).not.toHaveProperty('fm');
     });

@@ -360,6 +360,9 @@ const TYPE_WEIGHT_ABILITIES = ['Refrigerate', 'Aerilate', 'Pixilate', 'Parental 
 /** The highest stat, in sun or on Electric Terrain (#6486, part 15). */
 const HIGHEST_STAT_ABILITIES = ['Protosynthesis', 'Quark Drive'];
 
+/** Formes that change mid-floor (#6486, part 18). */
+const FORME_ABILITIES = ['Schooling', 'Shields Down', 'Hunger Switch', 'Zero to Hero', 'Stance Change', 'Tera Shift'];
+
 /** The travel-speed and floor-entry abilities (#6486, part 10). */
 const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
 
@@ -504,6 +507,9 @@ describe('player wiki derived tables', () => {
         // (Great Tusk, Scream Tail and Brute Bonnet led its row here), and
         // Quark Drive, which the Iron Pokémon had nothing else of.
         for (const name of HIGHEST_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the formes that change mid-floor (#6486, part 18): Wishiwashi,
+        // Minior, Morpeko, Palafin, Aegislash and Terapagos had nothing else.
+        for (const name of FORME_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie,

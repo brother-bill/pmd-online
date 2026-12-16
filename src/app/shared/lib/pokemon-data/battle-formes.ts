@@ -1,18 +1,30 @@
 /**
- * Formes a MOVE switches a Pokémon between (player report, Discord: Relic
- * Song never switched Meloetta between Aria and Pirouette). In the main
- * series Meloetta changes forme each time it uses Relic Song, hit or miss,
- * and goes back to Aria when the battle ends.
+ * Formes a Pokémon switches between in the middle of a floor: by a MOVE
+ * (player report, Discord: Relic Song never switched Meloetta between Aria
+ * and Pirouette) or by its ABILITY (#6486, part 18: Schooling, Shields
+ * Down, Hunger Switch, Zero to Hero, Stance Change, Tera Shift). In the
+ * main series Meloetta changes forme each time it uses Relic Song, hit or
+ * miss, and goes back to Aria when the battle ends.
  *
- * ONE table, keyed by the move's id: the species it applies to, its base
- * forme (the roster's identity, and the body's `speciesName`) and the other
- * forme the move flips it to. Using the move in the other forme flips it
- * back. A Mega is a different thing (`pmd-mega.ts`: a held stone, the
- * leader's own act) and is not in here.
+ * TWO tables of the same shape, a pair of formes each: the species it
+ * applies to, its base forme (the roster's identity, and the body's
+ * `speciesName`) and the other forme it switches to. The move table is keyed
+ * by the move's id, and using the move in the other forme flips it back. The
+ * ability table is keyed by the ability's id; WHEN an ability switches its
+ * holder is the ability's mechanic (`formeChange` in pmd-ability-effects.ts,
+ * read by ability-engine.ts), and this table only says between which two.
+ * Everything that reads a forme off the wire or draws one reads BOTH tables
+ * (`battleFormeSpecies`, `isBattleFormeOf`, `currentFormeSpecies`,
+ * `battleFormeDisplayName`), so a new row is allowed on the wire by itself.
+ * A forme a player picks in town is a move's only (`townFormeChoices`,
+ * `entryFormeSpecies`): an ability's forme is battle state, never kept.
+ * A Mega is a different thing (`pmd-mega.ts`: a held stone, the leader's
+ * own act) and is not in here.
  *
  * Pure data and lookups: no dex read, no RNG, nothing on module load.
  * English display names, like a Mega's `displayName`.
  */
+import type { TypeName } from '@pkmn/data';
 
 /** One forme a toggle switches between. */
 export interface BattleForme {
@@ -22,14 +34,29 @@ export interface BattleForme {
     readonly displayName: string;
 }
 
-/** A move that flips its user between two formes. */
-export interface BattleFormeToggle {
-    /** The move's display name, as a moveset holds it ('Relic Song'). */
-    readonly move: string;
+/** Two formes of one species: its own, and the one it switches to. */
+export interface BattleFormePair {
     /** The species' own forme, the one a body is built in by default. */
     readonly base: BattleForme;
-    /** The forme the move switches the base forme to. */
+    /** The forme the move or ability switches the base forme to. */
     readonly alternate: BattleForme;
+}
+
+/** A move that flips its user between two formes. */
+export interface BattleFormeToggle extends BattleFormePair {
+    /** The move's display name, as a moveset holds it ('Relic Song'). */
+    readonly move: string;
+}
+
+/** An ability that switches its holder between two formes. */
+export interface AbilityFormePair extends BattleFormePair {
+    /** The ability's name, as the dex spells it ('Schooling'). */
+    readonly ability: string;
+    /**
+     * Moves whose type follows the forme, by move id: Aura Wheel is Electric
+     * in Full Belly Mode and Dark in Hangry Mode (`formeMoveType`).
+     */
+    readonly moveTypes?: Readonly<Record<string, { readonly base: TypeName; readonly alternate: TypeName }>>;
 }
 
 /** Every forme toggle, by move id (`moveId`: lower case, letters and digits). */
@@ -41,6 +68,52 @@ const BATTLE_FORME_TOGGLES: Readonly<Record<string, BattleFormeToggle>> = {
     },
 };
 
+/**
+ * Every ability forme, by ability id. Where SpriteCollab has no art for a
+ * forme its body is drawn in the base forme's (`formeFormVariant` answers
+ * null): Minior-Meteor, whose dex forme name SpriteCollab does not list,
+ * so a Minior in Meteor Form is drawn as its Core.
+ */
+const ABILITY_FORMES: Readonly<Record<string, AbilityFormePair>> = {
+    schooling: {
+        ability: 'Schooling',
+        base: { species: 'Wishiwashi', displayName: 'Solo Form' },
+        alternate: { species: 'Wishiwashi-School', displayName: 'School Form' },
+    },
+    shieldsdown: {
+        ability: 'Shields Down',
+        base: { species: 'Minior', displayName: 'Core Form' },
+        alternate: { species: 'Minior-Meteor', displayName: 'Meteor Form' },
+    },
+    hungerswitch: {
+        ability: 'Hunger Switch',
+        base: { species: 'Morpeko', displayName: 'Full Belly Mode' },
+        alternate: { species: 'Morpeko-Hangry', displayName: 'Hangry Mode' },
+        moveTypes: { aurawheel: { base: 'Electric', alternate: 'Dark' } },
+    },
+    zerotohero: {
+        ability: 'Zero to Hero',
+        base: { species: 'Palafin', displayName: 'Zero Form' },
+        alternate: { species: 'Palafin-Hero', displayName: 'Hero Form' },
+    },
+    stancechange: {
+        ability: 'Stance Change',
+        base: { species: 'Aegislash', displayName: 'Shield Forme' },
+        alternate: { species: 'Aegislash-Blade', displayName: 'Blade Forme' },
+    },
+    terashift: {
+        ability: 'Tera Shift',
+        base: { species: 'Terapagos', displayName: 'Normal Form' },
+        alternate: { species: 'Terapagos-Terastal', displayName: 'Terastal Form' },
+    },
+};
+
+/** Every pair of formes, the moves' and the abilities'. */
+const ALL_PAIRS: readonly BattleFormePair[] = [
+    ...Object.values(BATTLE_FORME_TOGGLES),
+    ...Object.values(ABILITY_FORMES),
+];
+
 /** A move or species name reduced the dex's way: 'Relic Song' → 'relicsong'. */
 function toId(name: string): string {
     return typeof name === 'string' ? name.toLowerCase().replace(/[^a-z0-9]/g, '') : '';
@@ -51,11 +124,25 @@ function toggleForMove(moveName: string): BattleFormeToggle | undefined {
     return BATTLE_FORME_TOGGLES[toId(moveName)];
 }
 
-/** The toggle whose base forme is `species` (a roster spelling, matched loosely). */
+/** The MOVE toggle whose base forme is `species` (a roster spelling, matched loosely). */
 function toggleForSpecies(species: string): BattleFormeToggle | undefined {
     const id = toId(species);
     if (!id) return undefined;
     return Object.values(BATTLE_FORME_TOGGLES).find(toggle => toId(toggle.base.species) === id);
+}
+
+/** The pair, a move's or an ability's, whose base forme is `species`. */
+function pairForSpecies(species: string): BattleFormePair | undefined {
+    const id = toId(species);
+    if (!id) return undefined;
+    return ALL_PAIRS.find(pair => toId(pair.base.species) === id);
+}
+
+/** The ability pair whose base forme is `species`. */
+function abilityPairForSpecies(species: string): AbilityFormePair | undefined {
+    const id = toId(species);
+    if (!id) return undefined;
+    return Object.values(ABILITY_FORMES).find(pair => toId(pair.base.species) === id);
 }
 
 /** True when `moves` holds the toggle's move (any spelling the moveset uses). */
@@ -82,12 +169,12 @@ export function formeAfterMove(
 }
 
 /**
- * The display name of a forme species ('Pirouette Forme', 'Aria Forme'),
- * or undefined for a species no toggle names.
+ * The display name of a forme species ('Pirouette Forme', 'Aria Forme',
+ * 'School Form'), or undefined for a species neither table names.
  */
 export function battleFormeDisplayName(formeSpecies: string): string | undefined {
     const id = toId(formeSpecies);
-    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+    for (const toggle of ALL_PAIRS) {
         if (toId(toggle.base.species) === id) return toggle.base.displayName;
         if (toId(toggle.alternate.species) === id) return toggle.alternate.displayName;
     }
@@ -95,16 +182,17 @@ export function battleFormeDisplayName(formeSpecies: string): string | undefined
 }
 
 /**
- * The table's own spelling of a forme species, base or alternate
- * ('meloetta-pirouette' → 'Meloetta-Pirouette', 'Meloetta' → 'Meloetta'),
- * or undefined for a name no toggle names. What the party wire validates a
+ * The tables' own spelling of a forme species, base or alternate, a
+ * move's or an ability's ('meloetta-pirouette' → 'Meloetta-Pirouette',
+ * 'Meloetta' → 'Meloetta', 'wishiwashi-school' → 'Wishiwashi-School'), or
+ * undefined for a name neither table names. What the party wire validates a
  * peer's forme against (presence `fm`, `CombatSheet.formeSpecies`, a
  * strike's `self.forme`): a name off the wire is only kept when it is one.
  */
 export function battleFormeSpecies(name: unknown): string | undefined {
     const id = typeof name === 'string' ? toId(name) : '';
     if (!id) return undefined;
-    for (const toggle of Object.values(BATTLE_FORME_TOGGLES)) {
+    for (const toggle of ALL_PAIRS) {
         if (toId(toggle.base.species) === id) return toggle.base.species;
         if (toId(toggle.alternate.species) === id) return toggle.alternate.species;
     }
@@ -126,12 +214,13 @@ export function currentFormeSpecies(species: string, formeSpecies?: string | nul
 }
 
 /**
- * True when `formeSpecies` is one of `species`' toggled formes, the base
- * included. Meloetta: 'Meloetta' and 'Meloetta-Pirouette'. Every other
- * species: false.
+ * True when `formeSpecies` is one of `species`' switched formes, the base
+ * included, a move's or an ability's. Meloetta: 'Meloetta' and
+ * 'Meloetta-Pirouette'; Wishiwashi: 'Wishiwashi' and 'Wishiwashi-School'.
+ * A species with no pair: false.
  */
 export function isBattleFormeOf(species: string, formeSpecies: string): boolean {
-    const toggle = toggleForSpecies(species);
+    const toggle = pairForSpecies(species);
     if (!toggle) return false;
     const id = toId(formeSpecies);
     return id === toId(toggle.base.species) || id === toId(toggle.alternate.species);
@@ -206,4 +295,58 @@ export function entryFormeSpecies(entry: {
         return toggle.alternate.species;
     }
     return entry.species;
+}
+
+/**
+ * The ability pair `ability` switches its holder between, whatever the
+ * holder (Schooling: Wishiwashi and Wishiwashi-School), or undefined for an
+ * ability that switches no forme.
+ */
+export function abilityFormePair(ability: string): AbilityFormePair | undefined {
+    return ABILITY_FORMES[toId(ability)];
+}
+
+/**
+ * The forme species `ability` puts this body in, `alternate` or base, or
+ * null when it changes nothing: the body is not the pair's species (an
+ * Aegislash's Stance Change copied onto another Pokémon does nothing), or
+ * it is in that forme already. `species` is the body's identity
+ * (`DungeonEntity.speciesName`), `formeSpecies` the forme it is in now
+ * (absent = the base).
+ */
+export function abilityFormeTarget(
+    body: { readonly species: string; readonly formeSpecies?: string },
+    ability: string,
+    alternate: boolean,
+): string | null {
+    const pair = abilityFormePair(ability);
+    if (!pair || toId(pair.base.species) !== toId(body.species)) return null;
+    const target = alternate ? pair.alternate.species : pair.base.species;
+    const now = body.formeSpecies ?? body.species;
+    return toId(now) === toId(target) ? null : target;
+}
+
+/**
+ * True when `formeSpecies` is the ALTERNATE forme of an ability pair of
+ * `species`: one its ability can put any body of that species in, whatever
+ * it knows (a sealed fighter's forme, `sealedForme`). False for a move's
+ * forme and for every base forme.
+ */
+export function isAbilityFormeOf(species: string, formeSpecies: string): boolean {
+    const pair = abilityPairForSpecies(species);
+    return !!pair && toId(formeSpecies) === toId(pair.alternate.species);
+}
+
+/**
+ * The type `moveId` has for a body in `formeSpecies` when the forme decides
+ * it (Aura Wheel: Electric in Full Belly Mode, Dark in Hangry Mode), or
+ * undefined for every other move and body. `species` is the body's
+ * identity; `formeSpecies` its forme now (absent = the base).
+ */
+export function formeMoveType(species: string, formeSpecies: string | undefined, moveId: string): TypeName | undefined {
+    const pair = abilityPairForSpecies(species);
+    const types = pair?.moveTypes?.[toId(moveId)];
+    if (!pair || !types) return undefined;
+    const alternate = formeSpecies !== undefined && toId(formeSpecies) === toId(pair.alternate.species);
+    return alternate ? types.alternate : types.base;
 }
