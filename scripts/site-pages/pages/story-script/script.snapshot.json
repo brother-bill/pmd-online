@@ -295,14 +295,28 @@
             {"kind":"line","depth":1,"speaker":"Alakazam","key":"story.yard.opening.4"},
             {"kind":"line","depth":0,"speaker":"Munchlax","key":"story.yard.opening.5"}
         ]},
-        {"id": "square-post", "title": "Pelipper's post station", "where": "The Landing (south road), at the Trade Post counter, the first visit (post-intro-cutscene.ts).", "rows": [
+        {"id": "square-post", "title": "The Pelipper Post Office", "where": "The Pelipper Post Office (the Guild Grounds' Pelipper door), at either window of the counter, the first time the Post is open (post-intro-cutscene.ts).", "rows": [
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.square.post.intro.1"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.2"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.3"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.4"},
             {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.5"},
-            {"kind":"condition","depth":0,"text":"Every visit after the first"},
-            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"}
+            {"kind":"line","depth":0,"speaker":"Pelipper","key":"story.square.post.intro.sorter"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the postmaster, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.return.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.reply.3"},
+            {"kind":"condition","depth":0,"text":"A later walk-up to the sorter, one turn each time"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.1"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.2"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.postmaster.reply.3"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.district.postOffice.sorter.greeting.4"},
+            {"kind":"condition","depth":0,"text":"While the Post is not open yet, either bird"},
+            {"kind":"line","depth":1,"speaker":"Pelipper","key":"story.square.post.closed"}
         ]}
     ]},
     {"id": "act1-keepers", "title": "Act 1 · The Keepers", "scenes": [

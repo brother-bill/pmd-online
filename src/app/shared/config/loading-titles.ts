@@ -38,6 +38,7 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     [Scenes.Restaurant]: 'story.loading.place.restaurant',
     [Scenes.Colosseum]: 'story.loading.place.colosseum',
     [Scenes.GuildHall]: 'story.loading.place.guildHall',
+    [Scenes.PostOffice]: 'story.loading.place.postOffice',
     // Region maps are titled by their region (`loadingTitleFor`, R4); this
     // row is only the fallback for a key no region names.
     [Scenes.RegionSaltlight]: 'story.loading.place.zone',

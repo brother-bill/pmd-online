@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { GuildGroundsScene } from './guild-grounds.scene';
 import { LandingScene } from './landing.scene';
+import { PostOfficeScene } from './post-office.scene';
+import { of } from 'rxjs';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { fakeStoryDirector } from '../../../../../testing/fake-story-director';
 import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
@@ -12,12 +14,13 @@ import { emptyGateSnapshot } from '../../../../shared/lib/progression-gate/gate'
 /**
  * Arrival on the two painted districts is a story moment: `hub-enter` with
  * the district as `where` (doc 35 §2.1), which is the home the campaign
- * registry gives `square.pond` / `square.post-intro` (the Landing) and
- * `square.yard` (the Guild Grounds).
+ * registry gives `square.pond` (the Landing) and `square.yard` (the Guild
+ * Grounds). `square.post-intro`'s home is the Pelipper Post Office since
+ * doc 87 §2 (G-5).
  *
- * What plays, and where, is unchanged: the pond on arrival at the Landing
- * under its own gates, Pelipper at the Trade Post counter, Munchlax at the
- * Play Yard's table. The director's answer decides how a beat it handed out
+ * What plays, and where: the pond on arrival at the Landing under its own
+ * gates, Pelipper at the post office's counter, Munchlax at the Play Yard's
+ * table. The director's answer decides how a beat it handed out
  * is recorded — through `played()` — and nothing else.
  *
  * The director is the real scheduling function over the shipped campaigns
@@ -118,7 +121,7 @@ describe('LandingScene arrival moment — the pond', () => {
         expect(marked).toEqual(['square.pond']);
     });
 
-    it('plays nothing on arrival for Pelipper, whose introduction is the counter', async () => {
+    it('is no longer the home of Pelipper\'s introduction, which moved to the post office (doc 87 §4)', async () => {
         const { run, director, marked, scenes } = arrive({
             held: ['act1.guild-induction', 'square.charter'],
         });
@@ -126,8 +129,7 @@ describe('LandingScene arrival moment — the pond', () => {
         await run();
 
         const answer = await director.moment.mock.results[0].value;
-        expect(answer.due?.beat.id).toBe('square.post-intro');
-        expect(answer.due?.delivery).toBe('home');
+        expect(answer.due?.beat.id === 'square.post-intro' && answer.due?.delivery === 'home').toBe(false);
         expect(scenes).toEqual([]);
         expect(director.played).not.toHaveBeenCalled();
         expect(marked).toEqual([]);
@@ -149,7 +151,7 @@ describe('LandingScene arrival moment — the pond', () => {
     });
 });
 
-describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro)", () => {
+describe("PostOfficeScene's counter — Pelipper's introduction (square.post-intro, doc 87 §4)", () => {
     /**
      * The counter, played for real down to the scene body: `runStoryScene`
      * is a stand-in that runs the scene it is handed and says whether each
@@ -157,14 +159,16 @@ describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro
      * to one log, so the order is the assertion.
      */
     const counter = (options: Options & { reducedMotion?: boolean; keeper?: boolean } = {}) => {
-        const made = standIn(LandingScene.prototype, Scenes.DistrictSouth, {
+        // The post's gate open: the Charter, and Buried Relic for the slow path.
+        const made = standIn(PostOfficeScene.prototype, Scenes.PostOffice, {
             held: ['act1.guild-induction', 'square.charter'],
+            cleared: ['buried-relic'],
             ...options,
         });
         const log: string[] = [];
         let inScene = false;
         const where = () => (inScene ? 'in-scene' : 'outside');
-        const keeper = { x: 324, y: 212, displayHeight: 40, visible: true, active: true };
+        const keeper = { x: 176, y: 160, displayHeight: 40, visible: true, active: true };
         const player = { x: 300, y: 400 };
         const script = {
             cast: { hero: { dexNo: 4 }, partner: { dexNo: 7 } },
@@ -204,20 +208,27 @@ describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro
                 return {};
             }),
             storyText: (key: string) => key,
-            stationAt: (key: string) => (key === 'post' ? { x: 324, y: 220 } : null),
-            stationNpcs: new Map(options.keeper === false ? [] : [['post', { sprite: keeper }]]),
+            stationAt: (key: string) => (key === 'postmaster' ? { x: 176, y: 160 } : null),
+            stationNpcs: new Map(options.keeper === false ? [] : [['postmaster', { sprite: keeper }]]),
+            turns: { visit: -1, talks: { postmaster: 0, sorter: 0 } },
+            dialogBusy: false,
+            dialogService: {
+                open: vi.fn(() => {
+                    log.push(`dialog ${where()}`);
+                    return { closed: of(undefined) };
+                }),
+            },
             player: { sprite: player },
             effectiveReducedMotion: () => options.reducedMotion === true,
             battleSfx: { play: async (key: string) => void log.push(`sfx ${key} ${where()}`) },
             restoreCameraFollow: () => void log.push(`follow ${where()}`),
             crashReports: { reportRejection: () => (error: unknown) => void log.push(`crash ${String(error)}`) },
-            openSimpleDialog: vi.fn(() => void log.push(`dialog ${where()}`)),
         });
         return {
             ...made,
             log,
             runStoryScene,
-            open: () => call(LandingScene.prototype, made.scene, 'openTradePost') as Promise<void>,
+            open: () => call(PostOfficeScene.prototype, made.scene, 'openStation', 'postmaster') as Promise<void>,
         };
     };
 
@@ -233,7 +244,7 @@ describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro
             'say story.square.post.intro.1 in-scene',
             'sfx EVT_CH02_Item_Place in-scene',
             'emote ! pelipper in-scene',
-            'say story.square.post.intro.2 story.square.post.intro.3 story.square.post.intro.4 story.square.post.intro.5 in-scene',
+            'say story.square.post.intro.2 story.square.post.intro.3 story.square.post.intro.4 story.square.post.intro.5 story.square.post.intro.sorter in-scene',
             'pan player 600ms in-scene',
             'follow in-scene',
             'scene end',
@@ -243,7 +254,7 @@ describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro
         expect(marked).toEqual(['square.post-intro']);
     });
 
-    it('records its beat once: every later visit is the standing line, with no scene', async () => {
+    it('records its beat once: every later walk-up is the postmaster\'s next turn, with no scene', async () => {
         const { open, log, runStoryScene, marked } = counter();
 
         await open();
@@ -256,7 +267,7 @@ describe("LandingScene Trade Post — Pelipper's introduction (square.post-intro
         expect(log).toEqual([
             'say story.square.post.return.1 outside',
             'dialog outside',
-            'say story.square.post.return.1 outside',
+            'say story.district.postOffice.postmaster.greeting.1 outside',
             'dialog outside',
         ]);
     });

@@ -140,8 +140,8 @@ const INTERIORS: readonly MapPreviewEntry[] = [
     { id: 'interiors:hut', name: 'Hut (maps/hut.json)', group: 'interiors', reached: 'Nothing loads it',
         target: null, note: 'An imported map with no scene or code path.' },
     { id: 'interiors:post-office', name: 'Pelipper Post Office (maps/postoffice.json)', group: 'interiors',
-        reached: 'Nothing loads it yet: the Guild Grounds\' Pelipper door, once its scene lands (G-5)',
-        target: null, note: 'Drawn 1:1 on the owner\'s Rescue Team painting (doc 87 §2.4), the two Pelipper behind the counter; no scene until G-5.' },
+        reached: 'Guild Grounds → the Pelipper door (PostOfficeScene, doc 87 §2)',
+        target: null, note: 'Drawn 1:1 on the owner\'s Rescue Team painting (doc 87 §2.4), the two Pelipper behind the counter. Walked in through its door; the browser does not stand in it, as it does not in the guild hall.' },
 ];
 
 const CUTSCENES: readonly MapPreviewEntry[] = [

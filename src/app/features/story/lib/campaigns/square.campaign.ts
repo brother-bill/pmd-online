@@ -105,11 +105,12 @@ export const SQUARE_CAMPAIGN = defineCampaign({
             summonsKey: 'story.campaign.summons.yard',
         },
         {
-            // Pelipper's introduction at the post station. A courier who has
+            // Pelipper's introduction at the Pelipper Post Office's counter,
+            // on the Guild Grounds since doc 87 §2 (G-5). A courier who has
             // to be visited is a joke the game was not making on purpose.
             id: 'square.post-intro',
             requires: { kind: 'beat', beat: 'square.charter' },
-            home: { kind: 'district', id: Scenes.DistrictSouth },
+            home: { kind: 'district', id: Scenes.PostOffice },
             patience: 2,
             priority: 30,
             nudgeKey: 'story.campaign.nudge.post-intro',

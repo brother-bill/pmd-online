@@ -49,10 +49,16 @@ export enum Scenes {
     Colosseum = 'ColosseumScene',
     /**
      * The Lampkeepers' Guild's hall (R83): the room the A1-4 induction is
-     * played in, walkable. Reached through the tree-hut door on the Guild
-     * Grounds, and a district map like any other (`guild-hall.scene.ts`).
+     * played in, walkable. Reached down the guild's stairs in the square
+     * (doc 87 §3), and a district map like any other (`guild-hall.scene.ts`).
      */
     GuildHall = 'GuildHallScene',
+    /**
+     * The Pelipper Post Office (doc 87 §2): the room behind the Guild
+     * Grounds' Pelipper door, where the postmaster and the sorter keep the
+     * Trade Post. A district map like the guild hall (`post-office.scene.ts`).
+     */
+    PostOffice = 'PostOfficeScene',
     /**
      * A developer map preview of a painting with no walkable map of its own
      * (a boss arena's backdrop, a story stage): Dev tools → Maps → Map
