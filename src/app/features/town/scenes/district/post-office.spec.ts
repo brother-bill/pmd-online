@@ -226,7 +226,7 @@ function standIn(options: { open?: boolean; introduced?: boolean; intro?: boolea
         }),
         dialogService: { open: vi.fn(() => ({ closed: of(undefined) })) },
         playPostIntro: vi.fn(async () => options.intro ?? true),
-    }) as StandIn;
+    }) as unknown as StandIn;
     const press = (bird: 'postmaster' | 'sorter') =>
         (PostOfficeScene.prototype as unknown as { openStation(this: StandIn, key: string): Promise<void> }).openStation.call(scene, bird);
     return { scene, said, press };
