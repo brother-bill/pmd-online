@@ -4967,7 +4967,7 @@
             {"kind":"line","depth":0,"speaker":"Chime","key":"story.act4.post.7"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.post.close.1"}
         ]},
-        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district since the epilogue's build, but this scene is not told on it yet.", "rows": [
+        {"id": "act4-evensong", "title": "Evensong", "where": "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district, which this scene's beat opens on the Set Out gate's region strip, but the scene itself is not told on it yet.", "rows": [
             {"kind":"direction","depth":0,"text":"Black."},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.1"},
             {"kind":"line","depth":0,"speaker":"narrator","key":"story.act4.evensong.open.2"},

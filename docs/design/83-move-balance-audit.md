@@ -17,7 +17,7 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 - **751** moves; **435** have an Explorers of Sky row (`PMD_MOVE_DATA`).
 - **558** are in an enemy, boss or dojo kit; **108** reach a starter or partner by level 20.
 - **226** carry a risk flag: 79 can chain-disable, 128 can one-shot, 34 reach past walls.
-- **614** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **18** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **2** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
+- **614** are in the priority subset (used by an enemy or a starter, or risk-flagged). Of those, **16** differ from Bulbapedia's Mystery Dungeon data or the doc-83 rule, **0** of them in a way no category ticket under #5461 owns, and **0** are candidates not yet checked against Bulbapedia.
 
 ## How to read the table
 
@@ -33,13 +33,6 @@ the Pit), the boss kits, the dojo's bouts, and the starters and partners by leve
 ## Differences
 
 Grouped by the category ticket under #5461 that owns the fix. Each "no category ticket" row is a candidate under Needs a decision, and Open items names the ticket each row is tracked by.
-
-### no category ticket
-
-| Move | Gap | File | Source |
-|---|---|---|---|
-| Flying Press | the Flying half reaches the damage at its main-series factor (×2 into a Grass type, ×0.5 into Electric) outside the dungeon chart, and the effectiveness the log reports is Fighting's alone, so a doubled hit reads as neutral | `src/app/shared/lib/pokemon-data/pmd-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Flying_Press_(move)) |
-| Freeze-Dry | the ×2 into a Water type reaches the damage at its main-series factor on top of the dungeon chart's own resist, so a Water target takes 2.8 times the neutral hit where the chart's super effective is 1.4, and the log calls it not very effective | `src/app/shared/lib/pokemon-data/pmd-damage.ts` | [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Freeze-Dry_(move)) |
 
 ### charge, recharge and delayed
 
@@ -112,13 +105,10 @@ None today.
 
 The candidates this audit cannot settle by itself: each difference no category ticket under #5461 owns, and each priority move not yet checked against Bulbapedia. Their tracking is `AUDIT_TRACKING` in `scripts/audit-move-mechanics.reference.ts`.
 
-- **Flying Press**: differs, with no category ticket: the Flying half reaches the damage at its main-series factor (×2 into a Grass type, ×0.5 into Electric) outside the dungeon chart, and the effectiveness the log reports is Fighting's alone, so a doubled hit reads as neutral (`src/app/shared/lib/pokemon-data/pmd-damage.ts`, [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Flying_Press_(move))).
-- **Freeze-Dry**: differs, with no category ticket: the ×2 into a Water type reaches the damage at its main-series factor on top of the dungeon chart's own resist, so a Water target takes 2.8 times the neutral hit where the chart's super effective is 1.4, and the log calls it not very effective (`src/app/shared/lib/pokemon-data/pmd-damage.ts`, [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Freeze-Dry_(move))).
+None today.
 
 ## Open items
 
-- #6785 **Flying Press**: the Flying half reaches the damage at its main-series factor (×2 into a Grass type, ×0.5 into Electric) outside the dungeon chart, and the effectiveness the log reports is Fighting's alone, so a doubled hit reads as neutral (`src/app/shared/lib/pokemon-data/pmd-damage.ts`, [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Flying_Press_(move))).
-- #6785 **Freeze-Dry**: the ×2 into a Water type reaches the damage at its main-series factor on top of the dungeon chart's own resist, so a Water target takes 2.8 times the neutral hit where the chart's super effective is 1.4, and the log calls it not very effective (`src/app/shared/lib/pokemon-data/pmd-damage.ts`, [Bulbapedia](https://bulbapedia.bulbagarden.net/wiki/Freeze-Dry_(move))).
 - #5461 The charge, recharge and delayed category's differences: Blood Moon (plain damage: usable every turn, where the main series forbids it twice running, recharge's family in §3.8), Gigaton Hammer (plain damage: usable every turn, where the main series forbids it twice running, recharge's family in §3.8).
 - #5461 The counters category's differences: Shell Trap (plain damage on its own turn: no trap that answers a physical hit, Counter's family in §3.15).
 - #5461 The fixed, OHKO and HP-based category's differences: Rage Fist (plain 50-power damage: the hits its user takes never raise it, and "during the battle" needs a dungeon reading (the floor, or the run)).
@@ -367,7 +357,7 @@ The candidates this audit cannot settle by itself: each difference no category t
 | Flower Shield |  | range | range eos | L2 |   |   |   |   |
 | Flower Trick |  |   |   | L1 |   |   |   |   |
 | Fly | ✓ | deferred | range eos | L16 TM | Drampa, Flapple, Fletchinder +3; boss: Rayquaza |   |   | same |
-| Flying Press |  |   |   | L1 | Hawlucha |   |   | differs (no category ticket) |
+| Flying Press |  |   |   | L1 | Hawlucha |   |   | same |
 | Focus Blast | ✓ | stat-stages | range eos, stages chance eos, side stages eos | L1 TM | boss: Yveltal |   | KO 53% HP | same |
 | Focus Energy | ✓ | status-chance | accuracy eos, range eos | L124 E27 | Absol, Arctibax, Arrokuda +30; dojo: Marowak | Machop, Oshawott |   | same |
 | Focus Punch | ✓ | deferred | range eos, charge eos | L20 E9 TM | Breloom, Conkeldurr, Gurdurr +7; boss: Buzzwole, Kubfu +1 |   | KO 67% HP | same |
@@ -376,7 +366,7 @@ The candidates this audit cannot settle by itself: each difference no category t
 | Foresight | ✓ | status-chance | range eos | L1 E44 |   | Skitty |   | same |
 | Foul Play |  |   |   | L30 E8 TM | Grimmsnarl, Honchkrow, Houndoom +16; boss: Wo-Chien |   |   | same |
 | Freeze Shock |  | status-chance, deferred | range eos | L1 |   |   | chain paralysis, KO 60% HP | same |
-| Freeze-Dry |  | status-chance |   | L20 E2 | Glaceon, Vulpix-Alola; boss: Articuno, Kyurem |   |   | differs (no category ticket) |
+| Freeze-Dry |  | status-chance |   | L20 E2 | Glaceon, Vulpix-Alola; boss: Articuno, Kyurem |   |   | same |
 | Freezing Glare |  | status-chance |   | L1 |   |   |   |   |
 | Frenzy Plant | ✓ | deferred | range eos | TM |   |   | KO 67% HP | same |
 | Frost Breath |  |   | range eos | L6 TM | Froslass, Glalie, Snorunt |   |   | same |

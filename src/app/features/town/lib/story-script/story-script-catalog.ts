@@ -3041,7 +3041,7 @@ const ACT4: ScriptSection = {
         {
             id: 'act4-evensong',
             title: 'Evensong',
-            where: "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district since the epilogue's build, but this scene is not told on it yet.",
+            where: "The Partner's town at dusk, told from the square over its painting (A4-7c, key scene; playEvensong, act4-square-cutscenes.ts). Evensong is a walkable district, which this scene's beat opens on the Set Out gate's region strip, but the scene itself is not told on it yet.",
             beatId: 'epilogue.evensong',
             entries: [
                 stage('Black.'),
