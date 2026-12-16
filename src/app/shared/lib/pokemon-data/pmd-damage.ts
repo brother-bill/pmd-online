@@ -298,7 +298,7 @@ function computePMDDamage(
     // one-type list lost to the clone's merge by index, which kept a dual
     // type's second slot, so a Sableye (Dark/Ghost) still took 1.
     if (context.typeless) {
-        const neutral = neutralDefenderType(gen, move.type as TypeName);
+        const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
         retype(defender, () => neutral);
     }
 
@@ -319,7 +319,7 @@ function computePMDDamage(
         (attackerHas('scrappy') || context.defenderExposed === true) &&
         (move.type === 'Normal' || move.type === 'Fighting')
     ) {
-        const neutral = neutralDefenderType(gen, move.type as TypeName);
+        const neutral = neutralDefenderType(t => moveSlotFactor(gen, move, t, false));
         retype(defender, t => (t === 'Ghost' ? neutral : t));
     }
 
@@ -421,23 +421,27 @@ function computePMDDamage(
     const attackType = move.type as TypeName;
     const chartTypes = [...defender.types] as TypeName[];
     const hasErratic = context.iqSkills?.includes('Erratic Player') ?? false;
-    // Gravity: a Flying type is no longer out of a Ground move's reach.
-    const groundedBy = (defType: TypeName): boolean =>
-        context.gravity === true && attackType === 'Ground' && defType === 'Flying';
+    // Each slot's main-series factor under the move's OWN rule, the one the
+    // calc applies (Flying Press, Freeze-Dry, Thousand Arrows, Gravity), so
+    // the ratio below swaps exactly what the calc rolled for the chart's.
     const mainlineFactor = (defType: TypeName): number =>
-        groundedBy(defType) ? 1 : (gen.types.get(attackType)?.effectiveness?.[defType] ?? 1);
+        moveSlotFactor(gen, move, defType, context.gravity === true);
 
     // A main-series immunity the PMD chart halves (Normal into a Ghost,
     // Ground into a Flying type): the same substitution as Scrappy above, so
     // the calc rolls that slot neutral instead of returning a flat 0 no ratio
     // can recover, and the PMD loop below applies the chart's ×0.5 from
     // `chartTypes`. Every main-series immunity is one (types never grant an
-    // immunity, owner 2026-12-10).
+    // immunity, owner 2026-12-10). Thousand Arrows' Flying slot is swapped
+    // too: the calc lifts its 0 for the WHOLE hit (a Moltres would take ×1,
+    // not the Fire slot's ×2), where the move's rule is that one slot at ×1.
     const halvedSlots = chartTypes.map(t => isHalvedImmunity(mainlineFactor(t)));
     const immunityHalved = halvedSlots.some(Boolean);
-    if (immunityHalved) {
-        const neutral = neutralDefenderType(gen, attackType);
-        retype(defender, (t, i) => (halvedSlots[i] ? neutral : t));
+    const neutralSlots = chartTypes.map((t, i) =>
+        halvedSlots[i] || (move.named('Thousand Arrows') && t === 'Flying'));
+    if (neutralSlots.some(Boolean)) {
+        const neutral = neutralDefenderType(mainlineFactor);
+        retype(defender, (t, i) => (neutralSlots[i] ? neutral : t));
     }
 
     // Get base calculation from @smogon/calc
@@ -453,10 +457,12 @@ function computePMDDamage(
     // --- Apply PMD-specific adjustments ---
 
     // 1. Compute type effectiveness ratio: PMD vs mainline. The main-series
-    // factor is the one the calc applied: ×1 for a halved slot it rolled
-    // neutral above.
+    // factor is the one the calc applied: ×1 for a slot it rolled neutral
+    // above. Each slot goes through the chart under the move's own rule, so
+    // Freeze-Dry into a Water type is the chart's super effective (1.4), not
+    // the main-series ×2 left on top of the chart's resist.
     const slotFactors = chartTypes.map(mainlineFactor);
-    const mainlineTypeEff = slotFactors.reduce((total, eff, i) => total * (halvedSlots[i] ? 1 : eff), 1);
+    const mainlineTypeEff = slotFactors.reduce((total, eff, i) => total * (neutralSlots[i] ? 1 : eff), 1);
     const pmdTypeEff = pmdCompositeEffectiveness(slotFactors, hasErratic);
 
     // Replace mainline type effectiveness. The calc rolled every halved slot
@@ -727,13 +733,36 @@ const CANON_TYPES: readonly TypeName[] = [
     'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy',
 ];
 
-/** A defending type `attackType` hits for exactly 1× — the typeless base. */
-function neutralDefenderType(
+/**
+ * A defending type the move hits for exactly 1× under its own rule (`factor`,
+ * `moveSlotFactor`) — the typeless base. Under the rule, not the type alone:
+ * Flying Press's Fighting-neutral Fighting is ×2 once Flying's factor is
+ * multiplied in, so a slot swapped to it would leak a super-effective roll.
+ */
+function neutralDefenderType(factor: (defType: TypeName) => number): TypeName {
+    return CANON_TYPES.find(t => factor(t) === 1) ?? 'Normal';
+}
+
+/**
+ * One defending slot's main-series factor for `move`, by the move's own rule
+ * as @smogon/calc's `getMoveEffectiveness` applies it: Flying Press multiplies
+ * Flying's factor into Fighting's, Freeze-Dry is ×2 into a Water type, and
+ * Thousand Arrows (or any Ground move under Gravity) reaches a Flying type at
+ * ×1. Every other move is its type's row of the chart. Read by name off the
+ * calc's own `Move`, so a renamed override (`PMD resolved move`) loses the
+ * rule here exactly when the calc does.
+ */
+function moveSlotFactor(
     gen: { types: { get(name: string): { effectiveness?: Record<string, number> } | undefined } },
-    attackType: TypeName,
-): TypeName {
-    const effectiveness = gen.types.get(attackType)?.effectiveness;
-    return CANON_TYPES.find(t => (effectiveness?.[t] ?? 1) === 1) ?? 'Normal';
+    move: Move,
+    defType: TypeName,
+    gravity: boolean,
+): number {
+    const chart = (type: string): number => gen.types.get(type)?.effectiveness?.[defType] ?? 1;
+    if (defType === 'Flying' && move.type === 'Ground' && (gravity || move.named('Thousand Arrows'))) return 1;
+    if (defType === 'Water' && move.named('Freeze-Dry')) return 2;
+    if (move.named('Flying Press')) return chart('Fighting') * chart('Flying');
+    return chart(move.type);
 }
 
 /**
