@@ -8446,6 +8446,7 @@
                         "weather": "{{weather}}：×{{factor}} = {{value}}。",
                         "intimidate": "いかくで ぶつりわざが よわまる：×{{factor}} = {{value}}。",
                         "plus-minus": "フロアに あいかたが いる プラスか マイナス：×{{factor}} = {{value}}。",
+                        "supreme-overlord": "フロアで たおれた なかまの かずだけ そうだいしょう：×{{factor}} = {{value}}。",
                         "attack-stage": "こうげきの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "defense-stage": "ぼうぎょの のうりょくの だんかい：×{{factor}} = {{value}}。",
                         "move-rule": "わざ じしんの ルール：×{{factor}} = {{value}}。",
@@ -19253,7 +19254,10 @@
                 "regenerator": "{{name}}の {{ability}}で HPが {{amount}} かいふくした！",
                 "pinch-warp": "{{name}}の {{ability}}で フロアの べつの ばしょへ にげだした！",
                 "pinch-warp-held": "{{name}}の {{ability}}で にげだそうとしたが その ばから うごけなかった！",
-                "hit-stats": "{{name}}の {{ability}}が はつどうした！"
+                "hit-stats": "{{name}}の {{ability}}が はつどうした！",
+                "knockout-stats": "{{name}}の {{ability}}で たおした いきおいに のった！",
+                "faint-stats": "{{name}}の {{ability}}が たおれた ポケモンから ちからを えた！",
+                "innards-out": "{{name}}は {{source}}の {{ability}}で ダメージを うけた！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

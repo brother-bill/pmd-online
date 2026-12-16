@@ -345,6 +345,11 @@ const HIT_STAT_ABILITIES = [
     'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
 ];
 
+/** The abilities that answer a faint (#6486, part 9). */
+const KNOCKOUT_ABILITIES = [
+    'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
+];
+
 describe('player wiki derived tables', () => {
     it('describes exactly the traps the trap table can lay', () => {
         expect(Object.keys(WIKI_CURATED.trapEffects).sort()).toEqual(TRAP_DEFS.map(def => def.type).sort());
@@ -431,11 +436,11 @@ describe('player wiki derived tables', () => {
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Moxie')[1].split(', ').slice(0, 3)).toEqual(['Sandile', 'Krokorok', 'Krookodile']);
+        expect(row('Quick Feet')[1].split(', ').slice(0, 3)).toEqual(['Granbull', 'Teddiursa', 'Ursaring']);
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Moxie', 'Quick Feet', 'Poison Touch']) expect(row(name), name).toBeDefined();
+        for (const name of ['Quick Feet', 'Poison Touch', 'Defiant']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -455,11 +460,15 @@ describe('player wiki derived tables', () => {
         for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) expect(row(name), name).toBeUndefined();
         // And the stat changes when hit (#6486, part 8), Weak Armor and Rattled first.
         for (const name of HIT_STAT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the knockout abilities (#6486, part 9), Moxie first: the most
+        // common ability left that did nothing, which this page listed here.
+        for (const name of KNOCKOUT_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper (built since) and
-        // would leave out a Sandile's Moxie.
-        expect(row('Moxie')[1].split(', ')).toContain('Sandile');
+        // which is how it left out a Deerling's Sap Sipper and a Sandile's
+        // Moxie (both built since) and would leave out a Granbull's Quick
+        // Feet, behind its Intimidate.
+        expect(row('Quick Feet')[1].split(', ')).toContain('Granbull');
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {

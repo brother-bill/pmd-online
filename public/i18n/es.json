@@ -8446,6 +8446,7 @@
                         "weather": "{{weather}}: ×{{factor}} = {{value}}.",
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
+                        "supreme-overlord": "General Supremo, por cada compañero caído en este piso: ×{{factor}} = {{value}}.",
                         "attack-stage": "El nivel de la estadística de ataque: ×{{factor}} = {{value}}.",
                         "defense-stage": "El nivel de la estadística de defensa: ×{{factor}} = {{value}}.",
                         "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}.",
@@ -19253,7 +19254,10 @@
                 "regenerator": "¡{{ability}} de {{name}} le devolvió {{amount}} PS!",
                 "pinch-warp": "¡{{ability}} de {{name}} lo hizo huir a otra parte del piso!",
                 "pinch-warp-held": "¡{{ability}} de {{name}} intentó hacerlo huir, pero no se movió de su sitio!",
-                "hit-stats": "¡{{ability}} de {{name}} hizo efecto!"
+                "hit-stats": "¡{{ability}} de {{name}} hizo efecto!",
+                "knockout-stats": "¡{{ability}} de {{name}} sacó fuerzas del K.O.!",
+                "faint-stats": "¡{{ability}} de {{name}} sacó fuerzas de un Pokémon caído!",
+                "innards-out": "¡{{name}} sufrió daño por {{ability}} de {{source}}!"
             },
             "tile": {
                 "monster-house": "¡Es una Casa Monstruo!",

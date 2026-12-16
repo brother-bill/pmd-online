@@ -1398,3 +1398,90 @@ function reactToHit(
             break;
     }
 }
+
+/*
+ * Knockouts (#6486, part 9): Moxie, Chilling Neigh, Grim Neigh, Beast
+ * Boost, Soul-Heart, Supreme Overlord and Innards Out
+ * (pmd-ability-effects.ts, "Knockouts").
+ */
+
+/** One stat rise a knockout earns a body: the ability, and the main-series stages. */
+export interface KnockoutStatChange {
+    ability: string;
+    stages: Partial<Record<HitStat, number>>;
+}
+
+/** Beast Boost's reading: the holder's highest stat as it stands, Attack first on a tie. */
+const BEAST_BOOST_ORDER: readonly [HitStat, (stats: DungeonEntity['stats']) => number][] = [
+    ['atk', stats => stats.atk],
+    ['def', stats => stats.def],
+    ['spa', stats => stats.spAtk],
+    ['spd', stats => stats.spDef],
+    ['spe', stats => stats.speed],
+];
+
+function highestStat(entity: DungeonEntity): HitStat {
+    let best = BEAST_BOOST_ORDER[0];
+    for (const entry of BEAST_BOOST_ORDER) {
+        if (entry[1](entity.stats) > best[1](entity.stats)) best = entry;
+    }
+    return best[0];
+}
+
+/**
+ * Moxie, Chilling Neigh, Grim Neigh, Beast Boost: the stat rises `knocker`
+ * earns for knocking `defeated` out, for the caller to apply through the
+ * stage path. None for a body that is down, or that knocked itself out.
+ * Reads no RNG.
+ */
+export function abilityKnockoutStages(knocker: DungeonEntity, defeated: DungeonEntity): KnockoutStatChange[] {
+    if (knocker === defeated || knocker.id === defeated.id || (knocker.stats?.hp ?? 0) <= 0) return [];
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(knocker)) {
+        if (mechanic.kind !== 'knockoutStatRise') continue;
+        const stat = mechanic.stat === 'highest' ? highestStat(knocker) : mechanic.stat;
+        out.push({ ability: name, stages: { [stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Soul-Heart: the stat rises `holder` makes because `fallen`, another body
+ * on the floor, fainted. None for the fallen body itself or a holder that
+ * is down. Reads no RNG.
+ */
+export function abilityFaintStages(holder: DungeonEntity, fallen: DungeonEntity): KnockoutStatChange[] {
+    if (holder === fallen || holder.id === fallen.id || (holder.stats?.hp ?? 0) <= 0) return [];
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(holder)) {
+        if (mechanic.kind === 'faintStatRise') out.push({ ability: name, stages: { [mechanic.stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Does `attacker` hold Supreme Overlord, so its strike passes the floor's
+ * tally of its fallen teammates to the damage path (`pmd-damage.ts`'s
+ * `faintedTeamPower` step)? Reads no RNG.
+ */
+export function abilityCountsFaintedTeam(attacker: DungeonEntity): boolean {
+    return !!mechanicOf(attacker, 'faintedTeamPower');
+}
+
+/**
+ * Innards Out: the ability that hurts `attacker` now that its strike has
+ * knocked `holder` out, and the HP it loses (what the hit took from the
+ * holder, `hpBefore`), or undefined. Magic Guard keeps the HP; Damp does
+ * not stop it. Nothing for a self-knockout or an attacker already down.
+ * Reads no RNG.
+ */
+export function abilityInnardsOut(
+    holder: DungeonEntity,
+    attacker: DungeonEntity,
+    hpBefore: number,
+): { ability: string; damage: number } | undefined {
+    if (holder === attacker || holder.id === attacker.id || holder.stats.hp > 0) return undefined;
+    if (attacker.stats.hp <= 0 || hpBefore <= 0 || abilityBlocksIndirectDamage(attacker)) return undefined;
+    const innards = held(holder, 'knockoutHurtsAttacker');
+    return innards ? { ability: innards.name, damage: hpBefore } : undefined;
+}
