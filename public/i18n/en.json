@@ -10098,7 +10098,8 @@
                 "craftyShield": "Status moves from other Pokémon are turned away.",
                 "matBlock": "Damaging moves from other Pokémon are turned away.",
                 "dropeye": "Sees {{tiles}} tiles around itself, even in a room (on a dark floor, that floor's own distance). The map still works.",
-                "slip": "Walks on water. Lava and chasms stay closed."
+                "slip": "Walks on water. Lava and chasms stay closed.",
+                "charged": "Its next Electric-type move deals x{{scalar}} damage."
             },
             "iq-skills": {
                 "none": "No IQ skills yet. Have Spinda’s Café juice bar blend it Gummis to raise its IQ.",
@@ -19784,7 +19785,9 @@
                 "took-item": "{{name}}'s {{ability}} took {{target}}'s {{item}}!",
                 "held-on": "{{name}}'s {{ability}} kept hold of its {{item}}!",
                 "honey-gather": "{{name}}'s {{ability}} found {{item}}!",
-                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!"
+                "ball-fetch": "{{name}}'s {{ability}} brought back the {{item}}!",
+                "dancer": "{{name}}'s {{ability}} made it join in with {{move}}!",
+                "commander": "{{name}} is taking orders from {{source}}'s {{ability}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",
@@ -20291,6 +20294,10 @@
                 "slip": {
                     "applied": "{{name}} can walk on water!",
                     "expired": "{{name}} can no longer walk on water."
+                },
+                "charged": {
+                    "applied": "{{name}} is charged with power!",
+                    "expired": "{{name}} unleashes its stored charge!"
                 }
             },
             "move": {
@@ -20961,7 +20968,8 @@
                 "craftyShield": "Crafty Shield",
                 "matBlock": "Mat Block",
                 "dropeye": "Dropeye",
-                "slip": "Slip"
+                "slip": "Slip",
+                "charged": "Charged"
             }
         },
         "pit": {

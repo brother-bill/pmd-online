@@ -332,6 +332,9 @@ const STATUS_MOVE_SCORING: Record<GrantedState, ((s: StatusMoveSituation) => num
         // Seed are their only sources, so the same honest `undefined`.
         dropeye: undefined,
         slip: undefined,
+        // Charged (#6486, part 21): Wind Power and Electromorphosis lay it,
+        // never a move (the move Charge only raises a stage here).
+        charged: undefined,
 
         // The last three (doc 30 §1.1). Smokescreen, Worry Seed and Embargo
         // are plain afflictions aimed at a foe, and scored as the plain ones

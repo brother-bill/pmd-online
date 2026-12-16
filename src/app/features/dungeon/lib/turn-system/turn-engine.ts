@@ -73,6 +73,7 @@ import {
     hasDropeye,
     isHealBlocked,
     isRooted,
+    losesTurnOutright,
     statusBeamKey,
     statusTraversal,
     walkBlocker,
@@ -95,6 +96,9 @@ import {
 } from '../../../../shared/lib/pokemon-data';
 import {
     abilityBellyDrainSteps,
+    abilityCommandedPartner,
+    abilityDanceCopiers,
+    isDanceMove,
     abilityDoubleStrikes,
     abilityStakesOut,
     abilityStrikesAgainScale,
@@ -200,6 +204,7 @@ import {
     DEFOG_MOVE,
     FLOOR_CONDITION_MOVES,
     hitsAllySide,
+    isCallableMove,
     isHealBlockedMove,
     strikesOnCast,
     TERRAIN_ENDING_MOVE,
@@ -949,6 +954,9 @@ export class TurnEngine implements TurnEngineContext {
 
     /** The bodies that have had their once-a-turn quick action this turn. */
     private readonly quickSpent = new Set<string>();
+
+    /** Dancer (#6486, part 21): the holders that have copied a dance this turn. */
+    private readonly dancedThisTurn = new Set<string>();
 
     /**
      * The leader's quick move earned it another action: the next pass of
@@ -2256,6 +2264,7 @@ export class TurnEngine implements TurnEngineContext {
             this.speedTurn = null;
             this.quickEarned.clear();
             this.quickSpent.clear();
+            this.dancedThisTurn.clear();
             await this.tracked('world-phase', this.processWorldPhase(this.activeExternalTick?.scope ?? this.worldScopeForRoundTick()));
             this.reportEndedEnemyStatuses();
             this.onRoundCompleted?.();
@@ -4816,6 +4825,42 @@ export class TurnEngine implements TurnEngineContext {
             }
             first = false;
         }
+        // Dancer (#6486, part 21): once the dance has resolved. A weather
+        // repeat is the same use, so it is answered once.
+        if (!repeat) await this.answerDance(attacker, action);
+    }
+
+    /**
+     * Dancer (#6486, part 21): `user` just used `action`. When it was a dance
+     * (the dex's `dance` flag) it chose, each holder in reach this game owns
+     * uses the same move straight after, once a turn, as a called move: no
+     * PP, the move's first rank, and a called move is never copied, so two
+     * holders cannot answer each other. It turns to face a foe that danced.
+     * Solo floors only, as Opportunist is: a party floor's enemy turns are
+     * told to the other players as the host resolved them, with no wire for
+     * an extra one. A holder that could not act (`losesTurnOutright`), a
+     * status dance under Taunt or terror, one that costs HP, and a move this
+     * game does not offer are not copied. Reads no RNG of its own.
+     */
+    private async answerDance(user: DungeonEntity, action: EntityAction): Promise<void> {
+        const moveName = action.moveName;
+        if (!moveName || action.calledMove || this.puppetEnemyPhase !== undefined || !isDanceMove(moveName)) return;
+        if (!isCallableMove(moveName) || getMoveMechanics(moveName).hpCost) return;
+        for (const { holder, ability } of abilityDanceCopiers(user, this.everyoneOnFloor())) {
+            if (!this.running || this.playerAdapter.stats.hp <= 0) return;
+            if (holder.isRemotePeer || this.dancedThisTurn.has(holder.id) || holder.stats.hp <= 0) continue;
+            if (losesTurnOutright(holder) || this.isMoveBlockedByCategory(holder.id, moveName)) continue;
+            this.dancedThisTurn.add(holder.id);
+            if (isEnemy(holder) !== isEnemy(user)) {
+                holder.direction = deltaToDir(user.position.x - holder.position.x, user.position.y - holder.position.y);
+            }
+            this.addMessage('dungeon.log.ability.dancer', { name: who(holder), ability, move: moveName });
+            const copy: EntityAction = { type: 'attack', moveName, direction: holder.direction, calledMove: true };
+            const animDone = holder.executeAction(copy, this);
+            const hitDelay = holder.getAttackHitDelayMs?.() ?? 0;
+            if (hitDelay > 0) await this.delayMs(hitDelay);
+            await this.playCombatStrikes(holder, copy, animDone);
+        }
     }
 
     /**
@@ -7258,6 +7303,28 @@ export class TurnEngine implements TurnEngineContext {
             );
             tell(target, landed);
         }
+        // Commander (#6486, part 21): a Dondozo near a holder on its side,
+        // once a floor, when either of the two is among the arrivals.
+        const arrived = new Set(arrivals.map(body => body.id));
+        const bodies = this.everyoneOnFloor();
+        for (const partner of bodies) {
+            if (!owned(partner) || partner.stats.commanded) continue;
+            const command = abilityCommandedPartner(partner, bodies);
+            if (!command || !(arrived.has(partner.id) || arrived.has(command.holder.id))) continue;
+            partner.stats.commanded = true;
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                partner,
+                command.stages,
+                logLine('dungeon.log.ability.commander', {
+                    name: who(partner),
+                    source: who(command.holder),
+                    ability: command.ability,
+                }),
+                command.holder,
+            );
+            tell(partner, landed);
+        }
     }
 
     /**
@@ -8790,6 +8857,7 @@ export class TurnEngine implements TurnEngineContext {
         this.attackedInSpeedSlot = false;
         this.quickEarned.clear();
         this.quickSpent.clear();
+        this.dancedThisTurn.clear();
         this.holdLeaderSlot = false;
         this.playerAttackedThisTurn = false;
         this.regenCounters.delete(adapter.id);

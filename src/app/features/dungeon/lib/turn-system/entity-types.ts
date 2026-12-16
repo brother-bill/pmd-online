@@ -393,6 +393,13 @@ export interface EntityStats {
      */
     ballFetched?: boolean;
     /**
+     * Commander (#6486, part 21): set once a Commander holder near this
+     * Dondozo has raised its stats on this floor (`abilityCommandedPartner`),
+     * so it does so once a floor. On stats for `pinchWarped`'s reason: a
+     * leader switch keeps it, and the stairs clear it.
+     */
+    commanded?: boolean;
+    /**
      * The guard chain (EoS, doc 83 §3.14): how many guards in a row this
      * body has put up, each lowering the next one's odds (BALANCE.protect*,
      * `CombatResolver.rollProtectGuard`). `lastTurn` is the
