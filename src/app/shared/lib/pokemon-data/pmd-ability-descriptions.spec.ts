@@ -78,6 +78,9 @@ const TEAM_REACH = `within ${BALANCE.abilities.teamAbilityRadius} tiles of it`;
 
 const STAT_WORDS: Record<'atk' | 'def' | 'spa', string> = { atk: 'Attack', def: 'Defense', spa: 'Special Attack' };
 
+/** When the floor-entry abilities act (`TurnEngine.applyFloorEntryAbilities`), as their lines open. */
+const ON_ARRIVAL = /^When a floor begins with it there, or when it turns up partway through one, /;
+
 /** How an on-hit stat change's line names each stat it moves (`hitStatChange`). */
 const HIT_STAT_WORDS: Record<'atk' | 'def' | 'spa' | 'spd', RegExp> = {
     atk: /\bAttack\b/,
@@ -393,6 +396,32 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
             break;
         case 'knockoutHurtsAttacker':
             out.push(/^When a move or a regular attack knocks it out/, /loses as much HP as the hit took from it/, /Magic Guard/, /Damp does not stop it/);
+            break;
+        case 'afflictedSpeedUp':
+            out.push(
+                /^While it has a harmful status, it moves /,
+                `moves ${STAGE_WORDS[mechanic.levels]} level${mechanic.levels === 1 ? '' : 's'} faster`,
+                /when the last one is cured or wears off/,
+                /Paralysis here does not slow a Pokémon but makes it lose turns, and it still loses them/,
+            );
+            break;
+        case 'floorEntrySlow':
+            out.push(
+                ON_ARRIVAL,
+                `moves one level slower for its next ${mechanic.turns} turns`,
+                /Its Attack is not lowered/,
+                /A Wonder Tile ends the slowdown early/,
+            );
+            break;
+        case 'floorEntryStatRise':
+            out.push(ON_ARRIVAL, new RegExp(`its ${STAT_WORDS[mechanic.stat]} rises by one stage[.]$`));
+            break;
+        case 'floorEntryFoeDrop':
+            out.push(
+                ON_ARRIVAL,
+                `each Pokémon on the other side within ${mechanic.radius} tiles of it loses one stage of evasion`,
+                /cannot lower, or one under Mist, keeps its evasion/,
+            );
             break;
         default:
             break;

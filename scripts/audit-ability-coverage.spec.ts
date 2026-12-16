@@ -92,8 +92,16 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
     ]) {
         assert.equal(row(name).state, 'works', name);
     }
-    // Not built yet: Quick Feet, the most common ability left that does nothing.
-    assert.equal(row('Quick Feet').state, 'inert');
+    // And travel speed and floor entry (#6486, part 10): Quick Feet was the
+    // most common ability left that did nothing, Regigigas held Slow Start
+    // with nothing else that worked, and Intrepid Sword and Dauntless Shield
+    // had only their damage half.
+    for (const name of ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Slow Start').reliant.some(body => body.name === 'Regigigas'));
+    // Not built yet: Poison Touch, the most common ability left that does nothing.
+    assert.equal(row('Poison Touch').state, 'inert');
 });
 
 test('lists no body whose second damage ability the calc never holds', () => {

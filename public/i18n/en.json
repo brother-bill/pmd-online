@@ -19769,7 +19769,10 @@
                 "hit-stats": "{{name}}'s {{ability}} took effect!",
                 "knockout-stats": "{{name}}'s {{ability}} drew strength from the knockout!",
                 "faint-stats": "{{name}}'s {{ability}} drew strength from a fallen Pokémon!",
-                "innards-out": "{{name}} was hurt by {{source}}'s {{ability}}!"
+                "innards-out": "{{name}} was hurt by {{source}}'s {{ability}}!",
+                "entry-stats": "{{name}}'s {{ability}} took effect as it arrived!",
+                "slow-start": "{{name}}'s {{ability}} kept it from getting going!",
+                "syrup": "{{name}} was caught in the scent of {{source}}'s {{ability}}!"
             },
             "tile": {
                 "monster-house": "It’s a monster house!",

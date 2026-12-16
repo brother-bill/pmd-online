@@ -252,12 +252,46 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * reach, as Emergency Exit is. Magic Guard keeps the HP; Damp does not
  * stop it, as it does not in the main series.
  *
+ * ## Floor entry and travel speed
+ *
+ * A dungeon's "switch-in" is a body arriving on a floor: as the floor
+ * begins (the hook Pickup, Screen Cleaner and the weather setters use, once
+ * a floor, never again on a leader switch), or when it turns up partway
+ * through one (`TurnEngine.addEnemy`). `TurnEngine.applyFloorEntryAbilities`
+ * reads four abilities there. Intrepid Sword and Dauntless Shield
+ * (`floorEntryStatRise`) raise the holder's Attack or Defense one stage
+ * through the stage path every move takes; they were calculator abilities
+ * before, and the calculator's +1 held for every hit, so `pmd-damage.ts`
+ * hands it neither now (`APPLIED_HERE`). Supersweet Syrup
+ * (`floorEntryFoeDrop`) takes one stage of evasion off each foe within
+ * `BALANCE.abilities.supersweetSyrupRadius` tiles, through the same path,
+ * so Clear Body and Mist keep it off. Each body is changed only by the
+ * client that owns it (its leader and local allies; the enemies on the
+ * floor's authority, which tells its party what landed, as part 9's
+ * knockout rises do), and a party member's Syrup reaches a foe through its
+ * mirror on the floor host, as Hospitality's heal does.
+ *
+ * Slow Start and Quick Feet are Explorers of Sky's, and they needed the
+ * piece the travel-speed model lacked: a change that belongs to an
+ * ability (`TravelSpeedChange.ability`, travel-speed.ts). Slow Start
+ * (`floorEntrySlow`) lays a timed one-level slow tagged with its name for
+ * `BALANCE.abilities.slowStartTurns` of the holder's own turns, Explorers
+ * of Sky's seven, and leaves Attack alone, as Explorers of Sky did (the
+ * main series halves both for five turns). Quick Feet (`afflictedSpeedUp`)
+ * holds a one-level rise, which never counts down, for as long as the
+ * holder has a harmful status (`hasAfflictingStatus`); the status engine
+ * lays and lifts it as a status lands or comes off, and checks it again on
+ * every speed tick (`StatusEngine.syncAfflictedSpeed`). Paralysis here is
+ * a chance to lose the turn, not a slowdown, so the main series' "ignores
+ * the Speed drop" has nothing to act on: the turns paralysis takes, it
+ * still takes. Neither draws from the seeded stream.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
- * lists them by name as not implemented yet. Three of them are Explorers of
- * Sky's (Honey Gather, Quick Feet, Slow Start): each needs a piece this
- * engine lacks (a timed or conditional travel speed on floor entry,
- * Treasure Box contents). Leaf Guard made six until the status engine
+ * lists them by name as not implemented yet. One of them is Explorers of
+ * Sky's (Honey Gather): it needs a piece this engine lacks (Treasure Box
+ * contents). Quick Feet and Slow Start made three until an ability could
+ * own a travel-speed change (#6486, part 10). Leaf Guard made six until the status engine
  * learned to read the floor's sky where a status lands
  * (`StatusEngine.getWeather`, #6486), Klutz made five until every passive
  * held-item read went through one gate (`held-item-gate.ts`), and Stall
@@ -649,7 +683,38 @@ export type PMDAbilityMechanic =
      * keeps it; Damp does not stop it. Read once the strike is over
      * (`CombatResolver.resolveSingleTarget`), outside Mold Breaker's reach.
      */
-    | { kind: 'knockoutHurtsAttacker' };
+    | { kind: 'knockoutHurtsAttacker' }
+    /*
+     * Floor entry and travel speed (#6486, part 10): see "Floor entry and
+     * travel speed" in the header.
+     */
+    /**
+     * While the holder has a harmful status it moves `levels` faster, a
+     * change that never counts down and comes off with the last affliction
+     * (Quick Feet). Laid and lifted by the status engine
+     * (`StatusEngine.syncAfflictedSpeed`, through `abilityAfflictedSpeed`).
+     * Reads no RNG.
+     */
+    | { kind: 'afflictedSpeedUp'; levels: number }
+    /**
+     * As the holder arrives on a floor it moves one level slower for `turns`
+     * of its own turns (Slow Start). Read on floor entry and on a late
+     * arrival (`TurnEngine.applyFloorEntryAbilities`, through
+     * `abilityFloorEntrySlow`). Reads no RNG.
+     */
+    | { kind: 'floorEntrySlow'; turns: number }
+    /**
+     * As the holder arrives on a floor, its `stat` rises by one stage
+     * (Intrepid Sword, Dauntless Shield). Read where `floorEntrySlow` is,
+     * through `abilityFloorEntryStages`. Reads no RNG.
+     */
+    | { kind: 'floorEntryStatRise'; stat: 'atk' | 'def' }
+    /**
+     * As the holder arrives on a floor, every foe within `radius` tiles of it
+     * loses one stage of `stat` (Supersweet Syrup). Read where
+     * `floorEntrySlow` is, through `abilityFloorEntryFoeDrop`. Reads no RNG.
+     */
+    | { kind: 'floorEntryFoeDrop'; stat: 'evasion'; radius: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -719,6 +784,9 @@ const KNOCKOUT_WHEN = 'When its move or its regular attack knocks out another Po
  * its own player's game, never through the faint that counts here.
  */
 const LEADER_FALL_UNCOUNTED = "A team leader's fall is not counted.";
+
+/** When the floor-entry abilities act (`TurnEngine.applyFloorEntryAbilities`), in words. */
+const ON_ARRIVAL = 'When a floor begins with it there, or when it turns up partway through one';
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
@@ -1887,6 +1955,32 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description:
             'When a move or a regular attack knocks it out, the Pokémon that used it loses as much HP as the hit took from it. Magic Guard keeps that HP from being lost; Damp does not stop it.',
         mechanic: { kind: 'knockoutHurtsAttacker' },
+    },
+    'Quick Feet': {
+        name: 'Quick Feet',
+        description:
+            'While it has a harmful status, it moves one level faster, up to the fastest speed, and it goes back to its own speed when the last one is cured or wears off. Paralysis here does not slow a Pokémon but makes it lose turns, and it still loses them.',
+        mechanic: { kind: 'afflictedSpeedUp', levels: ABILITY_TUNING.speedLevelsPerBoost },
+    },
+    'Slow Start': {
+        name: 'Slow Start',
+        description: `${ON_ARRIVAL}, it moves one level slower for its next ${ABILITY_TUNING.slowStartTurns} turns. Its Attack is not lowered. A Wonder Tile ends the slowdown early, as it ends any change of speed.`,
+        mechanic: { kind: 'floorEntrySlow', turns: ABILITY_TUNING.slowStartTurns },
+    },
+    'Intrepid Sword': {
+        name: 'Intrepid Sword',
+        description: `${ON_ARRIVAL}, its Attack rises by one stage.`,
+        mechanic: { kind: 'floorEntryStatRise', stat: 'atk' },
+    },
+    'Dauntless Shield': {
+        name: 'Dauntless Shield',
+        description: `${ON_ARRIVAL}, its Defense rises by one stage.`,
+        mechanic: { kind: 'floorEntryStatRise', stat: 'def' },
+    },
+    'Supersweet Syrup': {
+        name: 'Supersweet Syrup',
+        description: `${ON_ARRIVAL}, each Pokémon on the other side within ${ABILITY_TUNING.supersweetSyrupRadius} tiles of it loses one stage of evasion. A Pokémon whose stats other Pokémon cannot lower, or one under Mist, keeps its evasion.`,
+        mechanic: { kind: 'floorEntryFoeDrop', stat: 'evasion', radius: ABILITY_TUNING.supersweetSyrupRadius },
     },
 };
 

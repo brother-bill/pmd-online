@@ -345,6 +345,9 @@ const HIT_STAT_ABILITIES = [
     'Cotton Down', 'Gooey', 'Justified', 'Steam Engine', 'Anger Shell', 'Berserk',
 ];
 
+/** The travel-speed and floor-entry abilities (#6486, part 10). */
+const FLOOR_ENTRY_ABILITIES = ['Quick Feet', 'Slow Start', 'Supersweet Syrup', 'Intrepid Sword', 'Dauntless Shield'];
+
 /** The abilities that answer a faint (#6486, part 9). */
 const KNOCKOUT_ABILITIES = [
     'Moxie', 'Beast Boost', 'Chilling Neigh', 'Grim Neigh', 'Soul-Heart', 'Supreme Overlord', 'Innards Out',
@@ -436,11 +439,11 @@ describe('player wiki derived tables', () => {
         }
         const row = (name: string) => ABILITY_UNBUILT.rows.find(r => r[0] === name)!;
         // Holders in dex order; a Mega by the name the game gives it.
-        expect(row('Quick Feet')[1].split(', ').slice(0, 3)).toEqual(['Granbull', 'Teddiursa', 'Ursaring']);
+        expect(row('Poison Touch')[1].split(', ').slice(0, 3)).toEqual(['Seismitoad', 'Skrelp', 'Dragalge']);
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Quick Feet', 'Poison Touch', 'Defiant']) expect(row(name), name).toBeDefined();
+        for (const name of ['Poison Touch', 'Defiant', 'Competitive']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -463,12 +466,15 @@ describe('player wiki derived tables', () => {
         // And the knockout abilities (#6486, part 9), Moxie first: the most
         // common ability left that did nothing, which this page listed here.
         for (const name of KNOCKOUT_ABILITIES) expect(row(name), name).toBeUndefined();
+        // And the travel-speed and floor-entry abilities (#6486, part 10),
+        // Quick Feet first: the most common ability left that did nothing.
+        for (const name of FLOOR_ENTRY_ABILITIES) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
-        // which is how it left out a Deerling's Sap Sipper and a Sandile's
-        // Moxie (both built since) and would leave out a Granbull's Quick
-        // Feet, behind its Intimidate.
-        expect(row('Quick Feet')[1].split(', ')).toContain('Granbull');
+        // which is how it left out a Deerling's Sap Sipper, a Sandile's Moxie
+        // and a Granbull's Quick Feet, behind its Intimidate (all built
+        // since), and would leave out a Seismitoad's Poison Touch, behind its Swift Swim.
+        expect(row('Poison Touch')[1].split(', ')).toContain('Seismitoad');
     });
 
     it('names the Explorers of Sky abilities that are not implemented yet, plainly', () => {

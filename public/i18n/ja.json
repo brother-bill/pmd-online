@@ -19257,7 +19257,10 @@
                 "hit-stats": "{{name}}の {{ability}}が はつどうした！",
                 "knockout-stats": "{{name}}の {{ability}}で たおした いきおいに のった！",
                 "faint-stats": "{{name}}の {{ability}}が たおれた ポケモンから ちからを えた！",
-                "innards-out": "{{name}}は {{source}}の {{ability}}で ダメージを うけた！"
+                "innards-out": "{{name}}は {{source}}の {{ability}}で ダメージを うけた！",
+                "entry-stats": "{{name}}の {{ability}}が とうちゃくと ともに はつどうした！",
+                "slow-start": "{{name}}は {{ability}}で ちょうしが でない！",
+                "syrup": "{{name}}は {{source}}の {{ability}}の かおりに つつまれた！"
             },
             "tile": {
                 "monster-house": "モンスターハウスだ！",

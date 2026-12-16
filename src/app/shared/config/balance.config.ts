@@ -3547,6 +3547,21 @@ export const BALANCE = {
          */
         supremeOverlordStep: 0.1,
         supremeOverlordMaxFainted: 5,
+        /**
+         * Slow Start (#6486, part 10): how many of the holder's own turns it
+         * moves one level slower after it arrives on a floor. Explorers of
+         * Sky's seven (the DS games' Travel Speed drop on floor entry, with
+         * Attack untouched; the main series' five turns of halved Attack and
+         * Speed is a switch-in a dungeon reads as floor entry).
+         */
+        slowStartTurns: 7,
+        /**
+         * Supersweet Syrup (#6486, part 10): as the holder arrives on a
+         * floor, its foes within this many tiles, Chebyshev, lose one stage
+         * of evasion. A dungeon has no "opposing side of the field", so the
+         * reading is the foes around the holder, at Unnerve's reach. Our pick.
+         */
+        supersweetSyrupRadius: 2,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

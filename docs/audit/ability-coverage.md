@@ -18,12 +18,12 @@ are the species a player meets: a dungeon spawn table, a quiz starter or a partn
 ## Summary
 
 - **262** abilities are held by **1073** species and Mega formes.
-- Works: **141** abilities, held by 1083 bodies (982 in game).
+- Works: **146** abilities, held by 1093 bodies (989 in game).
 - Works (damage roll): **42** abilities, held by 340 bodies (320 in game).
-- Damage half only, undocumented: **16** abilities, held by 20 bodies (9 in game).
-- Does nothing: **55** abilities, held by 98 bodies (55 in game).
+- Damage half only, undocumented: **14** abilities, held by 18 bodies (9 in game).
+- Does nothing: **52** abilities, held by 90 bodies (48 in game).
 - Declined, with a reason: **8** abilities, held by 51 bodies (48 in game).
-- **74** species and formes (35 in game) have no ability that does anything.
+- **73** species and formes (35 in game) have no ability that does anything.
 
 ## How to read the states
 
@@ -40,7 +40,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 
 | Ability | Gen | In game | Dex | Reliant | Pokémon with it | Main-series effect |
 |---|---|---|---|---|---|---|
-| Quick Feet | 4 | 5 | 5 | 0 | **Granbull**, **Teddiursa**, **Ursaring**, **Poochyena**, **Mightyena** | If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis. |
 | Poison Touch | 5 | 4 | 4 | 0 | **Seismitoad**, **Skrelp**, **Dragalge**, **Grafaiai** | This Pokemon's contact moves have a 30% chance of poisoning. |
 | Defiant | 5 | 3 | 4 | 1 | **Pawniard**, **Bisharp**, **Kingambit**, Ogerpon | This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe. |
 | Competitive | 6 | 3 | 3 | 3 | **Gothita**, **Gothorita**, **Gothitelle** | This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe. |
@@ -50,7 +49,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Illusion | 5 | 2 | 2 | 2 | **Zorua**, **Zoroark** | This Pokemon appears as the last Pokemon in the party until it takes direct damage. |
 | Mummy | 5 | 2 | 2 | 2 | **Yamask**, **Cofagrigus** | Pokemon making contact with this Pokemon have their Ability changed to Mummy. |
 | Sand Spit | 8 | 2 | 2 | 0 | **Silicobra**, **Sandaconda** | When this Pokemon is hit by an attack, the effect of Sandstorm begins. |
-| Supersweet Syrup | 9 | 2 | 2 | 0 | **Dipplin**, **Hydrapple** | On switch-in, this Pokemon lowers the evasiveness of opponents 1 stage. Once per battle. |
 | Toxic Debris | 9 | 2 | 2 | 2 | **Glimmet**, **Glimmora** | If this Pokemon is hit by a physical attack, Toxic Spikes are set on the opposing side. |
 | Wind Power | 9 | 2 | 2 | 0 | **Wattrel**, **Kilowattrel** | This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins. |
 | Cursed Body | 5 | 1 | 2 | 0 | Frillish, **Jellicent** | If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled. |
@@ -91,7 +89,6 @@ Most common first (species met in game, then the whole dex). The implementation 
 | Poison Puppeteer | 9 | 0 | 1 | 1 | Pecharunt | Pecharunt: If this Pokemon poisons a target, the target also becomes confused. |
 | Psychic Surge | 7 | 0 | 1 | 1 | Tapu Lele | On switch-in, this Pokemon summons Psychic Terrain. |
 | RKS System | 7 | 0 | 1 | 1 | Silvally | If this Pokemon is a Silvally, its type changes to match its held Memory. |
-| Slow Start | 4 | 0 | 1 | 1 | Regigigas | On switch-in, this Pokemon's Attack and Speed are halved for 5 turns. |
 | Tera Shift | 9 | 0 | 1 | 1 | Terapagos | If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry. |
 | Teravolt | 5 | 0 | 1 | 1 | Zekrom | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
 | Turboblaze | 5 | 0 | 1 | 1 | Reshiram | This Pokemon's moves and their effects ignore the Abilities of other Pokemon. |
@@ -109,9 +106,7 @@ The probe column is the first grid point that moved: "its Crunch ×1.50" is the 
 | Seed Sower | 9 | 1 | 1 | into it: Bullet Seed ×1.14 | **Arboliva** | When this Pokemon is hit by an attack, the effect of Grassy Terrain begins. |
 | Beads of Ruin | 9 | 0 | 1 | its Dark Pulse ×1.30 | Chi-Yu | Active Pokemon without this Ability have their Special Defense multiplied by 0.75. |
 | Dark Aura | 6 | 0 | 1 | its Crunch ×1.30 | Yveltal | While this Pokemon is active, a Dark move used by any Pokemon has 1.33x power. |
-| Dauntless Shield | 8 | 0 | 1 | into it: Tackle ×0.68 | Zamazenta | On switch-in, this Pokemon's Defense is raised by 1 stage. Once per battle. |
 | Fairy Aura | 6 | 0 | 1 | its Moonblast ×1.33 | Xerneas | While this Pokemon is active, a Fairy move used by any Pokemon has 1.33x power. |
-| Intrepid Sword | 8 | 0 | 1 | its Tackle ×1.47 | Zacian | On switch-in, this Pokemon's Attack is raised by 1 stage. Once per battle. |
 | Orichalcum Pulse | 9 | 0 | 1 | its Tackle in sunny ×1.32 | Koraidon | On switch-in, summons Sunny Day. During Sunny Day, Attack is 1.3333x. |
 | Prism Armor | 7 | 0 | 1 | into it: Crunch ×0.74 | Necrozma | This Pokemon receives 3/4 damage from supereffective attacks. |
 | Shadow Shield | 7 | 0 | 1 | into it: Tackle ×0.47 | Lunala | If this Pokemon is at full HP, damage taken from attacks is halved. |
@@ -142,7 +137,6 @@ None.
 
 The candidates this audit finds: each ability that does nothing, each with only its damage half, and each body whose second damage ability the calculator never sees. The owner's call (2026-12-06) is to implement them, most common first, which is the order here. Their tracking is `AUDIT_TRACKING` in `scripts/audit-ability-coverage.ts`.
 
-- **Quick Feet**: does nothing; held by 5 species met in game (5 in the dex). Main series: "If this Pokemon is statused, its Speed is 1.5x; ignores Speed drop from paralysis."
 - **Poison Touch**: does nothing; held by 4 species met in game (4 in the dex). Main series: "This Pokemon's contact moves have a 30% chance of poisoning."
 - **Defiant**: does nothing; held by 3 species met in game (4 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's Attack is raised by 2 for each of its stats that is lowered by a foe."
 - **Competitive**: does nothing; held by 3 species met in game (3 in the dex, 3 of them with no other ability that works). Main series: "This Pokemon's Sp. Atk is raised by 2 for each of its stats that is lowered by a foe."
@@ -152,7 +146,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Illusion**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "This Pokemon appears as the last Pokemon in the party until it takes direct damage."
 - **Mummy**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "Pokemon making contact with this Pokemon have their Ability changed to Mummy."
 - **Sand Spit**: does nothing; held by 2 species met in game (2 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Sandstorm begins."
-- **Supersweet Syrup**: does nothing; held by 2 species met in game (2 in the dex). Main series: "On switch-in, this Pokemon lowers the evasiveness of opponents 1 stage. Once per battle."
 - **Toxic Debris**: does nothing; held by 2 species met in game (2 in the dex, 2 of them with no other ability that works). Main series: "If this Pokemon is hit by a physical attack, Toxic Spikes are set on the opposing side."
 - **Wind Power**: does nothing; held by 2 species met in game (2 in the dex). Main series: "This Pokemon gains the Charge effect when hit by a wind move or Tailwind begins."
 - **Cursed Body**: does nothing; held by 1 species met in game (2 in the dex). Main series: "If this Pokemon is hit by an attack, there is a 30% chance that move gets disabled."
@@ -193,7 +186,6 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Poison Puppeteer**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "Pecharunt: If this Pokemon poisons a target, the target also becomes confused."
 - **Psychic Surge**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon summons Psychic Terrain."
 - **RKS System**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Silvally, its type changes to match its held Memory."
-- **Slow Start**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "On switch-in, this Pokemon's Attack and Speed are halved for 5 turns."
 - **Tera Shift**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "If this Pokemon is a Terapagos, it transforms into its Terastal Form on entry."
 - **Teravolt**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
 - **Turboblaze**: does nothing; held by 0 species met in game (1 in the dex, 1 of them with no other ability that works). Main series: "This Pokemon's moves and their effects ignore the Abilities of other Pokemon."
@@ -204,9 +196,7 @@ The candidates this audit finds: each ability that does nothing, each with only 
 - **Seed Sower**: only its damage half works (into it: Bullet Seed ×1.14), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 1 species met in game (1 in the dex). Main series: "When this Pokemon is hit by an attack, the effect of Grassy Terrain begins."
 - **Beads of Ruin**: only its damage half works (its Dark Pulse ×1.30), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "Active Pokemon without this Ability have their Special Defense multiplied by 0.75."
 - **Dark Aura**: only its damage half works (its Crunch ×1.30), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "While this Pokemon is active, a Dark move used by any Pokemon has 1.33x power."
-- **Dauntless Shield**: only its damage half works (into it: Tackle ×0.68), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "On switch-in, this Pokemon's Defense is raised by 1 stage. Once per battle."
 - **Fairy Aura**: only its damage half works (its Moonblast ×1.33), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "While this Pokemon is active, a Fairy move used by any Pokemon has 1.33x power."
-- **Intrepid Sword**: only its damage half works (its Tackle ×1.47), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "On switch-in, this Pokemon's Attack is raised by 1 stage. Once per battle."
 - **Orichalcum Pulse**: only its damage half works (its Tackle in sunny ×1.32), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "On switch-in, summons Sunny Day. During Sunny Day, Attack is 1.3333x."
 - **Prism Armor**: only its damage half works (into it: Crunch ×0.74), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "This Pokemon receives 3/4 damage from supereffective attacks."
 - **Shadow Shield**: only its damage half works (into it: Tackle ×0.47), with no row of its own, so the game shows the main-series line and the rest does not happen; held by 0 species met in game (1 in the dex). Main series: "If this Pokemon is at full HP, damage taken from attacks is halved."
@@ -216,8 +206,8 @@ The candidates this audit finds: each ability that does nothing, each with only 
 
 ## Open items
 
-- #6486 Build the 55 abilities that do nothing, most common first: Quick Feet, Poison Touch, Defiant, Competitive, Honey Gather, Protosynthesis, Corrosion, Illusion, Mummy, Sand Spit, Supersweet Syrup, Toxic Debris, Wind Power, Cursed Body, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Toxic Chain, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Slow Start, Tera Shift, Teravolt, Turboblaze.
-- #6486 Give the 16 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Dauntless Shield, Fairy Aura, Intrepid Sword, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
+- #6486 Build the 52 abilities that do nothing, most common first: Poison Touch, Defiant, Competitive, Honey Gather, Protosynthesis, Corrosion, Illusion, Mummy, Sand Spit, Toxic Debris, Wind Power, Cursed Body, Ball Fetch, Battery, Commander, Dancer, Disguise, Electromorphosis, Friend Guard, Gulp Missile, Heavy Metal, Hunger Switch, Ice Face, Light Metal, Lingering Aroma, Power Spot, Receiver, Schooling, Shields Down, Stance Change, Wandering Spirit, Zero to Hero, Quark Drive, Toxic Chain, Stakeout, Aura Break, Delta Stream, Electric Surge, Full Metal Body, Grassy Surge, Guard Dog, Hadron Engine, Magician, Misty Surge, Opportunist, Pickpocket, Poison Puppeteer, Psychic Surge, RKS System, Tera Shift, Teravolt, Turboblaze.
+- #6486 Give the 14 abilities with only their damage half a row of their own, and build the rest of each: Refrigerate, Aerilate, Pixilate, Parental Bond, Seed Sower, Beads of Ruin, Dark Aura, Fairy Aura, Orichalcum Pulse, Prism Armor, Shadow Shield, Sword of Ruin, Tablets of Ruin, Vessel of Ruin.
 
 ## Species with no working ability
 
@@ -231,7 +221,6 @@ Every ability they hold does nothing or is declined.
 | Rayquaza-Mega | Delta Stream |
 | **Wormadam** | Anticipation |
 | **Combee** | Honey Gather |
-| Regigigas | Slow Start |
 | Arceus | Multitype |
 | **Yamask** | Mummy |
 | **Cofagrigus** | Mummy |
@@ -390,6 +379,7 @@ Every ability they hold does nothing or is declined.
 | Unaware | Works (damage roll) | 5 | 6 |
 | Moxie | Works | 5 | 5 |
 | Plus | Works (damage roll) | 5 | 5 |
+| Quick Feet | Works | 5 | 5 |
 | Sand Stream | Works | 5 | 5 |
 | Suction Cups | Works | 5 | 5 |
 | Water Veil | Works | 5 | 5 |
@@ -443,6 +433,7 @@ Every ability they hold does nothing or is declined.
 | Merciless | Works | 2 | 2 |
 | Normalize | Works | 2 | 2 |
 | Poison Heal | Works | 2 | 2 |
+| Supersweet Syrup | Works | 2 | 2 |
 | Truant | Works | 2 | 2 |
 | Water Bubble | Works (damage roll) | 2 | 2 |
 | Water Compaction | Works | 2 | 2 |
@@ -479,10 +470,13 @@ Every ability they hold does nothing or is declined.
 | Air Lock | Works | 0 | 1 |
 | Anger Shell | Works | 0 | 1 |
 | Chilling Neigh | Works | 0 | 1 |
+| Dauntless Shield | Works | 0 | 1 |
 | Dragon's Maw | Works (damage roll) | 0 | 1 |
 | Drizzle | Works | 0 | 1 |
 | Grim Neigh | Works | 0 | 1 |
+| Intrepid Sword | Works | 0 | 1 |
 | Screen Cleaner | Works | 0 | 1 |
+| Slow Start | Works | 0 | 1 |
 | Soul-Heart | Works | 0 | 1 |
 | Transistor | Works (damage roll) | 0 | 1 |
 | Unseen Fist | Works | 0 | 1 |

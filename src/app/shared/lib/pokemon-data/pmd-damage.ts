@@ -953,6 +953,12 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     // Applied here off the floor's count of fallen teammates (#6486, part
     // 9), which the calc's own rule reads off a field it is never given.
     'supremeoverlord',
+    // Raised for real as the holder arrives on a floor (`floorEntryStatRise`,
+    // #6486 part 10), one stage on the stage path, which this file reads in
+    // its stat-stage step. The calc's own rule added that stage to every
+    // hit, before the floor began and after a Wonder Tile took it away.
+    'intrepidsword',
+    'dauntlessshield',
 ]);
 
 /**
