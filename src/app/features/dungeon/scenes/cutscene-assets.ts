@@ -65,12 +65,30 @@ export interface KeeperSceneAnimations {
     hero: readonly string[];
     /** One-shots on the Partner's sprite. */
     partner: readonly string[];
+    /**
+     * What a remembered shape (`{ silhouette }`, `memory-shades.ts`) plays
+     * on the stage beyond the walk set, by whose sprite it borrows: the
+     * little dance of a `{ shade, dance: true }`. The shapes are the save's
+     * own species, so the scene's runner declares them
+     * (`keeperShapeAnimations`).
+     */
+    shapes: { hero: readonly string[]; partner: readonly string[] };
 }
 
 /** Every `{ anim }` and `{ dance }` a spec can play (both sides of every variant, every reply), as `keeperSceneAnimations` declares them. */
 export function keeperSceneAnimations(spec: KeeperSceneSpec, keeperSpecies: string): KeeperSceneAnimations {
     const named = new Map<string, Set<string>>();
-    for (const beat of keeperSceneBeats(spec)) {
+    const beats = keeperSceneBeats(spec);
+    // Whose sprite each remembered shape borrows, by its id.
+    const shapeOf = new Map<string, 'hero' | 'partner'>();
+    for (const beat of beats) if (isKeeperDirection(beat) && 'silhouette' in beat) shapeOf.set(beat.silhouette.id, beat.silhouette.shape);
+    const shapes = { hero: new Set<string>(), partner: new Set<string>() };
+    for (const beat of beats) {
+        if (isKeeperDirection(beat) && 'shade' in beat && beat.dance) {
+            const shape = shapeOf.get(beat.shade);
+            if (shape) for (const name of LITTLE_DANCE_ANIMATIONS) shapes[shape].add(name);
+            continue;
+        }
         if (!isKeeperDirection(beat) || !isKeeperStagingDirection(beat)) continue;
         if ('dance' in beat) {
             const names = named.get(beat.dance) ?? new Set<string>();
@@ -96,7 +114,26 @@ export function keeperSceneAnimations(spec: KeeperSceneSpec, keeperSpecies: stri
         })),
         hero: oneShots('hero'),
         partner: oneShots('partner'),
+        shapes: { hero: [...shapes.hero].sort(), partner: [...shapes.partner].sort() },
     };
+}
+
+/**
+ * The remembered shapes' declaration for this save's pair (`KeeperSceneAnimations.shapes`):
+ * the walk set every staged body gets, and what the shapes play. Empty when no shape plays anything.
+ */
+export function keeperShapeAnimations(
+    shapes: KeeperSceneAnimations['shapes'],
+    cast: { hero: { species: string }; partner: { species: string } },
+): CutsceneAnimationDecl {
+    const bySpecies = new Map<string, Set<string>>();
+    for (const who of ['hero', 'partner'] as const) {
+        if (shapes[who].length === 0) continue;
+        const set = bySpecies.get(cast[who].species) ?? new Set<string>(CUTSCENE_WALK_ANIMATIONS);
+        for (const name of shapes[who]) set.add(name);
+        bySpecies.set(cast[who].species, set);
+    }
+    return [...bySpecies].map(([species, animations]) => ({ species, animations: [...animations] }));
 }
 
 /** A story Keeper's staged bodies, both its scenes, for the prewarm (`BossFloor.prewarmBossIntro`). Empty with no story scene. */

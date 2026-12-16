@@ -103,7 +103,7 @@
             "reason": "internal 1: CSS grid template"
         },
         "src/app/features/dev-tools/lib/music-page/music-usage.ts": {
-            "count": 53,
+            "count": 57,
             "reason": "dev-only: developer tools"
         },
         "src/app/features/dev-tools/lib/story-dev/story-dev-arrival.ts": {
@@ -475,7 +475,7 @@
             "reason": "internal 8: sidecar validator problems; logged/tested only"
         },
         "src/app/features/town/lib/story-script/story-script-catalog.ts": {
-            "count": 690,
+            "count": 699,
             "reason": "dev-only: the dev Script reader catalog"
         },
         "src/app/features/town/lib/story-script/story-script-repeats.ts": {

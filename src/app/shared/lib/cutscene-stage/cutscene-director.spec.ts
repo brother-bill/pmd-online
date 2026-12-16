@@ -324,6 +324,14 @@ describe('CutsceneDirector.dance (the little dance, doc 71 §15 item 9)', () => 
         expect(calls).toEqual(['hold Walk left 1', 'hold Walk right 3', 'idle down']);
     });
 
+    it('stops halfway when asked: the first step, then at rest', async () => {
+        const { scene, waits } = timedScene();
+        const { actor, calls } = dancer('up');
+        await expect(new CutsceneDirector(scene).dance(actor, { reducedMotion: false, halfway: true })).resolves.toEqual({ hopped: false });
+        expect(calls).toEqual(['hold Walk left 1', 'idle up']);
+        expect(waits).toEqual([BALANCE.littleDance.stepMs]);
+    });
+
     it('does nothing for a body with no driver, or one already gone', async () => {
         const { scene, waits } = timedScene();
         const director = new CutsceneDirector(scene);

@@ -1387,7 +1387,9 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
 14. **Evensong**, a new district map (S-tier set; fallback: the Act 3 door
     painting with narrated subtitles), a Zosma room after the epilogue;
     lamps that light door by door; the tower's song as a district cue at
-    every dusk.
+    every dusk. The district, the room, the lamps and the dusk cue are
+    built (#6491, §28); A4-7c's telling still plays over its painting
+    (#6493).
 15. **Party post swap back** to Chime at `epilogue.post`; Chime's bell (the
     Partner's) and the Partner's bell (the hero's) as key items. Each rings
     when its holder emotes, as a small cosmetic.
@@ -1520,8 +1522,10 @@ in doc 68 §2.10 and doc 70 §13 unchanged.
       side of the pair, Nib floating between), records the beat and sends
       the player back to where they stood. The square tells it over the
       painting only while the hall's own will not load, and the credits
-      keep that painting (Pecharunt's Keeper scene, §9). Evensong is not a
-      visitable district or a Zosma room yet (#6491). The hill (A4-6b,
+      keep that painting (Pecharunt's Keeper scene, §9). Evensong is a
+      visitable district and a Zosma room since 2026-12-16 (#6491, §28,
+      `EvensongScene`); A4-7c is still told over its painting in the
+      square until #6493 moves it onto the map. The hill (A4-6b,
       A4-6c's second half) was told over `hill-dusk` too until 2026-12-14;
       it is the square's own hill now, the set from A1-6 (item 13, #6735,
       `hill-set.ts`).
@@ -2217,6 +2221,21 @@ section is what the build says now, scene by scene.
   (`pecharunt.first.farewell.5b`); at the Return they have
   (`return.dance.1`, "I kept your dance going"); and in Evensong the
   Partner does it at Slurpuff's bun (`evensong.lane.1b`, `.1c`).
+  - **Staged** (2026-12-15): every one of those moments plays the one
+    choreography (`little-dance.ts`, `CutsceneDirector.dance`, a Keeper
+    scene's `{ dance }`), on the line that says it, and each scene declares
+    `LITTLE_DANCE_ANIMATIONS` for whoever dances. The hop stand-ins are
+    gone. The café and the Kecleon dinner stage the hero for it (the dinner
+    now sits the pair at the table in front of the stall); the grief talk's
+    dance stops halfway (`halfway`: the first held step, then still); the
+    crossing's remembered shape does it in its chair; Calyrex's meal and the
+    crossing reply "(Do the little dance.)" have the hero do it on the
+    floor; and Evensong stands the pair on its painting's lane, clear of the
+    lamps, for the Partner's. Under Reduce motion each is the two-step
+    alone. **Behavior (decided)**: at the festival the Partner's "badly" is
+    two rounds and a stumble, a third round that breaks off after its first
+    step (`ACT4_PARTNER_DANCE`), not the plain dance, so the line is seen
+    and not only read.
 
 **Scene by scene** (the story browser's points on 2026-11-29):
 
@@ -2744,6 +2763,59 @@ Eleven pieces closed #6496, each its own ticket and pull request; §15 item
   lantern per account, one word from a closed list, anonymous to others)
   are that doc's §10, approved by merging it.
 
+## §28 Evensong, the district (#6491, 2026-12-16)
+
+A4-7c's closing line, "Evensong stays on the map as a visitable district
+(a Zosma room), the tower playing at every dusk", is built.
+
+- **The map.** `EVENSONG_MAP` (`region-maps.ts`, in `REGION_MAPS`) on the
+  painting `feature/region/evensong.png` and `maps/region-evensong.json`
+  (`docs/reference/region-paintings/`), walked by `EvensongScene`
+  (`Scenes.RegionEvensong`, a lazy region chunk). The lane comes in from the
+  square on the left.
+- **The room.** Its presence is a `zone` with `zoneId` `region:evensong`,
+  which the world contract already listed, so strangers on the map are its
+  room's. Its name, "Evensong", is `story.region.evensong.name`, read by the
+  party card, the world roster and the loading curtain through
+  `story-places.ts`, since Evensong is no `REGIONS` row.
+- **The people.** Slurpuff at the bakery door, someone small (a Togekiss
+  now, §17 Q1) on the blue step, Whiscash by the river and Chime at the
+  tower's door, two lines each (`story.region.evensong.*`), and one of the
+  door lamps to read. The Darkrai on the hill road is not staged.
+- **The lamps.** Eight: one beside each door of the lane's two rows and the
+  tower's two lanterns, painted on the art and lit by the town's
+  `LampLightLayer` (`EVENSONG_LAMPS`).
+- **The song.** `DistrictDescriptor.duskBgm`, read by `placeTrackAt`:
+  "Goodnight" in the lighting clock's dusk phase (19:00 to 21:00 New York
+  time), "At the End of the Day" by day, Night Town after dark.
+
+### Behavior (decided)
+
+- **A story place, not a region.** Evensong has no dungeons and no
+  postings, so it has no board, no trailhead and no Spring, and no row on
+  the gate's region strip. `RegionMapDef.board` and `.trailhead` are
+  optional for it; every `REGIONS` map still keeps both.
+- **Lamps follow the sky, not the beat.** They light one by one on each
+  lamp's own seeded dusk threshold (door by door, the same on every
+  client), burn through the night and are out by day; a player with
+  Always daytime sees them out. There is no pre-epilogue Evensong, so no
+  beat gates them.
+- **Dusk is the tower's.** The dusk track is a map's own track like the
+  night one: a standing map crossfades into and out of it, and a story
+  score or an ambient bed is never interrupted by it. A map with neither
+  track does not poll the hour.
+- **The night is the town's.** After dusk Evensong plays Night Town, as
+  the square and the camps do; the evening theme is the scene's opening
+  track, kept for the day.
+- **Collision, widened.** The mask's lane was 24px, but the emitter's 8px
+  cells cut it to 16px, one feet box, at three houses. The mask's
+  rows 168 to 175 are walkable from x 128 to 536 now (the bottoms of the
+  bench and barrels), and the spawn point moved from y 196 to 188, off
+  the lane's south edge.
+- **Names stay species names.** The prompt and the dialog name Chime and
+  someone small by species ("Chimecho", "Togekiss"), as every townsfolk
+  is; their lines carry who they are.
+
 ## Open items
 
 Checked against the code on 2026-12-12; the #6496 and lantern wall rows on
@@ -2762,8 +2834,12 @@ whether to keep it is the owner's question in doc 68's Open items (#5072).
 - #6490 done **Quests gated on a beat** (item 16): `requires.beat`, and
   Lastlight's own board (a station, `board: 'lastlight'`), where
   `loyal-three-rumor` and `loyal-three-hunt` are posted from A4-2a.
-- #6491 **Evensong as a visitable district and Zosma room** (item 14), with
-  the region maps' world rooms.
+- #6491 done **Evensong as a visitable district and Zosma room** (item 14,
+  §28): `EvensongScene` on the walkable painting, its room
+  `region:evensong`, the lamps at the doors and "Goodnight" at every dusk.
+  How a player gets there is rr8's; until then the dev hook
+  `__pmdTestApi.enterRegion('EvensongScene')` walks in. Moving A4-7c onto
+  the map is #6493.
 - #6493 **Sets now told over paintings** (items 13, 14, 20): the Chasm's
   Stellar-Lamp-lit floors (the graypatch floors, B25F to B39F, are built:
   `descent-silence.ts`). The hill is A1-6's set and the guild hall is the

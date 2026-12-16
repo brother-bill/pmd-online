@@ -17672,6 +17672,29 @@
                     "name": "Brass Telescope"
                 }
             },
+            "evensong": {
+                "name": "Evensong",
+                "slurpuff": {
+                    "1": "You're hungry for something warm. A bun, sugar on top. I could smell it on you from the door.",
+                    "2": "I'm too old to open. I open anyway. The new oven's lit every morning. Nobody remembers lighting it."
+                },
+                "small": {
+                    "1": "Evening. There's room on the step, if you want it. Same step.",
+                    "2": "I used to wait here for the song. Now I just sit and listen for it. Every dusk. Same step."
+                },
+                "whiscash": {
+                    "1": "Ho ho. I come up the river most evenings now. She used to sit just about here.",
+                    "2": "The water's the same water. Ho ho. It's the only thing in town that didn't get old."
+                },
+                "chime": {
+                    "1": "(a soft chime) I go up at dusk and sing it. One, two, three verses. Then the town goes to bed. Good.",
+                    "2": "Every lamp in the lane has a name on it. I count them before I sing. All of them. Every evening."
+                },
+                "lamp": {
+                    "1": "An iron lamp by a dark door, a name painted small on its glass. The guild lit one for every name that is gone.",
+                    "name": "Door Lamp"
+                }
+            },
             "halfturn": {
                 "sundial": {
                     "1": "A stone sundial in the middle of the square. Its shadow points at four. The sun is overhead.",

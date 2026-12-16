@@ -2624,9 +2624,10 @@ export const BALANCE = {
     },
 
     /**
-     * A town map's night track (`DistrictDescriptor.nightBgm`, the square and
-     * the base camp): how often a standing map checks the lighting clock's
-     * phase, and the crossfade when night falls or ends under the player.
+     * A town map's night or dusk track (`DistrictDescriptor.nightBgm`, the
+     * square and the base camp; `duskBgm`, Evensong's tower): how often a
+     * standing map checks the lighting clock's phase, and the crossfade when
+     * its phase begins or ends under the player.
      */
     nightMusic: {
         checkMs: 5_000,

@@ -1,7 +1,8 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 
 /**
- * The scene key of every region map (`RegionDef.mapSceneKey`). The gate's
+ * The scene key of every region map (`RegionDef.mapSceneKey`, and
+ * Evensong's, a story place with no `REGIONS` row). The gate's
  * **Visit [region]** hands the square one of these, and the square goes
  * there behind the curtain (`BaseScene.transitionToLazy`); the classes are
  * in the scene catalog (`shell/game-scenes.ts`), each a lazy chunk.
@@ -13,6 +14,7 @@ export const REGION_SCENE_KEYS: ReadonlySet<string> = new Set<string>([
     Scenes.RegionObservatory,
     Scenes.RegionHarrowfield,
     Scenes.RegionLastlight,
+    Scenes.RegionEvensong,
 ]);
 
 /** True for a key that names a region map's scene. */

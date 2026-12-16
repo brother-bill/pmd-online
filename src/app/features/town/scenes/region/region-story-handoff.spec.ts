@@ -14,7 +14,7 @@ import { fakeCrashReports } from '../../../../../testing/fake-crash-reports';
 import { regionStoryScript, regionStoryStaging, regionTellingDouble } from '../../../../../testing/region-story-staging.fake';
 import type { RegionStoryContext } from './region-story-staging';
 import { HARROWFIELD_MAP, REGION_MAPS, SALTLIGHT_MAP, SKYREACH_MAP } from './region-maps';
-import { HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene, TemporalSummitScene } from './region.scene';
+import { EvensongScene, HalfturnScene, HarrowfieldScene, LastlightScene, ObservatoryScene, SaltlightScene, SkyreachStepsScene, TemporalSummitScene } from './region.scene';
 import { STORY_SETS } from './story-sets';
 import { REFUSAL_CHOICE } from '../hub-world/act3-square-cutscenes';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
@@ -468,6 +468,7 @@ describe('the region tells a handed-over scene', () => {
             [Scenes.RegionHarrowfield, HarrowfieldScene],
             [Scenes.RegionLastlight, LastlightScene],
             [Scenes.SetTemporalSummit, TemporalSummitScene],
+            [Scenes.RegionEvensong, EvensongScene],
         ] as const;
         for (const [key, scene] of scenes) {
             for (const beat of Object.keys(REGION_STORIES) as RegionStoryBeat[]) {

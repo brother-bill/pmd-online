@@ -48,7 +48,7 @@ describe('region map stations are reachable on foot (doc 68 §5)', () => {
             const stations = stationsOf(region);
             const targets: PromptTarget[] = stations.map(station => ({ key: station.key, ...ground.anchors.get(station.anchor)! }));
             /** A station stood on open ground: every one but a board the painting shows. */
-            const standsInOpen = (key: string) => !(key === 'board' && region.board.painted);
+            const standsInOpen = (key: string) => !(key === 'board' && region.board?.painted);
 
             it('stands every station on its map\'s own point', () => {
                 for (const station of stations) {

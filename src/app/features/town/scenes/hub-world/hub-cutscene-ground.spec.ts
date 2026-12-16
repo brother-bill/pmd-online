@@ -53,14 +53,13 @@ const CASES = SQUARE_CASES;
 
 /**
  * Every scene the square plays with a stage, by name, and whether it stages
- * anyone. One that does not (the Kecleon dinner reacts over the brothers' own
- * station NPCs, which stand where the map puts them) is here so that the day
- * it gains a walking cast, that cast is held to the same ground. `still`: it
- * stages a cast that never walks (A3-0a stands each brother on the other's
- * post, which is a skip, not a walk), so only where they stand is judged.
+ * anyone. `still`: it stages a cast that never walks (A3-0a stands each
+ * brother on the other's post, which is a skip, not a walk; the Kecleon
+ * dinner sits the pair at the table in front of the stall and reacts over
+ * the brothers' own station NPCs), so only where they stand is judged.
  */
 const SCENES: Record<string, { stages: boolean; still?: true; play: (ctx: Record<string, unknown>) => Promise<unknown> }> = {
-    'A2-5e the Kecleon brothers\' dinner': { stages: false, play: ctx => playKecleonDinner(ctx as unknown as Act2SquareContext) },
+    'A2-5e the Kecleon brothers\' dinner': { stages: true, still: true, play: ctx => playKecleonDinner(ctx as unknown as Act2SquareContext) },
     'A3-0a the square skips (each brother at the other\'s counter)': {
         stages: true,
         still: true,
@@ -276,6 +275,8 @@ describe('every staged cast is audited', () => {
         'features/town/scenes/hub-world/charter-cutscene.ts',
         'features/town/scenes/hub-world/jirachi-week-cutscene.ts',
         'features/town/scenes/hub-world/festival-push-cutscene.ts',
+        // The pair at the Kecleon dinner's table (A2-5e), seated: `SCENES` above plays it.
+        'features/town/scenes/hub-world/act2-kecleon-dinner.ts',
         // A1-6's evening hill (`playVignetteBell`), the set A4-6b and the Return's hill sit on too.
         'features/town/scenes/hub-world/hill-set.ts',
         'features/story/lib/reward-scene.ts',
