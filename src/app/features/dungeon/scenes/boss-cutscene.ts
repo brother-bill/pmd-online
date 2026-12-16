@@ -196,9 +196,9 @@ export interface BossEncounterContext extends BossCutsceneContext {
      */
     placeSound?: Pick<AmbienceService, 'play' | 'stop'>;
     /**
-     * Players playing now, for the sky of wells' online pulses (a Keeper
-     * `{ sky }`, doc 70 §9, `sky-of-wells.ts`): read each frame while the sky
-     * is up. Null when it is not known (offline, api-time could not count,
+     * Players who played today (else playing now), for the sky of wells'
+     * online pulses (a Keeper `{ sky }`, doc 70 §9, `sky-of-wells.ts`): read
+     * each frame while the sky is up. Null when it is not known (offline, api-time could not count,
      * a build with no server). Absent (a stand-in context): the authored sky.
      */
     skyPulses?(): number | null;
