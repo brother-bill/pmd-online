@@ -20,7 +20,7 @@ import { bossWaveId, bossWaveOf, bossWavePlan, waveFall, type BossWavePlan } fro
 import type { BossEncounterScript, BossVisit, EncounterMemory } from '../config/boss-encounters.config';
 import { tileToWorld } from '../../../shared/config/dungeon-grid/dungeon.config';
 import { DungeonConfig } from '../../../shared/lib/floor-generator/tile-config';
-import { bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
+import { bossFixedKit, bossHearsPerishSong, bossUsesLevelKit, dungeonName, type BossScript, type DungeonDef } from '../../../shared/config/dungeon-registry';
 import { heldBonuses } from '../lib/turn-system/held-item-gate';
 import { BOSS_BATTLE_BGM, BOSS_CUTSCENE_BGM, bossFightTrack, bossIntroRow, bossIntroTrack, bossOutroTrack } from '../../../shared/config/music-registry';
 import { PIT_BOSS_INTERVAL, PIT_ID } from '../../../shared/config/pit-config';
@@ -1322,7 +1322,8 @@ export class BossFloor {
         // Swarms keep the level-appropriate kit — two Hyper Fang Bidoofs
         // would end a fresh starter — and so does a guardian held to its
         // level kit, the moves its modern level-up list teaches by its level
-        // (`bossUsesLevelKit`: Frosty Forest's Articuno, Mt. Blaze's Moltres,
+        // (`bossUsesLevelKit`: Frosty Forest's Articuno, Mt. Blaze's Moltres),
+        // or to a kit its registry row names in its place (`bossFixedKit`:
         // Western Cave's Mewtwo); other lone
         // guardians fight with their real moves, capped at the same tier the
         // AI is allowed to select.
@@ -1330,9 +1331,11 @@ export class BossFloor {
             ? BALANCE.raidBossMoveBpCap
             : Math.max(BALANCE.bossMoveBpCap, getEnemyBpCap(this.host.run.dl()));
         const levelKit = bossUsesLevelKit(def.boss, { crew: !!crew, raid: isRaid, pit: this.host.run.isPit() });
-        const movesFor = (species: string) => levelKit
-            ? getDefaultMoveset(species, level)
-            : getBossMoveset(species, level, 9, bossBpCap);
+        const movesFor = async (species: string): Promise<string[]> => {
+            if (!levelKit) return getBossMoveset(species, level, 9, bossBpCap);
+            const named = bossFixedKit(def.boss, species);
+            return named ? [...named] : getDefaultMoveset(species, level);
+        };
         // A story crew member with a fixed kit (`StoryRunCrewMember.moves`,
         // Chime's Heal Bell) fights with it as given, keyed by its slot so a
         // second body of the same species keeps the generic kit.

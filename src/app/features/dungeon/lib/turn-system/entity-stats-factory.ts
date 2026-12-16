@@ -310,8 +310,9 @@ export async function getWildMoveset(
  * a Lv-9 Articuno flailing with 40-BP filler. Pads from the level moveset
  * when fewer than 4 qualify. A guardian the registry holds to its level kit
  * (`BossDef.kit`: Frosty Forest's Articuno since 2026-12-06, Mt. Blaze's
- * Moltres and Western Cave's Mewtwo since 2026-12-09) never comes here: the
- * boss floor asks `bossUsesLevelKit` first.
+ * Moltres since 2026-12-09) or to a named one (Western Cave's Mewtwo, its
+ * Explorers kit since 2026-12-16) never comes here: the boss floor asks
+ * `bossUsesLevelKit` first.
  */
 export async function getBossMoveset(
     speciesName: string,

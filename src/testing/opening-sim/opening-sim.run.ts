@@ -15,6 +15,10 @@
  * OPENING_SIM_LEVEL starts every team at that level instead of a new save's
  * (the "tutorial played" rows keep only the haul's bag): the level a player
  * walks into the second or third dungeon with, read off the first one's table.
+ * OPENING_SIM_BOSS_HP_SCALE puts a what-if scale on a lone boss's HP in place
+ * of `BALANCE.openingBossHpScale`, and OPENING_SIM_BOSS_KIT a what-if kit on
+ * the guardian in place of its registry row's (`level`, or a comma list of
+ * moves: "Disable,Confusion,Barrier").
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -39,6 +43,13 @@ const PAIR = env['OPENING_SIM_PAIR'] ? Number(env['OPENING_SIM_PAIR']) : undefin
 const PARTNER_STEP = Number(env['OPENING_SIM_PARTNER_STEP'] ?? 1);
 const OUT = resolve(env['OPENING_SIM_OUT'] ?? 'node_modules/.cache/opening-sim');
 const START_LEVEL = env['OPENING_SIM_LEVEL'] ? Number(env['OPENING_SIM_LEVEL']) : undefined;
+const BOSS_HP_SCALE = env['OPENING_SIM_BOSS_HP_SCALE'] ? Number(env['OPENING_SIM_BOSS_HP_SCALE']) : undefined;
+const BOSS_KIT_ENV = env['OPENING_SIM_BOSS_KIT'];
+const BOSS_KIT: 'level' | readonly string[] | undefined = !BOSS_KIT_ENV
+    ? undefined
+    : BOSS_KIT_ENV === 'level'
+      ? 'level'
+      : BOSS_KIT_ENV.split(',').map(m => m.trim()).filter(Boolean);
 
 const STARTERS = [...new Set(Object.values(QUIZ_CONFIG.nature_to_pokemon).flat())].sort();
 
@@ -87,7 +98,7 @@ describe('opening-dungeon sim', () => {
             };
             const play = async (condition: string, starter: string, players: SimPlayer[], useItems: boolean, k: string) => {
                 for (let i = 0; i < RUNS; i++) {
-                    const r = await new OpeningRunSim({ dungeonId: id, seed: seed++, players, useItems, met: MET, pairChance: PAIR, floorLevel: FLAT || EASE ? flat : undefined }).run();
+                    const r = await new OpeningRunSim({ dungeonId: id, seed: seed++, players, useItems, met: MET, pairChance: PAIR, floorLevel: FLAT || EASE ? flat : undefined, bossHpScale: BOSS_HP_SCALE, bossKit: BOSS_KIT }).run();
                     const s = byStarter.get(starter) ?? new Map<string, Cell>();
                     byStarter.set(starter, s);
                     const c = s.get(condition) ?? cell();
@@ -117,7 +128,11 @@ describe('opening-dungeon sim', () => {
             }
             const floorLevels = Array.from({ length: floors }, (_, i) => (FLAT || EASE ? flat : dungeonEnemyLevel)(def, i + 1));
             const lines: string[] = [];
-            lines.push(`## ${def.displayName} (${EASE ? `what-if ease ${EASE.join(',')}` : FLAT ? 'ramp without the ease' : 'as shipped'}): floors Lv ${floorLevels.join(' / ')}, boss Lv ${dungeonBossLevel(def)}${START_LEVEL ? `, teams start at Lv ${START_LEVEL}` : ''}`);
+            const bossWhatIf = [
+                BOSS_HP_SCALE === undefined ? '' : `, what-if boss HP scale ${BOSS_HP_SCALE}`,
+                BOSS_KIT === undefined ? '' : `, what-if boss kit ${BOSS_KIT === 'level' ? 'level' : BOSS_KIT.join(' / ')}`,
+            ].join('');
+            lines.push(`## ${def.displayName} (${EASE ? `what-if ease ${EASE.join(',')}` : FLAT ? 'ramp without the ease' : 'as shipped'}): floors Lv ${floorLevels.join(' / ')}, boss Lv ${dungeonBossLevel(def)}${START_LEVEL ? `, teams start at Lv ${START_LEVEL}` : ''}${bossWhatIf}`);
             lines.push('');
             lines.push(`${RUNS} seeded runs per starter and partner pair (solo) or per starter pair (party). Deaths are the share of all runs that ended on that floor (B = the boss floor).`);
             lines.push('');
