@@ -3,8 +3,8 @@ import type { StatID } from '@pkmn/data';
 import {
     eosAbilities,
     getPMDSpecies,
-    pmdDefaultMoveset,
-    pmdLevelUpMoves,
+    defaultMovesetFrom,
+    levelUpLearnset,
     rollEosMoveset,
     DEFAULT_PMD_STAT_STAGES,
     pmdGenerations as gens,
@@ -14,7 +14,7 @@ import {
 import { KECLEON_SPECIES } from '../../../../shared/config/shops/kecleon-shop.config';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { traversalFor } from './terrain-traversal';
-import { filterImplementedMoves, isMoveImplemented } from './move-support';
+import { isMoveImplemented } from './move-support';
 import type { EntityStats } from './entity-types';
 import { applyIqStatSkills } from './iq-skills';
 
@@ -250,91 +250,38 @@ export function createKecleonStats(): EntityStats {
 }
 
 /**
- * Get the default moveset for a Pokemon species at a given level.
- * Uses @pkmn/data learnsets to find level-up moves the Pokemon would know.
- * Returns the last 4 moves learned at or below the given level.
+ * A species' level-up list, cut to the moves this engine implements: the
+ * one source every dungeon reader of level-up moves shares (#6785). The list
+ * is `levelUpLearnset`'s, the newest generation that teaches the species
+ * anything by level, for every species (the Explorers of Sky table and the
+ * mixed-generation @pkmn walk are gone from here). An unimplemented move is
+ * cut BEFORE any slot is picked (no-mislabel rule, move-support.ts), so it
+ * never takes a slot or leaves one empty. Empty when the dex does not know
+ * the species.
+ */
+async function implementedLevelUpList(speciesName: string, genNum: number): Promise<[number, string][]> {
+    try {
+        const list = await levelUpLearnset(speciesName, genNum);
+        // `filterImplementedMoves`' predicate, applied to the rows so each keeps its level.
+        return list.filter(([, move]) => isMoveImplemented(move, genNum)).map(([lv, move]) => [lv, move]);
+    } catch {
+        return [];
+    }
+}
+
+/**
+ * The default moveset for a species at a level: the most recently learned
+ * distinct implemented level-up moves at or below it, up to four
+ * (`defaultMovesetFrom` over `implementedLevelUpList`). Tackle when the
+ * species knows nothing by this level.
  */
 export async function getDefaultMoveset(
     speciesName: string,
     level: number,
     genNum = 9,
 ): Promise<string[]> {
-    // PMD-authentic starting moveset (gen 1-4) wins; null → @pkmn (gen 5+).
-    // Unimplemented moves (no-mislabel rule, move-support.ts) never get
-    // offered — an emptied set falls back to Tackle like a missing one.
-    const eos = pmdDefaultMoveset(speciesName, level);
-    if (eos) {
-        const kept = filterImplementedMoves(eos, genNum);
-        return kept.length > 0 ? kept : ['Tackle'];
-    }
-
-    const gen = gens.get(genNum);
-
-    try {
-        const learnset = await gen.learnsets.get(speciesName);
-        if (!learnset?.learnset) return ['Tackle'];
-
-        // Collect level-up moves at or below the entity's level
-        const levelMoves: { name: string; learnLevel: number }[] = [];
-
-        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
-            for (const source of sources) {
-                // Format: "9L15" = Gen 9, Level 15
-                const match = source.match(/^\d+L(\d+)$/);
-                if (match) {
-                    const learnLevel = parseInt(match[1], 10);
-                    if (learnLevel <= level) {
-                        const moveData = gen.moves.get(moveId);
-                        if (moveData) {
-                            levelMoves.push({ name: moveData.name, learnLevel });
-                        }
-                    }
-                    break; // Only need one level-up source per move
-                }
-            }
-        }
-
-        // Sort by learn level ascending, take the last 4 IMPLEMENTED moves
-        // (most recently learned; unimplemented ones are never offered)
-        levelMoves.sort((a, b) => a.learnLevel - b.learnLevel);
-        const implemented = filterImplementedMoves(
-            levelMoves.map(m => m.name),
-            genNum,
-        );
-        if (implemented.length === 0) return ['Tackle'];
-        return implemented.slice(-4);
-    } catch {
-        return ['Tackle'];
-    }
-}
-
-/**
- * The implemented level-up moves a species learns, ascending by level, from
- * the same source `getDefaultMoveset` reads: the EoS table for generations
- * 1-4, @pkmn's level-up learnset otherwise (its first level-up source per
- * move). Empty when neither knows the species.
- */
-async function implementedLevelUpList(speciesName: string, genNum: number): Promise<[number, string][]> {
-    const eos = pmdLevelUpMoves(speciesName);
-    if (eos) return eos.filter(([, move]) => isMoveImplemented(move, genNum)).map(([lv, move]) => [lv, move]);
-    const gen = gens.get(genNum);
-    try {
-        const learnset = await gen.learnsets.get(speciesName);
-        const out: [number, string][] = [];
-        for (const [moveId, sources] of Object.entries(learnset?.learnset ?? {})) {
-            for (const source of sources) {
-                const match = source.match(/^\d+L(\d+)$/);
-                if (!match) continue;
-                const move = gen.moves.get(moveId);
-                if (move && isMoveImplemented(move.name, genNum)) out.push([parseInt(match[1], 10), move.name]);
-                break;
-            }
-        }
-        // Stable: moves learned at one level keep the learnset's order.
-        return out.sort((a, b) => a[0] - b[0]);
-    } catch {
-        return [];
-    }
+    const moves = defaultMovesetFrom(await implementedLevelUpList(speciesName, genNum), level);
+    return moves.length > 0 ? moves : ['Tackle'];
 }
 
 /**

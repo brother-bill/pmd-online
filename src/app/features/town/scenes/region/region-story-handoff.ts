@@ -2,6 +2,7 @@ import { Scenes } from '../../../../shared/enums/scenes';
 import { ACT3_BEATS } from '../../../story/lib/campaigns/act3.campaign';
 import { ACT4_BEATS } from '../../../story/lib/campaigns/act4.campaign';
 import type { NorthDragon } from '../hub-world/act3-north-cutscenes';
+import { REFUSAL_WELL_LINES, type WellReply } from '../hub-world/act3-square-cutscenes';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
 import { isRecord } from '../../../../shared/lib/util/is-record';
 import { isDirection8 } from '../../../../shared/lib/grid/heading';
@@ -25,6 +26,10 @@ import { REGION_PAINTINGS, type RegionMapScene } from './region-paintings';
  *   not there to stand on (`waitsForPainting`): the player never sees the
  *   flat missing-painting stand-in in a story moment. Once told, the player
  *   goes back to where they stood at home (`back`).
+ * - A3-2a, the Hour Before: the square to the Temporal Tower summit, a story
+ *   set (`story-sets.ts`, doc 70 §14.1) rather than a region, told as the
+ *   painted ones are. The set records the refusal the scene was answered
+ *   with before its beat.
  *
  * Its own small file so the square and the Landing (in the main bundle) can
  * build the transition data without pulling the region chunk in with it.
@@ -43,6 +48,16 @@ export interface CharizardGoesStory {
     dragon: NorthDragon;
 }
 
+/**
+ * The Hour Before (A3-2a): what the hero said at the well (`well-reply`,
+ * A2-5d), which labels the refusal's middle option and leaves it out when
+ * the save never answered it.
+ */
+export interface HourBeforeStory {
+    beat: typeof ACT3_BEATS.offer;
+    wellReply: WellReply | null;
+}
+
 /** The scenes that carry nothing but their beat. */
 export type PlainRegionStoryBeat =
     | 'act2.saltlight'
@@ -54,12 +69,12 @@ export type PlainRegionStoryBeat =
     | typeof ACT4_BEATS.masks;
 
 /** One region story, by its beat. */
-export type RegionStory = LongWalkStory | CharizardGoesStory | { beat: PlainRegionStoryBeat };
+export type RegionStory = LongWalkStory | CharizardGoesStory | HourBeforeStory | { beat: PlainRegionStoryBeat };
 
 export type RegionStoryBeat = RegionStory['beat'];
 
 export interface RegionStoryRow {
-    /** The region map that tells it. */
+    /** The region map (or story set) that tells it. */
     scene: RegionMapScene;
     /** True when the player goes back home once it is told; false when they stay on the region. */
     returns: boolean;
@@ -82,6 +97,7 @@ export const REGION_STORIES: Readonly<Record<RegionStoryBeat, RegionStoryRow>> =
     [ACT3_BEATS.charizardGoes]: { scene: Scenes.RegionObservatory, returns: true, waitsForPainting: true },
     [ACT4_BEATS.lastlight]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
     [ACT4_BEATS.masks]: { scene: Scenes.RegionLastlight, returns: true, waitsForPainting: true },
+    [ACT3_BEATS.offer]: { scene: Scenes.SetTemporalSummit, returns: true, waitsForPainting: true },
 };
 
 /** The CDN path of the painting a region story stands on. */
@@ -122,6 +138,7 @@ export function regionStoryHandOffData(handOff: RegionStoryHandOff): { from: 'ga
 function copyStory(story: RegionStory): RegionStory {
     if (story.beat === ACT3_BEATS.longWalk) return { beat: story.beat, night: story.night, tookEmber: story.tookEmber };
     if (story.beat === ACT3_BEATS.charizardGoes) return { beat: story.beat, dragon: story.dragon };
+    if (story.beat === ACT3_BEATS.offer) return { beat: story.beat, wellReply: story.wellReply };
     return { beat: story.beat };
 }
 
@@ -167,6 +184,11 @@ function readStory(story: unknown): RegionStory | null {
     if (beat === ACT3_BEATS.charizardGoes) {
         const { dragon } = story;
         return dragon === 'reshiram' || dragon === 'zekrom' ? { beat, dragon } : null;
+    }
+    if (beat === ACT3_BEATS.offer) {
+        const { wellReply } = story;
+        if (wellReply === null) return { beat, wellReply };
+        return (REFUSAL_WELL_LINES as readonly unknown[]).includes(wellReply) ? { beat, wellReply: wellReply as WellReply } : null;
     }
     if (beat !== ACT3_BEATS.longWalk) return { beat };
     const { night, tookEmber } = story;

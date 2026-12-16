@@ -9,16 +9,16 @@
  *
  * "Every move the game can use" is the union of:
  *
- *   - every species' level-up learnset through level 100: the EoS table
- *     (`pmd-learnset.generated.ts`) where it has the species, the @pkmn
- *     level-up sources otherwise, filtered by `filterImplementedMoves`. That
- *     is `relearnableMoves`, the shipped function, at MAX_LEVEL.
+ *   - every species' level-up learnset through level 100: its modern
+ *     level-up list (`levelUpLearnset`, the newest generation that teaches
+ *     it anything by level, #6785), filtered by `filterImplementedMoves`.
+ *     That is `relearnableMoves`, the shipped function, at MAX_LEVEL.
  *   - egg moves (`eggMovesFor`) and the TM discs in `ITEM_REGISTRY`.
  *   - enemy kits: `getDefaultMoveset(species, level)` over every spawn table
  *     at the levels a run spawns it (the main quest, story runs and
  *     descents, the weekly raids and the Pit), the boss kits
  *     (`getBossMoveset` at the boss-floor cap, or the default kit for a
- *     swarm or a guardian held to its EoS kit, as `boss-floor.ts` picks
+ *     swarm or a guardian held to its level kit, as `boss-floor.ts` picks
  *     through `bossUsesLevelKit`), and the dojo's bouts.
  *   - the starters and partners, by level 20: their level-5 default kit and
  *     every level-up move through level 20.
@@ -135,7 +135,7 @@ export function runKits(shape: RunShape): KitRequest[] {
 
 /**
  * A boss floor's bodies (`BossFloor`'s `movesFor`): a swarm (`count` above
- * one) or a guardian held to its EoS kit keeps the level kit
+ * one) or a guardian the registry holds to it keeps the level kit
  * (`bossUsesLevelKit` says which), a lone guardian fights with
  * `getBossMoveset` at the cap. `species` is one body per slot (a crew), or
  * each forme of a `phases` boss.
@@ -974,8 +974,8 @@ export function renderAudit(rows: readonly MoveRow[], tracking: AuditTracking = 
     lines.push('The table behind [doc 83](83-move-balance.md): each move any route reaches, the');
     lines.push('doc-83 categories `getMoveMechanics` puts it in, where its fields come from, who');
     lines.push('uses it, and what could go wrong with it. The routes are every species\' level-up');
-    lines.push('learnset (`relearnableMoves` at level 100, which is the EoS table, then @pkmn, then');
-    lines.push('`filterImplementedMoves`), egg moves, TM discs, the enemy kits of every spawn table');
+    lines.push('learnset (`relearnableMoves` at level 100: the newest generation\'s level-up list,');
+    lines.push('then `filterImplementedMoves`), egg moves, TM discs, the enemy kits of every spawn table');
     lines.push('at every level a run spawns it (main quest, story runs and descents, weekly raids,');
     lines.push('the Pit), the boss kits, the dojo\'s bouts, and the starters and partners by level 20.');
     lines.push('');
