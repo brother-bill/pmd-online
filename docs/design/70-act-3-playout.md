@@ -1393,14 +1393,18 @@ Still owed (everything below is staged on the square or over a painting):
   ended, on a first visit and a revisit alike: a camera ColorMatrix
   `negative()` over the arena (a flat violet wash without WebGL), the view
   turned 90° at two thirds of Giratina's HP and 180° at one third, turning
-  back to 0° on the last hit, and the paper lantern and the door
+  back to 0° on the last hit, and the paper lanterns and the door
   (`Lantern_Paper.None`, `Door_Dusk.None`) hanging in the walls' dark,
-  swinging slowly. The direction pressed turns with the view, so "up" walks
-  up the screen (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion
-  the view never turns and the props hang still; only the colors change.
-  Each client turns its own view from its own board's HP: nothing goes on
-  the wire. The kite, the teapot and the swing have no art, and stay in
-  the narrator's line.
+  swinging slowly. Since 2026-12-16 the kite and the teapot hang there too,
+  from the furniture pack's objects sheet as the lantern is (furniture
+  `Toys_Kite`, `Extra_Teapot`), every prop's whole drawn extent off the
+  room and its one-tile wall. The swing, the one hanging thing with no
+  art, is ordered in `docs/art/orders/2026-12-16-inverted-arena-swing.md`.
+  The direction pressed turns with the view, so "up" walks up the screen
+  (`DungeonPlayer.setViewQuarterTurns`). Under Reduce motion the view
+  never turns and the props hang still; only the colors change. Each
+  client turns its own view from its own board's HP: nothing goes on the
+  wire. The swing stays in the narrator's line until its art lands.
 - **Sky of wells** (item 12): since 2026-12-14 a layer drawn in code
   (`features/dungeon/scenes/sky-of-wells.ts`), raised in Arceus's scene by
   a block-local `{ sky }` direction: `wells` on the narrator's "The night
@@ -2352,8 +2356,9 @@ question in doc 68's Open items (#5072).
   its upload, the summit since 2026-12-16), and the sky of wells'
   online pulses (the sky itself is drawn since 2026-12-14,
   `sky-of-wells.ts`). Giratina's arena (item 11) is turned and inverted
-  since 2026-12-14; of its hanging things only the kite, the teapot and
-  the swing are left, for want of art.
+  since 2026-12-14; of its hanging things only the swing is left, for
+  want of art (#6904, ordered in
+  `docs/art/orders/2026-12-16-inverted-arena-swing.md`).
 - #6494 done **Keeper staging** (items 3, 4, 8, 14): Chime's chain glow and
   Heal Bell moveset, Palkia's arrival (a flash and an unfold), Alakazam cut
   off mid-line, and the square's rare repeat stutter until A3-2a, all built
