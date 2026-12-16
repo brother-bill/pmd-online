@@ -1485,3 +1485,66 @@ export function abilityInnardsOut(
     const innards = held(holder, 'knockoutHurtsAttacker');
     return innards ? { ability: innards.name, damage: hpBefore } : undefined;
 }
+
+/*
+ * Floor entry and travel speed (#6486, part 10): Quick Feet, Slow Start,
+ * Intrepid Sword, Dauntless Shield and Supersweet Syrup
+ * (pmd-ability-effects.ts, "Floor entry and travel speed").
+ */
+
+/**
+ * Quick Feet: the ability and the speed levels it holds `entity` faster by
+ * while `afflicted` (the caller's `hasAfflictingStatus`), or undefined when
+ * it holds none, or no rise is due. The status engine lays and lifts the
+ * change (`StatusEngine.syncAfflictedSpeed`). Reads no RNG.
+ */
+export function abilityAfflictedSpeed(
+    entity: DungeonEntity,
+    afflicted: boolean,
+): { ability: string; levels: number } | undefined {
+    const feet = held(entity, 'afflictedSpeedUp');
+    if (!feet) return undefined;
+    return { ability: feet.name, levels: afflicted ? feet.mechanic.levels : 0 };
+}
+
+/** Slow Start: the slow `entity` takes as it arrives on a floor, or undefined. Reads no RNG. */
+export function abilityFloorEntrySlow(entity: DungeonEntity): { ability: string; turns: number } | undefined {
+    const slow = held(entity, 'floorEntrySlow');
+    return slow ? { ability: slow.name, turns: slow.mechanic.turns } : undefined;
+}
+
+/**
+ * Intrepid Sword, Dauntless Shield: the stat rises `entity` makes as it
+ * arrives on a floor, for the caller to apply through the stage path.
+ * Reads no RNG.
+ */
+export function abilityFloorEntryStages(entity: DungeonEntity): KnockoutStatChange[] {
+    const out: KnockoutStatChange[] = [];
+    for (const { name, mechanic } of mechanicsOf(entity)) {
+        if (mechanic.kind === 'floorEntryStatRise') out.push({ ability: name, stages: { [mechanic.stat]: 1 } });
+    }
+    return out;
+}
+
+/**
+ * Supersweet Syrup: the foe of `target` among `arrivals` whose ability, as
+ * it arrives on the floor, takes a stage of evasion off `target`, or
+ * undefined. A foe is a body on the other side (`isEnemy`), within the
+ * row's reach (Chebyshev); one drop however many of them hold it. Reads no
+ * RNG.
+ */
+export function abilityFloorEntryFoeDrop(
+    target: DungeonEntity,
+    arrivals: readonly DungeonEntity[],
+): (TeamAbility & { stages: Partial<Record<string, number>> }) | undefined {
+    if ((target.stats?.hp ?? 0) <= 0 || target.isDecoy) return undefined;
+    for (const holder of arrivals) {
+        if (holder.id === target.id || holder.isDecoy || (holder.stats?.hp ?? 0) <= 0) continue;
+        if (isEnemy(holder) === isEnemy(target)) continue;
+        const syrup = held(holder, 'floorEntryFoeDrop');
+        if (syrup && chebyshev(holder.position, target.position) <= syrup.mechanic.radius) {
+            return { holder, ability: syrup.name, stages: { [syrup.mechanic.stat]: -1 } };
+        }
+    }
+    return undefined;
+}

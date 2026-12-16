@@ -22,6 +22,17 @@ export interface TravelSpeedChange {
     stages: number;
     /** The holder's world ticks left before this change wears off. */
     turnsLeft: number;
+    /**
+     * The ability that laid it (#6486, part 10): Slow Start's timed slow, so
+     * it can be told from the rest, or Quick Feet's held rise.
+     */
+    ability?: string;
+    /**
+     * Never counts down (`turnsLeft` is not read): it lasts until its
+     * ability lifts it (`holdTravelSpeed`), or a wipe takes every change.
+     * Quick Feet's, for as long as the holder has a harmful status.
+     */
+    held?: boolean;
 }
 
 export interface EntityStatus {

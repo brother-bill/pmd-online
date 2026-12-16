@@ -12,6 +12,7 @@ import {
     abilityCuresInWeather,
     abilityEndTurnCureChance,
     abilityNamed,
+    abilityAfflictedSpeed,
     abilityStatusBleed,
     abilityStatusDuration,
     abilityBypassesScreens,
@@ -27,6 +28,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import { traversalOf, type TerrainTraversal } from './terrain-traversal';
 import type { GridPosition } from '../../../../shared/types/grid';
 import {
+    holdTravelSpeed,
     raiseTravelSpeedBase,
     tickTravelSpeedChanges,
     travelSpeedRestoredKey,
@@ -2014,6 +2016,8 @@ export class StatusEngine {
                 });
             }
         }
+        // Quick Feet: a harmful status on the holder moves it a level faster.
+        this.syncAfflictedSpeed(entity, addMessage);
         return true;
     }
 
@@ -2046,8 +2050,40 @@ export class StatusEngine {
      * does not own the body's statuses (a puppet's enemies).
      */
     tickTravelSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+        // Quick Feet's rise is checked again first: a status list written
+        // whole (a party sync, a floor's clear) never passes `apply` or
+        // `remove`, and a Wonder Tile wipes the rise with every other change.
+        this.syncAfflictedSpeed(entity, addMessage);
         const changed = tickTravelSpeedChanges(entity.stats);
         if (changed) addMessage?.(travelSpeedRestoredKey(changed), { name: who(entity) });
+    }
+
+    /**
+     * Quick Feet (#6486, part 10): hold the holder one level faster while it
+     * has a harmful status, and lift that when the last one goes, or when the
+     * ability is off (Gastro Acid). The rise is a HELD travel-speed change
+     * tagged with the ability (`holdTravelSpeed`), so it sits beside the
+     * timed ones and outlasts none of them. Called as a status lands
+     * (`apply`), as one comes off (`remove`), and on every speed tick. A
+     * party member's mirror is left to its own client. No RNG.
+     */
+    syncAfflictedSpeed(entity: DungeonEntity, addMessage?: AddMessage): void {
+        const stats = entity.stats;
+        if (!stats || entity.isRemotePeer) return;
+        const before = stats.travelSpeed ?? 1;
+        const feet = abilityAfflictedSpeed(entity, hasAfflictingStatus(entity));
+        for (const change of stats.travelSpeedChanges ?? []) {
+            if (change.held && change.ability && change.ability !== feet?.ability) {
+                holdTravelSpeed(stats, change.ability, 0);
+            }
+        }
+        if (feet) holdTravelSpeed(stats, feet.ability, feet.levels);
+        const after = stats.travelSpeed ?? 1;
+        if (after > before && feet) {
+            addMessage?.('dungeon.log.ability.movement-speed-up', { name: who(entity), ability: feet.ability });
+        } else if (after < before) {
+            addMessage?.(travelSpeedRestoredKey({ before, after }), { name: who(entity) });
+        }
     }
 
     private tickStatuses(
@@ -2553,6 +2589,7 @@ export class StatusEngine {
             entity.statuses = [];
             this.redrawIndicator(entity, []);
             for (const status of cleared) this.onRemoved?.(entity, status.type);
+            this.syncAfflictedSpeed(entity);
         }
     }
 
@@ -2587,6 +2624,9 @@ export class StatusEngine {
             entity.stats.statusRecovery = [...recovering, ...guarded.filter(g => !recovering.includes(g))];
         }
         this.onRemoved?.(entity, type);
+        // Quick Feet: the last harmful status gone takes its rise with it.
+        // Quietly: the cure's own line is the news.
+        if (!STATUS_META[type].beneficial) this.syncAfflictedSpeed(entity);
     }
 
     private rollDuration([min, max]: readonly [number, number]): number {

@@ -112,6 +112,9 @@ import {
     hasAbilityMechanic,
     abilityFaintStages,
     abilityKnockoutStages,
+    abilityFloorEntryFoeDrop,
+    abilityFloorEntrySlow,
+    abilityFloorEntryStages,
 } from './ability-engine';
 import {
     applyLevelUps,
@@ -212,7 +215,7 @@ import { RangeResolver, hiddenFromMove, passesWallCorner } from './range-resolve
 import { AreaHitPlayback, type ShownVitals } from './area-hit-playback';
 import { aoeHitStaggerMs } from './attack-timeline';
 import { combatSheetOf } from './combat-sheet';
-import { raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
+import { addTimedTravelSpeed, raiseTravelSpeedBase, resetTravelSpeed } from './travel-speed';
 import { predictStrikeVfx } from './predicted-strike';
 import { EnemySpawner } from './enemy-spawner';
 import type { SpawnOptions } from './enemy-spawner';
@@ -1666,6 +1669,7 @@ export class TurnEngine implements TurnEngineContext {
 
             this.applyFloorEntryPickup();
             this.applyScreenCleaner(this.everyoneOnFloor());
+            this.applyFloorEntryAbilities(this.everyoneOnFloor());
             this.applyHospitality();
         }
 
@@ -3405,8 +3409,11 @@ export class TurnEngine implements TurnEngineContext {
         this.enemies.push(enemy);
         this.ppTracker.initEntity(enemy.id, enemy.moves);
         // A Screen Cleaner that walks onto the floor mid-way clears it as
-        // one there from the start would (the main series' switch-in).
+        // one there from the start would (the main series' switch-in), and
+        // so do Slow Start, Intrepid Sword, Dauntless Shield and Supersweet
+        // Syrup.
         this.applyScreenCleaner([enemy]);
+        this.applyFloorEntryAbilities([enemy]);
         this.store.syncEntities(this.snapshotEntities());
         return true;
     }
@@ -7031,6 +7038,67 @@ export class TurnEngine implements TurnEngineContext {
                 name: who(cleaner),
                 ability: abilityNamed(cleaner, 'floorEntryClearScreens'),
             });
+        }
+    }
+
+    /**
+     * The abilities that act as their holder arrives on a floor (#6486, part
+     * 10; pmd-ability-effects.ts, "Floor entry and travel speed"): everyone,
+     * as a floor begins, or a late spawn as it lands. Slow Start lays its
+     * tagged slow, Intrepid Sword and Dauntless Shield raise a stage, and
+     * Supersweet Syrup takes a stage of evasion off each foe in its reach.
+     *
+     * Only the bodies this client owns are changed: its leader and local
+     * allies, and the enemies on the floor's authority (solo, or the floor
+     * host, which tells its party what landed on an enemy, as a move's
+     * change is told). A Syrup holder is looked for among every arrival, a
+     * party member's mirror included, so a teammate's Syrup reaches the
+     * host's foes, as Hospitality's heal reaches this leader. No draws.
+     */
+    private applyFloorEntryAbilities(arrivals: readonly DungeonEntity[]): void {
+        const puppet = this.isPuppet();
+        const owned = (body: DungeonEntity): boolean =>
+            !body.isRemotePeer && !body.isDecoy && body.stats.hp > 0 && !(puppet && isEnemy(body));
+        const tell = (body: DungeonEntity, landed: Record<string, number>): void => {
+            if (isEnemy(body) && Object.keys(landed).length > 0) this.onEnemyEffectApplied?.(body.id, [], landed);
+        };
+        for (const holder of arrivals) {
+            if (!owned(holder)) continue;
+            for (const change of abilityFloorEntryStages(holder)) {
+                const landed = CombatResolver.applyAbilityStages(
+                    this,
+                    holder,
+                    change.stages,
+                    logLine('dungeon.log.ability.entry-stats', { name: who(holder), ability: change.ability }),
+                );
+                tell(holder, landed);
+            }
+            // Slow Start: the slow is the holder's own, on its own clock and
+            // tagged with the ability. An enemy's is the floor authority's
+            // business alone: its speed is only read where its turns are run.
+            const slow = abilityFloorEntrySlow(holder);
+            if (slow && addTimedTravelSpeed(holder.stats, -1, slow.turns, slow.ability) !== 0) {
+                this.addMessage('dungeon.log.ability.slow-start', { name: who(holder), ability: slow.ability });
+            }
+        }
+        // Supersweet Syrup: only an arrival holds it, and it reaches whoever
+        // stands near it, so a late spawn reaches the bodies already there.
+        for (const target of this.everyoneOnFloor()) {
+            if (!owned(target)) continue;
+            const syrup = abilityFloorEntryFoeDrop(target, arrivals);
+            if (!syrup) continue;
+            const landed = CombatResolver.applyAbilityStages(
+                this,
+                target,
+                syrup.stages,
+                logLine('dungeon.log.ability.syrup', {
+                    name: who(target),
+                    source: who(syrup.holder),
+                    ability: syrup.ability,
+                }),
+                syrup.holder,
+            );
+            tell(target, landed);
         }
     }
 
