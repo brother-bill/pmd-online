@@ -1,8 +1,10 @@
 // stage-audit: features/town/scenes/district/landing-cutscene-ground.spec.ts
 import type { CutsceneAnimationDecl, StageActor, StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import type { CutsceneDirector } from '../../../../shared/lib/cutscene-stage/cutscene-director';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
+import { quietOnCancel } from '../../../../core/scenes/base/scene-load-cancelled';
 import type { StoryScript } from '../../../story/lib/story-script';
 import type { StoryLine } from '../../../story/ui/dialog/story-text-dialog/story-text-dialog.component';
 import { castLines, lightScene, sceneChorus, sceneLine, type SceneCastMember, type SceneLine, type SceneSpeaker } from '../../../story/scenes/story-staging';
@@ -10,6 +12,7 @@ import { LANTERN, setLanterns, type LanternLaunch, type LanternWater } from '../
 import { ACT2_FESTIVAL_MARKS, FESTIVAL_HOP, bankLantern, festivalLantern, festivalPondLight } from './act2-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
+import { cueLines } from '../hub-world/line-cues';
 
 /**
  * A4-4a "Lantern Festival #2" (doc 71 §7): the last night, at Whiscash's
@@ -44,8 +47,14 @@ import { TM_KECLEON_CAST, TM_KECLEON_COAT } from '../../../../shared/config/shop
  * Partner's and the hero's in the close as they turn to each other
  * (`ACT4_CLOSE_GLYPHS`).
  *
+ * At the bun stall (R61) the pair turn to each other, and each does the
+ * little dance on the line that says so (`CutsceneDirector.dance`): the hero
+ * once, and the Partner "badly", two rounds and a stumble
+ * (`ACT4_PARTNER_DANCE`).
+ *
  * Nobody walks. Under reduced motion there is no dip, pan or hop, the
- * glyphs come all at once, and every lantern appears lit where it rests.
+ * glyphs come all at once, every lantern appears lit where it rests, and
+ * each dance is its two-step alone.
  *
  * Staging gap (doc 71 §15 item 8, recorded in item 20): the lantern wall's
  * closed vocabulary is not used (the lanterns are the authored set, said by
@@ -149,12 +158,31 @@ export interface Act4Reaction {
     hop?: true;
 }
 
-/** One stretch of the scene: its lines, the lanterns set as it begins, who reacts, and where the camera looks. */
+/**
+ * The little dance on one of the pair as a line of the beat shows (`line`,
+ * an index into its lines): once, or `badly` (`ACT4_PARTNER_DANCE`).
+ */
+export interface Act4Dance {
+    who: 'hero' | 'partner';
+    line: number;
+    badly?: true;
+}
+
+/**
+ * How the Partner dances at the bun stall, "Badly. Very badly." (R61; doc 71
+ * §22): two rounds of the little dance and a stumble, a third round that
+ * breaks off after its first step (`halfway`). Chosen by the builder over
+ * the plain dance, so the line is seen and not only read.
+ */
+export const ACT4_PARTNER_DANCE = { rounds: 2, stumble: true } as const;
+
+/** One stretch of the scene: its lines, the lanterns set as it begins, who reacts, who dances, and where the camera looks. */
 export interface Act4FestivalBeat {
     id: string;
     lines: readonly SceneLine[];
     lanterns?: readonly Act4Lantern[];
     react?: readonly Act4Reaction[];
+    dances?: readonly Act4Dance[];
     view?: 'bank' | 'pier';
 }
 
@@ -223,6 +251,16 @@ export const ACT4_FESTIVAL_LINES = {
         narrator('story.act4.festival.close.3'),
     ],
 } as const satisfies Record<string, readonly SceneLine[]>;
+
+/**
+ * Where in `ACT4_FESTIVAL_LINES.dance` each of the pair does the little
+ * dance: the hero on "Your feet do the little dance before you can stop
+ * them", the Partner on "…does the little dance. Badly. Very badly."
+ */
+export const ACT4_FESTIVAL_DANCE_LINES = {
+    hero: ACT4_FESTIVAL_LINES.dance.findIndex(line => line.key === 'story.act4.festival.dance.2'),
+    partner: ACT4_FESTIVAL_LINES.dance.findIndex(line => line.key === 'story.act4.festival.dance.6'),
+} as const;
 
 /** What the festival reads from the save. Each null when the choice was never made. */
 export interface Act4FestivalMemory {
@@ -346,8 +384,12 @@ export function act4FestivalBeats(memory: Act4FestivalMemory): Act4FestivalBeat[
             id: 'dance',
             lines: L.dance,
             react: [
-                { who: 'partner', glyph: '♪', face: 'hero', hop: true },
-                { who: 'hero', glyph: '♪', face: 'partner', hop: true },
+                { who: 'partner', glyph: '♪', face: 'hero' },
+                { who: 'hero', glyph: '♪', face: 'partner' },
+            ],
+            dances: [
+                { who: 'hero', line: ACT4_FESTIVAL_DANCE_LINES.hero },
+                { who: 'partner', line: ACT4_FESTIVAL_DANCE_LINES.partner, badly: true },
             ],
         },
         {
@@ -360,6 +402,28 @@ export function act4FestivalBeats(memory: Act4FestivalMemory): Act4FestivalBeat[
         { id: 'close', lines: L.close },
     ];
     return beats.filter((beat): beat is Act4FestivalBeat => beat !== null);
+}
+
+
+/**
+ * The little dance as the festival plays it (`Act4Dance`): once, or the
+ * Partner's bad one (`ACT4_PARTNER_DANCE`), facing the way the body faces.
+ * Under reduced motion each round is the two-step alone. A cancelled scene
+ * stops it where it is (`CutsceneDirector.dance` rejects, pre-handled).
+ */
+export async function act4Dance(
+    director: Pick<CutsceneDirector, 'dance'>,
+    actor: StageActor,
+    opts: { badly?: boolean; reducedMotion: boolean },
+): Promise<void> {
+    const once = (halfway: boolean) =>
+        director.dance(actor, { facing: actor.direction, reducedMotion: opts.reducedMotion, ...(halfway ? { halfway: true } : {}) });
+    if (!opts.badly) {
+        await once(false);
+        return;
+    }
+    for (let round = 0; round < ACT4_PARTNER_DANCE.rounds; round++) await once(false);
+    if (ACT4_PARTNER_DANCE.stumble) await once(true);
 }
 
 /** Who is on stage for this save and says the oath: `ACT4_OATH_CHORUS` without the bank this save left off. */
@@ -455,7 +519,8 @@ export function act4AfterglowLanterns(pond: StagePoint, memory: Act4FestivalMemo
 /**
  * What the festival asks of its cast (`CutsceneStage.ensureLoaded`): Idle,
  * with Walk as `setIdle`'s fallback, for everyone on stage this save; `Hop`
- * for those who hop, the pair included (its fallback, Idle, is already in); Celebi only when it
+ * for those who hop (its fallback, Idle, is already in);
+ * `LITTLE_DANCE_ANIMATIONS` for the pair, who dance; Celebi only when it
  * will appear.
  */
 export function act4FestivalAnimations(script: StoryScript, memory: Act4FestivalMemory): CutsceneAnimationDecl {
@@ -472,6 +537,11 @@ export function act4FestivalAnimations(script: StoryScript, memory: Act4Festival
                       : [],
             ),
     );
+    const dancers = new Set<string>(
+        act4FestivalBeats(memory)
+            .flatMap(beat => beat.dances ?? [])
+            .map(dance => script.cast[dance.who].species),
+    );
     const species = new Set<string>([
         ...bank.map(id => ACT4_FESTIVAL_BANK[id].species),
         script.cast.hero.species,
@@ -480,7 +550,13 @@ export function act4FestivalAnimations(script: StoryScript, memory: Act4Festival
     ]);
     return [...species].map(name => ({
         species: name,
-        animations: hoppers.has(name) ? [...CUTSCENE_WALK_ANIMATIONS, FESTIVAL_HOP] : CUTSCENE_WALK_ANIMATIONS,
+        animations: [
+            ...new Set([
+                ...CUTSCENE_WALK_ANIMATIONS,
+                ...(hoppers.has(name) ? [FESTIVAL_HOP] : []),
+                ...(dancers.has(name) ? LITTLE_DANCE_ANIMATIONS : []),
+            ]),
+        ],
     }));
 }
 
@@ -587,6 +663,18 @@ export async function playAct4Festival(ctx: Act2LandingContext, memory: Act4Fest
                 emote('partner', ACT4_CLOSE_GLYPHS.partner);
                 emote('hero', ACT4_CLOSE_GLYPHS.hero);
                 await ctx.say(say(beat.lines.slice(1)));
+            } else if (beat.dances?.length) {
+                const cues = Object.fromEntries(
+                    beat.dances.map(dance => [
+                        dance.line,
+                        () => {
+                            const actor = staged.get(dance.who);
+                            // Pre-handled: a dance its scene cancelled stops where it is (`quietOnCancel`).
+                            if (actor) void quietOnCancel(act4Dance(director, actor, { reducedMotion: still, ...(dance.badly ? { badly: true } : {}) }));
+                        },
+                    ]),
+                );
+                await ctx.say(cueLines(say(beat.lines), cues));
             } else {
                 await ctx.say(say(beat.lines));
             }

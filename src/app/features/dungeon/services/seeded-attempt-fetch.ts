@@ -7,6 +7,7 @@ import {
     SeededAttemptTicketSchema,
     SeededBoardResponseSchema,
     SeededCheckpointReceiptSchema,
+    SeededInputLogSchema,
     SeededTodayResponseSchema,
     pmdSeeded,
     type EndSeededAttemptRequest,
@@ -127,20 +128,27 @@ export type SeededEndReply =
  * `POST …/end`. A keyed 4xx refusal is the server's definite no; a 4xx
  * without a key (a body it would not take) is one too, under the code
  * `invalid`, because sending the same body again cannot change it.
+ *
+ * `keptLog` is the attempt's input log as the device kept it (doc 87 §5.3,
+ * SR-6). It goes up only when it passes the route's own schema, so a log
+ * that storage mangled never costs the attempt its end: the end goes
+ * without it.
  */
 export async function endSeededAttempt(
     http: HttpClient,
     session: PmdApiSession,
     attemptKey: string,
-    body: EndSeededAttemptRequest,
+    body: Omit<EndSeededAttemptRequest, 'log'>,
     timeoutMs: number,
+    keptLog: unknown = null,
 ): Promise<SeededEndReply> {
     // The turns are the client's word, held to the route's bound so a long
     // run is still a body api-time takes.
     const turns = Math.min(Math.max(0, Math.floor(body.turns)), SEEDED_ATTEMPT_CONFIG.maxTurns);
+    const log = keptLog === null ? null : SeededInputLogSchema.safeParse(keptLog);
     const answer = await pmdRoute(
         pmdSeeded.pmdEndSeededAttempt,
-        { params: { attemptKey }, body: { ...body, turns } },
+        { params: { attemptKey }, body: { ...body, turns, ...(log?.success ? { log: log.data } : {}) } },
         { http, session, schema: SeededAttemptResultSchema, timeoutMs },
     );
     if (answer.ok) return { kind: 'recorded', result: answer.data };

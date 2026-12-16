@@ -166,7 +166,9 @@ describe('scene registry — where the Tab menu lives', () => {
             Scenes.RegionObservatory,
             Scenes.RegionHarrowfield,
             Scenes.RegionLastlight,
+            Scenes.SetHideout,
             Scenes.SetTemporalSummit,
+            Scenes.RegionEvensong,
         ];
         for (const key of townSide) expect(sceneHasHubMenu(key), key).toBe(true);
         const declared = SCENE_REGISTRY.filter(entry => entry.hubMenu).map(e => e.key);
@@ -239,7 +241,9 @@ describe('scene registry — where Escape opens the town menu', () => {
             Scenes.RegionObservatory,
             Scenes.RegionHarrowfield,
             Scenes.RegionLastlight,
+            Scenes.SetHideout,
             Scenes.SetTemporalSummit,
+            Scenes.RegionEvensong,
         ];
         for (const key of opens) expect(sceneEscOpensMenu(key), key).toBe(true);
         const declared = SCENE_REGISTRY.filter(entry => entry.escOpensMenu).map(e => e.key);

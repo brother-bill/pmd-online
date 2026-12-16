@@ -6,12 +6,13 @@ import { LibGamepadButton } from '@singularity/ngx-ui';
 import { Subject } from 'rxjs';
 import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-dialog/luminous-spring-dialog.component';
 import { BULLETIN_BOARD_DIALOG } from '../../../../core/dialogs/bulletin-board.dialog';
-import { HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, OBSERVATORY_MAP, SALTLIGHT_MAP, SKYREACH_MAP, regionZoneId, type RegionMapDef } from './region-maps';
+import { EVENSONG_LAMPS, EVENSONG_MAP, HALFTURN_MAP, HARROWFIELD_MAP, LASTLIGHT_MAP, OBSERVATORY_MAP, SALTLIGHT_MAP, SKYREACH_MAP, regionZoneId, type RegionMapDef } from './region-maps';
 import { NOTICE_BOARD_KEY } from '../../../../core/scenes/district-kit/notice-board-prop';
 import { Scenes } from '../../../../shared/enums/scenes';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import { fakeGamepad } from '../../../../../testing/fake-gamepad';
 import {
+    EvensongScene,
     HalfturnScene,
     HarrowfieldScene,
     LastlightScene,
@@ -42,7 +43,17 @@ const REGIONS = [
     ['the Observatory', ObservatoryScene],
     ['Harrowfield', HarrowfieldScene],
     ['Lastlight', LastlightScene],
+    ['Evensong', EvensongScene],
 ] as const;
+
+/** A glow image as `LampLightLayer` drives it: every setter chains. */
+function glowStub() {
+    const glow: Record<string, unknown> = { visible: false, alpha: 0 };
+    for (const name of ['setBlendMode', 'setDepth', 'setScale', 'destroy']) glow[name] = vi.fn(() => glow);
+    glow['setAlpha'] = vi.fn((alpha: number) => Object.assign(glow, { alpha }));
+    glow['setVisible'] = vi.fn((visible: boolean) => Object.assign(glow, { visible }));
+    return glow;
+}
 
 function region(ctor: (typeof REGIONS)[number][1]) {
     const keyboard = new Phaser.Events.EventEmitter();
@@ -374,13 +385,14 @@ describe("region maps: the region's trailhead", () => {
     );
 
     it('stands a signpost on the point, lit as a surface; none when the sheet never loaded', () => {
+        const point = HARROWFIELD_MAP.trailhead!;
         const lit = trailScene(HARROWFIELD_MAP);
-        lit.scene.decorateStation(lit.trailhead, HARROWFIELD_MAP.trailhead);
-        expect(lit.add.image).toHaveBeenCalledWith(HARROWFIELD_MAP.trailhead.x, HARROWFIELD_MAP.trailhead.y, 'Sign.None');
+        lit.scene.decorateStation(lit.trailhead, point);
+        expect(lit.add.image).toHaveBeenCalledWith(point.x, point.y, 'Sign.None');
         expect(lit.registerLightingArt).toHaveBeenCalledWith({ sprite: lit.image, kind: 'surface' });
 
         const missing = trailScene(HARROWFIELD_MAP, { signLoaded: false });
-        missing.scene.decorateStation(missing.trailhead, HARROWFIELD_MAP.trailhead);
+        missing.scene.decorateStation(missing.trailhead, point);
         expect(missing.add.image).not.toHaveBeenCalled();
         expect(missing.registerLightingArt).not.toHaveBeenCalled();
     });
@@ -403,6 +415,7 @@ describe('region maps: who is drawn here', () => {
         ['the Observatory', OBSERVATORY_MAP],
         ['Harrowfield', HARROWFIELD_MAP],
         ['Lastlight', LASTLIGHT_MAP],
+        ['Evensong', EVENSONG_MAP],
     ] as const)('%s draws the strangers in its own room only', (_name, map) => {
         const here = regionZoneId(map.regionId);
         const elsewhere = regionZoneId(map === SALTLIGHT_MAP ? SKYREACH_MAP.regionId : SALTLIGHT_MAP.regionId);
@@ -418,5 +431,68 @@ describe('region maps: who is drawn here', () => {
         }) as unknown as { peersHere(): { peerId: string }[] };
         expect(scene.peersHere().map(p => p.peerId)).toEqual(['w-eve', 'p-bob']);
         expect(asked).toEqual(['zone']);
+    });
+});
+
+/**
+ * Evensong (doc 71 A4-7c, #6491): a story place walked like a region map. It
+ * keeps no board, trailhead or Spring (no postings, no dungeons), and its
+ * lamps, one at each door, are dark by day and lit by dusk, door by door.
+ */
+describe('Evensong', () => {
+    function evensong(duskMix: () => number) {
+        const events = new Phaser.Events.EventEmitter();
+        const images: ReturnType<typeof glowStub>[] = [];
+        const loadImage = vi.fn();
+        const scene = Object.assign(Object.create(EvensongScene.prototype) as object, {
+            region: EVENSONG_MAP,
+            events,
+            add: { image: vi.fn(() => { const glow = glowStub(); images.push(glow); return glow; }) },
+            textures: { exists: () => true },
+            load: { image: loadImage },
+            assetService: { getAssetUrl: (path: string) => `cdn/${path}` },
+            outdoorLightingFrame: () => ({ duskMix: duskMix() }),
+            effectiveReducedMotion: () => true,
+            time: { now: 0 },
+        }) as unknown as {
+            districtStations(): readonly DistrictStationDef[];
+            onDistrictPreload(): void;
+            onRegionCreate(): Promise<void>;
+            openStation(key: string): Promise<void>;
+            lampReport(): { lamps: readonly { id: string; lit: boolean; level: number }[] } | null;
+        };
+        return { scene, events, images, loadImage };
+    }
+
+    it('keeps no station, loads no board or signpost sheet, and opens nothing', async () => {
+        const { scene, loadImage } = evensong(() => 0);
+        expect(scene.districtStations()).toEqual([]);
+        scene.onDistrictPreload();
+        expect(loadImage).not.toHaveBeenCalled();
+        await expect(scene.openStation('board')).resolves.toBeUndefined();
+    });
+
+    it('lights its lamps on the town\'s dusk: all dark by day, all lit by full dusk, each at the doors', async () => {
+        let dusk = 0;
+        const { scene, events } = evensong(() => dusk);
+        expect(scene.lampReport()).toBeNull();
+        await scene.onRegionCreate();
+        const day = scene.lampReport()!;
+        expect(day.lamps.map(lamp => lamp.id)).toEqual(EVENSONG_LAMPS.map(lamp => lamp.id));
+        expect(day.lamps.every(lamp => !lamp.lit && lamp.level === 0)).toBe(true);
+        dusk = 1;
+        events.emit('update', 10_000);
+        expect(scene.lampReport()!.lamps.every(lamp => lamp.lit && lamp.level > 0)).toBe(true);
+        dusk = 0;
+        events.emit('update', 20_000);
+        expect(scene.lampReport()!.lamps.every(lamp => !lamp.lit)).toBe(true);
+    });
+
+    it('takes the lamps down with the visit', async () => {
+        const { scene, events, images } = evensong(() => 1);
+        await scene.onRegionCreate();
+        expect(images.length).toBeGreaterThan(0);
+        events.emit('shutdown');
+        for (const image of images) expect(image['destroy']).toHaveBeenCalled();
     });
 });

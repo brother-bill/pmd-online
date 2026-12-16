@@ -538,10 +538,13 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     // learnsets (#6785) put these three in an enemy kit: Hawlucha, Primeape
     // and Tauros now spawn knowing them. Each was measured through the
     // shipped `calculatePMDDamage` against a same-power move of its type.
+    // The two type rules below were fixed on 2026-12-16: the damage path reads
+    // each slot under the move's own rule, through the dungeon chart
+    // (`moveSlotFactor` in pmd-damage.ts, `pmd-damage-move-type-rules.spec.ts`).
     flyingpress: {
         explorers: 'Super Mystery Dungeon: a Fighting and Flying move that damages the enemy in front; both types count against the target. Main series: Flying\'s effectiveness is multiplied into Fighting\'s, while STAB, plates and berries read Fighting alone.',
-        differs: true,
-        gap: 'the Flying half reaches the damage at its main-series factor (×2 into a Grass type, ×0.5 into Electric) outside the dungeon chart, and the effectiveness the log reports is Fighting\'s alone, so a doubled hit reads as neutral',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
         source: `${BP}Flying_Press_(move)`,
@@ -551,8 +554,8 @@ export const MD_REFERENCE: Readonly<Record<string, MdReference>> = {
     // seam under it (2026-12-16).
     freezedry: {
         explorers: 'Super Mystery Dungeon and Rescue Team DX: damage, super effective against Water types, and it may freeze the target. Main series: always ×2 into a Water type.',
-        differs: true,
-        gap: 'the ×2 into a Water type reaches the damage at its main-series factor on top of the dungeon chart\'s own resist, so a Water target takes 2.8 times the neutral hit where the chart\'s super effective is 1.4, and the log calls it not very effective',
+        differs: false,
+        gap: '',
         owner: 'none',
         file: 'src/app/shared/lib/pokemon-data/pmd-damage.ts',
         source: `${BP}Freeze-Dry_(move)`,
@@ -599,16 +602,6 @@ export const UNCHECKED_GROUP = 'unchecked-group';
 export const AUDIT_TRACKING: Readonly<Record<string, Tracking>> = {
     /** #6320 checked the 31 moves the audit first listed; a move that turns up unchecked later is tracked here again. */
     [UNCHECKED_GROUP]: { ticket: '#6320' },
-    /**
-     * Flying Press's second type is a type-effectiveness rule, which no doc-83
-     * category owns. #6785 (modern learnsets, which brought it into Hawlucha's
-     * kit) holds it until the ticket proposed with its part 6 is filed: read
-     * the calc's own per-move effectiveness through the dungeon chart, which
-     * Freeze-Dry and Thousand Arrows need too.
-     */
-    flyingpress: { ticket: '#6785' },
-    /** Freeze-Dry's Water rule is the same seam as Flying Press's, and the same proposed ticket. */
-    freezedry: { ticket: '#6785' },
 };
 
 /**

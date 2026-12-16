@@ -2,7 +2,12 @@ import { ChangeDetectionStrategy, Component, ElementRef, Injector, afterNextRend
 import { DIALOG_DATA } from '@angular/cdk/dialog';
 import { LibGameButtonDirective } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { STORY_SUGGESTION_LIMITS, STORY_SUGGESTION_LOCALES, type StorySuggestionLocale } from '@singularity/pmd-contracts';
+import {
+    STORY_SUGGESTION_LIMITS,
+    STORY_SUGGESTION_LOCALES,
+    type OwnStorySuggestion,
+    type StorySuggestionLocale,
+} from '@singularity/pmd-contracts';
 import { CrashReportService } from '../../../../../core/services/crash-report/crash-report.service';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { GAME_LANGUAGE_NAMES } from '../../../../../shared/config/language.config';
@@ -13,6 +18,7 @@ import {
     StorySuggestionService,
     type StorySuggestionOutcome,
     type StorySuggestionTexts,
+    type StorySuggestionWithdrawOutcome,
 } from '../../../services/story-suggestion.service';
 import { plainStoryText } from '../story-text-dialog/story-markup';
 
@@ -31,6 +37,45 @@ interface LineRow {
     /** The words in the game language, holes filled, marks dropped. */
     words: string;
 }
+
+/**
+ * One of the player's own suggestions still waiting on a line (PS-13's
+ * author read): `waiting` as it was sent, or outdated because the line
+ * `changed` since or was `removed` from the game. A `pending` row whose
+ * outdatedness api-time could not tell (`outdated: null`) shows as waiting.
+ */
+export interface LineMark {
+    id: string;
+    locale: StorySuggestionLocale;
+    state: 'waiting' | 'changed' | 'removed';
+    /** The line as it read when the suggestion was sent; null for a then-missing translation. */
+    then: string | null;
+    /**
+     * The line as this build's language file holds it now (`changed` only):
+     * null where the locale has no string, undefined when it could not be loaded.
+     */
+    now?: string | null;
+    /** The player's wording. */
+    text: string;
+}
+
+/** The heading of each kind of mark, worded so the state never rests on color. */
+export const MARK_HEAD_KEYS: Readonly<Record<LineMark['state'], string>> = {
+    waiting: 'story.ledger.mine.waiting',
+    changed: 'story.ledger.mine.outdated',
+    removed: 'story.ledger.mine.removed',
+};
+
+/** The status line's key for every way a withdraw can end (`StorySuggestionService.withdraw`). */
+export const WITHDRAW_OUTCOME_KEYS: Readonly<Record<StorySuggestionWithdrawOutcome, string>> = {
+    withdrawn: 'story.ledger.mine.status.withdrawn',
+    'not-found': 'story.ledger.mine.status.not-found',
+    reviewed: 'story.ledger.mine.status.reviewed',
+    'signed-out': 'story.ledger.mine.status.signed-out',
+    throttled: 'story.ledger.mine.status.throttled',
+    failed: 'story.ledger.mine.status.failed',
+    'unavailable-build': 'story.ledger.mine.status.unavailable-build',
+};
 
 /** The status line's key for every way a send can end (`StorySuggestionService.submit`). */
 export const SUGGEST_OUTCOME_KEYS: Readonly<Record<StorySuggestionOutcome, string>> = {
@@ -72,6 +117,15 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
  *   player has not edited it), an optional note, a hint on the holes and
  *   marks, a status line, Send and Back. Back returns to the list with focus
  *   on the Suggest that opened the form.
+ *
+ * - **The player's own suggestions** (#6273 part 4, doc 90 §13.5's author
+ *   view, from `StorySuggestionService.mine`, the wiki's too: one store).
+ *   Under each line, each suggestion of theirs still waiting on it, one per
+ *   language: "waiting", or "outdated" with the line as it read then and as
+ *   it reads now side by side and Suggest again (the form, in that
+ *   language, prefilled with their wording), each with Withdraw. Only the
+ *   player's own: the route answers nothing else, and a guest asks nothing.
+ *   Read once when the dialog opens, and again after a send or a withdraw.
  *
  * Every outcome is a `story.ledger.suggest.status.*` line. A sent suggestion
  * keeps Send disabled until its wording (or language) changes, as on the
@@ -134,6 +188,9 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                     } @else if (rows()?.length) {
                         <p class="hint">{{ t('story.ledger.lines.hint') }}</p>
                     }
+                    @if (mineFailed()) {
+                        <p class="hint" data-testid="scene-lines-mine-failed">{{ t('story.ledger.mine.failed') }}</p>
+                    }
                     @if (rows(); as list) {
                         @if (list.length === 0) {
                             <p class="hint" data-testid="scene-lines-empty">{{ t('story.ledger.lines.empty') }}</p>
@@ -141,20 +198,71 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
                         <ol class="line-rows" role="list">
                             @for (row of list; track row.line.key; let n = $index) {
                                 <li class="line-row" [attr.data-line]="row.line.key">
-                                    <span class="line-text">
-                                        <span class="who">{{ row.who }}</span>
-                                        <span class="words">{{ row.words }}</span>
-                                    </span>
-                                    @if (online) {
-                                        <button
-                                            type="button"
-                                            libGameBtn
-                                            variant="secondary"
-                                            class="suggest"
-                                            [attr.data-suggest]="row.line.key"
-                                            [attr.aria-label]="t('story.ledger.suggest.open-named', { n: '' + (n + 1), who: row.who })"
-                                            [attr.aria-busy]="opening() === row.line.key"
-                                            (click)="suggest(row)">{{ t('story.ledger.suggest.open') }}</button>
+                                    <div class="line-main">
+                                        <span class="line-text">
+                                            <span class="who">{{ row.who }}</span>
+                                            <span class="words">{{ row.words }}</span>
+                                        </span>
+                                        @if (online) {
+                                            <button
+                                                type="button"
+                                                libGameBtn
+                                                variant="secondary"
+                                                class="suggest"
+                                                [attr.data-suggest]="row.line.key"
+                                                [attr.aria-label]="t('story.ledger.suggest.open-named', { n: '' + (n + 1), who: row.who })"
+                                                [attr.aria-busy]="opening() === row.line.key"
+                                                (click)="suggest(row)">{{ t('story.ledger.suggest.open') }}</button>
+                                        }
+                                    </div>
+                                    @for (mark of marks().get(row.line.key) ?? []; track mark.id) {
+                                        <div class="mark" [attr.data-mark]="mark.state" [attr.data-mark-id]="mark.id">
+                                            <p class="mark-head">{{ t(markHeads[mark.state], { language: languageName(mark.locale) }) }}</p>
+                                            @if (mark.state === 'changed') {
+                                                <div class="then-now">
+                                                    <div class="then" data-field="then">
+                                                        <span class="field-label">{{ t('story.ledger.mine.then') }}</span>
+                                                        <p class="quoted" [attr.lang]="mark.then === null ? null : mark.locale">{{
+                                                            mark.then ?? t('story.ledger.suggest.missing')
+                                                        }}</p>
+                                                    </div>
+                                                    <div class="now" data-field="now">
+                                                        <span class="field-label">{{ t('story.ledger.mine.now') }}</span>
+                                                        @if (mark.now === undefined) {
+                                                            <p class="quoted">{{ t('story.ledger.mine.now-failed') }}</p>
+                                                        } @else {
+                                                            <p class="quoted" [attr.lang]="mark.now === null ? null : mark.locale">{{
+                                                                mark.now ?? t('story.ledger.suggest.missing')
+                                                            }}</p>
+                                                        }
+                                                    </div>
+                                                </div>
+                                            }
+                                            <p class="yours" data-field="yours">
+                                                <span class="field-label">{{ t('story.ledger.mine.yours') }}</span>
+                                                <span class="quoted" [attr.lang]="mark.locale">{{ mark.text }}</span>
+                                            </p>
+                                            <div class="mark-actions">
+                                                @if (mark.state === 'changed') {
+                                                    <button
+                                                        type="button"
+                                                        libGameBtn
+                                                        variant="secondary"
+                                                        [attr.data-again]="mark.id"
+                                                        [attr.aria-label]="t('story.ledger.mine.again-named', { n: '' + (n + 1), language: languageName(mark.locale) })"
+                                                        [attr.aria-busy]="opening() === row.line.key"
+                                                        (click)="suggestAgain(row, mark)">{{ t('story.ledger.mine.again') }}</button>
+                                                }
+                                                <button
+                                                    type="button"
+                                                    libGameBtn
+                                                    variant="secondary"
+                                                    [attr.data-withdraw]="mark.id"
+                                                    [attr.aria-label]="t('story.ledger.mine.withdraw-named', { n: '' + (n + 1), language: languageName(mark.locale) })"
+                                                    [attr.aria-busy]="withdrawing() === mark.id"
+                                                    (click)="withdraw(row, mark)">{{ t('story.ledger.mine.withdraw') }}</button>
+                                            </div>
+                                        </div>
                                     }
                                 </li>
                             }
@@ -226,7 +334,56 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
 
             .line-row {
                 display: flex;
+                flex-direction: column;
+                gap: 4px;
+            }
+
+            .line-main {
+                display: flex;
                 align-items: center;
+                gap: 8px;
+            }
+
+            .mark {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                margin-left: 8px;
+                padding: 4px 8px;
+                border-left: 2px solid var(--pmd-info);
+            }
+
+            .mark-head,
+            .yours {
+                margin: 0;
+                overflow-wrap: anywhere;
+            }
+
+            .mark-head {
+                color: var(--pmd-gold);
+            }
+
+            .then-now {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(10em, 1fr));
+                gap: 8px;
+            }
+
+            .then-now .field-label,
+            .yours .field-label {
+                display: block;
+                margin: 0;
+            }
+
+            .quoted {
+                margin: 0;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+
+            .mark-actions {
+                display: flex;
+                flex-wrap: wrap;
                 gap: 8px;
             }
 
@@ -244,6 +401,7 @@ const OUTCOME_PARAMS: Partial<Record<StorySuggestionOutcome, Record<string, stri
             }
 
             .suggest,
+            .mark-actions button,
             .actions button {
                 flex: 0 0 auto;
                 /* 24 CSS px here, 44 under a finger (styles.scss): 44px would be 132 at zoom 3. */
@@ -336,6 +494,15 @@ export class SceneLinesDialogComponent {
     /** The language and wording last sent: Send waits for a change. */
     private readonly sent = signal<string | null>(null);
     protected readonly status = signal('');
+    /** The player's own waiting suggestions by line key, read when the dialog opened and after each send or withdraw. */
+    protected readonly marks = signal<ReadonlyMap<string, readonly LineMark[]>>(new Map());
+    /** The last read of the player's suggestions found no answer: the lines say so rather than look unmarked. */
+    protected readonly mineFailed = signal(false);
+    /** The suggestion being withdrawn: a second press waits. */
+    protected readonly withdrawing = signal<string | null>(null);
+    protected readonly markHeads = MARK_HEAD_KEYS;
+    /** Drops a read of the player's suggestions that a later one overtook. */
+    private mineRead = 0;
 
     protected readonly heading = computed(() => this.t('story.ledger.lines.title', { title: this.t(this.data.titleKey) }));
     /** The line as the chosen language's file holds it; null where it has no translation yet. */
@@ -349,10 +516,15 @@ export class SceneLinesDialogComponent {
             .finally(() => {
                 if (this.rows() === null) this.rows.set([]);
             });
+        if (this.online) void this.refreshMarks();
     }
 
-    /** Open the form for `row`, once its text in every language has loaded. */
-    protected suggest(row: LineRow): void {
+    /**
+     * Open the form for `row`, once its text in every language has loaded:
+     * in the game language with the line as it reads, or, from Suggest again,
+     * in the suggestion's language with the player's earlier wording.
+     */
+    protected suggest(row: LineRow, prefill?: { locale: StorySuggestionLocale; text: string }): void {
         if (this.opening() !== null) return;
         this.opening.set(row.line.key);
         this.status.set('');
@@ -360,8 +532,8 @@ export class SceneLinesDialogComponent {
             .texts(row.line.key)
             .then(texts => {
                 this.texts.set(texts);
-                this.locale.set(this.gameLocale());
-                this.text.set(texts[this.locale()] ?? '');
+                this.locale.set(prefill?.locale ?? this.gameLocale());
+                this.text.set(prefill ? prefill.text : (texts[this.locale()] ?? ''));
                 this.note.set('');
                 this.sent.set(null);
                 this.editing.set(row);
@@ -369,6 +541,34 @@ export class SceneLinesDialogComponent {
             })
             .catch(() => this.status.set(this.t('story.ledger.suggest.texts-failed')))
             .finally(() => this.opening.set(null));
+    }
+
+    /** Suggest again on an outdated suggestion: the form against the new line, with the player's wording. */
+    protected suggestAgain(row: LineRow, mark: LineMark): void {
+        this.suggest(row, { locale: mark.locale, text: mark.text });
+    }
+
+    /**
+     * Take back `mark` while it waits. Once api-time has answered with
+     * anything but no answer, the marks are read again, and focus, if the
+     * pressed button went with its mark, goes to the line's Suggest.
+     */
+    protected withdraw(row: LineRow, mark: LineMark): void {
+        if (this.withdrawing() !== null) return;
+        this.withdrawing.set(mark.id);
+        this.status.set(this.t('story.ledger.mine.status.withdrawing'));
+        void this.suggestions
+            .withdraw(mark.id)
+            .then(async outcome => {
+                this.status.set(this.t(WITHDRAW_OUTCOME_KEYS[outcome]));
+                if (outcome !== 'withdrawn' && outcome !== 'not-found' && outcome !== 'reviewed') return;
+                await this.refreshMarks();
+                this.focusAfterRender(host => {
+                    if (host.contains(document.activeElement) && document.activeElement !== host) return null;
+                    return [...host.querySelectorAll<HTMLElement>('[data-suggest]')].find(b => b.dataset['suggest'] === row.line.key);
+                });
+            })
+            .finally(() => this.withdrawing.set(null));
     }
 
     /** Back to the list, on the Suggest that opened the form. */
@@ -413,7 +613,10 @@ export class SceneLinesDialogComponent {
             })
             .then(outcome => {
                 this.status.set(this.t(SUGGEST_OUTCOME_KEYS[outcome], OUTCOME_PARAMS[outcome]));
-                if (outcome === 'sent') this.sent.set(draftId);
+                if (outcome === 'sent') {
+                    this.sent.set(draftId);
+                    void this.refreshMarks();
+                }
             })
             .finally(() => this.sending.set(false));
     }
@@ -440,6 +643,40 @@ export class SceneLinesDialogComponent {
     private gameLocale(): StorySuggestionLocale {
         const lang = this.trans.getCurrentLang();
         return (STORY_SUGGESTION_LOCALES as readonly string[]).includes(lang) ? (lang as StorySuggestionLocale) : 'en';
+    }
+
+    /**
+     * Read the player's own suggestions again and mark the lines with the
+     * ones still waiting. A guest's read asks nothing and clears the marks;
+     * a failed one keeps the last marks and says it failed. Never rejects.
+     */
+    private async refreshMarks(): Promise<void> {
+        const read = ++this.mineRead;
+        const mine = await this.suggestions.mine();
+        if (read !== this.mineRead) return;
+        if (mine.kind === 'failed') {
+            this.mineFailed.set(true);
+            return;
+        }
+        const pending = mine.kind === 'mine' ? mine.items.filter(item => item.status === 'pending') : [];
+        const marks = await Promise.all(pending.map(item => this.markOf(item)));
+        if (read !== this.mineRead) return;
+        const byKey = new Map<string, LineMark[]>();
+        pending.forEach((item, index) => byKey.set(item.key, [...(byKey.get(item.key) ?? []), marks[index]]));
+        for (const list of byKey.values()) list.sort((a, b) => this.locales.indexOf(a.locale) - this.locales.indexOf(b.locale));
+        this.mineFailed.set(false);
+        this.marks.set(byKey);
+    }
+
+    private async markOf(item: OwnStorySuggestion): Promise<LineMark> {
+        const base = { id: item.id, locale: item.locale, then: item.current, text: item.text };
+        if (item.outdated !== true) return { ...base, state: 'waiting' };
+        if (item.outdatedReason === 'line_removed') return { ...base, state: 'removed' };
+        const now = await this.suggestions.texts(item.key).then(
+            texts => texts[item.locale],
+            () => undefined,
+        );
+        return { ...base, state: 'changed', now };
     }
 
     private draftId(): string {

@@ -343,13 +343,31 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         locationKey: 'story.party.location.zone',
         hubMenu: true,
         escOpensMenu: true,
+    },    /** Evensong (doc 71 A4-7c): a story place walked like a region map, `zoneId` `region:evensong`. */
+    {
+        key: Scenes.RegionEvensong,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
     },
     /**
      * The story sets (doc 70 §14.1, `region/story-sets.ts`): region scenes
      * with no region. A `zone` location whose `zoneId` is `set:<id>`, so no
      * world room and no region's ghosts; the menu and Escape as on a region,
      * for a player left standing on one when its scene could not be told.
+     * Team Rascal's hideout (A3-3b, A3-4a), then the Temporal Tower summit
+     * (A3-2a).
      */
+    {
+        key: Scenes.SetHideout,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
     {
         key: Scenes.SetTemporalSummit,
         world: true,

@@ -656,7 +656,9 @@
         "regions": {
             "visit": "Visit {{region}}",
             "visit_aria": "Visit {{region}}: walk to its map",
-            "label": "Regions"
+            "label": "Regions",
+            "place_line": "A town, with no dungeons.",
+            "place_empty": "No dungeons here. Visit {{place}} to walk in."
         },
         "story_run": {
             "floors": "Floors: {{floors}}",
@@ -13298,7 +13300,8 @@
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
                 "guildHall": "Lampkeepers' Guild",
-                "postOffice": "Pelipper Post Office"
+                "postOffice": "Pelipper Post Office",
+                "hideout": "Team Rascal's Stash"
             },
             "status": {
                 "loading": "Loading…",
@@ -17672,6 +17675,30 @@
                     "name": "Brass Telescope"
                 }
             },
+            "evensong": {
+                "name": "Evensong",
+                "locked": "Opens in Act 4’s epilogue, The Answered Wish.",
+                "slurpuff": {
+                    "1": "You're hungry for something warm. A bun, sugar on top. I could smell it on you from the door.",
+                    "2": "I'm too old to open. I open anyway. The new oven's lit every morning. Nobody remembers lighting it."
+                },
+                "small": {
+                    "1": "Evening. There's room on the step, if you want it. Same step.",
+                    "2": "I used to wait here for the song. Now I just sit and listen for it. Every dusk. Same step."
+                },
+                "whiscash": {
+                    "1": "Ho ho. I come up the river most evenings now. She used to sit just about here.",
+                    "2": "The water's the same water. Ho ho. It's the only thing in town that didn't get old."
+                },
+                "chime": {
+                    "1": "(a soft chime) I go up at dusk and sing it. One, two, three verses. Then the town goes to bed. Good.",
+                    "2": "Every lamp in the lane has a name on it. I count them before I sing. All of them. Every evening."
+                },
+                "lamp": {
+                    "1": "An iron lamp by a dark door, a name painted small on its glass. The guild lit one for every name that is gone.",
+                    "name": "Door Lamp"
+                }
+            },
             "halfturn": {
                 "sundial": {
                     "1": "A stone sundial in the middle of the square. Its shadow points at four. The sun is overhead.",
@@ -18209,6 +18236,30 @@
                     "throttled": "That is a lot of suggestions at once. Wait a minute, then send it again.",
                     "unavailable": "The game’s text cannot be checked right now. Try again in a few minutes.",
                     "failed": "It did not send: the server could not be reached. Check your connection and try again.",
+                    "unavailable-build": "Suggestions need the game’s server, and this build has none."
+                }
+            },
+            "mine": {
+                "waiting": "You have a suggestion waiting for review, in {{language}}.",
+                "outdated": "Your suggestion in {{language}} is outdated: the line has changed since you sent it.",
+                "removed": "Your suggestion in {{language}} is outdated: the game no longer has this line.",
+                "then": "The line when you suggested",
+                "now": "The line now",
+                "now-failed": "The line as it reads now could not be loaded.",
+                "yours": "Your wording",
+                "again": "Suggest again for the new wording",
+                "again-named": "Suggest again for the new wording of line {{n}}, in {{language}}",
+                "withdraw": "Withdraw",
+                "withdraw-named": "Withdraw your suggestion for line {{n}}, in {{language}}",
+                "failed": "Your earlier suggestions could not be loaded just now, so they are not marked here.",
+                "status": {
+                    "withdrawing": "Withdrawing…",
+                    "withdrawn": "Withdrawn. It no longer waits for review.",
+                    "not-found": "That suggestion is already gone.",
+                    "reviewed": "That suggestion has been reviewed already, so it stays.",
+                    "signed-out": "You are not signed in, so nothing was withdrawn. Sign in from Settings, then try again.",
+                    "throttled": "That is a lot at once. Wait a minute, then try again.",
+                    "failed": "It was not withdrawn: the server could not be reached. Check your connection and try again.",
                     "unavailable-build": "Suggestions need the game’s server, and this build has none."
                 }
             }

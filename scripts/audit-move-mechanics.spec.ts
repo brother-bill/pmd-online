@@ -325,11 +325,12 @@ test('renderAudit with no candidates says so in both sections', async () => {
 
 test('classify reads the three moves modern learnsets put in an enemy kit (#6785), and Freeze-Dry, as their reference rows say', async () => {
     // Hawlucha, Primeape and Tauros spawn knowing the three since the dungeon
-    // reads modern level-up lists. Flying Press and Freeze-Dry share one
-    // type-effectiveness seam no category owns, so each has its own tracking row.
-    const differs: Record<string, string> = {
-        'Flying Press': 'none',
-        'Freeze-Dry': 'none',
+    // reads modern level-up lists. Flying Press and Freeze-Dry shared one
+    // type-effectiveness seam, fixed on 2026-12-16: both are checked and
+    // match, so neither is a candidate any more.
+    const differs: Record<string, string | null> = {
+        'Flying Press': null,
+        'Freeze-Dry': null,
         'Rage Fist': 'fixed-damage',
         'Raging Bull': 'protection',
     };
@@ -339,14 +340,15 @@ test('classify reads the three moves modern learnsets put in an enemy kit (#6785
     }
     const rows = classify(usage);
     for (const row of rows) {
+        const owner = differs[row.name];
         assert.equal(row.priority, true, row.name);
         assert.equal(row.unchecked, null, `${row.name} has its MD_REFERENCE row`);
-        assert.deepEqual(row.gaps.map(gap => gap.owner), [differs[row.name]], `${row.name} differs, owned by ${differs[row.name]}`);
+        assert.deepEqual(row.gaps.map(gap => gap.owner), owner ? [owner] : [], `${row.name}: ${owner ? `differs, owned by ${owner}` : 'matches'}`);
     }
-    for (const id of ['flyingpress', 'freezedry']) assert.ok('ticket' in AUDIT_TRACKING[id], `${id} is tracked by a ticket`);
+    for (const id of ['flyingpress', 'freezedry']) assert.equal(AUDIT_TRACKING[id], undefined, `${id} needs no tracking row`);
     const open = section(renderAudit(rows), 'Open items');
-    assert.match(open, /\n- #\d+ \*\*Flying Press\*\*: /);
-    assert.match(open, /\n- #\d+ \*\*Freeze-Dry\*\*: /);
+    assert.doesNotMatch(open, /\*\*Flying Press\*\*/);
+    assert.doesNotMatch(open, /\*\*Freeze-Dry\*\*/);
     assert.deepEqual(await docFollowups(renderAudit(rows)), []);
 });
 

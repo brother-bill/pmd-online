@@ -2797,10 +2797,11 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 caption: 'Right after a knockout: the log names the experience, and the leader grows a level.' } },
             { title: 'Relearning and linking moves', paragraphs: [
                 `Electivire on the Guild Grounds teaches forgotten level-up moves back for ${commas(BALANCE.relearnCost)} Poké each, and egg moves for ${commas(BALANCE.eggMoveCost)} Poké each to higher-ranked teams.`,
+                'Each Pokémon learns its level-up moves from the newest main-series game it appears in, at the levels that game gives. Electivire offers every level-up move on that list at or below the Pokémon’s level, whether or not it ever knew the move.',
                 `You can link up to ${BALANCE.maxLinkedMoves} moves so they fire in one turn, top to bottom. On the Link Moves page, pick a move, then the move to link it with: if the two are apart, the second moves to sit right under the first. Each link in a dungeon costs a Link Box, so a ${BALANCE.maxLinkedMoves}-move chain costs ${BALANCE.maxLinkedMoves - 1}.`,
             ], more: { paragraphs: [
                 `Each linked move pays its own PP, and the whole chain loses ${percent(1 - BALANCE.linkedMoveAccuracyScale)} of its accuracy. In a dungeon the leader's chain also costs Belly on top of the turn's, as in Explorers of Sky: ${LINKED_CHAIN_BELLY_WORDS}. No slow-down makes it cheaper. Breaking a link gives nothing back and costs nothing.`,
-            ] }, difference: 'Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
+            ] }, difference: 'Explorers of Sky teaches its own level-up lists. Here a Pokémon learns the newest main-series list instead, so a Gardevoir learns Moonblast, for example. Moves a Pokémon already knows are kept. Explorers of Sky never teaches an egg move back once it is forgotten, and its relearner is free. Linking costs a Link Box, as in Rescue Team.' },
             { title: 'Evolution', paragraphs: [
                 'Pokémon evolve at the Luminous Spring in town, never in a dungeon. A level, an IQ threshold, an item or a Luminous Ribbon can be the condition.',
                 'A usual form becomes a regional form, like Alolan Raichu, only at the Luminous Spring in that form’s region: Saltlight, Skyreach Steps or Harrowfield. A regional form evolves along its own line at any Spring, so an Alolan Vulpix becomes an Alolan Ninetales in town.',
@@ -3605,9 +3606,9 @@ export const WIKI_SECTIONS: readonly WikiSection[] = [
                 'Tiled, by Thorbjørn Lindeijer and contributors: the map editor.',
                 'Angular, by the Angular team at Google and contributors: the app framework.',
                 'Trystero, by Dan Motzenbecker and contributors: peer-to-peer connections.',
-                'Pokémon Showdown / Smogon contributors: @smogon/calc is the base damage calculator, and @pkmn/data and @pkmn/dex provide species, move, ability and type data.',
+                'Pokémon Showdown / Smogon contributors: @smogon/calc is the base damage calculator, and @pkmn/data and @pkmn/dex provide species, move, ability, type and learnset data.',
                 'RxDB, RxJS, NgRx, ngx-translate, TypeScript and their contributors.',
-                'Explorers of Sky guides on GameFAQs by Stargleam, FatRatKnight / Leeland Eric Kirwan, jamescom1, OgreGunner / Sean Snyder, ZappedAmpharos and sonictrainer, and the learnset compilation built on Altissimo’s datamined movepools. Our data generators read numbers from them; the guides are not copied into the game.',
+                'Explorers of Sky guides on GameFAQs by Stargleam, FatRatKnight / Leeland Eric Kirwan, jamescom1, OgreGunner / Sean Snyder, ZappedAmpharos and sonictrainer. Our data generators read numbers from some of them, and our design notes cite the rest; the guides are not copied into the game.',
                 'EpicYoshiMaster’s dungeon-mystery, the Explorers of Sky floor generator our layouts are built on (GPL-3.0), itself built on pmdsky-debug, SkyTemple and End45’s notes.',
                 'Bulbapedia, for the item comparisons on this page.',
                 'PokéAPI and its contributors, for the Spanish and Japanese Pokémon names the Where Pokémon live search reads.',

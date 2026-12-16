@@ -81,7 +81,14 @@ describe('the Music page\'s usage index', () => {
     it('lists the owner\'s originals where they play: Night Town after dark, Sacred Shrine at its story points', () => {
         const where = (track: string) => (musicUsage().get(track) ?? []).map(u => `${u.kind}:${u.where}`);
         expect(HUB_DESCRIPTOR.nightBgm).toBe(REGISTRY.NIGHT_TOWN_BGM);
-        expect(where(REGISTRY.NIGHT_TOWN_BGM)).toEqual(['place:Pokémon Square at night', 'place:Base camp at night', "cafe:The radio's shelf"]);
+        expect(where(REGISTRY.NIGHT_TOWN_BGM)).toEqual([
+            'place:Pokémon Square at night',
+            'place:Region map: Evensong at night',
+            'place:Base camp at night',
+            "cafe:The radio's shelf",
+        ]);
+        // Evensong's tower sings "Goodnight" at every dusk (doc 71 A4-7c).
+        expect(where(REGISTRY.BOSS_ENDING_BGM.goodnight)).toContain('place:Region map: Evensong at dusk');
         expect(where(REGISTRY.STORY_SCORE_BGM.sacredShrine)).toEqual([
             `story:${beatLabel('act2.jirachi-day-4')}`,
             'keeper:Act 2: Jirachi (wish cave)',

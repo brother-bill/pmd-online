@@ -979,6 +979,14 @@ export const BALANCE = {
     seededOpenTimeoutMs: 4_000,
     seededReportTimeoutMs: 8_000,
     /**
+     * How long a recorded seeded attempt's input log (doc 87 §5.3, SR-6) is
+     * kept on the device without its end being answered, in ms. A log is
+     * dropped as soon as the server answers its end; this is for an attempt
+     * abandoned mid-run, whose end never goes. Eight days outlast the
+     * weekly's week, after which the server refuses the attempt anyway.
+     */
+    seededInputLogKeepMs: 8 * 24 * 60 * 60 * 1000,
+    /**
      * Zosma reconnects (`WorldRoom`, doc 50 §12). After `bye{restart}` or a
      * socket that drops, attempt `n` (from 0) waits a uniform draw from
      * `worldReconnectBaseMs` to `min(worldReconnectMaxMs, base × 2^(n+1))`,
@@ -1615,6 +1623,21 @@ export const BALANCE = {
         recentErrors: 5,
         recentErrorMessageChars: 300,
         sendTimeoutMs: 15_000,
+    },
+
+    /**
+     * The player's own story suggestions in the scene ledger (#6273 part 4,
+     * `StorySuggestionService.mine`). The author's list
+     * (`GET /pmd/story/suggestions/mine`) is keyset-paged with no status
+     * filter, newest first, so the Lines dialog reads pages of `pageSize`
+     * (the contract's `PAGE_LIMIT_MAX`) until it ends or `maxPages` have
+     * been read. 200 may wait at once (`STORY_SUGGESTION_LIMITS.openPerUser`),
+     * so five pages hold every waiting one unless a player also has hundreds
+     * of reviewed ones newer than it. A give-up bound, not balance.
+     */
+    storySuggestionsMine: {
+        pageSize: 100,
+        maxPages: 5,
     },
 
     /**
@@ -2586,9 +2609,10 @@ export const BALANCE = {
     },
 
     /**
-     * A town map's night track (`DistrictDescriptor.nightBgm`, the square and
-     * the base camp): how often a standing map checks the lighting clock's
-     * phase, and the crossfade when night falls or ends under the player.
+     * A town map's night or dusk track (`DistrictDescriptor.nightBgm`, the
+     * square and the base camp; `duskBgm`, Evensong's tower): how often a
+     * standing map checks the lighting clock's phase, and the crossfade when
+     * its phase begins or ends under the player.
      */
     nightMusic: {
         checkMs: 5_000,

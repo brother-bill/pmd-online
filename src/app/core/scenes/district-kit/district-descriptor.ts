@@ -125,6 +125,14 @@ export interface DistrictDescriptor {
      * crossfades between the two (`DistrictScene`).
      */
     nightBgm?: string;
+    /**
+     * The map's track in the lighting clock's `dusk` phase, in place of
+     * `bgm` (`placeTrackAt`): Evensong's tower sings "Goodnight" at every
+     * dusk (doc 71 A4-7c). Like `nightBgm`, only on a map with an outdoor
+     * `lighting` cycle, and a map that stays up across the phase's edges
+     * crossfades into and out of it (`DistrictScene`).
+     */
+    duskBgm?: string;
     presence: PresenceLocation;
     /**
      * The region this map IS, for a region's own map (doc 69 R2/R3): sent

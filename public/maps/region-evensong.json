@@ -173,39 +173,6 @@
           "id": 72,
           "name": "",
           "type": "",
-          "x": 128,
-          "y": 168,
-          "width": 40,
-          "height": 8,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 73,
-          "name": "",
-          "type": "",
-          "x": 216,
-          "y": 168,
-          "width": 40,
-          "height": 8,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 74,
-          "name": "",
-          "type": "",
-          "x": 424,
-          "y": 168,
-          "width": 104,
-          "height": 8,
-          "rotation": 0,
-          "visible": true
-        },
-        {
-          "id": 75,
-          "name": "",
-          "type": "",
           "x": 560,
           "y": 184,
           "width": 72,
@@ -214,7 +181,7 @@
           "visible": true
         },
         {
-          "id": 76,
+          "id": 73,
           "name": "",
           "type": "",
           "x": 128,
@@ -225,7 +192,7 @@
           "visible": true
         },
         {
-          "id": 77,
+          "id": 74,
           "name": "",
           "type": "",
           "x": 312,
@@ -236,7 +203,7 @@
           "visible": true
         },
         {
-          "id": 78,
+          "id": 75,
           "name": "",
           "type": "",
           "x": 128,
@@ -247,7 +214,7 @@
           "visible": true
         },
         {
-          "id": 79,
+          "id": 76,
           "name": "",
           "type": "",
           "x": 0,
@@ -258,7 +225,7 @@
           "visible": true
         },
         {
-          "id": 80,
+          "id": 77,
           "name": "",
           "type": "",
           "x": 128,
@@ -269,7 +236,7 @@
           "visible": true
         },
         {
-          "id": 81,
+          "id": 78,
           "name": "",
           "type": "",
           "x": 568,
@@ -280,7 +247,7 @@
           "visible": true
         },
         {
-          "id": 82,
+          "id": 79,
           "name": "",
           "type": "",
           "x": 656,
@@ -291,7 +258,7 @@
           "visible": true
         },
         {
-          "id": 83,
+          "id": 80,
           "name": "",
           "type": "",
           "x": 88,
@@ -302,7 +269,7 @@
           "visible": true
         },
         {
-          "id": 84,
+          "id": 81,
           "name": "",
           "type": "",
           "x": 592,
@@ -313,7 +280,7 @@
           "visible": true
         },
         {
-          "id": 85,
+          "id": 82,
           "name": "",
           "type": "",
           "x": 128,
@@ -324,7 +291,7 @@
           "visible": true
         },
         {
-          "id": 86,
+          "id": 83,
           "name": "",
           "type": "",
           "x": 216,
@@ -335,7 +302,7 @@
           "visible": true
         },
         {
-          "id": 87,
+          "id": 84,
           "name": "",
           "type": "",
           "x": 408,
@@ -346,7 +313,7 @@
           "visible": true
         },
         {
-          "id": 88,
+          "id": 85,
           "name": "",
           "type": "",
           "x": 128,
@@ -357,7 +324,7 @@
           "visible": true
         },
         {
-          "id": 89,
+          "id": 86,
           "name": "",
           "type": "",
           "x": 680,
@@ -368,7 +335,7 @@
           "visible": true
         },
         {
-          "id": 90,
+          "id": 87,
           "name": "",
           "type": "",
           "x": 72,
@@ -379,7 +346,7 @@
           "visible": true
         },
         {
-          "id": 91,
+          "id": 88,
           "name": "",
           "type": "",
           "x": 656,
@@ -390,7 +357,7 @@
           "visible": true
         },
         {
-          "id": 92,
+          "id": 89,
           "name": "",
           "type": "",
           "x": 616,
@@ -401,7 +368,7 @@
           "visible": true
         },
         {
-          "id": 93,
+          "id": 90,
           "name": "",
           "type": "",
           "x": 600,
@@ -412,7 +379,7 @@
           "visible": true
         },
         {
-          "id": 94,
+          "id": 91,
           "name": "",
           "type": "",
           "x": 280,
@@ -423,7 +390,7 @@
           "visible": true
         },
         {
-          "id": 95,
+          "id": 92,
           "name": "",
           "type": "",
           "x": 480,
@@ -434,7 +401,7 @@
           "visible": true
         },
         {
-          "id": 96,
+          "id": 93,
           "name": "",
           "type": "",
           "x": 552,
@@ -445,7 +412,7 @@
           "visible": true
         },
         {
-          "id": 97,
+          "id": 94,
           "name": "",
           "type": "",
           "x": 488,
@@ -456,7 +423,7 @@
           "visible": true
         },
         {
-          "id": 98,
+          "id": 95,
           "name": "",
           "type": "",
           "x": 440,
@@ -467,7 +434,7 @@
           "visible": true
         },
         {
-          "id": 99,
+          "id": 96,
           "name": "",
           "type": "",
           "x": 96,
@@ -478,7 +445,7 @@
           "visible": true
         },
         {
-          "id": 100,
+          "id": 97,
           "name": "",
           "type": "",
           "x": 280,
@@ -489,7 +456,7 @@
           "visible": true
         },
         {
-          "id": 101,
+          "id": 98,
           "name": "",
           "type": "",
           "x": 392,
@@ -500,7 +467,7 @@
           "visible": true
         },
         {
-          "id": 102,
+          "id": 99,
           "name": "",
           "type": "",
           "x": 0,
@@ -511,7 +478,7 @@
           "visible": true
         },
         {
-          "id": 103,
+          "id": 100,
           "name": "",
           "type": "",
           "x": 344,
@@ -522,7 +489,7 @@
           "visible": true
         },
         {
-          "id": 104,
+          "id": 101,
           "name": "",
           "type": "",
           "x": 0,
@@ -544,7 +511,7 @@
           "name": "spawn",
           "type": "",
           "x": 20,
-          "y": 196,
+          "y": 188,
           "point": true,
           "rotation": 0,
           "visible": true
@@ -620,6 +587,6 @@
       ]
     }
   ],
-  "nextobjectid": 105,
+  "nextobjectid": 102,
   "nextlayerid": 5
 }

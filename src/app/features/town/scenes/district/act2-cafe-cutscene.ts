@@ -5,7 +5,7 @@ import type {
     CutsceneStage,
     StagePoint,
 } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { spriteVariantFor } from '../../../../shared/lib/sprites/sprite-variant';
 import type {
     StoryLine,
@@ -14,6 +14,7 @@ import type {
 import type { StoryScript } from '../../../story/lib/story-script';
 import { bounded } from '../../../../core/scenes/base/camera-fade';
 import { castLines, sceneLine, type SceneCastMember, type SceneLine } from '../../../story/scenes/story-staging';
+import { cueLines } from '../hub-world/line-cues';
 
 /**
  * A2-2a, "A legendary customer" (doc 68 §2.4), at Spinda's Café in the
@@ -108,17 +109,31 @@ export interface CafeVisitorContext extends Act2CafeContext {
     stage: CutsceneStage;
     /** The walker hides while the party is staged as actors (the scene's runner shows it again). */
     setPlayerVisible?(visible: boolean): void;
+    /** The player's Reduce motion (the scene's own reading); absent, the device's (`prefersReducedMotion`). */
+    reducedMotion?(): boolean;
 }
+
+/** Where in `ACT2_CAFE_LINES.open` the hero's feet do the little dance ("your feet do a small two-step wiggle"). */
+export const CAFE_DANCE_LINE = ACT2_CAFE_LINES.open.findIndex(line => line.key === 'story.act2.cafe.dance.0');
 
 /**
  * What this scene asks of its cast (see `CutsceneStage.ensureLoaded`): Latias
  * sits, turns and flies off over the trees, and the hero and the Partner
  * stand and turn to whoever speaks. Idle, with Walk for the flight and as
- * `setIdle`'s fallback.
+ * `setIdle`'s fallback; the hero also does the little dance
+ * (`LITTLE_DANCE_ANIMATIONS`).
  */
 export function cafeVisitorAnimations(script: StoryScript): CutsceneAnimationDecl {
-    const species = new Set([ACT2_CAFE_CAST.latias.species, script.cast.hero.species, script.cast.partner.species]);
-    return [...species].map(name => ({ species: name, animations: CUTSCENE_WALK_ANIMATIONS }));
+    const bySpecies = new Map<string, Set<string>>();
+    const need = (species: string, names: readonly string[]) => {
+        const set = bySpecies.get(species) ?? new Set<string>();
+        for (const name of names) set.add(name);
+        bySpecies.set(species, set);
+    };
+    need(ACT2_CAFE_CAST.latias.species, CUTSCENE_WALK_ANIMATIONS);
+    need(script.cast.partner.species, CUTSCENE_WALK_ANIMATIONS);
+    need(script.cast.hero.species, [...CUTSCENE_WALK_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS]);
+    return [...bySpecies].map(([species, animations]) => ({ species, animations: [...animations] }));
 }
 
 export async function playCafeVisitor(ctx: CafeVisitorContext): Promise<void> {
@@ -144,7 +159,15 @@ export async function playCafeVisitor(ctx: CafeVisitorContext): Promise<void> {
         // The party stands at the counter as actors; the walker waits where it arrived.
         if (hero) ctx.setPlayerVisible?.(false);
         if (post) await ctx.director.panTo(cafeView(post), 500);
-        await ctx.say(say(L.open));
+        // The honey cake, and the hero's feet: the little dance, first seen (doc 71 §23).
+        const reducedMotion = ctx.reducedMotion?.();
+        await ctx.say(
+            cueLines(say(L.open), {
+                [CAFE_DANCE_LINE]: () => {
+                    if (hero) void ctx.director.dance(hero, { facing: 'up', ...(reducedMotion !== undefined ? { reducedMotion } : {}) });
+                },
+            }),
+        );
         if (guest) await bounded(ctx.director.emote(guest.sprite, '♪'));
         await ctx.say(say(L.ask));
         if (guest) {
