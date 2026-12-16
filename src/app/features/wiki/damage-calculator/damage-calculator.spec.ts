@@ -217,6 +217,34 @@ describe('the explanation', () => {
         })).secondStrike).toBeNull();
     });
 
+    it('shows Protosynthesis raising the highest stat in sun, on either side of the hit (#6486, part 15)', () => {
+        const sunny = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.move = 'Tackle';
+            c.weather = 'sunny';
+        }));
+        const step = damageSteps(sunny).find(line => line.key === 'story.wiki.calculator.step.mod.highest-stat');
+        expect(step?.params).toMatchObject({
+            ability: 'Protosynthesis', pokemon: 'Great Tusk', factor: BALANCE.abilities.highestStatScalar,
+            stat: { term: STAT_KEYS.atk }, condition: { term: WEATHER_KEYS.sunny },
+        });
+        const clear = calculateMatchup(variant(c => {
+            c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.move = 'Tackle';
+        }));
+        expect(damageSteps(clear).some(line => line.key === 'story.wiki.calculator.step.mod.highest-stat')).toBe(false);
+        expect(sunny.range[1]).toBeGreaterThan(clear.range[1]);
+
+        // Scream Tail's Special Defense is its highest: a special hit on it in sun.
+        const guarded = calculateMatchup(variant(c => {
+            c.defender = { species: 'Scream Tail', level: 30, ability: 'Protosynthesis', item: '', stage: 0 };
+            c.weather = 'sunny';
+        }));
+        const guard = damageSteps(guarded).find(line => line.key === 'story.wiki.calculator.step.mod.highest-stat');
+        expect(guard?.params).toMatchObject({ pokemon: 'Scream Tail', stat: { term: STAT_KEYS.spd } });
+        expect(guard?.params['factor']).toBeCloseTo(1 / BALANCE.abilities.highestStatScalar, 12);
+    });
+
     it('says why a hit does nothing', () => {
         const result = calculateMatchup(variant(c => {
             c.defender = { species: 'Lanturn', level: 5, ability: 'Volt Absorb', item: '', stage: 0 };
@@ -243,6 +271,7 @@ describe('its words', () => {
         variant(c => { c.attacker = { species: 'Aurorus', level: 30, ability: 'Refrigerate', item: '', stage: 0 }; c.move = 'Tackle'; }),
         variant(c => { c.attacker = { species: 'Kangaskhan-Mega', level: 30, ability: 'Parental Bond', item: '', stage: 0 }; c.move = 'Body Slam'; }),
         variant(c => { c.attacker.species = 'Machop'; c.attacker.ability = 'Guts'; c.move = 'Low Kick'; c.defender = { species: 'Duraludon', level: 5, ability: 'Light Metal', item: '', stage: 0 }; }),
+        variant(c => { c.attacker = { species: 'Great Tusk', level: 30, ability: 'Protosynthesis', item: '', stage: 0 }; c.move = 'Tackle'; c.weather = 'sunny'; }),
     ].flatMap(inputs => damageSteps(calculateMatchup(inputs)));
 
     it('reach every kind of line, and every line has a row in en, es and ja', () => {

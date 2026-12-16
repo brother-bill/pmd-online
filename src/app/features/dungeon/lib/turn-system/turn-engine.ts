@@ -1497,6 +1497,7 @@ export class TurnEngine implements TurnEngineContext {
         this.statusEngine.onRemoved = (entity, type) => this.noteEnemyStatusEnded(entity, type);
         this.statusEngine.getWeather = () => this.getWeather();
         this.statusEngine.getFloorBodies = () => this.getFloorBodies();
+        this.statusEngine.getFloorConditions = () => this.getFloorConditions();
         this.statusEngine.showIndicator = (entity, statuses) => {
             // Held, it draws the row as it is now, not as it is when it lands.
             const row = statuses.map(status => ({ ...status }));

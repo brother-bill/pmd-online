@@ -3,7 +3,7 @@ import type { StatusType } from '../../../../shared/types/status';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { PMDAbilityMechanic, PMDMove } from '../../../../shared/lib/pokemon-data';
 import type { HitStat, MoveFlagImmunity, WeatherAbilityVerdict } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
-import { convertedMoveType } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
+import { convertedMoveType, highestStatBoost, highestStatOf } from '../../../../shared/lib/pokemon-data/pmd-ability-effects';
 import { getPMDAbilityMechanics, moveIgnoresAbilities, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import { PMD_NEUTRAL } from '../../../../shared/lib/pokemon-data/pmd-type-effectiveness';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -1608,21 +1608,18 @@ export interface KnockoutStatChange {
     stages: Partial<Record<HitStat, number>>;
 }
 
-/** Beast Boost's reading: the holder's highest stat as it stands, Attack first on a tie. */
-const BEAST_BOOST_ORDER: readonly [HitStat, (stats: DungeonEntity['stats']) => number][] = [
-    ['atk', stats => stats.atk],
-    ['def', stats => stats.def],
-    ['spa', stats => stats.spAtk],
-    ['spd', stats => stats.spDef],
-    ['spe', stats => stats.speed],
-];
+/** A body's five stats as it has them, keyed as `highestStatOf` reads them. */
+function fiveStatsOf(entity: DungeonEntity): Record<HitStat, number> {
+    const { atk, def, spAtk, spDef, speed } = entity.stats;
+    return { atk, def, spa: spAtk, spd: spDef, spe: speed };
+}
 
+/**
+ * Beast Boost's reading (and Protosynthesis's): the holder's highest stat
+ * as it stands, Attack first on a tie (`highestStatOf`).
+ */
 function highestStat(entity: DungeonEntity): HitStat {
-    let best = BEAST_BOOST_ORDER[0];
-    for (const entry of BEAST_BOOST_ORDER) {
-        if (entry[1](entity.stats) > best[1](entity.stats)) best = entry;
-    }
-    return best[0];
+    return highestStatOf(fiveStatsOf(entity));
 }
 
 /**
@@ -1693,7 +1690,7 @@ export function abilityInnardsOut(
  * Quick Feet: the ability and the speed levels it holds `entity` faster by
  * while `afflicted` (the caller's `hasAfflictingStatus`), or undefined when
  * it holds none, or no rise is due. The status engine lays and lifts the
- * change (`StatusEngine.syncAfflictedSpeed`). Reads no RNG.
+ * change (`StatusEngine.syncHeldSpeed`). Reads no RNG.
  */
 export function abilityAfflictedSpeed(
     entity: DungeonEntity,
@@ -1702,6 +1699,26 @@ export function abilityAfflictedSpeed(
     const feet = held(entity, 'afflictedSpeedUp');
     if (!feet) return undefined;
     return { ability: feet.name, levels: afflicted ? feet.mechanic.levels : 0 };
+}
+
+/**
+ * Protosynthesis, Quark Drive (#6486, part 15): the ability and the speed
+ * levels it holds `entity` faster by under the floor's `weather` and
+ * `terrain` (the floor's active terrain, or null), or undefined when it
+ * holds neither. The levels are 0 while the sky or terrain is not its own,
+ * or its highest stat is not Speed: the four battle stats are pmd-damage's
+ * step (`highestStatBoost`). The status engine lays and lifts the change
+ * (`StatusEngine.syncHeldSpeed`). Reads no RNG.
+ */
+export function abilityHighestStatSpeed(
+    entity: DungeonEntity,
+    weather: string | null | undefined,
+    terrain: string | null | undefined,
+): { ability: string; levels: number } | undefined {
+    const holder = held(entity, 'highestStatBoost');
+    if (!holder) return undefined;
+    const boost = highestStatBoost(activeAbilities(entity), weather, terrain, fiveStatsOf(entity));
+    return { ability: boost?.ability ?? holder.name, levels: boost?.stat === 'spe' ? boost.speedLevels : 0 };
 }
 
 /** Slow Start: the slow `entity` takes as it arrives on a floor, or undefined. Reads no RNG. */

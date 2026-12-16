@@ -33,6 +33,8 @@ import {
     convertsMoveType,
     getPMDAbilityMechanic,
     getPMDAbilityMechanics,
+    highestStatBoost,
+    type HitStat,
 } from './pmd-ability-effects';
 
 /**
@@ -90,7 +92,7 @@ export function calculatePMDDamage(
 export type PMDDamageModifierId =
     | 'not-team' | 'typeless-stab' | 'pinch' | 'guts' | 'marvel-scale'
     | 'huge-power' | 'iron-fist' | 'reckless' | 'sniper' | 'dry-skin' | 'thick-fat'
-    | 'heatproof' | 'download'
+    | 'heatproof' | 'download' | 'highest-stat'
     | 'weather' | 'intimidate' | 'plus-minus' | 'supreme-overlord' | 'stakeout' | 'attack-stage' | 'defense-stage'
     | 'move-rule' | 'move-rank';
 
@@ -154,12 +156,26 @@ export interface PMDDamageTrace {
     immunityHalved?: boolean;
     /** `middle × PMD factor ÷ main-series factor`. */
     afterType?: number;
-    /** Every other PMD multiplier that was not ×1, with the running value after it. */
-    modifiers: { id: PMDDamageModifierId; factor: number; value: number }[];
+    /**
+     * Every other PMD multiplier that was not ×1, with the running value
+     * after it. `about` says whose ability it was, for a step that names one
+     * (`highest-stat`: Protosynthesis or Quark Drive, the stat it raised, and
+     * the sky or terrain that switched it on).
+     */
+    modifiers: { id: PMDDamageModifierId; factor: number; value: number; about?: PMDDamageModifierAbout }[];
     /** The number the 16 rolls spread around. */
     beforeSpread?: number;
     /** A fixed-damage move's number, before its STAB and type (Magnitude only). */
     fixedDamage?: number;
+}
+
+/** Whose ability a traced modifier was, and what it read (`PMDDamageTrace.modifiers`). */
+export interface PMDDamageModifierAbout {
+    side: 'attacker' | 'defender';
+    ability: string;
+    stat: Exclude<HitStat, 'spe'>;
+    /** The store's token for the sky or terrain it read ('sunny', 'electricTerrain'). */
+    when: string;
 }
 
 export interface PMDDamageExplanation {
@@ -523,8 +539,8 @@ function computePMDDamage(
     }
     // Each multiplier below that is not ×1 is named in the trace with the
     // running value after it. Called AFTER the multiplication it names.
-    const traced = (id: PMDDamageModifierId, factor: number): void => {
-        if (trace && factor !== 1) trace.modifiers.push({ id, factor, value: penalizedDamage });
+    const traced = (id: PMDDamageModifierId, factor: number, about?: PMDDamageModifierAbout): void => {
+        if (trace && factor !== 1) trace.modifiers.push({ id, factor, value: penalizedDamage, ...(about ? { about } : {}) });
     };
 
     // 2. Apply non-team penalty (Y divisor)
@@ -637,6 +653,28 @@ function computePMDDamage(
         const sniper = ABILITY_TUNING.sniperCritScalar / CALC_CRIT_SCALAR;
         penalizedDamage *= sniper;
         traced('sniper', sniper);
+    }
+
+    // 4a'. Protosynthesis and Quark Drive (#6486, part 15): in sun, or on
+    // Electric Terrain, a body's highest stat is ×1.3, so the hit it strikes
+    // with that stat, or takes on it, is scaled by the stat's factor. Read
+    // off the sky and the terrain the context carries, which the calc's own
+    // rule never sees (`APPLIED_HERE`). Foul Play strikes with the target's
+    // Attack, so neither side's raise reaches it. Speed is the turn
+    // system's (`abilityHighestStatSpeed`).
+    if (move.category === 'Physical' || move.category === 'Special') {
+        const attackKey: Exclude<HitStat, 'spe'> = move.named('Body Press') ? 'def' : move.category === 'Special' ? 'spa' : 'atk';
+        const defenseKey: Exclude<HitStat, 'spe'> = move.overrideDefensiveStat === 'def' || move.category === 'Physical' ? 'def' : 'spd';
+        const raised = highestStatBoost(attackerAbilities, context.weather, context.terrain, fiveStats(attacker, context.attackerStats));
+        if (raised?.stat === attackKey && !move.named('Foul Play')) {
+            penalizedDamage *= raised.scalar;
+            traced('highest-stat', raised.scalar, { side: 'attacker', ability: raised.ability, stat: attackKey, when: raised.when });
+        }
+        const guarded = highestStatBoost(defenderAbilities, context.weather, context.terrain, fiveStats(defender, context.defenderStats));
+        if (guarded?.stat === defenseKey) {
+            penalizedDamage /= guarded.scalar;
+            traced('highest-stat', 1 / guarded.scalar, { side: 'defender', ability: guarded.ability, stat: defenseKey, when: guarded.when });
+        }
     }
 
     // 4b. EoS-only weather (doc 17). `@smogon/calc` has no Field for these,
@@ -969,6 +1007,23 @@ class BodyPokemon extends Pokemon {
     }
 }
 
+/**
+ * A body's five stats for `highestStatOf`: the four the calc rolls with
+ * (the live ones `layLiveStats` wrote, else the species' build) and its
+ * Speed, the body's own when the caller gave one, else the build's. Never
+ * the calc's boosts: the highest stat is read without stages.
+ */
+function fiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): Record<HitStat, number> {
+    const speed = live?.speed;
+    return {
+        atk: pokemon.rawStats.atk,
+        def: pokemon.rawStats.def,
+        spa: pokemon.rawStats.spa,
+        spd: pokemon.rawStats.spd,
+        spe: speed !== undefined && Number.isFinite(speed) && speed >= 1 ? Math.round(speed) : pokemon.rawStats.spe,
+    };
+}
+
 /** Write a body's four battle stats over the calc's own (both stat records). */
 function layLiveStats(pokemon: Pokemon, live: PMDBattleStats | undefined): void {
     if (!live) return;
@@ -1067,6 +1122,11 @@ const APPLIED_HERE: ReadonlySet<string> = new Set([
     'heavymetal',
     'lightmetal',
     'stakeout',
+    // Applied here off the floor's sky and terrain (#6486, part 15). The
+    // calc's own rule fires only for a stat it is told to raise, which it
+    // never is, and would raise it on the main series' terms.
+    'protosynthesis',
+    'quarkdrive',
 ]);
 
 /**
