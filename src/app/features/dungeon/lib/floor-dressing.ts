@@ -25,7 +25,7 @@ import type { StallBand } from '../../../shared/config/shops/evolution-stall.con
 import { sealedStairsIndex } from '../../../shared/lib/dungeon-detour/dungeon-detour';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { TrapType } from '../../../shared/config/trap-table';
-import { POKE_MONEY_ITEM_ID } from '../../../shared/config/item-registry';
+import { POKE_MONEY_ITEM_ID, getItemDef } from '../../../shared/config/item-registry';
 import { hash32, mixSeed, unitHash } from '../../../shared/lib/util/rng';
 import { mulberry32 } from '@singularity/pmd-contracts';
 import type { DungeonStateManager } from './dungeon-state';
@@ -204,6 +204,17 @@ export const DOUGH_SEED_DEAD_DUNGEONS: ReadonlySet<string> = new Set([
 /** Does a Dough Seed eaten in this dungeon do anything? A run with no registry dungeon counts as anywhere else. */
 export function doughSeedWorksIn(dungeonId: string | null | undefined): boolean {
     return !dungeonId || !DOUGH_SEED_DEAD_DUNGEONS.has(dungeonId);
+}
+
+/**
+ * Is this item a Dough Seed (the `dough` lookalike)? A teammate's
+ * `itemUsed` names only the item, so this is how a peer knows to arm its
+ * own copy of the run for the next floor's piles. Read off the effect, not
+ * the id, so the rule follows the item's definition.
+ */
+export function isDoughSeed(itemKey: string): boolean {
+    const effect = getItemDef(itemKey)?.effect;
+    return effect?.kind === 'lookalike' && effect.variant === 'dough';
 }
 
 /**

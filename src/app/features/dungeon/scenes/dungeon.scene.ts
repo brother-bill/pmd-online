@@ -445,7 +445,7 @@ import {
     isPurpleStall,
 } from '../../../shared/config/shops/kecleon-shop.config';
 import { commitShopTheft, putBackShopItems } from '../lib/kecleon-shop';
-import { layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
+import { isDoughSeed, layBonusWonderTile, layDoughSeedPiles, layShopWares, sealedStairsSite } from '../lib/floor-dressing';
 import { LOOKALIKE_LOG } from '../../../shared/config/lookalike-log.config';
 import type { ShopCheckoutChoice } from '../lib/kecleon-shop';
 import {
@@ -2253,7 +2253,7 @@ export class DungeonScene extends BaseScene {
         // A teammate ate a Dough Seed (#6643): our copy of the next floor
         // lays the same extra Poké piles as theirs. Our own was armed as we
         // ate it.
-        if (!own && def?.effect.kind === 'lookalike' && def.effect.variant === 'dough') {
+        if (!own && isDoughSeed(item.itemKey)) {
             this.run.armDoughSeed(this.dungeonTurnStore.floorNumber());
         }
         const ghost = this.partyPresence.ghosts.get(item.peerId);

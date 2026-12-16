@@ -13,6 +13,7 @@ import { DungeonStateManager } from './dungeon-state';
 import {
     DOUGH_SEED_DEAD_DUNGEONS,
     doughSeedWorksIn,
+    isDoughSeed,
     layBonusWonderTile,
     layDoughSeedPiles,
 } from './floor-dressing';
@@ -200,6 +201,14 @@ describe('Dough Seed: a party lays the same piles on every screen', () => {
         const laidB = layDoughSeedPiles(b.tiles, b.state, FLOOR_SEED, b.spawn);
         expect(laidB).toEqual(laidA);
         expect(pokePiles(b.state)).toEqual(pokePiles(a.state));
+    });
+
+    it('a teammate\'s itemUsed is read as a Dough Seed by its item alone, and no other item is', () => {
+        expect(isDoughSeed('dough_seed')).toBe(true);
+        // Its counterpart, the other lookalikes, an ordinary seed, nothing.
+        for (const key of ['doom_seed', 'oren_berry', 'via_seed', 'plain_seed', 'oran_berry', 'no_such_item']) {
+            expect(isDoughSeed(key), key).toBe(false);
+        }
     });
 
     it('a teammate who ate one arms our run for the same next floor', () => {
