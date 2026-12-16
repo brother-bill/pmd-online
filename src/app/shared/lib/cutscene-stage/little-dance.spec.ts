@@ -76,6 +76,18 @@ describe('the little dance', () => {
         expect(d.preloadAnimations).toHaveBeenCalledWith(['Walk']);
     });
 
+    it('halfway holds the first step only, then rests, with no hop and no Hop asked for, Reduce motion or not', async () => {
+        for (const reducedMotion of [false, true]) {
+            const { driver: d, calls } = driver();
+            const { waits, wait } = clock();
+            const result = await littleDance(d, { facing: 'up', reducedMotion, wait, halfway: true });
+            expect(calls).toEqual(['hold Walk left 1', 'idle up']);
+            expect(waits).toEqual([BALANCE.littleDance.stepMs]);
+            expect(result).toEqual({ hopped: false });
+            expect(d.preloadAnimations).toHaveBeenCalledWith(['Walk']);
+        }
+    });
+
     it('turns at rest for the wiggle when the walk frame cannot be held, and skips a hop the manifest lacks', async () => {
         const { driver: d, calls } = driver({ holds: false, manifest: ['Idle', 'Walk'] });
         const { wait } = clock();
