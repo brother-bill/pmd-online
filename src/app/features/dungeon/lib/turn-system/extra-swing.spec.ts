@@ -13,6 +13,7 @@ import { EntityGrid } from './entity-grid';
 import { createEntityStats } from './entity-stats-factory';
 import type { PPTracker } from './pp-tracker';
 import type { EntityAction } from './entity-types';
+import { BALANCE } from '../../../../shared/config/balance.config';
 
 /**
  * The leader's second swing in one turn (#5821, Discord pass dec7), against
@@ -73,12 +74,15 @@ function harness(setup: Setup = {}) {
         statuses: [] as { type: string; turnsLeft: number }[],
         /** Every swing this turn: the move's name, or '' for the regular attack. */
         swings: [] as string[],
+        /** Each swing's factor on its damage (`damageScale`), undefined for none. */
+        scales: [] as (number | undefined)[],
         setConfusionRedirect: vi.fn(),
         lockInput: vi.fn(),
         getAttackHitDelayMs: () => 0,
         beginChainedAttack: vi.fn(),
         executeAction(action: EntityAction) {
             this.swings.push(action.moveName ?? '');
+            this.scales.push(action.damageScale);
             return Promise.resolve();
         },
         destroy: vi.fn(),
@@ -195,5 +199,42 @@ describe('Chlorophyll / Swift Swim: the repeat is the same use, one PP (Discord 
         const h = harness({ ability: 'Swift Swim', weather: 'rain', iqSkills: ['Quick Striker'] });
         await h.attack(REGULAR);
         expect(h.adapter.swings).toEqual(['', '']);
+    });
+});
+
+describe('Parental Bond: a second, smaller strike of a move that strikes once (#6486, part 14)', () => {
+    const THUNDER_SHOCK: EntityAction = { type: 'attack', moveName: 'Thunder Shock', direction: 'down' };
+    const scale = BALANCE.abilities.parentalBondSecondStrikeScale;
+
+    it('strikes again at the tuned share of the damage, for the one PP the cast spent', async () => {
+        const h = harness({ ability: 'Parental Bond' });
+        const before = h.ppOf('Thunder Shock');
+        await h.attack(THUNDER_SHOCK);
+        expect(h.adapter.swings).toEqual(['Thunder Shock', 'Thunder Shock']);
+        expect(h.adapter.scales).toEqual([undefined, scale]);
+        expect(h.ppOf('Thunder Shock')).toBe(before - 1);
+        expect(h.logged('dungeon.log.ability.strike-again')).toBe(true);
+    });
+
+    it('leaves a move that already strikes more than once, and the regular attack, alone', async () => {
+        const h = harness({ ability: 'Parental Bond' });
+        await h.attack(DOUBLE_KICK);
+        await h.attack(REGULAR);
+        expect(h.adapter.swings).toEqual(['Double Kick', '']);
+        expect(h.logged('dungeon.log.ability.strike-again')).toBe(false);
+    });
+
+    it('does not repeat a cast turned away for no PP', async () => {
+        const h = harness({ ability: 'Parental Bond' });
+        h.setPp('Thunder Shock', 0);
+        await h.attack(THUNDER_SHOCK);
+        expect(h.logged('dungeon.log.ability.strike-again')).toBe(false);
+        expect(h.adapter.scales).not.toContain(scale);
+    });
+
+    it('rides a factor the cast already had, on the same use', async () => {
+        const h = harness({ ability: 'Parental Bond' });
+        await h.attack({ ...THUNDER_SHOCK, damageScale: 1.5 });
+        expect(h.adapter.scales).toEqual([1.5, 1.5 * scale]);
     });
 });

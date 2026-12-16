@@ -123,6 +123,15 @@ test('the reported abilities read as the players did (Discord, 2026-12-04 to 12-
         assert.equal(row(name).state, 'works', name);
     }
     assert.ok(!row('Ball Fetch').reliant.some(body => body.name === 'Yamper'));
+    // And move type, weight and an extra hit (#6486, part 14): the three
+    // that convert a Normal move and Parental Bond had only their damage
+    // half, and Duraludon held Heavy Metal and Light Metal with nothing else
+    // that worked.
+    for (const name of ['Refrigerate', 'Aerilate', 'Pixilate']) assert.equal(row(name).state, 'works-damage', name);
+    for (const name of ['Parental Bond', 'Heavy Metal', 'Light Metal', 'Stakeout']) {
+        assert.equal(row(name).state, 'works', name);
+    }
+    assert.ok(!row('Heavy Metal').reliant.some(body => body.name === 'Duraludon'));
     // Not built yet: Protosynthesis, the most common ability left that does nothing.
     assert.equal(row('Protosynthesis').state, 'inert');
 });

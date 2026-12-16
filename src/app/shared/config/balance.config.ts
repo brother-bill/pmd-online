@@ -3604,6 +3604,25 @@ export const BALANCE = {
          * the second, at a rate of our own. Our pick.
          */
         honeyGatherChance: 0.1,
+        /**
+         * Parental Bond (#6486, part 14): the share of its damage the second
+         * strike of the holder's move deals. The main series' quarter.
+         */
+        parentalBondSecondStrikeScale: 0.25,
+        /**
+         * Heavy Metal and Light Metal (#6486, part 14): the factor on the
+         * holder's weight wherever a move reads it (Low Kick, Grass Knot,
+         * Heavy Slam, Heat Crash). The main series' double and half.
+         */
+        heavyMetalWeightScalar: 2,
+        lightMetalWeightScalar: 0.5,
+        /**
+         * Stakeout (#6486, part 14): the factor on the damage of the
+         * holder's hit on a target that arrived on its tile this turn. The
+         * main series doubles the attacking stat against a Pokémon that
+         * switched in, which doubles the hit.
+         */
+        stakeoutScalar: 2,
     },
 
     // ─── Status badges, stat arrows, aggro markers (doc 30 §3.1, A2) ───

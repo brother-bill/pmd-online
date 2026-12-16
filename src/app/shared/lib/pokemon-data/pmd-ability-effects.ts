@@ -379,6 +379,43 @@ export const WEATHER_ABILITY_VERDICTS: readonly WeatherAbilityVerdict[] = ['rain
  * holding nothing, so what one holds it took, and it drops it where it
  * faints (`TurnEngine.dropCarriedItem`).
  *
+ * ## Move type, weight and an extra hit
+ *
+ * Refrigerate, Aerilate and Pixilate (`convertMoveType`) were calculator
+ * abilities with no row: the calculator turned a Normal move into an Ice,
+ * Flying or Fairy one for its own roll and added a fifth to its power, and
+ * everything else still saw a Normal move (the type chart swap, a type
+ * absorb, Wonder Guard, the AI's scoring, the log). They are Normalize's
+ * sibling now: `strikeMoveType` reads the conversion where it reads
+ * Normalize, so every type-keyed reaction gets the converted type, and the
+ * enemy AI scores the move by it (`abilityMoveType`). The power stays the
+ * calculator's, so each row is `smogonDamage` with the conversion in `also`,
+ * and pmd-damage reads the conversion through the same rule
+ * (`convertedMoveType`) for its own type steps, handing the calculator the
+ * ability only when it converts the move. A move whose type comes from
+ * something else keeps it (`TYPE_CONVERSION_EXEMPT_MOVES`), and the
+ * regular attack stays typeless; the calculator, which used to convert that
+ * attack's borrowed Tackle, is never handed the ability for it.
+ *
+ * Parental Bond (`moveStrikesAgain`) is Chlorophyll's repeat with a smaller
+ * second strike: a leader's damaging move that strikes once strikes again
+ * at `BALANCE.abilities.parentalBondSecondStrikeScale` of the damage, on
+ * the factor Me First's boost rides (`EntityAction.damageScale`), for the
+ * one PP of the use. Only a leader can Mega Evolve, and Mega Kangaskhan is
+ * the one holder, so the leader's path is the whole of it. The calculator
+ * folded both strikes into one roll before; it holds the ability no more
+ * (`APPLIED_HERE`).
+ *
+ * Heavy Metal and Light Metal (`weightScalar`) scale a body's weight where
+ * pmd-damage hands the weight-keyed rules the two weights
+ * (`resolveMovePower`: Low Kick, Grass Knot, Heavy Slam, Heat Crash). A
+ * Pokémon has both of its abilities, and Duraludon has both of these, so
+ * its weight comes out as it is. Stakeout (`freshTargetPower`) is a
+ * pmd-damage step off a flag the turn engine sets for a target that arrived
+ * where it stands this turn (`TurnEngine.arrivedThisTurn`): as the floor
+ * began, turning up partway through, or warped. A late arrival lands in the
+ * world phase, after every swing of its turn, so its turn is the next one.
+ *
  * Abilities absent from this table fall back to the mainline @pkmn
  * `shortDesc` for text and to @smogon for any damage effect, and the wiki
  * lists them by name as not implemented yet. None of them is Explorers of
@@ -923,7 +960,43 @@ export type PMDAbilityMechanic =
      * it survives (Pickpocket). Read in `reactToHit`, moved by
      * `TurnEngine.takeItemByAbility`. Reads no RNG.
      */
-    | { kind: 'contactTakesItem' };
+    | { kind: 'contactTakesItem' }
+    /*
+     * Move type, weight and an extra hit (#6486, part 14): see "Move type,
+     * weight and an extra hit" in the header.
+     */
+    /**
+     * The holder's `from` moves are `to` moves, for everything that reads a
+     * move's type (Refrigerate, Aerilate, Pixilate): Normalize's sibling,
+     * read where its retype is (`strikeMoveType`, through
+     * `abilityConvertedMoveType`), and by pmd-damage, which hands the calc
+     * the ability so its own rule adds the power. A move whose type comes
+     * from something else keeps it (`TYPE_CONVERSION_EXEMPT_MOVES`), and the
+     * regular attack stays typeless. The row is `smogonDamage` with this in
+     * `also`. Reads no RNG.
+     */
+    | { kind: 'convertMoveType'; from: TypeName; to: TypeName }
+    /**
+     * When the holder leads a player's team, each damaging move it uses that
+     * strikes once strikes a second time at `damageScale` of the damage, as
+     * part of the same use (Parental Bond). Read where Chlorophyll's repeat
+     * is (`TurnEngine.executeExtraSwing`, `extraSwing` on the floor host,
+     * through `abilityStrikesAgain`). Reads no RNG.
+     */
+    | { kind: 'moveStrikesAgain'; damageScale: number }
+    /**
+     * The holder's weight is multiplied by `scalar` wherever a move reads it
+     * (Heavy Metal, Light Metal). A pmd-damage step, where the weight-keyed
+     * damage rules read the two bodies' weights (`abilityWeightScalar`).
+     */
+    | { kind: 'weightScalar'; scalar: number }
+    /**
+     * The holder's hits deal `scalar` times their damage to a target that
+     * arrived on its tile this turn (Stakeout). A pmd-damage step off
+     * `PMDDamageContext.defenderArrivedThisTurn`, which the turn engine keeps
+     * (`TurnEngine.arrivedThisTurn`).
+     */
+    | { kind: 'freshTargetPower'; scalar: number };
 
 export interface PMDAbilityEffect {
     /** Canonical @pkmn ability name (matches species.abilities values). */
@@ -1019,6 +1092,41 @@ const THEFT_RULES =
 
 /** A share as a whole percentage, for a line that prints a tuned chance. */
 const pct = (share: number): string => `${Math.round(share * 100)}%`;
+
+/** A share of a hit in words ("a quarter"), else a percentage, for Parental Bond's line. */
+const shareText = (share: number): string =>
+    ({ 0.25: 'a quarter', 0.5: 'half', 0.75: 'three quarters' } as Record<number, string>)[share] ?? pct(share);
+
+/** A damage factor in words ("double"), else "N times", for Stakeout's line. */
+const factorText = (factor: number): string =>
+    ({ 1.5: 'one and a half times', 2: 'double', 3: 'triple' } as Record<number, string>)[factor] ?? `${factor} times`;
+
+/** A weight factor in words ("twice as heavy"), for Heavy Metal's and Light Metal's lines. */
+const weightText = (factor: number): string =>
+    ({ 2: 'twice as heavy', 0.5: 'half as heavy' } as Record<number, string>)[factor] ?? `${factor} times as heavy`;
+
+/**
+ * The moves whose type comes from something other than the move, so an
+ * ability that converts a move's type leaves them alone (`convertMoveType`):
+ * the dungeon, the held Berry, the weather, the user's own type, a held
+ * plate, the terrain. Struggle is no move of the user's at all. The main
+ * series' list; pmd-damage keeps the calc to it, which would otherwise
+ * convert the ones this game works out by its own rule.
+ */
+export const TYPE_CONVERSION_EXEMPT_MOVES: ReadonlySet<string> = new Set([
+    'hiddenpower', 'naturalgift', 'weatherball', 'revelationdance', 'judgment', 'multiattack',
+    'technoblast', 'terrainpulse', 'terablast', 'naturepower', 'struggle',
+]);
+
+/** Refrigerate, Aerilate and Pixilate, one line for the three (`convertMoveType`). */
+const TYPE_CONVERSION_LINE = (to: TypeName): string =>
+    `Its Normal-type moves are ${to}-type moves, with a fifth more power. Everything that reads a move's type reads ${to}: the type chart, the same-type bonus, an ability that absorbs a type, Wonder Guard, and how a Pokémon picks its moves. A move whose type comes from something else keeps it, such as Hidden Power, Weather Ball or Natural Gift. Its regular attack stays typeless.`;
+
+/** Heavy Metal and Light Metal, one line for the two (`weightScalar`). */
+const WEIGHT_LINE = (scalar: number, other: string): string => {
+    const [heavier, lighter] = scalar > 1 ? ['harder', 'less hard'] : ['less hard', 'harder'];
+    return `It counts as ${weightText(scalar)} wherever a move reads a Pokémon's weight: Low Kick and Grass Knot hit it ${heavier}, Heavy Slam and Heat Crash hit it ${lighter}, and its own Heavy Slam and Heat Crash hit ${heavier}. With ${other} as well, the two cancel out.`;
+};
 
 /**
  * Steps on the engine's 0–20 stage scale, in the stages a description counts
@@ -2291,7 +2399,82 @@ export const PMD_ABILITY_EFFECTS: Record<string, PMDAbilityEffect> = {
         description: `${THEFT_TAKER("When a foe that holds an item hits it with a contact move or a regular attack, and it survives,")} ${THEFT_RULES}`,
         mechanic: { kind: 'contactTakesItem' },
     },
+    Refrigerate: {
+        name: 'Refrigerate',
+        description: TYPE_CONVERSION_LINE('Ice'),
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'convertMoveType', from: 'Normal', to: 'Ice' }],
+    },
+    Aerilate: {
+        name: 'Aerilate',
+        description: TYPE_CONVERSION_LINE('Flying'),
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'convertMoveType', from: 'Normal', to: 'Flying' }],
+    },
+    Pixilate: {
+        name: 'Pixilate',
+        description: TYPE_CONVERSION_LINE('Fairy'),
+        mechanic: { kind: 'smogonDamage' },
+        also: [{ kind: 'convertMoveType', from: 'Normal', to: 'Fairy' }],
+    },
+    'Parental Bond': {
+        name: 'Parental Bond',
+        description: `When it leads a player's team, each damaging move it uses strikes a second time, dealing ${shareText(ABILITY_TUNING.parentalBondSecondStrikeScale)} of the damage, for the one PP the move costs. A move that deals a set amount, such as Seismic Toss, deals it in full again. A move that already strikes more than once, and its regular attack, strike as usual.`,
+        mechanic: { kind: 'moveStrikesAgain', damageScale: ABILITY_TUNING.parentalBondSecondStrikeScale },
+    },
+    'Heavy Metal': {
+        name: 'Heavy Metal',
+        description: WEIGHT_LINE(ABILITY_TUNING.heavyMetalWeightScalar, 'Light Metal'),
+        mechanic: { kind: 'weightScalar', scalar: ABILITY_TUNING.heavyMetalWeightScalar },
+    },
+    'Light Metal': {
+        name: 'Light Metal',
+        description: WEIGHT_LINE(ABILITY_TUNING.lightMetalWeightScalar, 'Heavy Metal'),
+        mechanic: { kind: 'weightScalar', scalar: ABILITY_TUNING.lightMetalWeightScalar },
+    },
+    Stakeout: {
+        name: 'Stakeout',
+        description: `Its moves and regular attack deal ${factorText(ABILITY_TUNING.stakeoutScalar)} damage to a Pokémon in the turn it arrives where it stands: everyone on a floor in that floor's first turn, a Pokémon that turns up partway through a floor in its first turn there, and a Pokémon warped to a new spot in the turn it lands.`,
+        mechanic: { kind: 'freshTargetPower', scalar: ABILITY_TUNING.stakeoutScalar },
+    },
 };
+
+/**
+ * The type `abilities` make a move of `type` this use (`convertMoveType`):
+ * Refrigerate's Ice for a Normal move. Undefined when none converts it: no
+ * such ability, a move of another type, or one whose type comes from
+ * something else (`TYPE_CONVERSION_EXEMPT_MOVES`). The turn engine
+ * (`abilityConvertedMoveType`) and pmd-damage both ask here, so the two agree.
+ */
+export function convertedMoveType(
+    abilities: readonly string[],
+    moveId: string,
+    type: string | undefined,
+): { type: TypeName; ability: string } | undefined {
+    if (type === undefined || TYPE_CONVERSION_EXEMPT_MOVES.has(moveId)) return undefined;
+    for (const ability of abilities) {
+        for (const mechanic of getPMDAbilityMechanics(ability)) {
+            if (mechanic.kind === 'convertMoveType' && mechanic.from === type) return { type: mechanic.to, ability };
+        }
+    }
+    return undefined;
+}
+
+/** Does `ability` convert a move's type (`convertMoveType`)? */
+export function convertsMoveType(ability: string): boolean {
+    return getPMDAbilityMechanics(ability).some(mechanic => mechanic.kind === 'convertMoveType');
+}
+
+/** The factor `abilities` put on their holder's weight (`weightScalar`): 1 for none. */
+export function abilityWeightScalar(abilities: readonly string[]): number {
+    let scalar = 1;
+    for (const ability of abilities) {
+        for (const mechanic of getPMDAbilityMechanics(ability)) {
+            if (mechanic.kind === 'weightScalar') scalar *= mechanic.scalar;
+        }
+    }
+    return scalar;
+}
 
 /** This game's description of an ability, or undefined to fall back to @pkmn. */
 export function getPMDAbilityDesc(abilityName: string | undefined | null): string | undefined {

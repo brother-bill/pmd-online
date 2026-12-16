@@ -42,6 +42,8 @@ import {
     abilityEvasionStageBonus,
     abilityIgnoresAccuracyStages,
     abilityNormalizes,
+    abilityConvertedMoveType,
+    abilityStakesOut,
     abilityPairSpecialScalar,
     abilityCountsFaintedTeam,
     abilityStatusMoveAccuracyScalar,
@@ -227,8 +229,18 @@ export interface StrikeMoveType {
     /** What Hidden Power / Natural Gift are this use (pmd-move-power.ts). */
     variableType: TypeName | undefined;
     conditions: readonly FloorConditionType[];
-    /** The floor's retype (Ion Deluge), when it applies. */
+    /**
+     * The type the calc is told this use has: the floor's retype (Ion
+     * Deluge), or Normalize's Normal, when it applies.
+     */
     floorType: TypeName | undefined;
+    /**
+     * An ability's conversion (Refrigerate's Ice for a Normal move), when it
+     * applies. Never told to the calc, which converts the move itself off
+     * the ability (pmd-damage hands it over exactly then), and comes before
+     * the floor's retype, which then has no Normal move to retype.
+     */
+    abilityType: TypeName | undefined;
     /** The type every type-keyed reaction reads; none for a typeless swing. */
     effectType: TypeName | undefined;
 }
@@ -264,13 +276,19 @@ export function strikeMoveType(
     const conditions = context.getFloorConditions?.() ?? [];
     // Normalize: every move the holder uses is Normal-type (its regular
     // attack stays typeless), read where Ion Deluge's floor retype is.
-    const floorType = typeless
+    // Refrigerate, Aerilate and Pixilate (#6486, part 14) are its sibling:
+    // a Normal move is their type, before the floor can retype it.
+    const normalizes = !typeless && !!move && abilityNormalizes(attacker);
+    const abilityType = typeless || !move || normalizes
         ? undefined
-        : move && abilityNormalizes(attacker)
+        : abilityConvertedMoveType(attacker, move.id, variableType ?? move.type);
+    const floorType = typeless || abilityType
+        ? undefined
+        : normalizes
           ? 'Normal'
           : floorMoveType(variableType ?? move?.type, conditions, move?.name, attacker);
-    const effectType = typeless ? undefined : (floorType ?? variableType ?? move?.type);
-    return { dungeonId, naturalGiftItem, variableType, conditions, floorType, effectType };
+    const effectType = typeless ? undefined : (floorType ?? abilityType ?? variableType ?? move?.type);
+    return { dungeonId, naturalGiftItem, variableType, conditions, floorType, abilityType, effectType };
 }
 
 /**
@@ -479,6 +497,11 @@ export function strikeDamageContext(
         // a count only the engine keeps. Written only for a holder with a
         // count, so every other strike's context is what it always was.
         ...faintedTeamOf(attacker, context),
+        // Stakeout (#6486, part 14): written only for a holder whose target
+        // arrived this turn, so every other strike's context is unchanged.
+        ...(abilityStakesOut(attacker) && context.arrivedThisTurn?.(target) === true
+            ? { defenderArrivedThisTurn: true }
+            : {}),
         // The floor conditions the calc has to know (floor-conditions.ts).
         ...(conditions.includes('gravity') ? { gravity: true } : {}),
         ...(wonderRoomActive(conditions) ? { wonderRoom: true } : {}),

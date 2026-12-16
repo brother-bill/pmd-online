@@ -8418,6 +8418,8 @@
                 "step": {
                     "strikes": "{{move}} golpea de {{min}} a {{max}} veces, y cada golpe calcula su propio daño. Todos los números de aquí son de un solo golpe.",
                     "fixed": "{{move}} hace daño fijo: {{damage}}. Ni las estadísticas, ni el nivel, ni la tabla de tipos lo cambian.",
+                    "weight": "{{ability}} hace que {{pokemon}} cuente con ×{{factor}} de su peso para este movimiento: {{kg}} kg.",
+                    "type-conversion": "{{ability}} convierte {{move}}, un movimiento de tipo {{from}} de {{attacker}}, en uno de tipo {{to}}, con una quinta parte más de potencia. Todos los pasos de tipo de abajo leen {{to}}.",
                     "power": "Potencia: {{move}} tiene {{power}}.",
                     "stats": "Ataque contra defensa: {{attackStat}} de {{attacker}} es {{attack}} y {{defenseStat}} de {{defender}} es {{defense}}. Los niveles de estadística, las habilidades y el golpe crítico ya están incluidos.",
                     "level": "Término de nivel: {{level}} × 2 ÷ 5 + 2, redondeado hacia abajo, es {{term}}.",
@@ -8447,6 +8449,7 @@
                         "intimidate": "Intimidación debilita los movimientos físicos contra él: ×{{factor}} = {{value}}.",
                         "plus-minus": "Más o Menos con su compañero en el piso: ×{{factor}} = {{value}}.",
                         "supreme-overlord": "General Supremo, por cada compañero caído en este piso: ×{{factor}} = {{value}}.",
+                        "stakeout": "Vigilante, contra un Pokémon que llegó adonde está en este turno: ×{{factor}} = {{value}}.",
                         "attack-stage": "El nivel de la estadística de ataque: ×{{factor}} = {{value}}.",
                         "defense-stage": "El nivel de la estadística de defensa: ×{{factor}} = {{value}}.",
                         "move-rule": "La regla propia del movimiento: ×{{factor}} = {{value}}.",
@@ -8463,6 +8466,7 @@
                     "reflect": "Reflejo en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
                     "light-screen": "Pantalla de Luz en {{defender}}: ×{{factor}}, redondeado hacia abajo, como mínimo 1: de {{min}} a {{max}}.",
                     "flat": "Nada de lo que viene después cambia un movimiento de daño fijo: hace {{min}}.",
+                    "second-strike": "{{ability}}: {{move}} de {{attacker}} golpea una segunda vez, con ×{{factor}} del daño, redondeado hacia abajo, al menos 1: de {{min}} a {{max}}.",
                     "none": {
                         "no-effect": "{{move}} no afecta a {{defender}}, así que el golpe no hace nada.",
                         "absorbed": "{{ability}} de {{defender}} absorbe {{move}}, así que el golpe no hace nada.",

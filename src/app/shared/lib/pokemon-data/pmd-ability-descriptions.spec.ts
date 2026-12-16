@@ -71,6 +71,9 @@ const SCALAR_WORDS: Record<string, Record<number, string>> = {
     leaveHeal: { [1 / 3]: 'a third of its maximum HP' },
     pinchWarp: { 0.5: 'above half its maximum HP to half or less' },
     hitStatChange: { 0.5: 'from above half its maximum HP to half or less' },
+    moveStrikesAgain: { 0.25: 'dealing a quarter of the damage' },
+    weightScalar: { 2: 'counts as twice as heavy', 0.5: 'counts as half as heavy' },
+    freshTargetPower: { 2: 'deal double damage' },
 };
 
 /** How a line names the team abilities' reach (`teammatesNear`). */
@@ -137,6 +140,11 @@ function scalarOf(mechanic: PMDAbilityMechanic): number | undefined {
             return mechanic.hpFraction;
         case 'hitStatChange':
             return mechanic.crossesHp;
+        case 'moveStrikesAgain':
+            return mechanic.damageScale;
+        case 'weightScalar':
+        case 'freshTargetPower':
+            return mechanic.scalar;
         default:
             return undefined;
     }
@@ -498,6 +506,34 @@ function promisedBy(mechanic: PMDAbilityMechanic): (string | RegExp)[] {
                 /A wild Pokémon drops what it took where it faints/,
                 /On a party floor only the floor host's game moves an item/,
             );
+            break;
+        case 'convertMoveType':
+            out.push(
+                `Its ${mechanic.from}-type moves are ${mechanic.to}-type moves, with a fifth more power`,
+                `Everything that reads a move's type reads ${mechanic.to}`,
+                /A move whose type comes from something else keeps it/,
+                /Its regular attack stays typeless/,
+            );
+            break;
+        case 'moveStrikesAgain':
+            out.push(
+                /^When it leads a player's team, each damaging move it uses strikes a second time/,
+                /for the one PP the move costs/,
+                /A move that deals a set amount, such as Seismic Toss, deals it in full again/,
+                /A move that already strikes more than once, and its regular attack, strike as usual/,
+            );
+            break;
+        case 'weightScalar':
+            out.push(
+                /wherever a move reads a Pokémon's weight/,
+                mechanic.scalar > 1
+                    ? /Low Kick and Grass Knot hit it harder, Heavy Slam and Heat Crash hit it less hard, and its own Heavy Slam and Heat Crash hit harder/
+                    : /Low Kick and Grass Knot hit it less hard, Heavy Slam and Heat Crash hit it harder, and its own Heavy Slam and Heat Crash hit less hard/,
+                /the two cancel out/,
+            );
+            break;
+        case 'freshTargetPower':
+            out.push(/^Its moves and regular attack deal/, /in the turn it arrives where it stands/, /warped/);
             break;
         default:
             break;

@@ -727,6 +727,12 @@ export interface TurnEngineContext {
      * a context with no floor (the Colosseum's pit): 0.
      */
     faintedTeammates?(entity: DungeonEntity): number;
+    /**
+     * Stakeout (#6486, part 14): did `entity` arrive where it stands this
+     * turn (as the floor began, turning up partway through, or warped:
+     * `TurnEngine.arrivedThisTurn`)? Absent in a context with no floor: no.
+     */
+    arrivedThisTurn?(entity: DungeonEntity): boolean;
     /** MP: true on a non-host client (enemy state is host-authoritative). */
     isMpPuppet?(): boolean;
     /**
