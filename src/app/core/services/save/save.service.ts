@@ -113,6 +113,10 @@ import {
     expiredBoardJobs,
     staleClaimedBoardJobs,
 } from '../../../shared/lib/mission-ledger/board-claim-window';
+import {
+    claimedHistoryOverflow,
+    staleClaimedRescueJobs,
+} from '../../../shared/lib/mission-ledger/claimed-history';
 import { raidClaimFlag } from '../../../shared/config/raid-config';
 import { RosterIdentityService } from './roster-identity.service';
 import { RescueOfferEscrowService } from './rescue-offer-escrow.service';
@@ -3246,7 +3250,7 @@ export class SaveService {
     /** Queued behind every mission write issued before it. */
     getMissions(): Promise<PmdMissionDoc[]> {
         return this.queueMissionWrite(async () => {
-            await this.pruneClaimedBoardMissions();
+            await this.pruneClaimedHistory();
             return this.readMissions();
         });
     }
@@ -3325,19 +3329,38 @@ export class SaveService {
     }
 
     /**
-     * Drop the claimed daily board jobs older than a week
-     * (`staleClaimedBoardJobs`): history that fills the save until the cloud
-     * refuses it as too large (a heavy player's ledger reached the 256-doc
-     * cap on 2026-12-10). The game day is the device's: a week of margin
-     * makes a day's drift irrelevant. The caller holds the mission queue.
+     * Keep claimed history from filling the save (`claimed-history.ts`):
+     * drop the claimed daily board jobs older than a week
+     * (`staleClaimedBoardJobs`) and the claimed board rescues accepted more
+     * than a week ago (`staleClaimedRescueJobs`), then, if the ledger is
+     * still over `SAVE_LIMITS.missionsMax`, the oldest claimed docs until it
+     * fits (`claimedHistoryOverflow`), so the cloud can never refuse the save
+     * as too large on the ledger's account (PMD-ONLINE-CV). Story quests and
+     * anything not yet claimed are never touched. Every push reads the ledger
+     * through `getMissions`, so this runs before each one. The clock is the
+     * device's: a week of margin makes a day's drift irrelevant. The caller
+     * holds the mission queue.
      */
-    private async pruneClaimedBoardMissions(): Promise<void> {
-        const stale = staleClaimedBoardJobs(await this.readMissions(), gameDayKey(new Date()));
-        if (stale.length === 0) return;
+    private async pruneClaimedHistory(): Promise<void> {
+        const docs = await this.readMissions();
+        const now = new Date();
+        const stale = [
+            ...staleClaimedBoardJobs(docs, gameDayKey(now)),
+            ...staleClaimedRescueJobs(docs, now.getTime()),
+        ];
+        const staleIds = new Set(stale.map(doc => doc.id));
+        const overflow = claimedHistoryOverflow(docs.filter(doc => !staleIds.has(doc.id)));
+        if (stale.length === 0 && overflow.length === 0) return;
         const collections = await this.db.collections();
-        for (const job of stale) {
+        for (const job of [...stale, ...overflow]) {
             const doc = await collections.pmdMissions.findOne(job.id).exec();
             if (doc && doc.status === 'claimed') await doc.remove();
+        }
+        if (overflow.length > 0) {
+            console.warn(
+                '[missions] the ledger was over the save cap after pruning; dropped the oldest claimed docs',
+                overflow.map(doc => doc.id),
+            );
         }
     }
 
