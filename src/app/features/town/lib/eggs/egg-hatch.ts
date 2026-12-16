@@ -15,6 +15,7 @@
 import { hashString, mulberry32 } from '@singularity/pmd-contracts';
 import { BALANCE } from '../../../../shared/config/balance.config';
 import { EOS_EXCLUSIVE_ITEMS } from '../../../../shared/config/exclusive-items/eos-exclusive-items.generated';
+import { exclusiveItemId } from '../../../../shared/config/exclusive-items/exclusive-item-id';
 import type { EosExclusiveItem } from '../../../../shared/config/exclusive-items/exclusive-item-source';
 import { speciesGenders } from '../../../../shared/lib/pokemon-data/pmd-species-adapter';
 import { mixSeed } from '../../../../shared/lib/util/rng';
@@ -84,18 +85,6 @@ export function eggItemRow(species: string): EosExclusiveItem | null {
             row => row.group === 'egg' && row.sources.some(source => source.kind === 'egg' && source.species === species),
         ) ?? null
     );
-}
-
-/**
- * The item id an exclusive item has in the bag: its name in the registry's
- * snake_case (`Thundershard` → `thundershard`, `Fallen Star` →
- * `fallen_star`). EG-7 gives each one its registry row under this id.
- */
-export function exclusiveItemId(name: string): string {
-    return name
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '_')
-        .replace(/^_+|_+$/g, '');
 }
 
 /**

@@ -120,6 +120,10 @@ import type {
     TableState,
 } from './seq-table';
 import { isRecord } from '../../../shared/lib/util/is-record';
+import {
+    MAX_EXCLUSIVE_BAG_ENTRIES,
+    type ExclusiveBagEntry,
+} from '../../../shared/lib/items/exclusive-bag-set';
 import { parseReportTag } from './party-report-tag';
 import { SCENE_PHASES, type FloorSceneState } from './scene-sync';
 
@@ -2656,6 +2660,27 @@ export function parseWhereabouts(value: unknown): PartyWhereabouts | null {
     const run = optional(value['run'], parseRunStart);
     if (bad(run)) return null;
     return run !== undefined ? { location, run } : { location };
+}
+
+// ─── exclusive items (doc 88 §3, doc 91 §6) ───
+
+/**
+ * A player's exclusive set: the exclusive items in their bag, an egg item
+ * with the roster id it is bound to (`exclusiveBagEntries`). Labels and a
+ * bound only, like `CombatSheet.heldItem`: an entry never enters a bag, and
+ * the bag hook ignores an item this build has no row for, so checking names
+ * against the 910-row source table here would only put that table in the
+ * party's chunk. Whether an entry's `rosterId` fits its item is the hook's
+ * question (`eggItemHelps`), asked of the sender's own set.
+ */
+export function parseExclusiveBagSet(raw: unknown): ExclusiveBagEntry[] | null {
+    return list(raw, MAX_EXCLUSIVE_BAG_ENTRIES, entry => {
+        if (!isRecord(entry)) return null;
+        const item = id(entry['item']);
+        const rosterId = optional(entry['rosterId'], v => id(v));
+        if (item === null || bad(rosterId)) return null;
+        return rosterId === undefined ? { item } : { item, rosterId };
+    });
 }
 
 // ─── friend plots (doc 22 §6.4) ───
