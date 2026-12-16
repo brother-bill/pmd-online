@@ -1817,6 +1817,18 @@ export class TestApiService implements TestApiHookSink {
                 if (scene?.scene?.key !== Scenes.DistrictNorth) return null;
                 return scene.streetLampReport?.() ?? null;
             },
+            /**
+             * Evensong's door lamps (`EvensongScene.lampReport`, doc 71 A4-7c):
+             * each lamp's dusk state and glow alphas. Null off Evensong.
+             */
+            evensongLamps: () => {
+                const scene = this.scenes.getCurrentScene() as unknown as {
+                    scene?: { key?: string };
+                    lampReport?: () => unknown;
+                } | null;
+                if (scene?.scene?.key !== Scenes.RegionEvensong) return null;
+                return scene.lampReport?.() ?? null;
+            },
             squareV5: () => {
                 const scene = this.scenes.getCurrentScene() as unknown as {
                     scene?: { key?: string };

@@ -1,6 +1,7 @@
 import type { WorldRosterEntry } from '@singularity/pmd-contracts';
 import { dungeonNameById, type DungeonNameTranslate } from '../../../../../shared/config/dungeon-registry';
 import { getRegion } from '../../../../../shared/config/regions/regions.config';
+import { storyPlaceNameKey } from '../../../../../shared/config/regions/story-places';
 import { locationKeyFor, PRESENCE_LOCATIONS } from '../../../../../shared/config/scene-registry';
 import { partyTagMark, type PartyTagMark } from '../../../config/party-tag.config';
 
@@ -141,14 +142,16 @@ const REGION_ROOM_PREFIX = 'region:';
 
 /**
  * The i18n key naming a relay room, for any room string: a town room by its
- * scene's location key, `region:<id>` by the region's name, and anything this
+ * scene's location key, `region:<id>` by the region's name (or the story
+ * place's, `region:evensong`), and anything this
  * build cannot name as "out exploring" rather than the raw key.
  */
 export function worldRoomLabelKey(room: string): string {
     if (room.startsWith(REGION_ROOM_PREFIX)) {
-        const region = getRegion(room.slice(REGION_ROOM_PREFIX.length));
+        const id = room.slice(REGION_ROOM_PREFIX.length);
+        const region = getRegion(id);
         if (region) return `${region.keyBase}.name`;
-        return ROOM_FALLBACK_KEY;
+        return storyPlaceNameKey(id) ?? ROOM_FALLBACK_KEY;
     }
     const location = PRESENCE_LOCATIONS.find(candidate => candidate === room);
     return (location && locationKeyFor(location)) || ROOM_FALLBACK_KEY;

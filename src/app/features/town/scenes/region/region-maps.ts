@@ -1,5 +1,17 @@
 import { Scenes } from '../../../../shared/enums/scenes';
-import { CANYON_BGM, CLIFF_BGM, FOREST_BGM, GARDEN_BGM, SNOW_BGM, SPRING_BGM } from '../../../../shared/config/music-registry';
+import {
+    BOSS_ENDING_BGM,
+    CANYON_BGM,
+    CLIFF_BGM,
+    FOREST_BGM,
+    GARDEN_BGM,
+    NIGHT_TOWN_BGM,
+    SNOW_BGM,
+    SPRING_BGM,
+    STORY_BGM,
+} from '../../../../shared/config/music-registry';
+import { EVENSONG_PLACE_ID } from '../../../../shared/config/regions/story-places';
+import type { LampLightDef } from '../../../../shared/lib/lighting/lamp-lights';
 import type { DistrictDescriptor } from '../../../../core/scenes/district-kit/district-descriptor';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
 import type { DistrictPoi } from '../district/district-poi';
@@ -42,18 +54,19 @@ export interface RegionMapDef {
     /**
      * This region's notice board (doc 68 §5: "a board with that region's
      * notices"): the map's `board` point and its fallback. Every region map
-     * has one.
+     * has one; a story place that is no `REGIONS` row (Evensong) has no
+     * postings, and none.
      */
-    board: RegionBoardDef;
+    board?: RegionBoardDef;
     /**
      * This region's trailhead (doc 68 §5: "that region's dungeons as doors
      * on the map"): the map's `trailhead` point, and its fallback. One per
      * map, where a path leads on out of the place; it opens Set Out Exploring
      * on this region, every dungeon of it listed there (operator, 2026-12-14:
      * one trailhead, not a door per dungeon, which these paintings have no
-     * room for).
+     * room for). Absent on a story place with no dungeons (Evensong).
      */
-    trailhead: { x: number; y: number };
+    trailhead?: { x: number; y: number };
 }
 
 /**
@@ -119,11 +132,12 @@ export function regionSpringStation(region: RegionMapDef): DistrictStationDef | 
 export const REGION_BOARD_STATION = 'board';
 
 /**
- * A region's notice board as a station (`DistrictScene.districtStations`).
- * Nobody keeps it: the board is the prop (or the painting's own), and the
- * prompt stands at it.
+ * A region's notice board as a station (`DistrictScene.districtStations`), or
+ * null on a map with none. Nobody keeps it: the board is the prop (or the
+ * painting's own), and the prompt stands at it.
  */
-export function regionBoardStation(region: RegionMapDef): DistrictStationDef {
+export function regionBoardStation(region: RegionMapDef): DistrictStationDef | null {
+    if (!region.board) return null;
     const { x, y, labelKey } = region.board;
     return { key: REGION_BOARD_STATION, anchor: 'board', x, y, labelKey };
 }
@@ -134,7 +148,7 @@ export function regionBoardStation(region: RegionMapDef): DistrictStationDef {
  * whole of what it posts (doc 71 §15 item 16).
  */
 export function regionBoardDialogData(region: RegionMapDef): BulletinBoardDialogData {
-    const place = region.board.place;
+    const place = region.board?.place;
     return place ? { board: place } : { regionId: region.regionId };
 }
 
@@ -146,11 +160,12 @@ export const REGION_TRAILHEAD_LABEL = 'story.region.trailhead.name';
 
 /**
  * A region's trailhead as a station (`DistrictScene.districtStations`): a
- * signpost nobody keeps. Pressed, it opens Set Out Exploring on the region
- * (`RegionScene.openRegionGate`), and a run chosen there is carried to the
- * square, which starts it.
+ * signpost nobody keeps, or null on a map with none. Pressed, it opens Set
+ * Out Exploring on the region (`RegionScene.openRegionGate`), and a run
+ * chosen there is carried to the square, which starts it.
  */
-export function regionTrailheadStation(region: RegionMapDef): DistrictStationDef {
+export function regionTrailheadStation(region: RegionMapDef): DistrictStationDef | null {
+    if (!region.trailhead) return null;
     const { x, y } = region.trailhead;
     return { key: REGION_TRAILHEAD_STATION, anchor: 'trailhead', x, y, labelKey: REGION_TRAILHEAD_LABEL };
 }
@@ -442,7 +457,7 @@ export const HALFTURN_MAP: RegionMapDef = {
 };
 
 /** A place's inspectable spot: a name and one line, the scene's own voice. */
-function inspectAt(id: string, anchor: string, nameKey: string, lineKey: string): DistrictPoi {
+function inspectAt(id: string, anchor: DistrictPoi['anchor'], nameKey: string, lineKey: string): DistrictPoi {
     return {
         id,
         anchor,
@@ -631,6 +646,103 @@ export const LASTLIGHT_MAP: RegionMapDef = {
     ],
 };
 
+/**
+ * Evensong's lamps (doc 71 A4-7c: "a lamp for every name that is gone, door
+ * by door"): the iron posts painted at the doors of the lane, three on each
+ * side, and the two lanterns on the tower's plaza. The painting carries the
+ * posts; this is where each lantern's flame is, read off
+ * `feature/region/evensong.png` (688×384), and the post's foot below it.
+ * They light through the town's `LampLightLayer` (`EvensongScene`): each comes
+ * on at its own seeded moment as dusk falls, so the lane lights door by door,
+ * burns through the night and is out by day.
+ */
+export const EVENSONG_LAMPS: readonly LampLightDef[] = [
+    // The north row, beside the doors of the three houses east of the bakery (the blue step's is the middle one).
+    { id: 'north-w', x: 303, y: 182, light: { x: 298, y: 157 } },
+    { id: 'north-step', x: 400, y: 182, light: { x: 400, y: 157 } },
+    { id: 'north-e', x: 485, y: 182, light: { x: 485, y: 157 } },
+    // The south row, between the dark houses.
+    { id: 'south-w', x: 205, y: 230, light: { x: 205, y: 205 } },
+    { id: 'south-mid', x: 300, y: 230, light: { x: 300, y: 205 } },
+    { id: 'south-e', x: 403, y: 230, light: { x: 403, y: 205 } },
+    // The tower's two lanterns, at its door and by the crate on its plaza.
+    { id: 'tower-door', x: 560, y: 204, light: { x: 560, y: 197 } },
+    { id: 'tower-plaza', x: 604, y: 230, light: { x: 604, y: 224 } },
+];
+
+/**
+ * Evensong (doc 71 A4-7c, §15 item 14): the Partner's town after the
+ * epilogue, back on the map without its lost years. Not a `REGIONS` row (it
+ * has no dungeons, no postings and no place on the gate's strip), so it keeps
+ * no board, trailhead or Spring; its name is a story place's
+ * (`story-places.ts`). Its own painting (PixelLab, 2026-12-15,
+ * `docs/reference/region-paintings/`), at dusk; collision from a hand mask.
+ * The lane comes in from the square on the left.
+ *
+ * Its people are the scene's, now living here: Slurpuff at the bakery door,
+ * someone small (a Togekiss now, doc 71 §17 Q1) on the blue step, Whiscash
+ * on the bench by the river and Chime at the tower's door. The Darkrai on
+ * the hill road is not staged: it "comes no closer". The tower sings
+ * "Goodnight" at every dusk (`duskBgm`); the rest of the day is the evening
+ * theme the scene opens on, and the night the town's own.
+ */
+export const EVENSONG_MAP: RegionMapDef = {
+    regionId: EVENSONG_PLACE_ID,
+    descriptor: {
+        key: Scenes.RegionEvensong,
+        lighting: {},
+        mapJson: 'maps/region-evensong.json',
+        image: REGION_PAINTINGS[Scenes.RegionEvensong],
+        zoom: 3,
+        wholeDevicePixelZoom: REGION_FILLS_VIEW,
+        bgm: STORY_BGM.endOfDay,
+        duskBgm: BOSS_ENDING_BGM.goodnight,
+        nightBgm: NIGHT_TOWN_BGM,
+        presence: 'zone',
+        placeKey: EVENSONG_PLACE_ID,
+        spawnDefault: { x: 20, y: 188 },
+        stationsOnMap: true,
+        spawnFacings: { region: 'right' },
+        exits: { ...homeExit, square: { ...homeExit.square, intent: 'left' } },
+    },
+    pois: [
+        {
+            id: 'bakery',
+            anchor: 'bakery',
+            npcs: [{
+                id: 'slurpuff', species: 'Slurpuff', dexNo: 685, dx: 16, facing: 'down',
+                response: { kind: 'talk', lines: ['story.region.evensong.slurpuff.1', 'story.region.evensong.slurpuff.2'] },
+            }],
+        },
+        {
+            id: 'step',
+            anchor: 'step',
+            npcs: [{
+                id: 'someone-small', species: 'Togekiss', dexNo: 468, facing: 'down',
+                response: { kind: 'talk', lines: ['story.region.evensong.small.1', 'story.region.evensong.small.2'] },
+            }],
+        },
+        {
+            id: 'river',
+            anchor: 'river',
+            npcs: [{
+                id: 'whiscash', species: 'Whiscash', dexNo: 340, facing: 'down',
+                response: { kind: 'talk', lines: ['story.region.evensong.whiscash.1', 'story.region.evensong.whiscash.2'] },
+            }],
+        },
+        {
+            id: 'tower',
+            anchor: 'tower',
+            npcs: [{
+                id: 'chime', species: 'Chimecho', dexNo: 358, facing: 'down',
+                response: { kind: 'talk', lines: ['story.region.evensong.chime.1', 'story.region.evensong.chime.2'] },
+            }],
+        },
+        // One of the lamps at the doors, on the lane in front of the north row's west house.
+        inspectAt('lamps', { x: 320, y: 196 }, 'story.region.evensong.lamp.name', 'story.region.evensong.lamp.1'),
+    ],
+};
+
 export const REGION_MAPS: readonly RegionMapDef[] = [
     SALTLIGHT_MAP,
     SKYREACH_MAP,
@@ -638,4 +750,5 @@ export const REGION_MAPS: readonly RegionMapDef[] = [
     OBSERVATORY_MAP,
     HARROWFIELD_MAP,
     LASTLIGHT_MAP,
+    EVENSONG_MAP,
 ];
