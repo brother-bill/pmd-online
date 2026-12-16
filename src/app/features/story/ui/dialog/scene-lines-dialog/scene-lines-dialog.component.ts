@@ -516,7 +516,7 @@ export class SceneLinesDialogComponent {
             .finally(() => {
                 if (this.rows() === null) this.rows.set([]);
             });
-        if (this.online) this.refreshMarks();
+        if (this.online) void this.refreshMarks();
     }
 
     /**
