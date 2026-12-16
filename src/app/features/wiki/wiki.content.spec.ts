@@ -429,7 +429,7 @@ describe('player wiki derived tables', () => {
         expect(row('Aerilate')[1]).toBe('Mega Pinsir, Mega Salamence');
         expect(row('Parental Bond')[1]).toBe('Mega Kangaskhan');
         // Missing from the page before: a player meets these in dungeons.
-        for (const name of ['Regenerator', 'Moxie', 'Quick Feet']) expect(row(name), name).toBeDefined();
+        for (const name of ['Moxie', 'Quick Feet', 'Poison Touch']) expect(row(name), name).toBeDefined();
         // Built since (#6486), so off the list: each was the most common in its turn.
         for (const name of ['Leaf Guard', 'Infiltrator', 'Healer']) expect(row(name), name).toBeUndefined();
         // And the team abilities built with Healer: a veil, Telepathy, Victory Star, Hospitality.
@@ -445,6 +445,8 @@ describe('player wiki derived tables', () => {
         for (const name of ['Prankster', 'Triage', 'Stall', 'Mycelium Might', 'Armor Tail', 'Dazzling', 'Queenly Majesty']) {
             expect(row(name), name).toBeUndefined();
         }
+        // And the abilities that act as their holder leaves the fight (#6486, part 7).
+        for (const name of ['Regenerator', 'Emergency Exit', 'Wimp Out']) expect(row(name), name).toBeUndefined();
         expect(prose('gaps')).toContain(`${missing.length} abilities that Pokémon have are not implemented yet`);
         // A second ability counts too: the page used to read only the first,
         // which is how it left out a Deerling's Sap Sipper (built since) and

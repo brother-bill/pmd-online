@@ -65,6 +65,9 @@ function makeHost(over: Partial<LeaderSwitchRequest> = {}) {
             calls.push('request');
             return request({ allyId, ...over });
         },
+        leaderStepsDown: () => {
+            calls.push('leaderStepsDown');
+        },
         captureParty: () => {
             calls.push('captureParty');
         },
@@ -191,7 +194,7 @@ describe('repointPartyCarry — progress follows the Pokemon, not the role', () 
 });
 
 describe('switchDungeonLeader — the script', () => {
-    it('runs the seven steps in order and rebuilds at the ally tile', async () => {
+    it('runs the eight steps in order and rebuilds at the ally tile', async () => {
         const fake = makeHost();
 
         const refusal = await switchDungeonLeader(fake.host, ALLY.id);
@@ -199,6 +202,7 @@ describe('switchDungeonLeader — the script', () => {
         expect(refusal).toBeNull();
         expect(fake.calls).toEqual([
             'request',
+            'leaderStepsDown',
             'captureParty',
             'repointCarry',
             'promoteInRoster',
@@ -251,7 +255,7 @@ describe('switchDungeonLeader — the script', () => {
         fake.allyCarry().clear();
 
         expect(await switchDungeonLeader(fake.host, ALLY.id)).toBe('ally-down');
-        expect(fake.calls).toEqual(['request', 'captureParty', 'repointCarry']);
+        expect(fake.calls).toEqual(['request', 'leaderStepsDown', 'captureParty', 'repointCarry']);
         expect(fake.rosterLeader()).toBe('roster-hero');
     });
 });
