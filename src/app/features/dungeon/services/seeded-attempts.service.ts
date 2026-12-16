@@ -17,6 +17,7 @@ import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import type { SeededEnd, SeededResult, SeededResultRecording } from '../../../shared/lib/records/seeded-records';
 import { seededPendingEnds } from '../../../shared/lib/records/seeded-records';
 import { mintId } from '../../../shared/lib/util/mint-id';
+import { dropSeededLog, keptSeededLog } from '../lib/seeded-input-log/seeded-log-store';
 import type * as SeededFetch from './seeded-attempt-fetch';
 import { SeededReleaseStore } from './seeded-release.store';
 
@@ -68,7 +69,10 @@ export type SeededBoardAnswer =
  * - **The end** (`end`): the result screen waits on it once. With no answer
  *   the result is kept `pending` in the save and sent again later
  *   (`sendPendingEnds`: the gate's opening, the board's), which is safe
- *   because a repeat of the same end answers with the stored result.
+ *   because a repeat of the same end answers with the stored result. It
+ *   carries the attempt's input log (doc 87 §5.3, SR-6) as this device
+ *   kept it (`seeded-log-store.ts`), and the kept log is dropped once the
+ *   server has answered.
  * - **The board** (`board`): the caller's and their friends' ended attempts
  *   at one day or week (§7 Q7: friends only), ranked by api-time by depth,
  *   then by the server's time.
@@ -147,7 +151,8 @@ export class SeededAttemptsService {
      * Send a recorded attempt's end and say where it stands: `recorded` with
      * the server's time, `refused` with its code, or `pending` when nothing
      * answered (the caller keeps it, `sendPendingEnds` sends it again).
-     * Never rejects.
+     * The input log this device kept for the attempt goes with it, and is
+     * dropped once the server answered either way. Never rejects.
      */
     async end(attemptKey: string, result: Pick<SeededResult, 'floor' | 'turns' | 'end'>): Promise<SeededResultRecording> {
         const pending: SeededResultRecording = { attemptKey, state: 'pending' };
@@ -165,7 +170,9 @@ export class SeededAttemptsService {
                 outcome: result.end satisfies SeededEnd,
             },
             BALANCE.seededReportTimeoutMs,
+            keptSeededLog(attemptKey),
         );
+        if (reply.kind !== 'unanswered') dropSeededLog(attemptKey);
         if (reply.kind === 'recorded') {
             const timeMs = Math.max(0, Date.parse(reply.result.floorAt) - Date.parse(reply.result.startedAt));
             return { attemptKey, state: 'recorded', timeMs: Number.isFinite(timeMs) ? timeMs : 0 };

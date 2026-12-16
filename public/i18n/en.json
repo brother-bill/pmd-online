@@ -18235,6 +18235,30 @@
                     "failed": "It did not send: the server could not be reached. Check your connection and try again.",
                     "unavailable-build": "Suggestions need the game’s server, and this build has none."
                 }
+            },
+            "mine": {
+                "waiting": "You have a suggestion waiting for review, in {{language}}.",
+                "outdated": "Your suggestion in {{language}} is outdated: the line has changed since you sent it.",
+                "removed": "Your suggestion in {{language}} is outdated: the game no longer has this line.",
+                "then": "The line when you suggested",
+                "now": "The line now",
+                "now-failed": "The line as it reads now could not be loaded.",
+                "yours": "Your wording",
+                "again": "Suggest again for the new wording",
+                "again-named": "Suggest again for the new wording of line {{n}}, in {{language}}",
+                "withdraw": "Withdraw",
+                "withdraw-named": "Withdraw your suggestion for line {{n}}, in {{language}}",
+                "failed": "Your earlier suggestions could not be loaded just now, so they are not marked here.",
+                "status": {
+                    "withdrawing": "Withdrawing…",
+                    "withdrawn": "Withdrawn. It no longer waits for review.",
+                    "not-found": "That suggestion is already gone.",
+                    "reviewed": "That suggestion has been reviewed already, so it stays.",
+                    "signed-out": "You are not signed in, so nothing was withdrawn. Sign in from Settings, then try again.",
+                    "throttled": "That is a lot at once. Wait a minute, then try again.",
+                    "failed": "It was not withdrawn: the server could not be reached. Check your connection and try again.",
+                    "unavailable-build": "Suggestions need the game’s server, and this build has none."
+                }
             }
         },
         "speaker": {

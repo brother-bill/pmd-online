@@ -338,8 +338,10 @@ describe('boss recruitment (doc 03 §2, boss-floor.ts maybeRecruitBoss)', () => 
         expect(bossRecruitChance.length).toBeLessThanOrEqual(1);
         // And the caller builds its mods from rank and the leader's item only
         const recruit = flat(methodBody(source('features/dungeon/scenes/boss-floor.ts'), 'async maybeRecruitBoss('));
+        expect(recruit).toContain('const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus,');
+        // The item read is Klutz-aware since #2890 (the leader's body can silence its Friend Bow).
         expect(recruit).toContain(
-            'const mods = { rankBonus: rankForRp(profile.rankPoints).recruitBonus, itemBonus: getItemDef(leader?.heldItem ?? \'\')?.held?.recruitBonus ?? 0, };',
+            'itemBonus: heldBonuses({ heldItem: leader?.heldItem, stats: this.host.playerAdapter?.stats })?.recruitBonus ?? 0, };',
         );
         expect(recruit).not.toContain('iqBonus');
         // The wild roll at the same leader is up to 44.5 points better than the boss's 15
@@ -402,8 +404,10 @@ describe('shiny odds (BALANCE, enemy-spawner.ts, boss-floor.ts, wiki "Shiny Pok�
     it('a story boss rolls 1 in 64 exactly, from the salted run seed, per boss on the floor', () => {
         const floor = flat(source('features/dungeon/scenes/boss-floor.ts'));
         expect(floor).toContain(
-            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(speciesAt(i)), ));',
+            '(this.host.run.isActive() && storyBossShiny( this.host.run.contentsRunSeed(), this.host.dungeonTurnStore.floorNumber(), i, storyBossShinyChance(species), ))',
         );
+        // …and the species it reads is the boss in that spawn slot (#2856 moved the read into a parameter).
+        expect(floor).toContain('this.rollBossShiny(wave !== null ? crewIndexAt(i) : i, speciesAt(i), isRaid)');
         expect(storyBossShinyChance('Skarmory')).toBe(BALANCE.shinyBossChance);
         const roll = flat(source('features/dungeon/lib/boss/boss-variant.ts'));
         expect(roll).toContain('odds: number = BALANCE.shinyBossChance,');
