@@ -190,14 +190,15 @@ describe('generateReachableFloor', () => {
             'water-maze', // dl 58, large layout, water
             'silent-chasm', // dl 100 (clamped), large layout, water
         ];
-        // Runs 0-23 of each: a prefix of the old 200-run sweep, whose full
-        // measurement (2026-09-28) was 0 carves and 47 of 1000 floors needing
-        // exactly one regeneration. This prefix holds a regenerated layout in
-        // EVERY dungeon (tiny-woods runs 11/15/17/20/23, mt-blaze 15,
-        // sky-tower 15, water-maze 6, silent-chasm 20), so both branches of
-        // `generateReachableFloor` that real seeds reach are exercised in
-        // every tier. The carve no real seed reaches is `carveGroundPath`'s
-        // own test above.
+        // Runs 0-23 of each, built twice. As the scene builds them, PIGO's
+        // own `StairsAlwaysReachable` rebuilds a refused layout before it
+        // returns, so since generator 18 no real seed reaches the outer
+        // retry (0 of 2,000 floors over these five dungeons, 2026-12-15).
+        // Until then every floor was a "fixed" one (`fixed_room_id: 1`),
+        // which skips that check, and this prefix regenerated in every
+        // dungeon. Built that way again, the same runs still exercise
+        // `generateReachableFloor`'s regeneration branch with real layouts;
+        // the carve no real seed reaches is `carveGroundPath`'s own test above.
         let regenerated = 0;
         for (const id of dungeons) {
             const def = DUNGEON_REGISTRY.find(d => d.id === id)!;
@@ -205,29 +206,31 @@ describe('generateReachableFloor', () => {
             const dl = dungeonLevel(def.index);
             for (let run = 0; run < 24; run++) {
                 const seed = floorSeedFrom(def.index * 0x9e37, run);
-                const { result, attempts, carved } = DungeonGenerator.generateReachableFloor({
-                    seed,
-                    ...layoutFor(dl),
-                });
-                if (attempts > 1) regenerated++;
-                const step = result.generationSteps[result.generationSteps.length - 1];
-                const info = step.dungeon_generation_info;
-                expect(
-                    isReachableOnFoot(
-                        step.dungeon_data.list_tiles,
-                        { x: info.player_spawn_x, y: info.player_spawn_y },
-                        { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
-                    ),
-                    `${id} seed=${seed} attempts=${attempts} carved=${carved}`,
-                ).toBe(true);
+                for (const fixed_room_id of [0, 1]) {
+                    const { result, attempts, carved } = DungeonGenerator.generateReachableFloor({
+                        seed,
+                        floorProperties: { ...layoutFor(dl).floorProperties, fixed_room_id },
+                    });
+                    if (attempts > 1 && fixed_room_id === 1) regenerated++;
+                    const step = result.generationSteps[result.generationSteps.length - 1];
+                    const info = step.dungeon_generation_info;
+                    expect(
+                        isReachableOnFoot(
+                            step.dungeon_data.list_tiles,
+                            { x: info.player_spawn_x, y: info.player_spawn_y },
+                            { x: info.stairs_spawn_x, y: info.stairs_spawn_y },
+                        ),
+                        `${id} seed=${seed} fixed_room_id=${fixed_room_id} attempts=${attempts} carved=${carved}`,
+                    ).toBe(true);
+                }
             }
         }
         // A sample that only ever took the first layout would be sweeping the
         // happy path. If a generator retune gets here, pick runs that still
-        // regenerate (the comment above names today's) rather than dropping
+        // regenerate with the generator's own check off rather than dropping
         // this line.
         expect(regenerated, 'no sampled floor exercised the regeneration path').toBeGreaterThan(0);
-        // 120 floors, ~0.6s on the development box. Generation is CPU-bound, and
+        // 240 floors, ~1.2s on the development box. Generation is CPU-bound, and
         // the default 5s would be a wall-clock assertion on a loaded runner;
         // this ceiling is headroom, not a budget.
     }, 30_000);

@@ -39,7 +39,7 @@ const CASES = [
  * Re-pin with the numbers the failure prints. Both halves move together or
  * the assertions below stay red on purpose.
  */
-const PINNED_GENERATOR_VERSION = 17;
+const PINNED_GENERATOR_VERSION = 18;
 const PINNED: Record<string, number> = {
     // v2 (#220 merged): the Key and the deposit boxes joined FLOOR_LOOT_POOL,
     // so floor item draws remapped. Tiny Woods' draws stayed inside their
@@ -109,9 +109,16 @@ const PINNED: Record<string, number> = {
     // seed becomes a layout seed on the server), so no floor built from a
     // layout seed moved and no hash below did. The version moved alone, for
     // what a public seed names: generator-version.layout-salt.spec.ts.
+    // v18 (Discord 2026-12-11): the profile's `fixed_room_id` went 1 → 0, so
+    // the generator counts its floors as normal ones. Monster Houses build
+    // at last, and its own stairs check runs before it gives a floor back.
+    // Tiny Woods (DL 3, no houses) passed that check on its first layout and
+    // did not move. Surrounded Sea failed it and built another layout, so
+    // every field moved. Sky Tower B5F rolled a Monster House, and with it
+    // every field moved too.
     'tiny-woods@3#123456789': 1312936078,
-    'surrounded-sea@1#-42': 1963310448,
-    'sky-tower@5#1592594996': 3529741435,
+    'surrounded-sea@1#-42': 592182592,
+    'sky-tower@5#1592594996': 4229074423,
 };
 
 const keyFor = (c: (typeof CASES)[number]) => `${c.dungeonId}@${c.floor}#${c.seed}`;
