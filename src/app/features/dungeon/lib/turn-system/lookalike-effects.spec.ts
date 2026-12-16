@@ -441,11 +441,26 @@ describe('Plain Seed', () => {
     });
 });
 
-describe('Dough Seed: its own block, not this one', () => {
-    it('is still refused and kept', async () => {
+describe('Dough Seed, from the bag (the floor it pays on: dough-seed.spec.ts)', () => {
+    it('is eaten: the +5 belly, and the next floor armed', async () => {
+        const eater = body('player');
         const h = harness(['dough_seed']);
-        expect(await h.handler.useItem('dough_seed', body('player'), h.context)).toBe(false);
-        expect(h.count('dough_seed')).toBe(5);
-        expect(h.keys()).toEqual(['dungeon.log.item.unusable']);
+        const arm = vi.fn(() => true);
+        const context = { ...h.context, eatDoughSeed: arm } as TurnEngineContext;
+        expect(await h.handler.useItem('dough_seed', eater, context)).toBe(true);
+        expect(arm).toHaveBeenCalledTimes(1);
+        expect(h.count('dough_seed')).toBe(4);
+        expect(h.belly.now).toBe(50 + N);
+        expect(h.keys()).toEqual([LOOKALIKE_LOG.dough.eaten, SIDE]);
+        expect(h.logged[0]!.params).toEqual({ name: who(eater), item: 'Dough Seed' });
+    });
+
+    it('in an Aegis Cave (nothing armed) it is eaten for nothing but its belly', async () => {
+        const h = harness(['dough_seed']);
+        const context = { ...h.context, eatDoughSeed: () => false } as TurnEngineContext;
+        expect(await h.handler.useItem('dough_seed', body('player'), context)).toBe(true);
+        expect(h.count('dough_seed')).toBe(4);
+        expect(h.keys()).toEqual([LOOKALIKE_LOG.dough.aegis, SIDE]);
+        expect(h.logged[0]!.params).toEqual({ item: 'Dough Seed' });
     });
 });
