@@ -5,6 +5,7 @@ import { REGION_ICON_IDS, type RegionIconId } from '../components/region-icon/re
 import { DUNGEON_REGISTRY } from './dungeon-registry';
 import { PIT_NAME } from './pit-config';
 import { REGIONS, placementFor, type RegionDef } from './regions/regions.config';
+import { EVENSONG_PLACE_ID, storyPlaceNameKey } from './regions/story-places';
 
 /**
  * What the loading curtain's title card names, per scene (doc 66 §2).
@@ -51,6 +52,8 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     // hideout is titled by its own place; the summit is a plain curtain.
     [Scenes.SetHideout]: 'story.loading.place.hideout',
     [Scenes.SetTemporalSummit]: null,
+    // Evensong is no region, so no region names it: its own name does.
+    [Scenes.RegionEvensong]: storyPlaceNameKey(EVENSONG_PLACE_ID) ?? 'story.loading.place.zone',
 };
 
 /**

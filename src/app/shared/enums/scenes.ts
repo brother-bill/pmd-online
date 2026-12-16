@@ -91,4 +91,9 @@ export enum Scenes {
     SetHideout = 'HideoutSetScene',
     /** The top of Temporal Tower at dusk, A3-2a's story set. */
     SetTemporalSummit = 'TemporalSummitScene',
+    /**
+     * Evensong, the Partner's town after the epilogue (doc 71 A4-7c, §15
+     * item 14): a story place, not a `REGIONS` row, walked like a region map.
+     */
+    RegionEvensong = 'EvensongScene',
 }

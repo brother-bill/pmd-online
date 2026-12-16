@@ -63,7 +63,7 @@ export const MAP_KINDS = {
     // Other: the town, the region maps, the story sets, and imports nothing plays.
     square: 'other', north: 'other', south: 'other',
     'region-saltlight': 'other', 'region-skyreach': 'other', 'region-halfturn': 'other',
-    'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other',
+    'region-harrowfield': 'other', 'region-lastlight': 'other', 'region-observatory': 'other', 'region-evensong': 'other',
     'set-hideout': 'other', 'set-temporal-summit': 'other',
     hut: 'other', peak: 'other',
 } as const satisfies Readonly<Record<string, MapKind>>;

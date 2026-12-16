@@ -18,6 +18,8 @@ export const REGION_PAINTINGS = {
     // The story sets (doc 70 §14.1, `docs/reference/story-sets/`).
     [Scenes.SetHideout]: 'feature/set/hideout.png',
     [Scenes.SetTemporalSummit]: 'feature/set/temporal-summit.png',
+    // Painted by a fleet agent, 2026-12-15 (`docs/reference/region-paintings/`).
+    [Scenes.RegionEvensong]: 'feature/region/evensong.png',
 } as const satisfies Partial<Record<Scenes, string>>;
 
 export type RegionMapScene = keyof typeof REGION_PAINTINGS;

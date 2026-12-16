@@ -109,9 +109,9 @@ function shortfalls(): Record<string, string> {
 }
 
 describe('every painted outdoor map fills the camera at every supported aspect', () => {
-    it('reads every outdoor map: the town, the guild hall, six regions, seven camps and the Friend Areas', () => {
-        expect(REGION_MAPS).toHaveLength(6);
-        expect(MAPS.length).toBe(4 + 6 + TERRAINS.length + committedZoneMaps().length);
+    it('reads every outdoor map: the town, the guild hall, six regions and Evensong, seven camps and the Friend Areas', () => {
+        expect(REGION_MAPS).toHaveLength(7);
+        expect(MAPS.length).toBe(4 + 7 + TERRAINS.length + committedZoneMaps().length);
         expect(SCREENS.map(s => s.width)).toEqual([1920, 1920, 2338, 2640]);
     });
 
@@ -128,7 +128,7 @@ describe('every painted outdoor map fills the camera at every supported aspect',
         expect(drawn(halfturn, { name: '21:9', width: gameWidth(21 / 9), renderScale: { x: 1, y: 1 } }).covers).toBe(true);
     });
 
-    it('the 688×384 regions fill at 3 on 16:9 and at 4 on a phone and at 22:9', () => {
+    it('the 688×384 regions (and Evensong) fill at 3 on 16:9 and at 4 on a phone and at 22:9', () => {
         for (const region of REGION_MAPS.filter(r => r.regionId !== 'the-riven-hours')) {
             const entry = MAPS.find(m => m.descriptor === region.descriptor)!;
             expect(entry.map, region.regionId).toEqual({ width: 688, height: 384 });

@@ -1,13 +1,14 @@
 import { Scenes } from '../../../../shared/enums/scenes';
 
 /**
- * The scene key of every region map (`RegionDef.mapSceneKey`), and of every
- * story set (`STORY_SETS`, a region map's class with no region behind
- * it). The gate's **Visit [region]** hands the square one of the regions',
- * and the square goes there behind the curtain (`BaseScene.transitionToLazy`);
- * no region names a set's, so the gate never offers one, and only a story's
- * hand-off and the dev `enterRegion` hook reach it. The classes are in the
- * scene catalog (`shell/game-scenes.ts`), each a lazy chunk.
+ * The scene key of every region map (`RegionDef.mapSceneKey`, and
+ * Evensong's, a story place with no `REGIONS` row), and of every story set
+ * (`STORY_SETS`, a region map's class with no region behind it). The gate's
+ * **Visit [region]** hands the square one of the regions', and the square
+ * goes there behind the curtain (`BaseScene.transitionToLazy`); no region
+ * names a set's, so the gate never offers one, and only a story's hand-off
+ * and the dev `enterRegion` hook reach it. The classes are in the scene
+ * catalog (`shell/game-scenes.ts`), each a lazy chunk.
  */
 export const REGION_SCENE_KEYS: ReadonlySet<string> = new Set<string>([
     Scenes.RegionSaltlight,
@@ -16,6 +17,7 @@ export const REGION_SCENE_KEYS: ReadonlySet<string> = new Set<string>([
     Scenes.RegionObservatory,
     Scenes.RegionHarrowfield,
     Scenes.RegionLastlight,
+    Scenes.RegionEvensong,
     Scenes.SetHideout,
     Scenes.SetTemporalSummit,
 ]);

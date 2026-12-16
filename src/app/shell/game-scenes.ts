@@ -61,6 +61,7 @@ export const GAME_SCENES: SceneSources = {
     // The story sets (doc 70 §14.1): in the region chunk, reached only by a story's hand-off.
     [Scenes.SetHideout]: { load: () => region().then(m => m.HideoutSetScene) },
     [Scenes.SetTemporalSummit]: { load: () => region().then(m => m.TemporalSummitScene) },
+    [Scenes.RegionEvensong]: { load: () => region().then(m => m.EvensongScene) },
 };
 
 /** The game's scenes, for the catalog (`app.config.ts`). */

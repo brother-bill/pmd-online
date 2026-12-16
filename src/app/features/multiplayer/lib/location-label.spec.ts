@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { PIT_ID, PIT_NAME } from '../../../shared/config/pit-config';
 import { RAID_ID } from '../../../shared/config/raid-config';
 import { REGIONS } from '../../../shared/config/regions/regions.config';
+import { EVENSONG_PLACE_ID } from '../../../shared/config/regions/story-places';
 import { GUILD_HALL_PLACE_KEY, dungeonNameFor, locationLabelFor, locationRegionIcon, type LocationTranslate } from './location-label';
 
 /** Where a party member is, in words (doc 69 §8.1, ticket R1). */
@@ -56,6 +57,11 @@ describe('locationLabelFor', () => {
         }
         // An unknown key keeps the district's own name.
         expect(locationLabelFor({ location: 'south', floor: 0, placeKey: 'nowhere' }, t)).toBe('The Landing');
+    });
+
+    it('names Evensong by its place key, a story place no region names (#6491)', () => {
+        expect(locationLabelFor({ location: 'zone', floor: 0, placeKey: EVENSONG_PLACE_ID }, t)).toBe('Evensong');
+        expect(locationRegionIcon({ location: 'zone', floor: 0, placeKey: EVENSONG_PLACE_ID })).toBeNull();
     });
 
     it("names the guild hall by its place key, though its presence is a zone (R83)", () => {

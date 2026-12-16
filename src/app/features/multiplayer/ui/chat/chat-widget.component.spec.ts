@@ -3928,6 +3928,46 @@ describe('ChatWidgetComponent — the HUD tab order (owner 2026-12-09: "I can\'t
         expect(ui.chat.panelOpen()).toBe(false);
     });
 
+    it('a tap on the resting field of a touch screen opens the composer, which stays open when the panel moves out of the dock', async () => {
+        // On touch the composer opens in screen space, not in the dock
+        // (`docked`), so opening it removes the focused resting field with
+        // its panel. Chromium fires a focusout with no relatedTarget for that
+        // removal, from inside the `removeChild`, while the old panel's
+        // listener is still on it; it read as focus going nowhere and closed
+        // the composer the tap had just opened (e2e camp-phone-layout,
+        // nightly 2026-12-13). jsdom fires none, so the removal does it here.
+        const ui = await setup(Scenes.Plot, { touch: true, portrait: true });
+        const resting = ui.pill() as HTMLInputElement;
+        expect(resting.classList).toContain('talk-input');
+        const restingPanel = resting.closest('.chat-panel')!;
+        expect(restingPanel.classList).toContain('in-dock');
+        const remove = Element.prototype.remove;
+        let firedOnRemoval = 0;
+        const spy = vi.spyOn(Element.prototype, 'remove').mockImplementation(function (this: Element) {
+            const focused = document.activeElement;
+            if (focused instanceof HTMLElement && this.contains(focused)) {
+                firedOnRemoval++;
+                focused.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null }));
+            }
+            remove.call(this);
+        });
+        try {
+            resting.focus();
+            expect(ui.chat.panelOpen()).toBe(true);
+            ui.detect();
+        } finally {
+            spy.mockRestore();
+        }
+        expect(restingPanel.isConnected, 'the docked surface is gone').toBe(false);
+        expect(firedOnRemoval, 'the focused field went with it').toBe(1);
+        await new Promise(resolve => setTimeout(resolve));
+        await new Promise(resolve => setTimeout(resolve));
+        ui.detect();
+        expect(ui.chat.panelOpen()).toBe(true);
+        expect(ui.panel()!.classList).not.toContain('in-dock');
+        expect(document.activeElement, 'focus put back into the composer').toBe(ui.input());
+    });
+
     it('focus coming into the panel wakes the faded log and holds the fade off until it leaves', async () => {
         vi.useFakeTimers();
         try {

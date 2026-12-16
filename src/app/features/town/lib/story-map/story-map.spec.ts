@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { WORLD_MAP, getWorldMapNode } from '../../../../shared/config/town/world-map.config';
 import { REGION_PAINTINGS } from '../../scenes/region/region-paintings';
+import { Scenes } from '../../../../shared/enums/scenes';
 import {
     STORY_MAP_GRAY_RADIUS,
     resolveStoryMap,
@@ -45,7 +46,10 @@ describe('story map views', () => {
         expect(storyMapPainting('the-lantern-marches')).toBeNull();
         expect(storyMapPainting('square')).toBeNull();
         const regions = ['the-sealed-coast', 'the-spine-of-the-sky', 'the-riven-hours', 'the-northern-reach', 'the-hollow-crown', 'the-worlds-edge'] as const;
-        expect(regions.map(storyMapPainting).sort()).toEqual(Object.values(REGION_PAINTINGS).sort());
+        // Every region map's painting, and not Evensong's or a story set's, which no region has.
+        const notRegions: readonly string[] = [Scenes.RegionEvensong, Scenes.SetTemporalSummit];
+        const regionPaintings = Object.entries(REGION_PAINTINGS).filter(([scene]) => !notRegions.includes(scene)).map(([, path]) => path);
+        expect(regions.map(storyMapPainting).sort()).toEqual(regionPaintings.sort());
     });
 
     it('resolves every mark, gray spreading, still or pulling back', () => {
