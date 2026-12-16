@@ -12,7 +12,9 @@ import {
     ACT4_FESTIVAL_MARKS,
     ACT4_OATH_CHORUS,
     ACT4_OATH_GLYPH,
+    ACT4_PARTNER_DANCE,
     act4AfterglowLanterns,
+    act4Dance,
     act4FestivalAnimations,
     act4FestivalBank,
     act4FestivalBeats,
@@ -27,6 +29,8 @@ import {
 } from './act4-festival-cutscene';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import { TM_KECLEON_COAT } from '../../../../shared/config/shops/kecleon-shop.config';
+import { LITTLE_DANCE_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import type { StageActor } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 
 /**
  * A4-4a staged: who stands on the bank for which save, whose lantern goes
@@ -125,7 +129,12 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
             events.push({ emote: target, glyph });
         }),
         wait: vi.fn(async () => undefined),
+        dance: vi.fn(async (actor: FakeActor, danceOpts: { facing?: string; reducedMotion?: boolean; halfway?: boolean }) => {
+            dances.push({ species: actor.species, at: said.at(-1)?.text, ...danceOpts });
+            return { hopped: !danceOpts.reducedMotion && !danceOpts.halfway };
+        }),
     };
+    const dances: { species: string; at: string | undefined; facing?: string; reducedMotion?: boolean; halfway?: boolean }[] = [];
     const said: StoryLine[] = [];
     let calls = 0;
     const ctx = {
@@ -137,8 +146,12 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
         say: vi.fn(async (lines: (string | StoryLine)[]) => {
             calls++;
             if (opts.failAtSay === calls) throw new Error('the box failed');
-            said.push(...(lines as StoryLine[]));
-            for (const line of lines as StoryLine[]) events.push({ line: line.text });
+            for (const line of lines as StoryLine[]) {
+                said.push(line);
+                events.push({ line: line.text });
+                // As the real box does, once the line is up.
+                line.onShow?.();
+            }
             return {};
         }),
         stationAt: (key: string) => (key === 'pond' ? { ...POND } : null),
@@ -152,7 +165,7 @@ function harness(opts: { still: boolean; failAtSay?: number } = { still: true })
         faceStation: vi.fn(),
         bubbleOver: vi.fn(() => null),
     };
-    return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said, events };
+    return { ctx: ctx as unknown as Act2LandingContext, raw: ctx, fake, actors, stage, director, said, events, dances };
 }
 
 const mark = (id: keyof typeof ACT4_FESTIVAL_MARKS) => ({ x: POND.x + ACT4_FESTIVAL_MARKS[id].x, y: POND.y + ACT4_FESTIVAL_MARKS[id].y });
@@ -286,7 +299,7 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
         expect(stage.remove).toHaveBeenCalledWith(celebi);
     });
 
-    it('declares Idle and Walk for everyone on stage, Hop for Bidoof, Ogerpon and the dancing pair, and only who this save stands', () => {
+    it('declares Idle and Walk for everyone on stage, Hop for Bidoof and Ogerpon, the little dance for the pair, and only who this save stands', () => {
         const script = new StoryScript({ instant: (key: string) => key }, { hero: HERO, partner: PARTNER });
         const full = act4FestivalAnimations(script, FULL);
         const species = full.map(need => need.species);
@@ -295,8 +308,12 @@ describe('A4-4a on stage: every remembered choice is someone on the bank', () =>
             [...new Set([...act4FestivalBank(FULL).map(id => ACT4_FESTIVAL_BANK[id].species), 'Celebi', HERO.species, PARTNER.species])].sort(),
         );
         for (const need of full) expect(need.animations).toEqual(expect.arrayContaining(['Idle', 'Walk']));
-        // R61: the pair dance at the bun stall (the hop).
+        // R61: the pair dance at the bun stall (`LITTLE_DANCE_ANIMATIONS`, Hop among them); Bidoof and Ogerpon hop.
         expect(full.filter(need => need.animations.includes(FESTIVAL_HOP)).map(need => need.species).sort()).toEqual(['Bidoof', 'Eevee', 'Ogerpon', 'Pikachu']);
+        for (const pair of [HERO.species, PARTNER.species]) {
+            expect(full.find(need => need.species === pair)?.animations).toEqual(expect.arrayContaining([...LITTLE_DANCE_ANIMATIONS]));
+        }
+        for (const need of full) expect(new Set(need.animations).size, need.species).toBe(need.animations.length);
         const bare = act4FestivalAnimations(script, BARE).map(need => need.species);
         for (const absent of ['Bidoof', 'Latias', 'Latios', 'Celebi']) expect(bare, absent).not.toContain(absent);
     });
@@ -469,6 +486,49 @@ describe('A4-4a on stage: the Lamp oath', () => {
     });
 });
 
+describe('A4-4a on stage: the little dance at the bun stall (R61)', () => {
+    it('has the hero dance once on their line, and the Partner badly on theirs: two rounds and a stumble', async () => {
+        for (const still of [false, true]) {
+            const { ctx, dances } = harness({ still });
+            await playAct4Festival(ctx, BARE);
+            const round = { reducedMotion: still, facing: 'down' };
+            // Each starts as its line shows (the later rounds follow on, while the box reads on).
+            expect(dances.map(({ at: _at, ...dance }) => dance)).toEqual([
+                { species: HERO.species, ...round },
+                ...Array.from({ length: ACT4_PARTNER_DANCE.rounds }, () => ({ species: PARTNER.species, ...round })),
+                { species: PARTNER.species, ...round, halfway: true },
+            ]);
+            expect(dances[0].at).toBe('story.act4.festival.dance.2');
+            expect(dances[1].at).toBe('story.act4.festival.dance.6');
+        }
+    });
+
+    it('turns the pair to each other as the beat opens, each with a ♪', async () => {
+        const { ctx, actors, director } = harness({ still: true });
+        await playAct4Festival(ctx, BARE);
+        const hero = actorAt(actors, 'hero')!;
+        const partner = actorAt(actors, 'partner')!;
+        expect(hero.faceToward).toHaveBeenCalledWith(partner.sprite);
+        expect(partner.faceToward).toHaveBeenCalledWith(hero.sprite);
+        expect(director.emote.mock.calls.filter(call => call[1] === '♪').map(call => call[0])).toEqual(expect.arrayContaining([hero.sprite, partner.sprite]));
+    });
+
+    it('plays the bad dance as the director plays any dance, round after round', async () => {
+        const calls: object[] = [];
+        const director = { dance: vi.fn(async (_actor: unknown, opts: object) => (calls.push(opts), { hopped: false })) };
+        const actor = { direction: 'left' } as unknown as StageActor;
+        await act4Dance(director as never, actor, { reducedMotion: false });
+        expect(calls).toEqual([{ facing: 'left', reducedMotion: false }]);
+        calls.length = 0;
+        await act4Dance(director as never, actor, { reducedMotion: false, badly: true });
+        expect(calls).toEqual([
+            { facing: 'left', reducedMotion: false },
+            { facing: 'left', reducedMotion: false },
+            { facing: 'left', reducedMotion: false, halfway: true },
+        ]);
+    });
+});
+
 describe('A4-4a on stage: motion', () => {
     it('dips to black, pans to the pier and back, and hops, with motion on', async () => {
         const { ctx, raw, director, actors, fake } = harness({ still: false });
@@ -476,8 +536,9 @@ describe('A4-4a on stage: motion', () => {
         expect(raw.fadeOut).toHaveBeenCalledTimes(2);
         expect(fake.camera.fadeIn).toHaveBeenCalled();
         expect(director.panTo).toHaveBeenCalledTimes(2);
+        // Bidoof and Ogerpon hop; the pair's hop stand-in is the little dance now (`director.dance`).
         const hopped = actors.filter(actor => actor.driver.playNamed.mock.calls.some(call => call[0] === FESTIVAL_HOP));
-        expect(hopped.map(actor => actor.species).sort()).toEqual(['Bidoof', 'Eevee', 'Ogerpon', 'Pikachu']);
+        expect(hopped.map(actor => actor.species).sort()).toEqual(['Bidoof', 'Ogerpon']);
         expect(fake.tweens.some(tween => tween['repeat'] === -1 && tween['yoyo'] === true)).toBe(true);
     });
 

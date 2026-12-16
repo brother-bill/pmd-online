@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { CUTSCENE_WALK_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS, SPRITE_STILL_ANIMATIONS } from '../../../../shared/config/sprite-animation-sets';
 import { stageDirection, type CutsceneAnimationDecl, type CutsceneStage, type StageActor, type StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
 import { spriteVariantFor, type SpriteVariant } from '../../../../shared/lib/sprites/sprite-variant';
 import type { StoryScript } from '../../../story/lib/story-script';
@@ -95,14 +95,16 @@ export const PAINTING_FOLD = {
 
 /**
  * Idle per species for those who only stand and turn, Idle and Walk for
- * those who cross the painting, each species declared once with what all its
- * roles need.
+ * those who cross the painting, and `LITTLE_DANCE_ANIMATIONS` for those who
+ * do the little dance (`CutsceneDirector.dance`), each species declared once
+ * with what all its roles need.
  */
-export function paintingAnimations(roles: readonly { species: string; walks?: boolean }[]): CutsceneAnimationDecl {
+export function paintingAnimations(roles: readonly { species: string; walks?: boolean; dances?: boolean }[]): CutsceneAnimationDecl {
     const bySpecies = new Map<string, Set<string>>();
     for (const role of roles) {
         const set = bySpecies.get(role.species) ?? new Set<string>();
         for (const name of role.walks ? CUTSCENE_WALK_ANIMATIONS : SPRITE_STILL_ANIMATIONS) set.add(name);
+        if (role.dances) for (const name of LITTLE_DANCE_ANIMATIONS) set.add(name);
         bySpecies.set(role.species, set);
     }
     return [...bySpecies].map(([species, animations]) => ({ species, animations: [...animations] }));

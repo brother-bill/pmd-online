@@ -229,17 +229,19 @@ export class CutsceneDirector {
      * The little dance (`little-dance.ts`, doc 71 §15 item 9) on one body:
      * two Walk frames held as a wiggle, then one Hop, then at rest facing the
      * way it faced (`facing`, else what its driver says, else down). Under
-     * reduced motion the two-step only, with no hop. A body with no driver
+     * reduced motion the two-step only, with no hop; `halfway`, the first
+     * step only (`little-dance.ts`). A body with no driver
      * does nothing; one gone mid-dance stops there. Resolves at rest, or
      * rejects with the run as every step does.
      */
-    dance(actor: DancingActor, opts: { facing?: Direction8; reducedMotion?: boolean } = {}): Promise<LittleDanceResult> {
+    dance(actor: DancingActor, opts: { facing?: Direction8; reducedMotion?: boolean; halfway?: boolean } = {}): Promise<LittleDanceResult> {
         return this.run.step(async () => {
             const driver = actor.driver;
             if (!driver || !actor.sprite.active) return { hopped: false };
             return littleDance(driver, {
                 facing: opts.facing ?? driver.facing ?? 'down',
                 reducedMotion: opts.reducedMotion ?? prefersReducedMotion(),
+                ...(opts.halfway ? { halfway: true } : {}),
                 wait: ms => this.wait(ms),
                 alive: () => actor.sprite.active,
             });

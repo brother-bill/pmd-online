@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { DIALOG_DATA, Dialog, DialogRef } from '@angular/cdk/dialog';
 import { pressActivationKey } from '@singularity/ngx-ui';
 import { TranslationService } from '@singularity/ngx-utils';
-import { STORY_SUGGESTION_LIMITS } from '@singularity/pmd-contracts';
+import { STORY_SUGGESTION_LIMITS, type OwnStorySuggestion } from '@singularity/pmd-contracts';
 import { DialogService } from '../../../../../core/services/dialog/dialog.service';
 import { ONLINE_FEATURES } from '../../../../../shared/lib/http/online-features';
 import { enInstant, enText } from '../../../../../../testing/en-pack';
@@ -10,18 +10,27 @@ import type { SuggestLine } from '../../../lib/scene-suggest-lines';
 import { SceneLedgerService, type SceneLineReader } from '../../../services/scene-ledger.service';
 import {
     StorySuggestionService,
+    type OwnStorySuggestions,
     type StorySuggestionDraft,
     type StorySuggestionOutcome,
     type StorySuggestionTexts,
+    type StorySuggestionWithdrawOutcome,
 } from '../../../services/story-suggestion.service';
-import { SUGGEST_OUTCOME_KEYS, SceneLinesDialogComponent, type SceneLinesDialogData } from './scene-lines-dialog.component';
+import {
+    SUGGEST_OUTCOME_KEYS,
+    SceneLinesDialogComponent,
+    WITHDRAW_OUTCOME_KEYS,
+    type SceneLinesDialogData,
+} from './scene-lines-dialog.component';
 
 /**
  * The Lines of a seen scene and Suggest on one (#6273, part 2), against the
  * REAL English pack over a stand-in `StorySuggestionService`: the list, the
  * form, what each outcome says, Send held after a send, Back and Escape
  * handing focus back, Enter and Space on every button, and no Suggest in a
- * build with no server.
+ * build with no server. Then the player's own suggestions (part 4, PS-13's
+ * author read): waiting and outdated marks in words, Suggest again prefilled,
+ * Withdraw, and a send reading them again.
  */
 
 const LINES: SuggestLine[] = [
@@ -61,6 +70,26 @@ function suggestionsStub() {
         texts: vi.fn(async (_key: string) => TEXTS),
         submit: vi.fn((_draft: StorySuggestionDraft) => new Promise<StorySuggestionOutcome>(resolve => (answer = resolve))),
         answer: (outcome: StorySuggestionOutcome) => answer(outcome),
+        mine: vi.fn(async (): Promise<OwnStorySuggestions> => ({ kind: 'mine', items: [] })),
+        withdraw: vi.fn(async (_id: string): Promise<StorySuggestionWithdrawOutcome> => 'withdrawn'),
+    };
+}
+
+/** One of the player's own suggestions, as `mine()` hands it over. */
+function own(overrides: Partial<OwnStorySuggestion> = {}): OwnStorySuggestion {
+    return {
+        id: 'sug-1',
+        key: 'story.t.narrated',
+        locale: 'en',
+        current: 'The sea was [item]loud[/item].',
+        text: 'The sea was [item]roaring[/item].',
+        note: null,
+        status: 'pending',
+        createdAt: '2026-12-01T00:00:00.000Z',
+        updatedAt: '2026-12-01T00:00:00.000Z',
+        outdated: false,
+        outdatedReason: null,
+        ...overrides,
     };
 }
 
@@ -84,8 +113,8 @@ const settle = async () => {
     }
 };
 
-async function render(online = true, lang = 'en') {
-    const suggestions = configure(online, suggestionsStub(), lang);
+async function render(online = true, lang = 'en', stub = suggestionsStub()) {
+    const suggestions = configure(online, stub, lang);
     TestBed.overrideProvider(DIALOG_DATA, { useValue: DATA });
     TestBed.overrideProvider(DialogRef, { useValue: { close: vi.fn() } });
     const fixture = TestBed.createComponent(SceneLinesDialogComponent);
@@ -305,6 +334,169 @@ describe('SceneLinesDialogComponent (#6273)', () => {
         expect(pressActivationKey(action('back'), key)).toBe(true);
         await settle();
         expect(el.querySelector('.line-rows')).not.toBeNull();
+    });
+});
+
+describe('SceneLinesDialogComponent: the player’s own suggestions (#6273 part 4, PS-13)', () => {
+    afterEach(() => {
+        document.body.querySelectorAll('app-scene-lines-dialog').forEach(node => node.remove());
+        TestBed.resetTestingModule();
+    });
+
+    async function renderMine(items: OwnStorySuggestion[] | OwnStorySuggestions, online = true) {
+        const stub = suggestionsStub();
+        stub.mine.mockResolvedValue(Array.isArray(items) ? { kind: 'mine', items } : items);
+        const view = await render(online, 'en', stub);
+        const marks = (key = 'story.t.narrated') =>
+            [...view.el.querySelectorAll<HTMLElement>(`[data-line="${key}"] .mark`)].map(mark => ({
+                state: mark.dataset['mark'],
+                head: mark.querySelector('.mark-head')?.textContent?.trim(),
+                then: mark.querySelector('[data-field="then"] .quoted')?.textContent?.trim(),
+                now: mark.querySelector('[data-field="now"] .quoted')?.textContent?.trim(),
+                yours: mark.querySelector('[data-field="yours"] .quoted')?.textContent?.trim(),
+                again: mark.querySelector('[data-again]') !== null,
+            }));
+        return { ...view, marks };
+    }
+
+    it('asks for the player’s own suggestions once when the dialog opens', async () => {
+        const { suggestions } = await renderMine([]);
+        expect(suggestions.mine).toHaveBeenCalledOnce();
+    });
+
+    it('asks nothing in a build with no server', async () => {
+        const { suggestions, el } = await renderMine([own()], false);
+        expect(suggestions.mine).not.toHaveBeenCalled();
+        expect(el.querySelector('.mark')).toBeNull();
+    });
+
+    it('marks nothing for a guest, and says nothing failed', async () => {
+        const { el } = await renderMine({ kind: 'guest' });
+        expect(el.querySelector('.mark')).toBeNull();
+        expect(el.querySelector('[data-testid="scene-lines-mine-failed"]')).toBeNull();
+    });
+
+    it('says in words that a suggestion waits, with the player’s wording, under its own line only', async () => {
+        const { marks } = await renderMine([own({ locale: 'ja', current: TEXTS.ja, text: '海は[item]吠えた[/item]。' })]);
+        expect(marks()).toEqual([
+            {
+                state: 'waiting',
+                head: enInstant('story.ledger.mine.waiting', { language: '日本語' }),
+                then: undefined,
+                now: undefined,
+                yours: '海は[item]吠えた[/item]。',
+                again: false,
+            },
+        ]);
+        expect(marks('story.t.hero')).toEqual([]);
+    });
+
+    it('shows an outdated suggestion with the line then and now side by side, and Suggest again', async () => {
+        const { marks, el } = await renderMine([own({ current: 'The sea was quiet.', outdated: true, outdatedReason: 'line_changed' })]);
+        expect(marks()).toEqual([
+            {
+                state: 'changed',
+                head: enInstant('story.ledger.mine.outdated', { language: 'English' }),
+                then: 'The sea was quiet.',
+                now: TEXTS.en,
+                yours: 'The sea was [item]roaring[/item].',
+                again: true,
+            },
+        ]);
+        expect(el.querySelector('[data-again]')?.textContent?.trim()).toBe(enText('story.ledger.mine.again'));
+        expect(el.querySelector('[data-again]')?.getAttribute('aria-label')).toBe(
+            enInstant('story.ledger.mine.again-named', { n: '1', language: 'English' }),
+        );
+    });
+
+    it('says a line the game no longer has is why a suggestion is outdated', async () => {
+        const { marks } = await renderMine([own({ outdated: true, outdatedReason: 'line_removed' })]);
+        expect(marks()[0]).toMatchObject({
+            state: 'removed',
+            head: enInstant('story.ledger.mine.removed', { language: 'English' }),
+            again: false,
+        });
+    });
+
+    it('reads a pending suggestion api-time could not check as waiting', async () => {
+        const { marks } = await renderMine([own({ outdated: null })]);
+        expect(marks()[0]?.state).toBe('waiting');
+    });
+
+    it('marks only suggestions that still wait', async () => {
+        const { el } = await renderMine([own({ id: 'a', status: 'approved' }), own({ id: 'b', status: 'rejected' })]);
+        expect(el.querySelector('.mark')).toBeNull();
+    });
+
+    it('says the read failed rather than leave the lines looking unmarked', async () => {
+        const { el } = await renderMine({ kind: 'failed' });
+        expect(el.querySelector('[data-testid="scene-lines-mine-failed"]')?.textContent?.trim()).toBe(enText('story.ledger.mine.failed'));
+    });
+
+    it('Suggest again opens the form in the suggestion’s language, prefilled with the player’s wording', async () => {
+        const { el, field } = await renderMine([
+            own({ locale: 'ja', current: '海は静かだった。', text: '海は[item]吠えた[/item]。', outdated: true, outdatedReason: 'line_changed' }),
+        ]);
+        el.querySelector<HTMLButtonElement>('[data-again]')!.click();
+        await settle();
+        expect(field<HTMLSelectElement>('locale').value).toBe('ja');
+        expect(field('current').textContent?.trim()).toBe(TEXTS.ja);
+        expect(field<HTMLTextAreaElement>('text').value).toBe('海は[item]吠えた[/item]。');
+    });
+
+    it('a send reads the player’s suggestions again and marks the new one', async () => {
+        const { suggestions, openForm, type, fixture, action, marks } = await renderMine([]);
+        await openForm();
+        type('text', 'The sea was [item]roaring[/item].');
+        await fixture.whenStable();
+        suggestions.mine.mockResolvedValue({ kind: 'mine', items: [own()] });
+        action('send').click();
+        suggestions.answer('sent');
+        await settle();
+        expect(suggestions.mine).toHaveBeenCalledTimes(2);
+        action('back').click();
+        await settle();
+        expect(marks().map(mark => mark.state)).toEqual(['waiting']);
+    });
+
+    it('a send that did not land does not read them again', async () => {
+        const { suggestions, openForm, type, fixture, action } = await renderMine([]);
+        await openForm();
+        type('text', 'A new line.');
+        await fixture.whenStable();
+        action('send').click();
+        suggestions.answer('failed');
+        await settle();
+        expect(suggestions.mine).toHaveBeenCalledOnce();
+    });
+
+    it('Withdraw takes a suggestion back, says so, drops its mark and puts focus on the line’s Suggest', async () => {
+        const { el, suggestions, status, suggest, marks } = await renderMine([own()]);
+        const withdraw = el.querySelector<HTMLButtonElement>('[data-withdraw="sug-1"]')!;
+        expect(withdraw.hasAttribute('libgamebtn')).toBe(true);
+        expect(withdraw.getAttribute('aria-label')).toBe(enInstant('story.ledger.mine.withdraw-named', { n: '1', language: 'English' }));
+        suggestions.mine.mockResolvedValue({ kind: 'mine', items: [] });
+        withdraw.focus();
+        withdraw.click();
+        await settle();
+        expect(suggestions.withdraw).toHaveBeenCalledWith('sug-1');
+        expect(status()).toBe(enText(WITHDRAW_OUTCOME_KEYS.withdrawn));
+        expect(marks()).toEqual([]);
+        expect(document.activeElement).toBe(suggest('story.t.narrated'));
+    });
+
+    it('keeps the mark when a withdraw got no answer, and says why', async () => {
+        const { el, suggestions, status, marks } = await renderMine([own()]);
+        suggestions.withdraw.mockResolvedValue('failed');
+        el.querySelector<HTMLButtonElement>('[data-withdraw="sug-1"]')!.click();
+        await settle();
+        expect(status()).toBe(enText(WITHDRAW_OUTCOME_KEYS.failed));
+        expect(suggestions.mine).toHaveBeenCalledOnce();
+        expect(marks()).toHaveLength(1);
+    });
+
+    it('has an English line for every way a withdraw can end', () => {
+        for (const key of Object.values(WITHDRAW_OUTCOME_KEYS)) expect(enText(key), key).not.toBe(key);
     });
 });
 

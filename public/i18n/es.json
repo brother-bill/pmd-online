@@ -11471,7 +11471,8 @@
                 "restaurant": "Café de Spinda",
                 "colosseum": "Coliseo de Marowak",
                 "guildHall": "Gremio de los Fareros",
-                "postOffice": "Oficina de Correos Pelipper"
+                "postOffice": "Oficina de Correos Pelipper",
+                "hideout": "Alijo del Equipo Granuja"
             },
             "status": {
                 "loading": "Cargando…",
@@ -11859,6 +11860,30 @@
                     "throttled": "Son muchas sugerencias a la vez. Espera un minuto y vuelve a enviarlo.",
                     "unavailable": "Ahora mismo no se puede comprobar el texto del juego. Inténtalo dentro de unos minutos.",
                     "failed": "No se envió: no se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
+                    "unavailable-build": "Las sugerencias necesitan el servidor del juego, y esta versión no tiene."
+                }
+            },
+            "mine": {
+                "waiting": "Tienes una sugerencia esperando revisión, en {{language}}.",
+                "outdated": "Tu sugerencia en {{language}} está desactualizada: la línea ha cambiado desde que la enviaste.",
+                "removed": "Tu sugerencia en {{language}} está desactualizada: el juego ya no tiene esta línea.",
+                "then": "La línea cuando la sugeriste",
+                "now": "La línea ahora",
+                "now-failed": "No se pudo cargar la línea tal como está ahora.",
+                "yours": "Tu redacción",
+                "again": "Sugerir de nuevo para la nueva redacción",
+                "again-named": "Sugerir de nuevo para la nueva redacción de la línea {{n}}, en {{language}}",
+                "withdraw": "Retirar",
+                "withdraw-named": "Retirar tu sugerencia para la línea {{n}}, en {{language}}",
+                "failed": "No se pudieron cargar tus sugerencias anteriores ahora mismo, así que no aparecen marcadas aquí.",
+                "status": {
+                    "withdrawing": "Retirando…",
+                    "withdrawn": "Retirada. Ya no espera revisión.",
+                    "not-found": "Esa sugerencia ya no existe.",
+                    "reviewed": "Esa sugerencia ya fue revisada, así que se queda.",
+                    "signed-out": "No has iniciado sesión, así que no se retiró nada. Inicia sesión desde Ajustes e inténtalo de nuevo.",
+                    "throttled": "Es mucho a la vez. Espera un minuto e inténtalo de nuevo.",
+                    "failed": "No se retiró: no se pudo contactar con el servidor. Revisa tu conexión e inténtalo de nuevo.",
                     "unavailable-build": "Las sugerencias necesitan el servidor del juego, y esta versión no tiene."
                 }
             }

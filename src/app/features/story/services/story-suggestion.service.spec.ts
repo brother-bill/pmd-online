@@ -8,7 +8,12 @@ import { BALANCE } from '../../../shared/config/balance.config';
 import { ONLINE_FEATURES } from '../../../shared/lib/http/online-features';
 import type { LedgerEntry, SceneLedgerScripts } from '../lib/scene-ledger';
 import { SCENE_LEDGER_SCRIPTS } from './scene-ledger.service';
-import { StorySuggestionService, type StorySuggestionDraft, type StorySuggestionOutcome } from './story-suggestion.service';
+import {
+    StorySuggestionService,
+    type StorySuggestionDraft,
+    type StorySuggestionOutcome,
+    type StorySuggestionWithdrawOutcome,
+} from './story-suggestion.service';
 
 /**
  * The game's half of Suggest edit (#6273) over a stubbed `fetch` and a stub
@@ -232,6 +237,118 @@ describe('StorySuggestionService (#6273)', () => {
             expect(timeout).toHaveBeenCalledWith(BALANCE.bugReport.sendTimeoutMs);
             controller.abort(new DOMException('signal timed out', 'TimeoutError'));
             await expect(sent).resolves.toBe('failed');
+        });
+    });
+
+    describe('mine (PS-13, #6273 part 4)', () => {
+        const MINE = '/api/pmd/story/suggestions/mine';
+        const row = (over: Record<string, unknown> = {}) => ({
+            id: '6f9a3c1e-0000-4000-8000-000000000001',
+            key: 'story.t.plain',
+            locale: 'en',
+            current: 'Hi.',
+            text: 'Hi there.',
+            note: null,
+            status: 'pending',
+            createdAt: '2026-12-15T10:00:00.000Z',
+            updatedAt: '2026-12-15T10:00:00.000Z',
+            outdated: false,
+            outdatedReason: null,
+            ...over,
+        });
+        const page = (items: unknown[], nextCursor: string | null = null) => ({ items, nextCursor, hasMore: nextCursor !== null });
+
+        it('asks nothing for a guest', async () => {
+            signedIn.set(false);
+            await expect(setup().mine()).resolves.toEqual({ kind: 'guest' });
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('asks nothing in a build with no server', async () => {
+            await expect(setup(false).mine()).resolves.toEqual({ kind: 'unavailable-build' });
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it('reads the player’s own list with the session cookie, parsed by the contract', async () => {
+            const outdated = row({ id: 'b', key: 'story.t.raw', current: 'Old.', outdated: true, outdatedReason: 'line_changed' });
+            fetchMock.mockResolvedValue(answer(200, { ...page([row(), outdated]), extra: 'dropped' }));
+            const mine = await setup().mine();
+
+            expect(mine).toEqual({ kind: 'mine', items: [row(), outdated] });
+            const [url, init] = fetchMock.mock.calls[0];
+            expect(url).toBe(`${MINE}?limit=${BALANCE.storySuggestionsMine.pageSize}`);
+            expect(init.method ?? 'GET').toBe('GET');
+            expect(init.credentials).toBe('include');
+            expect(new Headers(init.headers).has('Authorization')).toBe(false);
+        });
+
+        it('follows the cursor to the end of the list', async () => {
+            fetchMock
+                .mockResolvedValueOnce(answer(200, page([row({ id: 'a' })], 'c1')))
+                .mockResolvedValueOnce(answer(200, page([row({ id: 'b' })], 'c2')))
+                .mockResolvedValueOnce(answer(200, page([row({ id: 'c' })])));
+            const mine = await setup().mine();
+
+            expect(mine.kind === 'mine' && mine.items.map(item => item.id)).toEqual(['a', 'b', 'c']);
+            expect(fetchMock.mock.calls.map(([url]) => new URLSearchParams(url.split('?')[1]).get('cursor'))).toEqual([null, 'c1', 'c2']);
+        });
+
+        it('stops after the page bound however long the list is', async () => {
+            fetchMock.mockImplementation(async () => answer(200, page([row()], 'more')));
+            await setup().mine();
+            expect(fetchMock).toHaveBeenCalledTimes(BALANCE.storySuggestionsMine.maxPages);
+        });
+
+        it('reads a 401 the session could not be renewed for as a guest', async () => {
+            fetchMock.mockResolvedValue(answer(401));
+            await expect(setup().mine()).resolves.toEqual({ kind: 'guest' });
+        });
+
+        it.each<[string, () => void]>([
+            ['a 500', () => fetchMock.mockResolvedValue(answer(500))],
+            ['a network failure', () => fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))],
+            ['a body the contract refuses', () => fetchMock.mockResolvedValue(answer(200, page([row({ status: 'approved', outdated: true })])))],
+            ['a body that is not a page', () => fetchMock.mockResolvedValue(answer(200, { items: 'nope' }))],
+        ])('reads %s as failed', async (_what, arrange) => {
+            arrange();
+            await expect(setup().mine()).resolves.toEqual({ kind: 'failed' });
+        });
+    });
+
+    describe('withdraw (PS-13)', () => {
+        const ID = '6f9a3c1e-0000-4000-8000-000000000001';
+
+        it('deletes the suggestion by its id with the session cookie', async () => {
+            fetchMock.mockResolvedValue(answer(204));
+            await expect(setup().withdraw(ID)).resolves.toBe('withdrawn');
+            const [url, init] = fetchMock.mock.calls[0];
+            expect(url).toBe(`/api/pmd/story/suggestions/${ID}`);
+            expect(init.method).toBe('DELETE');
+            expect(init.credentials).toBe('include');
+        });
+
+        it('asks nothing for a guest or in a build with no server', async () => {
+            await expect(setup(false).withdraw(ID)).resolves.toBe('unavailable-build');
+            TestBed.resetTestingModule();
+            signedIn.set(false);
+            await expect(setup().withdraw(ID)).resolves.toBe('signed-out');
+            expect(fetchMock).not.toHaveBeenCalled();
+        });
+
+        it.each<[number, StorySuggestionWithdrawOutcome]>([
+            [401, 'signed-out'],
+            [404, 'not-found'],
+            [409, 'reviewed'],
+            [429, 'throttled'],
+            [500, 'failed'],
+        ])('reads a %i as %s', async (status, outcome) => {
+            fetchMock.mockResolvedValue(answer(status, { message: 'whatever' }));
+            await expect(setup().withdraw(ID)).resolves.toBe(outcome);
+        });
+
+        it('reads a network failure as failed', async () => {
+            fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+            await expect(setup().withdraw(ID)).resolves.toBe('failed');
         });
     });
 });

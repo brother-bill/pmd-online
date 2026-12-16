@@ -17,6 +17,8 @@ import { createEntityStats } from './entity-stats-factory';
 import { EventBus } from '../../../../shared/events/event-bus';
 import { AppEvents } from '../../../../shared/events/event-types';
 import type { EntityAction } from './entity-types';
+import type { PlayerInput } from './player-input';
+import { randInt, seedGameplayRng } from '../../../../shared/lib/util/rng';
 import type { GridPosition } from '../../../../shared/types/grid';
 import { NEUTRAL_LOOT_KEY } from '../../../../shared/lib/items/floor-loot-pool';
 
@@ -480,5 +482,45 @@ describe('stairs offer — a party round and the open question', () => {
 
         expect(f.committed).toEqual([]);
         expect(f.order.some(e => e.startsWith('advance:'))).toBe(false);
+    });
+});
+
+describe('onPlayerInput (doc 87 §5.3, SR-6): every command the engine accepts', () => {
+    /** The full-bag swap and the stairs, answered: three commands, one of them the step. */
+    async function played(listen: boolean): Promise<{ inputs: PlayerInput[]; order: string[]; draw: number }> {
+        seedGameplayRng(87);
+        const f = fixture({ bagFull: true });
+        f.state.setItemAt(REAL_STAIRS.x, REAL_STAIRS.y, APPLE, 1);
+        f.engine.onFullBagPrompt = vi.fn(async () => 0);
+        f.answerStairs(false);
+        const inputs: PlayerInput[] = [];
+        if (listen) f.engine.onPlayerInput = input => void inputs.push(input);
+        await f.run();
+        return { inputs, order: f.order, draw: randInt(1_000_000_000) };
+    }
+
+    it('hears the leader\'s action, then each prompt\'s answer, in the order they were made', async () => {
+        const { inputs } = await played(true);
+        expect(inputs).toEqual([
+            { kind: 'action', action: { type: 'move', direction: 'right', targetPosition: REAL_STAIRS } },
+            { kind: 'choice', prompt: 'full-bag', drop: 0 },
+            { kind: 'choice', prompt: 'stairs', answer: false },
+        ]);
+    });
+
+    it('changes nothing: the same run and the same next draw with a listener or without', async () => {
+        const heard = await played(true);
+        const unheard = await played(false);
+        expect(heard.order).toEqual(unheard.order);
+        expect(heard.draw).toBe(unheard.draw);
+    });
+
+    it('hears nothing for a prompt nobody wired (the engine\'s own default is no choice)', async () => {
+        const f = fixture();
+        const inputs: PlayerInput[] = [];
+        f.engine.onPlayerInput = input => void inputs.push(input);
+        await f.run();
+        // Unwired stairs leave at once: the step is the only command.
+        expect(inputs).toEqual([{ kind: 'action', action: { type: 'move', direction: 'right', targetPosition: REAL_STAIRS } }]);
     });
 });

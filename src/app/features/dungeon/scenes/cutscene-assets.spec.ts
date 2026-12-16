@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BALANCE } from '../../../shared/config/balance.config';
 import { CutsceneLoadingCueService } from '../../../core/services/scene/cutscene-loading-cue.service';
-import { keeperCastOf, keeperSceneAnimations, keeperStageAnimationsOf, warmPortraitsBounded } from './cutscene-assets';
-import { CUTSCENE_WALK_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
+import { keeperCastOf, keeperSceneAnimations, keeperShapeAnimations, keeperStageAnimationsOf, warmPortraitsBounded } from './cutscene-assets';
+import { CUTSCENE_WALK_ANIMATIONS, LITTLE_DANCE_ANIMATIONS } from '../../../shared/config/sprite-animation-sets';
 import { DungeonScene } from './dungeon.scene';
 import type { BossFloor } from './boss-floor';
 import type { BossEncounterContext } from './boss-cutscene';
@@ -82,7 +82,33 @@ describe('keeperSceneAnimations', () => {
             stage: [{ species: 'Suicune', animations: [...CUTSCENE_WALK_ANIMATIONS] }],
             hero: [],
             partner: [],
+            shapes: { hero: [], partner: [] },
         });
+    });
+
+    it("declares a remembered shape's little dance for the sprite it borrows, and the shapes' declaration for this save's pair", () => {
+        const crossing = {
+            mood: 'calm',
+            intro: [],
+            challenge: [],
+            outro: [
+                { black: true, memory: true },
+                { silhouette: { id: 'them', shape: 'hero', at: { x: 1, y: 1 } } },
+                { silhouette: { id: 'well', shape: 'partner', at: { x: 2, y: 2 } } },
+                { shade: 'them', dance: true },
+                { shade: 'well', to: { x: 3, y: 3 } },
+                // A shade nobody stood is nobody's dance.
+                { shade: 'nobody', dance: true },
+            ],
+        } as KeeperSceneSpec;
+        const needs = keeperSceneAnimations(crossing, 'Calyrex');
+        expect(needs.shapes).toEqual({ hero: [...LITTLE_DANCE_ANIMATIONS].sort(), partner: [] });
+        expect(needs.hero).toEqual([]);
+        const cast = { hero: { species: 'Pikachu' }, partner: { species: 'Eevee' } };
+        expect(keeperShapeAnimations(needs.shapes, cast)).toEqual([
+            { species: 'Pikachu', animations: [...new Set([...CUTSCENE_WALK_ANIMATIONS, ...LITTLE_DANCE_ANIMATIONS])] },
+        ]);
+        expect(keeperShapeAnimations({ hero: [], partner: [] }, cast)).toEqual([]);
     });
 
     it("covers a story Keeper's cast for the prewarm, and nothing for a guardian with no story", () => {

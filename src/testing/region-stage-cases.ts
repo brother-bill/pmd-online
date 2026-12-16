@@ -10,10 +10,11 @@ import { readDistrictMap } from '../app/core/scenes/district-kit/district-map';
 import type { ColliderSpec, MapPoint, TiledMapJson } from '../app/core/scenes/district-kit/district-map';
 import { poiSolidRects } from '../app/features/town/scenes/district/district-poi';
 import type { RegionMapDef } from '../app/features/town/scenes/region/region-maps';
+import type { StorySetDef } from '../app/features/town/scenes/region/story-sets';
 
 /**
- * A region map's ground, for holding a story scene's cast to it, as
- * `square-stage-cases.ts` does for the square. A region is a
+ * A region map's ground, or a story set's (`story-sets.ts`), for holding a
+ * story scene's cast to it, as `square-stage-cases.ts` does for the square. A region is a
  * `DistrictScene`, so its story stage stands the cast on the map's colliders
  * plus every point of interest's solid footprint (`poiSolidRects`), read
  * from where the player stands.
@@ -23,7 +24,7 @@ import type { RegionMapDef } from '../app/features/town/scenes/region/region-map
  */
 export interface RegionCase {
     name: string;
-    region: RegionMapDef;
+    region: RegionMapDef | StorySetDef;
     width: number;
     height: number;
     colliders: ColliderSpec[];
@@ -32,8 +33,8 @@ export interface RegionCase {
     arrivals: MapPoint[];
 }
 
-/** One region's case, off its shipped map. */
-export function regionCase(region: RegionMapDef): RegionCase {
+/** One region's case, or one story set's, off its shipped map. */
+export function regionCase(region: RegionMapDef | StorySetDef): RegionCase {
     const json = JSON.parse(readFileSync(resolve('public', region.descriptor.mapJson), 'utf8')) as TiledMapJson;
     const map = readDistrictMap(json);
     const descriptor = region.descriptor;
@@ -41,7 +42,7 @@ export function regionCase(region: RegionMapDef): RegionCase {
     const arrivals = [descriptor.spawnDefault, ...froms.map(from => arrivalPoint(descriptor, map, from).spawn)];
     const unique = arrivals.filter((point, index) => arrivals.findIndex(other => other.x === point.x && other.y === point.y) === index);
     return {
-        name: region.regionId,
+        name: 'regionId' in region ? region.regionId : region.setId,
         region,
         width: map.widthPx,
         height: map.heightPx,

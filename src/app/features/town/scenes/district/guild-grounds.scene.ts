@@ -557,6 +557,7 @@ export class GuildGroundsScene extends DistrictScene {
                             say: guard.say,
                             cafeAt: () => this.stationAt(CAFE_STATION),
                             setPlayerVisible: visible => this.setPlayerVisible(visible),
+                            reducedMotion: () => this.effectiveReducedMotion(),
                             restoreCamera: () => this.restoreCameraFollow(),
                         });
                         return true;
