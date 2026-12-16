@@ -1,4 +1,4 @@
-import { EGG_MOVE_POOL, pmdGenerations, pmdLevelUpMoves, pmdMovesLearnedAt } from '../../../../shared/lib/pokemon-data';
+import { EGG_MOVE_POOL, levelUpLearnset, movesLearnedAt, pmdGenerations } from '../../../../shared/lib/pokemon-data';
 import type { AddMessage } from '../../../../shared/lib/log-line/log-line';
 import type { DungeonEntity } from '../turn-system/entity-types';
 import { moveRankPpBonus } from '../turn-system/body-move-ranks';
@@ -7,37 +7,21 @@ import { filterImplementedMoves } from '../turn-system/move-support';
 import type { PPTracker } from '../turn-system/pp-tracker';
 
 /**
- * Level-up moves a species learns at exactly the given level (doc 03 §5).
- * TM/egg/tutor moves never appear — same source filter as spawn movesets.
+ * Level-up moves a species learns at exactly the given level (doc 03 §5),
+ * from its modern level-up list (`levelUpLearnset`, the newest generation
+ * that teaches it anything by level, #6785). TM/egg/tutor moves never
+ * appear, and unimplemented moves are never offered (no-mislabel rule).
+ * Level 0 is "on evolving", which a level-up never reaches, so those rows
+ * are never taught here.
  */
 export async function movesLearnedAtLevel(
     speciesName: string,
     level: number,
     genNum = 9,
 ): Promise<string[]> {
-    // PMD-authentic learnset (gen 1-4) wins; null → fall back to @pkmn (gen 5+).
-    // Unimplemented moves are never offered for learning (no-mislabel rule).
-    const eos = pmdMovesLearnedAt(speciesName, level);
-    if (eos !== null) return filterImplementedMoves(eos, genNum);
-
-    const gen = pmdGenerations.get(genNum);
-
+    if (level < 1) return [];
     try {
-        const learnset = await gen.learnsets.get(speciesName);
-        if (!learnset?.learnset) return [];
-
-        const learned: string[] = [];
-        for (const [moveId, sources] of Object.entries(learnset.learnset)) {
-            for (const source of sources) {
-                const match = source.match(/^\d+L(\d+)$/);
-                if (match && parseInt(match[1], 10) === level) {
-                    const moveData = gen.moves.get(moveId);
-                    if (moveData) learned.push(moveData.name);
-                    break;
-                }
-            }
-        }
-        return filterImplementedMoves(learned, genNum);
+        return filterImplementedMoves(movesLearnedAt(await levelUpLearnset(speciesName, genNum), level), genNum);
     } catch {
         return [];
     }
@@ -70,47 +54,27 @@ function dedupe(names: string[]): string[] {
  * not reached the level for — the relearner is a second chance, never a
  * shortcut past the curve.
  *
- * Same source order as `movesLearnedAtLevel` above: the PMD-authentic EoS
- * table wins where it has the species (gen 1–4), @pkmn fills in gen 5+.
- * De-duplicated (the EoS table relists moves a species already knows —
- * Cascoon learns Harden four times) and filtered to moves this engine
+ * Same source as `movesLearnedAtLevel` above: the species' modern level-up
+ * list, every row at or below the level, evolution rows (level 0) included,
+ * since a Pokémon that evolved already passed them. De-duplicated (a list
+ * can teach one move at two levels) and filtered to moves this engine
  * implements, so the counter can never sell a move that would print
  * "doesn't have an effect yet" the first time it is cast. Ordering is
  * ascending learn level, which is the order the player learned them in.
+ *
+ * It offers, and never takes away: a move a Pokémon learned from an older
+ * list (a saved Charmander's Dragon Rage, from the Explorers table) stays in
+ * its moveset, and simply is not for sale here.
  */
 export async function relearnableMoves(
     speciesName: string,
     level: number,
     genNum = 9,
 ): Promise<string[]> {
-    const eos = pmdLevelUpMoves(speciesName);
-    if (eos) {
-        const names = eos.filter(([lv]) => lv <= level).map(([, name]) => name);
-        return filterImplementedMoves(dedupe(names), genNum);
-    }
-
-    const gen = pmdGenerations.get(genNum);
     try {
-        const learnset = await gen.learnsets.get(speciesName);
-        if (!learnset?.learnset) return [];
-
-        const found: { level: number; name: string }[] = [];
-        for (const [id, sources] of Object.entries(learnset.learnset)) {
-            let earliest: number | null = null;
-            for (const source of sources) {
-                const match = source.match(/^\d+L(\d+)$/);
-                if (!match) continue;
-                const learnLevel = parseInt(match[1], 10);
-                if (learnLevel <= level && (earliest === null || learnLevel < earliest)) {
-                    earliest = learnLevel;
-                }
-            }
-            if (earliest === null) continue;
-            const name = gen.moves.get(id)?.name;
-            if (name) found.push({ level: earliest, name });
-        }
-        found.sort((a, b) => a.level - b.level || a.name.localeCompare(b.name));
-        return filterImplementedMoves(dedupe(found.map(entry => entry.name)), genNum);
+        const list = await levelUpLearnset(speciesName, genNum);
+        const names = list.filter(([lv]) => lv <= level).map(([, name]) => name);
+        return filterImplementedMoves(dedupe(names), genNum);
     } catch {
         return [];
     }

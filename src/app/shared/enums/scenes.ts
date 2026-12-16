@@ -81,4 +81,11 @@ export enum Scenes {
     RegionHarrowfield = 'HarrowfieldScene',
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
+    /**
+     * The story sets (doc 70 §14.1): a walkable map for a beat that has no
+     * place of its own, told on it when the square hands the beat over
+     * (R85) and reached no other way (no Visit on the gate). The top of
+     * Temporal Tower at dusk, A3-2a's.
+     */
+    SetTemporalSummit = 'TemporalSummitScene',
 }

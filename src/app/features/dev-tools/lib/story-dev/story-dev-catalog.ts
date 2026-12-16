@@ -319,7 +319,7 @@ export const STORY_BEAT_DEV_INFO: Readonly<Record<string, StoryBeatDevInfo>> = {
     'act3.offer': {
         chapter: 'A3-2a',
         title: 'The Hour Before',
-        scene: 'Square entry after both Keepers, over the door-of-dusk painting; the refusal (personal).',
+        scene: 'Square entry after both Keepers, handed to the Temporal Tower summit set (the door-of-dusk painting if the set will not load); the refusal (personal).',
     },
     'act3.long-walk': {
         chapter: 'A3-2b',

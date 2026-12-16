@@ -139,9 +139,9 @@ describe('StatItemFeedService — vitamins and the Life Seed', () => {
 
 describe('StatItemFeedService — Joy and Golden Seeds', () => {
     it('a Joy Seed raises one level, sets its XP, and learns into a free slot', async () => {
-        // Charmander learns Ember at 7.
+        // Charmander learns Ember at 4 (its modern list, #6785).
         const h = setup({
-            roster: [member('leader', 'Charmander', 0, { level: 6, xp: xpForLevel(6) + 40, pp: [30, 1], moveLinks: [true] })],
+            roster: [member('leader', 'Charmander', 0, { level: 3, xp: xpForLevel(3) + 5, pp: [30, 1], moveLinks: [true] })],
             bag: [{ itemId: 'joy_seed', qty: 2 }],
         });
         const outcome = await h.feeds.feed('leader', 'joy_seed', 'bag', { qty: 5 });
@@ -149,15 +149,15 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
             kind: 'leveled',
             name: 'Charmander',
             itemId: 'joy_seed',
-            levelBefore: 6,
-            levelAfter: 7,
+            levelBefore: 3,
+            levelAfter: 4,
             learned: ['Ember'],
             replaced: [],
             kept: [],
         });
         const after = h.rosterRow('leader');
-        expect(after.level).toBe(7);
-        expect(after.xp).toBe(xpForLevel(7));
+        expect(after.level).toBe(4);
+        expect(after.xp).toBe(xpForLevel(4));
         expect(after.moves).toEqual(['Tackle', 'Growl', 'Ember']);
         // The appended slot is left off the PP (full); the link stays on its gap.
         expect(after.pp).toEqual([30, 1]);
@@ -195,9 +195,9 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
     });
 
     it('a full moveset asks the keep-4 prompt once per move: one replaced in place, one kept', async () => {
-        // Bulbasaur learns Poison Powder and Sleep Powder at 13.
+        // Bulbasaur learns Poison Powder and Sleep Powder at 15.
         const h = setup({
-            roster: [member('partner', 'Bulbasaur', 1, { level: 12, moves: FOUR, pp: [30, 2, 20, 9], moveLinks: [false, true, false] })],
+            roster: [member('partner', 'Bulbasaur', 1, { level: 14, moves: FOUR, pp: [30, 2, 20, 9], moveLinks: [false, true, false] })],
             bag: [{ itemId: 'joy_seed', qty: 1 }],
         });
         h.forgetAnswers.push('Growl', null);
@@ -206,8 +206,8 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
             kind: 'leveled',
             name: 'Bulbasaur',
             itemId: 'joy_seed',
-            levelBefore: 12,
-            levelAfter: 13,
+            levelBefore: 14,
+            levelAfter: 15,
             learned: [],
             replaced: [{ forgot: 'Growl', move: 'Poison Powder' }],
             kept: ['Sleep Powder'],
@@ -230,7 +230,7 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
             },
         ]);
         const after = h.rosterRow('partner');
-        expect(after.level).toBe(13);
+        expect(after.level).toBe(15);
         expect(after.moves).toEqual(['Tackle', 'Poison Powder', 'Vine Whip', 'Leech Seed']);
         expect(after.pp).toEqual([30, getPMDMove('Poison Powder').pp, 20, 9]);
         expect(after.moveLinks).toEqual([false, true, false]);
@@ -239,22 +239,22 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
 
     it('keeping every move still raises the level and spends the seed', async () => {
         const h = setup({
-            roster: [member('partner', 'Bulbasaur', 1, { level: 12, moves: FOUR })],
+            roster: [member('partner', 'Bulbasaur', 1, { level: 14, moves: FOUR })],
             bag: [{ itemId: 'joy_seed', qty: 1 }],
         });
         const chooseForget = vi.fn(async () => null);
         const outcome = await h.feeds.feed('partner', 'joy_seed', 'bag', { chooseForget });
-        expect(outcome).toMatchObject({ kind: 'leveled', levelAfter: 13, learned: [], replaced: [], kept: ['Poison Powder', 'Sleep Powder'] });
+        expect(outcome).toMatchObject({ kind: 'leveled', levelAfter: 15, learned: [], replaced: [], kept: ['Poison Powder', 'Sleep Powder'] });
         expect(chooseForget).toHaveBeenCalledTimes(2);
         expect(h.rosterRow('partner').moves).toEqual(FOUR);
-        expect(h.rosterRow('partner').level).toBe(13);
+        expect(h.rosterRow('partner').level).toBe(15);
         expect(h.qty('pmdBag', 'joy_seed')).toBe(0);
         expect(h.opened).toEqual([]);
     });
 
     it('moves or level changed while the prompt was up: stale, nothing spent', async () => {
         const h = setup({
-            roster: [member('partner', 'Bulbasaur', 1, { level: 12, moves: FOUR })],
+            roster: [member('partner', 'Bulbasaur', 1, { level: 14, moves: FOUR })],
             bag: [{ itemId: 'joy_seed', qty: 1 }],
         });
         const save = TestBed.inject(SaveService);
@@ -267,32 +267,32 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
         });
         expect(outcome).toEqual({ kind: 'refused', reason: 'stale' });
         expect(h.rosterRow('partner').moves).toEqual(['Tackle', 'Growl', 'Vine Whip', 'Razor Leaf']);
-        expect(h.rosterRow('partner').level).toBe(12);
+        expect(h.rosterRow('partner').level).toBe(14);
         expect(h.qty('pmdBag', 'joy_seed')).toBe(1);
         expect(h.markDirty).not.toHaveBeenCalled();
 
         const leveled = await h.feeds.feed('partner', 'joy_seed', 'bag', {
             chooseForget: async () => {
-                await save.updateRosterEntry('partner', { level: 14, xp: xpForLevel(14) });
+                await save.updateRosterEntry('partner', { level: 16, xp: xpForLevel(16) });
                 return 'Growl';
             },
         });
         expect(leveled).toEqual({ kind: 'refused', reason: 'stale' });
-        expect(h.rosterRow('partner').level).toBe(14);
+        expect(h.rosterRow('partner').level).toBe(16);
         expect(h.qty('pmdBag', 'joy_seed')).toBe(1);
     });
 
     it('no copy where it was taken from asks nothing and spends nothing (missing)', async () => {
-        const h = setup({ roster: [member('partner', 'Bulbasaur', 1, { level: 12, moves: FOUR })] });
+        const h = setup({ roster: [member('partner', 'Bulbasaur', 1, { level: 14, moves: FOUR })] });
         const chooseForget = vi.fn(async () => 'Growl');
         expect(await h.feeds.feed('partner', 'joy_seed', 'bag', { chooseForget })).toEqual({ kind: 'refused', reason: 'missing' });
         expect(chooseForget).not.toHaveBeenCalled();
-        expect(h.rosterRow('partner').level).toBe(12);
+        expect(h.rosterRow('partner').level).toBe(14);
     });
 
     it('a copy gone while the prompt was up spends nothing (missing)', async () => {
         const h = setup({
-            roster: [member('partner', 'Bulbasaur', 1, { level: 12, moves: FOUR })],
+            roster: [member('partner', 'Bulbasaur', 1, { level: 14, moves: FOUR })],
             bag: [{ itemId: 'joy_seed', qty: 1 }],
         });
         const save = TestBed.inject(SaveService);
@@ -303,7 +303,7 @@ describe('StatItemFeedService — Joy and Golden Seeds', () => {
             },
         });
         expect(outcome).toEqual({ kind: 'refused', reason: 'missing' });
-        expect(h.rosterRow('partner').level).toBe(12);
+        expect(h.rosterRow('partner').level).toBe(14);
         expect(h.rosterRow('partner').moves).toEqual(FOUR);
     });
 });

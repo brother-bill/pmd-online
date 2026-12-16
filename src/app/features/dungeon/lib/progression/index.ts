@@ -59,6 +59,7 @@ export {
     evolutionHourOf,
     evolutionNeedsFor,
     evolutionOptionsFor,
+    hourFormGroups,
     hourFormSwapFor,
     LUMINOUS_RIBBON_ID,
     regionalEvolutionTargets,
