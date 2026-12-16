@@ -22,15 +22,26 @@ Two invariants govern all integration:
 
 ## Per-system analysis
 
-### Learnsets (`learnset-guide.txt`, 492 mons)
-- **Format**: boxed per-mon blocks; Level-Up / TM-HM / Egg tables with numeric
-  Level, Power, Accuracy, Critical-Rate, and the mon's **IQ Group** in the header.
-- **Integration**: parser (reuse `generate-move-data.ts` pattern: name→`@pkmn` id)
-  → `pmd-learnset.generated.ts` keyed by species id: `{ level: [{move,lv}], tm, egg }`.
-- **Gen 5+ fallback**: `@pkmn/data` `species.learnset` (encoded `9L20`/`9M`/`9E`).
+### Learnsets: modern lists, not Explorers of Sky's (owner 2026-12-14, #6785)
+- **Source**: each species' modern level-up list, from the newest generation
+  whose games teach it anything by level (`levelUpLearnset` in
+  `shared/lib/pokemon-data/pmd-learnset.ts`, read from `@pkmn/data`): Scarlet/Violet
+  where the species is there, otherwise the newest list it has (Sword/Shield for
+  Lopunny, generation 7 for Chatot). Only that generation's rows are read. A form
+  whose own learnset teaches nothing by level reads its base species'.
+- **Replaced**: the Explorers of Sky table (`pmd-learnset.generated.ts`, from
+  `learnset-guide.txt`, 492 species), with its @pkmn fallback for generation 5
+  and later. One rule now covers every species, so a gen-4 and a gen-9 Pokémon
+  learn by the same games' lists. The table, its generator and its helpers were
+  deleted in #6785 part 5. What the switch did to the opening is
+  `docs/audit/modern-learnsets.md`.
+- **Kept from Explorers of Sky**: the spawn rule, `rollEosMoveset` (a wild
+  Pokémon's four slots filled in order, each later move overwriting a random
+  slot), which works over any list.
+- **Saves**: a move only the old table taught stays on a Pokémon that knows it;
+  the relearner offers the modern list only
+  (`progression/explorers-moves-kept.spec.ts`).
 - **Netcode**: static data, no concern.
-- **Bonus**: this file's numeric Power/Accuracy/CR is the precise data the movelist
-  only had as bars — a future cross-reference if we ever adopt PMD power.
 
 ### Recruit rates (`recruitment.txt`, ~492 mons) — ⚠ NETCODE BUG in existing code
 - **Format**: per-species base % (can be **negative** for evolved forms; legendaries
@@ -134,8 +145,10 @@ Two invariants govern all integration:
   fallback for gen 5+).
 - ✅ **Gummi → IQ system** (`pokemon-data/pmd-gummi.ts`, type-keyed; in-dungeon
   belly+IQ wired in `item-use-handler.ts`).
-- ✅ **Learnset import** (`pmd-learnset.generated.ts`; consumed by
-  `entity-stats-factory.ts` movesets + `progression/move-learn.ts` level-ups).
+- ✅ **Learnsets**: modern lists, the newest generation per species (owner
+  2026-12-14, #6785; `levelUpLearnset`, consumed by `entity-stats-factory.ts`
+  movesets + `progression/move-learn.ts` level-ups). The Explorers of Sky
+  import it replaced is deleted.
 
 **Tier 2 — medium:**
 - ✅ **Evolution data table** (`progression/pmd-evolution.generated.ts`; Luminous

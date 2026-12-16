@@ -20,8 +20,8 @@
  * Every move name is spelled the game's way (@pkmn's: GrassWhistle → Grass
  * Whistle, Faint Attack → Feint Attack, Hi Jump Kick → High Jump Kick), and a
  * name or species that matches nothing fails the run, so a typo in a source
- * never becomes a silent gap. Species are keyed by @pkmn id, as
- * `PMD_LEARNSET` is. Whether the engine implements a move is not this table's
+ * never becomes a silent gap. Species are keyed by @pkmn id, as @pkmn's own
+ * learnsets are. Whether the engine implements a move is not this table's
  * business: `eggMovesFor` filters at run time, so a move wired later joins
  * the pool with no regeneration.
  */

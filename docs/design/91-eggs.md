@@ -358,7 +358,7 @@ has both. A species with one gender, or none, keeps its own.
   `BALANCE.starterLevel`: a hatch is not a new save's start. The first plan
   hatched at level 5, but the owner's answer asks for EoS, and EoS's
   hatchlings start at level 1.
-- **Moves:** its level-1 moves (`pmdLevelUpMoves`, EoS's learnset), then
+- **Moves:** its level-1 moves (`getDefaultMoveset`, its modern level-up list since #6785), then
   egg moves in the empty slots (§5).
 - **Coat:** the game's existing rule for a new recruit, seeded from the
   Egg's id with `mixSeed`. No shiny roll of its own.

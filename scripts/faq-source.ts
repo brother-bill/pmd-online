@@ -20,7 +20,6 @@ export type FaqFile =
     | 'eos-exclusive-items.wiki.json'
     | 'evolution.txt'
     | 'iq skill.txt'
-    | 'learnset-guide.txt'
     | 'pmd-eos-moves.raw.txt'
     | 'recruitment.txt';
 
