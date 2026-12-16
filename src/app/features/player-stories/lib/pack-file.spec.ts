@@ -341,6 +341,7 @@ describe('pack-file: where a problem is, for a story not opened yet', () => {
         expect(storyFilePlace(placeOfPath(''))).toEqual({ where: 'story', params: {} });
         expect(storyFilePlace(placeOfPath('pack.title.key'))).toEqual({ where: 'story', params: {} });
         expect(storyFilePlace(placeOfPath('cast[2].species'))).toEqual({ where: 'cast', params: { n: '3' } });
+        expect(storyFilePlace(placeOfPath('images[1].alt'))).toEqual({ where: 'picture', params: { n: '2' } });
         expect(storyFilePlace(placeOfPath('acts[1].title'))).toEqual({ where: 'act', params: { act: '2' } });
         expect(storyFilePlace(placeOfPath('acts[1].scenes[0].stage'))).toEqual({ where: 'scene', params: { act: '2', scene: '1' } });
         expect(storyFilePlace(placeOfPath('acts[0].scenes[2].blocks[4].who'))).toEqual({ where: 'row', params: { act: '1', scene: '3', row: '5' } });
