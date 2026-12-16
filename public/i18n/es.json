@@ -11492,7 +11492,9 @@
             "done": "¡Enhorabuena! ¡{{from}} ha evolucionado a {{to}}!",
             "skip": "Saltar",
             "tapToSkip": "Toca para saltar",
-            "continue": "Continuar"
+            "continue": "Continuar",
+            "form-start": "¡{{from}} está cambiando de forma!",
+            "form-done": "¡{{from}} ha cambiado a {{to}}!"
         },
         "board": {
             "notices": "Avisos ({{count}})",
@@ -16799,7 +16801,11 @@
             "hour-opens": "Empieza a las {{time}}",
             "hour-level": "Necesita Nv {{level}}",
             "hour-passed": "Ha cambiado la hora: el Manantial ofrece ahora otra forma.",
-            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}"
+            "evolve-hour-aria": "Evolucionar a {{species}} en {{into}}, {{window}}",
+            "form-rule": "Un Lycanroc puede cambiar a la forma de la hora, gratis, tantas veces como quieras.",
+            "form-free": "Gratis",
+            "form-aria": "Cambiar a {{species}} en {{into}}, {{window}}, gratis",
+            "form-current": "Ya es {{form}}, la forma de esta hora. Puede pasar a {{next}} desde las {{time}} ({{window}})."
         },
         "quest-title": {
             "whismur-lost-sibling": "Un grito en el Bosque Diminuto",

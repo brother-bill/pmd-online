@@ -82,6 +82,13 @@ export enum Scenes {
     /** Lastlight, the World's Edge's lamp at the end of the road (doc 71 §2). */
     RegionLastlight = 'LastlightScene',
     /**
+     * The story sets (doc 70 §14.1): a walkable map for a beat that has no
+     * place of its own, told on it when the square hands the beat over
+     * (R85) and reached no other way (no Visit on the gate). The top of
+     * Temporal Tower at dusk, A3-2a's.
+     */
+    SetTemporalSummit = 'TemporalSummitScene',
+    /**
      * Evensong, the Partner's town after the epilogue (doc 71 A4-7c, §15
      * item 14): a story place, not a `REGIONS` row, walked like a region map.
      */

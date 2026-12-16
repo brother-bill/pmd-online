@@ -1,5 +1,5 @@
 import { rollEosMoveset } from '../../../shared/lib/pokemon-data/pmd-learnset';
-import { pmdLevelUpMoves } from '../../../shared/lib/pokemon-data';
+import { levelUpLearnset } from '../../../shared/lib/pokemon-data';
 import { getDefaultMoveset, getWildMoveset } from './turn-system/entity-stats-factory';
 import { spawnMovesetFor } from './turn-system/enemy-spawner';
 import { wildMovesetRng, wildMovesetSeed } from './wild-moveset';
@@ -65,7 +65,7 @@ describe('a wild body moveset stream', () => {
 
     it('gives one species at one level many movesets on a floor, each with its latest move', async () => {
         // Beautifly at 38, Lush Prairie's opening floors (the audit's example).
-        const latest = pmdLevelUpMoves('Beautifly')!.filter(([lv]) => lv <= 38).at(-1)![1];
+        const latest = (await levelUpLearnset('Beautifly')).filter(([lv]) => lv <= 38).at(-1)![1];
         const sets = new Set<string>();
         for (let i = 0; i < 40; i++) {
             const moves = await getWildMoveset('Beautifly', 38, wildMovesetRng(0x5eed, `enemy-${i}`));
@@ -77,7 +77,7 @@ describe('a wild body moveset stream', () => {
         expect(sets.size).toBeGreaterThan(5);
     });
 
-    it('also rolls the generation 5+ species, from their @pkmn learnset', async () => {
+    it('also rolls the generation 5+ species, from the same modern lists', async () => {
         const sets = new Set<string>();
         for (let i = 0; i < 40; i++) {
             sets.add((await getWildMoveset('Emolga', 40, wildMovesetRng(1, `enemy-${i}`))).join('/'));

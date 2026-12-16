@@ -23,9 +23,9 @@ describe('relearnableMoves', () => {
     });
 
     it('includes a move the Pokémon has already learned by that level', async () => {
-        // Ember is Charmander's level-7 move in the EoS table — the whole
-        // point of a relearner is giving back exactly this.
-        expect(await relearnableMoves('Charmander', 7)).toContain('Ember');
+        // Ember is Charmander's level-4 move on its modern list (#6785) —
+        // the whole point of a relearner is giving back exactly this.
+        expect(await relearnableMoves('Charmander', 4)).toContain('Ember');
     });
 
     it('is empty at a level the species has learned nothing by', async () => {
@@ -34,9 +34,10 @@ describe('relearnableMoves', () => {
     });
 
     it('never lists the same move twice', async () => {
-        // The EoS table relists moves a species already knows (Cascoon
-        // learns Harden four times) — those must not eat four rows.
-        const moves = await relearnableMoves('Cascoon', 40);
+        // A list can relist a move a species already knows (the dex lists
+        // Walking Wake's Bite at 7 twice) — that must not eat two rows.
+        const moves = await relearnableMoves('Walking Wake', 40);
+        expect(moves.filter(move => move === 'Bite')).toEqual(['Bite']);
         expect(new Set(moves).size).toBe(moves.length);
     });
 
@@ -46,8 +47,8 @@ describe('relearnableMoves', () => {
         }
     });
 
-    it('falls back to the @pkmn learnset for a gen-5+ species', async () => {
-        // Snivy is outside the PMD-authentic table entirely (doc 16).
+    it('reads a gen-5+ species from the same modern lists', async () => {
+        // Snivy was never in the Explorers table (doc 16).
         const moves = await relearnableMoves('Snivy', 30);
         expect(moves.length).toBeGreaterThan(0);
         expect(new Set(moves).size).toBe(moves.length);

@@ -48,6 +48,8 @@ export const LOADING_PLACE_KEYS: Readonly<Record<Scenes, string | null>> = {
     [Scenes.RegionObservatory]: 'story.loading.place.zone',
     [Scenes.RegionHarrowfield]: 'story.loading.place.zone',
     [Scenes.RegionLastlight]: 'story.loading.place.zone',
+    // A story set is reached only by a story's hand-off, under its fade: a plain curtain.
+    [Scenes.SetTemporalSummit]: null,
     // Evensong is no region, so no region names it: its own name does.
     [Scenes.RegionEvensong]: storyPlaceNameKey(EVENSONG_PLACE_ID) ?? 'story.loading.place.zone',
 };

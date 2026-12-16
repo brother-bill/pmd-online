@@ -58,6 +58,7 @@ export const GAME_SCENES: SceneSources = {
     [Scenes.RegionObservatory]: { load: () => region().then(m => m.ObservatoryScene) },
     [Scenes.RegionHarrowfield]: { load: () => region().then(m => m.HarrowfieldScene) },
     [Scenes.RegionLastlight]: { load: () => region().then(m => m.LastlightScene) },
+    [Scenes.SetTemporalSummit]: { load: () => region().then(m => m.TemporalSummitScene) },
     [Scenes.RegionEvensong]: { load: () => region().then(m => m.EvensongScene) },
 };
 

@@ -46,8 +46,9 @@ describe('story map views', () => {
         expect(storyMapPainting('the-lantern-marches')).toBeNull();
         expect(storyMapPainting('square')).toBeNull();
         const regions = ['the-sealed-coast', 'the-spine-of-the-sky', 'the-riven-hours', 'the-northern-reach', 'the-hollow-crown', 'the-worlds-edge'] as const;
-        // Every region map's painting but Evensong's, a story place the map has no region for.
-        const regionPaintings = Object.entries(REGION_PAINTINGS).filter(([scene]) => scene !== Scenes.RegionEvensong).map(([, path]) => path);
+        // Every region map's painting, and not Evensong's or a story set's, which no region has.
+        const notRegions: readonly string[] = [Scenes.RegionEvensong, Scenes.SetTemporalSummit];
+        const regionPaintings = Object.entries(REGION_PAINTINGS).filter(([scene]) => !notRegions.includes(scene)).map(([, path]) => path);
         expect(regions.map(storyMapPainting).sort()).toEqual(regionPaintings.sort());
     });
 

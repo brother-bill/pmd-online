@@ -10,7 +10,7 @@ import {
     signal,
 } from '@angular/core';
 import { DIALOG_DATA, DialogRef } from '@angular/cdk/dialog';
-import { registerEvolution } from '@singularity/pmd-contracts';
+import { registerEvolution, registerSpeciesChange } from '@singularity/pmd-contracts';
 import { PmdDialogFrameComponent } from '../../../../../shared/components/dialog/pmd-dialog-frame/pmd-dialog-frame.component';
 import { SaveService } from '../../../../../core/services/save/save.service';
 import type { PmdRosterEntry } from '../../../../../core/services/database/database.service';
@@ -24,10 +24,12 @@ import {
     evolutionHourSpan,
     evolutionNeedsFor,
     evolutionOptionsFor,
+    hourFormGroups,
+    hourFormSwapFor,
     regionalSpringAt,
     spendableHeldItem,
 } from '../../../../dungeon/lib/progression';
-import type { EvolutionHour, EvolutionNeed, EvolutionOption, EvolutionSite } from '../../../../dungeon/lib/progression';
+import type { EvolutionHour, EvolutionNeed, EvolutionOption, EvolutionSite, HourFormSwap } from '../../../../dungeon/lib/progression';
 import { TownLightingService } from '../../../../../core/services/scene-lighting/town-lighting.service';
 import { lightingPhaseAtTime } from '../../../../../shared/lib/lighting/lighting-clock';
 import { HUB_CLOCK_PHASE_KEYS, formatTownTime } from '../../hub-clock/hub-clock.component';
@@ -106,12 +108,33 @@ export const SPRING_HOUR_KEYS: Readonly<Record<EvolutionHour, string>> = {
 /** How often an open Spring re-reads the game clock, so a window that opens or closes shows. */
 export const SPRING_CLOCK_TICK_MS = 15_000;
 
+/**
+ * A Pokémon of a family the hour decides (a Lycanroc), as the Spring lists
+ * it: the form of the hour on offer, free, or, already in that form, which
+ * form comes next and when (#6651).
+ */
+type FormView =
+    | {
+          kind: 'swap';
+          swap: HourFormSwap;
+          toTypes: string;
+          /** The open window, `Night, 9:00 PM to 5:00 AM`, in the player's time zone. */
+          window: string;
+      }
+    | {
+          kind: 'current';
+          /** `In the form of this hour: … The next form opens at …`. */
+          line: string;
+      };
+
 interface EvolutionRow {
     member: PmdRosterEntry;
     options: EvolutionOption[];
     needs: NeedView[];
     /** The forms the game clock decides between, in the day's order (empty for most). */
     hours: HourView[];
+    /** A Lycanroc's change into the form of the hour (#6651); absent for most. */
+    form?: FormView;
 }
 
 /**
@@ -147,6 +170,13 @@ interface EvolutionRow {
  * time: the open one is the button, the others say when they open. The
  * game clock is the town sky's (`TownLightingService.now()`, New York
  * time), and one line says so, naming the phase it is in now.
+ *
+ * A Pokémon already in one of those forms may change into the form of the
+ * current hour, free and as often as wanted (owner 2026-12-15, #6651:
+ * `hourFormSwapFor`), and one line says that rule. A Lycanroc already in the
+ * hour's form gets a quiet line instead of a button: the form it is in, and
+ * when the next one opens. A registered one is offered only a change the
+ * Guild Register accepts (`registerSpeciesChange`).
  */
 @Component({
     selector: 'app-luminous-spring-dialog',
@@ -166,6 +196,7 @@ interface EvolutionRow {
             }
             @if (hasHours()) {
             <p class="hint clock" data-testid="spring-clock">{{ clockLine() }}</p>
+            <p class="hint" data-testid="spring-form-rule">{{ t('story.spring.form-rule') }}</p>
             }
             <ul class="rows">
                 @for (row of rows(); track row.member.id) {
@@ -204,6 +235,27 @@ interface EvolutionRow {
                         </button>
                         }
                     </span>
+                    }
+                    @if (row.form; as form) {
+                    @if (form.kind === 'swap') {
+                    <span class="options">
+                        <button
+                            type="button"
+                            libGameBtn variant="secondary" class="action"
+                            data-testid="spring-form-change"
+                            [attr.aria-label]="
+                                t('story.spring.form-aria', { species: nameOf(row.member), into: form.swap.toSpecies, window: form.window })
+                            "
+                            (click)="changeForm(row.member, form.swap)">
+                            → {{ form.swap.toSpecies }}&ngsp;
+                            <small class="types">{{ form.toTypes }}</small>&ngsp;
+                            <span class="window">{{ form.window }}</span>&ngsp;
+                            <small class="open">{{ t('story.spring.form-free') }}</small>
+                        </button>
+                    </span>
+                    } @else {
+                    <span class="form-current" data-testid="spring-form-current">{{ form.line }}</span>
+                    }
                     }
                     @if (row.hours.length > 0) {
                     <ul class="hours">
@@ -368,6 +420,13 @@ interface EvolutionRow {
                 padding-left: 6px;
             }
 
+            .form-current {
+                flex: 1 0 100%;
+                font-size: max(var(--ui-text-floor, 0px), calc(11px * var(--ui-font-scale, 1)));
+                line-height: 1.35;
+                opacity: 0.8;
+            }
+
             .hour-line {
                 display: inline-flex;
                 flex-wrap: wrap;
@@ -473,7 +532,8 @@ export class LuminousSpringDialogComponent {
     protected readonly notice = signal('');
     /** The game clock when the rows were last read (`SPRING_CLOCK_TICK_MS`). */
     private readonly now = signal(new Date(0));
-    protected readonly hasHours = computed(() => this.rows().some(row => row.hours.length > 0));
+    /** A row whose form the hour decides: a Rockruff's evolution, or a Lycanroc's change of form. */
+    protected readonly hasHours = computed(() => this.rows().some(row => row.hours.length > 0 || row.form !== undefined));
     /** The one line saying whose clock the hours are on, and where it is now. */
     protected readonly clockLine = computed(() => {
         const now = this.now();
@@ -551,6 +611,29 @@ export class LuminousSpringDialogComponent {
         await this.refresh();
         if (!evolved) return;
         await this.evolutionScene.playRoster(member, evolved);
+        afterNextRender(() => this.refocus(), { injector: this.injector });
+    }
+
+    /**
+     * Change a Lycanroc into the form of the hour (#6651): free, so nothing
+     * is spent, and saved as an evolution is (`applyEvolution` keeps its id,
+     * level, moves, IQ, held item and nickname). The hour may have turned
+     * since the rows were read, and the form is the hour's, never the row's.
+     */
+    protected async changeForm(member: PmdRosterEntry, swap: HourFormSwap): Promise<void> {
+        if (swap.hour !== evolutionHourAt(this.lighting.now())) {
+            await this.refresh();
+            this.notice.set(this.t('story.spring.hour-passed'));
+            return;
+        }
+        emitColumn('evolution-start');
+        this.columnTimer = setTimeout(() => emitColumn('evolution-finish'), COLUMN_HOLD_MS);
+        // Saved first, played after: a tab closed mid-scene keeps the change.
+        const changed = await this.save.applyEvolution(member.id, swap.toSpecies, swap.toDexNo);
+        this.sync.markDirty();
+        await this.refresh();
+        if (!changed) return;
+        await this.evolutionScene.playRoster(member, changed, 'form');
         afterNextRender(() => this.refocus(), { injector: this.injector });
     }
 
@@ -660,9 +743,12 @@ export class LuminousSpringDialogComponent {
                             .filter(need => need.need !== 'time')
                             .map(need => this.needView(need, member, id => held(id, member))),
                         hours: this.hourViews(member, options, needs, now),
+                        form: this.formView(member, now),
                     };
                 })
-                .filter(row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0),
+                .filter(
+                    row => row.options.length > 0 || row.needs.length > 0 || row.hours.length > 0 || row.form !== undefined,
+                ),
         );
     }
 
@@ -727,6 +813,49 @@ export class LuminousSpringDialogComponent {
             });
         }
         return views;
+    }
+
+    /**
+     * A member of a family the hour decides (a Lycanroc): the form of the
+     * hour to change into, free, or, when it is already that form, a line
+     * naming it and when the next form's window opens. Undefined for any
+     * other Pokémon, and for a registered one whose change the Guild
+     * Register would refuse (mirroring `siteFor`).
+     */
+    private formView(member: PmdRosterEntry, now: Date): FormView | undefined {
+        const swap = hourFormSwapFor(member.species, now);
+        if (swap) {
+            if (member.registered === true && registerSpeciesChange(member.species, swap.toSpecies) === null) {
+                return undefined;
+            }
+            const span = evolutionHourSpan(swap.hour, now);
+            return {
+                kind: 'swap',
+                swap,
+                toTypes: swap.toTypes.join('/'),
+                window: this.t('story.spring.hour-window', {
+                    window: this.t(SPRING_HOUR_KEYS[swap.hour]),
+                    start: this.localTime(span.start),
+                    end: this.localTime(span.end),
+                }),
+            };
+        }
+        const name = pmdGenerations.get(9).species.get(member.species)?.name;
+        if (!name || !hourFormGroups().some(group => group.includes(name))) return undefined;
+        // Already the form of the hour: the next window, and the form it brings.
+        const hour = evolutionHourAt(now);
+        const nextHour = EVOLUTION_HOURS[(EVOLUTION_HOURS.indexOf(hour) + 1) % EVOLUTION_HOURS.length];
+        const opens = evolutionHourSpan(nextHour, now).start;
+        const next = hourFormSwapFor(member.species, opens);
+        return {
+            kind: 'current',
+            line: this.t('story.spring.form-current', {
+                form: name,
+                next: next?.toSpecies ?? '',
+                window: this.t(SPRING_HOUR_KEYS[nextHour]),
+                time: this.localTime(opens),
+            }),
+        };
     }
 
     /** A species' types, for a locked form's line. */

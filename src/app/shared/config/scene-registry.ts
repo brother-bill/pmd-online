@@ -352,6 +352,20 @@ export const SCENE_REGISTRY: readonly SceneRegistryEntry[] = [
         hubMenu: true,
         escOpensMenu: true,
     },
+    /**
+     * The story sets (doc 70 §14.1, `region/story-sets.ts`): region scenes
+     * with no region. A `zone` location whose `zoneId` is `set:<id>`, so no
+     * world room and no region's ghosts; the menu and Escape as on a region,
+     * for a player left standing on one when its scene could not be told.
+     */
+    {
+        key: Scenes.SetTemporalSummit,
+        world: true,
+        presence: 'zone',
+        locationKey: 'story.party.location.zone',
+        hubMenu: true,
+        escOpensMenu: true,
+    },
 ];
 
 /** Scene keys you can be standing in with a party (the chat pill's list). */

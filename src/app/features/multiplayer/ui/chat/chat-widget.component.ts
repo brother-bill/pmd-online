@@ -2613,7 +2613,8 @@ export class ChatWidgetComponent {
      * own toolbar and leaves nothing focused here, which is leaving; the
      * window losing focus (another app) leaves the field focused, which is
      * not, and neither is a control inside the panel redrawn under focus
-     * that the widget puts focus back into.
+     * that the widget puts focus back into, nor the whole panel redrawn
+     * somewhere else (a touch screen's composer opening out of the dock).
      */
     protected onPanelFocusOut(event: FocusEvent): void {
         const panel = event.currentTarget as HTMLElement;
@@ -2624,6 +2625,13 @@ export class ChatWidgetComponent {
         if (to === null) {
             setTimeout(() => {
                 if (this.destroyRef.destroyed || panel.contains(document.activeElement)) return;
+                // The panel itself redrawn, not focus leaving it: on a touch
+                // screen opening the composer moves the surface out of the
+                // dock (`docked`), and Chromium fires the removed field's
+                // focusout, with no relatedTarget, from the removal. The
+                // panel drawn in its place is the one `focusTalkInput` puts
+                // focus into.
+                if (!panel.isConnected) return;
                 if (this.chat.panelOpen() && !this.dialogService.hasOpenDialogs()) this.closePanel(false);
                 else this.armIdleFade();
             });

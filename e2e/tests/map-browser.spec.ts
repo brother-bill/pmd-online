@@ -266,8 +266,14 @@ test.describe('the developer map browser', () => {
             await page.mouse.move(columnBox.x + columnBox.width / 2, columnBox.y + columnBox.height / 2);
             // One wheel event moves the column only so far (Chromium caps its
             // delta), so turn it until the column is at its end, as a hand
-            // would; each poll is one more turn.
-            const atEnd = () => column.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 1);
+            // would; each poll is one more turn. "At its end" allows 2px: the
+            // pane is zoomed (1.17 at this size), so scrollTop lands on device
+            // pixels, a fraction of a CSS px, while scrollHeight and
+            // clientHeight are rounded to whole ones, and a column scrolled
+            // as far as it goes can read up to ~1.9px short. Within 1px it
+            // passed or failed with the catalog's total height: nightly
+            // 2026-12-14 on, stopped at the end with Return whole on screen.
+            const atEnd = () => column.evaluate(el => el.scrollTop + el.clientHeight >= el.scrollHeight - 2);
             await expect
                 .poll(
                     async () => {

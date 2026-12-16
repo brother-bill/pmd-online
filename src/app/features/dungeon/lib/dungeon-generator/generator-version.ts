@@ -284,5 +284,17 @@
  *     the 80% of floors with no Kecleon shop (4% at DL 7, 16.5% at DL 20),
  *     with no one-room bailout floor and no outer reachability retry left.
  *     A v17 code's floor may be another floor here.
+ *     The same version also carries #6785 (owner 2026-12-14): wild
+ *     movesets read the modern level-up lists. `getWildMoveset` rolls
+ *     `rollEosMoveset` over each species' newest-generation list
+ *     (`levelUpLearnset`, implemented moves only) instead of the Explorers
+ *     of Sky table, for every species, so the generation 5+ species no
+ *     longer mix every generation's rows either. That half moved no draw,
+ *     stream or body, and no `floor-purity.spec.ts` hash (its probe
+ *     learnset is a fixed list): a v17 code's floor also promised the same
+ *     Pokémon with other moves, as a v14 code's did under v15. It joined
+ *     version 18 before any v18 build had shipped, so both changes share
+ *     the number and the pmd-contracts pin that plays 18 from game day
+ *     2026-12-17 (pmd-shared #87).
  */
 export const GENERATOR_VERSION = 18;

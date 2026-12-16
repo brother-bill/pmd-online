@@ -93,10 +93,18 @@ test('a newer build migrating the save tells the old tab at once, and its Reload
         const reload = closedPrompt(a).getByRole('button', { name: 'Reload' });
         await expect(reload).toBeVisible();
 
-        // One report: the delete reached A as a versionchange on its profile.
+        // The delete reached A as a versionchange: counted, not sent
+        // (2d61b500b). A close by a versionchange is a newer build retiring
+        // the database, so its report has its own message
+        // (`SAVE_CLOSED_BY_VERSIONCHANGE_REPORT`) at `info`, which the budget
+        // keeps as a breadcrumb and a count, and never the plain close's.
+        // Its tags (`change: 'delete'`, the collection) ride on the
+        // breadcrumb, not the console: `crash-report.service.spec.ts` pins them.
+        const message = 'Save database closed under the tab by a versionchange';
         await expect
-            .poll(() => logged.find(args => args.includes('Save database closed under the tab'))?.at(-1) ?? null)
-            .toMatchObject({ via: 'versionchange', change: 'delete', collection: 'pmdProfile', where: 'save/closed' });
+            .poll(() => logged.find(args => args.at(-1) === message)?.[1] ?? null)
+            .toMatchObject({ where: 'save/closed' });
+        expect(logged.some(args => args.includes('Save database closed under the tab'))).toBe(false);
 
         // A write after it does not go through (the save's guard refuses it, or
         // RxDB has already closed the collection the migration took over), and

@@ -34,9 +34,18 @@ export interface EvolutionSceneForm {
     variant?: SpriteVariant;
 }
 
+/**
+ * What the scene shows: an evolution, or a change of form (a Lycanroc
+ * taking the form of the hour at the Luminous Spring, #6651). Only the words
+ * differ.
+ */
+export type EvolutionSceneKind = 'evolution' | 'form';
+
 export interface EvolutionSceneData {
     from: EvolutionSceneForm;
     to: EvolutionSceneForm;
+    /** Absent: an evolution. */
+    kind?: EvolutionSceneKind;
 }
 
 /** How the scene ended: played to the end, or skipped partway. */
@@ -392,11 +401,15 @@ export class EvolutionSceneDialogComponent {
     protected readonly done = computed(() => this.phase() === 'done');
     protected readonly sparkling = computed(() => !this.reduced && (this.phase() === 'reveal' || this.phase() === 'done') && !this.skipped);
 
-    protected readonly line = computed(() =>
-        this.done()
-            ? this.t('story.evolution.done', { from: this.data.from.species, to: this.data.to.species })
-            : this.t('story.evolution.start', { from: this.data.from.species }),
-    );
+    protected readonly line = computed(() => {
+        const form = this.data.kind === 'form';
+        return this.done()
+            ? this.t(form ? 'story.evolution.form-done' : 'story.evolution.done', {
+                  from: this.data.from.species,
+                  to: this.data.to.species,
+              })
+            : this.t(form ? 'story.evolution.form-start' : 'story.evolution.start', { from: this.data.from.species });
+    });
 
     protected readonly buttonLabel = computed(() => {
         if (this.done()) return this.t('story.evolution.continue');

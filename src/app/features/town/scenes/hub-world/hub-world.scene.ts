@@ -3975,9 +3975,17 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         return beat;
                     case 'act3.offer': {
                         // A3-2a: the refusal, in the Partner's words (`refusal`).
+                        // Told on the Temporal Tower summit set (doc 70 §14
+                        // item 4): the square hands it off with the well's
+                        // reply, and the set plays it, saves the refusal,
+                        // records the beat and sends the player back here
+                        // (`TemporalSummitScene`). Over the door-of-dusk
+                        // painting, here, only when the set's painting will
+                        // not load.
                         const said = await this.storyState.getChoice(WELL_REPLY_CHOICE.id);
                         if (!alive()) return null;
                         const wellReply = (REFUSAL_WELL_LINES as readonly string[]).includes(said ?? '') ? (said as WellReply) : null;
+                        if (await this.handOffRegionStory({ beat: ACT3_BEATS.offer, wellReply }, alive)) return beat;
                         const refusal = await this.playAct2Square(null, ctx => playHourBefore(ctx, { wellReply }), script, ACT3_SQUARE_DEX_NOS);
                         if (!alive()) return null;
                         if (refusal) await this.storyState.setChoice(REFUSAL_CHOICE.id, refusal);
