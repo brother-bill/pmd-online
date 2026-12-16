@@ -8,6 +8,7 @@ import type { SceneLedgerDialogData } from './scene-ledger-dialog.component';
 import { PLAYER_STORY_SHELF, SceneLedgerService } from '../../../services/scene-ledger.service';
 import type {
     LedgerReplayResult,
+    PlayerStoryImportOutcome,
     PlayerStoryShelf,
     PlayerStoryShelfListing,
     PlayerStoryTemplateEntry,
@@ -81,6 +82,7 @@ function shelfStub(available = true, templates: readonly PlayerStoryTemplateEntr
         edit: vi.fn(async () => undefined),
         templates: vi.fn(async () => templates),
         fromTemplate: vi.fn(async (_id: string): Promise<PlayerStoryTemplateOutcome> => 'opened'),
+        importStory: vi.fn(async (): Promise<PlayerStoryImportOutcome> => ({ imported: { text: 'The lantern', lang: 'en' } })),
     } satisfies PlayerStoryShelf;
 }
 
@@ -326,6 +328,25 @@ describe('SceneLedgerDialogComponent', () => {
             // The list (and the offer) is read again once the editor closes.
             expect(shelf.list).toHaveBeenCalledTimes(2);
             expect(shelf.templates).toHaveBeenCalledTimes(2);
+        });
+
+        it('opens the importer beside New story, names the story it kept, and reads the list again', async () => {
+            const { fixture, el, shelf } = await stories({ tab: 'stories' });
+            const button = el.querySelector<HTMLButtonElement>('[data-testid="player-story-import"]')!;
+            expect(button.hasAttribute('libgamebtn')).toBe(true);
+            expect(button.textContent?.trim()).toBe(enText('story.ledger.stories.import'));
+            button.click();
+            await new Promise(resolve => setTimeout(resolve));
+            fixture.detectChanges();
+            expect(shelf.importStory).toHaveBeenCalledTimes(1);
+            expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent).toContain('Imported “The lantern”.');
+            expect(shelf.list).toHaveBeenCalledTimes(2);
+
+            shelf.importStory.mockResolvedValueOnce(null);
+            button.click();
+            await new Promise(resolve => setTimeout(resolve));
+            fixture.detectChanges();
+            expect(el.querySelector('[data-testid="scene-ledger-status"]')?.textContent?.trim()).toBe('');
         });
 
         it('says so when the save is not offered a template, and shows no section when nothing is offered', async () => {

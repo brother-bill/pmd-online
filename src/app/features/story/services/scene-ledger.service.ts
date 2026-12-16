@@ -145,6 +145,9 @@ export interface PlayerStoryTemplateEntry {
 /** How starting from a template went: the editor opened on a copy (and has closed), or this save is not offered that template. */
 export type PlayerStoryTemplateOutcome = 'opened' | 'missing';
 
+/** How importing a story file went (doc 90 §7): kept, by its title; or nothing kept (the player closed the importer). */
+export type PlayerStoryImportOutcome = { readonly imported: ScenePack['title'] } | null;
+
 /**
  * What the scene ledger's second tab, "Your stories" (doc 90 §3, Q9),
  * reads: the player's own scene packs, and Play and Edit. They live in
@@ -168,6 +171,8 @@ export interface PlayerStoryShelf {
     templates(): Promise<readonly PlayerStoryTemplateEntry[]>;
     /** Open the scene editor on a new story copied from the template `id`. Resolves when the editor closes. */
     fromTemplate(id: string): Promise<PlayerStoryTemplateOutcome>;
+    /** Open the importer for a story file or a pasted story. Resolves when it closes. */
+    importStory(): Promise<PlayerStoryImportOutcome>;
 }
 
 /** No stories: nothing kept, nothing to play, nothing to open. */
@@ -178,6 +183,7 @@ export const NO_PLAYER_STORY_SHELF: PlayerStoryShelf = {
     edit: () => Promise.resolve(),
     templates: () => Promise.resolve([]),
     fromTemplate: () => Promise.resolve('missing'),
+    importStory: () => Promise.resolve(null),
 };
 
 export const PLAYER_STORY_SHELF = new InjectionToken<PlayerStoryShelf>('PLAYER_STORY_SHELF', {
