@@ -19,6 +19,8 @@ game code. Each tuning it recommends is a proposal under
   (`shared/lib/pokemon-data/pmd-learnset.ts`): the newest generation that
   teaches it anything by level, and only that generation's rows. Moves that
   share a level keep @pkmn's key order, which is alphabetical by move id.
+  (Since 2026-12-16 status moves come first within a level, §2.3; the
+  tables of §1 to §5 are from before that change, and §2.3 has its own.)
 - Both were measured the same day in two worktrees of this repository over
   the same `node_modules` and the same `libs/pmd-shared` pin. "Damaging"
   means a move whose category is not Status (fixed-damage moves count).
@@ -63,8 +65,8 @@ that called `getDefaultMoveset`, `getWildMoveset`, `getBossMoveset` and
 4. **The alphabet picks which level-1 moves a Lv-5 Pokémon keeps.** Pikachu
    keeps Sweet Kiss and Tail Whip over Quick Attack and Nuzzle because S
    and T come after N and Q. Eevee and Skitty lose an attack the same way.
-   **Recommend change**: within one level, status moves first, then
-   damaging ones.
+   **Changed on 2026-12-16** (§2.3): within one level, status moves first,
+   then damaging ones.
 5. **Enemy move power against the cap moved little**, except where a new
    move sits just over it: Vine Whip (45) under DL 10's cap of 40 leaves
    Tiny Woods' Chespin with no attack it may use.
@@ -232,7 +234,7 @@ For the five generation 5+ partners, "before" is the mixed @pkmn walk.
 attack at all before. Froakie lost Bubble, a generation 6 row that
 Scarlet/Violet dropped (§5).
 
-### 2.3 The level-1 order: recommend change
+### 2.3 The level-1 order: changed (2026-12-16)
 
 `levelUpLearnset` sorts by level with a stable sort, so moves taught at one
 level keep @pkmn's key order, and @pkmn keys its learnsets alphabetically by
@@ -271,7 +273,63 @@ games' order" is not on offer. The choices:
   whose list really does teach one attack (Turtwig, Cyndaquil), which the
   owner has not asked for.
 
-Proposal `learnset-tie-order` under [Open items](#open-items).
+**Done on 2026-12-16** (proposal `learnset-tie-order`): `levelUpLearnset`
+sorts by level, then status (category Status) before damaging, each group
+in the list's order. It joined generator 18, which had not shipped (the last
+deploy, release 2026.12.12+644e99c, was generator 15).
+
+Measured the same day on the commit before (`1cffbf36c`) and after, with
+§1's commands. Every hero's and partner's Lv-5 kit is the same or has one
+more attack: Pikachu 1 → 3 (Nuzzle, Quick Attack, Thunder Shock, Thunder
+Wave), Eevee 1 → 2 (Tail Whip, Covet, Tackle, Sand Attack), Skitty 1 → 2
+(Tail Whip, Fake Out, Tackle, Foresight). Fennekin, Meowth, Psyduck,
+Squirtle and Vulpix keep their moves in another slot order. The level kits:
+Mewtwo (Lv 10 and 12) is Life Dew, Confusion, Swift and Ancient Power (three
+attacks; Disable is out), Moltres at Lv 9 is Leer, Gust and Ember, and
+Articuno at Lv 7 is Mist, Gust and Powder Snow, the same moves as before.
+
+`sim:opening`, clear rate before → after:
+
+| dungeon (start) | solo, played | solo, skipped | solo, skipped, no items | party, played | party, skipped |
+|---|---|---|---|---|---|
+| Tiny Woods (new save) | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 | 100 → 100 |
+| Frosty Forest (Lv 9) | 99 → 99 | 74 → 74 | 62 → 61 | 100 → 100 | 81 → 81 |
+| Mt. Thunder (Lv 10) | 81 → 79 | 27 → 29 | 14 → 17 | 98 → 96 | 38 → 39 |
+| Mt. Blaze (Lv 11) | 94 → 92 | 60 → 61 | 37 → 38 | 100 → 100 | 68 → 69 |
+| Western Cave (Lv 12) | 59 → 54 | 35 → 22 | 21 → 18 | 79 → 76 | 28 → 25 |
+
+Western Cave fell in every column, and its runs still end on the boss
+floor: that is Mewtwo with Confusion back (§3, `western-cave-mewtwo-retune`).
+Elsewhere the rows moved within the noise of 3 seeds a pair, except one
+starter. Skitty fell (Mt. Thunder solo played 61% → 33%, Western Cave party
+played 75% → 19%) though its Lv 10-12 kit GAINED an attack: Tail Whip,
+Foresight, Sing and Attract became Tackle, Foresight, Sing and Attract. That
+is the sim's leader, not the kit: a leader with a damaging move in reach
+always uses it (`playerChoice` in `opening-run-sim.ts`), and only a leader
+with none falls back to `EnemyAI`, which sings the enemy to sleep. A player
+picks Sing themselves, so read Skitty's row as the sim's.
+
+`sim:wild-moves` (Mew and Celebi at the dungeon's level plus 6, 40 runs),
+before → after:
+
+| dungeon | pairs with more than one moveset | enemy attack turns | top move's share | regular attack | mean floor / clears |
+|---|---|---|---|---|---|
+| Tiny Woods | 0 → 0 of 60 | 332 → 327 | 41% → 40% | 46% → 46% | 3.0 / 100% → 3.0 / 100% |
+| Frosty Forest | 0 → 0 of 80 | 575 → 577 | 39% → 38% | 43% → 44% | 4.0 / 100% → 4.0 / 100% |
+| Mt. Thunder | 2 → 2 of 95 | 852 → 851 | 25% → 25% | 55% → 55% | 5.0 / 100% → 5.0 / 100% |
+| Mt. Blaze | 4 → 4 of 90 | 851 → 852 | 28% → 28% | 49% → 50% | 5.0 / 100% → 5.0 / 100% |
+| Western Cave | 4 → 4 of 80 | 840 → 835 | 29% → 28% | 50% → 50% | 5.0 / 100% → 5.0 / 100% |
+| Lush Prairie | 184 → 184 of 226 | 4,170 → 4,173 | 16% → 16% | 51% → 53% | 18.9 / 68% → 19.8 / 80% |
+| Deep Limestone Cavern | 884 → 884 of 884 | 885 → 704 | 19% → 22% | 42% → 37% | 3.9 / 0% → 3.3 / 0% |
+
+How wild Pokémon fight in the opening did not move. Lush Prairie and Deep
+Limestone Cavern moved more, and this audit did not separate why: both the
+wild kits and the sim's own team read the new order there, and Deep
+Limestone Cavern samples only the floors a falling team reaches (§1.2).
+
+The Colosseum bank was not regenerated: its rows carry their own moves, so
+the shipped `bank.v1d763771.json` plays as it was measured. Only a future
+`pnpm sim:colosseum bank` deals fighters from the new order.
 
 ## 3. The three level-kit guardians
 
@@ -308,8 +366,8 @@ Does the owner's tuning still hold?
   which heals its side. Both 60s fit under the boss cap
   (`BALANCE.bossMoveBpCap` 60). Western Cave's played party fell 90% → 79%,
   and the teams whose kit is one attack at Lv 12 fell to about half
-  (§1.1). The order change of §2.3 would make it harder again (Confusion
-  back beside Swift and Ancient Power). **Recommend retune**, measured with
+  (§1.1). The order change of §2.3 made it harder again (Confusion
+  back beside Swift and Ancient Power, Disable out). **Recommend retune**, measured with
   the sim, to doc 01's targets for Western Cave: proposal
   `western-cave-mewtwo-retune`.
 
@@ -435,10 +493,10 @@ The full list of the 286 is the appendix.
 
 ## Open items
 
-- #6785 (FLEET_TICKET proposal `learnset-tie-order`, fleet job 10246, no
-  id of its own yet): within one level, sort status moves before damaging
-  ones in `levelUpLearnset` (§2.3). It changes wild movesets, so its ticket
-  says how it fits `GENERATOR_VERSION` (18 plays from game day 2026-12-17).
+- #6785 done (FLEET_TICKET proposal `learnset-tie-order`, fleet job 10246,
+  no id of its own yet): within one level, status moves sort before damaging
+  ones in `levelUpLearnset` (§2.3, 2026-12-16). It joined
+  `GENERATOR_VERSION` 18, which had not shipped.
 - #6785 (FLEET_TICKET proposal `western-cave-mewtwo-retune`, fleet job
   10246, no id of its own yet): bring Western Cave's Mewtwo back to doc 01's
   measured ease, measured with `sim:opening` (§3), after

@@ -296,5 +296,15 @@
  *     version 18 before any v18 build had shipped, so both changes share
  *     the number and the pmd-contracts pin that plays 18 from game day
  *     2026-12-17 (pmd-shared #87).
+ *     It also carries the tie order of those lists (2026-12-16,
+ *     docs/audit/modern-learnsets.md §2.3): within one level,
+ *     `levelUpLearnset` puts status moves before damaging ones where it
+ *     kept @pkmn's alphabetical key order, so a wild Pokémon whose list
+ *     crowds a level fills and overwrites its slots in another order
+ *     (a Lv-5 Pikachu keeps Nuzzle and Quick Attack over Sweet Kiss and
+ *     Tail Whip). Again no draw, stream or body moved, nor any
+ *     `floor-purity.spec.ts` hash. The last pmd-online deploy was
+ *     2026-12-12 (release 2026.12.12+644e99c, generator 15), so no v18
+ *     build had shipped and it joined 18 too, under the same pin.
  */
 export const GENERATOR_VERSION = 18;

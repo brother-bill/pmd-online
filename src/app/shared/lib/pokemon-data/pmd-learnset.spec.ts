@@ -33,6 +33,20 @@ describe('levelUpLearnset (the newest generation per species, #6785)', () => {
         }
     });
 
+    it('puts status moves before damaging ones within a level, each group in the dex order (modern-learnsets.md §2.3)', async () => {
+        const pikachu = await levelUpLearnset('Pikachu');
+        expect(movesLearnedAt(pikachu, 1)).toEqual([
+            'Charm', 'Growl', 'Nasty Plot', 'Play Nice', 'Sweet Kiss', 'Tail Whip',
+            'Nuzzle', 'Quick Attack', 'Thunder Shock',
+        ]);
+        // The last four distinct then lean towards attacks.
+        expect(defaultMovesetFrom(pikachu, 5)).toEqual(['Nuzzle', 'Quick Attack', 'Thunder Shock', 'Thunder Wave']);
+        expect(defaultMovesetFrom(await levelUpLearnset('Eevee'), 5)).toEqual(['Tail Whip', 'Covet', 'Tackle', 'Sand Attack']);
+        expect(defaultMovesetFrom(await levelUpLearnset('Skitty'), 5)).toEqual(['Tail Whip', 'Fake Out', 'Tackle', 'Foresight']);
+        // Mewtwo's level 1, which its level kit (Western Cave's guardian) reads.
+        expect(movesLearnedAt(await levelUpLearnset('Mewtwo'), 1)).toEqual(['Disable', 'Life Dew', 'Confusion', 'Swift']);
+    });
+
     it('falls back to the base species for a form with no level-up list of its own', async () => {
         for (const [form, base] of [
             ['Deoxys-Attack', 'Deoxys'],
