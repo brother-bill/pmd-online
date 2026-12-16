@@ -55,6 +55,8 @@ import { ACT3_NORTH_DEX_NOS } from '../hub-world/act3-north-cutscenes';
 import { playHalfturnOnMap } from './halfturn-region-cutscene';
 import { playCharizardGoesOnMap, playObservatoryOnMap } from './observatory-region-cutscenes';
 import { playLastlightOnMap, playMasksOnMap } from './lastlight-region-cutscenes';
+import { playEvensongOnMap } from './evensong-region-cutscene';
+import { ACT4_EPILOGUE_BEATS } from '../../../story/lib/campaigns/act4-epilogue.campaign';
 import { playNibOnSet, playStashOnSet } from './hideout-set-cutscenes';
 import { Scenes } from '../../../../shared/enums/scenes';
 import { isRegionVisit } from '../../services/world-map.service';
@@ -655,15 +657,27 @@ export class TemporalSummitScene extends RegionScene {
  * burn through the night (`EVENSONG_LAMPS`, the town's `LampLightLayer`);
  * and its tower sings "Goodnight" at every dusk (the descriptor's `duskBgm`).
  *
- * A4-7c itself is still told over its painting in the square (#6493 moves
- * it here). How a player reaches the town is rr8's; the dev hook
- * `__pmdTestApi.enterRegion('EvensongScene')` walks in meanwhile.
+ * A4-7c itself is told here when the square hands it over (R85,
+ * `evensong-region-cutscene.ts`, #6903), at dusk whatever the hour, then the
+ * player goes back to the square; over the `partner-town-dusk` painting in
+ * the square only when this map's painting will not load. The scene lights
+ * its own lamps over the grade, door by door, beside this layer: at a real
+ * dusk or night a door the layer already lit glows a little brighter for
+ * the scene, and the scene's are struck with its set. How a player reaches
+ * the town is rr8's; the dev hook `__pmdTestApi.enterRegion('EvensongScene')`
+ * walks in meanwhile.
  */
 export class EvensongScene extends RegionScene {
     private lamps?: LampLightLayer;
 
     constructor() {
         super(EVENSONG_MAP);
+    }
+
+    protected override regionStory(story: RegionStory): RegionStoryTelling | null {
+        if (story.beat !== ACT4_EPILOGUE_BEATS.evensong) return null;
+        const { lantern } = story;
+        return { where: 'evensong/evensong', dexNos: ACT4_SQUARE_DEX_NOS, play: ctx => playEvensongOnMap(ctx, { lantern }) };
     }
 
     /**

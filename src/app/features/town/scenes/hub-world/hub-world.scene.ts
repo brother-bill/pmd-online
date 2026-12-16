@@ -4223,6 +4223,10 @@ export class HubWorldScene extends DistrictScene implements SquareBoardStage {
                         const raw = await this.storyState.getChoice(BLANK_LANTERN_CHOICE.id);
                         const lantern = raw === 'name' || raw === 'song' || raw === 'fit' ? (raw as BlankLanternAnswer) : null;
                         if (!alive()) return null;
+                        // Told in Evensong itself (`evensong-region-cutscene.ts`), which
+                        // records it and sends the player back here; over the
+                        // `partner-town-dusk` painting only when the town's will not load.
+                        if (await this.handOffRegionStory({ beat: 'epilogue.evensong', lantern }, alive)) return beat;
                         await this.playAct2Square(null, ctx => playEvensong(this.act4Context(ctx), { lantern }), script, ACT4_SQUARE_DEX_NOS);
                         await this.recordStoryBeat(due, beat);
                         return beat;
