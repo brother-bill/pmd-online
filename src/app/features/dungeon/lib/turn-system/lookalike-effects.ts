@@ -3,7 +3,6 @@ import { LOOKALIKE_LOG } from '../../../../shared/config/lookalike-log.config';
 import { EventBus, AppEvents } from '../../../../shared/events';
 import { logLine, type AddMessage } from '../../../../shared/lib/log-line/log-line';
 import { isOneOfSpecies } from '../../../../shared/lib/pokemon-data/species-gate';
-import type { DungeonTurnStore } from './dungeon-turn.store';
 import type { DungeonEntity, TurnEngineContext } from './entity-types';
 import type { PPTracker } from './pp-tracker';
 import type { StatusEngine } from './status-engine';
@@ -30,7 +29,11 @@ import { who } from './log-ref';
 
 /** What the effects reach into: the handler's own store, PP tracker and status engine. */
 export interface LookalikeDeps {
-    store: Pick<DungeonTurnStore, 'restoreBelly' | 'raiseMaxBelly'>;
+    /**
+     * The two belly calls of `DungeonTurnStore`, by shape: importing the store's
+     * type here put this file in the turn system's import cycle.
+     */
+    store: { restoreBelly(amount: number): number; raiseMaxBelly(amount: number): number };
     ppTracker?: Pick<PPTracker, 'restoreAllPP'>;
     statusEngine?: Pick<StatusEngine, 'apply'>;
 }

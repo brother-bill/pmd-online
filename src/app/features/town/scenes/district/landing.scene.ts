@@ -40,6 +40,7 @@ import { LuminousSpringDialogComponent } from '../../ui/dialog/luminous-spring-d
 import { ACT2_LANDING_DEX_NOS, playSaltlight, playSeaSound } from './act2-landing-cutscenes';
 import type { Act2LandingContext } from './act2-landing-cutscenes';
 import {
+    ACT2_FESTIVAL_CAST,
     ACT2_FESTIVAL_DEX_NOS,
     BLANK_LANTERN_CHOICE,
     act2AfterglowLanterns,
@@ -54,7 +55,10 @@ import {
     playAct4Festival,
     type Act4FestivalMemory,
 } from './act4-festival-cutscene';
-import { setLanterns, type LanternWater } from '../../../story/scenes/story-lanterns';
+import { setLanterns, type LanternLaunch, type LanternWater } from '../../../story/scenes/story-lanterns';
+import type { StagePoint } from '../../../../shared/lib/cutscene-stage/cutscene-stage';
+import { LanternWallService } from '../../../story/services/lantern-wall.service';
+import { LANTERN_DIALOG } from '../../../../core/dialogs/lantern.dialog';
 import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
 import { FestivalAfterglowService } from '../../../story/services/festival-afterglow.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
@@ -89,6 +93,18 @@ const POND_HEAL_MS = 3000;
 const AFTERGLOW_DEPTH = DISTRICT_DEPTHS.patch + 0.5;
 
 /**
+ * The player's own lantern on the pond (doc 92 §2.2): set off the pier's
+ * end, past Whiscash, into open water, clear of the crowd's (theirs go in
+ * from the bank and the pier's sides). Blank paper for `blank`, Jirachi's.
+ */
+export function ownFestivalLantern(pond: StagePoint, blank: boolean): LanternLaunch {
+    return { x: pond.x, y: pond.y + 12, drift: { x: 0, y: 30 }, ...(blank ? { blank: true } : {}) };
+}
+
+/** Whiscash makes the festival's lantern offer (doc 92 §2.2). */
+const LANTERN_OFFER_LINE = 'story.lanterns.offer.whiscash';
+
+/**
  * The Landing — the town's south district (doc 32 §2–§4, H3).
  *
  * Doc 32 §3 sends water, mail and leisure south, onto PMDO's `base_camp`: a
@@ -115,6 +131,7 @@ export class LandingScene extends DistrictScene {
     /** A festival bubble's words, for a screen reader (`bubbleOver`). */
     private readonly announcer = inject(LiveAnnouncer);
     private readonly afterglowRead = inject(FestivalAfterglowService);
+    private readonly lanternWall = inject(LanternWallService);
 
     private decorations?: DistrictPropSet;
     private ambientNpcs?: AmbientNpcSet;
@@ -365,6 +382,7 @@ export class LandingScene extends DistrictScene {
             await this.recordStoryBeat(due, due.beat.id);
             // The lanterns stay on the water once the scene is over.
             await this.mountFestivalAfterglow();
+            await this.offerFestivalLantern(script);
         } catch (error) {
             this.crashReports.reportRejection('landing/act4-festival')(error);
         }
@@ -406,6 +424,10 @@ export class LandingScene extends DistrictScene {
                 festival === 'act2'
                     ? act2AfterglowLanterns(pond, this.stationAt('spring'))
                     : act4AfterglowLanterns(pond, await this.act4FestivalMemory());
+            // The player's own, written today (at the festival's offer or
+            // the wall), floats with the town's for the rest of the day.
+            const own = await this.lanternWall.own();
+            if (own && own.dayKey === this.lanternWall.today()) lanterns.push(ownFestivalLantern(pond, own.word === 'blank'));
             if (!alive()) return;
             void loadLanternArt(this);
             const water = setLanterns(this, {
@@ -420,6 +442,33 @@ export class LandingScene extends DistrictScene {
             await water.launch(lanterns, { settled: true });
         } catch (error) {
             this.crashReports.reportRejection('landing/festival-afterglow')(error);
+        }
+    }
+
+    /**
+     * After a festival's scene, and after its beat is recorded (doc 92 §2.2,
+     * §2.3): Whiscash offers one name, and the lantern picker opens. Picking
+     * writes the player's lantern, which goes out onto the pond with the
+     * town's and up on the square's wall; closing the picker writes nothing.
+     * Nothing waits on it: the beat is already recorded, so a player who
+     * closes it, or whose write fails, has finished the festival exactly as
+     * before. Skipped on a game day this save already wrote a lantern (the
+     * wall's once a day: the festival's offer counts as that day's).
+     */
+    private async offerFestivalLantern(script: StoryScript): Promise<void> {
+        try {
+            if (!this.scene.isActive() || !(await this.lanternWall.canWriteToday()) || !this.scene.isActive()) return;
+            const whiscash = ACT2_FESTIVAL_CAST.whiscash;
+            const speaker = { ...whiscash, name: this.storyState.speciesName(whiscash.species) };
+            await this.sayStory([script.as(speaker)(LANTERN_OFFER_LINE, 'Happy')]);
+            if (!this.scene.isActive()) return;
+            const ref = this.dialogService.openDialog(LANTERN_DIALOG, { data: { mode: 'pick' } });
+            const written = await firstValueFrom(ref.closed, { defaultValue: null });
+            if (!written || !this.scene.isActive()) return;
+            const pond = this.stationAt('pond');
+            if (pond) await this.afterglow?.launch([ownFestivalLantern(pond, written === 'blank')]);
+        } catch (error) {
+            this.crashReports.reportRejection('landing/lantern-offer')(error);
         }
     }
 
@@ -504,6 +553,7 @@ export class LandingScene extends DistrictScene {
             await this.recordStoryBeat(due, due.beat.id);
             // The lanterns stay on the water once the scene is over.
             await this.mountFestivalAfterglow();
+            await this.offerFestivalLantern(script);
         } catch (error) {
             this.crashReports.reportRejection('landing/festival')(error);
         }
