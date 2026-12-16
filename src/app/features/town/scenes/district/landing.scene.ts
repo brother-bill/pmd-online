@@ -9,7 +9,8 @@ import type { MountedAnimLayer } from '../../../../core/scenes/district-kit/dist
 import { createLandingPierDeck, mountLandingSea, prepareLandingPier } from './landing-lighting';
 import { districtArtVisit } from '../../../../core/scenes/district-kit/district-lighting';
 import type { DistrictStationDef } from '../../../../core/scenes/district-kit/district-stations';
-import type { SouthStationKey } from './landing-stations';
+import { COURIER_LINES, type SouthStationKey } from './landing-stations';
+import { cycleLineIndex } from '../../../../core/scenes/district-kit/district-interactables';
 import type { DistrictPoi } from './district-poi';
 import { LANDING_POIS } from './landing-pois';
 import {
@@ -57,7 +58,6 @@ import { setLanterns, type LanternWater } from '../../../story/scenes/story-lant
 import { loadLanternArt } from '../../../story/scenes/story-lantern-art';
 import { FestivalAfterglowService } from '../../../story/services/festival-afterglow.service';
 import { BALANCE } from '../../../../shared/config/balance.config';
-import { POST_INTRO_CAST, POST_INTRO_DEX_NOS, playPostIntro } from './post-intro-cutscene';
 
 import { ACT2_SALTLIGHT_EPILOGUE_DEX_NOS, SALTLIGHT_EPILOGUE_ANIMATIONS, playSaltlightEpilogue } from './act2-saltlight-epilogue';
 import { SALTLIGHT_EPILOGUE_BEAT } from '../../../story/lib/campaigns/act2-epilogue.campaign';
@@ -95,13 +95,14 @@ const AFTERGLOW_DEPTH = DISTRICT_DEPTHS.patch + 0.5;
  * beach camp with a ferry dock, palms at the corners, three plinths up the
  * path, and the one thing no other map in town has — real water, a ten-frame
  * sea filling the bottom band (`animLayers`, doc 32 §2). Whiscash's pond is a
- * pier over it now, Manaphy's spring is the centre plinth, and Pelipper sorts
- * the mail where the mail comes ashore.
+ * pier over it now, and Manaphy's spring is the centre plinth. Pelipper sorted
+ * the mail here until the Pelipper Post Office opened on the Guild Grounds
+ * (doc 87 §2); a Wingull courier on the pier says so.
  *
  * Everything an outdoor map needs — the painting, the colliders, the camera,
  * the walker, the stations, the `[E]` prompt, the exits, presence and ghosts,
  * the story-scene host and the chatter layer — is `DistrictScene`'s. What is
- * in this file is what the Landing IS: three counters, a sea, a pier with its
+ * in this file is what the Landing IS: two counters and a courier, a sea, a pier with its
  * boards laid back on, and the road home.
  */
 export class LandingScene extends DistrictScene {
@@ -124,6 +125,8 @@ export class LandingScene extends DistrictScene {
      * the walk-up line all follow it.
      */
     private pondUnlocked = false;
+    /** How many times the courier has spoken, and in which visit. */
+    private courierTalks = { visit: -1, talks: 0 };
     /**
      * The pond's water, gray while its scene (`square.pond`) has not played
      * — a real desaturation over the patch of sea round the pier's end,
@@ -246,11 +249,9 @@ export class LandingScene extends DistrictScene {
 
     /**
      * Arriving on the Landing is a story moment: `hub-enter` at this district
-     * (doc 35 §2.1), which is the home the registry gives `square.pond` and
-     * `square.post-intro`. The pond and the Act 2 and Act 4 Landing scenes
-     * play on arrival; Pelipper's introduction is still told at the Trade
-     * Post counter, where it always was, so an arrival that is handed it
-     * plays nothing.
+     * (doc 35 §2.1), which is the home the registry gives `square.pond`. The
+     * pond and the Act 2 and Act 4 Landing scenes play on arrival.
+     * (Pelipper's introduction moved to the post office with him, doc 87 §4.)
      */
     private raiseArrivalMoment(): Promise<void> {
         const alive = this.currentVisit();
@@ -589,8 +590,8 @@ export class LandingScene extends DistrictScene {
             case 'spring':
                 this.openSimpleDialog(LuminousSpringDialogComponent);
                 return;
-            case 'post':
-                await this.openTradePost();
+            case 'courier':
+                await this.talkToCourier();
                 return;
             case 'pond':
                 await this.openPondStation();
@@ -783,78 +784,31 @@ export class LandingScene extends DistrictScene {
         });
     }
 
-    // ─── Pelipper's Trade Post (doc 24 §5) ───
+    // ─── the courier (doc 87 §2.2) ───
 
     /**
-     * The first visit reads postal regulation 7-C — the in-world statement of
-     * the whole design: the Post only ever handles goods it registered
-     * itself, so nothing can be conjured out of a player's pack. That visit
-     * is a story scene (`post-intro-cutscene.ts`, inside `runStoryScene`:
-     * the walker held, the camera at the counter and home again before the
-     * dialog opens). After that the counter opens straight away with a
-     * standing line.
-     *
-     * The counter itself is lazily imported: its five counters are ~135 KB
-     * the title screen never needs (boot JS, scripts/boot-js.mjs). The fetch
-     * starts at the walk-up and runs while Pelipper speaks; a failed one is
-     * thrown from the await below, never left unhandled here.
+     * Wingull on the pier says where the post went: the next of
+     * `COURIER_LINES` this visit, in a story box, and nothing opens. The
+     * Trade Post and its Pelipper moved to the Pelipper Post Office on the
+     * Guild Grounds (doc 87 §2), so a player who comes down here for it is
+     * told where to go instead of finding the counter gone.
      */
-    private async openTradePost(): Promise<void> {
-        const counter = import('../../ui/dialog/trade-post-dialog/trade-post-dialog.component');
-        void counter.catch(() => undefined);
-        let dialog: Parameters<typeof this.dialogService.open>[0];
-        const pelipper = {
-            species: POST_INTRO_CAST.pelipper.species,
-            dexNo: POST_INTRO_CAST.pelipper.dexNo,
-            name: this.storyState.speciesName(POST_INTRO_CAST.pelipper.species),
-        };
+    private async talkToCourier(): Promise<void> {
+        const station = SOUTH_STATIONS.find(row => row.key === 'courier');
+        if (!station?.npcId || !station.npcName) return;
+        if (this.dialogBusy || this.cutsceneActive) return;
+        const visit = this.debugLifecycleVisit;
+        if (this.courierTalks.visit !== visit) this.courierTalks = { visit, talks: 0 };
+        const key = COURIER_LINES[cycleLineIndex(this.courierTalks.talks++, COURIER_LINES.length)];
+        if (!key) return;
         this.dialogBusy = true;
         try {
-            if (await this.storyState.hasBeat('square.post-intro')) {
-                await this.sayStory([{
-                    text: this.storyText('story.square.post.return.1'),
-                    speaker: { dexNo: pelipper.dexNo, name: pelipper.name, emotion: 'Normal' },
-                }]);
-            } else if (await this.playPostIntro()) {
-                await this.storyState.markBeat('square.post-intro');
-            }
-            dialog = (await counter).TradePostDialogComponent;
+            await this.sayStory([{
+                text: this.storyText(key),
+                speaker: { dexNo: Number(station.npcId), name: this.storyState.speciesName(station.npcName), emotion: 'Happy' },
+            }]);
         } finally {
-            this.dialogBusy = false;
-        }
-        if (!this.scene.isActive()) return;
-        this.openSimpleDialog(dialog);
-    }
-
-    /**
-     * `square.post-intro`'s scene. True once it was told to its last line;
-     * false when there is no cast to tell it with, the visit ended first, or
-     * it failed — a failure is reported and never shuts the counter, and an
-     * untold scene is due again next visit.
-     */
-    private async playPostIntro(): Promise<boolean> {
-        try {
-            const script =
-                (await this.buildStoryScript()) ?? (await this.buildLeaderStandInScript());
-            if (!script || !this.scene.isActive()) return false;
-            const played = await this.playingBeat('square.post-intro', () => this.runStoryScene(script, [...POST_INTRO_DEX_NOS], () =>
-                playPostIntro({
-                    director: this.sceneDirector!,
-                    script,
-                    speciesName: species => this.storyState.speciesName(species),
-                    say: lines => this.sayStory(lines),
-                    counter: this.stationAt('post'),
-                    keeper: this.stationNpcs.get('post')?.sprite ?? null,
-                    playerSprite: this.player.sprite,
-                    reducedMotion: () => this.effectiveReducedMotion(),
-                    playSfx: key => void this.battleSfx.play(key),
-                    restoreCamera: () => this.restoreCameraFollow(),
-                }),
-            ));
-            return played === true;
-        } catch (error) {
-            this.crashReports.reportRejection('landing/post-intro')(error);
-            return false;
+            if (this.debugLifecycleVisit === visit) this.dialogBusy = false;
         }
     }
 

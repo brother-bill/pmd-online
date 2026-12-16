@@ -143,6 +143,7 @@ function whereBeatWaits(beat: StoryBeatDef, snapshot: StorySnapshot): StoryJourn
         case 'district':
             if (home.id === Scenes.DistrictSouth) return { key: 'story.square.log.story.next.landing' };
             if (home.id === Scenes.DistrictNorth) return { key: 'story.square.log.story.next.grounds' };
+            if (home.id === Scenes.PostOffice) return { key: 'story.square.log.story.next.post-office' };
             return { key: 'story.square.log.story.next.town' };
         default:
             return { key: 'story.square.log.story.next.town' };

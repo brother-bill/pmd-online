@@ -267,6 +267,59 @@ with its own `zoneId` and a place label (`location-label.ts`). **Behavior
 (decided):** the music is the Grounds' track, so walking in changes nothing,
 unless the catalog has Rescue Team's post office theme.
 
+### 2.5 As built (G-5, fleet job 10181, 2026-12-16)
+
+- **The scene** is `Scenes.PostOffice` (`post-office.scene.ts`, its rows in
+  `post-office-stations.ts`), a lazy chunk over G-1's map: town zoom 3, no
+  lighting, the Grounds' track, presence `zone` with `zoneId`
+  `post-office` and the place label "Pelipper Post Office"
+  (`POST_OFFICE_PLACE_KEY`), and a loading title of its own. It has the
+  Tab menu, Escape, the town clock, ghosts and the Travel page, as the
+  hall does.
+- **The Grounds' door** is the station `postoffice` (it was `guildhall`),
+  prompt "Pelipper Post Office". The way back out lands on
+  `post-office-door`, fallback (416, 240), facing down the lawn. The
+  hall keeps one way in, the stairs: the Grounds no longer have rows for
+  it, nor it for them.
+- **The two birds** stand on the map's `postmaster` and `sorter` points,
+  idling toward each other. A walk-up to either one, while the `post` gate
+  is shut, is the gate's own `.closed` line in that bird's name (rewritten
+  for the room: "Counter's not open to you yet. Postal regulation 7-C...").
+  Open, the first walk-up to either plays the intro; every later one plays
+  that bird's next turn this visit (`POST_OFFICE_TURNS`, `cycleLineIndex`),
+  a line or a two-line exchange with the other bird, then opens the Trade
+  Post on his counter through `TradePostDialogData.tab`.
+- **Behavior (decided): the story box names which Pelipper talks.** Both
+  have the same face, so each line's speaker is "Pelipper the postmaster"
+  or "Pelipper the sorter" (`story.district.postOffice.*.name`, the
+  species through `speciesName`). The prompts read "Postmaster (Market)"
+  and "Sorter (Vault)".
+- **Behavior (decided): the two keep their counters visible while the gate
+  is shut** (no `stationForgotten`): they are there and answer, so the room
+  is never empty behind an open door.
+- **The post intro** plays at the postmaster: the pan, the narrator (now
+  two Pelipper behind a long counter), the letter, the "!", his four lines
+  and the sorter's `story.square.post.intro.sorter`. Its campaign home is
+  the post office (`square.campaign.ts`), the story stage walks up to
+  `postmaster`, the journal says "at the Pelipper Post Office, on the Guild
+  Grounds" (`story.square.log.story.next.post-office`), and the nudge and
+  summons name it.
+- **The Landing** lost its `post` station. A Wingull courier, `courier`,
+  has three walk-up lines and no dialog (`COURIER_LINES`): the post moved
+  north, to the Pelipper-shaped door on the Guild Grounds.
+- **Behavior (decided): the courier stands on the camp's signpost, where
+  the post counter stood, not on the pier** (§2.2 says the pier). The pier
+  is forty pixels of boards between the sand and Whiscash, and all of it
+  is the pond's prompt; the sand at its foot is two townsfolk's (the
+  Zigzagoon and Wingull of PMDO's camp). A courier there, even off the
+  boards at (284, 416), took the deck's upper half from the pond and most
+  of his own ground went to the Zigzagoon (`district-lane-reach.spec.ts`,
+  `townsfolk-reach.spec.ts`). The signpost is the first thing off the
+  road, and where a player who comes down for the post looks for it.
+- **The tour's Grounds leg** gains the post office as its last stop before
+  the road home (`GROUNDS_POST_STOP`, `story.act1.guild.tour.grounds.post`,
+  "Pelipper and Pelipper"), which §3.6 left to this ticket.
+
 ## §3 The guild entrance under the square (Owner, design approved 2026-12-15)
 
 ### 3.1 What the owner decided
@@ -738,7 +791,8 @@ The code is in; the art goes live with the operator's v5 re-export.
 - **Behavior (decided):** the Grounds leg's last stop is the road home, not
   the post office §4 named: until G-5 that building still reads "The Guild"
   and leads into the hall, so "that is the post" would be wrong on screen.
-  G-5 adds the post office stop with the building's change.
+  G-5 adds the post office stop with the building's change (done, §2.5:
+  the post office is the stop before the road home).
 
 ## §4 Story lines and camera moves that change (Owner)
 
@@ -749,11 +803,11 @@ The code is in; the art goes live with the operator's v5 re-export.
 | The Skip: "The hall is up the north road, through the tree-hut door"; the handoff "as if up the north road" | `tour.skip.1`, `hub-world.scene.ts:1411-1414` | G-3: "down the stairs, right behind me"; the handoff names the square, and the arrival is the stairs' foot |
 | The hall's greeting: "walk straight down off the front of the hall… and you are on the Guild Grounds again" | `story.district.guildHall.ampharos.greeting.2` | G-4 moves the floor to Sentret with new greetings; G-3 makes sure no line says the Grounds are outside |
 | Team Alakazam's scene ends with the camera on Ampharos's desk | `team-alakazam-cutscene.ts` | G-3: the stairs light at its end (§3.3), the camera holding on desk and stairs together |
-| The Grounds' door prompt "The Guild" | `story.district.north.station.guildhall` | G-5: "Pelipper Post Office" |
-| Pelipper's introduction: the camera pans to the Landing's counter, a letter lands, "!" | `post-intro-cutscene.ts`, `landing.scene.ts:797-830` | G-5: played in the post office, the camera on the postmaster, the sorter given one line |
-| The post intro's campaign home is the Landing | `square.campaign.ts:110-117` (`home: { kind: 'district', id: Scenes.DistrictSouth }`), its nudge and summons lines | G-5: the post office, and the nudge and summons name it |
-| The Dev tools story catalog and the stage catalog say "the Landing (south road)" | `story-dev-catalog.ts:134-137`, `story-stage-catalog.ts:61` | G-5 |
-| The wiki: "The Post, at the Landing" | `wiki-shops.content.ts:170`, `:175` | G-5 |
+| The Grounds' door prompt "The Guild" | `story.district.north.station.guildhall` | G-5, done: "Pelipper Post Office" (`story.district.north.station.postoffice`) |
+| Pelipper's introduction: the camera pans to the Landing's counter, a letter lands, "!" | `post-intro-cutscene.ts`, `landing.scene.ts:797-830` | G-5, done (§2.5): played in the post office, the camera on the postmaster, the sorter given one line |
+| The post intro's campaign home is the Landing | `square.campaign.ts:110-117` (`home: { kind: 'district', id: Scenes.DistrictSouth }`), its nudge and summons lines | G-5, done: the post office, and the nudge and summons name it |
+| The Dev tools story catalog and the stage catalog say "the Landing (south road)" | `story-dev-catalog.ts:134-137`, `story-stage-catalog.ts:61` | G-5, done |
+| The wiki: "The Post, at the Landing" | `wiki-shops.content.ts:170`, `:175` | G-5, done: "The Pelipper Post Office, Guild Grounds" |
 
 ## §5 Sentry Duty (Behavior (decided))
 
@@ -929,7 +983,7 @@ time.
 | G-2 | **The guild entrance design**: find the hole, concepts built from real tiles with in-game captures, a recommendation, **owner gate**. Done: H2 with natural earth approved 2026-12-15 (§3.5) | pmd-online (docs) | — |
 | G-3 (#6236) | The guild entrance build, H2 as approved: the station at the hole, the stairs art and lights, the hall's way out, the tour, the Skip, Team Alakazam's ending, the dark-hole line | pmd-online | G-2's approval (given 2026-12-15) |
 | G-4 | Sentry Duty in the hall: Sentret on the floor with new greetings, the dialog, the reward | pmd-online | G-6 |
-| G-5 | The Pelipper Post Office: the scene, the Grounds' door, both Pelippers in their voice, the Trade Post's opening tab, the Landing's Wingull, the post intro and every §4 row it owns | pmd-online | G-1, G-3 |
+| G-5 | The Pelipper Post Office: the scene, the Grounds' door, both Pelippers in their voice, the Trade Post's opening tab, the Landing's Wingull, the post intro and every §4 row it owns. Built 2026-12-16 (§2.5) | pmd-online | G-1, G-3 |
 | G-6 | The Sentry Duty engine | pmd-online | — |
 | G-7 | The footprint art order | pmd-online (docs) | — |
 | G-8 | The guild contract | singularity | — |

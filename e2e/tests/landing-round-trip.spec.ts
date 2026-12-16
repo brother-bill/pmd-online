@@ -201,9 +201,11 @@ test.describe('the Landing round trip (doc 32 §6 H3)', () => {
         const stations = await page.evaluate(() =>
             (window as any).__pmdTestApi.districtStations(),
         );
+        // (The Trade Post moved to the Pelipper Post Office on the Guild
+        // Grounds, doc 87 §2; a Wingull courier at the pier's foot says so.)
         expect(stations.stations.map((s: { key: string }) => s.key).sort()).toEqual([
+            'courier',
             'pond',
-            'post',
             'spring',
         ]);
 

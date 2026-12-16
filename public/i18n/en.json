@@ -1816,7 +1816,7 @@
                 "chat-intro": "The guild keeps badges for teams that talk to each other. Yours is in a drawer.",
                 "pond": "Whiscash has surfaced every hour today and looked up the hill.",
                 "yard": "Munchlax has chalked a game board on the Guild Grounds. Twice. The rain got the first one.",
-                "post-intro": "There is mail for your team. It is down at the Landing, which is the opposite of mail.",
+                "post-intro": "There is mail for your team. It is up at the Pelipper Post Office on the Guild Grounds, where it is being sighed at.",
                 "festival": "Paper lanterns are going up down at the Landing. Jirachi keeps waking up to ask whether it's evening yet.",
                 "saltlight-epilogue": "Ampharos left the guild early tonight. Somebody saw him on the coast road, carrying a lamp.",
                 "long-walk": "{{partner}} wants to walk at sunset.",
@@ -1830,7 +1830,7 @@
                 "chat-intro": "Ampharos presses a chat badge into {{player}}’s paw. “I had a speech. You are being spared it.”",
                 "pond": "Word comes up from the Landing: Whiscash would like a word, and will not be climbing the hill for it.",
                 "yard": "Munchlax arrives in the square already mid-sentence about whose turn it was.",
-                "post-intro": "Pelipper finally delivers, having concluded that delivering is, on reflection, the job."
+                "post-intro": "Pelipper flies down from the Guild Grounds' post office, having concluded that delivering is, on reflection, the job."
             },
             "dismiss": {
                 "now": "Now",
@@ -2597,7 +2597,8 @@
                             "soon": "The Play Yard goes there, when the town is ready for it. Games and tables. Bring snacks. Somebody always wants them."
                         },
                         "hall": "And the guild itself? Not up here! The Grounds are where members train. The guild is back down that road, UNDER the square.",
-                        "partner": "Under the square?! …The hole beside your shop! THAT's the guild!"
+                        "partner": "Under the square?! …The hole beside your shop! THAT's the guild!",
+                        "post": "And that is the post office: Pelipper and Pelipper. The mail, the market, and a great deal of sighing. Their counter opens to teams the town knows."
                     },
                     "news": {
                         "1": "Ampharos! Team Alakazam was just here, in the square! They said Tiny Woods had gone silent before we cleared it, and that silence like that spreads.",
@@ -3650,11 +3651,12 @@
         "square": {
             "post": {
                 "intro": {
-                    "1": "A Pelipper stands behind a wall of pigeonholes, one wing pinning a form flat.",
+                    "1": "Two Pelipper stand behind a long counter: one pinning a form flat with a wing, the other counting mailbags without enthusiasm.",
                     "2": "Trade Post. I'm Pelipper: postmaster, appraiser, and the reason none of this ends in tears.",
                     "3": "Postal regulation seven-C: I handle registered goods only. Whatever is in your pack stays in your pack.",
                     "4": "Anything you buy, anything sent to you: it lands in your vault here. Take it out when you want it.",
-                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it."
+                    "5": "It never goes back in. That's the whole trick: nothing leaves your pack, so nothing can be conjured out of it.",
+                    "sorter": "And I'm the other Pelipper. Vault and parcels are my side. Shift ends in four hours, nine minutes. Not that I'm counting."
                 },
                 "return": {
                     "1": "Back again? Vault's where you left it. Seven-C still applies."
@@ -3668,7 +3670,7 @@
                 "name": "The Trade Post",
                 "hint": "There was a trade post! Licensed! Fair prices! Eighty means eighty. …Eighty! When it comes back, I'll run it. Signed, Kecleon",
                 "open": "The trade post's shutters are up. The Kecleon brothers are already arguing about margins.",
-                "closed": "A shuttered stall with a faded price board. Somebody has crossed out 'seventy-five' and written 'EIGHTY'.",
+                "closed": "Counter's not open to you yet. Postal regulation 7-C: the Charter first, then a team the town has heard of. We'll be here. We're always here.",
                 "soon": "The trade post reopens for barter with a later expedition. All trades will be licensed. And eighty.",
                 "notice": "NOTICE: The trade post is BACK. All prices fair. All berries licensed. He knows who he is. Signed, Kecleon"
             },
@@ -3765,7 +3767,8 @@
                         "jirachi-tomorrow": "Next: Jirachi's day {{day}}. It comes on the next game day, or sooner once you clear a dungeon to the end.",
                         "tomorrow": "Next: the story picks up on the next game day. A new day starts at 2:00 AM New York time.",
                         "dusk": "Next: the story picks up at dusk.",
-                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them."
+                        "clears": "Next: clear the places this act still needs. The Dungeon Gate's Story tab lists them.",
+                        "post-office": "Next: a scene is waiting at the Pelipper Post Office, on the Guild Grounds."
                     },
                     "unlock": {
                         "after": "Opens when every scene of {{name}} has played. Clearing its dungeons is not enough on its own."
@@ -7462,7 +7465,8 @@
                 "restaurant": "Spinda's Café",
                 "dungeonFloor": "{{dungeon}} B{{floor}}F",
                 "raid": "Weekly Raid",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office"
             },
             "in-scene": "🎬 in a scene",
             "teammate": "teammate",
@@ -9151,11 +9155,11 @@
         "district": {
             "north": {
                 "station": {
-                    "guildhall": "The Guild",
                     "megashop": "Mega Stones",
                     "quiz": "Quiz Tent",
                     "dojo": "Marowak Dojo",
-                    "studio": "{{name}}'s Look Studio"
+                    "studio": "{{name}}'s Look Studio",
+                    "postoffice": "Pelipper Post Office"
                 },
                 "quiz": {
                     "retake": "Retake the personality quiz? The result joins your roster as a new starter. Your progress is never reset.",
@@ -9210,9 +9214,9 @@
             },
             "south": {
                 "station": {
-                    "post": "Trade Post",
                     "spring": "Luminous Spring",
-                    "pond": "Whiscash Pond"
+                    "pond": "Whiscash Pond",
+                    "courier": "Courier"
                 },
                 "sign": {
                     "title": "↓ The Landing",
@@ -9250,6 +9254,11 @@
                         "2": "Shells, driftwood, a lost button... the tide leaves something different every morning.",
                         "name": "Tide Line"
                     }
+                },
+                "courier": {
+                    "1": "Looking for the Trade Post? Moved! Up north, on the Guild Grounds. The building shaped like a Pelipper. Subtle, they are not.",
+                    "2": "Pelipper still flies the sea route. He just sorts it up north now, with the other one. I carry the bags up the hill.",
+                    "3": "The Pelipper Post Office: north road, Guild Grounds, the Pelipper-shaped door. Two of them in there now. Same bird. Twice."
                 }
             },
             "exit": {
@@ -9274,6 +9283,36 @@
                         "1": "Welcome back! Two boards on the back wall: the LEFT one keeps your Team Log, the right one is the Guild Roll, where every Guild is registered. The pen comes back.",
                         "2": "Left board: your Team Log. Right board: the Guild Roll. That's the whole filing system. The gate's watch? Ask me. The pen comes back.",
                         "3": "Loudred shouted the answer before I wrote it down. Again. Your log is on the left board, the Guilds on the right. The pen comes back."
+                    }
+                }
+            },
+            "postOffice": {
+                "station": {
+                    "postmaster": "Postmaster (Market)",
+                    "sorter": "Sorter (Vault)"
+                },
+                "postmaster": {
+                    "name": "{{name}} the postmaster",
+                    "greeting": {
+                        "1": "Trade Post. I'm Pelipper. That's also Pelipper. We get each other's letters. We read them. It's the only fun mail.",
+                        "2": "Postal regulation 7-C: the counter is staffed at all times.",
+                        "3": "Sign here. …That's the straw bed. You signed the bed."
+                    },
+                    "reply": {
+                        "3": "The bags are never empty. Job security. Pass the tea."
+                    }
+                },
+                "sorter": {
+                    "name": "{{name}} the sorter",
+                    "reply": {
+                        "2": "By one of us. It doesn't say which. It doesn't say awake.",
+                        "3": "Leave it. It's a nice bed. It's theirs now. Three hours, twenty minutes."
+                    },
+                    "greeting": {
+                        "1": "Vault and parcels, this side. Market's his side. We split the room down the middle so we only have to talk at lunch.",
+                        "2": "Three hours, forty minutes. Then I go home and sit in a different straw bed, which is the dream.",
+                        "3": "We close when the bags are empty. Two hours, fifty-one minutes.",
+                        "4": "Guild's down the stairs by Ampharos. Bright. Loud. Inspiring. We're up here. With the bags. Four hours, two minutes. …It went up. How did it go up."
                     }
                 }
             }
@@ -13254,7 +13293,8 @@
                 "club": "The Stadium",
                 "restaurant": "Spinda's Café",
                 "colosseum": "Marowak's Colosseum",
-                "guildHall": "Lampkeepers' Guild"
+                "guildHall": "Lampkeepers' Guild",
+                "postOffice": "Pelipper Post Office"
             },
             "status": {
                 "loading": "Loading…",
@@ -17982,7 +18022,7 @@
                 "square-plot": "The plot on the west road",
                 "square-pond": "Whiscash Pond opens",
                 "square-yard": "The Play Yard opens",
-                "square-post-intro": "Pelipper's post station",
+                "square-post-intro": "The Pelipper Post Office",
                 "act2-sea-sound": "The sea sound",
                 "act2-team-alakazam": "Team Alakazam, again",
                 "act2-jirachi-day-1": "A star that yawned",
